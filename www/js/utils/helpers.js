@@ -8,6 +8,7 @@
  * Static utility helper class
  */
 import { t } from '../i18n/index.js';
+import { displayLocale } from './dates.js';
 
 export class Helpers {
     // -------------------- FORMATTING --------------------
@@ -73,7 +74,7 @@ export class Helpers {
     static formatDate(date) {
         if (!date) return '';
         const d = new Date(date);
-        return d.toLocaleDateString('en-IN', {
+        return d.toLocaleDateString(displayLocale(), {
             day: '2-digit',
             month: 'short',
             year: 'numeric'

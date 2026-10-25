@@ -6,6 +6,11 @@
  * @module utils/dates
  */
 
+import { getLang, t } from '../i18n/index.js';
+
+/** Locale for dates on screen: Hindi month and day names in Hindi mode (#143). */
+export const displayLocale = () => (getLang() === 'hi' ? 'hi-IN' : 'en-IN');
+
 const pad2 = (n) => String(n).padStart(2, '0');
 
 const ISO_DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -155,7 +160,7 @@ export function toJsDate(value) {
  * @param {string} [fallback='Unknown']
  * @returns {string}
  */
-export function formatDateTimeIN(value, options, fallback = 'Unknown') {
+export function formatDateTimeIN(value, options, fallback = t('ui.reports.unknown')) {
     const d = toJsDate(value);
-    return d ? d.toLocaleString('en-IN', options) : fallback;
+    return d ? d.toLocaleString(displayLocale(), options) : fallback;
 }

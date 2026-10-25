@@ -22,10 +22,10 @@ import { AppState } from '../utils/state.js';
  */
 export function approxStockNote(approx) {
     if (!approx) return null;
-    const when = approx.builtAt > 0
-        ? new Date(approx.builtAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-        : '—';
-    return { en: `≈ approximate stock (updated ${when})`, hi: `≈ अनुमानित स्टॉक (अपडेट ${when})` };
+    const when = (locale) => (approx.builtAt > 0
+        ? new Date(approx.builtAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+        : '—');
+    return { en: `≈ approximate stock (updated ${when('en-IN')})`, hi: `≈ अनुमानित स्टॉक (अपडेट ${when('hi-IN')})` };
 }
 
 const normalize = (s) => (s == null ? '' : String(s).trim().toLowerCase());

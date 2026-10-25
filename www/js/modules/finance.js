@@ -10,7 +10,7 @@ import { FirebaseService } from '../firebase/firestore-service.js';
 import { Helpers } from '../utils/helpers.js';
 import { billTotal, outstandingDue, round2 } from '../utils/money.js';
 import { computeFinanceSummary, pickReplayBase } from '../utils/finance-calc.js';
-import { todayLocalISO, parseLocalDate, parseAnyBillDate, toLocalISODate } from '../utils/dates.js';
+import { todayLocalISO, parseLocalDate, parseAnyBillDate, toLocalISODate, displayLocale } from '../utils/dates.js';
 import {
     rangeStatus, retryRange, applyRangeState, isFullHistoryLoaded, needsHistoryFrom,
     ensureHistoryFrom, historyLoadedFrom, monthStart
@@ -349,8 +349,8 @@ export class FinanceManager {
             case 'year': return t('ui.finance.period_year');
             case 'custom': 
                 if (this.customStartDate && this.customEndDate) {
-                    const start = parseLocalDate(this.customStartDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-                    const end = parseLocalDate(this.customEndDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+                    const start = parseLocalDate(this.customStartDate).toLocaleDateString(displayLocale(), { day: 'numeric', month: 'short' });
+                    const end = parseLocalDate(this.customEndDate).toLocaleDateString(displayLocale(), { day: 'numeric', month: 'short' });
                     return `${start} - ${end}`;
                 }
                 return t('ui.finance.period_custom');
@@ -1185,7 +1185,7 @@ export class FinanceManager {
         
         let html = '<div class="withdrawal-list">';
         sorted.forEach(w => {
-            const date = new Date(w.date).toLocaleDateString(getLang() === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+            const date = new Date(w.date).toLocaleDateString(displayLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
             html += `
                 <div class="withdrawal-item">
                     <div class="withdrawal-info">

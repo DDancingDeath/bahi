@@ -14,9 +14,8 @@
  */
 
 import { AppState } from './state.js';
-import { t, getLang } from '../i18n/index.js';
-
-const dateLocale = () => (getLang() === 'hi' ? 'hi-IN' : 'en-IN');
+import { t } from '../i18n/index.js';
+import { displayLocale as dateLocale } from './dates.js';
 
 const service = () => (typeof window !== 'undefined' ? window.FirebaseService : null) || null;
 

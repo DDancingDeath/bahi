@@ -13,6 +13,7 @@ import { FirebaseService } from '../firebase/firestore-service.js';
 import { normalizeLabourSettings } from '../utils/money.js';
 import { normalizeThresholds } from '../utils/bill-checks.js';
 import { t } from '../i18n/index.js';
+import { displayLocale } from '../utils/dates.js';
 import { auditActionLabel } from '../i18n/localize.js';
 
 const LABOUR_OWNER_ONLY_KEY = 'msg.settings.labour_owner_only';
@@ -436,7 +437,7 @@ export class SettingsManager {
         
         container.innerHTML = filteredLogs.map(log => {
             const date = new Date(log.timestamp);
-            const formattedDate = date.toLocaleString('en-IN', {
+            const formattedDate = date.toLocaleString(displayLocale(), {
                 day: '2-digit',
                 month: 'short',
                 year: 'numeric',

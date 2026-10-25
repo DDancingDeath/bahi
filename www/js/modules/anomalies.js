@@ -14,6 +14,7 @@ import { openExternal } from '../utils/open-external.js';
 import { whatsAppReminderUrl } from '../utils/due-reminder.js';
 import { chartScaleMax } from './reports.js';
 import { t } from '../i18n/index.js';
+import { displayLocale } from '../utils/dates.js';
 import { pickLang } from '../i18n/localize.js';
 import {
     ANOMALY_DEFAULTS, ANOMALY_TYPES, DETECTION_FIELDS, SEVERITIES, SEVERITY_LABELS, STATUS_LABELS,
@@ -430,7 +431,7 @@ export const AnomaliesManager = {
         const label = typeLabel(a.type);
         const status = a.status || 'open';
         const when = Number.isFinite(Number(a.at)) && Number(a.at) > 0
-            ? new Date(Number(a.at)).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+            ? new Date(Number(a.at)).toLocaleString(displayLocale(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
             : formatDayKey(a.dayKey);
         const meta = [
             a.billNumber ? `#${esc(a.billNumber)}` : '',
