@@ -2,7 +2,7 @@
 
 import { UIManager } from './ui-manager.js';
 import { AppState } from '../utils/state.js';
-import { canOpenTab, roleMayOpenTab } from '../utils/role-access.js';
+import { canOpenTab, canOpenSection, roleMayOpenTab } from '../utils/role-access.js';
 import { t } from '../i18n/index.js';
 import { closeTopDialog } from '../utils/keyboard-shortcuts.js';
 
@@ -148,7 +148,7 @@ const NavigationManager = {
             event.preventDefault();
         }
         const route = resolveRoute(tabId);
-        if (!canOpenTab(route.tab, AppState.userRole, AppState.settings?.roleAccess)) {
+        if (!canOpenSection(route.tab, route.section, AppState.userRole, AppState.settings?.roleAccess)) {
             UIManager.showToast(this.refusedMessage(tabId));
             this.showTabFromNav(this.refusedTabFallback(tabId), null, opts);
             return;
@@ -282,12 +282,14 @@ const NavigationManager = {
     // Owner/manager-only pages fall back to Today (Trends and Product traffic to Rates); pages switched off in Roles & access to Billing
     refusedTabFallback(tabId) {
         const route = resolveRoute(tabId);
+        if (route.section && canOpenTab(route.tab, AppState.userRole, AppState.settings?.roleAccess)) return route.tab;
         if (route.nav === 'rates' && route.tab !== 'items') return 'rates';
         return roleMayOpenTab(route.tab, AppState.userRole) ? 'billing' : 'day';
     },
 
     refusedMessage(tabId) {
         const route = resolveRoute(tabId);
+        if (route.section && canOpenTab(route.tab, AppState.userRole, AppState.settings?.roleAccess)) return t('msg.roles.tab_role_only');
         if (route.nav === 'rates' && route.tab !== 'items') return t('msg.roles.tab_role_only');
         return t(roleMayOpenTab(route.tab, AppState.userRole) ? 'msg.roles.page_not_allowed' : 'msg.roles.page_role_only');
     },
@@ -296,7 +298,7 @@ const NavigationManager = {
     showTab(tabId, evt, opts = {}) {
         const route = resolveRoute(tabId);
         // Refused for this role (#84, F23), also for direct navigation
-        if (!canOpenTab(route.tab, AppState.userRole, AppState.settings?.roleAccess)) {
+        if (!canOpenSection(route.tab, route.section, AppState.userRole, AppState.settings?.roleAccess)) {
             UIManager.showToast(this.refusedMessage(tabId));
             const fallback = this.refusedTabFallback(tabId);
             if (tabId !== fallback) this.showTab(fallback, undefined, opts);
