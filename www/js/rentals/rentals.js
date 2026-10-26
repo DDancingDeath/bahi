@@ -720,7 +720,7 @@ function renderAccess() {
     }
     const roles = [['', 'ui.rent.access_none'], ['manager', 'ui.rent.access_manager'], ['member', 'ui.rent.access_member']];
     const rows = state.users
-        .filter(u => u.role !== 'owner' && !['pending', 'rejected'].includes(u.status))
+        .filter(u => u.role !== 'owner' && !['pending', 'rejected', 'disabled'].includes(u.status))
         .map(u => {
             const opts = roles.map(([v, k]) => `<option value="${v}"${(u.rentRole || '') === v ? ' selected' : ''}>${esc(t(k))}</option>`).join('');
             return `<div class="rent-row rent-access-row"><div><div class="rent-name">${esc(u.name || u.email || '')}</div>
