@@ -101,6 +101,7 @@ In order:
 | `bottom-nav.html` | doesn't exist — the "bottom" tabs are the bottom of the side nav in `navigation.html` |
 | `money.html` / `money.js` (Money page) | `templates/money.html` + `modules/money.js` (route `money`, sections `money-profit|cash|spending|worth`; imported on first open; figures from `utils/business-metrics.js`; month snapshots `monthStats` via `utils/month-snapshots.js`) |
 | `insights.html` / `insights.js` (Insights page) | `templates/insights.html` + `modules/insights.js` (route `insights`, sections `insights-actions|items|parties|seasons|trends|traffic`; Seasons mounts the Rate trends view with `RateTrendsManager.mount()`, one DOM shared with Rates) |
+| `statements.html` / `statements.js` (Statements page) | `templates/statements.html` + `modules/statements.js` (route `statements`, `statements-day|month|party|item|csv`; rows from `utils/statements.js`) |
 | `rates.html` / `rates.js` (Rates page) | Rates tab = `templates/items.html` + `modules/items.js` (page id `items`); Trends and Product traffic tabs = `templates/rate-trends.html` + `modules/rate-trends.js` (page id `rate-trends`, owner/manager, imported on first open). Routes `rates`, `rates-trends`, `rates-traffic` (old `items`, `rate-trends` still work) are in `ui/navigation.js` |
 
 ### Conventions
