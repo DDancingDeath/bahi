@@ -6,7 +6,7 @@ const { test, expect, login, showTab } = require('./support/app');
 
 const TABS = ['billing', 'day', 'history', 'due', 'stock', 'rates', 'rates-trends', 'rates-traffic',
     'items', 'rate-trends', 'expenses', 'wholesale-sales',
-    'cash-management', 'finance', 'reports', 'analytics', 'settings', 'admin', 'diagnostics'];
+    'cash-management', 'money', 'insights', 'statements', 'settings', 'admin', 'diagnostics'];
 
 test('every page opens without errors', async ({ page, problems }) => {
     await login(page, 'owner');

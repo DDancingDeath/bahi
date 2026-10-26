@@ -35,6 +35,12 @@ const money = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '�
 const SECTIONS = ['profit', 'cash', 'spending', 'worth'];
 const SESSION_TTL_MS = 10 * 60 * 1000;
 const ACCOUNTS_KEY = 'financeCustomAccounts';
+/** Withdrawal purposes saved by the old Finance form, shown in the app language. */
+const PURPOSE_KEYS = {
+    'Personal Use': 'ui.money.wp_personal', Salary: 'ui.money.wp_salary', Investment: 'ui.money.wp_investment',
+    'Loan Repayment': 'ui.money.wp_loan', Family: 'ui.money.wp_family', Other: 'ui.money.other'
+};
+const purposeText = (p) => (PURPOSE_KEYS[p] ? t(PURPOSE_KEYS[p]) : p);
 
 /** Renders takeaways as escaped sentences; a link becomes a small button. */
 export function takeawayHtml(list) {
@@ -290,9 +296,11 @@ export const MoneyManager = {
 
     caveatsHtml(m, ids) {
         const list = (m.caveats || []).filter(c => c.ids.some(id => ids.includes(id)));
+        const card = { uncosted: 'uncosted', gap: 'stockCheck', untagged: 'business' };
         return list.map(c => {
             const params = { qty: c.qty, amount: Math.round(c.estimate ?? c.amount ?? c.gap ?? 0) };
-            return `<div class="ins-caveat">⚠ ${esc(t(`ui.money.caveat_${c.key}`, params))}</div>`;
+            const tap = card[c.key] ? ` ins-tap" data-breakdown="${card[c.key]}" role="button" tabindex="0` : '';
+            return `<div class="ins-caveat${tap}">⚠ ${esc(t(`ui.money.caveat_${c.key}`, params))}</div>`;
         }).join('');
     },
 
@@ -427,7 +435,7 @@ export const MoneyManager = {
         const rows = (m.detail?.withdrawn || []).slice().sort((a, b) => (b.t || 0) - (a.t || 0));
         const lang = getLang();
         this.html('moneyWithdrawalList', rows.length
-            ? rows.map(w => `<div class="ins-row"><span>${esc(w.party || '—')}${w.note ? ` · ${esc(w.note)}` : ''}<br><small>${esc(formatDay(w.t, { lang }))}</small></span><span>${money(w.amount)}</span></div>`).join('')
+            ? rows.map(w => `<div class="ins-row"><span>${esc(w.party || '—')}${w.note ? ` · ${esc(w.note.split(' · ').map(purposeText).join(' · '))}` : ''}<br><small>${esc(formatDay(w.t, { lang }))}</small></span><span>${money(w.amount)}</span></div>`).join('')
             : `<p class="ins-empty-text">${esc(t('ui.money.no_withdrawals'))}</p>`);
         const people = [...new Set((AppState.withdrawalsHistory || []).map(w => w.person).filter(Boolean))];
         this.html('moneyWdPeople', people.map(p => `<option value="${esc(p)}">`).join(''));

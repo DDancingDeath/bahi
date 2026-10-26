@@ -35,6 +35,7 @@ export const StatementsManager = {
     itemKey: null,
     csvFrom: null,
     csvTo: null,
+    csvEnglish: false,
     current: null,
 
     init(route) {
@@ -122,14 +123,15 @@ export const StatementsManager = {
             html = `<label>${esc(t('ui.insights.item'))} <select class="form-control" onchange="window.app.statements.set('itemKey', this.value)">${items.map(i => `<option value="${esc(i.id)}"${i.id === this.itemKey ? ' selected' : ''}>${esc(lang === 'hi' ? i.hindiName || i.name : i.name)}</option>`).join('')}</select></label>`;
         } else if (this.kind === 'csv') {
             html = `<label>${esc(t('ui.statements.from'))} <input type="date" class="form-control" value="${esc(this.csvFrom)}" onchange="window.app.statements.set('csvFrom', this.value)"></label>`
-                + `<label>${esc(t('ui.statements.to'))} <input type="date" class="form-control" value="${esc(this.csvTo)}" onchange="window.app.statements.set('csvTo', this.value)"></label>`;
+                + `<label>${esc(t('ui.statements.to'))} <input type="date" class="form-control" value="${esc(this.csvTo)}" onchange="window.app.statements.set('csvTo', this.value)"></label>`
+                + (getLang() === 'hi' ? `<label class="st-check"><input type="checkbox" id="csvEnglishToggle"${this.csvEnglish ? ' checked' : ''} onchange="window.app.statements.set('csvEnglish', this.checked)"> ${esc(t('ui.statements.csv_english'))}</label>` : '');
         }
         const el = document.getElementById('statementsControls');
         if (el) el.innerHTML = html;
     },
 
     set(field, value) {
-        if (!['day', 'month', 'partyKind', 'partyKey', 'itemKey', 'csvFrom', 'csvTo'].includes(field)) return;
+        if (!['day', 'month', 'partyKind', 'partyKey', 'itemKey', 'csvFrom', 'csvTo', 'csvEnglish'].includes(field)) return;
         this[field] = value;
         if (field === 'partyKind') this.partyKey = null;
         if (field === 'itemKey') setInsightsContext({ itemId: value });
@@ -250,6 +252,7 @@ export const StatementsManager = {
             return n;
         }
         const l = itemLedger(this.src(), AppState.items || [], this.itemKey);
+        l.rows.forEach(r => { if (r.kind === 'adjustment' && ['add', 'remove', 'set'].includes(r.party)) r.party = t(`ui.statements.adj_${r.party}`); });
         const body = l.rows.map(r => `<tr${r.belowCost || r.beforeBought ? ' class="st-flag"' : ''}><td>${esc(r.t ? formatDay(r.t, { lang }) : '')}</td><td>${esc([this.kindLabel(r.kind), r.billNo, r.party].filter(Boolean).join(' · '))}${r.belowCost ? ` ⚠ ${esc(t('ui.statements.below_cost'))}` : ''}${r.beforeBought ? ` ⚠ ${esc(t('ui.statements.before_bought'))}` : ''}</td><td class="num">${r.qty > 0 ? '+' : ''}${r.qty}</td><td class="num">${r.balanceQty}</td><td class="num">${r.avgCost}</td></tr>`).join('');
         const html = `<h3 class="st-title">${esc(title)}</h3>`
             + `<div class="ins-row ins-total"><span>${esc(t('ui.statements.closing_stock'))}</span><span data-metric-export="S4">${esc(t('ui.statements.kg_at', { kg: l.closing.qty, rate: l.closing.rate, value: formatRupees(l.closing.value) }))}</span></div>`
@@ -272,7 +275,7 @@ export const StatementsManager = {
         const bills = new Set(rows.map(r => `${r.type}|${r.billNo}|${r.date}`)).size;
         const html = `<h3 class="st-title">${esc(title)}</h3><p>${esc(t('ui.statements.csv_ready', { lines: rows.length, bills }))}</p>`;
         const csvHeader = ['date', 'type', 'bill_no', 'party', 'item', 'kg', 'rate', 'line_amount', 'labour', 'amount_after_labour', 'bill_total', 'cash', 'online', 'due']
-            .map(k => t(`ui.statements.csv_${k}`));
+            .map(k => t(`ui.statements.csv_${k}`, null, this.csvEnglish ? 'en' : getLang()));
         const csvRows = rows.map(r => [r.date, this.kindLabel(r.type), r.billNo, r.party, r.item, r.qty, r.rate, r.lineAmount, r.labour, r.amount, r.billTotal, r.cash, r.online, r.due]);
         return { title, html, share: `${title}\n${t('ui.statements.csv_ready', { lines: rows.length, bills })}`, csvHeader, csvRows };
     },

@@ -15,9 +15,7 @@ import path from 'path';
 import * as O from './oracle.js';
 import { DayManager } from '../../www/js/modules/day.js';
 import { AnomaliesManager } from '../../www/js/modules/anomalies.js';
-import { FinanceManager } from '../../www/js/modules/finance.js';
-import { ReportsManager } from '../../www/js/modules/reports.js';
-import { AnalyticsManager } from '../../www/js/modules/analytics.js';
+import { moneySummary, outstandingTotals } from '../../www/js/utils/business-metrics.js';
 import { OutstandingManager } from '../../www/js/modules/outstanding.js';
 import { CashManagementManager } from '../../www/js/modules/cash-management.js';
 import { FirebaseService } from '../../www/js/firebase/firestore-service.js';
@@ -102,8 +100,6 @@ describe('oracle reproduces the hand-worked numbers', () => {
         expect(rest).toEqual(E.financeAll);
         expect(O.r2(F8_check.opening + F8_check.purchases - F8_check.cogs + F8_check.adjustments)).toBe(F8_check.closing);
     });
-    test('Reports, this month (R*)', () => expect(O.reports(data, [O.monthRange(NOW)[0], O.monthRange(NOW)[1]])).toEqual(E.reportsMonth));
-    test('Analytics, this month (A*)', () => expect(O.analyticsMonth(data, NOW)).toEqual(E.analyticsMonth));
     test('Outstanding (O*)', () => expect(O.outstanding(data)).toEqual(E.outstanding));
     test('Cash drawer (C*)', () => expect(O.drawer(data, FIX.session)).toEqual(E.drawer));
 });
@@ -154,95 +150,23 @@ describe('Stock == oracle', () => {
     test('S2 average cost per item', () => {
         Object.entries(want.perItem).forEach(([k, v]) => expect(stock[k].rate).toBeCloseTo(v.rate, 6));
     });
-    test('S3/F6 stock value (Finance → Assets "Stock value")', () => {
-        AppState.stock = stock;
-        expect(O.r2(FinanceManager.calculateStockValue())).toBe(want.closing);
+    test('S4 stock value = Money › Worth stock term (calculation layer)', () => {
+        expect(O.r2(moneySummary({ ...data, base: { state: {}, from: -Infinity } }, { from: -Infinity, to: Infinity }).stockNow)).toBe(want.closing);
     });
 });
 
-// ------------------------------------------------------------------ Finance
+// ------------------------------------------------------------------ Money (replaces Finance, Reports, Analytics)
+// Every figure on the Money, Insights and Statements pages is checked against the
+// oracle on the rendered pages in www/js/__tests__/{money-page,insights-page,statements}.test.js
+// and on the calculation layer in tests/oracle/business-metrics.test.js.
 
-describe('Finance == oracle (all time)', () => {
-    const want = O.finance(data);
-    const SCREEN = {
-        F1_sales: 'financeRevenue', F2_cogs: 'financeCogs', F3_businessExpenses: 'financeBusinessExp', F4_profit: 'financeNetProfit',
-        F5_personalExpenses: 'financePersonalExp', F6_stockValue: 'financeStockNow', F11_withdrawals: 'financeTotalWithdrawn'
-    };
-    beforeEach(() => {
-        FinanceManager.currentDateFilter = 'all';
-        document.body.innerHTML = `<div id="financeDashboardSection">${[...Object.values(SCREEN), 'financeProfitPeriod', 'financeAfterPersonalLine',
-            'financeRevenueCount', 'financeBusinessExpCount', 'financePersonalExpCount', 'financeAvailableBalance', 'financeProfitWarning']
-            .map(id => `<span id="${id}"></span>`).join('')}</div>`;
-        ['renderMonthlyChart', 'renderProfitBreakdown', 'renderStockBreakdown', 'renderCashFlow', 'renderFullHistoryPrompt']
-            .forEach(fn => jest.spyOn(FinanceManager, fn).mockImplementation(() => {}));
-        FinanceManager.renderDashboard();
+describe('dues for Money › Worth == oracle (O3/O4 totals, retired F9/F10, A5/A6)', () => {
+    test('outstandingTotals', () => {
+        const want = O.dueTotals(data);
+        const got = outstandingTotals(data);
+        expect([got.payable.total, got.payable.count, got.receivable.total, got.receivable.count])
+            .toEqual([want.payable, want.payableCount, want.receivable, want.receivableCount]);
     });
-
-    Object.entries(SCREEN).forEach(([id, el]) => {
-        specTest(id)(`${id} (#${el})`, () => expect(shown(el)).toBe(rupee(want[id])));
-    });
-    test('F1 sale count', () => expect(shown('financeRevenueCount')).toBe(want.F1_saleCount));
-    test('F7 cash flow (money in − money out)', () => {
-        const s = FinanceManager.computeSummary({ from: -Infinity, to: Infinity, cashSessions: { sessions: [], complete: true } });
-        expect(s.cash.moneyIn).toBeCloseTo(want.F7_moneyIn, 2);
-        expect(s.cash.moneyOut).toBeCloseTo(want.F7_moneyOut, 2);
-        expect(s.cash.net).toBeCloseTo(want.F7_cashFlow, 2);
-    });
-    test('F8 check line: opening + purchases − cost of goods sold + adjustments = closing', () => {
-        const s = FinanceManager.computeSummary({ from: -Infinity, to: Infinity, cashSessions: { sessions: [], complete: true } }).stock;
-        const c = want.F8_check;
-        expect([s.opening, s.purchases, s.cogs, s.adjustments, s.closing].map(O.r2)).toEqual([c.opening, c.purchases, c.cogs, c.adjustments, c.closing]);
-        expect(s.gap).toBeCloseTo(0, 2);
-    });
-    test('F9/F10 due to receive / due to pay', () => {
-        expect(FinanceManager.calculateOutstanding()).toEqual({ dueToReceive: want.F9_dueToReceive, dueToPay: want.F10_dueToPay });
-    });
-});
-
-// ------------------------------------------------------------------ Reports
-
-describe('Reports overview (this month) == oracle', () => {
-    const SCREEN = {
-        R1_purchases: 'reportsTotalPurchases', R2_sales: 'reportsTotalSales', R3_profit: 'reportsGrossProfit',
-        R4_cash: 'reportsCashPayment', R5_online: 'reportsOnlinePayment', R6_dueToPay: 'reportsDueToPay',
-        R7_dueToReceive: 'reportsDueToReceive', R8_labour: 'reportsTotalLabor'
-    };
-    const want = O.reports(data, O.monthRange(NOW));
-    beforeEach(() => {
-        document.body.innerHTML = [...Object.values(SCREEN), 'reportsTotalVolume', 'reportsPurchaseCount', 'reportsSaleCount', 'reportsProfitMargin']
-            .map(id => `<span id="${id}"></span>`).join('');
-        jest.spyOn(ReportsManager, 'renderTrendChart').mockImplementation(() => {});
-        jest.spyOn(ReportsManager, 'renderTopItems').mockImplementation(() => {});
-        ReportsManager.currentDateFilter = 'month';
-        ReportsManager.renderOverview();
-    });
-    Object.entries(SCREEN).forEach(([id, el]) => {
-        specTest(id)(`${id} (#${el})`, () => expect(shown(el)).toBe(rupee(want[id])));
-    });
-    test('R1/R2 bill counts', () => {
-        expect(shown('reportsPurchaseCount')).toBe(want.R1_purchaseCount);
-        expect(shown('reportsSaleCount')).toBe(want.R2_saleCount);
-    });
-});
-
-// ------------------------------------------------------------------ Analytics
-
-describe('Analytics (this month, outstanding) == oracle', () => {
-    const SCREEN = {
-        A1_revenue: 'monthRevenue', A2_purchases: 'monthPurchases', A3_expenses: 'monthExpenses', A4_profit: 'monthProfit',
-        A5_payable: 'totalPayable', A5_payableCount: 'payableCount', A6_receivable: 'totalReceivable', A6_receivableCount: 'receivableCount'
-    };
-    const want = O.analyticsMonth(data, NOW);
-    beforeEach(() => {
-        document.body.innerHTML = [...Object.values(SCREEN), 'monthProfitMargin', 'monthExpensesCount', 'monthRevenueGrowth', 'monthPurchasesGrowth']
-            .map(id => `<span id="${id}"></span>`).join('');
-        AnalyticsManager.renderMonthSummary();
-        AnalyticsManager.renderOutstandingDues();
-    });
-    Object.entries(SCREEN).forEach(([id, el]) => {
-        specTest(id)(`${id} (#${el})`, () => expect(shown(el)).toBe(rupee(want[id])));
-    });
-    test('A3 expense count', () => expect(shown('monthExpensesCount')).toBe(want.A3_expenseCount));
 });
 
 // ------------------------------------------------------------------ Outstanding

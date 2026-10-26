@@ -26,9 +26,9 @@ setting is missing or invalid.
 
 | id | English | हिंदी | Manager default | Member default | Enforced |
 |---|---|---|---|---|---|
-| `finance` | Finance page (and the new Money page, which replaces it) | हिसाब-किताब पेज | on | off | client |
-| `reports` | Reports page (and the new Statements page, which replaces it) | रिपोर्ट पेज | on | off | client |
-| `analytics` | Analytics page (and the new Insights page, which replaces it) | विश्लेषण पेज | on | off | client |
+| `finance` | Money page (the id is kept from the old Finance page) | हिसाब पेज | on | off | client |
+| `reports` | Statements page (the id is kept from the old Reports page) | बही-खाता पेज | on | off | client |
+| `analytics` | Insights page (the id is kept from the old Analytics page) | कारोबार पेज | on | off | client |
 | `wholesale` | Wholesale page | थोक पेज | on | off | client |
 | `personalExpenses` | Personal expenses | निजी खर्च | on | on | client (rules: phase 2) |
 | `profit` | Profit and average cost | मुनाफा और औसत लागत | on | on | client |
@@ -93,10 +93,11 @@ Code: `www/js/utils/role-access.js` (pure: defaults, `normalizeRoleAccess`, `acc
 `hiddenPermissionClasses`) and `www/js/modules/roles-access.js` (the Settings screen).
 
 - **Nav and pages**: `AuthManager.applyRoleBasedRestrictions()` (the existing role gating,
-  tested in `auth-gate.test.js`) now asks `canOpenTab()` for Finance, Reports, Analytics and
+  tested in `auth-gate.test.js`) now asks `canOpenTab()` for Money, Insights, Statements and
   Sales (wholesale). `NavigationManager.showTab()` refuses a page that is off for the role
   (direct navigation, keyboard shortcuts, links from other pages) and shows Billing with a
-  message.
+  message. The old routes `finance`, `reports`, `analytics` open Money, Statements and Insights
+  (`ui/navigation.js` `REPLACED_ROUTES`), so old links and saved shortcuts keep working.
 - **Sections and numbers**: elements carry `data-perm="profit"` (or `stockValue`,
   `personalExpenses`, …; several = space-separated). `applyRoleBasedRestrictions()` puts
   `no-perm-<id>` classes on `<body>` and `css/settings.css` hides the matching elements, which

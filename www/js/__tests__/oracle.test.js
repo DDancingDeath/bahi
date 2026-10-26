@@ -17,7 +17,7 @@
 import fs from 'fs';
 import path from 'path';
 import { FirebaseService } from '../firebase/firestore-service.js';
-import { FinanceManager } from '../modules/finance.js';
+import { outstandingTotals } from '../utils/business-metrics.js';
 import { OutstandingManager } from '../modules/outstanding.js';
 import { AppState } from '../utils/state.js';
 
@@ -127,9 +127,9 @@ describe.each(SCENARIOS.map(s => [s.name, s]))('oracle: %s', (_name, s) => {
         expect(outstandingScreenByParty('sale')).toEqual(oracleByParty(s.retailSales, 'customerName'));
     });
 
-    test('outstanding totals: Finance == oracle (wholesale + retail receivable, purchases payable)', () => {
+    test('outstanding totals: Money (calculation layer) == oracle (wholesale + retail receivable, purchases payable)', () => {
         const receivable = sum(oracleByParty(s.retailSales, 'customerName')) + sum(oracleByParty(s.wholesaleSales, 'customer'));
-        expect(FinanceManager.calculateOutstanding()).toEqual({ dueToReceive: receivable, dueToPay: sum(oracleByParty(s.purchases, 'customerName')) });
+        expect(((d) => ({ dueToReceive: d.receivable.total, dueToPay: d.payable.total }))(outstandingTotals({ purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory }))).toEqual({ dueToReceive: receivable, dueToPay: sum(oracleByParty(s.purchases, 'customerName')) });
     });
 });
 
@@ -224,9 +224,9 @@ describe('oracle: seeded 3-year history', () => {
         expect(outstandingScreenByParty('sale')).toEqual(oracleByParty(s.retailSales, 'customerName'));
     });
 
-    test('Finance outstanding totals == oracle', () => {
+    test('Money (calculation layer) outstanding totals == oracle', () => {
         const receivable = sum(oracleByParty(s.retailSales, 'customerName')) + sum(oracleByParty(s.wholesaleSales, 'customer'));
-        const { dueToReceive, dueToPay } = FinanceManager.calculateOutstanding();
+        const { dueToReceive, dueToPay } = ((d) => ({ dueToReceive: d.receivable.total, dueToPay: d.payable.total }))(outstandingTotals({ purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory }));
         expect(r2(dueToReceive)).toBe(r2(receivable));
         expect(r2(dueToPay)).toBe(r2(sum(oracleByParty(s.purchases, 'customerName'))));
     });

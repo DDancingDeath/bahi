@@ -173,7 +173,7 @@ rules:
     learned_at: 2026-05-21
   - id: displayed-number-spec
     pattern: "\\b(updateElement|safeUpdateText)\\(\\s*['\"`]|\\b(revenue|profit|grossProfit|netProfit|investment|totalSales|totalPurchases|dueToReceive|dueToPay|stockValue|cashIn|cashOut|totalCashIn|totalCashOut|expected|cogs)\\s*[+\\-]?=[^=]"
-    applies_to: ["www/js/modules/day.js", "www/js/modules/finance.js", "www/js/modules/reports.js", "www/js/modules/analytics.js", "www/js/modules/outstanding.js", "www/js/modules/stock.js", "www/js/modules/cash-management.js", "www/js/utils/money.js", "www/js/utils/stock-replay.js", "www/js/utils/due-payments.js", "www/js/utils/cash-session.js", "www/js/utils/finance-*.js"]
+    applies_to: ["www/js/modules/day.js", "www/js/modules/money.js", "www/js/modules/insights.js", "www/js/modules/statements.js", "www/js/utils/business-metrics.js", "www/js/utils/statements.js", "www/js/modules/outstanding.js", "www/js/modules/stock.js", "www/js/modules/cash-management.js", "www/js/utils/money.js", "www/js/utils/stock-replay.js", "www/js/utils/due-payments.js", "www/js/utils/cash-session.js", "www/js/utils/finance-*.js"]
     message: |
       This line changes how a number on screen is calculated or shown.
       Update its definition in docs/calculations.md (spec ID) and its oracle test in
@@ -188,7 +188,7 @@ rules:
     message: |
       Bill history aggregated without the shared activity filter.
       Opening records carried from the old app are dues only: a period or activity
-      figure (Today, Reports, Finance, Analytics, counts, stock, anomalies) must go
+      figure (Today, Money, Insights, Statements, counts, stock, anomalies) must go
       through activityBills() / isOpeningRecord() from utils/money.js. Balances
       (Outstanding, aging, all-time dues) may use the full list on purpose.
     severity: warn

@@ -21,7 +21,6 @@ jest.mock('../firebase/firestore-service.js', () => ({
     }
 }));
 jest.mock('../services/printer.js', () => ({ PrinterService: { showImagePreview: jest.fn(() => true) } }));
-jest.mock('../modules/reports.js', () => ({ chartScaleMax: (v) => Math.max(1, ...v) }));
 
 const fs = require('fs');
 const path = require('path');
@@ -37,9 +36,10 @@ import { buildDayReportText, istDayKey } from '../utils/anomalies.js';
 import { buildBillShareText } from '../utils/bill-share.js';
 import { buildReminderText, buildStatement } from '../utils/due-reminder.js';
 import { AdminManager } from '../modules/admin.js';
-import { AnalyticsManager } from '../modules/analytics.js';
+import { MoneyManager } from '../modules/money.js';
+import { InsightsManager } from '../modules/insights.js';
+import { StatementsManager } from '../modules/statements.js';
 import { ExpensesManager } from '../modules/miscellaneous.js';
-import { FinanceManager } from '../modules/finance.js';
 import { ItemsManager } from '../modules/items.js';
 import { StockManager } from '../modules/stock.js';
 import { DiagnosticsManager } from '../modules/diagnostics.js';
@@ -322,8 +322,7 @@ describe('Hindi mode: no English UI words', () => {
         expect(found).toEqual([]);
     });
 
-    test('Reports, Analytics, Admin, Expenses, Stock, Finance, Items, Diagnostics and History parts drawn by JS', async () => {
-        const { ReportsManager } = jest.requireActual('../modules/reports.js');
+    test('Money, Insights, Statements, Admin, Expenses, Stock, Items, Diagnostics and History parts drawn by JS', async () => {
         FirebaseService.loadUsers.mockResolvedValue([
             { id: 'u1', name: 'Suresh', email: 'suresh@example.com', status: 'pending' },
             { id: 'u2', name: 'Ram Traders', email: 'ram@example.com', role: 'manager', status: 'active' }
@@ -336,22 +335,22 @@ describe('Hindi mode: no English UI words', () => {
             texts.push(textAndAttrs(clone));
         };
 
-        document.body.innerHTML = html('reports.html');
-        ReportsManager.populateFilters();
-        ReportsManager.renderTopItems(AppState.purchaseHistory, AppState.salesHistory);
-        ReportsManager.renderItemBreakdown(AppState.purchaseHistory, 'purchaseItemsBreakdown');
-        ReportsManager.renderRecentTransactions([], 'recentSalesList', 'sale');
-        ReportsManager.renderItemComparison(AppState.purchaseHistory, AppState.salesHistory);
-        texts.push(ReportsManager.getDateRangeText());
+        AppState.historyLoadedFrom = 0;
+        MoneyManager.snapshotsLoaded = true;
+        MoneyManager.sessionCache = new Map();
+        document.body.innerHTML = html('money.html');
+        document.getElementById('money').classList.add('active');
+        ['profit', 'cash', 'spending', 'worth'].forEach(sec => { MoneyManager.init(sec); grab(); });
+
+        InsightsManager.seasonDocs = [];
+        document.body.innerHTML = html('insights.html');
+        document.getElementById('insights').classList.add('active');
+        ['actions', 'items', 'parties', 'seasons'].forEach(sec => { InsightsManager.init(sec); grab(); });
+        InsightsManager.setPartyKind('purchases');
         grab();
 
-        document.body.innerHTML = html('analytics.html');
-        AnalyticsManager.renderOutstandingDues();
-        AnalyticsManager.renderRateTrends();
-        AnalyticsManager.renderItemsToFocus();
-        AnalyticsManager.renderTopPerformers();
-        AnalyticsManager.renderCustomerInsights();
-        grab();
+        document.body.innerHTML = html('statements.html');
+        ['day', 'month', 'party', 'item', 'csv'].forEach(k => { StatementsManager.open(k); grab(); });
 
         document.body.innerHTML = html('admin.html');
         AdminManager.activeTab = 'configure';
@@ -375,11 +374,6 @@ describe('Hindi mode: no English UI words', () => {
         await StockManager.renderAdjustmentHistory();
         grab();
 
-        document.body.innerHTML = html('finance.html');
-        FinanceManager.customAccounts = [{ name: 'Suresh', icon: '🏦', balance: 100, type: 'liability' }];
-        FinanceManager.renderCustomAccounts();
-        FinanceManager.renderWithdrawalHistory();
-        grab();
 
         document.body.innerHTML = html('items.html');
         ItemsManager.renderItemsTable('zzz');
@@ -402,7 +396,7 @@ describe('Hindi mode: no English UI words', () => {
 
         const text = texts.join('\n').replace(/<[^>]+>/g, ' ');
         expect(englishWords(text)).toEqual([]);
-        ['रिपोर्ट', 'सभी विक्रेता', 'एडमिन', 'मंज़ूर करें', 'दुकान के खर्च', 'घटाया', 'तनख़्वाह', 'पुराने बिल', 'बिल बना']
+        ['हिसाब', 'मुनाफ़ा', 'बही-खाता', 'तनख़्वाह', 'एडमिन', 'मंज़ूर करें', 'दुकान के खर्च', 'घटाया', 'तनख़्वाह', 'पुराने बिल', 'बिल बना']
             .forEach(s => expect(text).toContain(s));
     });
 
@@ -478,18 +472,18 @@ describe('Hindi mode: no English UI words', () => {
     });
 
     test('dates show Hindi month and day names; CSV headers follow the language with an English choice', () => {
-        const { csvHeaderRow, csvLanguage } = jest.requireActual('../modules/reports.js');
         const oct = new Date(2026, 9, 21, 10, 5);
         const dates = [formatWindowDate(oct.getTime()), Helpers.formatDate(oct), formatDateTimeIN(oct, { day: '2-digit', month: 'short' })].join(' ');
         expect(dates).toContain('अक्टू');
         expect(englishWords(dates)).toEqual([]);
-        expect(englishWords(csvHeaderRow(csvLanguage('hi', false)))).toEqual([]);
-        expect(csvLanguage('hi', true)).toBe('en');
-        expect(csvLanguage('en', false)).toBe('en');
-        expect(csvHeaderRow('en')).toContain('"Bill ID","Date"');
-        document.body.innerHTML = html('reports.html');
-        applyTranslations(document);
-        expect(document.getElementById('csvEnglishToggle').textContent).toContain('अंग्रेज़ी');
+        document.body.innerHTML = html('statements.html');
+        StatementsManager.csvEnglish = false;
+        StatementsManager.open('csv');
+        expect(englishWords(StatementsManager.current.csvHeader.join(' '))).toEqual([]);
+        expect(document.getElementById('csvEnglishToggle').parentElement.textContent).toContain('अंग्रेज़ी');
+        StatementsManager.set('csvEnglish', true);
+        expect(StatementsManager.current.csvHeader.slice(0, 2)).toEqual(['Date', 'Type']);
+        StatementsManager.csvEnglish = false;
     });
 
     test('/download shows one language, with an English | हिंदी switch', () => {

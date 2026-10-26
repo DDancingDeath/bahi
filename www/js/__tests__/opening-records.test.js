@@ -9,8 +9,7 @@
 import { DayManager } from '../modules/day.js';
 import { AnomaliesManager } from '../modules/anomalies.js';
 import { OutstandingManager } from '../modules/outstanding.js';
-import { FinanceManager } from '../modules/finance.js';
-import { ReportsManager } from '../modules/reports.js';
+import { outstandingTotals, billCount } from '../utils/business-metrics.js';
 import { CashManagementManager } from '../modules/cash-management.js';
 import { AppState } from '../utils/state.js';
 import { activityBills, isOpeningRecord } from '../utils/money.js';
@@ -94,10 +93,10 @@ describe('live case (fake values): ₹2,50,000 opening due today + ₹10 sale pa
         OutstandingManager.renderDue();
         expect(document.querySelector('#dueAging .aging-total').textContent.replace(/[^\d]/g, '')).toBe('250006');
         expect(document.querySelectorAll('#dueList .history-item')).toHaveLength(2);
-        expect(FinanceManager.calculateOutstanding().dueToReceive).toBe(250006);
+        expect(outstandingTotals({ purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory }).receivable.total).toBe(250006);
     });
 
-    test('Finance and Reports: 1 sale of ₹10 today', () => {
+    test('Money and Statements: 1 sale of ₹10 today', () => {
         const day = [new Date(2026, 9, 25).getTime(), new Date(2026, 9, 26).getTime()];
         const s = computeFinanceSummary({
             sources: { purchases: [], wholesaleSales: [], retailSales: AppState.retailSalesHistory, stockAdjustments: [] },
@@ -105,14 +104,8 @@ describe('live case (fake values): ₹2,50,000 opening due today + ₹10 sale pa
         });
         expect(s.sales).toEqual({ total: 10, count: 1, due: 6 });
 
-        document.body.innerHTML = ['reportsTotalSales', 'reportsSaleCount', 'reportsDueToReceive'].map(id => `<span id="${id}"></span>`).join('');
-        jest.spyOn(ReportsManager, 'renderTrendChart').mockImplementation(() => {});
-        jest.spyOn(ReportsManager, 'renderTopItems').mockImplementation(() => {});
-        ReportsManager.currentDateFilter = 'today';
-        ReportsManager.renderOverview();
-        expect(text('reportsSaleCount')).toBe('1');
-        expect(text('reportsTotalSales').replace(/[^\d]/g, '')).toBe('10');
-        expect(text('reportsDueToReceive').replace(/[^\d]/g, '')).toBe('250006');
+        expect(billCount({ retailSales: AppState.retailSalesHistory }, day[0], day[1]).sales).toBe(1);
+        expect(outstandingTotals({ retailSales: AppState.retailSalesHistory }).receivable.total).toBe(250006);
     });
 });
 

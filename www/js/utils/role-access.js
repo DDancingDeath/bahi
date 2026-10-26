@@ -41,12 +41,9 @@ const OWNER_ACCESS = Object.freeze({
 
 /** Page ids (navigation tab ids) that a permission controls. */
 export const TAB_PERMISSIONS = Object.freeze({
-    finance: 'finance',
     money: 'finance',
     insights: 'analytics',
     statements: 'reports',
-    reports: 'reports',
-    analytics: 'analytics',
     'wholesale-sales': 'wholesale'
 });
 
