@@ -34,6 +34,7 @@ export class TemplateLoader {
             'anomalies',
             'rate-trends',
             'money',
+            'insights',
             'health',
             'day',
             'cash-management',
@@ -83,6 +84,7 @@ export class TemplateLoader {
         appContent.insertAdjacentHTML('beforeend', templates.anomalies);
         appContent.insertAdjacentHTML('beforeend', templates['rate-trends']);
         appContent.insertAdjacentHTML('beforeend', templates.money);
+        appContent.insertAdjacentHTML('beforeend', templates.insights);
         appContent.insertAdjacentHTML('beforeend', templates.health);
         appContent.insertAdjacentHTML('beforeend', templates['cash-management']);
         appContent.insertAdjacentHTML('beforeend', templates.users);

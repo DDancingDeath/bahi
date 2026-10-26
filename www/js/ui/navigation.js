@@ -19,7 +19,8 @@ const RATES_ROUTES = Object.freeze({
 /** Route id -> { id (canonical), tab (page element id), section, nav (side-nav link id) }. */
 // Money / Insights / Statements (redesign): '<page>-<section>' opens a section, e.g. 'money-cash'.
 const SECTION_PAGES = Object.freeze({
-    money: ['profit', 'cash', 'spending', 'worth']
+    money: ['profit', 'cash', 'spending', 'worth'],
+    insights: ['actions', 'items', 'parties', 'seasons', 'trends', 'traffic']
 });
 
 function sectionRoute(tabId) {
@@ -216,6 +217,11 @@ const NavigationManager = {
         // Money (redesign §5.2): its code loads on first open
         if (route.tab === 'money' && window.app?.money) {
             setTimeout(() => window.app.money.init(route.section), 100);
+        }
+
+        // Insights (redesign §5.3): its code loads on first open
+        if (route.tab === 'insights' && window.app?.insights) {
+            setTimeout(() => window.app.insights.init(route.section), 100);
         }
 
         // Initialize analytics when Analytics tab is shown
