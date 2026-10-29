@@ -2217,6 +2217,12 @@ function defineRentSuite(prefix) {
         await assertSucceeds(changeUnit('legacyOwner', { date: `${PREV}-15`, del: [CUR], pub: TOKEN }));
     });
 
+    t('change of unit back-dated two months with a link: both unpaid later months go in the same write', async () => {
+        await seedChange(PREV2, null, { through: CUR, token: TOKEN });
+        await seed('rent_charges', `L1_${PREV}`, charge(PREV));
+        await assertSucceeds(changeUnit('legacyOwner', { date: `${PREV2}-15`, del: [PREV, CUR], pub: TOKEN }));
+    });
+
     t('change of unit: an occupied unit is never overwritten (any role)', async () => {
         await seedChange(CUR, 'LX');
         await seed('rent_leases', 'LX', lease({ unitId: 'U2', tenantId: 'T9', chargedThrough: CUR }));
