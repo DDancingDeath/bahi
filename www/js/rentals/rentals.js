@@ -925,9 +925,9 @@ async function addTenantToUnit(unitId) {
 }
 
 /** Tenants page: move an existing tenant into a vacant unit. */
-function moveIn(tenantId) {
+async function moveIn(tenantId) {
     const tenant = store.snapshot().tenants.find(x => x.id === tenantId);
-    return tenant && toUnit(tenant);
+    if (tenant) await toUnit(tenant);
 }
 
 function fillRent(select) {
