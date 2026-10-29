@@ -9,7 +9,7 @@ import { NavigationManager } from '../ui/navigation.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { TemplateLoader } from '../utils/template-loader.js';
 import { Helpers } from '../utils/helpers.js';
-import { todayLocalISO } from '../utils/dates.js';
+import { todayLocalISO, localISODaysAgo } from '../utils/dates.js';
 import { openExternal } from '../utils/open-external.js';
 import { formatINR, whatsAppReminderUrl } from '../utils/due-reminder.js';
 import { t, getLang, applyTranslations, LANG_CHANGE_EVENT } from '../i18n/index.js';
@@ -21,7 +21,7 @@ import { APP_IDENTITY } from '../config/app-identity.js';
 import { isShareToken, publicLink } from './rent-public.js';
 import {
     UNIT_TYPES, VIEW_KEY, unitType, unitRows, summarize, propertySummaries, groupByType, filterRows,
-    placeText, typedPlace, unitExtraError
+    placeText, typedPlace, unitExtraError, vacantByProperty
 } from './rent-views.js';
 import {
     PROPERTY_KINDS, PAYMENT_MODES, MAX_PROPERTIES, MAX_UNITS_PER_PROPERTY, normalizeRentSettings,
@@ -655,6 +655,7 @@ function renderTenants(d) {
             <input id="rentTenantPhone" type="tel" maxlength="20" placeholder="${esc(t('ui.rent.phone_required'))}">
             <input id="rentTenantPhone2" type="tel" maxlength="20" placeholder="${esc(t('ui.rent.phone2'))}">
             <input id="rentTenantNotes" type="text" maxlength="500" placeholder="${esc(t('ui.rent.notes'))}">
+            ${unitPickHtml('rentTenantUnit', d, ix)}
             <button type="button" class="rent-btn rent-btn-primary" onclick="window.app.rentals.addTenant()">${esc(t('ui.rent.add'))}</button>
         </div>` : '';
     const rows = [...d.tenants].sort((a, b) => a.name.localeCompare(b.name)).map(tn => {
@@ -689,24 +690,33 @@ async function addTenant() {
     const err = tenantError(raw);
     if (err) return UIManager.showToast(t(err), 'error');
     const tn = { name: raw.name, phone: mobile10(raw.phone), notes: raw.notes, ...(raw.phone2 ? { phone2: mobile10(raw.phone2) } : {}) };
+    const unitId = val('rentTenantUnit');
+    if (unitId) return toUnit(tn, unitId);
     await saveRent(() => store.addTenant(tn));
 }
 
 async function editTenant(id) {
-    const tn = store.snapshot().tenants.find(x => x.id === id);
+    const d = store.snapshot();
+    const tn = d.tenants.find(x => x.id === id);
     if (!tn) return;
+    const lease = d.leases.find(l => l.tenantId === id);
     const ok = await dialog(`<h3>${esc(t('ui.rent.edit'))}</h3>
         <label class="rent-label">${esc(t('ui.rent.tenant_name'))}<input id="rentEditName" type="text" maxlength="80" value="${esc(tn.name)}"></label>
         <label class="rent-label">${esc(t('ui.rent.phone_required'))}<input id="rentEditPhone" type="tel" maxlength="20" value="${esc(tn.phone || '')}"></label>
         <label class="rent-label">${esc(t('ui.rent.phone2'))}<input id="rentEditPhone2" type="tel" maxlength="20" value="${esc(tn.phone2 || '')}"></label>
-        <label class="rent-label">${esc(t('ui.rent.notes'))}<input id="rentEditNotes" type="text" maxlength="500" value="${esc(tn.notes || '')}"></label>`);
+        <label class="rent-label">${esc(t('ui.rent.notes'))}<input id="rentEditNotes" type="text" maxlength="500" value="${esc(tn.notes || '')}"></label>
+        ${unitPickHtml('rentEditUnit', d, index(d), { current: lease?.unitId })}`);
     if (!ok) return;
     const raw = { name: val('rentEditName'), phone: val('rentEditPhone'), phone2: val('rentEditPhone2'), notes: val('rentEditNotes') };
     const err = tenantError(raw);
     if (err) return UIManager.showToast(t(err), 'error');
     const next = { name: raw.name, phone: mobile10(raw.phone), notes: raw.notes, phone2: raw.phone2 ? mobile10(raw.phone2) : null };
-    await saveRent(() => store.updateTenant(id, next));
+    const pick = val('rentEditUnit');
+    if (await saveRent(() => store.updateTenant(id, next)) === null) return;
     refreshLinkNames(l => l.tenantId === id);
+    if (pick === (lease?.unitId || '')) return;
+    if (pick) await toUnit({ id, name: next.name }, pick);
+    else await moveOut(lease.id);
 }
 
 async function archiveTenant(id) {
@@ -786,11 +796,11 @@ const numOrNull = (id) => (val(id) === '' ? null : Number(val(id)));
  * Reads the tenant section: null when Add unit is saved as Vacant, else
  * {error} or {tenant | tenantId, lease, meter}. Nothing is saved on an error.
  */
-function readTenantSection({ newUnit = false } = {}) {
+function readTenantSection({ newUnit = false, given = null } = {}) {
     if (document.getElementById('rentTOn') && !checked('rentTOn')) return null;
-    const tenantId = val('rentTPick') || null;
-    let tenant = null;
-    if (!tenantId) {
+    const tenantId = given ? null : val('rentTPick') || null;
+    let tenant = given;
+    if (!tenantId && !tenant) {
         const raw = { name: val('rentTName'), phone: val('rentTPhone'), phone2: val('rentTPhone2') };
         const err = tenantError(raw);
         if (err) return { error: err };
@@ -814,21 +824,70 @@ function readTenantSection({ newUnit = false } = {}) {
     return { tenant, tenantId, lease, meter };
 }
 
-/** Saves a move-in from the tenant section (one batch); true when saved. */
-async function saveMoveIn({ unit, newUnit, occ, defs }) {
+/** Saves a move-in from the tenant section; true when saved. */
+async function saveMoveIn({ unit, newUnit, occ, defs, from = null }) {
     try {
-        const tenantName = occ.tenant?.name || store.snapshot().tenants.find(x => x.id === occ.tenantId)?.name || '';
-        const res = await store.moveIn({ unit, newUnit, tenant: occ.tenant, tenantId: occ.tenantId, tenantName, lease: occ.lease, meter: occ.meter, currentMonth: state.month });
+        const d = store.snapshot();
+        const tenantName = occ.tenant?.name || d.tenants.find(x => x.id === occ.tenantId)?.name || '';
+        const res = newUnit
+            ? await store.moveIn({ unit, newUnit, tenant: occ.tenant, tenantId: occ.tenantId, tenantName, lease: occ.lease, meter: occ.meter, currentMonth: state.month })
+            : await store.assignUnit({
+                unitId: unit.id, tenant: occ.tenant, tenantId: occ.tenantId, fromLeaseId: from?.id || null, lease: occ.lease, currentMonth: state.month,
+                names: { tenantName, oldLabel: d.units.find(u => u.id === from?.unitId)?.label }
+            });
         const first = firstMonthRent(occ.lease.rent, occ.lease.startDate, occ.lease.proRate);
-        UIManager.showToast(t(res.charged ? 'msg.rent.moved_in_charged' : 'msg.rent.moved_in', { amount: formatINR(first) }), 'success');
-        AuditService.log('RENT_MOVE_IN', { tenantId: res.tenantId, unitId: res.unitId, rent: occ.lease.rent, startDate: occ.lease.startDate }).catch(auditWarn);
+        UIManager.showToast(t(from ? 'msg.rent.unit_changed' : res.charged ? 'msg.rent.moved_in_charged' : 'msg.rent.moved_in', { amount: formatINR(first) }), 'success');
+        AuditService.log(from ? 'RENT_UNIT_CHANGE' : 'RENT_MOVE_IN', {
+            tenantId: res.tenantId, unitId: res.unitId, rent: occ.lease.rent, startDate: occ.lease.startDate, fromLeaseId: from?.id || null
+        }).catch(auditWarn);
         if (defs?.tenantLink && isManager()) await linkNewLease({ unit, res, occ, defs });
         return true;
     } catch (e) {
         console.error('Move-in not saved:', e);
-        UIManager.showToast(t(e?.code === 'permission-denied' ? 'msg.rent.not_allowed' : 'msg.rent.save_failed'), 'error');
+        UIManager.showToast(t(MOVE_ERRORS.includes(e?.message) ? `msg.rent.${e.message}` : e?.code === 'permission-denied' ? 'msg.rent.not_allowed' : 'msg.rent.save_failed'), 'error');
         return false;
     }
+}
+
+const MOVE_ERRORS = ['unit_taken', 'tenant_changed', 'later_paid', 'bad_move_date'];
+const EDIT_DAYS = 2;
+
+/** Units a tenant can move into, grouped by property; `current` (the tenant's unit) is selected. */
+function unitPickHtml(id, d, ix, { current = '', none = true, attrs = '' } = {}) {
+    const groups = vacantByProperty(d.properties, d.units, current).map(g => `<optgroup label="${esc(g.property.name)}">${g.units.map(u => {
+        const type = knownType(u, g.property);
+        const now = u.id === current;
+        return `<option value="${esc(u.id)}" data-rent="${esc(u.rent || 0)}"${now ? ' selected' : ''}>${esc(typedPlace(type ? typeWord(type) : '', u.label, ''))}${now ? ` ${esc(t('ui.rent.unit_now'))}` : ''}</option>`;
+    }).join('')}</optgroup>`).join('');
+    return `<label class="rent-label">${esc(t('ui.rent.unit'))}<select id="${id}"${attrs}>${none ? `<option value="">${esc(t('ui.rent.unit_none'))}</option>` : ''}${groups}</select></label>`;
+}
+
+/** A tenant (new, or {id, name}) moves into a vacant unit (picked here if not given) or changes unit (asks first). */
+async function toUnit(tenant, unitId = '') {
+    const d = store.snapshot();
+    const ix = index(d);
+    const pick = unitId ? null : vacantByProperty(d.properties, d.units)[0]?.units[0];
+    const shown = pick || ix.units.get(unitId);
+    if (!shown || shown.leaseId) return UIManager.showToast(t(unitId ? 'msg.rent.unit_taken' : 'msg.rent.no_vacant_unit'), 'error');
+    const from = d.leases.find(l => tenant.id && l.tenantId === tenant.id);
+    const defs = await defaults();
+    const ok = await dialog(`<h3>${esc(t(from ? 'ui.rent.change_unit' : 'ui.rent.move_in'))}${pick ? '' : `: ${esc(placeOf(ix, unitId))}`}</h3>
+        ${pick ? unitPickHtml('rentLeaseUnit', d, ix, { none: false, attrs: ' onchange="window.app.rentals.fillRent(this)"' }) : ''}
+        ${tenantSectionHtml({ rent: shown.rent, fixedTenant: { id: '', ...tenant }, defs })}`);
+    if (!ok) return;
+    const unit = pick ? ix.units.get(val('rentLeaseUnit')) || pick : shown;
+    const occ = readTenantSection({ given: tenant.id ? null : tenant });
+    if (occ?.error) return UIManager.showToast(t(occ.error), 'error');
+    if (from) {
+        const { startDate: date, startMonth: month } = occ.lease;
+        if (!isOwner() && date < localISODaysAgo(EDIT_DAYS)) return UIManager.showToast(t('msg.rent.move_date_window', { days: EDIT_DAYS }), 'error');
+        const ask = t('msg.rent.change_unit_confirm', {
+            name: tenant.name, from: placeOf(ix, from.unitId), to: placeOf(ix, unit.id), date: dateLabel(date),
+            month: monthLabel(month, getLang()), dues: formatINR(leaseDues(d.charges, from.id).total)
+        });
+        if (!await UIManager.showModal(ask, t('ui.rent.change_unit'), true)) return;
+    }
+    await saveMoveIn({ unit, newUnit: false, occ, defs, from });
 }
 
 /** Settings › Rentals "Make a tenant link for new leases": the link for a lease just moved in (never blocks the move-in). */
@@ -866,25 +925,9 @@ async function addTenantToUnit(unitId) {
 }
 
 /** Tenants page: move an existing tenant into a vacant unit. */
-async function moveIn(tenantId) {
-    const d = store.snapshot();
-    const ix = index(d);
-    const tenant = ix.tenants.get(tenantId);
-    const vacant = d.units.filter(u => !u.leaseId);
-    if (!tenant) return;
-    if (!vacant.length) return UIManager.showToast(t('msg.rent.no_vacant_unit'), 'info');
-    // Settings › Rentals defaults fill a NEW lease; existing leases keep their own values.
-    const defs = await defaults();
-    const options = vacant.map(u => `<option value="${esc(u.id)}" data-rent="${esc(u.rent || 0)}">${esc(placeOf(ix, u.id))}</option>`).join('');
-    const ok = await dialog(`<h3>${esc(t('ui.rent.move_in'))}</h3>
-        <label class="rent-label">${esc(t('ui.rent.unit'))}<select id="rentLeaseUnit" onchange="window.app.rentals.fillRent(this)">${options}</select></label>
-        ${tenantSectionHtml({ rent: vacant[0].rent, fixedTenant: tenant, defs })}`);
-    if (!ok) return;
-    const unit = ix.units.get(val('rentLeaseUnit'));
-    if (!unit || unit.leaseId) return UIManager.showToast(t('msg.rent.no_vacant_unit'), 'error');
-    const occ = readTenantSection();
-    if (occ?.error) return UIManager.showToast(t(occ.error), 'error');
-    await saveMoveIn({ unit, newUnit: false, occ, defs });
+function moveIn(tenantId) {
+    const tenant = store.snapshot().tenants.find(x => x.id === tenantId);
+    return tenant && toUnit(tenant);
 }
 
 function fillRent(select) {
@@ -1138,4 +1181,4 @@ export const RentalsModule = {
     }
 };
 
-export const _test = { state, accounts, index, render, maybeCharge, moveIn, placeOf, linkPlace };
+export const _test = { state, accounts, index, render, maybeCharge, moveIn, placeOf, linkPlace, toUnit, editTenant, addTenant };

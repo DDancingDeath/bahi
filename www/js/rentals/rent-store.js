@@ -198,6 +198,31 @@ export async function removeShareLink(lease) {
     await batch.commit();
 }
 
+const newTenantDoc = (tn) => created({ name: tn.name, phone: tn.phone, ...(tn.phone2 ? { phone2: tn.phone2 } : {}), notes: tn.notes || '' });
+const hasPayment = (s) => s.exists && ((Number(s.data().paid) || 0) > 0 || (s.data().payments || []).length > 0);
+
+/** A new active lease (and its first charge once its month has begun) via put(ref, data). */
+function putLease(put, leaseRef, { unitId, propertyId, tenantId, lease, currentMonth, names, extra = {} }) {
+    const now = Date.now();
+    const startMonth = lease.startDate.slice(0, 7);
+    const doc = {
+        unitId, propertyId, tenantId,
+        rent: lease.rent, dueDay: lease.dueDay, startMonth, startDate: lease.startDate,
+        proRate: !!lease.proRate, endMonth: null, deposit: lease.deposit || 0, increasePct: lease.increasePct,
+        rentSince: startMonth, elecMode: lease.elecMode, status: 'active', chargedThrough: null,
+        ...extra, createdAt: now, createdBy: uid(), updatedAt: now, updatedBy: uid()
+    };
+    if (lease.proRate) doc.firstRent = firstMonthRent(lease.rent, lease.startDate, true);
+    if (lease.elecMode === 'own' && lease.meterNo) doc.meterNo = String(lease.meterNo).slice(0, 40);
+    const charged = startMonth <= currentMonth;
+    if (charged) {
+        doc.chargedThrough = startMonth;
+        put(coll('rent_charges').doc(chargeId(leaseRef.id, startMonth)), { ...newCharge({ id: leaseRef.id, ...doc }, startMonth, names), updatedBy: uid() });
+    }
+    put(leaseRef, doc);
+    return charged;
+}
+
 /**
  * Move-in in ONE batch (also "Add unit" with its tenant): the unit (new, or an
  * existing vacant one), the tenant (new, or an existing one), the lease and, when
@@ -223,26 +248,12 @@ export async function moveIn({ unit, newUnit = false, tenant = null, tenantId = 
     if (!tid) {
         const tenantRef = coll('rent_tenants').doc();
         tid = tenantRef.id;
-        batch.set(tenantRef, created({ name: tenant.name, phone: tenant.phone, ...(tenant.phone2 ? { phone2: tenant.phone2 } : {}), notes: tenant.notes || '' }));
+        batch.set(tenantRef, newTenantDoc(tenant));
     }
-    const startMonth = lease.startDate.slice(0, 7);
-    const doc = {
-        unitId: unitRef.id, propertyId: unit.propertyId, tenantId: tid,
-        rent: lease.rent, dueDay: lease.dueDay, startMonth, startDate: lease.startDate,
-        proRate: !!lease.proRate, endMonth: null, deposit: lease.deposit || 0, increasePct: lease.increasePct,
-        rentSince: startMonth, elecMode: lease.elecMode, status: 'active', chargedThrough: null,
-        createdAt: now, createdBy: uid(), updatedAt: now, updatedBy: uid()
-    };
-    if (lease.proRate) doc.firstRent = firstMonthRent(lease.rent, lease.startDate, true);
-    if (lease.elecMode === 'own' && lease.meterNo) doc.meterNo = String(lease.meterNo).slice(0, 40);
-    const charged = startMonth <= currentMonth;
-    if (charged) {
-        doc.chargedThrough = startMonth;
-        const names = { tenantName: tenant?.name || tenantName || '', unitLabel: unit.label || '' };
-        batch.set(coll('rent_charges').doc(chargeId(leaseRef.id, startMonth)),
-            { ...newCharge({ id: leaseRef.id, ...doc }, startMonth, names), updatedBy: uid() });
-    }
-    batch.set(leaseRef, doc);
+    const charged = putLease((r, x) => batch.set(r, x), leaseRef, {
+        unitId: unitRef.id, propertyId: unit.propertyId, tenantId: tid, lease, currentMonth,
+        names: { tenantName: tenant?.name || tenantName || '', unitLabel: unit.label || '' }
+    });
     if (newUnit) {
         batch.set(unitRef, created({
             propertyId: unit.propertyId, label: unit.label, rent: unit.rent, type: unit.type,
@@ -257,6 +268,56 @@ export async function moveIn({ unit, newUnit = false, tenant = null, tenantId = 
     }
     await batch.commit();
     return { unitId: unitRef.id, tenantId: tid, leaseId: leaseRef.id, charged };
+}
+
+/**
+ * Move into a vacant unit or (fromLeaseId) change unit, the old lease ending with the move month.
+ * Writes the tenant or old lease, so a racing phone retries.
+ * @throws {Error} 'unit_taken' | 'tenant_changed' | 'bad_move_date' | 'later_paid' | 'missing'
+ */
+
+export async function assignUnit({ unitId, tenant = null, tenantId = null, fromLeaseId = null, lease, currentMonth, names = {} }) {
+    const move = lease.startDate.slice(0, 7);
+    if (fromLeaseId) {
+        if (move > currentMonth) throw new Error('bad_move_date');
+        await chargeLease(fromLeaseId, move, { tenantName: names.tenantName, unitLabel: names.oldLabel });
+    }
+    const unitRef = coll('rent_units').doc(unitId);
+    const tenantRef = tenantId ? coll('rent_tenants').doc(tenantId) : coll('rent_tenants').doc();
+    const leaseRef = coll('rent_leases').doc();
+    const nm = { tenantName: tenant?.name || names.tenantName || '' };
+    const res = await FirebaseService.db.runTransaction(async (tx) => {
+        const unit = (await tx.get(unitRef)).data();
+        if (!unit || unit.archived) throw new Error('missing');
+        if (unit.leaseId) throw new Error('unit_taken');
+        let end = null;
+
+        if (tenantId) {
+            if (!fromLeaseId && !(await tx.get(tenantRef)).exists) throw new Error('missing');
+            // Outside the transaction but re-run on each retry.
+            const q = await coll('rent_leases').where('tenantId', '==', tenantId).where('status', '==', 'active').limit(2).get();
+            if (q.size > 1 || (q.docs[0]?.id || null) !== fromLeaseId) throw new Error('tenant_changed');
+        }
+        if (fromLeaseId) {
+            const old = { id: fromLeaseId, ...(await tx.get(coll('rent_leases').doc(fromLeaseId))).data() };
+            if (old.status !== 'active' || old.tenantId !== tenantId) throw new Error('tenant_changed');
+            if (move < old.startMonth) throw new Error('bad_move_date');
+            end = await endInTx(tx, old, move);
+        }
+        const by = { updatedAt: Date.now(), updatedBy: uid() };
+        if (end) end();
+        else if (tenantId) tx.update(tenantRef, by);
+        else tx.set(tenantRef, newTenantDoc(tenant));
+        nm.unitLabel = unit.label || '';
+        // A change of unit is already at the rules' read limit: its first month is charged just after.
+        const charged = putLease((r, x) => tx.set(r, x), leaseRef, {
+            unitId, propertyId: unit.propertyId, tenantId: tenantRef.id, lease, currentMonth: end ? '' : currentMonth, names: nm, extra: end ? { fromLeaseId } : {}
+        });
+        tx.update(unitRef, { leaseId: leaseRef.id, ...by });
+        return { unitId, tenantId: tenantRef.id, leaseId: leaseRef.id, charged };
+    });
+    if (fromLeaseId) res.charged = (await chargeLease(res.leaseId, currentMonth, nm).catch(() => 0)) > 0;
+    return res;
 }
 
 /**
@@ -308,19 +369,24 @@ export async function endLease(leaseId, endMonth, currentMonth, names = {}) {
         const lease = { id: snap.id, ...snap.data() };
         if (lease.status !== 'active' || endMonth < lease.startMonth) throw new Error('bad_month');
         if (!isMonth(lease.chargedThrough) || lease.chargedThrough < endMonth) throw new Error('not_charged');
-        const later = lease.chargedThrough > endMonth ? monthRange(addMonths(endMonth, 1), lease.chargedThrough) : [];
-        const laterSnaps = await Promise.all(later.map(m => tx.get(coll('rent_charges').doc(chargeId(lease.id, m)))));
-        if (laterSnaps.some(s => s.exists && ((Number(s.data().paid) || 0) > 0 || (s.data().payments || []).length))) {
-            throw new Error('later_paid');
-        }
-        const pub = await readPublic(tx, lease);
-        const now = Date.now();
-        laterSnaps.filter(s => s.exists).forEach(s => tx.delete(s.ref));
-        tx.update(leaseRef, { status: 'ended', endMonth, chargedThrough: endMonth, updatedAt: now, updatedBy: uid() });
-        if (pub) tx.set(pub.ref, withLease(pub.data, { ...lease, status: 'ended', endMonth }));
-        tx.update(coll('rent_units').doc(lease.unitId), { leaseId: null, updatedAt: now, updatedBy: uid() });
-        return later.length;
+        return (await endInTx(tx, lease, endMonth))();
     });
+}
+
+/** Move-out reads inside a transaction (later months, link); returns the writes. @throws {Error} 'later_paid' */
+
+async function endInTx(tx, lease, endMonth) {
+    const later = await Promise.all(monthRange(addMonths(endMonth, 1), lease.chargedThrough).map(m => tx.get(coll('rent_charges').doc(chargeId(lease.id, m)))));
+    if (later.some(hasPayment)) throw new Error('later_paid');
+    const pub = await readPublic(tx, lease);
+    return () => {
+        const by = { updatedAt: Date.now(), updatedBy: uid() };
+        later.filter(s => s.exists).forEach(s => tx.delete(s.ref));
+        tx.update(coll('rent_leases').doc(lease.id), { status: 'ended', endMonth, chargedThrough: endMonth, ...by });
+        if (pub) tx.set(pub.ref, withLease(pub.data, { ...lease, status: 'ended', endMonth }));
+        tx.update(coll('rent_units').doc(lease.unitId), { leaseId: null, ...by });
+        return later.length;
+    };
 }
 
 /**

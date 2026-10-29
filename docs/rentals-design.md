@@ -489,3 +489,32 @@ if electricity is paid separately"*.
 - **Yearly increase** counts from the start date's anniversary (RENT-6). First month
   full by default, optional pro-rating (RENT-11).
 
+
+## 10. Unit on the tenant form (owner, 2026-10-30)
+
+Owner: *"maybe we should have unit option in tenant page"*.
+
+- **Tenants page:** Add tenant and Edit have a **Unit** select: "No unit", then the vacant
+  units grouped by property (`<optgroup>`, `rent-views.js vacantByProperty`); a tenant's
+  current unit is shown selected. **Move in** uses the same grouped list.
+- **New tenant + unit, or a tenant without a lease:** the Move in fields (start date,
+  pro-rate, rent from the unit, due day from Settings › Rentals, else the 10th), then one
+  transaction (`rent-store.js assignUnit`). Every move-in into an existing unit now uses it,
+  so a unit taken on another phone is refused with "no longer vacant".
+- **Change unit** (tenant with an active lease picks another unit; asks first and says the
+  old unit's dues stay): one transaction ends the old lease with the move month exactly as a
+  move-out (`endMonth` = `chargedThrough` = move month, unpaid later months removed, a paid
+  one blocks it, the link snapshot shows "Moved out") and creates the new lease with
+  `fromLeaseId`. The new lease's first month is charged right after by `chargeLease` (the
+  write is already at the rules' 20 document-read limit). "No unit" for a tenant with a lease
+  opens Move out.
+- **Transaction reads:** the unit (must have `leaseId == null`), the tenant (move-in only),
+  one query `tenantId == x && status == active` (limit 2, must be exactly the lease the
+  phone saw) and, for a change, the old lease, its later months and its link snapshot. It
+  writes the tenant (move-in) or the old lease (change), so two phones racing for one tenant
+  conflict and the retry sees the other's lease. About 3–4 reads per move.
+- **Rules:** a new lease's property must be its unit's and its tenant must exist. With
+  `fromLeaseId` (never changed later): that lease was active, ends in the same write with
+  `endMonth` = the new start month, belongs to the same tenant and another unit; non-owners
+  can't back-date the move more than 2 days (IST). Unit `leaseId` rules are unchanged, so an
+  occupied unit is never overwritten.
