@@ -11,7 +11,7 @@ import { UIManager } from '../ui/ui-manager.js';
 import { Helpers } from '../utils/helpers.js';
 import { todayLocalISO, parseLocalDate, parseAnyBillDate, displayLocale } from '../utils/dates.js';
 import { needsHistoryFrom, ensureHistoryFrom } from '../utils/history-window.js';
-import { sessionTotals, parseCashAmount, isNotCounted, lastCountedSession, autoCloseFields, sessionForDate, duplicateSessionDays } from '../utils/cash-session.js';
+import { sessionTotals, parseCashAmount, isNotCounted, lastCountedSession, autoCloseFields } from '../utils/cash-session.js';
 import { round2, outstandingDue } from '../utils/money.js';
 import { evaluateCashCount, toFlags } from '../utils/bill-checks.js';
 import { OutstandingManager } from './outstanding.js';
@@ -39,6 +39,10 @@ function startCashCloseRun(session, expected, counted, difference) {
 /** Cash-tab bill picker values that are not bills. */
 const DUE_BILL_NONE = '__none__';
 const DUE_BILL_UNLINKED = '__nobill__';
+
+/** Sessions read when Cash opens (today and the one before), and per "Load older" (#34). */
+const RECENT_SESSIONS = 2;
+const OLDER_SESSIONS_PAGE = 30;
 
 const sessionRef = (sessionId) => {
     const name = window.getCollection ? window.getCollection('cashManagement') : 'cashManagement';
@@ -85,9 +89,7 @@ export class CashManagementManager {
      */
     static async init() {
         await UIManager.withLoading(async () => {
-            // Load all sessions once and cache
-            const sessions = await FirebaseService.loadCashSessions();
-            this.cachedSessions = sessions;
+            const sessions = await this.loadRecentSessions();
             
             // Auto sign-out any previous day sessions that weren't closed
             await this.autoSignOutPreviousDays(sessions);
@@ -379,12 +381,58 @@ export class CashManagementManager {
     }
 
     /**
+     * Reads the latest sessions (today and the one before, #34) and merges
+     * them into the cache; older days already loaded with "Load older" stay.
+     * @returns {Promise<Object[]>} the cache
+     */
+    static async loadRecentSessions() {
+        const page = await FirebaseService.loadCashSessionsPage(RECENT_SESSIONS);
+        const fresh = new Set(page.sessions.map(s => s.id));
+        const kept = (this.cachedSessions || []).filter(s => !fresh.has(s.id));
+        if (!this.olderCursor) {
+            this.olderCursor = page.last;
+            this.hasOlderSessions = page.more;
+        }
+        this.cachedSessions = [...page.sessions, ...kept];
+        return this.cachedSessions;
+    }
+
+    /** Next page of older days, added to the cache ("Load older"). */
+    static async loadOlderSessions() {
+        if (!this.olderCursor) return;
+        const button = document.getElementById('cashLoadOlder');
+        if (button) button.disabled = true;
+        try {
+            const page = await FirebaseService.loadCashSessionsPage(OLDER_SESSIONS_PAGE, this.olderCursor);
+            const known = new Set((this.cachedSessions || []).map(s => s.id));
+            this.cachedSessions = [...(this.cachedSessions || []), ...page.sessions.filter(s => !known.has(s.id))];
+            this.olderCursor = page.last;
+            this.hasOlderSessions = page.more;
+            this.renderHistoryFromCache();
+        } catch (error) {
+            console.error('Error loading older cash days:', error);
+            UIManager.showToast(t('ui.cash.failed_load_history'));
+            if (button) button.disabled = false;
+        }
+    }
+
+    /** Puts a session (new or changed) into the cache. */
+    static cacheSession(session) {
+        if (!session?.id) return;
+        const list = this.cachedSessions || [];
+        const idx = list.findIndex(s => s.id === session.id);
+        if (idx === -1) list.unshift(session);
+        else list[idx] = session;
+        this.cachedSessions = list;
+    }
+
+    /**
      * Load today's cash session from cached sessions
      * @param {Array} sessions - Cached sessions array
      */
     static loadTodaySessionFromCache(sessions) {
         const today = todayLocalISO(); // YYYY-MM-DD (local day)
-        this.todaySession = sessionForDate(sessions, today);
+        this.todaySession = sessions.find(s => s.date === today) || null;
     }
 
     /**
@@ -396,9 +444,10 @@ export class CashManagementManager {
     static async loadTodaySession() {
         try {
             const today = todayLocalISO(); // YYYY-MM-DD (local day)
-            const sessions = await FirebaseService.loadCashSessions();
+            const sessions = await FirebaseService.loadCashSessionsForDate(today);
             
-            this.todaySession = sessionForDate(sessions, today);
+            this.todaySession = sessions.find(s => s.date === today);
+            if (this.todaySession) this.cacheSession(this.todaySession);
             
             if (this.todaySession) {
                 // Session exists - calculate transactions
@@ -735,7 +784,7 @@ export class CashManagementManager {
 
         try {
             // Compare with the last real count (days closed without a count are skipped, #101)
-            const sessions = await FirebaseService.loadCashSessions();
+            const sessions = this.cachedSessions || await this.loadRecentSessions();
             const lastCounted = lastCountedSession(sessions);
             
             if (lastCounted) {
@@ -752,6 +801,7 @@ export class CashManagementManager {
             }
 
             const session = {
+                id: Helpers.generateId(),
                 date: todayLocalISO(),
                 openingBalance: amount,
                 signInTime: new Date().toISOString(),
@@ -762,15 +812,13 @@ export class CashManagementManager {
             };
             if (openingNotes) session.openingNotes = openingNotes;
 
-            const { session: opened, joined } = await FirebaseService.openCashSession(session);
-            this.todaySession = opened;
+            await FirebaseService.saveCashSession(session);
+            this.todaySession = session;
             await this.calculateTodayTransactions();
             this.updateUI();
             this.renderHistory();
             
-            UIManager.showToast(joined
-                ? t('msg.cash.joined_open_session', { name: opened.userName || '', amount: opened.openingBalance })
-                : t('msg.cash.cash_signed_in_successfully'));
+            UIManager.showToast(t('msg.cash.cash_signed_in_successfully'));
             
             // Clear inputs
             document.getElementById('cashSignInAmount').value = '';
@@ -811,7 +859,6 @@ export class CashManagementManager {
             signOutTime: new Date().toISOString(),
             signedOut: true,
             counted: true,
-            closedBy: AppState.currentUser?.uid || 'unknown',
             transactions: {
                 cashSales: this.todayTransactions.cashSales,
                 cashPurchases: this.todayTransactions.cashPurchases,
@@ -1028,9 +1075,9 @@ export class CashManagementManager {
         if (!container) return;
 
         try {
-            const sessions = await FirebaseService.loadCashSessions();
-            this.cachedSessions = sessions; // Update cache
-            this.renderSessionList(container, sessions);
+            if (!this.cachedSessions) await this.loadRecentSessions();
+            if (this.todaySession) this.cacheSession(this.todaySession);
+            this.renderSessionList(container, [...this.cachedSessions]);
         } catch (error) {
             console.error('Error rendering history:', error);
             container.innerHTML = `<p style="text-align: center; color: #ef4444; padding: 20px;">${L('ui.cash.failed_load_history')}</p>`;
@@ -1045,14 +1092,18 @@ export class CashManagementManager {
      */
     static renderSessionList(container, sessions) {
         // Roles & access (#84): without "Past cash days" only today and days still waiting for a count
-        if (!can(AppState.userRole, 'oldCashSessions', AppState.settings?.roleAccess)) {
+        const pastDays = can(AppState.userRole, 'oldCashSessions', AppState.settings?.roleAccess);
+        if (!pastDays) {
             const today = todayLocalISO();
             sessions = sessions.filter(s => s.date === today || isNotCounted(s));
         }
         sessions.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        const loadOlder = pastDays && this.hasOlderSessions
+            ? `<button type="button" id="cashLoadOlder" onclick="window.app.cashManagement.loadOlder()" style="display: block; margin: 12px auto 4px; background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; padding: 8px 16px; border-radius: 6px; font-weight: 600;">${L('ui.cash.load_older')}</button>`
+            : '';
 
         if (sessions.length === 0) {
-            container.innerHTML = `<p style="text-align: center; color: #6c757d; padding: 20px;">${L('ui.cash.no_history')}</p>`;
+            container.innerHTML = `<p style="text-align: center; color: #6c757d; padding: 20px;">${L('ui.cash.no_history')}</p>${loadOlder}`;
             return;
         }
 
@@ -1067,14 +1118,8 @@ export class CashManagementManager {
                 <strong>${Helpers.escapeHtml(tn('ui.cash.days_not_counted', notCounted.length))}</strong>
                 <div style="margin-top: 4px;">${L('ui.cash.tap_day_to_count')} ${notCounted.map(s => `<a href="#" onclick="window.app.cashManagement.showDetails('${Helpers.escapeJsAttr(s.date)}'); return false;" style="color: #9a3412; font-weight: 600;">${Helpers.escapeHtml(dayLabel(s))}</a>`).join(', ')}</div>
             </div>` : '';
-        const dupDays = AppState.userRole === 'owner' ? duplicateSessionDays(sessions) : [];
-        const duplicates = dupDays.length > 0 ? `
-            <div style="background: #fef2f2; border: 1px solid #fca5a5; border-radius: 8px; padding: 10px; margin-bottom: 10px; font-size: 13px; color: #991b1b;">
-                <strong>${Helpers.escapeHtml(tn('ui.cash.duplicate_days', dupDays.length))}</strong>
-                <div style="margin-top: 4px;">${dupDays.map(d => Helpers.escapeHtml(dayLabel({ date: d }))).join(', ')}</div>
-            </div>` : '';
 
-        container.innerHTML = review + duplicates + sessions.map(session => {
+        container.innerHTML = review + sessions.map(session => {
             const date = dayLabel(session);
             const uncounted = isNotCounted(session);
 
@@ -1121,13 +1166,16 @@ export class CashManagementManager {
                     ` : ''}
                 </div>
             `;
-        }).join('');
+        }).join('') + loadOlder;
     }
 
     static async showSessionDetails(sessionDate) {
         try {
-            const sessions = await FirebaseService.loadCashSessions();
-            const session = sessionForDate(sessions, sessionDate);
+            let session = (this.cachedSessions || []).find(s => s.date === sessionDate);
+            if (!session) {
+                session = (await FirebaseService.loadCashSessionsForDate(sessionDate))[0];
+                if (session) this.cacheSession(session);
+            }
             
             if (!session) {
                 UIManager.showToast(t('msg.cash.session_not_found'));
