@@ -265,7 +265,8 @@ describe('round-2 review fixes', () => {
         const weekly = InsightsManager.weeklySoldKg(new Date(NOW));
         const want = itemSummary(moneySummary(InsightsManager.input(from), { from, to: NOW + 1 }, { detail: true }));
         expect(want.some(r => r.qty > 0)).toBe(true);
-        want.forEach(r => expect(weekly.get(r.itemKey)).toBeCloseTo(r.qty / 4, 6));
+        expect(weekly.weeks).toBeCloseTo(4, 6);
+        want.forEach(r => expect(weekly.byItem.get(r.itemKey)).toBeCloseTo(r.qty / 4, 6));
 
         AppState.historyLoadedFrom = NOW - 10 * 86400000;
         expect(InsightsManager.weeklySoldKg(new Date(NOW))).toBeNull();
@@ -273,6 +274,26 @@ describe('round-2 review fixes', () => {
         document.getElementById('insightsActionsStock').innerHTML = '<p>old</p>';
         InsightsManager.renderStockUp();
         expect(document.getElementById('insightsActionsStock').innerHTML).toBe('');
+    });
+
+    test('stock-up card says "approximate" when fewer than 8 weeks of bills are loaded (I9, #164)', () => {
+        const rice = FIX.items[0].id;
+        const busy = new Date(NOW).getMonth() + 1;
+        const index = Array.from({ length: 12 }, (_, i) => (i === busy % 12 ? 3 : 0.5));
+        jest.spyOn(InsightsManager, 'seasonRows').mockReturnValue([{ itemKey: rice, name: 'Rice', total: 100, index }]);
+        InsightsManager.seasonDocs = [];
+        AppState.stock = { [rice]: { quantity: 1, rate: 30 } };
+        const card = () => document.getElementById('insightsActionsStock');
+
+        AppState.historyLoadedFrom = NOW - 30 * 86400000;
+        InsightsManager.renderStockUp();
+        expect(card().querySelectorAll('.ins-action')).toHaveLength(1);
+        expect(card().querySelector('[data-approx="I9"]').textContent).toMatch(/Approximate: from the last 4 weeks of sales/);
+
+        AppState.historyLoadedFrom = 0;
+        InsightsManager.renderStockUp();
+        expect(card().querySelectorAll('.ins-action')).toHaveLength(1);
+        expect(card().querySelector('[data-approx]')).toBeNull();
     });
 
     test('"What you bought" shows what was paid only with the purchase rates permission', () => {
