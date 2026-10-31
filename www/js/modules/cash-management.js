@@ -357,7 +357,7 @@ export class CashManagementManager {
         const readable = this.personalReadable();
         transactions.personalExpenses = personalForDay(
             payments.filter(isPersonalExpense).map(p => ({ amount: Number(p.amount) || 0 })),
-            readable, readable ? null : AppState.personalExpenseDays?.[dateStr]).total;
+            readable, readable ? null : FirebaseService.personalExpenseDay?.(dateStr)).total;
 
         // Due payments made that day: recorded on bills and/or as drawer legs
         // in the session, counted once (#98). Only the cash part is drawer cash.

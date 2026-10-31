@@ -264,10 +264,9 @@ describe('Cash drawer and Today without the personal expense rows (#98) == oracl
         AppState.userRole = 'staff';
         AppState.settings = { showHindi: false, roleAccess: { staff: { personalExpenses: false } } };
         AppState.expensesHistory = copy(FIX.expenses).filter(e => !isPersonalExpense(e));
-        AppState.personalExpenseDays = copy(days);
+        jest.spyOn(FirebaseService, 'personalExpenseDay').mockImplementation(d => days[d] || null);
         jest.spyOn(FirebaseService, 'loadPersonalExpenseDay').mockResolvedValue(null);
     });
-    afterEach(() => { AppState.personalExpenseDays = undefined; });
 
     test('C3 personal and C7 expected', () => {
         const want = O.drawer(data, FIX.session);

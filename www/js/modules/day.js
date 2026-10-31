@@ -173,7 +173,7 @@ export const DayManager = {
         const personalReadable = canReadPersonalExpenses(AppState.userRole, AppState.settings?.roleAccess);
         const todayKey = todayLocalISO();
         if (!personalReadable) this.loadPersonalDay(todayKey);
-        const personal = personalForDay(personalRows, personalReadable, AppState.personalExpenseDays?.[todayKey]);
+        const personal = personalForDay(personalRows, personalReadable, personalReadable ? null : FirebaseService.personalExpenseDay?.(todayKey));
         
         const totalBusinessExpenses = businessExpenses.reduce((sum, e) => {
             return sum + (Number(e.amount) || Number(e.total) || 0);
@@ -388,10 +388,10 @@ export const DayManager = {
      */
     loadPersonalDay(day) {
         if (this.personalDayLoading) return;
-        const before = JSON.stringify(AppState.personalExpenseDays?.[day] ?? null);
+        const before = JSON.stringify(FirebaseService.personalExpenseDay?.(day) ?? null);
         this.personalDayLoading = Promise.resolve(FirebaseService.loadPersonalExpenseDay?.(day))
             .then(() => {
-                if (JSON.stringify(AppState.personalExpenseDays?.[day] ?? null) !== before
+                if (JSON.stringify(FirebaseService.personalExpenseDay?.(day) ?? null) !== before
                     && document.getElementById('todayTotalIn')) this.loadTodayData();
             })
             .catch(e => console.warn('Personal expense day total not loaded:', e))

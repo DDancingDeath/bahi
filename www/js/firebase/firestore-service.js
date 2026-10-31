@@ -2680,7 +2680,7 @@ const FirebaseService = {
     /**
      * A day's personal expense total and count (personalExpenseDays, #98), for
      * phones whose role can't read the expenses themselves. One read, reused for
-     * `maxAgeMs`; also kept in AppState.personalExpenseDays for sync readers.
+     * `maxAgeMs`; personalExpenseDay() returns the last value read, for sync readers.
      * @param {string} day YYYY-MM-DD
      * @param {{maxAgeMs?: number}} [opts]
      * @returns {Promise<?{total: number, count: number}>} null when unknown (missing or unreadable)
@@ -2698,8 +2698,16 @@ const FirebaseService = {
             return cached ? cached.value : null;
         }
         personalDayCache.set(day, { value, at: Date.now() });
-        AppState.personalExpenseDays = { ...(AppState.personalExpenseDays || {}), [day]: value };
         return value;
+    },
+
+    /**
+     * The last personal expense total read for a day (loadPersonalExpenseDay), or null.
+     * @param {string} day YYYY-MM-DD
+     * @returns {?{total: number, count: number}}
+     */
+    personalExpenseDay(day) {
+        return personalDayCache.get(day)?.value ?? null;
     },
 
     /**
