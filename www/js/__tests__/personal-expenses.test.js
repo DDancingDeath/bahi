@@ -105,6 +105,17 @@ describe('FirebaseService personal expenses (#98)', () => {
         expect(AppState.expensesHistory.map(e => e.amount)).toEqual([20]);
     });
 
+    test('saving again over a not-yet-confirmed personal expense moves the day total by the difference', async () => {
+        await open('owner');
+        const first = FirebaseService.startSaveExpense({ type: 'Food', amount: 80, category: 'personal', date });
+        await first.committed;
+        const again = FirebaseService.startSaveExpense({ type: 'Food', amount: 90, category: 'personal', date }, { id: first.record.id });
+        await again.committed;
+        await settle(fake);
+        expect(fake.raw('personalExpenses').size).toBe(1);
+        expect(fake.raw('personalExpenseDays').get(today)).toMatchObject({ total: 90, count: 1 });
+    });
+
     test('a row moved from the old app (numeric id field) is edited and deleted in personalExpenses', async () => {
         fake.seed('personalExpenses', [{ id: 'doc1', amount: 30, category: 'personal', date, timestamp: NOW }]);
         fake.raw('personalExpenses').get('doc1').id = 1761020000000;
