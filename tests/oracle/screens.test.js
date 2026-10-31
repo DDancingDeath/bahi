@@ -311,4 +311,17 @@ describe('Cash drawer and Today without the personal expense rows (#98) == oracl
         expect(shown('todayPersonalExpenses')).toBe(rupee(want.T5_personalExpenses));
         expect(shown('todayTotalOut')).toBe(rupee(want.T11_totalOut));
     });
+
+    test('todaySummary with the day total == oracle T5, T8, T11', () => {
+        const want = O.today(data, NOW, FIX.session);
+        const s = todaySummary({
+            bills: { purchase: FIX.purchases, wholesale: FIX.wholesaleSales, retail: FIX.retailSales },
+            expenses: copy(FIX.expenses).filter(e => !isPersonalExpense(e)),
+            personalDay: days[FIX.now.slice(0, 10)],
+            sessions: [copy(FIX.session)], settings: {}, today: new Date(NOW)
+        });
+        expect(s.personalExpenses).toBe(want.T5_personalExpenses);
+        expect(s.cashOut).toBe(want.T8_cashOut);
+        expect(s.totalOut).toBe(want.T11_totalOut);
+    });
 });
