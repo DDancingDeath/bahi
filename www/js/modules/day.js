@@ -4,7 +4,7 @@
 import { AppState } from '../utils/state.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { Helpers } from '../utils/helpers.js';
-import { activityBills, outstandingDue, round2 } from '../utils/money.js';
+import { activityBills, billTotal, isPersonalExpense, outstandingDue, round2 } from '../utils/money.js';
 import { formatKg, labourCalcText, labourSummary } from '../utils/labour.js';
 import { parseAnyBillDate, todayLocalISO, displayLocale } from '../utils/dates.js';
 import { dueEvents, sumDueEvents, saleTimePayment } from '../utils/due-payments.js';
@@ -149,26 +149,14 @@ export const DayManager = {
             return date && date >= today && date < tomorrow;
         });
 
-        // Calculate totals
-        // Purchases can have: grandTotal, amountPayable, billTotal, or total
-        const totalPurchases = todayPurchases.reduce((sum, p) => {
-            const amount = Number(p.grandTotal) || Number(p.amountPayable) || Number(p.billTotal) || Number(p.total) || 0;
-            return sum + amount;
-        }, 0);
-        const totalWholesaleSales = todayWholesaleSales.reduce((sum, s) => {
-            const amount = Number(s.grandTotal) || Number(s.total) || Number(s.saleTotal) || 0;
-            return sum + amount;
-        }, 0);
-        const totalRetailSales = todayRetailSales.reduce((sum, s) => {
-            const amount = Number(s.grandTotal) || Number(s.total) || Number(s.saleTotal) || 0;
-            return sum + amount;
-        }, 0);
+        // BILL-TOTAL (T1, T2)
+        const totalPurchases = todayPurchases.reduce((sum, p) => sum + billTotal(p), 0);
+        const totalWholesaleSales = todayWholesaleSales.reduce((sum, s) => sum + billTotal(s), 0);
+        const totalRetailSales = todayRetailSales.reduce((sum, s) => sum + billTotal(s), 0);
         const totalSales = totalWholesaleSales + totalRetailSales;
         
-        // EXP-KIND: personal only when tagged personal; untagged counts as business (#219)
-        const isPersonal = (e) => String(e.category || e.type || '').toLowerCase() === 'personal';
-        const businessExpenses = todayExpenses.filter(e => !isPersonal(e));
-        const personalExpenses = todayExpenses.filter(isPersonal);
+        const businessExpenses = todayExpenses.filter(e => !isPersonalExpense(e));
+        const personalExpenses = todayExpenses.filter(isPersonalExpense);
         
         const totalBusinessExpenses = businessExpenses.reduce((sum, e) => {
             return sum + (Number(e.amount) || Number(e.total) || 0);
