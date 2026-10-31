@@ -200,7 +200,7 @@ describe('plan: copies, settings, counters, dev_', () => {
         const backup = load();
         backup.collections.expenses = [
             ...backup.collections.expenses,
-            { id: 'p1', data: { category: 'personal', type: 'Food', amount: 80, date: '21/10/2026, 10:00:00 am' } },
+            { id: 'p1', data: { id: 1761020000000, category: 'personal', type: 'Food', amount: 80, date: '21/10/2026, 10:00:00 am' } },
             { id: 'p2', data: { category: 'personal', type: 'Fuel', amount: 20.5, date: '21/10/2026, 6:00:00 pm' } },
             { id: 'p3', data: { type: 'personal', amount: 5, date: '2026-10-02' } }
         ];
@@ -211,6 +211,7 @@ describe('plan: copies, settings, counters, dev_', () => {
             .toEqual([['p1', 'personal', 80], ['p2', 'personal', 20.5], ['p3', 'personal', 5]]);
         expect(moved.filter(w => w.coll === 'personalExpenseDays').map(w => [w.id, w.data]))
             .toEqual([['2026-10-02', { date: '2026-10-02', total: 5, count: 1 }], ['2026-10-21', { date: '2026-10-21', total: 100.5, count: 2 }]]);
+        expect(moved.find(w => w.id === 'p1').data).not.toHaveProperty('id');
         expect(plan({ mode: 'full' }, backup).bundle.writes).toEqual(full.writes);
         expect(splitPersonalExpenses([]).personal).toEqual([]);
     });
