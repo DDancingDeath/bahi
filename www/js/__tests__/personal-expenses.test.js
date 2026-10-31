@@ -72,7 +72,6 @@ describe('FirebaseService personal expenses (#98)', () => {
         AppState.currentUser = null;
         AppState.userRole = null;
         AppState.settings = {};
-        AppState.personalExpenseDays = undefined;
     });
 
     const open = async (role, roleAccess) => {
@@ -137,7 +136,7 @@ describe('FirebaseService personal expenses (#98)', () => {
         expect(AppState.expensesHistory.map(e => e.id)).toEqual(['b1']);
         expect([...fake.stats.listenLog, ...fake.stats.queryLog.map(q => q.coll)]).not.toContain('personalExpenses');
         expect(await FirebaseService.loadPersonalExpenseDay(today)).toEqual({ total: 80, count: 1 });
-        expect(AppState.personalExpenseDays[today]).toEqual({ total: 80, count: 1 });
+        expect(FirebaseService.personalExpenseDay(today)).toEqual({ total: 80, count: 1 });
     });
 });
 

@@ -91,7 +91,7 @@ the migration. **Inline** = computed inside a page module.
 | BILL-AT-SAVE | `due-payments.saleTimePayment` | same |
 | BILL-DUE | `money.outstandingDue`; second rule `money.wholesaleOutstanding` (wholesale-sales.js:718, 727) | `money.outstandingDue` only |
 | DUE-PAY | `due-payments.dueEvents`, `sumDueEvents`, `entryParts`, `legParts` | same |
-| EXP-KIND | inline in 5 places, two rules: calc/today.js `isPersonal` and cash-management.js:354 (`category‖type`, any case); business-metrics.js:266, finance-calc.js:354, statements.js:52 (`category === 'personal'`) | `money.expenseKind(e)` (new) |
+| EXP-KIND | 4 places, two rules: `utils/personal-expenses.js` `isPersonalExpense` (`category‖type`, any case; used by calc/today.js and cash-management.js, #98); business-metrics.js:266, finance-calc.js:354, statements.js:52 (`category === 'personal'`) | `money.expenseKind(e)` (new) |
 | DAY | `dates.startOfLocalDay`, `endOfLocalDayExclusive`, `todayLocalISO`; inline in cash-management.js:320, statements.js:216, 334 | `dates.*` only |
 | PERIOD | `business-metrics.periodRange` (+ `insights-config`) | same |
 | AVG-COST | `stock-replay.replayEvents` / `computeStock` | same |
@@ -189,7 +189,7 @@ Each claim of the combined review checked against `main` `ca6f2ba`.
 | Bill total vs payment (Math.round vs round2) | ✅ purchase.js:419, :484-496 vs money.js:258 | **Yes.** Lines ₹1,000, labour typed ₹12.50: saved `grandTotal` = ₹987.50 (`round2`), but the screen shows ₹988 and the Cash tick fills ₹988. `checkPaymentSplit` passes (−0.50 is within ₹1), so the bill is saved with cash ₹988 on a ₹987.50 total: Today T8 / M13 count ₹988 out, M16 counts ₹987.50. |
 | Sale totals | ✅ retail-sale.js:371 (plain `reduce`), :725 (`sumMoney`), day.js:158-165, `money.billTotal` | Field order: a legacy purchase with `billTotal` 1,000 and `total` 970 (no `grandTotal`) is ₹1,000 in Today T1 (day.js:155) and ₹970 in Money M16 (`billTotal()` reads `total` first). |
 | Outstanding due | ✅ `money.wholesaleOutstanding` vs `money.outstandingDue` | **Yes.** A legacy wholesale sale with no `payment` object, `total` 1,000, `cashPayment` 700, `dueAmount` 300: Wholesale › Outstanding shows ₹1,000, Outstanding / Money show ₹300. Also `payment.due` 0 with received < total (within the ₹1 split tolerance) shows the gap on Wholesale only. |
-| EXP-KIND (new) | 5 copies, 2 rules (see map) | **Yes.** An expense with `type: 'personal'` and no `category`, or `category: 'Personal'`: Today T5 and the drawer count it personal; Money M4/M8, Statements and finance-calc count it business. |
+| EXP-KIND (new) | 4 copies, 2 rules (see map) | **Yes.** An expense with `type: 'personal'` and no `category`, or `category: 'Personal'`: Today T5 and the drawer count it personal; Money M4/M8, Statements and finance-calc count it business. |
 | Profit / margin | ◐ live profit is pure (`computeWholesaleTotals`, current average rate from `AppState.stock`) | Differs from I1/M6 (AVG-COST at the moment of sale) once an earlier-dated record is saved later. No spec ID. |
 | Stock value | ✅ stock.js:159-191, 257, 583 vs `stock-replay` / `moneySummary().stockNow` | Same inputs today; two code paths. |
 | Rent totals | ◐ rent-views.js:33-40 vs `rent-math.monthSummary` | Agree (same rounding). |
