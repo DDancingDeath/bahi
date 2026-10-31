@@ -28,7 +28,7 @@ ID, today and after the refactor: [architecture.md](architecture.md) §3.
 | BILL-AT-SAVE | Paid when the bill was saved | Cash / online on the bill minus every later due payment in `payments[]`. Later payments count on the day they were made, not on the bill's day. |
 | BILL-DUE | Still owed on a bill | BILL-PAY due, never below 0, and 0 when the bill is cleared or written off. |
 | DUE-PAY | Due payment | One entry in a bill's `payments[]` (cash and/or online; entries before #107 have only `amount`, which is cash), or the same payment as a leg in a cash session's `duePayments` (every session of that day: legacy days can have more than one). The same payment id is counted once. A write-off (`kind: 'writeOff'`) is never money. |
-| EXP-KIND | Business or personal expense | Personal only when the expense is tagged personal. Anything else — including old expenses with no tag — is business and should be shown as "uncategorised" (owner decision #36). |
+| EXP-KIND | Business or personal expense | Personal only when the expense is tagged personal. Anything else — including old expenses with no tag — is business and should be shown as "uncategorised" (owner decision #36). Personal expenses are stored in `personalExpenses` (#98; older ones may still be in `expenses`), which only the owner and roles with Roles & access › Personal expenses can read. A phone whose role can't read them doesn't load them, so its period figures (Money, Statements, Insights) leave them out; Today (T5) and the cash count (C3) still add the day's total from `personalExpenseDays`. |
 | DAY | A day | Local (IST) calendar day, midnight to midnight, using the bill's own date (❓ open: #99 asks whether "Today" should follow the open cash session instead). Dates may be ISO, `DD/MM/YYYY` or `DD/MM/YYYY, h:mm:ss am`; all mean local time. |
 | PERIOD | This week / month / year | Calendar period up to now: week from Monday, month from the 1st, year from 1 January (owner decision #43, 2026-10-26: calendar month; `insights-config.js` `monthMode` / `yearStartMonth` can switch to the last 30 days or an April year). "Last 7 / 30 days" would be labelled so. |
 | AVG-COST | Average cost of an item | Weighted average: each purchase adds its quantity at the line rate; each sale removes quantity at the average cost of that moment; adjustments add (at their rate), remove (at average cost, never below zero) or set the quantity. Lines match a catalogue item by item id, else by English or Hindi name (trimmed, any case). Retail sales reduce stock like wholesale and are costed the same way (owner decision #33, 2026-10-25). |
@@ -58,7 +58,7 @@ All for DAY = today. Due payments (T6–T9, T13, T14) come from the loaded bills
 | T2 | Sales | Σ BILL-TOTAL of today's wholesale + retail sales; count of bills. |
 | T3 | Labour › Deducted from farmers | Same number as T-LAB-1 below. |
 | T4 | Business expenses | Σ today's expenses of kind business (EXP-KIND), untagged ones included. |
-| T5 | Personal expenses | Σ today's expenses tagged personal. |
+| T5 | Personal expenses | Σ today's expenses tagged personal. On a phone whose role can't read them (#98): today's total in `personalExpenseDays` (+ any still in `expenses`). |
 | T6 | Cash received | BILL-AT-SAVE cash of today's sales + cash part of DUE-PAYs received today. |
 | T7 | Online received | Same, online. |
 | T8 | Cash paid | BILL-AT-SAVE cash of today's purchases + all of today's expenses + cash part of DUE-PAYs paid today. (❓ open: #117 adds a cash/online mode for expenses; until then all expenses count as cash.) |
@@ -183,7 +183,7 @@ For one cash session's DAY. Only cash counts.
 |---|---|---|
 | C1 | Cash sales | BILL-AT-SAVE cash of that day's wholesale + retail sales. |
 | C2 | Cash purchases | BILL-AT-SAVE cash of that day's purchases. |
-| C3 | Expenses | That day's expenses, business and personal (untagged = business). |
+| C3 | Expenses | That day's expenses, business and personal (untagged = business). Personal ones a role can't read come from that day's `personalExpenseDays` total (#98). |
 | C4 | Due received | Cash part of DUE-PAYs received that day (bill entries and session legs, each id once). |
 | C5 | Due paid | Cash part of DUE-PAYs paid that day. |
 | C6 | Deposits | Σ cash added to the drawer that day (❓ open: #103, what a deposit means). |

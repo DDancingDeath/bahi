@@ -14,6 +14,7 @@ import { sessionForDate } from '../utils/cash-session.js';
 import { AnomaliesManager } from './anomalies.js';
 import { HealthManager } from './health.js';
 import { t, tn } from '../i18n/index.js';
+import { canReadPersonalExpenses, isPersonalExpense, personalForDay } from '../utils/personal-expenses.js';
 
 // Use helper functions
 const formatCurrency = (amount) => Helpers.formatCurrency(amount);
@@ -166,16 +167,18 @@ export const DayManager = {
         const totalSales = totalWholesaleSales + totalRetailSales;
         
         // EXP-KIND: personal only when tagged personal; untagged counts as business (#219)
-        const isPersonal = (e) => String(e.category || e.type || '').toLowerCase() === 'personal';
-        const businessExpenses = todayExpenses.filter(e => !isPersonal(e));
-        const personalExpenses = todayExpenses.filter(isPersonal);
+        const businessExpenses = todayExpenses.filter(e => !isPersonalExpense(e));
+        const personalRows = todayExpenses.filter(isPersonalExpense);
+        // A role that can't read personal expenses gets today's total from personalExpenseDays (#98)
+        const personalReadable = canReadPersonalExpenses(AppState.userRole, AppState.settings?.roleAccess);
+        const todayKey = todayLocalISO();
+        if (!personalReadable) this.loadPersonalDay(todayKey);
+        const personal = personalForDay(personalRows, personalReadable, AppState.personalExpenseDays?.[todayKey]);
         
         const totalBusinessExpenses = businessExpenses.reduce((sum, e) => {
             return sum + (Number(e.amount) || Number(e.total) || 0);
         }, 0);
-        const totalPersonalExpenses = personalExpenses.reduce((sum, e) => {
-            return sum + (Number(e.amount) || Number(e.total) || 0);
-        }, 0);
+        const totalPersonalExpenses = personal.total;
         const totalExpenses = totalBusinessExpenses + totalPersonalExpenses;
 
         // Labour (T-LAB-1 deducted from farmers, T-LAB-2 to pay labour)
@@ -255,7 +258,7 @@ export const DayManager = {
         this.updateElement('todayBusinessExpenses', formatCurrency(totalBusinessExpenses));
         this.updateElement('todayBusinessExpenseCount', tn('ui.today.entries_count', businessExpenses.length));
         this.updateElement('todayPersonalExpenses', formatCurrency(totalPersonalExpenses));
-        this.updateElement('todayPersonalExpenseCount', tn('ui.today.entries_count', personalExpenses.length));
+        this.updateElement('todayPersonalExpenseCount', tn('ui.today.entries_count', personal.count));
         
         // Total In and Total Out for hero card
         this.updateElement('todayTotalIn', formatCurrency(totalCashIn));
@@ -378,6 +381,23 @@ export const DayManager = {
     /**
      * Helper to update element text
      */
+    /**
+     * Loads today's personal expense total for a role that can't read the rows
+     * (#98) and redraws once it arrives (FirebaseService reuses it for a minute).
+     * @param {string} day YYYY-MM-DD
+     */
+    loadPersonalDay(day) {
+        if (this.personalDayLoading) return;
+        const before = JSON.stringify(AppState.personalExpenseDays?.[day] ?? null);
+        this.personalDayLoading = Promise.resolve(FirebaseService.loadPersonalExpenseDay?.(day))
+            .then(() => {
+                if (JSON.stringify(AppState.personalExpenseDays?.[day] ?? null) !== before
+                    && document.getElementById('todayTotalIn')) this.loadTodayData();
+            })
+            .catch(e => console.warn('Personal expense day total not loaded:', e))
+            .finally(() => { this.personalDayLoading = null; });
+    },
+
     updateElement(id, value) {
         const el = document.getElementById(id);
         if (el) el.textContent = value;

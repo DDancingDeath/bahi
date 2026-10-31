@@ -43,7 +43,7 @@ service cloud.firestore {
         'purchases', 'retailSales', 'wholesaleSales', 'items', 'expenses',
         'stockAdjustments', 'withdrawals', 'cashManagement', 'cashSessions',
         'settings', 'itemFrequency', 'notifications', 'autoSaves', 'drafts',
-        'counters'
+        'counters', 'personalExpenses', 'personalExpenseDays'
       ];
     }
 
@@ -52,7 +52,7 @@ service cloud.firestore {
         'dev_purchases', 'dev_retailSales', 'dev_wholesaleSales', 'dev_items', 'dev_expenses',
         'dev_stockAdjustments', 'dev_withdrawals', 'dev_cashManagement', 'dev_cashSessions',
         'dev_settings', 'dev_itemFrequency', 'dev_notifications', 'dev_autoSaves', 'dev_drafts',
-        'dev_counters'
+        'dev_counters', 'dev_personalExpenses', 'dev_personalExpenseDays'
       ];
     }
 
@@ -459,6 +459,38 @@ service cloud.firestore {
             : resource == null || resource.data.get('userId', null) == request.auth.uid);
     }
 
+    // --- personal expenses (#98): their own collection, read and written only by the
+    // owner and roles with Roles & access › Personal expenses on (default on; one
+    // read of settings/app, never for the owner). personalExpenseDays/{YYYY-MM-DD}
+    // holds each day's total and count (written with the expense) so the cash count
+    // and Today still add them up on phones that can't read the expenses.
+    function personalOn(usersCol) {
+      return personalOnAs(usersCol, get(profilePath(usersCol)).data.get('role', ''));
+    }
+
+    function personalOnAs(usersCol, role) {
+      return role == 'owner' ? true : personalSwitch(settingsAppPath(usersCol), role);
+    }
+
+    function personalSwitch(p, role) {
+      let access = exists(p) ? get(p).data.get('roleAccess', {}) : {};
+      let r = access is map ? access.get(role, {}) : {};
+      return (r is map ? r : {}).get('personalExpenses', true) == true;
+    }
+
+    function validPersonalCreate() {
+      return validLedgerCreate() && request.resource.data.get('category', null) == 'personal';
+    }
+
+    function validPersonalDay(docId) {
+      let d = request.resource.data;
+      return docId.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && d.keys().hasOnly(['date', 'total', 'count', 'updatedAt'])
+        && d.get('date', null) == docId
+        && d.get('total', null) is number && d.get('count', 0) is int
+        && (!('updatedAt' in d) || d.updatedAt is number);
+    }
+
     function canCreateRecord(base, u, docId) {
       return base == 'autoSaves' ? ownAutoSaveWrite(docId)
         : base == 'drafts' ? validDraftCreate()
@@ -470,6 +502,8 @@ service cloud.firestore {
           : base in ['cashManagement', 'cashSessions'] ? validCashCreate(docId)
           : base == 'items' ? isManagerIn(u) && itemFieldsOk(request.resource.data.keys())
           : base == 'counters' ? validCounterCreate()
+          : base == 'personalExpenses' ? personalOn(u) && validPersonalCreate()
+          : base == 'personalExpenseDays' ? personalOn(u) && validPersonalDay(docId)
           : true));
     }
 
@@ -488,6 +522,9 @@ service cloud.firestore {
         : base == 'notifications' ? notificationReadOnly()
         : isOwnerIn(u) ? true
         : base == 'expenses' ? canUpdateExpense(u)
+        : base == 'personalExpenses' ? personalOn(u) && canUpdateExpense(u)
+          && request.resource.data.get('category', null) == 'personal'
+        : base == 'personalExpenseDays' ? personalOn(u) && validPersonalDay(docId)
         : base in ['withdrawals', 'stockAdjustments']
           ? (legacyBackfillOnly()
              || (isManagerIn(u)
@@ -503,6 +540,8 @@ service cloud.firestore {
         : base in ['autoSaves', 'drafts', 'notifications'] ? canDeleteOwnRecord(base, u, docId)
         : isOwnerIn(u) ? true
         : base == 'expenses' ? canDeleteExpense(u)
+        : base == 'personalExpenses' ? personalOn(u) && canDeleteExpense(u)
+        : base == 'personalExpenseDays' ? false
         : base in ['withdrawals', 'stockAdjustments'] ? isManagerIn(u)
         : base in ['cashManagement', 'cashSessions', 'items', 'counters'] ? false
         : true;
@@ -566,6 +605,7 @@ service cloud.firestore {
           : base == 'autoSaves' ? docId == request.auth.uid
           : base == 'settings' ? single && docId == 'app'
           : base == 'withdrawals' ? roleSeesMoneyPages(u)
+          : base == 'personalExpenses' ? personalOn(u)
           : base == 'cashSessions' ? isManagerIn(u)
           : true);
     }
