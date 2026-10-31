@@ -1020,6 +1020,8 @@ window.app = {
         setCustomRange: (from, to) => HistoryManager.setCustomRange(from, to),
         applyCustomRange: (from, to) => HistoryManager.applyCustomRange(from, to),
         reprintBill: () => HistoryManager.reprintBill(),
+        retryPrint: () => HistoryManager.retryPrint(),
+        markPrintedByHand: () => HistoryManager.markPrintedByHand(),
         shareBill: () => HistoryManager.shareBill(),
         editBillDetails: (billIndex) => {
             if (billIndex !== undefined) {

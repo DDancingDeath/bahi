@@ -111,6 +111,7 @@ const STATIC_ASSETS = [
     '/js/utils/keyboard-shortcuts.js',
     '/js/utils/lazy-scripts.js',
     '/js/utils/money.js',
+    '/js/utils/print-status.js',
     '/js/utils/printer-settings.js',
     '/js/utils/labour.js',
     '/js/utils/calc/billing.js',
