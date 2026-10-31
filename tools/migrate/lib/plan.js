@@ -11,6 +11,7 @@ import { readPayment, round2, wholesaleOutstanding } from '../../../www/js/utils
 import { buildAging } from '../../../www/js/utils/aging.js';
 import { addBillToAcc, createCatalogueResolver, istDayKey, lineKg, lineRate, RATE_KINDS } from '../../../www/js/utils/rate-trends.js';
 import { buildRateStatsDocs, rateStatsMeta } from './rate-stats.js';
+import { isPersonalExpense, personalDayDeltas, PERSONAL_COLLECTION, PERSONAL_DAYS_COLLECTION } from '../../../www/js/utils/personal-expenses.js';
 import { PER_USER_COLLECTIONS, serviceAccountUids } from './service-accounts.js';
 
 export const BUNDLE_FORMAT = 'aadhat-migration-bundle-v1';
@@ -64,6 +65,37 @@ export function revive(value) {
 }
 
 const compactDay = (dayKey) => dayKey.replace(/-/g, '');
+
+/**
+ * Personal expenses (#98) go to their own collection (same id, tagged
+ * category 'personal'), with each day's total and count in
+ * personalExpenseDays; business ones stay in `expenses`. Idempotent: the same
+ * backup always gives the same documents.
+ * @param {Array<{id: string, data: Object}>} docs backup docs of `expenses`
+ * @returns {{business: Array, personal: Array, days: Array}} bundle writes
+ */
+export function splitPersonalExpenses(docs) {
+    const business = [];
+    const personal = [];
+    const days = new Map();
+    (docs || []).forEach(d => {
+        const data = d.data || {};
+        if (!isPersonalExpense(data)) {
+            business.push({ coll: 'expenses', id: d.id, data });
+            return;
+        }
+        personal.push({ coll: PERSONAL_COLLECTION, id: d.id, data: { ...data, category: 'personal' } });
+        personalDayDeltas(null, revive(data)).forEach(x => {
+            const cur = days.get(x.day) || { date: x.day, total: 0, count: 0 };
+            cur.total = round2(cur.total + x.total);
+            cur.count += x.count;
+            days.set(x.day, cur);
+        });
+    });
+    const dayDocs = [...days.values()].sort((a, b) => (a.date < b.date ? -1 : 1))
+        .map(data => ({ coll: PERSONAL_DAYS_COLLECTION, id: data.date, data }));
+    return { business, personal, days: dayDocs };
+}
 
 export function parseOptions(raw = {}) {
     const o = { ...DEFAULT_OPTIONS, ...Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined)) };
@@ -281,6 +313,14 @@ export function buildPlan(backup, rawOptions = {}, { now = Date.now() } = {}) {
             const kept = docs.filter(d => !skippedUids.has(String(d.id)));
             if (kept.length !== docs.length) skippedDocs[name] = docs.length - kept.length;
             docs = kept;
+        }
+        if (name === 'expenses') {
+            const split = splitPersonalExpenses(docs);
+            copied.expenses = split.business.length;
+            copied[PERSONAL_COLLECTION] = split.personal.length;
+            add('copy:expenses', split.business);
+            add(`copy:${PERSONAL_COLLECTION}`, [...split.personal, ...split.days]);
+            return;
         }
         copied[name] = docs.length;
         add(`copy:${name}`, docs.map(d => ({ coll: name, id: d.id, data: d.data })));

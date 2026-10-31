@@ -31,6 +31,7 @@ import { decideStockRebuild, leaseOwnerUid, LEASE_MAX_WAIT_MS, memberWindowStart
 import { whenIdle, afterFirstPaint, shouldScheduleLegacyScan, LEGACY_SCAN_DELAY_MS } from '../utils/background-tasks.js';
 import { markStartup } from '../utils/startup-timings.js';
 import { canReadWithdrawals } from '../utils/role-access.js';
+import { canReadPersonalExpenses, expenseCollectionFor, personalDayDeltas, PERSONAL_DAYS_COLLECTION } from '../utils/personal-expenses.js';
 import { isQuotaExhaustedError } from '../utils/quota-guard.js';
 import { isStorageFullError, STORAGE_FULL_KEY } from '../utils/storage-full.js';
 import { SyncStatus } from '../ui/sync-status.js';
@@ -302,6 +303,9 @@ const HISTORY_COLLECTIONS = [
         views: ['billingDropdown', 'salesDropdown', 'wholesaleHistory', 'wholesaleOutstanding', 'history', 'due', 'stockView', 'money', 'insights', 'statements'] },
     { key: 'expenses', stateKey: 'expensesHistory', label: 'Expenses',
         views: ['expensesHistory', 'money', 'insights', 'statements'] },
+    // Shares AppState.expensesHistory with `expenses` (publishCollection merges them, #98)
+    { key: 'personalExpenses', stateKey: 'expensesHistory', label: 'Personal expenses', optional: true, timestamped: true,
+        views: ['expensesHistory', 'money', 'insights', 'statements'] },
     { key: 'stockAdjustments', stateKey: 'stockAdjustments', label: 'Stock adjustments', stock: true,
         views: ['stockAdjustmentHistory', 'stockView', 'money', 'insights', 'statements'] },
     { key: 'withdrawals', stateKey: 'withdrawalsHistory', label: 'Withdrawals', optional: true,
@@ -316,7 +320,9 @@ const ALL_HISTORY_VIEWS = [...new Set(HISTORY_COLLECTIONS.flatMap(s => s.views))
  * known Roles & access, so a change applies from the next app start.
  */
 function historySpecReadable(spec, role = AppState.userRole, roleAccess = AppState.settings?.roleAccess) {
-    return spec.key !== 'withdrawals' || canReadWithdrawals(role, roleAccess);
+    if (spec.key === 'withdrawals') return canReadWithdrawals(role, roleAccess);
+    if (spec.key === 'personalExpenses') return canReadPersonalExpenses(role, roleAccess);
+    return true;
 }
 
 /** Firestore document id of each mapped record (the data may carry its own `id`). */
@@ -475,10 +481,39 @@ function publishCollection(c) {
         const id = docIdOf(rec);
         if (c.extended.get(id) === rec) c.publishedExtended.add(id);
     });
-    AppState[c.spec.stateKey] = list;
+    c.published = list;
+    AppState[c.spec.stateKey] = withSharedState(c, list);
     AppState.dataVersion = ++dataVersion;
     if (c.spec.stock) stockChangeGen++;
 }
+
+/** The published lists of every collection sharing c's AppState key (expenses + personal expenses), newest first. */
+function withSharedState(c, list) {
+    const others = Object.values(windowState?.colls || {})
+        .filter(o => o !== c && o.spec.stateKey === c.spec.stateKey && Array.isArray(o.published));
+    if (!others.length) return list;
+    return [...list, ...others.flatMap(o => o.published)].sort(byDateDesc);
+}
+
+/** Collection of an expense in memory: personalExpenses when that collection's state holds its id (#98). */
+function expenseCollKeyOf(id) {
+    const c = windowState?.colls?.personalExpenses;
+    const sid = String(id);
+    return c && (c.extended.has(sid) || liveIdSet(c).has(sid)) ? 'personalExpenses' : 'expenses';
+}
+
+/** Adds the personal day-total changes of an expense write to a batch (#98). */
+function addPersonalDayWrites(batch, before, after) {
+    const fv = typeof firebase !== 'undefined' ? firebase.firestore?.FieldValue : null;
+    const inc = (n) => (typeof fv?.increment === 'function' ? fv.increment(n) : n);
+    personalDayDeltas(before, after).forEach(d => {
+        batch.set(getDb().collection(col(PERSONAL_DAYS_COLLECTION)).doc(d.day),
+            { date: d.day, total: inc(d.total), count: inc(d.count), updatedAt: Date.now() }, { merge: true });
+    });
+}
+
+/** Personal expense day totals read on this device: { [YYYY-MM-DD]: {total, count, at} }. */
+const personalDayCache = new Map();
 
 /**
  * Bill numbers already warned about this session (#41): pre-fix offline
@@ -662,7 +697,7 @@ let fullHistoryFetchedAt = 0;
 /** The time a record counts in a month: BILL-TIME for bills / adjustments, its date for expenses / withdrawals. */
 function monthTimeOf(collKey, rec) {
     if (!rec) return null;
-    if (collKey === 'expenses' || collKey === 'withdrawals') return parseAnyBillDate(rec.date)?.getTime() ?? null;
+    if (collKey === 'expenses' || collKey === 'personalExpenses' || collKey === 'withdrawals') return parseAnyBillDate(rec.date)?.getTime() ?? null;
     const t = eventTime(rec);
     return t === Number.MAX_SAFE_INTEGER ? null : t;
 }
@@ -1388,7 +1423,7 @@ async function backfillLegacyTimestampsNow(spec, docs, gen) {
  */
 async function scanLegacyCollections(ws, gen) {
     for (const spec of HISTORY_COLLECTIONS) {
-        if (!needsLegacyScan(spec.key) || !historySpecReadable(spec)) continue;
+        if (spec.timestamped || !needsLegacyScan(spec.key) || !historySpecReadable(spec)) continue;
         const db = getDb();
         let snap;
         try {
@@ -2525,23 +2560,35 @@ const FirebaseService = {
         }
 
         ensureTimestamp(expense, true);
-        const coll = getDb().collection(col('expenses'));
+        // Personal expenses go to their own collection with their day total (#98)
+        const collKey = expenseCollectionFor(expense);
+        const coll = getDb().collection(col(collKey));
         const ref = id ? coll.doc(String(id)) : coll.doc();
+        // A save again over a not-yet-confirmed expense moves the day total by the difference only
+        const earlier = id && collKey !== 'expenses' ? locateExpense(id).rec : null;
         const record = { id: ref.id, ...expense };
-        noteLocalRecordWrite('expenses', ref.id, record);
+        noteLocalRecordWrite(collKey, ref.id, record);
         const list = AppState.expensesHistory || (AppState.expensesHistory = []);
         const at = list.findIndex(e => String(e.id) === ref.id);
         if (at === -1) list.unshift(record);
         else list[at] = record;
-        const sent = ref.set(expense);
+        let sent;
+        if (collKey === 'expenses') {
+            sent = ref.set(expense);
+        } else {
+            const batch = getDb().batch();
+            batch.set(ref, expense);
+            addPersonalDayWrites(batch, earlier, expense);
+            sent = batch.commit();
+        }
         SyncStatus.trackWrite(ref.path, sent);
         const committed = sent.catch(err => {
-            forgetRecord('expenses', ref.id);
+            forgetRecord(collKey, ref.id);
             const i = (AppState.expensesHistory || []).findIndex(e => String(e.id) === ref.id);
             if (i !== -1) AppState.expensesHistory.splice(i, 1);
             throw err;
         });
-        noteMonthWrite('expenses', null, record);
+        noteMonthWrite(collKey, null, record);
         return { record, committed, stored: whenStoredLocally(sent, EXPENSE_STORE_WAIT_MS) };
     },
 
@@ -2554,9 +2601,17 @@ const FirebaseService = {
      * @returns {Promise<void>}
      */
     async deleteExpense(expenseId) {
-        const previous = findRecord('expenses', expenseId);
-        // Handle both old numeric IDs and new Firebase document IDs
-        if (typeof expenseId === 'number' || !isNaN(Number(expenseId))) {
+        const collKey = expenseCollKeyOf(expenseId);
+        // The Expenses page takes the row off the screen before this runs
+        const previous = findRecord(collKey, expenseId)
+            || (windowState?.colls?.[collKey]?.published || []).find(r => docIdOf(r) === String(expenseId)) || null;
+        if (collKey === 'personalExpenses') {
+            const batch = getDb().batch();
+            batch.delete(getDb().collection(col(collKey)).doc(String(expenseId)));
+            addPersonalDayWrites(batch, previous, null);
+            await batch.commit();
+        } else if (typeof expenseId === 'number' || !isNaN(Number(expenseId))) {
+            // Handle both old numeric IDs and new Firebase document IDs
             // Old expense with numeric ID - query by id field
             const snapshot = await getDb().collection(col('expenses')).where('id', '==', Number(expenseId)).get();
             const deletePromises = snapshot.docs.map(doc => doc.ref.delete());
@@ -2565,9 +2620,9 @@ const FirebaseService = {
             // New expense with Firebase document ID
             await getDb().collection(col('expenses')).doc(expenseId).delete();
         }
-        noteMonthWrite('expenses', previous, null);
+        noteMonthWrite(collKey, previous, null);
         
-        forgetRecord('expenses', expenseId);
+        forgetRecord(collKey, expenseId);
         // Update local state
         const index = AppState.expensesHistory.findIndex(e => e.id == expenseId);
         if (index !== -1) {
@@ -2583,6 +2638,18 @@ const FirebaseService = {
      * @returns {Promise<void>}
      */
     async updateExpense(expenseId, fields) {
+        const collKey = expenseCollKeyOf(expenseId);
+        if (collKey === 'personalExpenses') {
+            const ref = getDb().collection(col(collKey)).doc(String(expenseId));
+            const prev = findRecord(collKey, expenseId);
+            const batch = getDb().batch();
+            batch.update(ref, fields);
+            if (prev) addPersonalDayWrites(batch, prev, { ...prev, ...fields });
+            await batch.commit();
+            if (prev) noteLocalRecordWrite(collKey, ref.id, { ...prev, ...fields });
+            noteMonthWrite(collKey, prev, prev ? { ...prev, ...fields } : fields);
+            return;
+        }
         const coll = getDb().collection(col('expenses'));
         let refs;
         if (typeof expenseId === 'number' || !isNaN(Number(expenseId))) {
@@ -2598,6 +2665,31 @@ const FirebaseService = {
             if (prev) noteLocalRecordWrite('expenses', ref.id, { ...prev, ...fields });
             noteMonthWrite('expenses', prev, prev ? { ...prev, ...fields } : fields);
         });
+    },
+
+    /**
+     * A day's personal expense total and count (personalExpenseDays, #98), for
+     * phones whose role can't read the expenses themselves. One read, reused for
+     * `maxAgeMs`; also kept in AppState.personalExpenseDays for sync readers.
+     * @param {string} day YYYY-MM-DD
+     * @param {{maxAgeMs?: number}} [opts]
+     * @returns {Promise<?{total: number, count: number}>} null when unknown (missing or unreadable)
+     */
+    async loadPersonalExpenseDay(day, { maxAgeMs = 60000 } = {}) {
+        const cached = personalDayCache.get(day);
+        if (cached && Date.now() - cached.at < maxAgeMs) return cached.value;
+        let value = null;
+        try {
+            const snap = await getWithRetry(getDb().collection(col(PERSONAL_DAYS_COLLECTION)).doc(day), 'Personal expense day', { attempts: 2, timeoutMs: 8000 });
+            const d = snap.exists ? snap.data() : null;
+            value = d ? { total: Number(d.total) || 0, count: Number(d.count) || 0 } : { total: 0, count: 0 };
+        } catch (e) {
+            console.warn('Personal expense day total not loaded:', e?.code || e);
+            return cached ? cached.value : null;
+        }
+        personalDayCache.set(day, { value, at: Date.now() });
+        AppState.personalExpenseDays = { ...(AppState.personalExpenseDays || {}), [day]: value };
+        return value;
     },
 
     /**

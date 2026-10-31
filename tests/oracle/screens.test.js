@@ -23,6 +23,7 @@ import { FirebaseService } from '../../www/js/firebase/firestore-service.js';
 import { AppState } from '../../www/js/utils/state.js';
 import { sessionTotals } from '../../www/js/utils/cash-session.js';
 import { todaySummary } from '../../www/js/utils/calc/today.js';
+import { isPersonalExpense, personalDayDeltas } from '../../www/js/utils/personal-expenses.js';
 
 const FIX = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../fixtures/calculations/shop-month.json'), 'utf8'));
 const NOW = O.timeOf(FIX.now);
@@ -272,5 +273,43 @@ describe('Cash drawer == oracle', () => {
         CashManagementManager.todaySession = copy(FIX.session);
         CashManagementManager.todayTransactions = tx;
         expect(CashManagementManager.calculateExpectedCash()).toBe(want.C7_expected);
+    });
+});
+
+// ------------------------------------------------- a role that can't read personal expenses (#98)
+
+describe('Cash drawer and Today without the personal expense rows (#98) == oracle', () => {
+    // The phone has only the business rows; personalExpenseDays holds each day's total as the
+    // app's own writer (personalDayDeltas) keeps it. The figures must not change.
+    const days = {};
+    FIX.expenses.filter(isPersonalExpense).forEach(e => personalDayDeltas(null, e).forEach(d => {
+        days[d.day] = { total: O.r2((days[d.day]?.total || 0) + d.total), count: (days[d.day]?.count || 0) + d.count };
+    }));
+    beforeEach(() => {
+        AppState.userRole = 'staff';
+        AppState.settings = { showHindi: false, roleAccess: { staff: { personalExpenses: false } } };
+        AppState.expensesHistory = copy(FIX.expenses).filter(e => !isPersonalExpense(e));
+        AppState.personalExpenseDays = copy(days);
+        jest.spyOn(FirebaseService, 'loadPersonalExpenseDay').mockResolvedValue(null);
+    });
+    afterEach(() => { AppState.personalExpenseDays = undefined; });
+
+    test('C3 personal and C7 expected', () => {
+        const want = O.drawer(data, FIX.session);
+        const tx = CashManagementManager.calculateTransactionsForDate(FIX.session.date, copy(FIX.session));
+        expect(tx.personalExpenses).toBe(want.C3_personalExpenses);
+        expect(tx.businessExpenses).toBe(want.C3_businessExpenses);
+        expect(sessionTotals(FIX.session, tx).expected).toBe(want.C7_expected);
+    });
+
+    test('T5 personal expenses and T11 total out on Today', () => {
+        const want = O.today(data, NOW, FIX.session);
+        document.body.innerHTML = ['todayPersonalExpenses', 'todayPersonalExpenseCount', 'todayBusinessExpenses', 'todayTotalOut']
+            .map(id => `<div id="${id}"></div>`).join('');
+        jest.spyOn(AnomaliesManager, 'renderDayReport').mockImplementation(() => {});
+        CashManagementManager.todaySession = copy(FIX.session);
+        DayManager.loadTodayData();
+        expect(shown('todayPersonalExpenses')).toBe(rupee(want.T5_personalExpenses));
+        expect(shown('todayTotalOut')).toBe(rupee(want.T11_totalOut));
     });
 });

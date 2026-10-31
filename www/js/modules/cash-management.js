@@ -19,6 +19,7 @@ import { dueEvents, sumDueEvents, saleTimePayment, normalizeParty, sameParty, bi
 import { t, tn } from '../i18n/index.js';
 import { pickLang } from '../i18n/localize.js';
 import { can } from '../utils/role-access.js';
+import { canReadPersonalExpenses, isPersonalExpense, personalForDay } from '../utils/personal-expenses.js';
 import { tip } from '../tip/index.js';
 import { cashCloseProps } from '../tip/scenarios/cash-close.js';
 
@@ -262,6 +263,8 @@ export class CashManagementManager {
                 }
             }
             
+            await this.loadPersonalDays(unclosedSessions.map(s => s.date));
+
             // Update all unclosed sessions in parallel
             const updatePromises = unclosedSessions.map(async (session) => {
                 try {
@@ -346,19 +349,15 @@ export class CashManagementManager {
             if (inDay(purchase.date)) transactions.cashPurchases += saleTimePayment(purchase).cash;
         });
 
-        // Calculate cash expenses
-        const payments = AppState.expensesHistory || [];
+        // Calculate cash expenses. Personal ones a role can't read come from the day total (#98).
+        const payments = (AppState.expensesHistory || []).filter(p => inDay(p.date));
         payments.forEach(payment => {
-            if (inDay(payment.date)) {
-                const amount = Number(payment.amount) || 0;
-                const category = (payment.category || payment.type || '').toLowerCase();
-                if (category === 'personal') {
-                    transactions.personalExpenses += amount;
-                } else {
-                    transactions.businessExpenses += amount;
-                }
-            }
+            if (!isPersonalExpense(payment)) transactions.businessExpenses += Number(payment.amount) || 0;
         });
+        const readable = this.personalReadable();
+        transactions.personalExpenses = personalForDay(
+            payments.filter(isPersonalExpense).map(p => ({ amount: Number(p.amount) || 0 })),
+            readable, readable ? null : AppState.personalExpenseDays?.[dateStr]).total;
 
         // Due payments made that day: recorded on bills and/or as drawer legs
         // in the session, counted once (#98). Only the cash part is drawer cash.
@@ -489,7 +488,20 @@ export class CashManagementManager {
      * @returns {Promise<void>}
      */
     static async calculateTodayTransactions() {
-        this.todayTransactions = this.calculateTransactionsForDate(todayLocalISO(), this.todaySession);
+        const today = todayLocalISO();
+        await this.loadPersonalDays([today]);
+        this.todayTransactions = this.calculateTransactionsForDate(today, this.todaySession);
+    }
+
+    /** Whether this phone reads personal expenses themselves (else their day totals, #98). */
+    static personalReadable() {
+        return canReadPersonalExpenses(AppState.userRole, AppState.settings?.roleAccess);
+    }
+
+    /** Loads the personal expense day totals of these days when the rows can't be read (#98). */
+    static async loadPersonalDays(days) {
+        if (this.personalReadable()) return;
+        await Promise.all(days.map(d => FirebaseService.loadPersonalExpenseDay?.(d)));
     }
 
     static updateUI() {

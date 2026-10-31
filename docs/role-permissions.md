@@ -36,7 +36,7 @@ setting is missing or invalid.
 | `reports` | Statements page (stored id of the old Reports page) | बही-खाता पेज | on | off | client; **rules** for withdrawals |
 | `analytics` | Insights page (stored id of the old Analytics page; its Seasons section hosts Rate trends and Product traffic, so it also keeps their owner/manager rule, and `reports` opens Seasons too; to-do cards with ₹ lost or ₹ per ₹100 need `profit`) | कारोबार पेज | on | off | client; **rules** for withdrawals |
 | `wholesale` | Wholesale page | थोक पेज | on | off | client |
-| `personalExpenses` | Personal expenses | निजी खर्च | on | on | client (rules: phase 2, see "Server-side read rules") |
+| `personalExpenses` | Personal expenses | निजी खर्च | on | on | client + **rules** (#98, see "Personal expenses") |
 | `profit` | Profit and average cost | मुनाफा और औसत लागत | on | on | client |
 | `stockValue` | Stock ₹ value | स्टॉक की ₹ कीमत | on | on | client |
 | `oldCashSessions` | Past cash days | पिछले दिनों का कैश | on | on | client (rules: phase 2) |
@@ -198,7 +198,9 @@ rejected / no profile / unknown role.
 |---|---|---|
 | `purchases`, `retailSales`, `wholesaleSales` | window listeners (`timestamp >= liveFrom`), due listeners (`openDue == true`, `timestamp < liveFrom`; pinned ids), one-shot older history, oldest-timestamp probe, re-read after a due is paid, bill-number seed (`helpers.js`), Rates trends paging (owner/manager) | **yes, all ages**: stock = checkpoint + bills since its `asOf` (up to ~3 months back for members), Outstanding needs old bills with a due, History within `historyDays`, billing checks |
 | `items`, `itemFrequency/global`, `counters`, `stockCheckpoints` (`current`, `legacyScan`) | listeners / gets at start-up, billing transaction | yes |
-| `expenses` | window/older-history queries (business and personal rows together) | business: yes (Expenses, Today); personal: only with `personalExpenses`, **but** the cash count's expected balance subtracts today's personal expenses |
+| `expenses` | window/older-history queries (business rows; personal rows saved before #98) | yes (Expenses, Today, cash count) |
+| `personalExpenses` (#98) | window/older-history queries, only when `canReadPersonalExpenses(role, roleAccess)` | only with `personalExpenses` (default on) |
+| `personalExpenseDays/{YYYY-MM-DD}` (#98) | one get of a day (Today, the cash count, auto-closing a past day), only on phones that can't read `personalExpenses`; reused for a minute | yes, the day's total and count only |
 | `stockAdjustments` | history queries (stock) | yes |
 | `cashManagement` | Cash page (latest page, last counted day, open past days, uncounted days, by date, between dates), Today, Outstanding (cash leg), Money, Anomalies | today, the last counted day (carry-forward, any age) and uncounted days; other past days only with `oldCashSessions` |
 | `withdrawals` | history queries; shown only on Money, Statements, Insights | only with `finance`, `reports` or `analytics` (default off) |
@@ -224,6 +226,8 @@ except `rent_public` get.
 |---|---|---|---|---|---|
 | bills, `items`, `expenses`, `stockAdjustments`, `cashManagement`, `itemFrequency`, `counters`, `stockCheckpoints` | ✓ → ✓ | ✓ → ✓ | ✓ → ✓ | ✗ → ✗ | ✗ → ✗ |
 | `withdrawals` | ✓ → ✓ | ✓ → ✓ while Money, Statements or Insights is on for managers (default) | ✓ → ✗; ✓ while one of them is on for members | ✗ → ✗ | ✗ → ✗ |
+| `personalExpenses` (#98; were in `expenses`) | ✓ | ✓ while Personal expenses is on for managers (default) | ✓ while it is on for members (default) | ✗ | ✗ |
+| `personalExpenseDays` (#98) | ✓ | ✓ | ✓ | ✗ | ✗ |
 | `cashSessions` (legacy) | ✓ → ✓ | ✓ → ✓ | ✓ → ✗ | ✗ → ✗ | ✗ → ✗ |
 | `settings/app` (G) | ✓ → ✓ | ✓ → ✓ | ✓ → ✓ | ✗ → ✗ | ✗ → ✗ |
 | other `settings` docs, `settings` (L) | ✓ → ✓ | ✓ → ✗ | ✓ → ✗ | ✗ → ✗ | ✗ → ✗ |
@@ -272,6 +276,9 @@ profile was already read for every business read; `isOwnerIn` / `isManagerIn` re
 | Withdrawals, owner | profile → profile | none |
 | Withdrawals, manager or member allowed by Roles & access | profile → profile + `settings/app` | **+1 read** per listener start, per change to the withdrawals it shows and per reconnect; +1 per older-history query |
 | Withdrawals, member without Money/Statements/Insights | listener + queries → not sent | **saves** the whole withdrawals window and older-history reads |
+| Personal expenses (#98), owner | profile | none (new collection; the rows used to come with `expenses`) |
+| Personal expenses, manager or member with the switch on | profile + `settings/app` | **+1 read** per listener start, per change and per reconnect; +1 per older-history query; an empty listener costs 1 read |
+| Personal expenses, switch off | not sent; one `personalExpenseDays` get per day shown (Today, cash count), reused for a minute | **saves** the personal rows; +1 read per day total |
 
 At most two documents are read by any read rule (profile, `settings/app`), well inside the limit
 of 10. Members keep reading bills with no extra rule read, which is why `historyDays` stays
@@ -279,14 +286,7 @@ client-only (below).
 
 ### Not enforced in the rules (phase 2), and why
 
-1. **Personal expenses** (`personalExpenses`). Personal rows share `expenses` with business rows
-   (`category: 'personal'`, older rows `type`; untagged rows count as business), and members'
-   expense queries don't filter on it. A rule on the field would refuse their whole query; a
-   `category != 'personal'` filter drops every row without the field and needs a new index. The
-   cash count also needs today's personal expenses for the expected balance. Plan: a
-   `personalExpenses` (+ `dev_`) collection with an owner-run batched migration, the cash day
-   keeping its own running personal total, and `allow read` checking
-   `roleAccess.<role>.personalExpenses` (+1 read for managers/members per query).
+1. **Personal expenses**: enforced since #98, see "Personal expenses" below.
 2. **History age** (`historyDays`). The bills behind stock (back to the checkpoint's `asOf`) and
    Outstanding (any age while a due is open; some are listened to by id) are older than a short
    history window, so the rules can't refuse old bills without breaking stock and dues. Checking
@@ -314,6 +314,29 @@ client-only (below).
    who a notification goes to (wholesale rate changes go only to owners/managers, item edits
    only to owners) — that would cost one profile read per recipient. No extra rule reads
    (the sender's profile is already read). Tests: "per-user records" in `rules-tests/test.js`.
+
+## Personal expenses (#98)
+
+- **Where**: new personal expenses are saved in `personalExpenses` (+ `dev_`), with the day's total
+  and count in `personalExpenseDays/{YYYY-MM-DD}`, both in one batch (also offline). Edits and
+  deletes move the day total by the difference. Business expenses stay in `expenses`.
+- **Rules**: `personalExpenses` is read and written only by the owner and by roles whose
+  `roleAccess.<role>.personalExpenses` is on (default on; one read of `settings/app`, never for the
+  owner). Creates: own `userId`, numeric amount, `category: 'personal'`; edits and deletes follow
+  the expense rules (creator for 24 hours, managers any, owner anything). `personalExpenseDays` is
+  readable by every approved user (just a total and a count per day) and written only by those
+  who may write personal expenses (shape checked, `date` = the doc id); only the owner deletes it.
+- **App**: `FirebaseService` loads `personalExpenses` only when `canReadPersonalExpenses()` says the
+  rules allow it (last known Roles & access, like withdrawals) and merges it into
+  `AppState.expensesHistory`, so Money, Statements, Insights, Today, the cash count and the Expenses
+  page read it as before. A phone that can't read them adds the day total instead on Today (T5) and
+  in the cash count (C3/C7), so the drawer still adds up; its Money / Statements / Insights leave
+  personal expenses out (their personal lines are hidden for that role anyway).
+- **Old rows**: personal expenses saved before #98 (or by an older app) stay in `expenses` and are
+  still read with it. happa's data is test data that is wiped at go-live; `tools/migrate`
+  (`--mode full`) writes the old app's personal expenses (`category: 'personal'`) into
+  `personalExpenses` with their day totals (idempotent: same ids, totals set, not added). The default
+  fresh start copies no expenses.
 
 ## Caching (≤ 1 read per app start)
 
@@ -348,8 +371,7 @@ client-only (below).
 
 ## Phase 2 (not in the first PR)
 
-1. **Personal expenses in rules**: see "Server-side read rules" (separate collection, migration,
-   cash-day personal total).
+1. **Personal expenses in rules**: done in #98 (see "Personal expenses").
 2. **Profit / average cost and stock ₹ value**: client-only by design. Both come from purchase
    rates that members need for billing and stock; hiding them in rules would need owner-only copies
    of purchase rates.

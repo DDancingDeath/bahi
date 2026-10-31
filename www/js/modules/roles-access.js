@@ -34,7 +34,7 @@ const PERMISSION_LABEL_KEYS = {
 };
 const DAY_LIMITS = { historyDays: MAX_HISTORY_DAYS, editDays: MAX_EDIT_DAYS };
 // Applied by the app only; the database rules don't enforce these yet (docs/role-permissions.md).
-const CLIENT_ONLY = new Set(['personalExpenses', 'historyDays']);
+const CLIENT_ONLY = new Set(['historyDays']);
 
 const fieldId = (role, permission) => `ra-${role}-${permission}`;
 

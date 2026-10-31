@@ -1400,6 +1400,75 @@ function defineSuite(prefix) {
         await assertSucceeds(as('legacyOwner').collection(expenses).doc('b').delete());
     });
 
+    // ---- personal expenses: own collection, Roles & access › Personal expenses (#98) ----
+
+    const personal = `${prefix}personalExpenses`;
+    const personalDays = `${prefix}personalExpenseDays`;
+    const setPersonalAccess = (roleAccess) => env.withSecurityRulesDisabled(ctx =>
+        ctx.firestore().collection(`${prefix}settings`).doc('app').set({ roleAccess }));
+    const day = (extra = {}) => ({ date: '2026-10-22', total: FieldValue.increment(50), count: FieldValue.increment(1), updatedAt: 1, ...extra });
+
+    t('personal expenses (#98): owner always; managers and members while their switch is on (default)', async () => {
+        await seedBill(personal, 'p1', expense('legacyOwner', { category: 'personal' }));
+        await seedBill(personalDays, '2026-10-22', { date: '2026-10-22', total: 50, count: 1 });
+        for (const uid of ['legacyOwner', 'manager1', 'staff1', 'legacyStaff']) {
+            await assertSucceeds(as(uid).collection(personal).get());
+            await assertSucceeds(as(uid).collection(personal).doc('p1').get());
+        }
+        await setPersonalAccess({ staff: { personalExpenses: false }, manager: { personalExpenses: true } });
+        await assertFails(as('staff1').collection(personal).get());
+        await assertFails(as('staff1').collection(personal).doc('p1').get());
+        await assertFails(as('staff1').collection(personal).doc('p2').set(expense('staff1', { category: 'personal' })));
+        await assertSucceeds(as('manager1').collection(personal).get());
+        await assertSucceeds(as('legacyOwner').collection(personal).get());
+        // the day totals stay readable, so the cash count and Today still add them up
+        await assertSucceeds(as('staff1').collection(personalDays).doc('2026-10-22').get());
+        await assertFails(as('staff1').collection(personalDays).doc('2026-10-22').set(day(), { merge: true }));
+        await setPersonalAccess({ manager: { personalExpenses: false } });
+        await assertFails(as('manager1').collection(personal).get());
+        await assertSucceeds(as('staff1').collection(personal).get());
+        for (const uid of ['pending1', 'rejected1', 'noRole', 'rentOnly', 'ghost']) {
+            await assertFails(as(uid).collection(personal).get());
+            await assertFails(as(uid).collection(personalDays).doc('2026-10-22').get());
+        }
+        await assertFails(anon().collection(personal).get());
+    });
+
+    t('personal expenses (#98): own personal rows only; the 24-hour edit rules of expenses', async () => {
+        const c = as('staff1').collection(personal);
+        await assertSucceeds(c.doc('mine').set(expense('staff1', { category: 'personal' })));
+        await assertFails(c.doc('biz').set(expense('staff1')));
+        await assertFails(c.doc('other').set(expense('manager1', { category: 'personal' })));
+        await assertFails(c.doc('text').set(expense('staff1', { category: 'personal', amount: '50' })));
+        await assertSucceeds(c.doc('mine').update(edit()));
+        await assertFails(c.doc('mine').update(edit({ category: 'business' })));
+        await seedBill(personal, 'theirs', expense('manager1', { category: 'personal' }));
+        await seedBill(personal, 'old', expense('staff1', { category: 'personal', timestamp: Date.now() - 25 * HOUR }));
+        await assertFails(c.doc('theirs').update(edit()));
+        await assertFails(c.doc('theirs').delete());
+        await assertFails(c.doc('old').delete());
+        await assertSucceeds(c.doc('mine').delete());
+        await assertSucceeds(as('manager1').collection(personal).doc('old').update(edit({ updatedBy: 'manager1' })));
+        await assertSucceeds(as('manager1').collection(personal).doc('old').delete());
+        await assertSucceeds(as('legacyOwner').collection(personal).doc('theirs').delete());
+    });
+
+    t('personal expenses (#98): day totals are written with the expense; shape checked; never deleted but by the owner', async () => {
+        const db = as('staff1');
+        const batch = db.batch();
+        batch.set(db.collection(personal).doc('b1'), expense('staff1', { category: 'personal' }));
+        batch.set(db.collection(personalDays).doc('2026-10-22'), day(), { merge: true });
+        await assertSucceeds(batch.commit());
+        await assertSucceeds(db.collection(personalDays).doc('2026-10-22').set(day({ total: FieldValue.increment(-50), count: FieldValue.increment(-1) }), { merge: true }));
+        await assertFails(db.collection(personalDays).doc('2026-10-23').set(day(), { merge: true }));
+        await assertFails(db.collection(personalDays).doc('22-10-2026').set(day({ date: '22-10-2026' }), { merge: true }));
+        await assertFails(db.collection(personalDays).doc('2026-10-22').set({ ...day(), names: ['x'] }, { merge: true }));
+        await assertFails(db.collection(personalDays).doc('2026-10-22').set(day({ total: 'x' }), { merge: true }));
+        await assertFails(db.collection(personalDays).doc('2026-10-22').delete());
+        await assertFails(as('manager1').collection(personalDays).doc('2026-10-22').delete());
+        await assertSucceeds(as('legacyOwner').collection(personalDays).doc('2026-10-22').delete());
+    });
+
     // ---- legacy timestamp backfill (any approved device) ----
 
     t('backfill: members may fill a missing timestamp on expenses/withdrawals/adjustments, never change one', async () => {
@@ -1734,12 +1803,23 @@ function defineReadMatrix(prefix) {
     const add = (name, spec) => cases.push({ name, ...spec });
 
     const shared = ['purchases', 'retailSales', 'wholesaleSales', 'items', 'expenses', 'stockAdjustments',
-        'cashManagement', 'itemFrequency', 'counters', 'stockCheckpoints'];
+        'cashManagement', 'itemFrequency', 'counters', 'stockCheckpoints', 'personalExpenseDays'];
     shared.forEach(name => add(name, {
         seed: [[`${c(name)}/d1`, { userId: 'manager1', timestamp: 1, date: '2026-10-01' }]],
         get: (db) => db.collection(c(name)).doc('d1').get(), getAllowed: APPROVED,
         list: (db) => db.collection(c(name)).get(), listAllowed: APPROVED
     }));
+    const personalRow = [`${c('personalExpenses')}/d1`, { userId: 'manager1', timestamp: 1, date: '2026-10-01', category: 'personal' }];
+    add('personalExpenses (switch on, the default)', {
+        seed: [personalRow],
+        get: (db) => db.collection(c('personalExpenses')).doc('d1').get(), getAllowed: APPROVED,
+        list: (db) => db.collection(c('personalExpenses')).get(), listAllowed: APPROVED
+    });
+    add('personalExpenses (members switched off)', {
+        seed: [personalRow, [`${c('settings')}/app`, { roleAccess: { staff: { personalExpenses: false } } }]],
+        get: (db) => db.collection(c('personalExpenses')).doc('d1').get(), getAllowed: MANAGERS,
+        list: (db) => db.collection(c('personalExpenses')).get(), listAllowed: MANAGERS
+    });
     add('settings/app', {
         seed: [[`${c('settings')}/app`, { minClientVersion: 3 }], [`${c('settings')}/other`, { a: 1 }]],
         get: (db) => db.collection(c('settings')).doc('app').get(), getAllowed: APPROVED,
