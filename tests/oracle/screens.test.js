@@ -23,7 +23,7 @@ import { FirebaseService } from '../../www/js/firebase/firestore-service.js';
 import { AppState } from '../../www/js/utils/state.js';
 import { sessionTotals } from '../../www/js/utils/cash-session.js';
 import { todaySummary } from '../../www/js/utils/calc/today.js';
-import { isPersonalExpense, personalDayDeltas } from '../../www/js/utils/personal-expenses.js';
+import { dayDocTotals, isPersonalExpense, personalDaysFromRows } from '../../www/js/utils/personal-expenses.js';
 
 const FIX = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../fixtures/calculations/shop-month.json'), 'utf8'));
 const NOW = O.timeOf(FIX.now);
@@ -280,15 +280,14 @@ describe('Cash drawer == oracle', () => {
 
 describe('Cash drawer and Today without the personal expense rows (#98) == oracle', () => {
     // The phone has only the business rows; personalExpenseDays holds each day's total as the
-    // app's own writer (personalDayDeltas) keeps it. The figures must not change.
-    const days = {};
-    FIX.expenses.filter(isPersonalExpense).forEach(e => personalDayDeltas(null, e).forEach(d => {
-        days[d.day] = { total: O.r2((days[d.day]?.total || 0) + d.total), count: (days[d.day]?.count || 0) + d.count };
-    }));
+    // app's own rebuild (personalDaysFromRows) makes it. The figures must not change.
+    const docs = personalDaysFromRows(FIX.expenses.filter(isPersonalExpense).map((e, i) => ({ id: `p${i}`, ...e })));
+    const days = Object.fromEntries(Object.entries(docs).map(([d, amounts]) => [d, dayDocTotals({ amounts })]));
     beforeEach(() => {
         AppState.userRole = 'staff';
         AppState.settings = { showHindi: false, roleAccess: { staff: { personalExpenses: false } } };
         AppState.expensesHistory = copy(FIX.expenses).filter(e => !isPersonalExpense(e));
+        jest.spyOn(FirebaseService, 'personalRowsLoaded').mockReturnValue(false);
         jest.spyOn(FirebaseService, 'personalExpenseDay').mockImplementation(d => days[d] || null);
         jest.spyOn(FirebaseService, 'loadPersonalExpenseDay').mockResolvedValue(null);
     });

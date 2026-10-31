@@ -1,9 +1,10 @@
 /**
  * @fileoverview Personal expenses (#98) live in their own collection, which
  * firestore.rules let only the owner and roles with Roles & access › Personal
- * expenses read or write. Each day's total and count are kept in
- * personalExpenseDays/{YYYY-MM-DD} (written with the expense), so the cash
- * count and Today still add them up on phones whose role can't read them.
+ * expenses read or write. Each day's amounts are kept in
+ * personalExpenseDays/{YYYY-MM-DD} (written with the expense, one key per
+ * expense), so the cash count and Today still add them up on phones that
+ * don't load the rows.
  * @module utils/personal-expenses
  */
 
@@ -20,7 +21,7 @@ export const PERSONAL_DAYS_COLLECTION = 'personalExpenseDays';
  * @returns {boolean}
  */
 export function isPersonalExpense(e) {
-    return String(e?.category || e?.type || '').toLowerCase() === 'personal';
+    return String(e?.category || e?.type || '').trim().toLowerCase() === 'personal';
 }
 
 /**
@@ -53,37 +54,59 @@ export function personalDayKey(date) {
 }
 
 /**
- * Changes to the day totals for a personal expense going from `before` to
- * `after` (null = none): create +amount / +1, delete −amount / −1, edit the
- * difference on its day.
- * @param {?Object} before
- * @param {?Object} after
- * @returns {Array<{day: string, total: number, count: number}>}
+ * The day doc's total and count: personalExpenseDays/{day} = { amounts: { <expense id>: amount } }.
+ * Each expense sets or removes only its own key, so repeated, late or
+ * concurrent writes can't make the total drift (#98).
+ * @param {?Object} doc
+ * @returns {{total: number, count: number}}
  */
-export function personalDayDeltas(before, after) {
-    const out = new Map();
-    const add = (rec, sign) => {
-        if (!rec) return;
-        const day = personalDayKey(rec.date);
-        if (!day) return;
-        const cur = out.get(day) || { day, total: 0, count: 0 };
-        cur.total = round2(cur.total + sign * (Number(rec.amount) || 0));
-        cur.count += sign;
-        out.set(day, cur);
-    };
-    add(before, -1);
-    add(after, 1);
-    return [...out.values()].filter(d => d.total !== 0 || d.count !== 0);
+export function dayDocTotals(doc) {
+    const amounts = doc && typeof doc.amounts === 'object' && doc.amounts ? Object.values(doc.amounts) : [];
+    return { total: round2(amounts.reduce((s, v) => s + (Number(v) || 0), 0)), count: amounts.length };
+}
+
+/**
+ * Day docs as the personal rows say they should be: { [day]: { [id]: amount } }.
+ * Rows without a readable day are left out.
+ * @param {Array<Object>} rows personal expenses ({ id, day | date, amount })
+ * @returns {Object<string, Object<string, number>>}
+ */
+export function personalDaysFromRows(rows) {
+    const out = {};
+    (Array.isArray(rows) ? rows : []).forEach(r => {
+        const day = r?.day || personalDayKey(r?.date);
+        if (!day || r?.id === undefined || r?.id === null) return;
+        (out[day] = out[day] || {})[String(r.id)] = Number(r.amount) || 0;
+    });
+    return out;
+}
+
+/**
+ * Keys to set (amount) or remove (null) so a day doc matches the rows.
+ * @param {Object<string, number>} want from personalDaysFromRows
+ * @param {?Object} doc the stored day doc
+ * @returns {Array<{id: string, amount: ?number}>}
+ */
+export function personalDayFixes(want, doc) {
+    const have = doc && typeof doc.amounts === 'object' && doc.amounts ? doc.amounts : {};
+    const fixes = [];
+    Object.entries(want || {}).forEach(([id, amount]) => {
+        if (have[id] !== amount) fixes.push({ id, amount });
+    });
+    Object.keys(have).forEach(id => {
+        if (!want || !(id in want)) fixes.push({ id, amount: null });
+    });
+    return fixes;
 }
 
 /**
  * Personal expenses of a day as the cash count and Today show them: the
- * personal rows this phone has, plus, when its role can't read the collection,
- * the stored day total (rows still in `expenses`, from before #98, are counted
- * from the list either way).
+ * personal rows this phone has, plus, when it didn't load the personal
+ * collection, the stored day total (rows still in `expenses`, from before #98,
+ * are counted from the list either way).
  * @param {Array<Object>} rows that day's personal rows in memory
- * @param {boolean} readable canReadPersonalExpenses() for this phone
- * @param {?{total?: number, count?: number}} dayDoc personalExpenseDays/{day}
+ * @param {boolean} readable the personal listener delivered its rows on this phone
+ * @param {?{total?: number, count?: number}} dayDoc dayDocTotals() of personalExpenseDays/{day}
  * @returns {{total: number, count: number}}
  */
 export function personalForDay(rows, readable, dayDoc) {

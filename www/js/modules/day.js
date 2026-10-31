@@ -13,7 +13,6 @@ import { sessionForDate } from '../utils/cash-session.js';
 import { AnomaliesManager } from './anomalies.js';
 import { HealthManager } from './health.js';
 import { t, tn } from '../i18n/index.js';
-import { canReadPersonalExpenses } from '../utils/personal-expenses.js';
 
 // Use helper functions
 const formatCurrency = (amount) => Helpers.formatCurrency(amount);
@@ -123,8 +122,8 @@ export const DayManager = {
     loadTodayData() {
         const todayIso = todayLocalISO();
         const session = CashManagementManager.todaySession;
-        // A role that can't read personal expenses gets today's total from personalExpenseDays (#98)
-        const personalReadable = canReadPersonalExpenses(AppState.userRole, AppState.settings?.roleAccess);
+        // Without the personal rows (listener not started/delivered) today's total comes from personalExpenseDays (#98)
+        const personalReadable = !!FirebaseService.personalRowsLoaded?.();
         if (!personalReadable) this.loadPersonalDay(todayIso);
         const s = todaySummary({
             bills: { purchase: AppState.purchaseHistory, wholesale: AppState.salesHistory, retail: AppState.retailSalesHistory },

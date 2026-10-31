@@ -210,7 +210,12 @@ describe('plan: copies, settings, counters, dev_', () => {
         expect(moved.filter(w => w.coll === 'personalExpenses').map(w => [w.id, w.data.category, w.data.amount]))
             .toEqual([['p1', 'personal', 80], ['p2', 'personal', 20.5], ['p3', 'personal', 5]]);
         expect(moved.filter(w => w.coll === 'personalExpenseDays').map(w => [w.id, w.data]))
-            .toEqual([['2026-10-02', { date: '2026-10-02', total: 5, count: 1 }], ['2026-10-21', { date: '2026-10-21', total: 100.5, count: 2 }]]);
+            .toEqual([['2026-10-02', { amounts: { p3: 5 } }], ['2026-10-21', { amounts: { p1: 80, p2: 20.5 } }]]);
+        // as the app writes them: the day they count on and a numeric timestamp from the date
+        const p1 = moved.find(w => w.id === 'p1').data;
+        expect(p1.day).toBe('2026-10-21');
+        expect(p1.timestamp).toBe(new Date(2026, 9, 21, 10, 0, 0).getTime());
+        expect(moved.find(w => w.id === 'p3').data).toMatchObject({ day: '2026-10-02', timestamp: new Date(2026, 9, 2).getTime() });
         expect(moved.find(w => w.id === 'p1').data).not.toHaveProperty('id');
         expect(plan({ mode: 'full' }, backup).bundle.writes).toEqual(full.writes);
         expect(splitPersonalExpenses([]).personal).toEqual([]);

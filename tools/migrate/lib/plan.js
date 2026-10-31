@@ -9,9 +9,10 @@
 import backupLib from '../../backup/backup-lib.js';
 import { readPayment, round2, wholesaleOutstanding } from '../../../www/js/utils/money.js';
 import { buildAging } from '../../../www/js/utils/aging.js';
+import { parseAnyBillDate } from '../../../www/js/utils/dates.js';
 import { addBillToAcc, createCatalogueResolver, istDayKey, lineKg, lineRate, RATE_KINDS } from '../../../www/js/utils/rate-trends.js';
 import { buildRateStatsDocs, rateStatsMeta } from './rate-stats.js';
-import { isPersonalExpense, personalDayDeltas, PERSONAL_COLLECTION, PERSONAL_DAYS_COLLECTION } from '../../../www/js/utils/personal-expenses.js';
+import { isPersonalExpense, personalDayKey, personalDaysFromRows, PERSONAL_COLLECTION, PERSONAL_DAYS_COLLECTION } from '../../../www/js/utils/personal-expenses.js';
 import { PER_USER_COLLECTIONS, serviceAccountUids } from './service-accounts.js';
 
 export const BUNDLE_FORMAT = 'aadhat-migration-bundle-v1';
@@ -68,16 +69,17 @@ const compactDay = (dayKey) => dayKey.replace(/-/g, '');
 
 /**
  * Personal expenses (#98) go to their own collection (same id, tagged
- * category 'personal'), with each day's total and count in
- * personalExpenseDays; business ones stay in `expenses`. Idempotent: the same
- * backup always gives the same documents.
+ * category 'personal', with the `day` they count on and a numeric `timestamp`
+ * from their date, as the app writes them), and each day's amounts to
+ * personalExpenseDays ({ amounts: { id: amount } }, as the app's rebuild
+ * makes them); business ones stay in `expenses`. Idempotent: the same backup
+ * always gives the same documents.
  * @param {Array<{id: string, data: Object}>} docs backup docs of `expenses`
  * @returns {{business: Array, personal: Array, days: Array}} bundle writes
  */
 export function splitPersonalExpenses(docs) {
     const business = [];
     const personal = [];
-    const days = new Map();
     (docs || []).forEach(d => {
         const data = d.data || {};
         if (!isPersonalExpense(data)) {
@@ -87,16 +89,15 @@ export function splitPersonalExpenses(docs) {
         // The old app's numeric `id` field would hide the document id in the app (mapDoc)
         const rest = { ...data };
         delete rest.id;
-        personal.push({ coll: PERSONAL_COLLECTION, id: d.id, data: { ...rest, category: 'personal' } });
-        personalDayDeltas(null, revive(data)).forEach(x => {
-            const cur = days.get(x.day) || { date: x.day, total: 0, count: 0 };
-            cur.total = round2(cur.total + x.total);
-            cur.count += x.count;
-            days.set(x.day, cur);
-        });
+        const when = parseAnyBillDate(revive(data).date);
+        const row = { ...rest, category: 'personal', day: personalDayKey(revive(data).date) };
+        if (typeof row.timestamp !== 'number' && when) row.timestamp = when.getTime();
+        if (!row.day) delete row.day;
+        personal.push({ coll: PERSONAL_COLLECTION, id: d.id, data: row });
     });
-    const dayDocs = [...days.values()].sort((a, b) => (a.date < b.date ? -1 : 1))
-        .map(data => ({ coll: PERSONAL_DAYS_COLLECTION, id: data.date, data }));
+    const days = personalDaysFromRows(personal.map(w => ({ id: w.id, ...w.data })));
+    const dayDocs = Object.keys(days).sort()
+        .map(day => ({ coll: PERSONAL_DAYS_COLLECTION, id: day, data: { amounts: days[day] } }));
     return { business, personal, days: dayDocs };
 }
 

@@ -19,7 +19,7 @@ import { dueEvents, sumDueEvents, saleTimePayment, normalizeParty, sameParty, bi
 import { t, tn } from '../i18n/index.js';
 import { pickLang } from '../i18n/localize.js';
 import { can } from '../utils/role-access.js';
-import { canReadPersonalExpenses, isPersonalExpense, personalForDay } from '../utils/personal-expenses.js';
+import { isPersonalExpense, personalForDay } from '../utils/personal-expenses.js';
 import { tip } from '../tip/index.js';
 import { cashCloseProps } from '../tip/scenarios/cash-close.js';
 
@@ -263,7 +263,10 @@ export class CashManagementManager {
                 }
             }
             
-            await this.loadPersonalDays(unclosedSessions.map(s => s.date));
+            // Without the personal rows a day's personal total comes from its day doc; never close a
+            // day on a guess: skip (retry next time) a day whose total couldn't be loaded (#98).
+            const personalTotals = await this.loadPersonalDays(unclosedSessions.map(s => s.date));
+            unclosedSessions = unclosedSessions.filter(s => personalTotals[s.date] !== null);
 
             // Update all unclosed sessions in parallel
             const updatePromises = unclosedSessions.map(async (session) => {
@@ -489,19 +492,32 @@ export class CashManagementManager {
      */
     static async calculateTodayTransactions() {
         const today = todayLocalISO();
+        this.todayTransactions = this.calculateTransactionsForDate(today, this.todaySession);
+        if (this.personalReadable()) return;
+        // Without the personal rows: again once today's personal total is in (#98)
         await this.loadPersonalDays([today]);
         this.todayTransactions = this.calculateTransactionsForDate(today, this.todaySession);
     }
 
-    /** Whether this phone reads personal expenses themselves (else their day totals, #98). */
+    /** Whether this phone has the personal expense rows (their listener delivered them), else day totals (#98). */
     static personalReadable() {
-        return canReadPersonalExpenses(AppState.userRole, AppState.settings?.roleAccess);
+        return !!FirebaseService.personalRowsLoaded?.();
     }
 
-    /** Loads the personal expense day totals of these days when the rows can't be read (#98). */
+    /**
+     * Loads the personal expense day totals of these days when the rows aren't loaded (#98).
+     * @returns {Promise<Object<string, ?Object>>} per day: totals, or null when they couldn't be loaded
+     */
     static async loadPersonalDays(days) {
-        if (this.personalReadable()) return;
-        await Promise.all(days.map(d => FirebaseService.loadPersonalExpenseDay?.(d)));
+        const out = {};
+        if (this.personalReadable()) {
+            days.forEach(d => { out[d] = undefined; });
+            return out;
+        }
+        await Promise.all(days.map(async d => {
+            out[d] = (await FirebaseService.loadPersonalExpenseDay?.(d)) ?? null;
+        }));
+        return out;
     }
 
     static updateUI() {

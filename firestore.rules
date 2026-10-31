@@ -461,9 +461,10 @@ service cloud.firestore {
 
     // --- personal expenses (#98): their own collection, read and written only by the
     // owner and roles with Roles & access › Personal expenses on (default on; one
-    // read of settings/app, never for the owner). personalExpenseDays/{YYYY-MM-DD}
-    // holds each day's total and count (written with the expense) so the cash count
-    // and Today still add them up on phones that can't read the expenses.
+    // read of settings/app, never for the owner). personalExpenseDays/{YYYY-MM-DD} =
+    // { amounts: { <expense id>: amount }, last } holds each day's amounts (one key per
+    // expense, written with it) so the cash count and Today still add them up on phones
+    // that can't read the expenses. Members and managers may read these totals.
     function personalOn(usersCol) {
       return personalOnAs(usersCol, get(profilePath(usersCol)).data.get('role', ''));
     }
@@ -478,23 +479,51 @@ service cloud.firestore {
       return (r is map ? r : {}).get('personalExpenses', true) == true;
     }
 
-    function validPersonalCreate() {
-      return validLedgerCreate() && request.resource.data.get('category', null) == 'personal';
+    function dayKeyOk(v) {
+      return v is string && v.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
     }
 
-    function validPersonalDay(docId) {
+    // A personal expense names the day it counts on (`day`, its personalExpenseDays doc).
+    function validPersonalCreate() {
+      return validLedgerCreate() && request.resource.data.get('category', null) == 'personal'
+        && dayKeyOk(request.resource.data.get('day', null));
+    }
+
+    // A day doc write changes one key, `last` (an expense id): set to that expense's
+    // amount after this write, on its day, or removed when the expense is gone after
+    // it. So a repeated delete or a late write is harmless, and nobody can zero the
+    // map or add a key for an expense that doesn't exist. Members only touch the key
+    // of an expense written in the same batch; managers may also correct a key to
+    // the stored amount (rebuild from the rows).
+    function validPersonalDay(u, docId) {
       let d = request.resource.data;
-      return docId.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
-        && d.keys().hasOnly(['date', 'total', 'count', 'updatedAt'])
-        && d.get('date', null) == docId
-        && d.get('total', null) is number && d.get('count', 0) is int
-        && (!('updatedAt' in d) || d.updatedAt is number);
+      return dayKeyOk(docId)
+        && d.keys().hasOnly(['amounts', 'last'])
+        && d.get('amounts', null) is map
+        && d.get('last', null) is string && d.last.matches('^[A-Za-z0-9_-]{1,100}$')
+        && d.amounts.diff(resource == null ? {} : resource.data.get('amounts', {})).affectedKeys().hasOnly([d.last])
+        && personalDayKeyOk(u, docId, d,
+             /databases/$(database)/documents/$((u == 'dev_users' ? 'dev_' : '') + 'personalExpenses')/$(d.last));
+    }
+
+    function personalDayKeyOk(u, docId, d, p) {
+      return d.last in d.amounts
+        ? existsAfter(p) && getAfter(p).data.get('amount', null) == d.amounts[d.last]
+          && getAfter(p).data.get('day', '') == docId
+          && (isManagerIn(u) || !exists(p) || get(p).data != getAfter(p).data)
+        : !existsAfter(p);
+    }
+
+    // Older apps tagged personal expenses in `expenses`, where every member reads them (#98).
+    function personalTagged(m) {
+      return m.get('category', '') is string && m.get('category', '').trim().lower() == 'personal';
     }
 
     function canCreateRecord(base, u, docId) {
       return base == 'autoSaves' ? ownAutoSaveWrite(docId)
         : base == 'drafts' ? validDraftCreate()
         : base == 'notifications' ? validNotificationCreate(u, docId)
+        : base == 'expenses' && personalTagged(request.resource.data) ? false
         : (isOwnerIn(u)
         || (base in billCollections() ? validBillCreate()
           : base in ['expenses', 'withdrawals'] ? validLedgerCreate()
@@ -503,7 +532,7 @@ service cloud.firestore {
           : base == 'items' ? isManagerIn(u) && itemFieldsOk(request.resource.data.keys())
           : base == 'counters' ? validCounterCreate()
           : base == 'personalExpenses' ? personalOn(u) && validPersonalCreate()
-          : base == 'personalExpenseDays' ? personalOn(u) && validPersonalDay(docId)
+          : base == 'personalExpenseDays' ? personalOn(u) && validPersonalDay(u, docId)
           : true));
     }
 
@@ -520,11 +549,13 @@ service cloud.firestore {
         : base == 'autoSaves' ? ownAutoSaveWrite(docId)
         : base == 'drafts' ? draftUpdateOk()
         : base == 'notifications' ? notificationReadOnly()
+        : base == 'expenses' && personalTagged(request.resource.data) && !personalTagged(resource.data) ? false
         : isOwnerIn(u) ? true
         : base == 'expenses' ? canUpdateExpense(u)
         : base == 'personalExpenses' ? personalOn(u) && canUpdateExpense(u)
           && request.resource.data.get('category', null) == 'personal'
-        : base == 'personalExpenseDays' ? personalOn(u) && validPersonalDay(docId)
+          && request.resource.data.get('day', null) == resource.data.get('day', null)
+        : base == 'personalExpenseDays' ? personalOn(u) && validPersonalDay(u, docId)
         : base in ['withdrawals', 'stockAdjustments']
           ? (legacyBackfillOnly()
              || (isManagerIn(u)

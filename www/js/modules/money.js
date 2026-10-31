@@ -31,7 +31,6 @@ import {
 } from '../utils/month-snapshots.js';
 import { profitTakeaways, cashTakeaways, spendingTakeaways, worthTakeaways } from '../utils/takeaways.js';
 import { can } from '../utils/role-access.js';
-import { canReadPersonalExpenses } from '../utils/personal-expenses.js';
 import { dataSignature } from '../utils/render-memo.js';
 
 const esc = (s) => Helpers.escapeHtml(String(s ?? ''));
@@ -713,11 +712,11 @@ export const MoneyManager = {
 
     /**
      * Owner/manager phones that load every expense write the shared month snapshots; a phone
-     * whose role can't read personal expenses (#98) would store them without, so it only reads.
+     * that didn't load the personal expense rows (#98) would store them without, so it only reads.
      */
     writesSnapshots() {
         const role = AppState.userRole;
-        return (role === 'owner' || role === 'manager') && canReadPersonalExpenses(role, AppState.settings?.roleAccess);
+        return (role === 'owner' || role === 'manager') && !!FirebaseService.personalRowsLoaded?.();
     },
 
     /** Rebuilds the current / previous month snapshot from the loaded bills (≤ 2 writes, every 6 h). */

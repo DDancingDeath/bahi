@@ -317,27 +317,45 @@ client-only (below).
 
 ## Personal expenses (#98)
 
-- **Where**: new personal expenses are saved in `personalExpenses` (+ `dev_`), with the day's total
-  and count in `personalExpenseDays/{YYYY-MM-DD}`, both in one batch (also offline). Edits and
-  deletes move the day total by the difference. Business expenses stay in `expenses`.
+- **Where**: new personal expenses are saved in `personalExpenses` (+ `dev_`) with the `day` they
+  count on. `personalExpenseDays/{YYYY-MM-DD}` = `{ amounts: { <expense id>: amount }, last }` (no names
+  or notes) gets that expense's key in the same batch (also offline): set on create and edit, removed
+  on delete. The day's total is the sum of the map, so a repeated delete, a late queued write or two
+  phones editing at once can't make it drift. Business expenses stay in `expenses`.
 - **Rules**: `personalExpenses` is read and written only by the owner and by roles whose
   `roleAccess.<role>.personalExpenses` is on (default on; one read of `settings/app`, never for the
   owner). Creates: own `userId`, numeric amount, `category: 'personal'`; edits and deletes follow
-  the expense rules (creator for 24 hours, managers any, owner anything). `personalExpenseDays` is
-  readable by every approved user (just a total and a count per day) and written only by those
-  who may write personal expenses (shape checked, `date` = the doc id); only the owner deletes it.
-- **App**: `FirebaseService` loads `personalExpenses` only when `canReadPersonalExpenses()` says the
-  rules allow it (last known Roles & access, like withdrawals) and merges it into
-  `AppState.expensesHistory`, so Money, Statements, Insights, Today, the cash count and the Expenses
-  page read it as before. A phone that can't read them adds the day total instead on Today (T5) and
-  in the cash count (C3/C7), so the drawer still adds up; its Money / Statements / Insights leave
-  personal expenses out (their personal lines are hidden for that role anyway). Such a phone never
-  writes the shared month snapshots (`monthStats`); owners and managers with the switch on do.
-- **Old rows**: personal expenses saved before #98 (or by an older app) stay in `expenses` and are
-  still read with it. happa's data is test data that is wiped at go-live; `tools/migrate`
+  the expense rules (creator for 24 hours, managers any, owner anything); `day` never changes.
+  `personalExpenseDays` is readable by every approved user and written only by those who may write
+  personal expenses: one key per write (`last`), set to that expense's amount after the write on
+  its `day`, or removed when the expense is gone. Members only touch the key of an expense written
+  in the same batch; managers may also correct a key to the stored amount. Nobody but the owner can
+  zero the map, add a key for an expense that doesn't exist or delete the doc.
+- **Rebuild**: owner/manager phones that have the rows compare the last 7 days' docs with them once
+  a session, when idle (one read per day; one write per wrong key, none when right).
+- **Who sees the totals (accepted)**: a role with the switch off can't read the entries or their
+  notes, but still sees personal expense *totals*: the day total in the cash drawer and on Today, and
+  the month total in the shared month snapshots (`monthStats`, M8). The drawer needs them to add up,
+  and the month total is the sum of the days anyway. The Roles & access screen says so next to the
+  switch.
+- **App**: `FirebaseService` starts the `personalExpenses` listener only when
+  `canReadPersonalExpenses()` says the rules allow it (last known Roles & access, like withdrawals)
+  and merges it into `AppState.expensesHistory`, so Money, Statements, Insights, Today, the cash
+  count and the Expenses page read it as before. Whether a phone *has* the rows is
+  `personalRowsLoaded()`: the listener started and delivered its first snapshot (not what Roles &
+  access says now). Without them, Today (T5) and the cash count (C3/C7) add the day total instead,
+  so the drawer still adds up; auto-closing a past day skips (retries later) a day whose total
+  couldn't be loaded rather than store a guess; Money / Statements / Insights leave personal
+  expenses out (their personal lines are hidden for that role anyway), and the phone never writes
+  the shared month snapshots (`monthStats`).
+- **Old rows**: personal expenses saved before #98 stay in `expenses` and are still read with it.
+  The rules refuse *new* `expenses` rows tagged personal (`category`, trimmed, any case) and edits
+  that tag one personal, so older app versions can't put personal rows where members read them
+  (they get a save error). happa's data is test data that is wiped at go-live; `tools/migrate`
   (`--mode full`) writes the old app's personal expenses (`category: 'personal'`) into
-  `personalExpenses` with their day totals (idempotent: same ids, totals set, not added). The default
-  fresh start copies no expenses.
+  `personalExpenses` with their `day`, a numeric `timestamp` from their date and their day docs,
+  built the same way as the rebuild (idempotent: same ids and values). The default fresh start
+  copies no expenses.
 
 ## Caching (≤ 1 read per app start)
 
