@@ -495,11 +495,20 @@ function withSharedState(c, list) {
     return [...list, ...others.flatMap(o => o.published)].sort(byDateDesc);
 }
 
-/** Collection of an expense in memory: personalExpenses when that collection's state holds its id (#98). */
-function expenseCollKeyOf(id) {
+/**
+ * Where an expense lives (#98): personalExpenses when that collection's state holds it, by
+ * document id or by its own `id` field (old-app rows carry a numeric one), else expenses.
+ * @returns {{collKey: string, rec: ?Object, docId: string}}
+ */
+function locateExpense(id) {
     const c = windowState?.colls?.personalExpenses;
     const sid = String(id);
-    return c && (c.extended.has(sid) || liveIdSet(c).has(sid)) ? 'personalExpenses' : 'expenses';
+    if (c) {
+        const recs = [...c.extended.values(), ...c.live.docs, ...c.dues.flatMap(l => l.docs), ...(c.published || [])];
+        const rec = recs.find(r => docIdOf(r) === sid) || recs.find(r => String(r?.id) === sid);
+        if (rec) return { collKey: 'personalExpenses', rec, docId: docIdOf(rec) };
+    }
+    return { collKey: 'expenses', rec: null, docId: sid };
 }
 
 /** Adds the personal day-total changes of an expense write to a batch (#98). */
@@ -2601,13 +2610,13 @@ const FirebaseService = {
      * @returns {Promise<void>}
      */
     async deleteExpense(expenseId) {
-        const collKey = expenseCollKeyOf(expenseId);
-        // The Expenses page takes the row off the screen before this runs
-        const previous = findRecord(collKey, expenseId)
-            || (windowState?.colls?.[collKey]?.published || []).find(r => docIdOf(r) === String(expenseId)) || null;
+        // The Expenses page takes the row off the screen before this runs, so look in the collection state
+        const where = locateExpense(expenseId);
+        const collKey = where.collKey;
+        const previous = where.rec || findRecord(collKey, expenseId);
         if (collKey === 'personalExpenses') {
             const batch = getDb().batch();
-            batch.delete(getDb().collection(col(collKey)).doc(String(expenseId)));
+            batch.delete(getDb().collection(col(collKey)).doc(where.docId));
             addPersonalDayWrites(batch, previous, null);
             await batch.commit();
         } else if (typeof expenseId === 'number' || !isNaN(Number(expenseId))) {
@@ -2622,7 +2631,7 @@ const FirebaseService = {
         }
         noteMonthWrite(collKey, previous, null);
         
-        forgetRecord(collKey, expenseId);
+        forgetRecord(collKey, collKey === 'personalExpenses' ? where.docId : expenseId);
         // Update local state
         const index = AppState.expensesHistory.findIndex(e => e.id == expenseId);
         if (index !== -1) {
@@ -2638,10 +2647,11 @@ const FirebaseService = {
      * @returns {Promise<void>}
      */
     async updateExpense(expenseId, fields) {
-        const collKey = expenseCollKeyOf(expenseId);
+        const where = locateExpense(expenseId);
+        const collKey = where.collKey;
         if (collKey === 'personalExpenses') {
-            const ref = getDb().collection(col(collKey)).doc(String(expenseId));
-            const prev = findRecord(collKey, expenseId);
+            const ref = getDb().collection(col(collKey)).doc(where.docId);
+            const prev = where.rec;
             const batch = getDb().batch();
             batch.update(ref, fields);
             if (prev) addPersonalDayWrites(batch, prev, { ...prev, ...fields });

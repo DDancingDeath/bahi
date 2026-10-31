@@ -84,7 +84,10 @@ export function splitPersonalExpenses(docs) {
             business.push({ coll: 'expenses', id: d.id, data });
             return;
         }
-        personal.push({ coll: PERSONAL_COLLECTION, id: d.id, data: { ...data, category: 'personal' } });
+        // The old app's numeric `id` field would hide the document id in the app (mapDoc)
+        const rest = { ...data };
+        delete rest.id;
+        personal.push({ coll: PERSONAL_COLLECTION, id: d.id, data: { ...rest, category: 'personal' } });
         personalDayDeltas(null, revive(data)).forEach(x => {
             const cur = days.get(x.day) || { date: x.day, total: 0, count: 0 };
             cur.total = round2(cur.total + x.total);

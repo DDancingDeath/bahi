@@ -106,6 +106,23 @@ describe('FirebaseService personal expenses (#98)', () => {
         expect(AppState.expensesHistory.map(e => e.amount)).toEqual([20]);
     });
 
+    test('a row moved from the old app (numeric id field) is edited and deleted in personalExpenses', async () => {
+        fake.seed('personalExpenses', [{ id: 'doc1', amount: 30, category: 'personal', date, timestamp: NOW }]);
+        fake.raw('personalExpenses').get('doc1').id = 1761020000000;
+        fake.seed('personalExpenseDays', [{ id: today, date: today, total: 30, count: 1 }]);
+        await open('owner');
+        const row = AppState.expensesHistory.find(e => e.amount === 30);
+        expect(row.id).toBe(1761020000000);
+        await FirebaseService.updateExpense(row.id, { amount: 35 });
+        expect(fake.raw('personalExpenses').get('doc1').amount).toBe(35);
+        AppState.expensesHistory = AppState.expensesHistory.filter(e => e !== row);
+        await FirebaseService.deleteExpense(String(row.id));
+        await settle(fake);
+        expect(fake.raw('personalExpenses').has('doc1')).toBe(false);
+        expect(fake.raw('personalExpenseDays').get(today)).toMatchObject({ total: 0, count: 0 });
+        expect(AppState.expensesHistory).toEqual([]);
+    });
+
     test('a role with Personal expenses off never queries them; it reads the day total instead', async () => {
         fake.seed('personalExpenses', [{ id: 'p1', amount: 80, category: 'personal', date, timestamp: NOW }]);
         fake.seed('personalExpenseDays', [{ id: today, date: today, total: 80, count: 1 }]);
@@ -121,5 +138,18 @@ describe('FirebaseService personal expenses (#98)', () => {
         expect([...fake.stats.listenLog, ...fake.stats.queryLog.map(q => q.coll)]).not.toContain('personalExpenses');
         expect(await FirebaseService.loadPersonalExpenseDay(today)).toEqual({ total: 80, count: 1 });
         expect(AppState.personalExpenseDays[today]).toEqual({ total: 80, count: 1 });
+    });
+});
+
+describe('month snapshots (#98)', () => {
+    afterEach(() => { AppState.userRole = null; AppState.settings = {}; });
+
+    test('only phones that load personal expenses write the shared snapshots', async () => {
+        const { MoneyManager } = await import('../modules/money.js');
+        const as = (role, roleAccess) => { AppState.userRole = role; AppState.settings = { roleAccess }; return MoneyManager.writesSnapshots(); };
+        expect(as('owner', { owner: { personalExpenses: false } })).toBe(true);
+        expect(as('manager')).toBe(true);
+        expect(as('manager', { manager: { personalExpenses: false } })).toBe(false);
+        expect(as('staff')).toBe(false);
     });
 });

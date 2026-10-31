@@ -331,7 +331,8 @@ client-only (below).
   `AppState.expensesHistory`, so Money, Statements, Insights, Today, the cash count and the Expenses
   page read it as before. A phone that can't read them adds the day total instead on Today (T5) and
   in the cash count (C3/C7), so the drawer still adds up; its Money / Statements / Insights leave
-  personal expenses out (their personal lines are hidden for that role anyway).
+  personal expenses out (their personal lines are hidden for that role anyway). Such a phone never
+  writes the shared month snapshots (`monthStats`); owners and managers with the switch on do.
 - **Old rows**: personal expenses saved before #98 (or by an older app) stay in `expenses` and are
   still read with it. happa's data is test data that is wiped at go-live; `tools/migrate`
   (`--mode full`) writes the old app's personal expenses (`category: 'personal'`) into
