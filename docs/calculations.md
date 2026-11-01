@@ -236,6 +236,17 @@ Quantities and average costs come from the stock replay (`utils/stock-replay.js`
 | S5 | Adjustment value (Stock › Adjustments history card) | Quantity × the adjustment's own rate; when it has none, × the item's average rate now (S2). Not shown when the quantity was not recorded or no rate is known; rounded to the rupee. | `adjustmentValue()` |
 | S6 | Dead stock value (Stock › Dead stock summary, "N items · ≈ ₹X in stock") | Σ S3 of the dead-stock rows (items with stock and no sale in the chosen days, `utils/dead-stock.js`), rounded to the rupee. | `deadStockValue()` |
 
+## Expenses (`templates/expenses.html`, `modules/miscellaneous.js`) — #90
+
+Each section (Business, Personal) shows its totals above its list, a search and one-tap templates. Pure helpers in `utils/expense-list.js`; the page only renders. Voided expenses (VOID-EXP) count in no total and never become a template. Tests: `www/js/__tests__/expense-list.test.js`, `tests/oracle/expense-list.test.js`.
+
+| ID | On screen | Definition | Owner (`utils/expense-list.js`) |
+|---|---|---|---|
+| EXP-LIST E1 | Today ₹X | Σ `amount` of the section's loaded expenses that count (`isActiveExpense`) whose day (local day of `date`, as T4/T5) is today. Cash and online both count. | `expenseTotals().today` |
+| EXP-LIST E2 | This month ₹X | Same, for the days from the 1st of this month to today. When the loaded history starts after the 1st (members' window), it says "since" that day: older expenses of the month are not loaded. | `expenseTotals().month` |
+| EXP-LIST E3 | N shown ₹X (only while searching) | Σ `amount` of the rows the search shows that count (voided rows shown by "Show voided" are not added). | `expenseTotals().shown` |
+| EXP-LIST E4 | Quick fill chips (not money) | The newest 6 distinct (type, name, amount) of the section's expenses that count, newest save first; a tap fills type, name and amount, the user checks the day and mode and saves. Search: every word in type, name, remarks, amount or date; the type filter matches the type ignoring case and spaces. | `expenseTemplates()`, `filterExpenses()`, `expenseTypes()` |
+
 ## Cash drawer (`templates/cash-management.html`, `modules/cash-management.js`)
 
 For one cash session's DAY. Only cash counts.
