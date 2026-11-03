@@ -85,13 +85,18 @@ test('3-year shop: first Today and the whole history window', async ({ page, pro
         marks: performance.getEntriesByType('mark').filter(m => m.name.startsWith('aadhat:')).map(m => [m.name, Math.round(m.startTime)]),
         listen: window.__probeListen || []
     }));
-    await page.waitForTimeout(330000);
-    extra.after330s = await idbDump();
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => performance.getEntriesByName('aadhat:app-shown').length > 0, null, { timeout: 300000 });
-    await page.waitForTimeout(8000);
-    extra.reopenAfterWait = await timeline();
-    extra.afterReopen = await idbDump();
+    extra.before = await timeline();
+    await page.evaluate(() => window.FirebaseService.cleanup());
+    await page.waitForTimeout(3000);
+    extra.afterCleanup = await idbDump();
+    for (let k = 0; k < 2; k++) {
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.waitForFunction(() => performance.getEntriesByName('aadhat:app-shown').length > 0, null, { timeout: 300000 });
+        extra['healed' + k] = { shown: await appShown(page), today: await openToday(page) };
+        await page.waitForTimeout(6000);
+        extra['healedTimeline' + k] = await timeline();
+    }
+    extra.afterHealed = await idbDump();
     fs.mkdirSync(path.dirname(OUT), { recursive: true });
     fs.writeFileSync(path.join(path.dirname(OUT), 'bench-probe.json'), JSON.stringify(extra, null, 1));
 
