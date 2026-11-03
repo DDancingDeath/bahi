@@ -50,37 +50,50 @@ test('3-year shop: first Today and the whole history window', async ({ page, pro
     const firstSignInReads = await settledReads(page, { quiet: 3000, timeout: 120000 });
 
     const runs = [];
-    const probes = [];
     for (let i = 0; i < RUNS; i++) {
-        if (i === 0) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
         await page.reload({ waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => performance.getEntriesByName('aadhat:app-shown').length > 0, null, { timeout: 300000 });
         const shown = await appShown(page);
         const todayOpen = await openToday(page);
-        if (i === 0) {
-            const { profile } = await cdp.send('Profiler.stop');
-            fs.mkdirSync(path.dirname(OUT), { recursive: true });
-            fs.writeFileSync(path.join(path.dirname(OUT), 'bench-profile.cpuprofile'), JSON.stringify(profile));
-        }
         const reads = await settledReads(page, { quiet: 2000, timeout: 60000 });
         const top = await page.evaluate(() => window.FirebaseService.getReadStats().top);
-        probes.push(await page.evaluate(() => ({
-            marks: performance.getEntriesByType('mark').filter(m => m.name.startsWith('aadhat:')).map(m => [m.name, Math.round(m.startTime)]),
-            listen: window.__probeListen || [],
-            startup: window.FirebaseService.getStartupListenerInfo()
-        })));
         runs.push({ appShownMs: shown, todayOpenMs: todayOpen, firstTodayMs: shown + todayOpen, startupReads: reads, startupTop: top });
     }
-    const qe = [];
-    page.on('console', m => { const s = m.text(); if (/QueryEngine|full collection scan|remote keys|Re-using|index/i.test(s)) qe.push(s.slice(0, 400)); });
-    await page.evaluate(() => localStorage.setItem('probeDebug', '1'));
+
+    const idbDump = () => page.evaluate(async () => {
+        const dbs = await indexedDB.databases();
+        const name = dbs.map(d => d.name).find(n => n.startsWith('firestore/') && n.endsWith('/main'));
+        const db = await new Promise((res, rej) => { const r = indexedDB.open(name); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+        const all = (store) => new Promise((res, rej) => { const r = db.transaction(store).objectStore(store).getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+        const targets = await all('targets');
+        const docs = await all('remoteDocumentsV14');
+        db.close();
+        const us = t => (t ? t.seconds * 1e6 + Math.floor(t.nanoseconds / 1e3) : 0);
+        const byColl = {};
+        docs.forEach(d => { (byColl[d.collectionGroup] = byColl[d.collectionGroup] || []).push(d.readTime[0] * 1e6 + Math.floor(d.readTime[1] / 1e3)); });
+        return {
+            docCounts: Object.fromEntries(Object.entries(byColl).map(([k, v]) => [k, v.length])),
+            targets: targets.map(t => {
+                const cg = t.canonicalId.split('|')[0].split('/').slice(-1)[0];
+                const lf = us(t.lastLimboFreeSnapshotVersion);
+                return { id: t.targetId, c: t.canonicalId.slice(0, 110), snap: us(t.readTime), lf, newer: lf ? (byColl[cg] || []).filter(x => x > lf).length : -1 };
+            })
+        };
+    });
+    const extra = { afterRuns: await idbDump() };
+    const timeline = async () => page.evaluate(() => ({
+        marks: performance.getEntriesByType('mark').filter(m => m.name.startsWith('aadhat:')).map(m => [m.name, Math.round(m.startTime)]),
+        listen: window.__probeListen || []
+    }));
+    await page.waitForTimeout(330000);
+    extra.after330s = await idbDump();
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => performance.getEntriesByName('aadhat:app-shown').length > 0, null, { timeout: 300000 });
-    await page.evaluate(() => localStorage.removeItem('probeDebug'));
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => performance.getEntriesByName('aadhat:app-shown').length > 0, null, { timeout: 300000 });
+    await page.waitForTimeout(8000);
+    extra.reopenAfterWait = await timeline();
+    extra.afterReopen = await idbDump();
     fs.mkdirSync(path.dirname(OUT), { recursive: true });
-    fs.writeFileSync(path.join(path.dirname(OUT), 'bench-probe.json'), JSON.stringify({ probes, qe }, null, 1));
+    fs.writeFileSync(path.join(path.dirname(OUT), 'bench-probe.json'), JSON.stringify(extra, null, 1));
 
     const history = await page.evaluate(async () => {
         const s = window.FirebaseService;
