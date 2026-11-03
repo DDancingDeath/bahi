@@ -87,5 +87,5 @@ jobs:
         if: always()
         with:
           name: bench-result
-          path: test-results/bench-result.json
+          path: test-results/
           retention-days: 30

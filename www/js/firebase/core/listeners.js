@@ -139,14 +139,21 @@ export const listenerMethods = {
             const markReady = () => {
                 if (ready) return;
                 ready = true;
+                const pr = (window.__probeListen || []).find(p => p.label === label && p.ready === undefined);
+                if (pr) pr.ready = Math.round(performance.now());
                 clearTimeout(readyTimer);
                 settle.resolve();
             };
             const syncId = `listen-${++S.listenSeq}`;
+            const probe = { label, start: Math.round(performance.now()) };
+            (window.__probeListen = window.__probeListen || []).push(probe);
             // includeMetadataChanges so the cache -> server transition is seen
             // even when the cached data was already up to date.
             const unsubscribe = query.onSnapshot({ includeMetadataChanges: true }, snapshot => {
                 if (gen !== S.sessionGen) return;
+                const pt = Math.round(performance.now());
+                if (snapshot.metadata.fromCache) { if (probe.cache === undefined) { probe.cache = pt; probe.cacheDocs = snapshot.size; } }
+                else if (probe.server === undefined) { probe.server = pt; probe.serverDocs = snapshot.size; }
                 SyncStatus.noteSnapshot(syncId, snapshot);
                 const { changed, changes } = applySnapshot(live, snapshot, mapFn);
                 if (!snapshot.metadata.fromCache) {
