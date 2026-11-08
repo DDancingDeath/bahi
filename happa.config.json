@@ -13,12 +13,11 @@
     "siteKey": ""
   },
   "firebase": {
-    "projectId": "happa-bfc07",
-    "hostingSite": "myhappa",
-    "redirectHostingSites": ["happaapp", "happa-bfc07"],
-    "apiKey": "AIzaSyDRSZiNfMAwU9jDfFnHf3zldvT6lUZEUtg",
-    "messagingSenderId": "516108799937",
-    "appId": "1:516108799937:web:a4e3fdbff054b9cc07a940",
-    "measurementId": "G-1514HNS14K"
+    "projectId": "bahi-happa-dev",
+    "hostingSite": "bahi-happa-dev",
+    "redirectHostingSites": [],
+    "apiKey": "AIzaSyAhBZ9kVIEQDNZC_EGQrkR4iqbJo1ioz8U",
+    "messagingSenderId": "1049470936669",
+    "appId": "1:1049470936669:web:93f034380bf5abd0d48fb4"
   }
 }
