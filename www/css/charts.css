@@ -271,7 +271,7 @@ body:has(.tab.sale-theme.active) .modal-overlay .modal-header {
 
 .modal-btn-confirm {
   background: var(--btn-primary);
-  color: white;
+  color: var(--btn-primary-ink);
   box-shadow: var(--shadow-sm);
 }
 
@@ -517,7 +517,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .bill-action-btn.btn-edit {
   background: var(--btn-primary);
-  color: white;
+  color: var(--btn-primary-ink);
 }
 
 .bill-action-btn.btn-edit:hover {
