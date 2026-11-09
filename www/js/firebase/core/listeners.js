@@ -275,7 +275,8 @@ export const listenerMethods = {
         S.legacyScanReadPromise = getWithRetry(legacyScanRef(), 'Legacy scan state', { attempts: 2 })
             .then(snap => { if (gen === S.sessionGen) S.legacyScanDoc = snap.exists ? snap.data() : {}; })
             .catch(e => { console.warn('Reading legacy scan state failed:', e?.code || e); if (gen === S.sessionGen) S.legacyScanDoc = null; });
-        const historyReady = listenCheckpoint(gen).then(() => {
+        const cpReady = listenCheckpoint(gen);
+        const historyReady = cpReady.then(() => {
             if (gen !== S.sessionGen) return undefined;
             const W = defaultWindowStart(Date.now());
             const cp = parseCheckpoint(S.checkpointDoc);
@@ -369,7 +370,7 @@ export const listenerMethods = {
                 }
             });
         });
-        firstSnapshots.push(historyReady);
+        firstSnapshots.push(globalThis.localStorage?.getItem('happa.debugNoHistoryWait') === '1' ? cpReady : historyReady);
 
         // Note: the former `cashSessions` and `users` listeners were removed.
         // Their callbacks targeted a non-existent element id / app method and

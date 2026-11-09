@@ -626,7 +626,8 @@ async function initializeUserData() {
         appStart.complete();
         
         // Check for auto-saved bill
-        await BillingManager.checkAutoSave();
+        const autoSaveChecked = BillingManager.checkAutoSave().then(() => markStartup('autosave'));
+        if (localStorage.getItem('happa.debugNoAwaitAutoSave') !== '1') await autoSaveChecked;
         // After the recovery check: a mode switch auto-saves, and with no recovery
         // pending an empty form deletes the auto-save the check must still read
         openLaunchShortcut();
