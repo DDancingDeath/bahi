@@ -55,15 +55,16 @@ test('3-year shop: first Today and the whole history window', async ({ page, pro
     await healDone(page);
 
     const runs = [];
-    const MODES = (process.env.BENCH_MODES || 'default,0,0n,Bn').split(',');
+    const MODES = (process.env.BENCH_MODES || 'default,0n,0nf,Bnf').split(',');
     for (let i = 0; i < RUNS * MODES.length; i++) {
         const mode = MODES[i % MODES.length];
         await page.evaluate((m) => {
-            ['happa.debugCachedWait', 'happa.debugNoAwaitAutoSave', 'happa.debugNoHistoryWait'].forEach(k => localStorage.removeItem(k));
+            ['happa.debugCachedWait', 'happa.debugNoAwaitAutoSave', 'happa.debugNoHistoryWait', 'happa.debugNoAwaitFreq'].forEach(k => localStorage.removeItem(k));
             if (m === 'default') return;
             localStorage.setItem('happa.debugCachedWait', '0');
             if (m.includes('n')) localStorage.setItem('happa.debugNoAwaitAutoSave', '1');
             if (m.includes('B')) localStorage.setItem('happa.debugNoHistoryWait', '1');
+            if (m.includes('f')) localStorage.setItem('happa.debugNoAwaitFreq', '1');
         }, mode);
         await page.reload({ waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => performance.getEntriesByName('aadhat:app-shown').length > 0, null, { timeout: 300000 });

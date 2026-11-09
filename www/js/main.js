@@ -524,9 +524,10 @@ async function initializeUserData() {
         // so every document is read once per app open (a separate .get() of
         // each collection would read everything a second time).
         try {
+            const freqLoaded = BillingManager.loadItemFrequency().then(() => markStartup('item-frequency'));
             await Promise.all([
                 FirebaseService.setupRealtimeListeners(),
-                BillingManager.loadItemFrequency()
+                localStorage.getItem('happa.debugNoAwaitFreq') === '1' ? null : freqLoaded
             ]);
         } catch (loadError) {
             FirebaseService.cleanup();
