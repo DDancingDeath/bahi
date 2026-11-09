@@ -55,7 +55,10 @@ test('3-year shop: first Today and the whole history window', async ({ page, pro
     await healDone(page);
 
     const runs = [];
-    for (let i = 0; i < RUNS; i++) {
+    const MODES = (process.env.BENCH_MODES || 'default,0').split(',');
+    for (let i = 0; i < RUNS * MODES.length; i++) {
+        const mode = MODES[i % MODES.length];
+        await page.evaluate((m) => { if (m === 'default') localStorage.removeItem('happa.debugCachedWait'); else localStorage.setItem('happa.debugCachedWait', m); }, mode);
         await page.reload({ waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => performance.getEntriesByName('aadhat:app-shown').length > 0, null, { timeout: 300000 });
         const shown = await appShown(page);
@@ -65,6 +68,12 @@ test('3-year shop: first Today and the whole history window', async ({ page, pro
         const healed = await page.evaluate(() => Object.entries(window.FirebaseService.getStartupListenerInfo())
             .filter(([, v]) => v.healed).map(([k]) => k));
         const top = await page.evaluate(() => window.FirebaseService.getReadStats().top);
+        const dbgInfo = await page.evaluate(() => ({
+            marks: Object.fromEntries(performance.getEntriesByType('mark').filter(m => m.name.startsWith('aadhat:')).map(m => [m.name.slice(7), Math.round(m.startTime)])),
+            listeners: window.FirebaseService.getStartupDebugTimes()
+        }));
+        console.log(`[bench-dbg] mode=${mode} run=${i} ${JSON.stringify({ appShownMs: shown, todayOpenMs: todayOpen, reads, ...dbgInfo })}`);
+        if (mode !== 'default') continue;
         runs.push({ appShownMs: shown, todayOpenMs: todayOpen, firstTodayMs: shown + todayOpen, startupReads: reads, startupTop: top, healed });
     }
 

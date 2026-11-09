@@ -16,7 +16,7 @@ import { AppState } from '../../utils/state.js';
 import { S } from './session.js';
 import { canManageCheckpoint, docIdOf, HISTORY_COLLECTIONS, isPermissionDenied } from './records.js';
 import {
-    FIRST_SNAPSHOT_CACHED_WAIT_MS, FIRST_SNAPSHOT_SERVER_WAIT_MS, markDirty, pendingFirstSnapshots,
+    FIRST_SNAPSHOT_CACHED_WAIT_MS, FIRST_SNAPSHOT_SERVER_WAIT_MS, markDirty, tNow, pendingFirstSnapshots,
     unsubscribeFunctions
 } from './realtime.js';
 import { defaultWindowStart } from '../../utils/history-range.js';
@@ -323,14 +323,18 @@ export function listenCheckpoint(gen) {
         const done = () => {
             if (ready) return;
             ready = true;
+            if (S.dbg?.Checkpoint) S.dbg.Checkpoint.readyAt = tNow();
             clearTimeout(timer);
             resolve();
         };
         pendingFirstSnapshots.push({ resolve: done, reject: done });
         let unsubscribe = () => {};
+        S.dbg = S.dbg || {};
+        S.dbg.Checkpoint = { subAt: tNow() };
         try {
             unsubscribe = checkpointRef().onSnapshot({ includeMetadataChanges: true }, snap => {
                 if (gen !== S.sessionGen) return;
+                { const d = S.dbg?.Checkpoint; const k = snap.metadata.fromCache ? 'cacheAt' : 'serverAt'; if (d && !d[k]) d[k] = tNow(); }
                 S.checkpointDoc = snap.exists ? snap.data() : null;
                 if (ready) {
                     if (S.checkpointDoc && !S.checkpointDoc.stale && adoptCheckpoint(S.checkpointDoc)) {

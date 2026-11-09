@@ -8,7 +8,7 @@
 
 import {
     applySnapshot, defaultMapDoc, FIRST_SNAPSHOT_CACHED_WAIT_MS, FIRST_SNAPSHOT_SERVER_WAIT_MS,
-    listenerStartup, markDirty, pendingFirstSnapshots, pendingViews, resyncSnapshot, runView, unsubscribeFunctions
+    listenerStartup, markDirty, tNow, pendingFirstSnapshots, pendingViews, resyncSnapshot, runView, unsubscribeFunctions
 } from './realtime.js';
 import { healPending, registerHealable, RELISTEN_TIMEOUT_MS, resetHeal, scheduleHeal } from './target-heal.js';
 import { SyncStatus } from '../../ui/sync-status.js';
@@ -102,6 +102,10 @@ export const listenerMethods = {
         return JSON.parse(JSON.stringify(listenerStartup));
     },
 
+    getStartupDebugTimes() {
+        return JSON.parse(JSON.stringify(S.dbg || {}));
+    },
+
     /** Whether refreshing the listeners' stored queries (core/target-heal.js) is still to come or running. */
     listenerHealPending() {
         return healPending();
@@ -139,6 +143,7 @@ export const listenerMethods = {
         const gen = S.sessionGen;
         const db = getDb();
         S.warmCache = false;
+        S.dbg = {};
         Object.keys(listenerStartup).forEach(k => delete listenerStartup[k]);
 
         const listen = (query, label, live, onData, { optional = false, mapFn = mapDoc, target = null } = {}) => {
@@ -154,6 +159,7 @@ export const listenerMethods = {
             const markReady = () => {
                 if (ready) return;
                 ready = true;
+                if (S.dbg?.[label]) { S.dbg[label].readyAt = tNow(); S.dbg[label].readyBy = listenerStartup[label]?.readyBy; }
                 clearTimeout(readyTimer);
                 settle.resolve();
             };
@@ -163,6 +169,7 @@ export const listenerMethods = {
             let resync = null;
             const onNext = snapshot => {
                 if (gen !== S.sessionGen) return;
+                { const d = S.dbg?.[label]; const k = snapshot.metadata.fromCache ? 'cacheAt' : 'serverAt'; if (d && !d[k]) { d[k] = tNow(); d[k === 'cacheAt' ? 'cacheDocs' : 'serverDocs'] = snapshot.size; } }
                 SyncStatus.noteSnapshot(syncId, snapshot);
                 const prev = live.lastSnapshot;
                 live.lastSnapshot = snapshot;
@@ -226,6 +233,8 @@ export const listenerMethods = {
             // includeMetadataChanges so the cache -> server transition is seen
             // even when the cached data was already up to date.
             const subscribe = () => query.onSnapshot({ includeMetadataChanges: true }, onNext, onError);
+            S.dbg = S.dbg || {};
+            S.dbg[label] = { subAt: tNow() };
             let unsubscribe = subscribe();
             unsubscribeFunctions.push(() => unsubscribe());
             if (target) {

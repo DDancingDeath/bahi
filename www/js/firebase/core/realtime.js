@@ -130,7 +130,8 @@ const RENDER_DEBOUNCE_MS = 150;
 /** Max wait for server data at startup once cached data is available (ms). */
 export const FIRST_SNAPSHOT_SERVER_WAIT_MS = 10000;
 /** ...when this device already has cached data for the app (#13). */
-export const FIRST_SNAPSHOT_CACHED_WAIT_MS = 2500;
+export const FIRST_SNAPSHOT_CACHED_WAIT_MS = (() => { try { const v = globalThis.localStorage?.getItem('happa.debugCachedWait'); return v === null || v === undefined ? 2500 : Number(v); } catch (_) { return 2500; } })();
+export const tNow = () => Math.round(typeof performance !== 'undefined' ? performance.now() : Date.now());
 /** Per-listener startup facts for Diagnostics (first source, doc count, what made it ready). */
 export const listenerStartup = {};
 export const pendingViews = new Set();
