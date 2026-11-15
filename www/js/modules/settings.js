@@ -132,6 +132,8 @@ function storeLocalSettings(key = 'settings', value = AppState.settings) {
 
 /** A UPI ID as stored: no spaces, at most MAX_UPI characters. */
 const cleanUpi = (value) => String(value ?? '').replace(/\s+/g, '').slice(0, MAX_UPI);
+/** name@handle, as firestore.rules accepts it; empty means no UPI ID. */
+export const validUpi = (upi) => upi === '' || (upi.length <= MAX_UPI && /^[A-Za-z0-9._-]{2,}@[A-Za-z]{2,}$/.test(upi));
 
 /** Typed package weight is blank (→ default) or within 1–200 kg. */
 export function packageKgInRange(value) {
@@ -139,6 +141,9 @@ export function packageKgInRange(value) {
     const n = Number(value);
     return Number.isFinite(n) && n >= LABOUR_PACKAGE_KG_MIN && n <= LABOUR_PACKAGE_KG_MAX;
 }
+
+/** Themes every role sees in Settings › Appearance (U-83). */
+const BASIC_THEMES = new Set(['modern', 'sunlight']);
 
 /**
  * Settings Manager - Manages application settings
@@ -240,7 +245,7 @@ export class SettingsManager {
         const box = document.getElementById('themeGallery');
         if (!box) return;
         const span = themeSpan;
-        box.replaceChildren(...THEMES.map((th) => {
+        const tile = (th) => {
             const card = document.createElement('button');
             card.type = 'button';
             card.className = 'theme-tile';
@@ -256,7 +261,25 @@ export class SettingsManager {
             text.append(name, span('theme-tile-desc', t(`ui.settings.theme_${th.id}_desc`)));
             card.append(preview, check, text);
             return card;
-        }));
+        };
+        // Everyone: the default and the sunlight look (and the one in use); the owner has the rest under "More looks" (U-83)
+        const current = ThemeManager.current.theme;
+        const basic = THEMES.filter(th => BASIC_THEMES.has(th.id) || th.id === current);
+        const more = AppState.userRole === 'owner' ? THEMES.filter(th => !basic.includes(th)) : [];
+        const nodes = basic.map(tile);
+        if (more.length) {
+            const details = document.createElement('details');
+            details.className = 'theme-more';
+            details.open = !!box.querySelector('.theme-more')?.open;
+            const summary = document.createElement('summary');
+            summary.textContent = t('ui.settings.theme_more_looks');
+            const grid = document.createElement('div');
+            grid.className = 'theme-gallery theme-more-grid';
+            grid.append(...more.map(tile));
+            details.append(summary, grid);
+            nodes.push(details);
+        }
+        box.replaceChildren(...nodes);
         this.syncTheme();
     }
 
@@ -694,6 +717,11 @@ export class SettingsManager {
             businessDetails: clean('settingBusinessDetails', MAX_BUSINESS_DETAILS),
             upiId: upiInput ? cleanUpi(upiInput.value) : cleanUpi(AppState.settings.upiId)
         };
+        if (upiInput && !validUpi(details.upiId)) {
+            UIManager.showToast(t('msg.settings.bad_upi'), 'warning');
+            upiInput.focus();
+            return false;
+        }
         const previous = { businessName: AppState.settings.shopName || '', businessDetails: AppState.settings.businessDetails || '', upiId: cleanUpi(AppState.settings.upiId) };
         this.applyBusinessLocally(details);
         try {
@@ -775,7 +803,7 @@ export class SettingsManager {
             return;
         }
         const local = cleanUpi(AppState.settings.upiId);
-        if (!appSettings || !local || !this.canEditShop()) return;
+        if (!appSettings || !local || !validUpi(local) || !this.canEditShop()) return;
         try {
             await FirebaseService.saveShopUpi(local, { checked: false });
         } catch (error) {
@@ -807,6 +835,13 @@ export class SettingsManager {
         if (!this.currentView().rentals.editable) return null;
         const mod = await BusinessSwitcher.loadSettings();
         return mod.save();
+    }
+
+    /** Settings › Rentals: Simple / Advanced on this phone (U-65). */
+    static async setRentMode(mode) {
+        if (!this.currentView().rentals.visible) return null;
+        const mod = await BusinessSwitcher.loadSettings();
+        return mod.setViewMode(mode);
     }
 
     /** Stocks › Set opening stock. */

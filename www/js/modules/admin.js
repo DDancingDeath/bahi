@@ -18,14 +18,14 @@ import { historyLoadedFrom } from '../utils/history-window.js';
 import { getLang } from '../i18n/index.js';
 import { friendlyError } from '../utils/friendly-error.js';
 import { buildBackup, isDeleteConfirmed, DELETE_CONFIRM_WORD, canClearCollection } from '../utils/data-export.js';
-import { t } from '../i18n/index.js';
+import { t, tn } from '../i18n/index.js';
 import { UserAdmin, isRemovedProfile, logUserAction } from '../services/user-admin.js';
 import { icon } from '../ui/icons.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
 import { setPendingJoins } from '../utils/owner-alerts.js';
 import { FIRST_RUN_TEAM_KEY } from '../utils/first-run.js';
 import { safeSetItem } from '../utils/storage-full.js';
-import { normalizeUsername, validPin, workerEmail, workerUsername } from '../utils/worker-accounts.js';
+import { normalizeUsername, rolesFor, validPin, workerEmail, workerUsername } from '../utils/worker-accounts.js';
 import { createWorkerAccount, workerEmailDomain } from '../firebase/repos/users.js';
 
 const tx = (key, params) => Helpers.escapeHtml(t(key, params));
@@ -206,7 +206,7 @@ const AdminManager = {
         const name = ($('teamWorkerName')?.value || '').trim();
         const username = normalizeUsername($('teamWorkerUser')?.value);
         const pin = $('teamWorkerPin')?.value || '';
-        const role = $('teamWorkerRole')?.value === 'manager' ? 'manager' : 'staff';
+        const role = 'staff';
         if (!name) { say('msg.team.enter_name'); $('teamWorkerName')?.focus(); return false; }
         if (!username) { say('msg.team.bad_username'); $('teamWorkerUser')?.focus(); return false; }
         if (!validPin(pin)) { say('msg.team.bad_pin'); $('teamWorkerPin')?.focus(); return false; }
@@ -329,7 +329,7 @@ const AdminManager = {
             return `<div class="admin-user-actions">
                     <select class="input admin-role-pick" id="role-${Helpers.escapeHtml(user.id)}">
                         <option value="staff">${Helpers.escapeHtml(Helpers.roleLabel('staff'))}</option>
-                        <option value="manager">${Helpers.escapeHtml(Helpers.roleLabel('manager'))}</option>
+                        ${rolesFor(user.email).includes('manager') ? `<option value="manager">${Helpers.escapeHtml(Helpers.roleLabel('manager'))}</option>` : ''}
                     </select>
                     <button type="button" class="btn btn-sm btn-tonal btn-approve" data-onclick="admin.approveUser('${id}')">
                         ${icon('check', 'i-sm')} ${tx('ui.admin.approve')}
@@ -339,10 +339,11 @@ const AdminManager = {
                     </button>
                 </div>`;
         }
+        const canChangeRole = user.role !== 'staff' || rolesFor(user.email).length > 1;
         return `<div class="admin-user-actions">
-                    <button type="button" class="btn btn-sm btn-tonal" data-onclick="admin.showChangeRole('${id}', '${safeName}', '${Helpers.escapeJsAttr(user.role)}')">
+                    ${canChangeRole ? `<button type="button" class="btn btn-sm btn-tonal" data-onclick="admin.showChangeRole('${id}', '${safeName}', '${Helpers.escapeJsAttr(user.role)}')">
                         ${icon('sliders', 'i-sm')} ${tx('ui.admin.edit_role')}
-                    </button>
+                    </button>` : ''}
                     ${workerUsername(user.email) ? '' : `<button type="button" class="btn btn-sm" data-onclick="admin.resetUserPassword('${id}', '${Helpers.escapeJsAttr(user.email || '')}')">
                         ${icon('lock', 'i-sm')} ${tx('ui.admin.reset_password')}
                     </button>`}
@@ -454,7 +455,8 @@ const AdminManager = {
      */
     async approveUser(userId) {
         const roleSelect = document.getElementById(`role-${userId}`);
-        const role = roleSelect?.value || 'staff';
+        const person = this.users.find(u => u.id === userId);
+        const role = rolesFor(person?.email).includes(roleSelect?.value) ? roleSelect.value : 'staff';
 
         try {
             UIManager.showLoading();
@@ -504,9 +506,12 @@ const AdminManager = {
      * @param {string} currentRole - Current role
      */
     async showChangeRole(userId, userName, currentRole) {
-        const roles = ['staff', 'manager'];
         const newRole = currentRole === 'staff' ? 'manager' : 'staff';
-        
+        if (!rolesFor(this.users.find(u => u.id === userId)?.email).includes(newRole)) {
+            UIManager.showToast(t('msg.team.member_only'), 'warning');
+            return;
+        }
+
         const confirmed = await UIManager.showModal(
             t('msg.admin.change_s_role_from', { userName, roleLabel: Helpers.roleLabel(currentRole), roleLabel2: Helpers.roleLabel(newRole) }),
             t('msg.admin.change_role'),
@@ -637,7 +642,7 @@ const AdminManager = {
                 box.innerHTML = `<p>${tx('ui.duefix.checked', { checked: check.checked })}</p>`
                     + (count
                         ? `<p>${tx('ui.duefix.todo', { count, missing: check.byReason.missing, notNumber: check.byReason.notNumber, mirror: check.byReason.mirror })}</p>
-                           <button type="button" class="btn btn-primary admin-action" data-onclick="admin.backfillDueFields()">${icon('check', 'i-sm')} ${tx('ui.duefix.run', { count })}</button>`
+                           <button type="button" class="btn btn-primary admin-action" data-onclick="admin.backfillDueFields()">${icon('check', 'i-sm')} ${tx(count === 1 ? 'ui.duefix.run_one' : 'ui.duefix.run', { count })}</button>`
                         : `<p>${tx('ui.duefix.none')}</p>`)
                     + (check.changes.length ? `<p>${tx('ui.duefix.changes', { count: check.changes.length })}</p>` : '');
             } catch (error) {
@@ -667,7 +672,7 @@ const AdminManager = {
                     checked: check.checked, listed: count, written: result.written, failed: result.failed, ...check.byReason
                 });
                 if (box) {
-                    box.textContent = t(result.failed ? 'ui.duefix.done_failed' : 'ui.duefix.done', { written: result.written, failed: result.failed });
+                    box.textContent = (result.failed ? t('ui.duefix.done_failed', { written: result.written, failed: result.failed }) : tn('ui.duefix.done', result.written, { written: result.written }));
                 }
             } catch (error) {
                 console.error('Due backfill failed:', error);
@@ -732,13 +737,13 @@ const AdminManager = {
         const lang = getLang();
         if (!r.ok) {
             const items = r.problems.map(p => `<li>${e(t(`ui.backup.p_${p.code}`, { coll: p.coll, at: p.at, id: p.id, file: p.file, manifest: p.manifest }))}</li>`).join('');
-            const more = r.problemCount > r.problems.length ? `<p>${e(t('ui.backup.more_problems', { count: r.problemCount - r.problems.length }))}</p>` : '';
+            const more = r.problemCount > r.problems.length ? `<p>${e(tn('ui.backup.more_problems', r.problemCount - r.problems.length))}</p>` : '';
             return `<div class="notice neg backup-result backup-bad" data-backup-ok="false">${icon('x', 'i-sm')}<div class="grow"><p><b>${e(t('ui.backup.bad'))}</b></p><ul>${items}</ul>${more}</div></div>`;
         }
         const rows = [...r.collections, ...r.subcollections].map(c => `<tr><td lang="en" translate="no">${e(c.name)}</td><td class="num">${e(c.docs.toLocaleString('en-IN'))}</td></tr>`).join('');
         const lines = [
             t('ui.backup.good_docs', { docs: r.totalDocs.toLocaleString('en-IN'), collections: r.collections.length }),
-            r.exportedAt ? t('ui.backup.good_saved', { when: formatDayTime(r.exportedAt, { lang }), days: r.ageDays }) : '',
+            r.exportedAt ? tn('ui.backup.good_saved', r.ageDays, { when: formatDayTime(r.exportedAt, { lang }), days: r.ageDays }) : '',
             r.newestBillAt ? t('ui.backup.good_newest', { when: formatDay(r.newestBillAt, { lang }) }) : ''
         ].filter(Boolean);
         return `<div class="notice pos backup-result backup-good" data-backup-ok="true">${icon('check', 'i-sm')}<div class="grow"><p><b>${e(t('ui.backup.good'))}</b></p>`

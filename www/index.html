@@ -16,7 +16,7 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#667eea">
-    <script src="js/boot/capture-install-prompt.js?v=20261108go"></script>
+    <script src="js/boot/capture-install-prompt.js?v=20261116a"></script>
     
     <!-- Preconnect to origins needed during startup -->
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
@@ -24,7 +24,7 @@
 
     <!-- Start-up screen (U-25): painted before the big stylesheet arrives, so a slow first open is never a blank page.
          Tokens with fallbacks: variables.css is not loaded yet. -->
-    <style>.boot-splash{position:fixed;inset:0;z-index:calc(var(--z-modal, 20000) + 1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-3, 12px);padding:var(--sp-6, 24px);background:var(--bg, Canvas);color:var(--ink, CanvasText);font-family:var(--font-ui, system-ui, sans-serif);font-size:var(--fs-body, 16px);text-align:center}.boot-splash p{margin:0;max-width:20em}.boot-splash-name{font-size:var(--fs-title, 20px);font-weight:var(--w-strong, 600)}.boot-splash-slow{color:var(--ink-2, GrayText)}.boot-splash-retry{min-height:var(--control-h, 44px);padding:0 var(--sp-5, 20px);border:1px solid currentColor;border-radius:var(--r-control, 8px);background:none;color:inherit;font:inherit}.boot-splash [hidden]{display:none}</style>
+    <style>.boot-splash{position:fixed;inset:0;z-index:calc(var(--z-modal, 20000) + 1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-3, 12px);padding:var(--sp-6, 24px);background:var(--bg, Canvas);color:var(--ink, CanvasText);font-family:var(--font-ui, system-ui, sans-serif);font-size:var(--fs-body, 16px);text-align:center}.boot-splash p{margin:0;max-width:20em}.boot-splash-name{font-size:var(--fs-title, 20px);font-weight:var(--w-strong, 600)}.boot-splash-slow{color:var(--ink-2, GrayText)}.boot-splash-retry{min-height:var(--control-h, 44px);padding:0 var(--sp-5, 20px);border:1px solid currentColor;border-radius:var(--r-control, 8px);background:none;color:inherit;font:inherit}.boot-splash [hidden]{display:none}:root{color-scheme:light dark}</style>
 
     <!-- Firebase SDK (deferred: deferred classic scripts and module scripts run
          in document order after parsing, so firebaseConfig.js and js/main.js
@@ -70,10 +70,10 @@
         <p class="boot-splash-slow" data-boot-slow hidden data-i18n="ui.boot.slow">Slow internet. Keep this page open, it is still loading.</p>
         <button type="button" class="boot-splash-retry" data-boot-retry hidden data-i18n="ui.boot.retry">Try again</button>
     </div>
-    <script async src="js/boot/boot-splash.js?v=20261108go"></script>
+    <script async src="js/boot/boot-splash.js?v=20261116a"></script>
     <!-- Styles: one file, joined from the list in styles.css (npm run build:css, #66). In the body, after the start-up
          screen, so that screen paints while this large file is still loading (U-25). -->
-    <link rel="stylesheet" href="css/app.css?v=20261108go">
+    <link rel="stylesheet" href="css/app.css?v=20261116a">
 
     <!-- All HTML content is dynamically loaded from templates/ directory -->
     <!-- See templates/*.html for all readable HTML templates -->
@@ -82,11 +82,11 @@
     <script defer src="firebaseConfig.js"></script>
     
     <!-- Service worker registration + auto-reload on a new version -->
-    <script defer src="js/boot/sw-register.js?v=20261108go"></script>
+    <script defer src="js/boot/sw-register.js?v=20261116a"></script>
     
     <!-- ES6 Modular Architecture (loads and injects all templates) -->
-    <script type="module" src="js/main.js?v=20261108go"></script>
-    <script type="module" src="js/utils/keyboard-shortcuts.js?v=20261108go"></script>
+    <script type="module" src="js/main.js?v=20261116a"></script>
+    <script type="module" src="js/utils/keyboard-shortcuts.js?v=20261116a"></script>
 
 </body>
 </html>

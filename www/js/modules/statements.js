@@ -10,7 +10,7 @@ import { AppState } from '../utils/state.js';
 import { Helpers } from '../utils/helpers.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { UIManager } from '../ui/ui-manager.js';
-import { t, getLang } from '../i18n/index.js';
+import { t, tn, getLang } from '../i18n/index.js';
 import { formatRupees, formatAmount, formatKg } from '../utils/money.js';
 import { caveatKey } from '../utils/takeaways.js';
 import { formatDay, formatMonth, formatDayTime, toLocalISODate, parseLocalDate, todayLocalISO, monthStart, endOfLocalDayExclusive, addLocalDays } from '../utils/dates.js';
@@ -110,6 +110,26 @@ export const StatementsManager = {
         this.set('day', next);
     },
 
+    /** Month statement ‹ › : one month back or forward, within the last 24 months. */
+    stepMonth(dir) {
+        const now = new Date();
+        const opts = Array.from({ length: 24 }, (_, i) => monthKeyOf(monthStart(now, -i).getTime()));
+        const next = opts[opts.indexOf(this.month) + (dir < 0 ? 1 : -1)];
+        if (next) this.set('month', next);
+    },
+
+    /** Day book preset chip: Today, Yesterday, or "Choose day…" (shows the date box and opens its picker). */
+    dayPreset(value) {
+        const today = todayLocalISO();
+        if (value === 'today') return this.set('day', today);
+        if (value === 'yesterday') return this.set('day', toLocalISODate(/** @type {Date} */ (addLocalDays(/** @type {Date} */ (parseLocalDate(today)), -1))));
+        const box = /** @type {HTMLInputElement|null} */ (document.getElementById('statementsDayPick'));
+        if (!box) return;
+        box.hidden = false;
+        box.focus();
+        try { box.showPicker?.(); } catch (_) { /* the box stays for typing */ }
+    },
+
     /** Chooses the party the ledger opens on next (Insights › Parties row). */
     selectParty(partyKey, kind = 'customer') {
         this.partyKey = partyKey || null;
@@ -181,16 +201,27 @@ export const StatementsManager = {
         if (h) h.textContent = t(heading);
         let html = '';
         if (this.kind === 'day') {
-            const atToday = this.day >= todayLocalISO();
+            const today = todayLocalISO();
+            const yesterday = toLocalISODate(/** @type {Date} */ (addLocalDays(/** @type {Date} */ (parseLocalDate(today)), -1)));
+            const preset = this.day === today ? 'today' : this.day === yesterday ? 'yesterday' : 'pick';
+            const opt = (v, key) => `<option value="${esc(v)}"${v === preset ? ' selected' : ''}>${esc(t(key))}</option>`;
+            // The shared period control (U-61): ‹ day › and a preset chip; "Choose day…" opens the phone's date picker
             html = `<div class="ins-period st-day-step">`
                 + `<button type="button" class="btn btn-icon" data-onclick="statements.stepDay(-1)" aria-label="${esc(t('ui.statements.day_before'))}">${icon('chevL')}</button>`
                 + `<span class="ins-period-label">${esc(formatDay(parseLocalDate(this.day) || new Date(), { lang }))}</span>`
-                + `<button type="button" class="btn btn-icon" data-onclick="statements.stepDay(1)" aria-label="${esc(t('ui.statements.day_after'))}"${atToday ? ' disabled' : ''}>${icon('chevR')}</button>`
-                + `<input type="date" class="form-control st-day-pick" value="${esc(this.day)}" max="${esc(todayLocalISO())}" aria-label="${esc(t('ui.statements.pick_day'))}" data-onchange="statements.set('day', this.value)"></div>`;
+                + `<button type="button" class="btn btn-icon" data-onclick="statements.stepDay(1)" aria-label="${esc(t('ui.statements.day_after'))}"${this.day >= today ? ' disabled' : ''}>${icon('chevR')}</button>`
+                + `<select class="ins-preset st-day-preset" aria-label="${esc(t('ui.statements.pick_day'))}" data-onchange="statements.dayPreset(this.value)">`
+                + `${opt('today', 'ui.money.p_today')}${opt('yesterday', 'ui.history.yesterday')}${opt('pick', 'ui.statements.choose_day')}</select>`
+                + `<input type="date" class="form-control st-day-pick" id="statementsDayPick" value="${esc(this.day)}" max="${esc(today)}" aria-label="${esc(t('ui.statements.pick_day'))}" data-onchange="statements.set('day', this.value)" hidden></div>`;
         } else if (this.kind === 'month') {
             const now = new Date();
             const opts = Array.from({ length: 24 }, (_, i) => monthKeyOf(monthStart(now, -i).getTime()));
-            html = `<label>${esc(t('ui.statements.pick_month'))} <select class="form-control" data-onchange="statements.set('month', this.value)">${opts.map(k => `<option value="${k}"${k === this.month ? ' selected' : ''}>${esc(formatMonth(monthBounds(k).from, { lang }))}</option>`).join('')}</select></label>`;
+            const at = opts.indexOf(this.month);
+            // The shared period control (U-61): ‹ the month as a chip ›, as on Money and the Day book
+            html = `<div class="ins-period st-month-step">`
+                + `<button type="button" class="btn btn-icon" data-onclick="statements.stepMonth(-1)" aria-label="${esc(t('ui.money.earlier'))}"${at >= opts.length - 1 ? ' disabled' : ''}>${icon('chevL')}</button>`
+                + `<select class="ins-preset st-month-pick" aria-label="${esc(t('ui.statements.pick_month'))}" data-onchange="statements.set('month', this.value)">${opts.map(k => `<option value="${k}"${k === this.month ? ' selected' : ''}>${esc(formatMonth(monthBounds(k).from, { lang }))}</option>`).join('')}</select>`
+                + `<button type="button" class="btn btn-icon" data-onclick="statements.stepMonth(1)" aria-label="${esc(t('ui.money.later'))}"${at <= 0 ? ' disabled' : ''}>${icon('chevR')}</button></div>`;
         } else if (this.kind === 'party') {
             const parties = partyChoices(this.src(), this.partyKind);
             if (!this.partyKey || !parties.some(p => p.key === this.partyKey)) this.partyKey = parties[0]?.key || null;
@@ -394,7 +425,7 @@ export const StatementsManager = {
         if (!this.covered(from)) return this.notLoaded(label, from);
         const rows = exportLines(this.src(), AppState.items || [], { from, to });
         const bills = new Set(rows.map(r => `${r.type}|${r.billNo}|${r.date}`)).size;
-        const html = `<h3 class="st-title">${esc(title)}</h3><p>${esc(t('ui.statements.csv_ready', { lines: rows.length, bills }))}</p>`;
+        const html = `<h3 class="st-title">${esc(title)}</h3><p>${esc(t('ui.statements.csv_ready', { lines: tn('ui.statements.n_lines', rows.length), bills: tn('ui.statements.n_bills', bills) }))}</p>`;
         const cl = this.csvLang();
         const rates = this.perms().purchaseRates;
         const csvHeader = ['date', 'type', 'bill_no', 'party', 'item', 'kg', 'rate', 'line_amount', 'labour', 'amount_after_labour', 'bill_total', 'cash', 'online', 'due']
@@ -404,7 +435,7 @@ export const StatementsManager = {
             const hide = r.type === 'purchase' && !rates;
             return [r.date, this.kindLabel(r.type, cl), r.billNo, r.party, r.item, r.qty, hide ? '' : r.rate, hide ? '' : r.lineAmount, r.labour, hide ? '' : r.amount, r.billTotal, r.cash, r.online, r.due];
         });
-        return { title, html, share: `${title}\n${t('ui.statements.csv_ready', { lines: rows.length, bills })}`, csvHeader, csvRows };
+        return { title, html, share: `${title}\n${t('ui.statements.csv_ready', { lines: tn('ui.statements.n_lines', rows.length), bills: tn('ui.statements.n_bills', bills) })}`, csvHeader, csvRows };
     },
 
     renderAccountant() {
@@ -418,7 +449,7 @@ export const StatementsManager = {
         const sessions = this.sessions({ from, to });
         const rows = accountantLines(this.src(), { from, to }, { sessions: sessions.list });
         const bills = rows.filter(r => r.entry === 'bill').length;
-        const ready = t('ui.statements.accountant_ready', { bills, payments: rows.length - bills });
+        const ready = t('ui.statements.accountant_ready', { bills: tn('ui.statements.n_bills', bills), payments: tn('ui.statements.n_payments', rows.length - bills) });
         const html = `<h3 class="st-title">${esc(title)}</h3>${this.duesCaveat(sessions)}`
             + `<p>${esc(ready)}</p>`
             + `<p class="ins-hint">${esc(t('ui.statements.accountant_hint'))}</p>`;
