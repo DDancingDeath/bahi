@@ -75,7 +75,7 @@ const firebaseConfig = {
   "messagingSenderId": "1049470936669",
   "appId": "1:1049470936669:web:93f034380bf5abd0d48fb4"
 };
-const appCheckSiteKey = "";
+const appCheckSiteKey = "6LdzmCEuAAAAAGQ_wwikq9EH6HaoI9pF62clXmXd";
 const googleSignInWeb = false;
 // </happa-config>
 
