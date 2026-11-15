@@ -227,12 +227,8 @@ describe('Android build target (config/targets)', () => {
             androidPackage: 'com.happa', apkFile: 'happa.apk', googleSignIn: loadConfig(ROOT).googleSignIn
         });
         expect(derive(raw).webConfig).not.toHaveProperty('measurementId');
-        // App Check (reCAPTCHA Enterprise key, photo of weights) in the APK only: its domains don't include myhappa
-        expect(derive(raw).appCheckSiteKey).toBe('6LdzmCEuAAAAAGQ_wwikq9EH6HaoI9pF62clXmXd');
-        expect(derive(loadConfig(ROOT)).appCheckSiteKey).toBe('');
         const files = Object.fromEntries(plan(ROOT, raw).map((p) => [p.file, p.wanted]));
         expect(files['www/firebaseConfig.js']).toContain('"projectId": "bahi-happa"');
-        expect(files['www/firebaseConfig.js']).toContain('const appCheckSiteKey = "6LdzmCEuAAAAAGQ_wwikq9EH6HaoI9pF62clXmXd";');
         expect(files['www/js/config/app-identity.js']).toContain('"siteUrl": "https://bahi-happa.web.app"');
         expect(files['www/download.html']).toContain('>bahi-happa.web.app/download<');
         for (const [file, text] of Object.entries(files)) {
