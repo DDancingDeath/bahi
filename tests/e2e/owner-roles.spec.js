@@ -1,5 +1,5 @@
 /**
- * Several owners, never none (docs/role-permissions.md, "Owners"): in Admin › Users the owner picks
+ * Several owners, never none (docs/role-permissions.md, "Owners"): in Settings › Team the owner picks
  * Member / Manager / Owner; making someone owner asks first; the only owner cannot step down; an owner
  * demotes another owner. Each change saves the profile and settings/team.ownerUids together (the rules
  * refuse one without the other) and writes CHANGE_USER_ROLE.
@@ -20,7 +20,8 @@ test('the owner makes a manager owner after a confirmation, cannot step down alo
     const ownerUid = await uidOf('owner');
     const managerUid = await uidOf('manager');
     await login(page, 'owner');
-    await showTab(page, 'admin');
+    await showTab(page, 'settings-team');
+    await page.click('#teamShowPeople');
     await expect(row(page, 'Manager One')).toBeVisible({ timeout: 30000 });
 
     // The only owner: stepping down is refused before anything is asked or written
@@ -53,9 +54,11 @@ test('the owner makes a manager owner after a confirmation, cannot step down alo
     expect(problems.pageErrors).toEqual([]);
 });
 
-test('a manager has no Admin, so never the owner choice', async ({ page, problems }) => {
+test('a manager has no Admin or Team, so never the owner choice', async ({ page, problems }) => {
     await login(page, 'manager');
     await page.evaluate(() => window.app.nav.showTab('admin'));
+    await expect(page.locator('#adminActiveUsers .admin-user')).toHaveCount(0);
+    await page.evaluate(() => window.app.nav.showTab('settings-team'));
     await expect(page.locator('#adminActiveUsers .admin-user')).toHaveCount(0);
     expect(problems.pageErrors).toEqual([]);
 });

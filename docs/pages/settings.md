@@ -30,7 +30,9 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   once). Only "Enable automatic labour charges by default" stays on each phone.
 - **Settings › Rentals** (Rentals owner and managers): defaults for new leases and the tenant page header.
 - **Settings › Team** (owner only), the one place for people: **People** (Show people: Waiting to join with a role
-  picker and Approve / Reject, everyone's role, Reset password, Remove from shop and Restore) and **Add a worker
+  picker and Approve / Reject, everyone's role (**Edit role** offers Member / Manager / Owner: an owner can make an approved
+  person owner after a confirmation, demote another owner or step down, but there is always at least one owner;
+  a pending person is approved first), Reset password, Remove from shop and Restore) and **Add a worker
   without email** (name, username and an 8–12 digit pin as the password; such an account is always a Member, the rules refuse another role: the worker signs in with the username; the account's
   email is made up under a reserved domain no mail reaches, so a forgotten pin means removing the account and making a
   new one), **Roles & access** (pick Manager or Member, then one row per permission; edit window in days; Save for
@@ -45,9 +47,7 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   unless this phone's user turns it on: crashes and freezes then go to the shop's Firebase with the
   phone's details; the app adds no names or amounts, but an error message can hold text; docs/error-reporting.md says exactly what is sent).
 - **Admin › Users**: counts, a link to Settings › Team (where approving, roles, password resets and
-  **Remove from shop** now are; Restore brings a removed person back as a pending registration) and Activity by person. **Edit role** offers Member / Manager / Owner: an owner can make an approved
-  person owner (after a confirmation), demote another owner or step down, but there is always at least
-  one owner. A pending person is approved first; a sign-in without email stays a Member.
+  **Remove from shop** now are; Restore brings a removed person back as a pending registration) and Activity by person.
 - **Admin › Data › Bill dues: stored in one place** (owner): **Check bills** reads every bill once
   and says how many older bills keep their due in an old place; **Store the due** writes it in the one
   place the app uses. No amount on any screen changes (BILL-PAY); check that a recent backup is good first.

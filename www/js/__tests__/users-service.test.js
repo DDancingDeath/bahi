@@ -317,6 +317,17 @@ describe('owners (multi-owner): the role choice, its confirmations and the owner
         expect(modal).not.toHaveBeenCalled();
     });
 
+    test('a sign-in without email (U-56) is only offered Member, never Owner', async () => {
+        fake.seed('dev_users', [{ id: 'wk', name: 'Raju', role: 'manager', status: 'active', email: 'raju@shop.bahi.invalid' }]);
+        await AdminManager.loadUsers();
+        picker.mockResolvedValueOnce('owner');
+        expect(await AdminManager.showChangeRole('wk', 'Raju', 'manager')).toBe(false);
+        expect(picker.mock.calls[0][1].map(b => b.text)).toEqual(['Member', 'Manager (now)', 'Cancel']);
+        expect(toast).toHaveBeenLastCalledWith('A sign-in without email can only be a Member.', 'warning');
+        expect(userDoc('wk').role).toBe('manager');
+        expect(modal).not.toHaveBeenCalled();
+    });
+
     test('the only owner cannot step down; their row offers Edit role', async () => {
         expect(document.getElementById('adminActiveUsers').innerHTML).toContain("admin.showChangeRole('owner-1'");
         picker.mockResolvedValueOnce('manager');
@@ -348,6 +359,7 @@ describe('owners (multi-owner): the role choice, its confirmations and the owner
 
     test('removing another owner asks strongly and takes them off the list', async () => {
         await addOwner('o2', 'Second');
+        expect(document.getElementById('adminActiveUsers').innerHTML).toContain("admin.deleteUser('o2'");
         await expect(AdminManager.deleteUser('o2', 'Second')).resolves.toBe(true);
         expect(modal.mock.calls[0][0]).toContain('"Second" is an owner.');
         expect(userDoc('o2')).toMatchObject({ status: 'disabled' });

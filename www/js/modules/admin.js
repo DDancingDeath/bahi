@@ -365,9 +365,9 @@ const AdminManager = {
                     ${workerUsername(user.email) ? '' : `<button type="button" class="btn btn-sm" data-onclick="admin.resetUserPassword('${id}', '${Helpers.escapeJsAttr(user.email || '')}')">
                         ${icon('lock', 'i-sm')} ${tx('ui.admin.reset_password')}
                     </button>`}
-                    ${user.role === 'owner' ? '' : `<button type="button" class="btn btn-sm btn-danger-outline" data-onclick="admin.deleteUser('${id}', '${safeName}')">
+                    <button type="button" class="btn btn-sm btn-danger-outline" data-onclick="admin.deleteUser('${id}', '${safeName}')">
                         ${icon('x', 'i-sm')} ${tx('ui.confirm.delete_user')}
-                    </button>`}
+                    </button>
                 </div>`;
     },
 
@@ -533,7 +533,7 @@ const AdminManager = {
         }
         const target = (this.users || []).find(u => u.id === userId) || { id: userId, name: userName, role: currentRole, status: 'active' };
         const from = target.role || currentRole;
-        const next = await this.pickRole(userName, from);
+        const next = await this.pickRole(userName, from, target.email);
         if (!next || next === from) return false;
         if (next !== 'staff' && workerUsername(target.email)) {
             UIManager.showToast(t('msg.team.member_only'), 'warning');
@@ -577,13 +577,15 @@ const AdminManager = {
     },
 
     /**
-     * The role choice: Member / Manager / Owner, the current one marked.
+     * The role choice: Member / Manager / Owner, the current one marked. A sign-in without email (U-56) is
+     * only offered Member.
      * @returns {Promise<string|null>} the role picked, null on Cancel
      */
-    pickRole(userName, current) {
+    pickRole(userName, current, email) {
         const html = `<h3 class="dialog-title">${tx('ui.owners.pick_title', { userName: userName || '' })}</h3>
             <p>${tx('ui.owners.pick_hint')}</p>`;
-        const buttons = ROLE_CHOICES.map(role => ({
+        const choices = workerUsername(email) ? ROLE_CHOICES.filter(role => role === 'staff' || role === current) : ROLE_CHOICES;
+        const buttons = choices.map(role => ({
             text: role === current ? t('ui.owners.role_now', { roleLabel: Helpers.roleLabel(role) }) : Helpers.roleLabel(role),
             value: role,
             class: role === current ? 'btn btn-tonal' : 'btn'

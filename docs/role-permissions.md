@@ -7,7 +7,7 @@ Owner decision on #87: *non-owner users may edit or delete a bill for 2 days.* S
 The owner sets, per role, which pages and numbers managers and members see, how far back
 History goes and for how many days bills can be changed. Screen: **Settings › Team › Roles & access**
 (owner only, English and Hindi; route `settings-team`, old `settings-roles`). The same card lists **People**: each
-approved user's Aadhat role (approved and changed in Admin › Users) and Rentals role (`users/{uid}.rentRole`,
+approved user's Aadhat role (approved and changed in Settings › Team) and Rentals role (`users/{uid}.rentRole`,
 changed right there; this replaced the old Rentals › Access page, whose route now opens this card).
 
 The app has two businesses: **Aadhat** (आढ़त; stored and coded as `shop`, e.g. the switcher key, the
@@ -689,12 +689,12 @@ not checked one by one (rules can't loop over map keys), so a member can still c
 
 ## People: remove, reject, restore (#84)
 
-- **Remove** (Admin › Users › Delete) clears the role and keeps the profile as `status: 'disabled'`;
+- **Remove** (Settings › Team › Remove from shop) clears the role and keeps the profile as `status: 'disabled'`;
   **Reject** (a pending registration) keeps it as `status: 'rejected'`. Neither deletes the profile, and
   registration may only *create* a missing profile, so the person can't come back as a pending request.
   The rules refuse them everything but reading their own profile; the app signs them out with "removed" /
   "rejected, contact the owner". They can't change their profile either.
-- **Restore** (Admin › Users › Removed and rejected) puts the person back as a pending registration; the
+- **Restore** (Settings › Team › Removed and rejected) puts the person back as a pending registration; the
   owner approves them with a role like any new registration. Every approve, reject, role change, remove
   and restore writes an audit entry (`APPROVE_USER`, `REJECT_USER`, `CHANGE_USER_ROLE`, `REMOVE_USER`,
   `RESTORE_USER`).
@@ -704,7 +704,7 @@ not checked one by one (rules can't loop over map keys), so a member can still c
 - **Google sign-in** (off until set up, [google-sign-in.md](google-sign-in.md)): a new Google account gets the same
   pending profile as a registration (Google's name and email) and waits for the owner; nothing is approved by
   the app. An email that already has a password stays the same account (same uid, profile and role).
-- **Lost phone**: Admin › Users › Reset password (a Google-only person has no password: Remove, then Restore). Changing the password ends every other sign-in of that
+- **Lost phone**: Settings › Team › Reset password (a Google-only person has no password: Remove, then Restore). Changing the password ends every other sign-in of that
   account within an hour (Firebase revokes its sessions). To stop the lost phone at once, Remove the person
   first, then Restore and approve them after the reset.
 - Admin › Clear Data › Users still deletes profiles (a fresh start); those people can register again.
@@ -722,7 +722,7 @@ app, once per project, by one of:
 - **The migration tool** (`tools/migrate/README.md`): `apply` copies the profiles with their roles and the
   same uids, and `auth:import` the logins, so the old owner arrives as owner.
 
-Then sign in as that owner and approve everyone else in Admin › Users as usual. That first owner can make
+Then sign in as that owner and approve everyone else in Settings › Team as usual. That first owner can make
 others owner from the app (see "Owners" below); the console is needed only once. On their first sign-in
 the app lists them in `settings/team.ownerUids` (about 15 s after start-up).
 
@@ -732,7 +732,7 @@ A shop can have any number of owners. Every owner has every owner power (all che
 notifications, the anomaly scan and Rentals already treat each owner the same), and nothing in the app names
 "the" owner.
 
-- **Who changes roles:** only an owner, in **Admin › Users › Edit role**: a choice of **Member / Manager /
+- **Who changes roles:** only an owner, in **Settings › Team › Edit role**: a choice of **Member / Manager /
   Owner** (the current one marked "(now)"). Managers and members never see Admin or the choice, and the rules
   refuse them any role or status change (their own included) and any write to `settings/team`.
 - **Making someone owner** needs a confirmation (en + hi): "*Ramesh will get full control: money, settings,
