@@ -68,14 +68,14 @@ console.log(`🔧 App Environment: ${APP_ENV} | Collection Prefix: "${COLLECTION
 // Single Firebase Config (same project for both environments), from happa.config.json
 // <happa-config>
 const firebaseConfig = {
-  "apiKey": "AIzaSyBTmwhr7Ks8lY4DvdkiNsXYp7yUKKjD_B0",
-  "authDomain": "bahi-happa.firebaseapp.com",
-  "projectId": "bahi-happa",
-  "storageBucket": "bahi-happa.firebasestorage.app",
-  "messagingSenderId": "6046579556",
-  "appId": "1:6046579556:web:ce3a9215b01c41c3fb9871"
+  "apiKey": "AIzaSyAhBZ9kVIEQDNZC_EGQrkR4iqbJo1ioz8U",
+  "authDomain": "bahi-happa-dev.firebaseapp.com",
+  "projectId": "bahi-happa-dev",
+  "storageBucket": "bahi-happa-dev.firebasestorage.app",
+  "messagingSenderId": "1049470936669",
+  "appId": "1:1049470936669:web:93f034380bf5abd0d48fb4"
 };
-const appCheckSiteKey = "6LeLOiMuAAAAAFwG1zM7ElYJWZlvqpxROKr2qpCp";
+const appCheckSiteKey = "6LdzmCEuAAAAAGQ_wwikq9EH6HaoI9pF62clXmXd";
 const googleSignInWeb = false;
 // </happa-config>
 
