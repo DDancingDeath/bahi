@@ -138,6 +138,50 @@ describe('StockManager.applyStockAdjustment', () => {
         expect(FirebaseService.startSaveStockAdjustment).not.toHaveBeenCalled();
     });
 
+    test('the refusal points at the reason select, then at the note for "Other"; choosing a reason clears the mark', async () => {
+        const select = document.getElementById('adjustReasonCode');
+        const note = document.getElementById('adjustReason');
+        fill('add', '5', '');
+        await StockManager.applyStockAdjustment();
+        expect(select.getAttribute('aria-invalid')).toBe('true');
+        expect(document.activeElement).toBe(select);
+        fill('add', '5', 'other');
+        await StockManager.applyStockAdjustment();
+        expect(select.hasAttribute('aria-invalid')).toBe(false);
+        expect(note.getAttribute('aria-invalid')).toBe('true');
+        expect(document.activeElement).toBe(note);
+        expect(FirebaseService.startSaveStockAdjustment).not.toHaveBeenCalled();
+        // Typing the note (noteChanged) or picking another reason clears the mark at once
+        StockManager.markReasonError('');
+        expect(note.hasAttribute('aria-invalid')).toBe(false);
+        note.setAttribute('aria-invalid', 'true');
+        StockManager.setReason('damage');
+        expect(note.hasAttribute('aria-invalid')).toBe(false);
+        StockManager.setReason('other');
+        note.value = 'spoiled';
+        await StockManager.applyStockAdjustment();
+        expect(note.hasAttribute('aria-invalid')).toBe(false);
+        expect(FirebaseService.startSaveStockAdjustment).toHaveBeenCalledWith(expect.objectContaining({ reasonCode: 'other' }));
+        StockManager.setReason('');
+        select.setAttribute('aria-invalid', 'true');
+        StockManager.setReason('count');
+        expect(select.value).toBe('count');
+        expect(select.hasAttribute('aria-invalid')).toBe(false);
+    });
+
+    test('the Adjust form: one visible reason select (placeholder "Reason", 5 reasons) and the note on the same row; no chips', () => {
+        const html = require('fs').readFileSync(require('path').resolve(__dirname, '../../templates/stock.html'), 'utf8');
+        document.body.innerHTML = html;
+        const select = document.getElementById('adjustReasonCode');
+        expect(select.hidden).toBe(false);
+        expect(select.closest('.adjust-note-line')).toBe(document.getElementById('adjustReason').closest('.adjust-note-line'));
+        expect([...select.options].map(o => o.value)).toEqual(['', 'count', 'damage', 'theft', 'opening', 'other']);
+        expect(select.options[0].textContent).toBe('Reason');
+        expect(document.querySelector('[data-reason]')).toBeNull();
+        StockManager.startOpeningStock();
+        expect(select.value).toBe('opening');
+    });
+
     test('stock the server has not confirmed yet (#59): "set to" and a capped remove wait; add and remove do not', async () => {
         startFreshness();
         try {
@@ -386,9 +430,13 @@ describe('reverse an adjustment and stock count (#146)', () => {
     });
 });
 
+/** Current stock: the search row with the Needs attention chip, its panel below, the list. */
+const ATTN_DOM = '<div id="currentStockSection"></div><div id="stockApprox"></div><div class="stock-find"><input id="stockSearchInput"><button type="button" id="stockAttnToggle" hidden aria-expanded="false" aria-controls="stockAttention"></button></div><div id="stockAttention" hidden></div><div id="stockList"></div>';
+
 describe('low-stock card and alert level on Current stock (#146)', () => {
+    beforeEach(() => localStorage.clear());
     test('items below their level are listed; owner/manager set a level per item', async () => {
-        document.body.innerHTML = '<div id="currentStockSection"></div><div id="stockAttention" hidden></div><input id="stockSearchInput"><div id="stockList"></div>';
+        document.body.innerHTML = ATTN_DOM;
         AppState.userRole = 'owner';
         AppState.settings = { showHindi: false };
         AppState.stockReady = true;
@@ -398,11 +446,23 @@ describe('low-stock card and alert level on Current stock (#146)', () => {
         FirebaseService.getStock.mockResolvedValue({ a: { quantity: 8, rate: 50 }, b: { quantity: 2, rate: 20 } });
         await StockManager.renderStock();
         const card = document.querySelector('[data-stock-low]');
-        const toggle = card.querySelector('.disclosure-toggle');
-        expect(toggle.textContent).toContain('Needs attention');
-        expect(toggle.textContent).toContain('1');
-        expect(toggle.getAttribute('aria-expanded')).toBe('false');
-        expect(card.querySelector('.disclosure-body').hidden).toBe(true);
+        // One row: search and the chip "⚠ 1 ▾" (amber: low, nothing below zero), the panel closed below it
+        const chip = document.getElementById('stockAttnToggle');
+        const box = document.getElementById('stockAttention');
+        expect(chip.hidden).toBe(false);
+        expect(chip.textContent).toBe('1');
+        expect(chip.getAttribute('aria-label')).toBe('Needs attention, 1 item');
+        expect(chip.classList.contains('tone-warn')).toBe(true);
+        expect(chip.getAttribute('aria-expanded')).toBe('false');
+        expect(box.hidden).toBe(true);
+        expect(box.contains(card)).toBe(true);
+        StockManager.toggleAttention();
+        expect(chip.getAttribute('aria-expanded')).toBe('true');
+        expect(box.hidden).toBe(false);
+        await StockManager.renderStock();
+        expect(document.getElementById('stockAttention').hidden).toBe(false);
+        StockManager.toggleAttention();
+        expect(box.hidden).toBe(true);
         const low = [...card.querySelectorAll('[data-stock-low-item]')];
         expect(low.map(r => r.querySelector('.stock-attn-name').textContent)).toEqual(['Chana']);
         expect(low[0].querySelector('.stock-attn-qty').textContent).toContain('8.0 kg');
@@ -425,7 +485,7 @@ describe('low-stock card and alert level on Current stock (#146)', () => {
     });
 
     test('Needs attention holds the doubtful-rate line (details behind ⓘ, Open ›) and items below zero; hidden when nothing', async () => {
-        document.body.innerHTML = '<div id="currentStockSection"></div><div id="stockAttention" hidden></div><input id="stockSearchInput"><div id="stockList"></div>';
+        document.body.innerHTML = ATTN_DOM;
         AppState.userRole = 'owner';
         AppState.settings = { showHindi: false };
         AppState.stockReady = true;
@@ -435,8 +495,11 @@ describe('low-stock card and alert level on Current stock (#146)', () => {
         FirebaseService.getStock.mockResolvedValue({ w: { quantity: 177340.733, rate: 30 }, r: { quantity: -13529.75, rate: 20 } });
         await StockManager.renderStock();
         const box = document.getElementById('stockAttention');
-        expect(box.hidden).toBe(false);
-        expect(box.querySelector('.disclosure-toggle').textContent).toContain('2');
+        const chip = document.getElementById('stockAttnToggle');
+        expect(box.hidden).toBe(true);
+        expect(chip.textContent).toBe('2');
+        expect(chip.getAttribute('aria-label')).toBe('Needs attention, 2 items');
+        expect(chip.classList.contains('tone-neg')).toBe(true);
         const bill = box.querySelector('[data-stock-doubtful]');
         expect(bill.textContent).toContain('1 bill: doubtful rate');
         expect(bill.querySelector('.info-pop').textContent).toContain('Wheat: ₹2,400/kg');
@@ -450,5 +513,6 @@ describe('low-stock card and alert level on Current stock (#146)', () => {
         await StockManager.renderStock();
         expect(box.hidden).toBe(true);
         expect(box.innerHTML).toBe('');
+        expect(chip.hidden).toBe(true);
     });
 });

@@ -78,7 +78,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261204m-pay-checkboxes';
+const BUILD_ID = '20261204n-adjust-reason-select';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1401,6 +1401,8 @@ window.app = {
         applyAdjustment: () => withStock(m => m.applyStockAdjustment()),
         startOpeningStock: () => withStock(m => m.startOpeningStock()),
         setReason: (code) => withStock(m => m.setReason(code)),
+        noteChanged: () => withStock(m => m.markReasonError('')),
+        toggleAttention: () => withStock(m => m.toggleAttention()),
         renderAdjustmentHistory: () => withStock(m => m.renderAdjustmentHistory()),
         renderDeadStock: () => withStock(m => m.renderDeadStock()),
         setDeadStockDays: (days) => withStock(m => m.setDeadStockDays(days)),
