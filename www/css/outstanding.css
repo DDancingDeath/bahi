@@ -195,6 +195,10 @@
     counter-reset: chase;
 }
 
+.tab .aging-chase.panel {
+    margin-top: var(--section-gap);
+}
+
 .aging-chase li {
     justify-content: space-between;
 }

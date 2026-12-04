@@ -14,6 +14,7 @@ import { AppState } from '../utils/state.js';
 import { t, getLang } from '../i18n/index.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
+import { warningHtml } from '../ui/disclosure.js';
 import { toCsv, csvLanguage, readCsvEnglish } from '../utils/statements.js';
 import { saveLeaseReminders } from '../utils/reminders.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
@@ -95,7 +96,7 @@ function reportHtml(c) {
     return `<h3>${c.esc(t('ui.rent.yr_title', { year: yearLabel(report.year) }))}</h3>${picker}
         <div class="panel metrics rent-metrics">${[['ui.rent.yr_collected', r.total.collected], ['ui.rent.yr_expenses', r.total.expenses], ['ui.rent.yr_net', r.total.net]]
         .map(([k, v]) => `<div class="metric"><div class="metric-label">${c.esc(t(k))}</div><div class="metric-value">${moneyHtml(v)}</div></div>`).join('')}</div>
-        ${report.data.cut ? `<p class="notice warn">${icon('alert', 'i-sm')}<span class="grow">${c.esc(t('msg.rent.yr_cut', { count: REPORT_LIMIT }))}</span></p>` : ''}
+        ${report.data.cut ? warningHtml({ key: 'rent-year-cut', id: 'rentYearCut', summary: c.esc(t('msg.rent.yr_cut_short')), body: `<p>${c.esc(t('msg.rent.yr_cut', { count: REPORT_LIMIT }))}</p>` }) : ''}
         <p class="rent-help">${c.esc(t('ui.rent.yr_help'))}</p>${props || emptyState({ icon: 'file', title: t('ui.rent.yr_none') })}`;
 }
 

@@ -19,7 +19,9 @@ Only cash counts here, for one day's cash session.
 One session per day: the second phone joins it. Opening needs internet. A closed
 day can't be reopened; a day closed without a count shows "Not counted" and can
 be counted later. A day with a change still on this phone (offline) shows
-"Not sent yet" in the list, then "Saved" once the server has it.
+"Not sent yet" in the list, then "Saved" once the server has it. Above the list, days closed without a count are one closed amber row
+"⚠ 2 days not counted ▾" (owner, 4 Dec 2026: warnings collapsed by default); a tap shows "Tap a day to record the real
+count:" and the day links. The owner's "more than one cash session" row is the same, in red. No such day: no row.
 
 There is one Cash screen: Today › Cash (Money's cash drawer link opens it too). Closing needs the
 internet, because the expected cash must include every phone's entries. Offline, Close cash keeps the

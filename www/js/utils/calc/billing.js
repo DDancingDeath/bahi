@@ -684,7 +684,7 @@ export function buildPaymentSplit({ online, cash, due }) {
 }
 
 /**
- * BF-FILL: ticking Online, Cash or Due puts the whole total in that box and 0 in the others.
+ * BF-FILL: "pura cash" (voice) puts the whole total in that box and 0 in the others.
  * @param {'online'|'cash'|'due'} type
  * @param {number} total - bill total
  * @returns {{online: (number|string), cash: (number|string), due: (number|string)}} box values
@@ -696,6 +696,19 @@ export function prefillPayment(type, total) {
         cash: type === 'cash' ? fill : '0',
         due: type === 'due' ? fill : '0'
     };
+}
+
+/**
+ * BF-FILL: ticking Online, Cash or Due puts what is not paid yet in the other two rows in that box
+ * (total − the other rows, to the rupee, never below 0); the other rows stay as they are.
+ * @param {'online'|'cash'|'due'} type
+ * @param {number} total - bill total
+ * @param {{online?: number, cash?: number, due?: number}} split - the rows as they will be saved
+ * @returns {number} 0 when the other rows already cover the total
+ */
+export function tickRest(type, total, split) {
+    const others = /** @type {Array<'online'|'cash'|'due'>} */ (['online', 'cash', 'due']).filter(k => k !== type).reduce((sum, k) => sum + (toMoney(split[k]) || 0), 0);
+    return Math.max(0, roundFor('tickFill', (toMoney(total) || 0) - others));
 }
 
 /** BF-SPLIT: allowed gap (₹) between cash + online + due and the bill total. */
@@ -1014,6 +1027,7 @@ export const BILLING_SPEC = Object.freeze({
     editKeepsMoney: 'BF-SAVE',
     editSplitFor: 'BF-SAVE',
     prefillPayment: 'BF-FILL',
+    tickRest: 'BF-FILL',
     restInDue: 'BF-FILL',
     validatePaymentSplit: 'BF-SPLIT',
     validateDuePayment: 'DUE-CHECK',

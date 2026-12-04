@@ -178,7 +178,7 @@ export function buildBillShareCaption(bill, type) {
  * Internal figures (expenses, profit, who created it) are never included.
  * @param {Rec} bill
  * @param {string} [type]
- * @param {{copy?: boolean, catalogue?: ?Array<Rec>}} [opts] catalogue: the item catalogue (item names in the app language)
+ * @param {{copy?: boolean, catalogue?: ?Array<{id: string, name?: string, hindiName?: string}>}} [opts] catalogue: the item catalogue (item names in the app language)
  * @returns {string}
  */
 export function buildBillShareText(bill, type, { copy = true, catalogue = null } = {}) {
@@ -228,7 +228,7 @@ export function buildBillShareText(bill, type, { copy = true, catalogue = null }
  * @param {number} [draft.labour] - purchase only
  * @param {number} [draft.expenses] - wholesale only
  * @param {number} [draft.profit] - wholesale only
- * @param {?Array<Rec>} [draft.catalogue] the item catalogue (item names in the app language)
+ * @param {?Array<{id: string, name?: string, hindiName?: string}>} [draft.catalogue] the item catalogue (item names in the app language)
  * @returns {string}
  */
 export function buildDraftShareText({ kind, customer, date = new Date(), note, items = [], total, labour = 0, expenses = 0, profit = 0, catalogue = null }) {
