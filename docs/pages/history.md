@@ -6,7 +6,7 @@ Every saved bill, newest first, with its total, paid and due. Two tabs: **Purcha
 wholesale bills together, each with a Retail / Wholesale tag (wholesale only for a role that
 may open Wholesale). Under the tabs is one row: **Search** (what it finds, bill number, party or item, is behind its ⓘ)
 and the **Filters** button, which opens a panel with the **Date** (period), on Sale the **Type** (All, Retail,
-Wholesale; only for a role that may open Wholesale) and **Show voided bills (N)** (only when there are some).
+Wholesale; only for a role that may open Wholesale) and **Show voided bills (count)** (only when there are some).
 The button shows how many filters are not at their default. With Type Retail or Wholesale the rows have no tag.
 The Wholesale page's **Wholesale bills** link opens Sale with Type Wholesale
 for that visit only (the Wholesale page has no History tab of its own any more); the tab bar or menu opens History on the tab and Type you last picked.
@@ -31,7 +31,7 @@ the bill on the Wholesale page, with **Cancel edit** to leave it unchanged.
   The top was four lines (period chip, a search field whose long placeholder was cut off, the summary line, and
   "Show voided bills"). Now: one row with a full-width search (placeholder "Search"; what it finds behind the shared ⓘ)
   and a Filters icon button (`i-sliders`, `aria-expanded`, a count badge of the filters not at their default) that opens a panel
-  under the row with the existing period choice and "Show voided bills (N)" as a switch. No new kind of filter, same defaults
+  under the row with the existing period choice and "Show voided bills (count)" as a switch. No new kind of filter, same defaults
   and remembering. The summary is "N bills · ₹total · Due ₹due", with the period first only when it is not All dates.
 - **2026-12-04, no Wholesale tab.** Sale already lists retail and wholesale bills with a tag, so the Wholesale tab was a
   second way to the same bills. Tabs are Purchase | Sale; the Filters panel has **Type** (All, Retail, Wholesale) on Sale for
