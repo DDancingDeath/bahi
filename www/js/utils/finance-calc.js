@@ -27,6 +27,7 @@ import { stockValue } from './calc/stock.js';
 import { activeExpenses, activityBills, billLabour, billTotal, isOnlineExpense, isPersonalExpense, outstandingDue, readLineItem, round2 } from './money.js';
 import { saleTimePayment, dueEvents, sumDueEvents } from './due-payments.js';
 import { parseAnyBillDate } from './dates.js';
+import { doubtfulRateLine, extremeRate, todaysRates } from './calc/billing.js';
 
 /** Check-line gap (₹) above which the dashboard warns "numbers don't match". */
 export const STOCK_CHECK_TOLERANCE = 100;
@@ -41,6 +42,8 @@ export const STOCK_CHECK_TOLERANCE = 100;
  *   closing: number, now: number, gap: number, saleLines: number,
  *   uncosted: {qty: number, estimate: number, unknownCost: number},
  *   deficitRefilled: {qty: number, value: number}, detail?: Rec}} StockMovement
+ * @typedef {{reason: 'doubtful-rate'|'unknown-cost'|'short'|'rate-cap', billId?: ?string, billNo?: string}} CostDoubt
+ *   I8-DOUBT: why a sale line's cost of goods sold is not exact (see costDoubtTracker)
  */
 
 const inRange = (/** @type {number} */ t, /** @type {number} */ from, /** @type {number} */ to) => Number.isFinite(t) && t >= from && t < to;
@@ -151,6 +154,57 @@ function stateRows(state, namer, prefix) {
 }
 
 /**
+ * I8-DOUBT: follows, per item, whether the cost of the stock on hand is in doubt.
+ * A purchase line with a doubtful rate (BF-USUAL, the Stock "Needs attention" rule)
+ * or stock added without a rate puts it in doubt; it is cleared when nothing with a
+ * value is left on hand or a "set" adjustment gives a rate. A sale's cost is also in
+ * doubt when it sold more than was on hand, or when its cost per kg is at least
+ * RATE_CHECK_FACTOR × the item's highest Rates-page purchase rate (a doubtful
+ * purchase from before the replay start). Reads only; never changes a number.
+ * @param {Catalogue} items
+ * @param {Rec} state running state of the replay (read after each event)
+ */
+function costDoubtTracker(items, state) {
+    const byId = new Map((items || []).map(i => [i.id, i]));
+    /** @type {Object<string, CostDoubt>} */
+    const doubt = {};
+    return {
+        /**
+         * The doubt of a sale line, read before after() sees the sale.
+         * @param {string} key
+         * @param {number} qty
+         * @param {number} cost
+         * @param {number} short kg sold beyond what was on hand
+         * @returns {?CostDoubt}
+         */
+        sale(key, qty, cost, short) {
+            if (doubt[key]) return doubt[key];
+            if (short > 1e-9) return { reason: 'short' };
+            const high = qty > 0 && cost > 0 ? extremeRate(cost / qty, todaysRates(byId.get(key), 'purchase')) : null;
+            return high && high.direction === 'high' ? { reason: 'rate-cap' } : null;
+        },
+        /**
+         * @param {StockEvent} ev
+         * @param {string} key
+         */
+        after(ev, key) {
+            if (ev.kind === 'purchase') {
+                if (purchaseLineValue(ev.item).qty > 0 && doubtfulRateLine(ev.item, items, 'purchase')) {
+                    const { billId, billNo } = billFields(ev.bill, 'purchase');
+                    doubt[key] = { reason: 'doubtful-rate', billId, billNo };
+                }
+            } else if (ev.kind === 'adjustment') {
+                const type = ev.adj.adjustType;
+                if (type === 'set' && num(ev.adj.rate) > 0) delete doubt[key];
+                else if (type === 'add' && !(num(ev.adj.rate) > 0) && num(ev.adj.quantity) > 0 && !doubt[key]) doubt[key] = { reason: 'unknown-cost' };
+            }
+            const s = state[key];
+            if (!s || s.quantity <= 0 || s.totalValue <= 0) delete doubt[key];
+        }
+    };
+}
+
+/**
  * Stock value movement over [from, to) via the replay.
  * @param {Object} args
  * @param {?{state: Rec, from: number}} args.base running state after every event before base.from
@@ -159,6 +213,7 @@ function stateRows(state, namer, prefix) {
  * @param {number} [args.from=-Infinity]
  * @param {number} [args.to=Infinity]
  * @param {boolean} [args.detail=false] also return the rows behind every number
+ *   (a cost-of-goods row whose cost is not exact carries `costDoubt`, I8-DOUBT)
  * @returns {?StockMovement}
  *   uncosted = units sold in the period beyond the stock on hand (costed at ₹0 by the
  *   replay, so profit may be overstated by ~estimate); deficitRefilled = purchases in
@@ -182,9 +237,13 @@ export function stockMovement({ base, sources, items, from = -Infinity, to = Inf
         if (s && s.quantity > 0 && s.totalValue > 0) lastCost[key] = s.totalValue / s.quantity;
         else if (ev.kind === 'purchase' && num(ev.item.rate) > 0) lastCost[key] = num(ev.item.rate);
     };
+    const doubt = detail ? costDoubtTracker(items, state) : null;
     let i = 0;
     while (i < events.length && events[i].t < from) i++;
-    replayWithValues(state, events.slice(0, i), getKey, (ev, key) => noteCost(key, ev));
+    replayWithValues(state, events.slice(0, i), getKey, (ev, key) => {
+        noteCost(key, ev);
+        if (doubt) doubt.after(ev, key);
+    });
     const opening = stockValue(state);
     const openingState = detail ? cloneState(state) : null;
 
@@ -237,7 +296,8 @@ export function stockMovement({ base, sources, items, from = -Infinity, to = Inf
             if (detail) {
                 namer.note(key, ev.item.name);
                 bump(key, 'cogs', -delta);
-                rows.cogs.push({ key: `c${n}`, ...billFields(ev.bill, ev.source), itemKey: key, ...namer.name(key), qty, rate: qty > 0 ? -delta / qty : 0, amount: -delta });
+                const costDoubt = /** @type {NonNullable<typeof doubt>} */ (doubt).sale(key, qty, -delta, short);
+                rows.cogs.push({ key: `c${n}`, ...billFields(ev.bill, ev.source), itemKey: key, ...namer.name(key), qty, rate: qty > 0 ? -delta / qty : 0, amount: -delta, ...(costDoubt ? { costDoubt } : {}) });
             }
         } else {
             adjustments += delta;
@@ -252,6 +312,7 @@ export function stockMovement({ base, sources, items, from = -Infinity, to = Inf
             }
         }
         noteCost(key, ev);
+        if (doubt) doubt.after(ev, key);
     });
     // Estimate each uncosted unit at the item's next purchase rate (what refilling it cost),
     // else the last known cost; 0 when neither is known.

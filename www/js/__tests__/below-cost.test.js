@@ -3,7 +3,7 @@
  * (docs/calculations.md I8, owner decision on #160): a sale is below cost only when its
  * cost of goods sold is more than ₹0.50 above its value.
  */
-import { moneySummary, belowCostSales } from '../utils/business-metrics.js';
+import { moneySummary, belowCostSales, belowCostCheck } from '../utils/business-metrics.js';
 import { itemLedger } from '../utils/statements.js';
 import { soldBelowCost, BELOW_COST_ALLOWANCE } from '../utils/money.js';
 
@@ -55,5 +55,65 @@ describe('Sold below cost: 50-paise allowance, the same in Insights (I8) and the
         expect(belowCostSales(m)).toEqual([{ itemKey: 'rice', item: 'Rice', itemHi: 'चावल', times: 1, qty: 2, lost: 0.6 }]);
         const sales = itemLedger(two, ITEMS, 'rice').rows.filter(r => r.kind === 'retail');
         expect(sales.map(r => [r.billNo, r.belowCost])).toEqual([['R-A', true], ['R-A', true], ['R-B', false], ['R-B', false]]);
+    });
+});
+
+describe('I8-DOUBT: no precise loss when the cost is doubtful', () => {
+    // Rates page: Dal is bought at ₹88/kg.
+    const DAL = [{ id: 'dal', name: 'Moong dal', hindiName: 'मूंग दाल', rates: [88] }];
+    const dal = (qty, rate, total) => ({ itemId: 'dal', name: 'Moong dal', qty, rate, total });
+    const sale = (id, day, qty) => ({ id, billNumber: id.toUpperCase(), timestamp: at(day), items: [dal(qty, 96, qty * 96)], total: qty * 96 });
+    const run = (over) => belowCostCheck(moneySummary({
+        items: DAL, base: { state: {}, from: -Infinity }, purchases: [], retailSales: [], wholesaleSales: [], stockAdjustments: [], ...over
+    }, { from: -Infinity, to: Infinity }, { detail: true }));
+    // 30 kg typed at ₹8,800/kg instead of ₹88 (100×)
+    const typo = { id: 'p1', billNumber: 'P20261114-001', timestamp: at(1), items: [dal(30, 8800, 264000)] };
+
+    test('a doubtful purchase rate: no ₹ lost, the item and its bill are listed as uncertain', () => {
+        const r = run({ purchases: [typo], retailSales: [sale('s1', 2, 2), sale('s4', 3, 5)] });
+        expect(r.sure).toEqual([]);
+        expect(r.uncertain).toEqual([{ itemKey: 'dal', item: 'Moong dal', itemHi: 'मूंग दाल', times: 2, qty: 7, reason: 'doubtful-rate', billId: 'p1', billNo: 'P20261114-001' }]);
+    });
+
+    test('the doubt ends when that stock is sold out or "set" with a rate; a real loss is then counted', () => {
+        const fine = { id: 'p2', timestamp: at(4), items: [dal(10, 100, 1000)] };
+        const soldOut = run({ purchases: [typo, fine], retailSales: [sale('s1', 2, 30), sale('s5', 5, 1)] });
+        expect(soldOut.sure).toEqual([{ itemKey: 'dal', item: 'Moong dal', itemHi: 'मूंग दाल', times: 1, qty: 1, lost: 4 }]);
+        expect(soldOut.uncertain.map(u => [u.times, u.reason])).toEqual([[1, 'doubtful-rate']]);
+        const set = run({ purchases: [typo], retailSales: [sale('s5', 5, 1)], stockAdjustments: [{ id: 'a', timestamp: at(3), itemId: 'dal', itemName: 'Moong dal', adjustType: 'set', quantity: 30, rate: 100 }] });
+        expect(set.sure.map(s => s.lost)).toEqual([4]);
+        expect(set.uncertain).toEqual([]);
+    });
+
+    test('a doubtful bill that is mixed with good stock keeps the cost in doubt', () => {
+        const fine = { id: 'p2', timestamp: at(2), items: [dal(1000, 88, 88000)] };
+        const r = run({ purchases: [typo, fine], retailSales: [sale('s5', 5, 1)] });
+        expect(r.sure).toEqual([]);
+        expect(r.uncertain[0].billNo).toBe('P20261114-001');
+    });
+
+    test('cost from a checkpoint (doubtful bill not replayed): a cost ≥ 5× the purchase rate is uncertain', () => {
+        const r = belowCostCheck(moneySummary({
+            items: DAL, base: { state: { dal: { quantity: 30, rate: 0, totalValue: 264000 } }, from: at(1) },
+            purchases: [], retailSales: [sale('s1', 2, 2)], wholesaleSales: [], stockAdjustments: []
+        }, { from: at(1), to: Infinity }, { detail: true }));
+        expect(r.sure).toEqual([]);
+        expect(r.uncertain.map(u => [u.reason, u.billId])).toEqual([['rate-cap', null]]);
+    });
+
+    test('sold beyond stock, or stock added without a rate: uncertain', () => {
+        const fine = { id: 'p2', timestamp: at(1), items: [dal(1, 300, 300)] };
+        expect(run({ purchases: [fine], retailSales: [sale('s1', 2, 3)] }).uncertain.map(u => u.reason)).toEqual(['short']);
+        const added = { id: 'a', timestamp: at(2), itemId: 'dal', itemName: 'Moong dal', adjustType: 'add', quantity: 1 };
+        const r = run({ purchases: [{ id: 'p3', timestamp: at(1), items: [dal(10, 200, 2000)] }], stockAdjustments: [added], retailSales: [sale('s1', 3, 1)] });
+        expect(r.sure).toEqual([]);
+        expect(r.uncertain.map(u => u.reason)).toEqual(['unknown-cost']);
+    });
+
+    test('Money\'s figures do not change: cost of goods sold and profit stay the replay\'s', () => {
+        const m = moneySummary({ items: DAL, base: { state: {}, from: -Infinity }, purchases: [typo], retailSales: [sale('s1', 2, 2)], wholesaleSales: [], stockAdjustments: [] },
+            { from: -Infinity, to: Infinity }, { detail: true });
+        expect([m.M2, m.M3.total]).toEqual([17600, 192 - 17600]);
+        expect(m.detail.stock.cogs[0]).toMatchObject({ amount: 17600, costDoubt: { reason: 'doubtful-rate', billNo: 'P20261114-001' } });
     });
 });

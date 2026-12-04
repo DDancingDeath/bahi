@@ -566,37 +566,67 @@ export function itemSummary(summary, { type = 'both' } = {}) {
 /**
  * I8: sale lines sold below their cost (cost of goods sold of the same bill and
  * item more than ₹0.50 above the sale value: money.soldBelowCost), per item.
+ * I8-DOUBT: a line whose cost is not exact (a cost row with `costDoubt`: a
+ * doubtful purchase rate, stock added without a rate, sold beyond stock, or a
+ * cost per kg ≥ 5× the item's purchase rate) is left out of `sure` and listed in
+ * `uncertain` instead, so no ₹ loss is claimed from a cost that may be mistyped.
  * @param {Rec} summary moneySummary(..., {detail: true})
- * @returns {Array<{itemKey: string, item: string, itemHi: string, times: number, qty: number, lost: number}>}
+ * @returns {{sure: Array<{itemKey: string, item: string, itemHi: string, times: number, qty: number, lost: number}>,
+ *   uncertain: Array<{itemKey: string, item: string, itemHi: string, times: number, qty: number, reason: string, billId: ?string, billNo: string}>}}
  */
-export function belowCostSales(summary) {
+export function belowCostCheck(summary) {
     const d = summary.detail;
-    if (!d || !d.stock) return [];
+    if (!d || !d.stock) return { sure: [], uncertain: [] };
     /** @type {Map<string, Rec>} */
     const byLine = new Map();
     const key = (/** @type {Rec} */ r) => `${r.billType}|${r.billId}|${r.itemKey}`;
     (d.sales || []).forEach((/** @type {Rec} */ r) => {
         if (!r.itemKey) return;
-        const x = byLine.get(key(r)) || { itemKey: r.itemKey, item: r.item, itemHi: r.itemHi, sales: 0, cogs: 0, qty: 0 };
+        const x = byLine.get(key(r)) || { itemKey: r.itemKey, item: r.item, itemHi: r.itemHi, sales: 0, cogs: 0, qty: 0, doubt: null };
         x.sales += num(r.amount);
         x.qty += num(r.qty);
         byLine.set(key(r), x);
     });
     (d.stock.cogs || []).forEach((/** @type {Rec} */ r) => {
         const x = byLine.get(key(r));
-        if (x) x.cogs += num(r.amount);
+        if (!x) return;
+        x.cogs += num(r.amount);
+        // A doubtful purchase bill is the most useful one to show (it can be opened and fixed).
+        if (r.costDoubt && (!x.doubt || (r.costDoubt.reason === 'doubtful-rate' && x.doubt.reason !== 'doubtful-rate'))) x.doubt = r.costDoubt;
     });
     /** @type {Map<string, Rec>} */
-    const out = new Map();
+    const sure = new Map();
+    /** @type {Map<string, Rec>} */
+    const uncertain = new Map();
     byLine.forEach(x => {
         if (!soldBelowCost(x.sales, x.cogs)) return;
-        const o = out.get(x.itemKey) || { itemKey: x.itemKey, item: x.item, itemHi: x.itemHi, times: 0, qty: 0, lost: 0 };
+        if (x.doubt) {
+            const u = uncertain.get(x.itemKey) || { itemKey: x.itemKey, item: x.item, itemHi: x.itemHi, times: 0, qty: 0, reason: x.doubt.reason, billId: null, billNo: '' };
+            u.times++;
+            u.qty = round2(u.qty + x.qty);
+            if (x.doubt.reason === 'doubtful-rate' && !u.billId) Object.assign(u, { reason: x.doubt.reason, billId: x.doubt.billId || null, billNo: x.doubt.billNo || '' });
+            uncertain.set(x.itemKey, u);
+            return;
+        }
+        const o = sure.get(x.itemKey) || { itemKey: x.itemKey, item: x.item, itemHi: x.itemHi, times: 0, qty: 0, lost: 0 };
         o.times++;
         o.qty = round2(o.qty + x.qty);
         o.lost = round2(o.lost + x.cogs - x.sales);
-        out.set(x.itemKey, o);
+        sure.set(x.itemKey, o);
     });
-    return /** @type {ReturnType<typeof belowCostSales>} */ ([...out.values()]).sort((a, b) => b.lost - a.lost);
+    return /** @type {ReturnType<typeof belowCostCheck>} */ ({
+        sure: [...sure.values()].sort((a, b) => b.lost - a.lost),
+        uncertain: [...uncertain.values()].sort((a, b) => b.qty - a.qty)
+    });
+}
+
+/**
+ * I8: the sale lines sold below a cost that is known (belowCostCheck().sure).
+ * @param {Rec} summary moneySummary(..., {detail: true})
+ * @returns {Array<{itemKey: string, item: string, itemHi: string, times: number, qty: number, lost: number}>}
+ */
+export function belowCostSales(summary) {
+    return belowCostCheck(summary).sure;
 }
 
 /**
