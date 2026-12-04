@@ -140,32 +140,139 @@ describe('Expenses form (#118)', () => {
         expect(modal.mock.calls.map(c => c[0])).toEqual(['You can enter an expense only up to 2 days back', "The date can't be in the future"]);
     });
 
-    test('Void & re-enter (#99): voids with a reason, refills the form on the same day, saves a new expense linked by replacesId', async () => {
-        const old = { id: 'x1', category: 'business', type: 'Tea', amount: 40, date: '30/10/2026, 9:00:00 am', day: '2026-10-30', userId: 'u1', createdBy: 'u1', timestamp: NOW.getTime() - 3600000 };
-        AppState.expensesHistory = [old];
-        const update = jest.spyOn(FirebaseService, 'updateExpense');
-        const voidExpense = jest.spyOn(FirebaseService, 'voidExpense').mockResolvedValue({ ...old, voided: true });
-        jest.spyOn(FirebaseService, 'loadCashSessionsForDate').mockResolvedValue([]);
-        jest.spyOn(UIManager, 'showModalWithHtml').mockImplementation(async (html) => {
-            document.body.insertAdjacentHTML('beforeend', html);
-            document.getElementById('reasonInput').value = 'wrong amount';
-            return true;
+    describe('Edit (2026-12-04): void + replacement in one write, nothing lost on Cancel', () => {
+        const old = { id: 'x1', category: 'business', type: 'Tea', personName: 'Ramu', amount: 40, remarks: 'cup', paymentMode: 'online', date: '30/10/2026, 9:00:00 am', day: '2026-10-30', userId: 'u1', createdBy: 'u1', timestamp: NOW.getTime() - 3600000 };
+        let replace;
+        let voidExpense;
+        beforeEach(() => {
+            AppState.expensesHistory = [old];
+            replace = jest.spyOn(FirebaseService, 'replaceExpense').mockImplementation(async (id, expense) => ({ record: { ...expense, id: 'x2', replacesId: id }, voided: { ...old, voided: true } }));
+            voidExpense = jest.spyOn(FirebaseService, 'voidExpense');
+            jest.spyOn(FirebaseService, 'loadCashSessionsForDate').mockResolvedValue([]);
         });
-        ExpensesManager.viewExpenseDetails('x1', 'business');
-        expect(document.getElementById('expenseReenterBtn').style.display).toBe('');
-        await ExpensesManager.reenterExpenseFromModal();
-        expect(voidExpense).toHaveBeenCalledWith('x1', 'wrong amount');
-        expect(AuditService.log).toHaveBeenCalledWith('VOID_EXPENSE', expect.objectContaining({ expenseId: 'x1', reason: 'wrong amount' }));
-        const date = document.getElementById('businessExpenseDate');
-        expect([date.value, document.getElementById('businessExpenseAmount').value]).toEqual(['2026-10-30', '40']);
-        setVal('businessExpenseAmount', 45);
-        await ExpensesManager.saveBusinessExpense();
-        expect(update).not.toHaveBeenCalled();
-        expect(saved).toEqual([expect.objectContaining({ amount: 45, day: '2026-10-30', replacesId: 'x1' })]);
-        // the next save is a plain new expense again
-        fill('business');
-        await ExpensesManager.saveBusinessExpense();
-        expect(saved[1].replacesId).toBeUndefined();
+        const value = (id) => document.getElementById(id).value;
+        const notice = () => document.getElementById('businessExpenseEditNotice');
+
+        test('Edit fills the form (details row open: other day, online, remarks) and voids nothing yet', () => {
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            const btn = document.getElementById('expenseEditBtn');
+            expect([btn.style.display, btn.disabled, btn.textContent]).toEqual(['', false, 'Edit']);
+            expect(ExpensesManager.editExpenseFromModal()).toBe(true);
+            expect(['Type', 'Person', 'Amount', 'Remarks', 'Date', 'Mode'].map(f => value(`businessExpense${f}`)))
+                .toEqual(['Tea', 'Ramu', '40', 'cup', '2026-10-30', 'online']);
+            expect(document.getElementById('businessExpenseDetailsBody').hidden).toBe(false);
+            expect(notice().hidden).toBe(false);
+            expect(voidExpense).not.toHaveBeenCalled();
+            expect(replace).not.toHaveBeenCalled();
+        });
+
+        test('Save replaces it in one call (void reason "Edited", replacesId) with its audit entry; then a plain form again', async () => {
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            ExpensesManager.editExpenseFromModal();
+            setVal('businessExpenseAmount', 45);
+            await ExpensesManager.saveBusinessExpense();
+            expect(replace).toHaveBeenCalledTimes(1);
+            expect(replace).toHaveBeenCalledWith('x1', expect.objectContaining({ amount: 45, day: '2026-10-30', paymentMode: 'online', personName: 'Ramu' }),
+                { audit: expect.objectContaining({ action: 'EDIT_EXPENSE', details: expect.objectContaining({ expenseId: 'x1', before: expect.objectContaining({ amount: 40 }), after: expect.objectContaining({ amount: 45 }) }) }) });
+            expect(voidExpense).not.toHaveBeenCalled();
+            expect(saved).toEqual([]);
+            expect([notice().hidden, value('businessExpenseAmount'), value('businessExpenseDate')]).toEqual([true, '', '2026-10-31']);
+            expect(ExpensesManager.replacing).toBeNull();
+            fill('business');
+            await ExpensesManager.saveBusinessExpense();
+            expect(replace).toHaveBeenCalledTimes(1);
+            expect(saved[0].replacesId).toBeUndefined();
+        });
+
+        test('Cancel leaves the expense as it was and empties the form', async () => {
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            ExpensesManager.editExpenseFromModal();
+            ExpensesManager.cancelExpenseEdit();
+            expect([notice().hidden, value('businessExpenseType'), value('businessExpenseAmount'), value('businessExpenseMode')]).toEqual([true, '', '', 'cash']);
+            expect(replace).not.toHaveBeenCalled();
+            expect(voidExpense).not.toHaveBeenCalled();
+            expect(AppState.expensesHistory).toEqual([old]);
+        });
+
+        test('a failed save changes nothing and keeps the edit; offline it is not sent (needs the internet, as Void)', async () => {
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            ExpensesManager.editExpenseFromModal();
+            replace.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
+            await ExpensesManager.saveBusinessExpense();
+            expect(toast).toHaveBeenLastCalledWith(expect.stringMatching(/Nothing was changed/), 5000);
+            expect([notice().hidden, value('businessExpenseAmount'), ExpensesManager.replacing?.id]).toEqual([false, '40', 'x1']);
+            const offline = jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+            await ExpensesManager.saveBusinessExpense();
+            expect(replace).toHaveBeenCalledTimes(1);
+            expect(toast).toHaveBeenLastCalledWith('Voiding an expense needs the internet.');
+            ExpensesManager.cancelExpenseEdit();
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            expect(ExpensesManager.editExpenseFromModal()).toBe(false);
+            offline.mockRestore();
+            expect(ExpensesManager.replacing).toBeNull();
+        });
+
+        test('who may edit is who may void: the owner and a manager any, a member their own, in the edit window', () => {
+            AppState.expensesHistory = [{ ...old, userId: 'm9', createdBy: 'm9' }];
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            expect(document.getElementById('expenseEditBtn').style.display).toBe('none');
+            expect(ExpensesManager.editExpenseFromModal()).toBe(false);
+            AppState.userRole = 'manager';
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            expect(document.getElementById('expenseEditBtn').style.display).toBe('');
+            AppState.userRole = 'staff';
+            AppState.expensesHistory = [{ ...old, timestamp: NOW.getTime() - 3 * 86400000 }];
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            expect(document.getElementById('expenseEditBtn').style.display).toBe('none');
+        });
+
+        test('off, with the reason, for a day older than the role may enter, a recurring-bill payment or a worker\'s pay', () => {
+            const hint = () => document.getElementById('expenseEditHint')?.textContent || '';
+            AppState.expensesHistory = [{ ...old, day: '2026-10-27', date: '27/10/2026, 9:00:00 am' }];
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            expect([document.getElementById('expenseEditBtn').disabled, document.getElementById('expenseVoidBtn').style.display]).toEqual([true, '']);
+            expect(hint()).toMatch(/can't be edited/);
+            AppState.expensesHistory = [{ ...old, recurringBillId: 'rb1', recurringPayId: 'p1' }];
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            expect([document.getElementById('expenseEditBtn').disabled, hint()]).toEqual([true, 'To change it, edit the payment from Recurring bills.']);
+            expect(ExpensesManager.editExpenseFromModal()).toBe(false);
+            AppState.userRole = 'owner';
+            AppState.expensesHistory = [{ ...old, workerId: 'w1', workerPayId: 'p1' }];
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            expect([document.getElementById('expenseEditBtn').disabled, hint()]).toEqual([true, 'To change it, edit the pay from Workers.']);
+            expect(ExpensesManager.editExpenseFromModal()).toBe(false);
+            expect(replace).not.toHaveBeenCalled();
+        });
+
+        test('a cash expense edited on a day whose cash is closed: saved, and that day\'s count stays as it was', async () => {
+            FirebaseService.loadCashSessionsForDate.mockResolvedValue([{ id: 'cash_2026-10-30', date: '2026-10-30', signedOut: true, counted: true }]);
+            AppState.expensesHistory = [{ ...old, paymentMode: 'cash' }];
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            ExpensesManager.editExpenseFromModal();
+            setVal('businessExpenseAmount', 60);
+            await ExpensesManager.saveBusinessExpense();
+            expect(replace).toHaveBeenCalledWith('x1', expect.objectContaining({ amount: 60, day: '2026-10-30', paymentMode: 'cash' }), expect.anything());
+            expect(toast).toHaveBeenLastCalledWith("✓ Business expense saved. That day's cash is already closed; its figures won't change", 5000);
+        });
+
+        test('lists: the old entry says "Edited" behind Show voided; the new one has an "Edited" mark linking to the old', () => {
+            const newer = { id: 'x2', category: 'business', type: 'Tea', amount: 45, date: '30/10/2026, 9:00:00 am', day: '2026-10-30', replacesId: 'x1', userId: 'u1', timestamp: NOW.getTime() };
+            AppState.expensesHistory = [newer];
+            jest.spyOn(FirebaseService, 'voidedExpenses').mockReturnValue([{ ...old, voided: true, voidReason: 'Edited', voidedByName: 'Staff', voidedAt: NOW.getTime() },
+                { id: 'v9', category: 'business', type: 'Diesel', amount: 9, date: '29/10/2026, 9:00:00 am', voided: true, voidReason: 'typed twice' }]);
+            ExpensesManager.renderexpensesHistory();
+            const list = () => document.getElementById('businessExpenseHistoryList');
+            expect([...list().querySelectorAll('.tag')].map(t => t.textContent)).toEqual(['Edited']);
+            ExpensesManager.toggleVoided(true);
+            expect([...list().querySelectorAll('.exp-row.is-voided .tag')].map(t => t.textContent)).toEqual(['Edited', 'Voided']);
+            ExpensesManager.viewExpenseDetails('x2', 'business');
+            const details = () => document.getElementById('expenseDetailsContent');
+            expect(details().querySelector('[data-edited-from] button').getAttribute('data-onclick')).toBe("expenses.viewExpenseDetails('x1', 'business')");
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            expect(details().querySelector('[data-edited-old]').textContent).toMatch(/Edited by Staff/);
+            expect(details().querySelector('[data-edited-old] button').getAttribute('data-onclick')).toBe("expenses.viewExpenseDetails('x2', 'business')");
+            ExpensesManager.toggleVoided(false);
+        });
     });
 
     test('void needs a reason and the internet; out of the window it is refused', async () => {
@@ -189,19 +296,6 @@ describe('Expenses form (#118)', () => {
         await ExpensesManager.voidExpenseFromModal();
         expect(ask).toHaveBeenCalledTimes(1);
         expect(voidExpense).not.toHaveBeenCalled();
-    });
-
-    test('Void & re-enter is refused before the void when the day is past the back-dating window (plain Void stays)', async () => {
-        // saved an hour ago, back-dated to 27 Oct: inside the void window, outside today's back-dating window
-        const old = { id: 'x1', category: 'business', type: 'Tea', amount: 40, date: '27/10/2026, 9:00:00 am', day: '2026-10-27', userId: 'u1', createdBy: 'u1', timestamp: NOW.getTime() - 3600000 };
-        AppState.expensesHistory = [old];
-        const voidExpense = jest.spyOn(FirebaseService, 'voidExpense').mockResolvedValue({ ...old, voided: true });
-        ExpensesManager.viewExpenseDetails('x1', 'business');
-        expect(document.getElementById('expenseVoidBtn').style.display).toBe('');
-        expect(document.getElementById('expenseReenterBtn').style.display).toBe('none');
-        await ExpensesManager.reenterExpenseFromModal();
-        expect(voidExpense).not.toHaveBeenCalled();
-        expect(toast.mock.calls.at(-1)[0]).toMatch(/older than you can enter now/);
     });
 
     test('the void dialog says whether the cash goes back into the drawer or that day is closed', async () => {

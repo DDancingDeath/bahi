@@ -277,8 +277,10 @@ The edit-window lookup (`withinBillWindowFor`) is skipped for the owner, so the 
 ## Voided expenses (#99)
 
 Expenses are voided like bills, never edited or deleted in place. The expense details show **Void**
-and **Void & re-enter** (the second puts the voided expense back in the form, on its own day, and the
-save links the new one with `replacesId`). A void sets `voided: true`, `voidedAt` (server time),
+and **Edit** (D-032: the form opens filled with the expense; nothing changes until Save, which voids
+it with reason "Edited" and saves the corrected one with `replacesId` in one transaction,
+`FirebaseService.replaceExpense`; same people as Void; off for a recurring-bill payment or a worker's
+pay, changed on their pages). A void sets `voided: true`, `voidedAt` (server time),
 `voidedBy`, `voidedByName` and a required `voidReason` (3–300 characters) in one transaction
 (`FirebaseService.voidExpense`; a personal expense also leaves `personalExpenseDays`). It needs the
 internet. The list shows voided expenses behind "Show voided", struck through; they count in no figure

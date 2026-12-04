@@ -3145,6 +3145,72 @@ function defineSuite(prefix) {
         await assertSucceeds(as('legacyOwner').collection(personalDays).doc(D).delete());
     });
 
+    t('expense Edit (2026-12-04): one batch voids the old expense and saves its replacement (replacesId)', async () => {
+        await personalOn();
+        const db = as('staff1');
+        const D = istDay(0);
+        const edited = (uid) => voidOf(uid, { voidReason: 'Edited' });
+        // business: void + new in one batch; someone else's expense is refused for a member, allowed for a manager
+        await seedBill(expenses, 'bx', expense('staff1'));
+        let b = db.batch();
+        b.update(db.collection(expenses).doc('bx'), edited('staff1'));
+        b.set(db.collection(expenses).doc('bx2'), expense('staff1', { amount: 70, replacesId: 'bx' }));
+        await assertSucceeds(b.commit());
+        await seedBill(expenses, 'by', expense('manager1'));
+        b = db.batch();
+        b.update(db.collection(expenses).doc('by'), edited('staff1'));
+        b.set(db.collection(expenses).doc('by2'), expense('staff1', { replacesId: 'by' }));
+        await assertFails(b.commit());
+        const m = as('manager1');
+        b = m.batch();
+        b.update(m.collection(expenses).doc('by'), edited('manager1'));
+        b.set(m.collection(expenses).doc('by2'), expense('manager1', { replacesId: 'by' }));
+        await assertSucceeds(b.commit());
+        // personal, same day: one day-doc write drops the old key (`drop`) and adds the new one (`last`)
+        await seedBill(personal, 'pa', pexp('staff1', { amount: 50 }));
+        await seedBill(personal, 'pz', pexp('staff1', { amount: 20 }));
+        await seedBill(personalDays, D, { amounts: { pa: 50, pz: 20 }, last: 'pz' });
+        const swap = (from, to, amount) => ({ amounts: { [from]: FieldValue.delete(), [to]: amount }, last: to, drop: from });
+        // two writes to the day doc in one batch are refused (two keys change); so is dropping a key whose expense stays
+        b = db.batch();
+        b.update(db.collection(personal).doc('pa'), edited('staff1'));
+        b.set(db.collection(personalDays).doc(D), dayKey('pa', null), { merge: true });
+        b.set(db.collection(personal).doc('pa2'), pexp('staff1', { amount: 80, replacesId: 'pa' }));
+        b.set(db.collection(personalDays).doc(D), dayKey('pa2', 80), { merge: true });
+        await assertFails(b.commit());
+        b = db.batch();
+        b.set(db.collection(personal).doc('pa2'), pexp('staff1', { amount: 80, replacesId: 'pa' }));
+        b.set(db.collection(personalDays).doc(D), swap('pa', 'pa2', 80), { merge: true });
+        await assertFails(b.commit());
+        b = db.batch();
+        b.update(db.collection(personal).doc('pa'), edited('staff1'));
+        b.set(db.collection(personal).doc('pa2'), pexp('staff1', { amount: 80, replacesId: 'pa' }));
+        b.set(db.collection(personalDays).doc(D), { ...swap('pa', 'pa2', 80), amounts: { pa: 50, pa2: 80 } }, { merge: true });
+        await assertFails(b.commit());
+        b = db.batch();
+        b.update(db.collection(personal).doc('pa'), edited('staff1'));
+        b.set(db.collection(personal).doc('pa2'), pexp('staff1', { amount: 80, replacesId: 'pa' }));
+        b.set(db.collection(personalDays).doc(D), swap('pa', 'pa2', 80), { merge: true });
+        await assertSucceeds(b.commit());
+        let data;
+        await env.withSecurityRulesDisabled(async ctx => { data = (await ctx.firestore().collection(personalDays).doc(D).get()).data(); });
+        if ('pa' in data.amounts || data.amounts.pa2 !== 80 || data.amounts.pz !== 20) throw new Error(`day doc not moved: ${JSON.stringify(data.amounts)}`);
+        // the `drop` left on the doc never blocks the next save, nor lets the voided key come back
+        b = db.batch();
+        b.set(db.collection(personal).doc('pb'), pexp('staff1', { amount: 5 }));
+        b.set(db.collection(personalDays).doc(D), dayKey('pb', 5), { merge: true });
+        await assertSucceeds(b.commit());
+        await assertFails(db.collection(personalDays).doc(D).set({ amounts: { pa: 50 }, last: 'pb', drop: 'pa' }, { merge: true }));
+        // personal, to another day: each day doc gets its own key
+        const Y = istDay(-1);
+        b = db.batch();
+        b.update(db.collection(personal).doc('pa2'), edited('staff1'));
+        b.set(db.collection(personalDays).doc(D), dayKey('pa2', null), { merge: true });
+        b.set(db.collection(personal).doc('pa3'), pexp('staff1', { amount: 80, day: Y, date: onDay(Y), replacesId: 'pa2' }));
+        b.set(db.collection(personalDays).doc(Y), dayKey('pa3', 80), { merge: true });
+        await assertSucceeds(b.commit());
+    });
+
     // ---- expense date and payment mode (#118) ----
 
     const dated = (uid, offset, extra = {}) => expense(uid, { paymentMode: 'cash', day: istDay(offset), date: onDay(istDay(offset)), ...extra });

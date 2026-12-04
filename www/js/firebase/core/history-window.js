@@ -282,6 +282,16 @@ export function forgetRecord(collKey, id) {
     noteLocalRecordWrite(collKey, id, null);
 }
 
+/** Shows a new record written by this device in memory at once (its listener later replaces it, same doc id). */
+export function noteLocalCreate(collKey, docId, record) {
+    const stateKey = HISTORY_SPEC[collKey].stateKey;
+    noteLocalRecordWrite(collKey, docId, record);
+    const list = AppState[stateKey] || (AppState[stateKey] = []);
+    const at = list.findIndex(r => String(r.id) === String(docId));
+    if (at === -1) list.unshift(record);
+    else list[at] = record;
+}
+
 /**
  * New history record with an id made on the phone, shown in memory at once
  * (works offline; the listener later replaces it, same doc id). A refused
@@ -296,11 +306,7 @@ export function startCreate(collKey, data, id = null, withBatch = null) {
     const ref = id ? coll.doc(String(id)) : coll.doc();
     const record = { id: ref.id, ...data };
     const stateKey = HISTORY_SPEC[collKey].stateKey;
-    noteLocalRecordWrite(collKey, ref.id, record);
-    const list = AppState[stateKey] || (AppState[stateKey] = []);
-    const at = list.findIndex(r => String(r.id) === ref.id);
-    if (at === -1) list.unshift(record);
-    else list[at] = record;
+    noteLocalCreate(collKey, ref.id, record);
     let sent;
     if (withBatch) {
         const batch = getDb().batch();

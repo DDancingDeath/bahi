@@ -154,6 +154,53 @@ describe('FirebaseService personal expenses (#98)', () => {
         await expect(FirebaseService.voidExpense('b2', 'no')).rejects.toMatchObject({ code: 'reason-required' });
     });
 
+    test('Edit (2026-12-04): one transaction voids the old ("Edited") and saves the new (replacesId); the day keys move with them', async () => {
+        const yesterday = toLocalISODate(new Date(NOW - 86400000));
+        fake.seed('personalExpenses', [{ id: 'p1', amount: 80, category: 'personal', date, day: today, timestamp: NOW, userId: 'u1' },
+            { id: 'p2', amount: 10, category: 'personal', date, day: today, timestamp: NOW, userId: 'u1' }]);
+        fake.seed('personalExpenseDays', [{ id: today, amounts: { p1: 80, p2: 10 }, online: {} }]);
+        fake.seed('expenses', [{ id: 'b1', amount: 20, category: 'business', date, timestamp: NOW, userId: 'u1' },
+            { id: 'r1', amount: 500, category: 'business', date, timestamp: NOW, userId: 'u1', recurringBillId: 'rb', recurringPayId: 'pay1' }]);
+        await open('owner');
+        const db = fake.firebase.firestore();
+        const runTransaction = jest.spyOn(db, 'runTransaction');
+        const batch = jest.spyOn(db, 'batch');
+        const entry = { action: 'EDIT_EXPENSE', userId: 'u1', details: { expenseId: 'b1' }, timestamp: NOW };
+
+        // business: void + new + its audit entry in one transaction, no batch
+        const { record } = await FirebaseService.replaceExpense('b1', { type: 'Tea', amount: 25, category: 'business', date, paymentMode: 'cash' }, { audit: entry });
+        expect([runTransaction.mock.calls.length, batch.mock.calls.length]).toEqual([1, 0]);
+        await settle(fake);
+        expect(fake.raw('expenses').get('b1')).toMatchObject({ amount: 20, voided: true, voidReason: 'Edited', voidedBy: 'u1' });
+        expect(fake.raw('expenses').get(record.id)).toMatchObject({ amount: 25, replacesId: 'b1', userId: 'u1' });
+        expect([...fake.raw('auditLogs').values()]).toEqual([expect.objectContaining({ action: 'EDIT_EXPENSE' })]);
+        expect(AppState.expensesHistory.map(e => e.id).sort()).toEqual(['p1', 'p2', 'r1', record.id].sort());
+        expect(FirebaseService.voidedExpenses().map(e => e.id)).toEqual(['b1']);
+
+        // personal, same day, now online: one day-doc write drops the old key and adds the new one (`drop`)
+        const p = await FirebaseService.replaceExpense('p1', { type: 'Food', amount: 90, category: 'personal', date, day: today, paymentMode: 'online' });
+        await settle(fake);
+        expect(fake.raw('personalExpenses').get('p1')).toMatchObject({ voided: true, voidReason: 'Edited' });
+        expect(fake.raw('personalExpenseDays').get(today)).toEqual({ amounts: { p2: 10, [p.record.id]: 90 }, online: { [p.record.id]: true }, last: p.record.id, drop: 'p1' });
+        expect(dayDocTotals(fake.raw('personalExpenseDays').get(today))).toMatchObject({ total: 100, count: 2, online: 90 });
+
+        // personal, to another day: each day doc gets its own write
+        const q = await FirebaseService.replaceExpense(p.record.id, { type: 'Food', amount: 90, category: 'personal', date, day: yesterday, paymentMode: 'cash' });
+        await settle(fake);
+        expect(fake.raw('personalExpenseDays').get(today).amounts).toEqual({ p2: 10 });
+        expect(fake.raw('personalExpenseDays').get(yesterday)).toMatchObject({ amounts: { [q.record.id]: 90 }, last: q.record.id });
+
+        // a linked payment's expense, or one already voided: refused, nothing written
+        const before = fake.raw('expenses').size;
+        await expect(FirebaseService.replaceExpense('r1', { type: 'Bills', amount: 400, category: 'business', date })).rejects.toMatchObject({ code: 'linked' });
+        await expect(FirebaseService.replaceExpense('b1', { type: 'Tea', amount: 30, category: 'business', date })).rejects.toMatchObject({ code: 'already-voided' });
+        await expect(FirebaseService.replaceExpense('p2', { type: 'Tea', amount: 30, category: 'business', date })).rejects.toMatchObject({ code: 'wrong-section' });
+        await settle(fake);
+        expect(fake.raw('expenses').size).toBe(before);
+        expect(fake.raw('expenses').get('r1').voided).toBeUndefined();
+        expect(fake.raw('personalExpenses').get('p2').voided).toBeUndefined();
+    });
+
     test('saving again over a not-yet-confirmed personal expense keeps one key', async () => {
         await open('owner');
         const first = FirebaseService.startSaveExpense({ type: 'Food', amount: 80, category: 'personal', date });

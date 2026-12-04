@@ -78,7 +78,7 @@ www/js/modules/items.js: rateIndex
 www/js/modules/miscellaneous.js: SyncStatus.chipHtml(payment.id)
 www/js/modules/miscellaneous.js: category
 www/js/modules/miscellaneous.js: i
-www/js/modules/miscellaneous.js: voidedBannerHtml(expense)
+www/js/modules/miscellaneous.js: isEditedExpense(expense) ? this.editedBannerHtml(expense, category) : voidedBannerHtml(expense) ← voidedBannerHtml(expense)
 www/js/modules/money.js: NaN (markup via barsSvg)
 www/js/modules/money.js: SyncStatus.chipHtml(w.id)
 www/js/modules/money.js: c.dir

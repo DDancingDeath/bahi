@@ -181,17 +181,17 @@ describe('Expenses page: search, templates and totals (#90)', () => {
         expect(document.getElementById('businessExpenseDetailsBody').hidden).toBe(false);
     });
 
-    test('re-entering an expense opens the details row only when they differ from today and cash, or have remarks', () => {
+    test('editing an expense opens the details row only when they differ from today and cash, or have remarks', () => {
         jest.spyOn(UIManager, 'showModal').mockImplementation(() => {});
         const body = document.getElementById('businessExpenseDetailsBody');
         const base = { id: 'r', type: 'Tea', amount: 20, day: '2026-10-31', paymentMode: 'cash' };
-        ExpensesManager.startReentry(base, 'business');
+        ExpensesManager.startEdit(base, 'business');
         expect(body.hidden).toBe(true);
-        ExpensesManager.startReentry({ ...base, day: '2026-10-30' }, 'business');
+        ExpensesManager.startEdit({ ...base, day: '2026-10-30' }, 'business');
         expect(body.hidden).toBe(false);
-        ExpensesManager.startReentry({ ...base, paymentMode: 'online' }, 'business');
+        ExpensesManager.startEdit({ ...base, paymentMode: 'online' }, 'business');
         expect(body.hidden).toBe(false);
-        ExpensesManager.startReentry({ ...base, remarks: 'extra' }, 'business');
+        ExpensesManager.startEdit({ ...base, remarks: 'extra' }, 'business');
         expect([body.hidden, document.getElementById('businessExpenseDetailsSummary').textContent]).toEqual([false, 'Today · Cash · extra']);
         ExpensesManager.stopReplacing();
     });
