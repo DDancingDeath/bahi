@@ -7,7 +7,7 @@
 import {
     billDateOf, billTimeMs, matchesHistoryType, resolveHistoryRange, isBillInRange,
     matchesHistorySearch, filterHistoryBills, normalizeHistoryFilter, formatHistoryRange,
-    validateCustomRange, olderMonthsToLoad, normalizeHistoryTab, historyListTotal
+    validateCustomRange, olderMonthsToLoad, normalizeHistoryTab, historyListTotal, historyKindOf, historyFilterCount
 } from '../utils/history-filters.js';
 
 const local = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -117,17 +117,26 @@ describe('filterHistoryBills', () => {
 describe('normalizeHistoryFilter / formatHistoryRange', () => {
     test('restores a saved filter and rejects junk', () => {
         expect(normalizeHistoryFilter('{"type":"retail","preset":"custom","from":"2026-10-01","to":"bad"}'))
-            .toEqual({ type: 'sale', preset: 'custom', from: '2026-10-01', to: '' });
-        expect(normalizeHistoryFilter('not json')).toEqual({ type: 'purchase', preset: 'all', from: '', to: '' });
-        expect(normalizeHistoryFilter({ type: 'x', preset: 'y' })).toEqual({ type: 'purchase', preset: 'all', from: '', to: '' });
+            .toEqual({ type: 'sale', kind: 'all', preset: 'custom', from: '2026-10-01', to: '' });
+        expect(normalizeHistoryFilter('not json')).toEqual({ type: 'purchase', kind: 'all', preset: 'all', from: '', to: '' });
+        expect(normalizeHistoryFilter({ type: 'x', kind: 'x', preset: 'y' })).toEqual({ type: 'purchase', kind: 'all', preset: 'all', from: '', to: '' });
         expect(normalizeHistoryFilter({ preset: 'custom', from: '0202-08-03', to: '1999-12-31' }))
-            .toEqual({ type: 'purchase', preset: 'custom', from: '', to: '' });
+            .toEqual({ type: 'purchase', kind: 'all', preset: 'custom', from: '', to: '' });
+        expect(normalizeHistoryFilter({ type: 'sale', kind: 'retail' })).toMatchObject({ type: 'sale', kind: 'retail' });
     });
 
-    test('History tabs are Purchase | Sale | Wholesale (F14); old "all" / "retail" map to them', () => {
+    test('History tabs are Purchase | Sale (2026-12-04); the old Wholesale tab is Sale with Type = Wholesale', () => {
         expect(['purchase', 'sale', 'retail', 'all', 'wholesale', undefined].map(normalizeHistoryTab))
-            .toEqual(['purchase', 'sale', 'sale', 'purchase', 'wholesale', 'purchase']);
-        expect(normalizeHistoryFilter('{"type":"wholesale","preset":"all"}').type).toBe('wholesale');
+            .toEqual(['purchase', 'sale', 'sale', 'purchase', 'sale', 'purchase']);
+        expect(['wholesale', 'sale', 'retail', undefined].map(historyKindOf)).toEqual(['wholesale', null, null, null]);
+        expect(normalizeHistoryFilter('{"type":"wholesale","preset":"all"}')).toMatchObject({ type: 'sale', kind: 'wholesale' });
+    });
+
+    test('the Filters badge counts the filters not at their default', () => {
+        expect(historyFilterCount({ preset: 'all', kind: 'all' })).toBe(0);
+        expect(historyFilterCount({ preset: 'month', kind: 'all' })).toBe(1);
+        expect(historyFilterCount({ preset: 'all', kind: 'wholesale' }, { voidedOn: false })).toBe(1);
+        expect(historyFilterCount({ preset: 'custom', kind: 'retail' }, { voidedOn: true })).toBe(3);
     });
 
     test('label uses the app date (DATE-TEXT) and the inclusive end day', () => {

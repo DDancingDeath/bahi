@@ -19,7 +19,6 @@
       "todayOnlinePaid": "₹2,750",
       "todayTotalIn": "₹26,303",
       "todayTotalOut": "₹17,757",
-      "todayCashFlowLabel": "More came in than went out",
       "todayNetCashFlow": "₹8,546",
       "todayTotalCashFlow": "+₹8,546",
       "todayDueReceived": "₹4,320",
@@ -28,6 +27,7 @@
       "todayDueToPay": "₹4,408"
     },
     "netColor": "",
+    "netLabel": "Net today ₹8,546",
     "purchaseItems": "<thead><tr><th scope=\"col\">Item</th><th scope=\"col\">kg</th><th scope=\"col\">₹/kg</th><th scope=\"col\">Total</th></tr></thead><tbody><tr><th scope=\"row\"><span class=\"today-items-cell\"><span class=\"today-items-name\">Wheat</span><span class=\"today-items-n\" title=\"2 bills\">×2</span></span></th><td>612.65</td><td>24.42</td><td>₹14,960</td></tr><tr><th scope=\"row\"><span class=\"today-items-cell\"><span class=\"today-items-name\">Rice</span><span class=\"today-items-n\" title=\"2 bills\">×2</span></span></th><td>150.35</td><td>33.27</td><td>₹5,002</td></tr><tr><th scope=\"row\"><span class=\"today-items-cell\"><span class=\"today-items-name\">Maize</span></span></th><td>10</td><td>30</td><td>₹300</td></tr><tr><th scope=\"row\"><span class=\"today-items-cell\"><span class=\"today-items-name\">Sacks</span></span></th><td>4</td><td>1.50</td><td>₹6</td></tr></tbody>",
     "retailItems": "<thead><tr><th scope=\"col\">Item</th><th scope=\"col\">kg</th><th scope=\"col\">₹/kg</th><th scope=\"col\">Total</th></tr></thead><tbody><tr><th scope=\"row\"><span class=\"today-items-cell\"><span class=\"today-items-name\">Rice</span></span></th><td>12.4</td><td>35</td><td>₹434</td></tr><tr><th scope=\"row\"><span class=\"today-items-cell\"><span class=\"today-items-name\">Sugar</span></span></th><td>2.5</td><td>40</td><td>₹100</td></tr><tr><th scope=\"row\"><span class=\"today-items-cell\"><span class=\"today-items-name\">Bag</span></span></th><td>0</td><td></td><td>₹10</td></tr></tbody>",
     "wholesaleItems": "",
@@ -74,7 +74,6 @@
       "todayOnlinePaid": "₹0",
       "todayTotalIn": "₹30",
       "todayTotalOut": "₹861",
-      "todayCashFlowLabel": "More went out than came in",
       "todayNetCashFlow": "₹831",
       "todayTotalCashFlow": "−₹831",
       "todayDueReceived": "₹0",
@@ -83,6 +82,7 @@
       "todayDueToPay": "₹0"
     },
     "netColor": "",
+    "netLabel": "Net today −₹831",
     "purchaseItems": "<thead><tr><th scope=\"col\">Item</th><th scope=\"col\">kg</th><th scope=\"col\">₹/kg</th><th scope=\"col\">Total</th></tr></thead><tbody><tr><th scope=\"row\"><span class=\"today-items-cell\"><span class=\"today-items-name\">Wheat</span></span></th><td>35</td><td>24.74</td><td>₹866</td></tr></tbody>",
     "retailItems": "<thead><tr><th scope=\"col\">Item</th><th scope=\"col\">kg</th><th scope=\"col\">₹/kg</th><th scope=\"col\">Total</th></tr></thead><tbody><tr><th scope=\"row\"><span class=\"today-items-cell\"><span class=\"today-items-name\">Wheat</span></span></th><td>1</td><td>30</td><td>₹30</td></tr></tbody>",
     "wholesaleItems": "",
@@ -129,7 +129,6 @@
       "todayOnlinePaid": "₹0",
       "todayTotalIn": "₹0",
       "todayTotalOut": "₹0",
-      "todayCashFlowLabel": "",
       "todayNetCashFlow": "₹0",
       "todayTotalCashFlow": "+₹0",
       "todayDueReceived": "₹0",
@@ -138,6 +137,7 @@
       "todayDueToPay": "₹0"
     },
     "netColor": "",
+    "netLabel": "Net today ₹0",
     "purchaseItems": "",
     "retailItems": "",
     "wholesaleItems": "",

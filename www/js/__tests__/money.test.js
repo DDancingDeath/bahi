@@ -246,5 +246,7 @@ describe('small money helpers the mutation run found untested (#160)', () => {
         expect(formatWeight(0)).toBe('0.0');
         expect(formatWeight(-0.0001)).toBe('0.0');
         expect(formatWeight('x')).toBe('0.0');
+        // A worked-out weight (Stock's kg) at exactly one decimal
+        expect([177340.733, -13529.75, 37, -0.04].map(w => formatWeight(w, { maxDecimals: 1 }))).toEqual(['1,77,340.7', '-13,529.8', '37.0', '0.0']);
     });
 });

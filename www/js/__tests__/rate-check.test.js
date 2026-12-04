@@ -205,7 +205,7 @@ describe('BF-USUAL / BF-UNITSLIP (U-01): the usual rate and the per-quintal slip
             { id: 'bad', billNumber: 'P2', items: [{ itemId: 'w', name: 'Wheat', rate: 2400, qty: 1 }, { itemId: 'w', name: 'Wheat', rate: 2500, qty: 1 }] },
             { id: 'gone', voided: true, items: [{ itemId: 'w', name: 'Wheat', rate: 2400, qty: 1 }] }
         ];
-        expect(doubtfulRateBills(bills, cat, 'purchase')).toEqual([{ id: 'bad', billNumber: 'P2', kind: 'purchase', item: 'Wheat', rate: 2400, todayRate: 24 }]);
+        expect(doubtfulRateBills(bills, cat, 'purchase')).toEqual([{ id: 'bad', billNumber: 'P2', kind: 'purchase', item: 'Wheat', itemId: 'w', rate: 2400, todayRate: 24 }]);
         expect(doubtfulRateBills(bills, cat, 'retail')).toEqual([]);
     });
 });
