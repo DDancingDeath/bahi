@@ -271,11 +271,12 @@ export const DayManager = {
         this.updateElement('todayTotalIn', moneyText(s.totalIn));
         this.updateElement('todayTotalOut', moneyText(s.totalOut));
         
-        // Nothing in or out yet: a neutral line, not "More went out" over ₹0 (N-18)
+        // Nothing in or out yet: no caption, ₹0 and the in / out line say it (N-18)
         const cashFlowLabel = document.getElementById('todayCashFlowLabel');
         if (cashFlowLabel) {
-            const key = !s.totalIn && !s.totalOut ? 'ui.today.net_none' : s.isOutflow ? 'ui.today.net_outflow' : 'ui.today.net_inflow';
-            cashFlowLabel.textContent = t(key);
+            const none = !s.totalIn && !s.totalOut;
+            cashFlowLabel.textContent = none ? '' : t(s.isOutflow ? 'ui.today.net_outflow' : 'ui.today.net_inflow');
+            cashFlowLabel.hidden = none;
         }
         
         this.updateElement('todayNetCashFlow', moneyText(s.netAmount));

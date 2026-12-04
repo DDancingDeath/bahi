@@ -16,8 +16,7 @@
 
             <!-- Net cash (T12) with the day's in (T10) and out (T11); in / out open the cash and online split (T6–T9) -->
             <section class="hero" aria-labelledby="todayCashFlowLabel">
-                <h2 class="hero-cap" id="todayCashFlowLabel"><span data-i18n="ui.today.net_none">No money in or out yet today</span></h2>
-                <button type="button" class="btn btn-primary btn-sm today-new-bill" id="todayNewBill" data-onclick="nav.showTab('billing', event)"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span data-i18n="ui.today.new_bill">New bill</span></button>
+                <h2 class="hero-cap" id="todayCashFlowLabel" hidden></h2>
                 <div class="hero-num" id="todayNetCashFlow">₹0</div>
                 <div class="today-inout">
                     <button type="button" class="today-in" data-onclick="day.showInOut()"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-arrIn"/></svg><span data-i18n="ui.today.total_in">Total in</span> <strong id="todayTotalIn">₹0</strong><svg class="i i-sm today-chev" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
