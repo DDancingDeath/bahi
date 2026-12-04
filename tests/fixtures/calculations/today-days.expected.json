@@ -129,7 +129,7 @@
       "todayOnlinePaid": "₹0",
       "todayTotalIn": "₹0",
       "todayTotalOut": "₹0",
-      "todayCashFlowLabel": "No money in or out yet today",
+      "todayCashFlowLabel": "",
       "todayNetCashFlow": "₹0",
       "todayTotalCashFlow": "+₹0",
       "todayDueReceived": "₹0",
