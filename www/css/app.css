@@ -11739,6 +11739,7 @@ div.ins-wide,
 .period-compact .ins-period-label { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: var(--fs-sm); white-space: nowrap; text-overflow: ellipsis; }
 .period-menu { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--tap-min); min-height: var(--tap-min); border: 1px solid var(--line-control); border-radius: var(--r-chip); color: var(--ink-2); }
 .period-menu:focus-within { box-shadow: var(--focus); }
+.period-compact > .ins-more { align-self: auto; margin-top: 0; }
 .period-menu > .ins-preset:not([multiple]):not([size]) { position: absolute; inset: 0; width: 100%; max-width: none; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .lh-foot { display: flex; align-items: center; gap: var(--sp-1); }
 .lh-foot > .lh-balance { flex: 1; }

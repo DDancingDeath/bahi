@@ -707,7 +707,8 @@ export const MoneyManager = {
     stockNoteHtml(m) {
         const gap = this.stockGap(m);
         if (gap === null) return `<div class="notice pos ins-stock-note">${icon('check', 'i-sm')}<span class="grow"><span class="sr-only">✓ </span>${esc(t('ui.money.check_ok'))}</span></div>`;
-        if (m.caveats.some(c => c.key === 'uncosted')) {
+        // "See above" only where the profit block (and so the Cost not known warning) is shown
+        if (this.can('profit') && m.caveats.some(c => c.key === 'uncosted')) {
             return `<p class="ins-hint ins-stock-note ins-tap" data-breakdown="stockCheck" role="button" tabindex="0">${esc(screenMinus(t('ui.money.gap_see_cost', { amount: formatAmount(gap) })))}</p>`;
         }
         return `<div class="notice warn ins-caveat ins-stock-note ins-tap" data-breakdown="stockCheck" role="button" tabindex="0">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(screenMinus(t('ui.money.caveat_gap', { amount: formatAmount(gap) })))}</span></div>`;
