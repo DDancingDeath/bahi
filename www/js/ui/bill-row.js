@@ -231,16 +231,6 @@ export function buildOpeningGroup(bills, build, kind = 'opening') {
 }
 
 /**
- * The "Show voided bills (N)" chip (#75), placed first in `list`. None when count is 0.
- * @param {HTMLElement} list
- * @param {{id: string, count: number, on: boolean, onToggle: Function}} opts
- * @returns {?HTMLElement}
- */
-export function addVoidedToggle(list, opts) {
-    return addToggleChip(list, { ...opts, kind: 'voided', showKey: 'ui.void.show', hideKey: 'ui.void.hide' });
-}
-
-/**
  * The "Show dues carried from old app (N)" chip, placed as the first child of
  * `list` (call after the list content is rendered). None when count is 0.
  * @param {HTMLElement} list

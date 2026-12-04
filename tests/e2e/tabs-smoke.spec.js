@@ -44,10 +44,10 @@ const STEPS = [
     { name: 'Billing › Retail sale', route: 'billing', page: 'billing', act: "window.app.billing.switchMode('sale', { currentTarget: document.getElementById('saleModeBtn') })", roles: A, expect: '#saleSection' },
     { name: 'Wholesale › Sale', route: 'wholesale-sales', page: 'wholesale-sales', roles: OM, expect: '#salesEntrySection' },
     // Wholesale has no History / Outstanding tabs of its own (F14): its links open the global pages with Wholesale picked
-    { name: 'Wholesale › Wholesale bills', route: 'wholesale-sales', page: 'history', act: "document.querySelector('#wholesale-sales .ws-links [data-onclick*=\"wholesale-history\"]').click()", timers: 150, roles: OM, expect: '#history .filter-wholesale.active' },
+    { name: 'Wholesale › Wholesale bills', route: 'wholesale-sales', page: 'history', act: "document.querySelector('#wholesale-sales .ws-links [data-onclick*=\"wholesale-history\"]').click()", timers: 150, roles: OM, expect: '#history .filter-sale.active', hidden: ['#history .filter-purchase.active'] },
     { name: 'Wholesale › Wholesale dues', route: 'wholesale-sales', page: 'due', act: "document.querySelector('#wholesale-sales .ws-links [data-onclick*=\"wholesale-outstanding\"]').click()", timers: 150, roles: OM, expect: '#dueSaleKinds [data-due-kind="wholesale"].active' },
     // NEW-01: the links' Wholesale filter is for that visit only; the tab bar opens the pages as usual
-    { name: 'History from the tab bar after Wholesale bills', route: 'history', page: 'history', roles: OM, expect: '#history .filter-purchase.active', hidden: ['#history .filter-wholesale.active'] },
+    { name: 'History from the tab bar after Wholesale bills', route: 'history', page: 'history', roles: OM, expect: '#history .filter-purchase.active', hidden: ['#history .filter-sale.active'] },
     { name: 'Outstanding from the tab bar after Wholesale dues', route: 'due', page: 'due', roles: OM, expect: '#dueSaleKinds [data-due-kind="sale"].active', hidden: ['#dueSaleKinds [data-due-kind="wholesale"].active'] },
     { name: 'Expenses › Business', route: 'expenses', page: 'expenses', roles: A, expect: '#businessExpenseSection' },
     // Off for managers and members until the owner turns it on (#98)
@@ -55,9 +55,9 @@ const STEPS = [
     { name: 'Rates', route: 'rates', page: 'items', roles: A },
     { name: 'History › Purchase', route: 'history', page: 'history', act: "window.app.history.filterHistory('purchase')", roles: A, expect: '#history .filter-purchase.active' },
     { name: 'History › Sale', route: 'history', page: 'history', act: "window.app.history.filterHistory('sale')", roles: A, expect: '#history .filter-sale.active' },
-    { name: 'History › Wholesale', route: 'wholesale-history', page: 'history', roles: OM, expect: '#history .filter-wholesale.active' },
-    // A member without Wholesale has no Wholesale tab; the old link lands on History unfiltered
-    { name: 'History › no Wholesale for a member', route: 'wholesale-history', page: 'history', roles: M, expect: '#history .history-type-filter .active', hidden: ['#history .filter-wholesale'] },
+    { name: 'History › Sale, Type Wholesale', route: 'wholesale-history', page: 'history', roles: OM, expect: '#history .filter-sale.active' },
+    // A member without Wholesale has no Type filter; the old link lands on History unfiltered
+    { name: 'History › no Wholesale for a member', route: 'wholesale-history', page: 'history', roles: M, expect: '#history .history-type-filter .active', hidden: ['#history [data-kind="wholesale"]'] },
     { name: 'Stock › Current', route: 'stock', page: 'stock', roles: A, expect: '#currentStockSection' },
     { name: 'Stock › Not selling', route: 'stock', page: 'stock', act: "window.app.stock.filterTab('dead')", roles: OM, expect: '#deadStockSection' },
     { name: 'Stock › Adjustment', route: 'stock', page: 'stock', act: "window.app.stock.filterTab('adjustment')", roles: OM, expect: '#stockAdjustmentSection' },

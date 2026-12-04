@@ -64,6 +64,7 @@ test('edit a purchase from History keeps its money fields and records why; then 
     await expectToast(page, /Bill voided/i, 25000);
     expect(await getDoc('dev_purchases', id)).toMatchObject({ voided: true, voidReason: 'Entered twice', openDue: false, editCount: 1 });
     await expect(page.locator('#historyList [data-history-item]:not(.is-voided)')).toHaveCount(0);
+    await page.click('#historyFilterBtn');
     await page.click('#historyVoidedToggle');
     await expect(page.locator('#historyList [data-history-item].is-voided .voided-reason')).toHaveText('Entered twice');
 
