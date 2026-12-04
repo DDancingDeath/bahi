@@ -936,7 +936,7 @@ body:has(> .auth-screen:not([style*="none"])) .shell-notice {
 /* ---------- Toast: near-black in every theme; the type shows as a coloured bar ---------- */
 .toast {
   position: fixed;
-  bottom: 80px;
+  bottom: calc(var(--bottomnav-h) + var(--sp-6) + env(safe-area-inset-bottom, 0px));
   left: 50%;
   z-index: var(--z-toast);
   max-width: 85%;
