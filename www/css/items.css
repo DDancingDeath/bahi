@@ -177,8 +177,9 @@
   color: var(--negative);
 }
 
-/* The rate's unit inside the chip (₹ before, /kg after), as a field's .adorn */
-.rate-group > .rate-unit {
+/* The rates' unit, said once above the rate groups */
+.rates-unit-head {
+  margin: 0;
   color: var(--ink-3);
   font-size: var(--fs-sm);
 }

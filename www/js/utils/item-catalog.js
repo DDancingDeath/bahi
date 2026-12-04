@@ -175,11 +175,14 @@ export const ITEM_SHEET_COLUMNS = {
     id: 'ID',
     name: 'Item Name',
     hindiName: 'Hindi Name',
-    contactPerson: 'Contact Person',
+    contactPerson: 'Notes',
     rates: 'Purchase Rates',
     saleRates: 'Retail-Sale Rates',
     wholesaleRates: 'Wholesale Rates'
 };
+
+/** Older sheets used "Contact Person" for the Notes column. */
+const NOTES_ALIASES = ['Notes', 'Contact Person'];
 
 /** Older sheets used these headers for retail rates. */
 const SALE_RATE_ALIASES = ['Retail-Sale Rates', 'Retail Sale Rates', 'Sale Rates'];
@@ -276,7 +279,8 @@ export function planItemImport(rows, items) {
         if (!name) return fail('Item Name is empty');
         fields.name = name;
         if (has(row, C.hindiName)) fields.hindiName = cellText(row[C.hindiName]);
-        if (has(row, C.contactPerson)) fields.contactPerson = cellText(row[C.contactPerson]);
+        const notesKey = NOTES_ALIASES.find(k => has(row, k));
+        if (notesKey) fields.contactPerson = cellText(row[notesKey]);
 
         /** @type {Rec} */
         const rateSources = {

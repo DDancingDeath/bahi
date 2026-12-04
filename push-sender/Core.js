@@ -54,7 +54,7 @@ var PushCore = (function () {
     var FIELD_LABELS = {
         name: { en: 'name', hi: 'नाम' },
         hindiName: { en: 'Hindi name', hi: 'हिंदी नाम' },
-        contactPerson: { en: 'contact', hi: 'संपर्क' }
+        contactPerson: { en: 'notes', hi: 'नोट' }
     };
 
     function isProject(p) { return typeof p === 'string' && Object.prototype.hasOwnProperty.call(PROJECTS, p); }

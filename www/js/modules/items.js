@@ -150,11 +150,11 @@ const ItemsManager = {
             // Build purchase rates HTML
             const purchaseRatesHTML = item.rates.map((rate, rateIndex) => `
                 <div class="rate-group">
-                    <span class="rate-unit" aria-hidden="true">₹</span><input type="number" inputmode="decimal" enterkeyhint="next" class="rate-input purchase" aria-label="${Helpers.escapeHtml(t('ui.items.rate_label_purchase', { n: rateIndex + 1 }))}" 
+                    <input type="number" inputmode="decimal" enterkeyhint="next" class="rate-input purchase" aria-label="${Helpers.escapeHtml(t('ui.items.rate_label_purchase', { n: rateIndex + 1 }))}" 
                            value="${Helpers.escapeHtml(rate)}" 
                            data-oninput="items.updateRate(${id}, ${rateIndex}, this.value)"
                            data-onchange="items.commitRate(${id}, ${rateIndex})"
-                           placeholder="${Helpers.escapeHtml(t('ui.common.rate'))}"><span class="rate-unit" aria-hidden="true">/kg</span>
+                           placeholder="${Helpers.escapeHtml(t('ui.common.rate'))}">
                     <button type="button" class="btn btn-ghost btn-icon" data-onclick="items.deleteRate(${id}, ${rateIndex})" aria-label="${Helpers.escapeHtml(t('ui.items.remove_rate', { rate: rate }))}">${icon('x', 'i-sm')}</button>
                 </div>
             `).join('');
@@ -162,11 +162,11 @@ const ItemsManager = {
             // Build sale rates HTML
             const saleRatesHTML = item.saleRates.map((rate, rateIndex) => `
                 <div class="rate-group">
-                    <span class="rate-unit" aria-hidden="true">₹</span><input type="number" inputmode="decimal" enterkeyhint="next" class="rate-input sale" aria-label="${Helpers.escapeHtml(t('ui.items.rate_label_sale', { n: rateIndex + 1 }))}" 
+                    <input type="number" inputmode="decimal" enterkeyhint="next" class="rate-input sale" aria-label="${Helpers.escapeHtml(t('ui.items.rate_label_sale', { n: rateIndex + 1 }))}" 
                            value="${Helpers.escapeHtml(rate)}" 
                            data-oninput="items.updateSaleRate(${id}, ${rateIndex}, this.value)"
                            data-onchange="items.commitSaleRate(${id}, ${rateIndex})"
-                           placeholder="${Helpers.escapeHtml(t('ui.common.rate'))}"><span class="rate-unit" aria-hidden="true">/kg</span>
+                           placeholder="${Helpers.escapeHtml(t('ui.common.rate'))}">
                     <button type="button" class="btn btn-ghost btn-icon" data-onclick="items.deleteSaleRate(${id}, ${rateIndex})" aria-label="${Helpers.escapeHtml(t('ui.items.remove_rate', { rate: rate }))}">${icon('x', 'i-sm')}</button>
                 </div>
             `).join('');
@@ -174,11 +174,11 @@ const ItemsManager = {
             // Build wholesale rates HTML
             const wholesaleRatesHTML = item.wholesaleRates.map((rate, rateIndex) => `
                 <div class="rate-group">
-                    <span class="rate-unit" aria-hidden="true">₹</span><input type="number" inputmode="decimal" enterkeyhint="next" class="rate-input wholesale" aria-label="${Helpers.escapeHtml(t('ui.items.rate_label_wholesale', { n: rateIndex + 1 }))}" 
+                    <input type="number" inputmode="decimal" enterkeyhint="next" class="rate-input wholesale" aria-label="${Helpers.escapeHtml(t('ui.items.rate_label_wholesale', { n: rateIndex + 1 }))}" 
                            value="${Helpers.escapeHtml(rate)}" 
                            data-oninput="items.updateWholesaleRate(${id}, ${rateIndex}, this.value)"
                            data-onchange="items.commitWholesaleRate(${id}, ${rateIndex})"
-                           placeholder="${Helpers.escapeHtml(t('ui.common.rate'))}"><span class="rate-unit" aria-hidden="true">/kg</span>
+                           placeholder="${Helpers.escapeHtml(t('ui.common.rate'))}">
                     <button type="button" class="btn btn-ghost btn-icon" data-onclick="items.deleteWholesaleRate(${id}, ${rateIndex})" aria-label="${Helpers.escapeHtml(t('ui.items.remove_rate', { rate: rate }))}">${icon('x', 'i-sm')}</button>
                 </div>
             `).join('');
@@ -199,6 +199,7 @@ const ItemsManager = {
                            data-oninput="items.updateHindiName(${id}, this.value)"
                            placeholder="${Helpers.escapeHtml(t('ui.items.hindi_name_placeholder'))}">
                 </label>
+                <p class="rates-unit-head">${Helpers.escapeHtml(t('ui.items.rates_unit_heading'))}</p>
                 <div class="field">
                     <span class="rates-head"><span class="mode-dot" aria-hidden="true"></span>${Helpers.escapeHtml(t('ui.items.purchase_rates_kg'))}</span>
                     <div class="rates-container">${purchaseRatesHTML}<button type="button" class="btn btn-tonal btn-icon" data-onclick="items.addRate(${id})" aria-label="${Helpers.escapeHtml(t('ui.items.add_item'))}">${icon('plus')}</button></div>
@@ -995,10 +996,10 @@ const ItemsManager = {
         const purchaseContainer = document.getElementById('itemModalPurchaseRates');
         purchaseContainer.innerHTML = this.modalRates.purchase.map((rate, idx) => `
             <div class="rate-group">
-                <span class="rate-unit" aria-hidden="true">₹</span><input type="number" inputmode="decimal" enterkeyhint="next" class="rate-input purchase" aria-label="${Helpers.escapeHtml(t('ui.items.rate_label_purchase', { n: idx + 1 }))}" 
+                <input type="number" inputmode="decimal" enterkeyhint="next" class="rate-input purchase" aria-label="${Helpers.escapeHtml(t('ui.items.rate_label_purchase', { n: idx + 1 }))}" 
                        value="${Helpers.escapeHtml(rate)}" 
                        data-oninput="items.updateModalRate('purchase', ${idx}, this.value)"
-                       placeholder="${Helpers.escapeHtml(t('ui.common.rate'))}"><span class="rate-unit" aria-hidden="true">/kg</span>
+                       placeholder="${Helpers.escapeHtml(t('ui.common.rate'))}">
                 <button type="button" class="btn btn-ghost btn-icon" data-onclick="items.deleteModalRate('purchase', ${idx})" aria-label="${Helpers.escapeHtml(t('ui.items.remove_rate', { rate: rate }))}">${icon('x', 'i-sm')}</button>
             </div>
         `).join('');
@@ -1007,10 +1008,10 @@ const ItemsManager = {
         const wholesaleContainer = document.getElementById('itemModalWholesaleRates');
         wholesaleContainer.innerHTML = this.modalRates.wholesale.map((rate, idx) => `
             <div class="rate-group">
-                <span class="rate-unit" aria-hidden="true">₹</span><input type="number" inputmode="decimal" enterkeyhint="next" class="rate-input wholesale" aria-label="${Helpers.escapeHtml(t('ui.items.rate_label_wholesale', { n: idx + 1 }))}" 
+                <input type="number" inputmode="decimal" enterkeyhint="next" class="rate-input wholesale" aria-label="${Helpers.escapeHtml(t('ui.items.rate_label_wholesale', { n: idx + 1 }))}" 
                        value="${Helpers.escapeHtml(rate)}" 
                        data-oninput="items.updateModalRate('wholesale', ${idx}, this.value)"
-                       placeholder="${Helpers.escapeHtml(t('ui.common.rate'))}"><span class="rate-unit" aria-hidden="true">/kg</span>
+                       placeholder="${Helpers.escapeHtml(t('ui.common.rate'))}">
                 <button type="button" class="btn btn-ghost btn-icon" data-onclick="items.deleteModalRate('wholesale', ${idx})" aria-label="${Helpers.escapeHtml(t('ui.items.remove_rate', { rate: rate }))}">${icon('x', 'i-sm')}</button>
             </div>
         `).join('');
@@ -1019,10 +1020,10 @@ const ItemsManager = {
         const saleContainer = document.getElementById('itemModalSaleRates');
         saleContainer.innerHTML = this.modalRates.sale.map((rate, idx) => `
             <div class="rate-group">
-                <span class="rate-unit" aria-hidden="true">₹</span><input type="number" inputmode="decimal" enterkeyhint="next" class="rate-input sale" aria-label="${Helpers.escapeHtml(t('ui.items.rate_label_sale', { n: idx + 1 }))}" 
+                <input type="number" inputmode="decimal" enterkeyhint="next" class="rate-input sale" aria-label="${Helpers.escapeHtml(t('ui.items.rate_label_sale', { n: idx + 1 }))}" 
                        value="${Helpers.escapeHtml(rate)}" 
                        data-oninput="items.updateModalRate('sale', ${idx}, this.value)"
-                       placeholder="${Helpers.escapeHtml(t('ui.common.rate'))}"><span class="rate-unit" aria-hidden="true">/kg</span>
+                       placeholder="${Helpers.escapeHtml(t('ui.common.rate'))}">
                 <button type="button" class="btn btn-ghost btn-icon" data-onclick="items.deleteModalRate('sale', ${idx})" aria-label="${Helpers.escapeHtml(t('ui.items.remove_rate', { rate: rate }))}">${icon('x', 'i-sm')}</button>
             </div>
         `).join('');
