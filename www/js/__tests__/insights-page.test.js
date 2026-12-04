@@ -132,6 +132,19 @@ describe('to-do list (I7, I8, overdue)', () => {
         expect(tn('ui.insights.act_below_cost', 1, { item: 'चावल', times: 1, kg: '1', amount: '₹30' }, 'hi')).toBe('चावल एक बार लागत से कम में बिका (1 kg), घाटा ₹30।');
     });
 
+    test('a below-cost sale from a doubtful purchase rate claims no ₹ loss and opens that bill (I8-DOUBT)', () => {
+        const rice = FIX.items[0];
+        AppState.items = AppState.items.map(i => (i.id === rice.id ? { ...i, rates: [40] } : i));
+        // 1,000 kg at ₹4,000/kg (100× the Rates page) makes every later Rice sale look like a loss.
+        AppState.purchaseHistory.push({ id: 'pbad', billNumber: 'P-BAD', date: '2026-10-02', timestamp: new Date(2026, 9, 2).getTime(), grandTotal: 4000000, items: [{ itemId: rice.id, name: rice.name, qty: 1000, rate: 4000, total: 4000000 }] });
+        InsightsManager.init('actions');
+        const box = document.getElementById('insightsActionsBelow');
+        expect(box.textContent).not.toMatch(/Rice was sold below its cost/);
+        expect(box.textContent).toContain('Cost uncertain for Rice: it looks sold below cost');
+        expect(box.querySelector('button').getAttribute('data-onclick')).toBe("history.viewBill('id:pbad', 'purchase')");
+        expect(box.querySelector('button').textContent).toContain('Open bill P-BAD');
+    });
+
     test('the To do heading names the chosen period, not "This week" (#92)', () => {
         InsightsManager.init('actions');
         const title = () => document.getElementById('insightsActionsTitle').textContent;

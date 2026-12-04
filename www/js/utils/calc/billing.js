@@ -370,17 +370,31 @@ export function doubtfulRateBills(bills, catalogue, kind) {
     for (const bill of Array.isArray(bills) ? bills : []) {
         if (!bill || bill.voided === true || !Array.isArray(bill.items)) continue;
         for (const line of bill.items) {
-            if (!line) continue;
-            const { rate, name } = readLineItem(line);
-            const item = (line.itemId && cat.find(i => i.id === line.itemId))
-                || cat.find(i => normName(name) && (normName(i.name) === normName(name) || normName(i.hindiName) === normName(name)));
-            const hit = extremeRate(rate, todaysRates(item, kind));
+            const hit = doubtfulRateLine(line, cat, kind);
             if (!hit) continue;
-            out.push({ id: String(bill.id), billNumber: bill.billNumber || null, kind, item: name || item?.name || '', itemId: item?.id || null, rate, todayRate: hit.todayRate });
+            out.push({ id: String(bill.id), billNumber: bill.billNumber || null, kind, ...hit });
             break;
         }
     }
     return out;
+}
+
+/**
+ * BF-USUAL: one bill line's rate is doubtful (the doubtfulRateBills rule): at least
+ * RATE_CHECK_FACTOR × (or at most ⅕ of) today's Rates-page rate of its item.
+ * @param {?Rec|undefined} line
+ * @param {Array<Rec>} catalogue
+ * @param {'purchase'|'retail'|'wholesale'} kind
+ * @returns {?{item: string, itemId: ?string, rate: number, todayRate: number}}
+ */
+export function doubtfulRateLine(line, catalogue, kind) {
+    if (!line) return null;
+    const cat = Array.isArray(catalogue) ? catalogue : [];
+    const { rate, name } = readLineItem(line);
+    const item = (line.itemId && cat.find(i => i.id === line.itemId))
+        || cat.find(i => normName(name) && (normName(i.name) === normName(name) || normName(i.hindiName) === normName(name)));
+    const hit = extremeRate(rate, todaysRates(item, kind));
+    return hit ? { item: name || item?.name || '', itemId: item?.id || null, rate, todayRate: hit.todayRate } : null;
 }
 
 /**
@@ -1000,6 +1014,7 @@ export const BILLING_SPEC = Object.freeze({
     medianRate: 'BF-USUAL',
     usualRateFor: 'BF-USUAL',
     doubtfulRateBills: 'BF-USUAL',
+    doubtfulRateLine: 'BF-USUAL',
     unitSlip: 'BF-UNITSLIP',
     withLineRate: 'BF-LINE',
     heavyBag: 'BF-BAGCHECK',

@@ -4,40 +4,34 @@
  * year", a plain takeaway and "tap any number to see what makes it up".
  * Every figure comes from utils/business-metrics.js; this module only reads
  * AppState, month snapshots and cash sessions, and renders.
+ * Its parts, spread into MoneyManager: money-labour.js, money-withdrawals.js, money-worth-accounts.js and
+ * money-month-snapshots.js; the render helpers they share are in money-view.js.
  * @module modules/money
  */
 
 import { AppState } from '../utils/state.js';
-import { Helpers } from '../utils/helpers.js';
-import { SAVED_ON_PHONE_KEY, STORAGE_FULL_KEY, saveFailedText, safeSetItem } from '../utils/storage-full.js';
+import { STORAGE_FULL_KEY } from '../utils/storage-full.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
-import { AuditService } from '../services/audit.js';
 import { UIManager } from '../ui/ui-manager.js';
-import { SyncStatus } from '../ui/sync-status.js';
 import { FinanceBreakdownSheet } from '../ui/finance-breakdown-sheet.js';
 import { t, tn, getLang } from '../i18n/index.js';
-import { formatRupees, formatAmount, normalizeLabourSettings, moneyText, screenMinus, withdrawalNoteText, WITHDRAWAL_PURPOSE_PERSONAL } from '../utils/money.js';
-import { entryAmount } from '../utils/calc/billing.js';
-import { labourCalcText, periodLabourGap, labourPaidGap } from '../utils/labour.js';
-import { formatMonth, formatDay, toLocalISODate, parseAnyBillDate, monthStart, addLocalDays, periodBounds, localDayKeys, endUpToNow, daysInMonth } from '../utils/dates.js';
-import { pickReplayBase } from '../utils/finance-calc.js';
-import { historyLoadedFrom, isFullHistoryLoaded, ensureHistoryFrom, refreshOnDemandHistory } from '../utils/history-window.js';
-import { refusedForClock } from '../utils/clock-skew.js';
+import { formatRupees, formatAmount, moneyText, screenMinus } from '../utils/money.js';
 import {
-    moneySummary, periodRange, comparisonRanges, change, outstandingTotals, netWorth, fiscalYearLabel, periodCompare,
-    itemSummary, biggestChange, profitPerDay, roundTo, sharePct, addsUp, netMoneyByDay,
-    accountsTotal, accountsList, accountEntry, accountsFromPhone, MAX_WORTH_ACCOUNTS, expensePer100Sales,
-    drawerTerm, stepDayOrWeek, dayOrWeekSpan, DRAWER_MAX_AGE_DAYS
+    formatMonth, formatDay, toLocalISODate, monthStart, addLocalDays, periodBounds, localDayKeys, endUpToNow,
+    daysInMonth
+} from '../utils/dates.js';
+import { pickReplayBase } from '../utils/finance-calc.js';
+import { historyLoadedFrom, isFullHistoryLoaded, ensureHistoryFrom } from '../utils/history-window.js';
+import {
+    moneySummary, periodRange, comparisonRanges, change, fiscalYearLabel, periodCompare, itemSummary,
+    biggestChange, roundTo, sharePct, addsUp, netMoneyByDay, expensePer100Sales, drawerTerm, stepDayOrWeek,
+    dayOrWeekSpan, DRAWER_MAX_AGE_DAYS
 } from '../utils/business-metrics.js';
 import { insightsSettings } from '../utils/insights-config.js';
 import { getInsightsContext, setInsightsContext } from '../utils/insights-context.js';
-import {
-    buildSnapshot, figuresFromSnapshot, rangeFigures, monthsToRoll, monthBounds,
-    monthKeysBetween, lastMonthKeys, monthKeyOf, snapshotsFrom, staleToRebuild, outdatedOlderMonths
-} from '../utils/month-snapshots.js';
-import { profitTakeaways, noSalesTakeaway, cashTakeaways, spendingTakeaways, worthTakeaways, caveatKey } from '../utils/takeaways.js';
-import { can, canEditWorthAccounts, canReadWorthAccounts, canOpenSection } from '../utils/role-access.js';
-import { labourPeriod } from '../utils/calc/labour-days.js';
+import { figuresFromSnapshot, rangeFigures, monthBounds, monthKeysBetween, lastMonthKeys, monthKeyOf } from '../utils/month-snapshots.js';
+import { profitTakeaways, noSalesTakeaway, cashTakeaways, spendingTakeaways, caveatKey } from '../utils/takeaways.js';
+import { can, canOpenSection } from '../utils/role-access.js';
 import { dataSignature } from '../utils/render-memo.js';
 import { runNumberChecks, failedChecks, overAllowance } from '../utils/number-checks.js';
 import { openExternal } from '../utils/open-external.js';
@@ -46,22 +40,23 @@ import { PrinterService } from '../services/printer.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { warningHtml, warningNotesHtml } from '../ui/disclosure.js';
-import { infoTipHtml } from '../ui/info-tip.js';
 import { expenseTypeLabelKey } from '../utils/linked-expense.js';
 import { doubtfulRatesNoticeHtml } from '../ui/doubtful-rates.js';
 import {
     compareBarHtml, writeBar, compareTableHtml, compareTarget, choosePreset, chooseCompare, applyDates, applySaved,
-    saveCurrentRange, removeCurrentRange, periodText, presetSelectValue, summaryLines, summaryText, summaryCanvas, toggleCompareBar
+    saveCurrentRange, removeCurrentRange, periodText, presetSelectValue, summaryLines, summaryText, summaryCanvas,
+    toggleCompareBar
 } from '../ui/period-compare.js';
+import { esc, TM, SESSION_TTL_MS, routeAvailable, takeawayHtml, compareHtml, vsItem, vsB, barsSvg } from './money-view.js';
+import { MoneyLabour } from './money-labour.js';
+import { MoneyWithdrawals } from './money-withdrawals.js';
+import { MoneyWorthAccounts } from './money-worth-accounts.js';
+import { MoneyMonthSnapshots } from './money-month-snapshots.js';
+export { routeAvailable, takeawayParams, takeawayHtml, compareHtml, vsItem, barsSvg } from './money-view.js';
 
-const esc = (s) => Helpers.escapeHtml(String(s ?? ''));
-/** Money's on-screen minus is the true minus (−₹500). */
-const TM = { trueMinus: true };
 const SECTIONS = ['profit', 'spending', 'labour', 'worth'];
 /** Money in and out is a block of Profit (F62); 'cash' (route money-cash) opens it there. */
 const sectionOf = (s) => (s === 'cash' ? 'profit' : s);
-const SESSION_TTL_MS = 10 * 60 * 1000;
-const ACCOUNTS_KEY = 'financeCustomAccounts';
 const listIds = new WeakMap();
 let nextListId = 1;
 const listId = (list) => {
@@ -70,105 +65,11 @@ const listId = (list) => {
     return listIds.get(list);
 };
 
-/** True when a route's page is in the app (a link to a page not shipped yet is hidden). */
-export function routeAvailable(link) {
-    if (typeof document === 'undefined' || !link) return false;
-    return !!(document.getElementById(link) || document.getElementById(String(link).split('-')[0]));
-}
-
-const TAKEAWAY_RUPEES = ['amount', 'taken', 'kept', 'loss'];
-
-/** Takeaway params with the ₹ amounts grouped like the cards ("4,927"). */
-export function takeawayParams(params) {
-    if (!params) return params;
-    const out = { ...params };
-    TAKEAWAY_RUPEES.forEach(k => { if (typeof out[k] === 'number') out[k] = formatAmount(out[k]); });
-    return out;
-}
-
-/**
- * Renders takeaways as escaped sentences; a link becomes a small button. A sentence that only says the headline
- * again (`restates`) goes behind an ⓘ at the end of the first one.
- */
-export function takeawayHtml(list) {
-    const items = list || [];
-    const sentence = (x) => screenMinus(t(x.key, takeawayParams(x.params)));
-    const tip = infoTipHtml(items.filter(x => x.restates).map(sentence).join(' '));
-    const paras = items.filter(x => !x.restates).map(x => {
-        const link = x.link && routeAvailable(x.link) ? ` <button type="button" class="btn btn-ghost btn-sm" data-go="${esc(x.link)}">${esc(t('ui.money.open'))} ›</button>` : '';
-        return [esc(sentence(x)), link];
-    });
-    if (!tip) return paras.map(([text, link]) => `<p>${text}${link}</p>`).join('');
-    if (!paras.length) return `<p>${tip}</p>`;
-    return paras.map(([text, link], i) => `<p>${text}${link}${i === 0 ? ` ${tip}` : ''}</p>`).join('');
-}
-
-/**
- * "▲ 12% vs Sep · ▼ 3% vs Oct 2025" (arrows and words, not only colour). Only the comparisons that are known:
- * one whose other figure is not known (bills not loaded, no month snapshot, a stale one) or is 0 is left out
- * (2026-12-04), and with none there is no line.
- * @param {Array<{c: ?Object, label: string, unknown?: boolean}>} items
- */
-export function compareHtml(items) {
-    const parts = (items || []).filter(x => x && x.c).map(({ c, label }) => {
-        const arrow = c.dir === 'up' ? '▲' : c.dir === 'down' ? '▼' : '＝';
-        const text = c.dir === 'same' ? t('ui.money.same_as', { when: label }) : t('ui.money.pct_vs', { pct: Math.abs(c.pct), when: label });
-        return `<span class="ins-cmp ins-cmp-${c.dir}">${arrow} ${esc(text)}</span>`;
-    });
-    return parts.join('<span class="ins-dot"> · </span>');
-}
-
-/** One compareHtml item: the change from `then`, or "not known" when `then` is missing. */
-export function vsItem(now, then, label) {
-    return { c: change(now, then), label, unknown: !Number.isFinite(then) };
-}
-
-/** The period B item (#140), only while a period B is chosen. */
-function vsB(now, then, labels) {
-    return labels.b ? vsItem(now, then, labels.b) : null;
-}
-
-/** Simple inline-SVG bars; `faint` is an optional second series (last year). */
-export function barsSvg(values, { faint = null, labels = [], height = 120, onTap = 'data-day', label = '' } = {}) {
-    const n = values.length;
-    if (!n) return '';
-    const all = [...values, ...(faint || [])].filter(v => Number.isFinite(v));
-    const max = Math.max(1, ...all.map(Math.abs));
-    const hasNeg = all.some(v => v < 0);
-    const zero = hasNeg ? height / 2 : height - 14;
-    const scale = (hasNeg ? height / 2 - 4 : height - 18) / max;
-    const w = 100 / n;
-    const bars = values.map((v, i) => {
-        if (!Number.isFinite(v)) return '';
-        const h = Math.max(1, Math.abs(v) * scale);
-        const y = v >= 0 ? zero - h : zero;
-        const tag = labels[i] ? ` ${onTap}="${esc(labels[i].key || '')}"` : '';
-        return `<rect class="ins-bar ${v < 0 ? 'neg' : ''}" x="${(i * w + w * 0.15).toFixed(2)}%" y="${y.toFixed(1)}" width="${(w * 0.7).toFixed(2)}%" height="${h.toFixed(1)}"${tag}><title>${esc(labels[i]?.title || '')}</title></rect>`;
-    }).join('');
-    let line = '';
-    if (faint && faint.some(Number.isFinite)) {
-        const pts = faint.map((v, i) => (Number.isFinite(v) ? `${((i + 0.5) * w).toFixed(2)},${(zero - v * scale).toFixed(1)}` : null)).filter(Boolean);
-        line = `<svg width="100%" height="${height}" viewBox="0 0 100 ${height}" preserveAspectRatio="none">`
-            + `<polyline class="ins-faint" points="${pts.join(' ')}" vector-effect="non-scaling-stroke"/></svg>`;
-    }
-    const ticks = labels.map((l, i) => (l && l.tick ? `<text x="${((i + 0.5) * w).toFixed(2)}%" y="${height - 2}" class="ins-tick">${esc(l.tick)}</text>` : '')).join('');
-    // Only the last-year line is stretched; bars and labels use % / px so the text keeps its shape.
-    return `<svg class="ins-svg" width="100%" height="${height}" role="img" aria-label="${esc(label)}" style="--h:${height}px">`
-        + `<line class="ins-axis" x1="0" x2="100%" y1="${zero}" y2="${zero}"/>${bars}${line}${ticks}</svg>`;
-}
-
-/** LH1 ± / LH3: Est. pay − Paid as a signed number, "+" while still owed, the true minus when paid extra. */
-function signedHtml(b) {
-    return b.kind === 'owed' ? `+${moneyHtml(b.amount, TM)}` : moneyHtml(b.kind === 'same' ? 0 : b.difference, TM);
-}
-
-/** LH3: "Balance" and the signed number, amber while owed, green when paid extra. */
-function labourBalanceHtml(b) {
-    const tone = b.kind === 'owed' ? 'tone-warn' : b.kind === 'extra' ? 'tone-pos' : '';
-    return `<span class="metric-label">${esc(t('ui.money.lh_balance'))}</span> <strong class="${tone}">${signedHtml(b)}</strong>`;
-}
-
 export const MoneyManager = {
+    ...MoneyLabour,
+    ...MoneyWithdrawals,
+    ...MoneyWorthAccounts,
+    ...MoneyMonthSnapshots,
     section: 'profit',
     snapshots: {},
     snapshotsLoaded: false,
@@ -783,333 +684,6 @@ export const MoneyManager = {
         this.renderLabour(r);
     },
 
-    /** Money's labour for the period: Spending and Money › Labour read the same days (labourPeriod), picked as Today picks them. */
-    labourFor(r) {
-        return labourPeriod({
-            purchases: AppState.purchaseHistory || [], expenses: AppState.expensesHistory || [],
-            settings: AppState.settings || {}, from: r.from, to: r.to
-        });
-    },
-
-    /** Spending's one labour line (M7, deducted): a link to Money › Labour where that tab may open, else its breakdown. */
-    renderLabour(r) {
-        this.html('moneyLabour', moneyHtml(this.labourFor(r).deducted.amount, TM));
-        const link = document.getElementById('moneyLabourLink');
-        if (!link) return;
-        if (this.labourAllowed()) link.dataset.go = 'money-labour';
-        else delete link.dataset.go;
-    },
-
-    /**
-     * The labour figures' notes behind the Labour tab's ⓘ: T-LAB-1 bills, T-LAB-2's working (M18), T-LAB-3, the
-     * labour expenses (M20) and paid − deducted (M21, display only: not in profit).
-     */
-    renderLabourNotes({ deducted, paid, toPay: days }) {
-        const { laborRate: rate, labourPackageKg: packageKg } = normalizeLabourSettings(AppState.settings || {});
-        const toPay = { ...days, packageKg, rate };
-        this.text('moneyLabourBills', tn('ui.today.labour_deducted_bills', deducted.bills));
-        const paidGap = labourPaidGap(paid.amount, deducted.amount);
-        this.text('moneyLabourPaidCount', tn('ui.today.labour_paid_count', paid.count));
-        this.text('moneyLabourPaidDiff', t({ same: 'ui.today.labour_paid_same', more: 'ui.today.labour_paid_more', less: 'ui.today.labour_paid_less' }[paidGap.kind], { amount: formatRupees(paidGap.amount) }));
-        this.text('moneyLabourCalc', labourCalcText(toPay, 'ui.money.labour_to_pay_calc'));
-        const gap = periodLabourGap(toPay.amount, deducted.amount);
-        const key = { same: 'ui.today.labour_same', more: 'ui.today.labour_more', less: 'ui.today.labour_less' }[gap.kind];
-        this.text('moneyLabourDiff', t(key, { amount: formatRupees(gap.amount) }));
-    },
-
-    /** LH1–LH3: the period's days with labour, each as Today's Labour card shows it, and the running balance. */
-    renderLabourHistory(r) {
-        const h = this.labourFor(r);
-        this.lastLabourDays = h;
-        const { totals } = h;
-        this.html('lhDeducted', moneyHtml(totals.deducted, TM));
-        this.html('lhEst', moneyHtml(totals.toPay, TM));
-        this.html('lhPaid', moneyHtml(totals.paid, TM));
-        this.html('lhBalance', labourBalanceHtml(totals.balance));
-        this.renderLabourNotes(h);
-        const lang = getLang();
-        this.html('lhDays', h.days.length
-            ? `<table class="table"><thead><tr><th scope="col">${esc(t('ui.money.lh_date'))}</th>`
-                + `<th scope="col" class="num">${esc(t('ui.money.lh_deducted'))}</th><th scope="col" class="num">${esc(t('ui.money.lh_est'))}</th>`
-                + `<th scope="col" class="num">${esc(t('ui.money.lh_paid'))}</th>`
-                + `<th scope="col" class="num"><span aria-hidden="true">±</span><span class="sr-only">${esc(t('ui.money.lh_diff'))}</span></th></tr></thead><tbody>`
-                + h.days.map(d => {
-                    const day = formatDay(d.key, { lang, year: false });
-                    return `<tr role="button" tabindex="0" data-lh-day="${esc(d.key)}" data-onclick="money.openLabourDay('${Helpers.escapeJsAttr(d.key)}')" aria-label="${esc(t('ui.money.lh_open_day', { day }))}">`
-                        + `<th scope="row">${esc(day)}</th><td class="num">${moneyHtml(d.deducted.amount, TM)}</td>`
-                        + `<td class="num">${moneyHtml(d.toPay.amount, TM)}</td><td class="num">${moneyHtml(d.paid.amount, TM)}</td>`
-                        + `<td class="num">${signedHtml(d.balance)}</td></tr>`;
-                }).join('') + '</tbody></table>'
-            : emptyState({ icon: 'users', title: t('ui.money.lh_none') }));
-        return h;
-    },
-
-    /** A day of Money › Labour: its purchase bills (bill, customer, packets, labour) and its labour payments. */
-    openLabourDay(key) {
-        const d = (this.lastLabourDays?.days || []).find(x => x.key === key);
-        if (!d) return Promise.resolve(false);
-        const lang = getLang();
-        const bills = d.rows.length
-            ? `<div class="lh-bills"><table class="table"><thead><tr><th scope="col">${esc(t('ui.money.lh_col_customer'))}</th>`
-                + `<th scope="col" class="num">${esc(t('ui.today.labour_col_packets'))}</th><th scope="col" class="num">${esc(t('ui.today.labour_col_deducted'))}</th></tr></thead><tbody>`
-                + d.rows.map(({ bill, packets, labour }) => `<tr><td><span class="lh-cust">${esc(bill?.customerName || bill?.seller || t('ui.reports.unknown'))}</span>`
-                    + `<span class="row-meta">${esc(bill?.billNumber ? `#${bill.billNumber}` : '—')}</span></td><td class="num">${esc(packets)}</td>`
-                    + `<td class="num">${moneyHtml(labour, TM)}</td></tr>`).join('')
-                + '</tbody></table></div>'
-            : `<p class="lh-note">${esc(t('ui.money.lh_no_bills'))}</p>`;
-        const pays = d.labourExpenses.length
-            ? `<div class="panel">${d.labourExpenses.map(x => `<div class="row"><span class="row-main"><span class="row-title">${esc(x.type || '')}</span>`
-                + (x.remarks ? `<span class="row-meta">${esc(x.remarks)}</span>` : '')
-                + `</span><span class="row-amt">${moneyHtml(Number(x.amount) || 0, TM)}</span></div>`).join('')}</div>`
-            : `<p class="lh-note">${esc(t('ui.money.lh_no_payments'))}</p>`;
-        const metric = (key, amount) => `<div class="metric"><span class="metric-label">${esc(t(key))}</span><span class="metric-value">${moneyHtml(amount, TM)}</span></div>`;
-        const html = `<div class="panel lh-totals">${metric('ui.money.lh_deducted', d.deducted.amount)}${metric('ui.money.lh_est', d.toPay.amount)}${metric('ui.money.lh_paid', d.paid.amount)}</div>`
-            + `<p class="lh-balance">${labourBalanceHtml(d.balance)}</p>`
-            + `<h3 class="section-title">${esc(t('ui.money.lh_bills'))}</h3>${bills}`
-            + `<h3 class="section-title">${esc(t('ui.money.lh_payments'))}</h3>${pays}`;
-        return UIManager.showModalWithHtml(html, formatDay(d.key, { lang }));
-    },
-
-    renderWithdrawals(m) {
-        const rows = (m.detail?.withdrawn || []).slice().sort((a, b) => (b.t || 0) - (a.t || 0));
-        const lang = getLang();
-        this.html('moneyWithdrawalList', rows.length
-            ? rows.map(w => `<div class="row"><span class="row-main"><span class="row-title">${esc(w.party || '—')}${w.note ? ` · ${esc(withdrawalNoteText(w.note))}` : ''}</span><span class="row-meta">${esc(formatDay(w.t, { lang }))}${SyncStatus.chipHtml(w.id)}</span></span><span class="row-amt">${moneyHtml(w.amount, TM)}</span></div>`).join('')
-            : emptyState({ icon: 'banknote', title: t('ui.money.no_withdrawals') }));
-        const people = [...new Set((AppState.withdrawalsHistory || []).map(w => w.person).filter(Boolean))];
-        this.html('moneyWdPeople', people.map(p => `<option value="${esc(p)}">`).join(''));
-    },
-
-    toggleWithdrawalForm() {
-        const f = document.getElementById('moneyWithdrawalForm');
-        if (!f) return;
-        f.hidden = !f.hidden;
-        const d = document.getElementById('moneyWdDate');
-        if (d) d.max = toLocalISODate(new Date());
-        if (d && !d.value) d.value = toLocalISODate(new Date());
-    },
-
-    saveWithdrawal() {
-        return Helpers.runExclusive('withdrawal', '[data-withdrawal-save]', () => this._saveWithdrawal());
-    },
-
-    _saveWithdrawal() {
-        const val = (id) => (document.getElementById(id)?.value || '').trim();
-        const amount = entryAmount(val('moneyWdAmount'));
-        const person = val('moneyWdPerson');
-        const date = val('moneyWdDate');
-        if (!(amount > 0)) { UIManager.showToast(t('msg.common.enter_valid_amount'), 'error'); return; }
-        if (!person) { UIManager.showToast(t('msg.finance.enter_who_withdrew_money'), 'error'); return; }
-        if (!date || !parseAnyBillDate(date)) { UIManager.showToast(t('msg.finance.select_date'), 'error'); return; }
-        // Its timestamp is the later of now and that day; the rules refuse a future one
-        if (toLocalISODate(parseAnyBillDate(date)) > toLocalISODate(new Date())) { UIManager.showToast(t('msg.finance.withdrawal_date_future'), 'error'); return; }
-        const failed = (e) => {
-            console.error('Money: saving withdrawal failed:', e);
-            refusedForClock(e)
-                .then(clock => UIManager.showToast(t(clock ? 'msg.common.phone_clock_wrong_save' : 'msg.finance.error_recording_withdrawal'), 'error'))
-                .catch(err => console.error('Money: withdrawal failure toast:', err));
-        };
-        let committed;
-        try {
-            ({ committed } = FirebaseService.startSaveWithdrawal({ amount, person, purpose: val('moneyWdPurpose') || WITHDRAWAL_PURPOSE_PERSONAL, date, createdAt: new Date().toISOString() }));
-        } catch (e) {
-            failed(e);
-            return;
-        }
-        // Saved on the phone at once (also offline); a refused write is taken out again.
-        // One audit entry once the server has answered (#85)
-        committed.then(
-            () => AuditService.note(AuditService.ACTIONS.RECORD_WITHDRAWAL, { amount, person, date, outcome: 'saved' }),
-            e => {
-                failed(e);
-                AuditService.note(AuditService.ACTIONS.RECORD_WITHDRAWAL, { amount, person, date, outcome: 'refused' });
-                this.render();
-            });
-        ['moneyWdAmount', 'moneyWdPerson', 'moneyWdPurpose'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-        const f = document.getElementById('moneyWithdrawalForm');
-        if (f) f.hidden = true;
-        const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-        UIManager.showToast(t(offline ? SAVED_ON_PHONE_KEY : 'msg.finance.withdrawal_recorded_successfully'), 'success');
-        this.render();
-    },
-
-    /**
-     * The shared accounts (#74, settings/accounts): read again each time Money opens
-     * (`stale`), kept in step with this phone's own saves. null until first known.
-     */
-    accounts() {
-        if (!this.canSeeAccounts()) return null;
-        const s = this.sharedAccounts;
-        if (s.state === 'idle' || (s.stale && s.state !== 'loading') || (s.state === 'error' && Date.now() - s.at >= SESSION_TTL_MS)) this.loadAccounts();
-        return this.sharedAccounts.list;
-    },
-
-    loadAccounts() {
-        const prev = this.sharedAccounts;
-        const edits = this.accountEdits;
-        this.sharedAccounts = { ...prev, state: prev.map ? 'ready' : 'loading', stale: false, at: Date.now() };
-        return Promise.resolve(FirebaseService.loadWorthAccounts?.()).then(map => {
-            // A save made on this phone meanwhile is already in the list; this read may predate it.
-            if (this.accountEdits === edits) this.sharedAccounts = { state: 'ready', stale: false, at: Date.now(), map: map || {}, list: accountsList(map) };
-            if (this.isOpen()) this.render();
-        }).catch(e => {
-            console.error('Money: loading accounts failed:', e);
-            const cur = this.sharedAccounts;
-            this.sharedAccounts = { ...cur, state: cur.map ? 'ready' : 'error', at: Date.now() };
-            if (this.isOpen()) this.render();
-        });
-    },
-
-    /** Accounts saved on this phone before #74, offered to the owner once the shared list is empty. */
-    phoneAccounts() {
-        try {
-            const list = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '[]');
-            return Array.isArray(list) ? list : [];
-        } catch { return []; }
-    },
-
-    accountsTotal() {
-        const list = this.accounts();
-        return list ? accountsTotal(list) : null;
-    },
-
-    canEditAccounts() {
-        return canEditWorthAccounts(AppState.userRole, AppState.settings?.roleAccess);
-    },
-
-    /** Bank balances are for the owner and managers with Money on (firestore.rules); members never read them. */
-    canSeeAccounts() {
-        return canReadWorthAccounts(AppState.userRole, AppState.settings?.roleAccess);
-    },
-
-    /** Applies one change to the shared list here at once; the write goes on in the background. */
-    setLocalAccount(id, entry) {
-        const map = { ...(this.sharedAccounts.map || {}) };
-        if (entry) map[id] = entry; else delete map[id];
-        this.accountEdits += 1;
-        this.sharedAccounts = { ...this.sharedAccounts, map, list: accountsList(map) };
-    },
-
-    accountWriteFailed(e) {
-        console.error('Money: saving accounts failed:', e);
-        UIManager.showToast(saveFailedText(e, t('msg.money.accounts_not_saved')), 'error');
-        this.loadAccounts();
-    },
-
-    saveAccount() {
-        if (!this.canEditAccounts() || this.sharedAccounts.state !== 'ready') return;
-        const e = accountEntry({
-            name: document.getElementById('moneyAccName')?.value,
-            balance: document.getElementById('moneyAccBalance')?.value,
-            type: document.getElementById('moneyAccType')?.value
-        });
-        if (!e) { UIManager.showToast(t('msg.common.enter_valid_amount'), 'error'); return; }
-        const was = this.sharedAccounts.map?.[e.id];
-        if (!was && (this.sharedAccounts.list || []).length >= MAX_WORTH_ACCOUNTS) {
-            UIManager.showToast(t('msg.money.accounts_full', { n: MAX_WORTH_ACCOUNTS }), 'error');
-            return;
-        }
-        ['moneyAccName', 'moneyAccBalance'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-        if (was && was.name === e.entry.name && Number(was.balance) === e.entry.balance && was.type === e.entry.type) return;
-        this.setLocalAccount(e.id, e.entry);
-        Promise.resolve(FirebaseService.saveWorthAccount(e.id, e.entry)).catch(err => this.accountWriteFailed(err));
-        this.render();
-    },
-
-    removeAccount(id) {
-        if (!this.canEditAccounts() || this.sharedAccounts.state !== 'ready' || !this.sharedAccounts.map?.[id]) return;
-        this.setLocalAccount(id, null);
-        Promise.resolve(FirebaseService.removeWorthAccount(id)).catch(err => this.accountWriteFailed(err));
-        this.render();
-    },
-
-    /**
-     * Owner, one tap: this phone's old accounts become the shared list (only while it is
-     * empty). Accounts that can't be moved stay on the phone, and the owner is told.
-     */
-    useThisPhonesAccounts() {
-        const { map, skipped } = accountsFromPhone(this.phoneAccounts());
-        if (AppState.userRole !== 'owner' || !Object.keys(map).length) return;
-        return Helpers.runExclusive('money-accounts-move', '#moneyAccountsMove button', async () => {
-            try {
-                const done = await FirebaseService.useAccountsForAllPhones(map);
-                if (done && skipped.length) {
-                    safeSetItem(ACCOUNTS_KEY, JSON.stringify(skipped));
-                    UIManager.showToast(tn('msg.money.accounts_moved_some', skipped.length), 'warning');
-                } else if (done) {
-                    try { localStorage.removeItem(ACCOUNTS_KEY); } catch { /* storage blocked */ }
-                    UIManager.showToast(t('msg.money.accounts_moved'), 'success');
-                } else {
-                    UIManager.showToast(t('msg.money.accounts_already_shared'), 'info');
-                }
-            } catch (e) {
-                console.error('Money: moving accounts failed:', e);
-                UIManager.showToast(saveFailedText(e, t('msg.money.accounts_not_saved')), 'error');
-            }
-            await this.loadAccounts();
-        });
-    },
-
-    renderWorth({ m, now }) {
-        const dues = outstandingTotals({ purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory });
-        const stock = m.stockNow;
-        const drawer = this.drawerNow(now);
-        const drawerKnown = drawer.state === 'counted';
-        const seeAccounts = this.canSeeAccounts();
-        const cfg = seeAccounts ? this.cfg() : { ...this.cfg(), netWorthTerms: this.cfg().netWorthTerms.filter(x => x !== 'accounts') };
-        const accounts = seeAccounts ? this.accountsTotal() : 0;
-        const worth = netWorth({ stock, receivable: dues.receivable.total, payable: dues.payable.total, accounts, drawer: drawer.amount }, cfg);
-        const seeStock = this.can('stockValue');
-        this.html('moneyWorthValue', seeStock ? moneyHtml(worth, TM) : '—');
-        const lyMonth = monthStart(now, -12);
-        const lyClose = figuresFromSnapshot(this.snapshots[monthKeyOf(lyMonth.getTime())])?.closing;
-        const sinceLabel = formatMonth(lyMonth, { lang: getLang() });
-        // Compared on the stock + dues part only (old dues and accounts are not kept per month).
-        const cmp = vsItem(stock, lyClose, t('ui.money.stock_vs', { when: sinceLabel }));
-        this.html('moneyWorthCompare', seeStock && Number.isFinite(stock) ? compareHtml([cmp]) : '');
-        this.html('moneyWorthTakeaway', seeStock ? takeawayHtml(worthTakeaways({ worth, change: null, receivable: dues.receivable.total, sinceLabel, accountsKnown: accounts !== null || !cfg.netWorthTerms.includes('accounts') })) : '');
-        const drawerWhy = drawerKnown ? '' : t(`ui.money.drawer_${drawer.state}`, { days: DRAWER_MAX_AGE_DAYS });
-        this.html('moneyWorthCaveats', warningNotesHtml('money-worth', 'moneyWorthWarn', [(seeStock && worth !== null && cfg.netWorthTerms.includes('drawer') && !drawerKnown
-            ? `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(t('ui.money.worth_no_drawer', { why: drawerWhy }))}</span></div>` : ''),
-            seeStock ? doubtfulRatesNoticeHtml(['purchase']) : '']));
-        const go = (link) => `<button type="button" class="btn btn-ghost btn-sm" data-go="${esc(link)}">${esc(t(`ui.money.home_${link.replace(/-/g, '_')}`))} ›</button>`;
-        const term = (label, value, link, ref) => `<div class="row ins-line"><span class="row-main">${esc(t(label))}</span><span class="row-trail"><span class="row-amt"${ref ? ` data-metric-ref="${ref}"` : ''}>${moneyHtml(value, TM)}</span> ${go(link)}</span></div>`;
-        // C9 not known (loading, not loaded, no count in 30 days): "—" and why, never ₹0 (#92)
-        const drawerRow = `<div class="row ins-line" data-drawer="${esc(drawer.state)}"><span class="row-main"><span class="row-title">${esc(t(drawerKnown ? 'ui.money.drawer_last' : 'ui.money.drawer_cash'))}</span>`
-            + `${drawerKnown ? '' : `<span class="row-meta">${esc(drawerWhy)}</span>`}</span>`
-            + `<span class="row-trail"><span class="row-amt" data-metric-ref="C9">${drawerKnown ? moneyHtml(drawer.amount, TM) : '—'}</span> ${go('cash-management')}</span></div>`;
-        const accountsNote = !seeAccounts && this.cfg().netWorthTerms.includes('accounts')
-            ? `<div class="row ins-line"><span class="row-main">${esc(t('ui.money.other_accounts'))}</span><span class="row-meta">${esc(t('ui.money.accounts_owner_manager'))}</span></div>` : '';
-        this.html('moneyWorthTerms',
-            (seeStock && cfg.netWorthTerms.includes('stock') ? term('ui.money.stock_value', stock, 'stock', 'S4') : '')
-            + (cfg.netWorthTerms.includes('receivable') ? term('ui.money.to_receive', dues.receivable.total, 'due', 'O4') : '')
-            + (cfg.netWorthTerms.includes('drawer') ? drawerRow : '')
-            + (cfg.netWorthTerms.includes('accounts') ? `<div class="row ins-line"><span class="row-main">${esc(t('ui.money.other_accounts'))}</span><span class="row-amt" data-input>${moneyHtml(accounts, TM)}</span></div>` : accountsNote)
-            + term('ui.money.to_pay', -dues.payable.total, 'due', 'O3')
-            + (seeStock ? `<div class="row ins-line ins-total"><span class="row-main">${esc(t('ui.money.net_worth'))}</span><span class="row-amt" data-metric-ref="M15">${moneyHtml(worth, TM)}</span></div>` : ''));
-        const list = this.accounts();
-        const state = this.sharedAccounts.state;
-        const edit = this.canEditAccounts();
-        const accIcon = (a) => (a.type === 'liability' ? icon('coins', 'i-sm') : icon('building', 'i-sm'));
-        this.html('moneyAccounts', !seeAccounts
-            ? `<p class="empty">${esc(t('ui.money.accounts_owner_manager'))}</p>`
-            : !list
-                ? `<p class="empty">${esc(t(state === 'error' ? 'ui.money.accounts_not_loaded' : 'ui.money.accounts_loading'))}</p>`
-                : list.length
-                    ? list.map(a => `<div class="row"><span class="lead-icon">${accIcon(a)}</span><span class="row-main">${esc(a.name)}</span><span class="row-trail"><span class="row-amt">${a.type === 'liability' ? '−' : ''}${moneyHtml(a.balance, TM)}</span>${edit ? ` <button type="button" class="btn btn-ghost btn-sm btn-icon" data-onclick="money.removeAccount('${Helpers.escapeJsAttr(a.id)}')" aria-label="${esc(t('ui.money.acc_remove'))}">${icon('x', 'i-sm')}</button>` : ''}</span></div>`).join('')
-                    : emptyState({ icon: 'card', title: t('ui.money.no_accounts') }));
-        const form = document.getElementById('moneyAccForm');
-        if (form) form.hidden = !edit || state !== 'ready';
-        const phone = AppState.userRole === 'owner' && state === 'ready' && list && !list.length
-            ? Object.keys(accountsFromPhone(this.phoneAccounts()).map).length : 0;
-        const move = document.getElementById('moneyAccountsMove');
-        if (move) {
-            move.hidden = !phone;
-            const n = document.getElementById('moneyAccountsMoveText');
-            if (n && phone) n.textContent = tn('ui.money.accounts_on_phone', phone);
-        }
-    },
-
     /**
      * The check line says what Diagnostics › Number checks says (and, through its daily flags, Today's Day report):
      * the same checks (runNumberChecks) with the same ₹1 allowance, plus AC10 (items add up to sales).
@@ -1133,179 +707,6 @@ export const MoneyManager = {
             };
         }
         return this.checksCache.results;
-    },
-
-    // ---- month snapshots
-
-    async loadSnapshots() {
-        if (this.snapshotsLoaded || !FirebaseService.loadMonthStats) return;
-        const role = AppState.userRole;
-        if (role !== 'owner' && role !== 'manager') return;
-        this.snapshotsLoaded = true;
-        this.listenSnapshots();
-        try {
-            this.snapshots = await FirebaseService.loadMonthStats(snapshotsFrom(Date.now()), 40);
-            this.noteStaleSeen();
-            await this.rollSnapshots();
-            if (this.isOpen()) this.render();
-        } catch (e) {
-            console.error('Money: month snapshots failed:', e);
-            this.snapshotsLoaded = false;
-        }
-    },
-
-    /** When this device first saw each stale snapshot (its own clock; see staleToRebuild). */
-    noteStaleSeen(seen = Date.now()) {
-        Object.entries(this.snapshots || {}).forEach(([k, doc]) => {
-            if (doc?.stale && !Number.isFinite(this.staleSeen[k])) this.staleSeen[k] = seen;
-            if (!doc?.stale) delete this.staleSeen[k];
-        });
-    },
-
-    /** Stale marks written by this device, and full history arriving (a rebuild can then run). */
-    listenSnapshots() {
-        if (this.listening || typeof window === 'undefined') return;
-        this.listening = true;
-        window.addEventListener('aadhat:monthstale', (e) => this.onMonthStale(e.detail));
-        window.addEventListener('aadhat:historyextended', (e) => {
-            if (e.detail?.from !== 0 || !this.snapshotsLoaded) return;
-            this.rollSnapshots().then(() => { if (this.isOpen()) this.render(); })
-                .catch(err => console.error('Money: rebuilding month snapshots failed:', err));
-        });
-    },
-
-    onMonthStale({ months = [], at } = {}) {
-        if (!this.snapshotsLoaded) return;
-        const seen = Date.now();
-        months.forEach(k => {
-            this.snapshots[k] = { ...(this.snapshots[k] || { month: k }), stale: true, staleAt: at };
-            this.staleSeen[k] = seen;
-        });
-        if (this.isOpen()) this.render();
-    },
-
-    /** Rolls the current / previous month and rebuilds stale older months (one run at a time). */
-    rollSnapshots() {
-        const run = (this.rollChain || Promise.resolve()).then(() => this.rollNow());
-        this.rollChain = run.catch(() => {});
-        return run;
-    },
-
-    /**
-     * Owner/manager phones that load every expense write the shared month snapshots; a phone
-     * that didn't load the personal expense rows (#98) would store them without, so it only reads.
-     */
-    writesSnapshots() {
-        const role = AppState.userRole;
-        return (role === 'owner' || role === 'manager') && !!FirebaseService.personalRowsLoaded?.();
-    },
-
-    /** Rebuilds the current / previous month snapshot from the loaded bills (≤ 2 writes, every 6 h). */
-    async rollNow() {
-        if (!this.writesSnapshots()) return;
-        if (FirebaseService.dataFreshness?.() === 'cache') {
-            // Cached bills may miss other phones' (#59): roll once the server confirmed them.
-            this.rollAfterServer = this.rollAfterServer || FirebaseService.whenServerConfirmed().then(ok => {
-                this.rollAfterServer = null;
-                if (ok) this.rollSnapshots().catch(e => console.warn('Month snapshots not rolled:', e?.code || e));
-            });
-            return;
-        }
-        const now = Date.now();
-        const keys = monthsToRoll(this.snapshots, { now, loadedFrom: isFullHistoryLoaded() ? 0 : historyLoadedFrom() });
-        const docs = keys.map(k => this.snapshotFor(k, now)).filter(Boolean);
-        if (docs.length) {
-            docs.forEach(d => { this.snapshots[d.month] = d; delete this.staleSeen[d.month]; });
-            await FirebaseService.saveMonthStats(docs);
-        }
-        await this.rebuildStale(now);
-    },
-
-    /**
-     * Stale months before the previous one, rebuilt from the full history when it was read after
-     * the stale mark was seen here (staleToRebuild), and months built by an older version
-     * (outdatedOlderMonths): 1 read + 1 write each, no bill reads.
-     * @returns {Promise<number>} snapshots written
-     */
-    async rebuildStale(now = Date.now()) {
-        if (!isFullHistoryLoaded() || !FirebaseService.rebuildMonthStat) return 0;
-        const fetchedAt = FirebaseService.getFullHistoryFetchedAt?.() || 0;
-        let written = 0;
-        for (const k of staleToRebuild(this.snapshots, { now, fetchedAt, seenAt: this.staleSeen })) {
-            const doc = this.snapshotFor(k, now);
-            if (!doc) continue;
-            const res = await FirebaseService.rebuildMonthStat(doc, this.snapshots[k].staleAt);
-            this.snapshots[k] = res.doc;
-            if (res.status === 'newer') this.staleSeen[k] = Date.now();
-            else delete this.staleSeen[k];
-            if (res.status === 'written') written += 1;
-        }
-        // Built by an older version (SNAPSHOT_VERSION, e.g. #129's stock valuation): once, 1 read + 1 write each
-        for (const k of FirebaseService.saveMonthStatGuarded ? outdatedOlderMonths(this.snapshots, now) : []) {
-            const doc = this.snapshotFor(k, now);
-            if (!doc) continue;
-            const res = await FirebaseService.saveMonthStatGuarded(doc, null);
-            this.snapshots[k] = res.doc;
-            if (res.status === 'written') written += 1;
-        }
-        return written;
-    },
-
-    snapshotFor(month, now = Date.now()) {
-        const b = monthBounds(month);
-        const input = this.input(b.from);
-        if (!input.base) return null;
-        const m = moneySummary(input, { from: b.from, to: Math.min(b.to, now + 1) }, { detail: true });
-        return buildSnapshot(month, m, input, now);
-    },
-
-    /** Owner/manager: load all bills once and write one snapshot per month. */
-    async buildHistory() {
-        if (this.building || !this.writesSnapshots()) return;
-        this.building = true;
-        this.render();
-        try {
-            const ok = await ensureHistoryFrom(null);
-            if (!ok) throw new Error('full history not loaded');
-            // Bills read before a stale mark was seen may miss the change behind it: read them again.
-            const seen = Object.values(this.staleSeen).filter(Number.isFinite);
-            if (seen.length && !((FirebaseService.getFullHistoryFetchedAt?.() || 0) > Math.max(...seen))) await refreshOnDemandHistory();
-            const all = [...(AppState.purchaseHistory || []), ...(AppState.salesHistory || []), ...(AppState.retailSalesHistory || [])]
-                .map(b => parseAnyBillDate(b.timestamp ?? b.date)?.getTime()).filter(Number.isFinite);
-            const now = Date.now();
-            const fetchedAt = FirebaseService.getFullHistoryFetchedAt?.() || 0;
-            const prevFrom = monthStart(now, -1).getTime();
-            const floor = monthBounds(snapshotsFrom(now)).from;
-            // Months a stale mark can reach (read back, older than the two rolled ones) are written guarded.
-            const markable = (k) => { const f = monthBounds(k).from; return f >= floor && f < prevFrom; };
-            const docs = monthKeysBetween(Math.min(...all, now), now + 1).map(k => this.snapshotFor(k, now)).filter(Boolean);
-            const plain = docs.filter(x => !markable(x.month));
-            plain.forEach(x => { this.snapshots[x.month] = x; delete this.staleSeen[x.month]; });
-            await FirebaseService.saveMonthStats(plain);
-            const results = await Promise.all(docs.filter(x => markable(x.month)).map(x => {
-                const known = this.snapshots[x.month];
-                const handled = known?.stale && fetchedAt > this.staleSeen[x.month] ? { staleAt: known.staleAt } : null;
-                return FirebaseService.saveMonthStatGuarded(x, handled).then(res => ({ res, known }));
-            }));
-            let written = plain.length;
-            results.forEach(({ res, known }) => {
-                const k = res.doc.month;
-                this.snapshots[k] = res.doc;
-                if (res.status === 'written') {
-                    delete this.staleSeen[k];
-                    written += 1;
-                } else if (!Number.isFinite(this.staleSeen[k]) || res.doc.staleAt !== known?.staleAt) {
-                    this.staleSeen[k] = Date.now();
-                }
-            });
-            UIManager.showToast(tn('msg.money.history_built', written), 'success');
-        } catch (e) {
-            console.error('Money: building month history failed:', e);
-            UIManager.showToast(t('msg.money.could_not_load'));
-        } finally {
-            this.building = false;
-            this.render();
-        }
     },
 
     // ---- taps
@@ -1367,4 +768,3 @@ export const MoneyManager = {
     }
 };
 
-export { profitPerDay };
