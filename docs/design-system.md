@@ -246,7 +246,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
 - **Billing (3.5)**: the totals are a plain panel (the payable is the big ink figure, Total paid a plain row);
   each payment row has a plain tick box (`.pay-fill > #cashCheckbox` …, a 44 px label, no visible word; named
   "Rest in cash" …): ticking puts what the other rows leave unpaid there, unticking puts 0, and it is ticked whenever the row
-  has an amount (D-030, 4 Dec 2026; it was a "Fill" / "Filled ✓" text button from 3.5); the bill lines are a row list in a panel below 1024 px (the same `#billTable`
+  has an amount (D-031, 4 Dec 2026; it was a "Fill" / "Filled ✓" text button from 3.5); the bill lines are a row list in a panel below 1024 px (the same `#billTable`
   cells; desktop keeps the table); Notes and Date sit side by side.
 - **Dues (5.3)**: the owed total is the hero figure, with a `.meter` and its legend (the age groups,
   still buttons that filter). Age colours: up to 30 days `--ink-3`, 31–60 `--warning-dot`, 61–90

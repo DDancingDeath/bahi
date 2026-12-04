@@ -56,7 +56,7 @@ this repo.
 | D-027 | Stock page: one summary line, one Needs attention row, weights at one decimal | Accepted |
 | D-028 | Gemini privacy: synthetic data only on the free tier | Accepted |
 | D-029 | Cash-gap investigator (#558): owner only, dev first, low limits, checks-only fallback | Accepted |
-| D-030 | Billing payment rows: tick boxes instead of "Fill" | Accepted |
+| D-031 | Billing payment rows: tick boxes instead of "Fill" | Accepted |
 
 ---
 
@@ -241,7 +241,7 @@ this repo.
 - **Consequences** PR 1 ships the checks-only answer to everyone's app but shows it to owners only; no Firestore rules change, no new reads.
 - **Confirmation** `tests/oracle/cash-gap.test.js` (24 Nov golden case), `www/js/__tests__/cash-gap.test.js` (owner only, links, no server read); `www/js/__tests__/cash-gap-agent.test.js` (PR 2, scripted model: allow-list, call cap, grounding, aliases, injection, 429 / offline / cap fallback, dev-only switch).
 
-### D-030 — Billing payment rows: tick boxes instead of "Fill"
+### D-031 — Billing payment rows: tick boxes instead of "Fill"
 - **Status** Accepted · **Date** 2026-12-04 · **Decider** Owner ("can we make these checkboxes") · **Supersedes** the "Fill" / "Filled ✓" text button of Redesign 3.5 (13 Nov 2026, commits fbb6ab30, 3c43eaf3; no recorded owner decision) · **Related** [pages/billing.md](../pages/billing.md), [calculations.md](../calculations.md) BF-FILL
 - **Context** 3.5 drew each payment row's tick box (`#cashCheckbox` …) as a "Fill" text button; the owner wants plain checkboxes.
 - **Decision** Purchase, Retail and Wholesale show a plain checkbox (44 px tap, named "Rest in cash" / "Rest by online" / "Rest as due", sentence case per the design system; Hindi बाकी नकद / ऑनलाइन / उधार) where Fill was. Ticking puts the rest in that row (BF-FILL `tickRest`: total − the other two rows, never below 0) and leaves the other rows, so Online ₹7,000 typed + tick Cash on ₹7,291 gives Cash ₹291; with nothing left (already fully paid) the box stays unticked and nothing changes. With the other rows empty that is the whole bill, as Fill was (Fill also put 0 in the others; voice "pura cash" still does). Unticking puts 0 in that row; each box is ticked whenever its row has an amount (typed, Rest → Due, a draft, an edited bill or voice). Saved bills, print and WhatsApp unchanged.
