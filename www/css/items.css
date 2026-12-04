@@ -225,6 +225,11 @@
   vertical-align: top;
 }
 
+/* The empty / no-match row wraps */
+.rates-table td[colspan] {
+  white-space: normal;
+}
+
 .rates-table thead th {
   position: sticky;
   top: 0;
