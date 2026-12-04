@@ -510,15 +510,20 @@
   white-space: nowrap;
 }
 
-/* Phone (U-70): bill no., party and amount fit the screen; date, items and payment are in the list view and the bill */
-@media (max-width: 599.98px) {
-  [data-bill-table] :is(.bill-table__date, .bill-table__items, .bill-table__chips) {
-    display: none;
-  }
+/* Phone (2026-12-04): every column, the table scrolls sideways in its panel with the bill no. kept on the left */
+[data-bill-table] .bill-table__no {
+  position: sticky;
+  left: 0;
+  z-index: var(--z-raised);
+  background: var(--panel-bg);
+}
 
-  [data-bill-table] .bill-table__party {
-    overflow-wrap: anywhere;
-  }
+[data-bill-table] .bill-table__items {
+  min-width: 12rem;
+}
+
+.bill-table__group--date .bill-table__group-meta {
+  margin-left: var(--sp-3);
 }
 
 .bill-table__by {
@@ -869,11 +874,30 @@
   display: none;
 }
 
-/* Table view needs a wide screen (U-70): phones keep the cards */
-@media (max-width: 599.98px) {
-  .history-search > .btn-sm {
-    display: none;
-  }
+/* Cards ⇄ Table (2026-12-04): shown on every screen, pressed while the table is on */
+.history-search > .btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* Date groups (2026-12-04): Today, Yesterday, This week, This month, earlier months, earlier years */
+.history-group {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0 var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: var(--w-strong);
+  color: var(--ink);
+}
+
+.history-group__meta,
+.bill-table__group-meta {
+  font-weight: var(--w-regular);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* Bill details (U-67): money first (party, total, Paid / Due), the record's bookkeeping folded at the end;

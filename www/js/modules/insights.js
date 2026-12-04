@@ -29,6 +29,7 @@ import { figuresFromSnapshot, monthKeyOf, monthKeysBetween, snapshotCustomers as
 import { MoneyManager } from './money.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
+import { warningNotesHtml } from '../ui/disclosure.js';
 import { attachScrollCue } from '../ui/scroll-cue.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { STORAGE_FULL_KEY } from '../utils/storage-full.js';
@@ -369,7 +370,7 @@ export const InsightsManager = {
         if (!profitKnown) tk += `<p>${esc(t('ui.tk.profit_unknown'))}</p>`;
         this.html('insightsItemsTakeaway', tk);
         const unc = m.caveats.find(c => c.key === 'uncosted');
-        this.html('insightsItemsCaveats', unc ? `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(screenMinus(t(`ui.money.caveat_${caveatKey({ key: 'uncosted', estimate: unc.estimate })}`, { qty: unc.qty, amount: formatAmount(unc.estimate) })))}</span></div>` : '');
+        this.html('insightsItemsCaveats', warningNotesHtml('insights-items', 'insightsItemsWarn', [unc ? `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(screenMinus(t(`ui.money.caveat_${caveatKey({ key: 'uncosted', estimate: unc.estimate })}`, { qty: unc.qty, amount: formatAmount(unc.estimate) })))}</span></div>` : '']));
         const total = m.M1.total || 0;
         const pct = (v) => sharePct(v, total);
         this.html('insightsSplit', `<div class="row ins-line"><span class="row-main">${esc(t('ui.insights.retail'))}</span><span class="row-amt">${esc(formatRupees(m.M1.retail.total, TM))} · ${pct(m.M1.retail.total)}%</span></div>`
@@ -434,7 +435,7 @@ export const InsightsManager = {
         if (card) card.hidden = kind !== 'sales';
         let stoppedHtml;
         if (!lyCheck.known) {
-            stoppedHtml = `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(t('ui.insights.stopped_unknown'))}</span></div>`
+            stoppedHtml = warningNotesHtml('insights-stopped', 'insightsStoppedWarn', [`<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(t('ui.insights.stopped_unknown'))}</span></div>`])
                 + `<button type="button" class="btn btn-sm" data-onclick="insights.loadOlder()">${esc(t('ui.money.load_older'))}</button>`;
         } else if (stopped.length) {
             stoppedHtml = stopped.slice(0, 20).map(p => `<div class="row"><span class="row-main">${esc(p.name)}</span><span class="row-meta">${esc(p.last

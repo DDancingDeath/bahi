@@ -2964,6 +2964,63 @@ a.row:active {
   display: none;
 }
 
+/* Warning row (ui/disclosure.js warningHtml): a page warning closed to one toned row "⚠ summary ▾"; the notices it
+   holds open below it without their own tint */
+.page-warning {
+  border-radius: var(--r-md);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--fs-sm);
+}
+
+.page-warning.neg {
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+
+.page-warning .disclosure-toggle,
+.page-warning .disclosure-chev {
+  color: inherit;
+}
+
+.page-warning .disclosure-toggle {
+  border-radius: var(--r-md);
+}
+
+.page-warning .disclosure-toggle:hover {
+  background: none;
+}
+
+.page-warning .disclosure-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.warning-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.page-warning .disclosure-body {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  border-top-color: currentColor;
+}
+
+.page-warning .disclosure-body[hidden] {
+  display: none;
+}
+
+.page-warning .disclosure-body > .notice {
+  padding: 0;
+  background: none;
+}
+
+.page-warning[hidden] {
+  display: none;
+}
+
 .notice-actions {
   display: flex;
   flex-wrap: wrap;
@@ -4325,19 +4382,47 @@ body:not(.biz-rentals) .bottom-nav-item[data-rent-bar],
   white-space: nowrap;
 }
 
+/* Search and its ⋯ (Show archived, A–Z order) on one line (2026-12-04) */
 .rates-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   margin-bottom: var(--sp-4);
+}
+
+.rates-tools > .search-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.rates-more > summary {
+  position: relative;
+}
+
+/* On while either option is on */
+.rates-more-dot {
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-round);
+  background: var(--accent);
+}
+
+.rates-more-dot[hidden] {
+  display: none;
 }
 
 .rates-option {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  margin-top: var(--sp-2);
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
+  padding: 0 var(--sp-2);
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
 }
-
 .rates-head {
   display: inline-flex;
   align-items: center;
@@ -4489,45 +4574,72 @@ body:not(.biz-rentals) .bottom-nav-item[data-rent-bar],
   display: none;
 }
 
-/* Phones (U-70): one block per item, its rates labelled underneath (Buy · Retail · Wholesale), no hidden column */
-@media (max-width: 599.98px) {
-  .rates-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
+/* The rates table (2026-12-04): Item | Buy | Retail | Wholesale on every width, compact rows, the header row and
+   the Item column stay in view; it scrolls inside its panel, never the page */
+.rates-scroll {
+  max-height: 70vh;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+}
 
-  .rates-table tbody tr {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--sp-1) var(--sp-3);
-    padding: var(--sp-2) var(--sp-3);
-    border-bottom: 1px var(--rule-style) var(--line);
-  }
+.rates-table {
+  min-width: 100%;
+  width: max-content;
+}
 
-  .rates-table tbody td {
-    display: block;
-    height: auto;
-    padding: 0;
-    border: none;
-  }
+.rates-table th,
+.rates-table td {
+  height: auto;
+  padding: var(--sp-2) var(--sp-3);
+  white-space: nowrap;
+  vertical-align: top;
+}
 
-  .rates-table tbody .rates-name {
-    flex: 1 1 100%;
-  }
+/* The empty / no-match row wraps */
+.rates-table td[colspan] {
+  white-space: normal;
+}
 
-  .rates-table tbody .rates-figs[data-label]::before {
-    content: attr(data-label) " ";
-    color: var(--ink-3);
-    font-size: var(--fs-sm);
-  }
+.rates-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-raised);
+  background: var(--panel-bg);
+}
 
-  .rates-table tbody td[colspan] {
-    flex: 1 1 100%;
-  }
+.rates-table .rates-name {
+  position: sticky;
+  left: 0;
+  z-index: var(--z-base);
+  max-width: 40vw;
+  background: var(--panel-bg);
+  color: var(--ink);
+  font-size: var(--fs-body);
+  white-space: normal;
+  border-bottom: 1px var(--rule-style) var(--line);
+}
+
+.rates-table thead .rates-col-name {
+  left: 0;
+  z-index: var(--z-sticky);
+}
+
+.rates-table tbody tr:hover > .rates-name {
+  background: var(--surface-2);
+}
+
+.rates-table tbody .rates-col-buy { background: var(--mode-purchase-soft); }
+.rates-table tbody .rates-col-retail { background: var(--mode-sale-soft); }
+.rates-table tbody .rates-col-wholesale { background: var(--mode-wholesale-soft); }
+
+.rates-table tr.is-archived > .rates-name,
+.rates-table tr.is-archived > .rates-figs {
+  color: var(--ink-3);
+}
+
+.rates-table tr.is-clickable:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
 /* ---- css/billing.css ---- */
@@ -7502,15 +7614,20 @@ tr.bill-check-line .bill-check-msg {
   white-space: nowrap;
 }
 
-/* Phone (U-70): bill no., party and amount fit the screen; date, items and payment are in the list view and the bill */
-@media (max-width: 599.98px) {
-  [data-bill-table] :is(.bill-table__date, .bill-table__items, .bill-table__chips) {
-    display: none;
-  }
+/* Phone (2026-12-04): every column, the table scrolls sideways in its panel with the bill no. kept on the left */
+[data-bill-table] .bill-table__no {
+  position: sticky;
+  left: 0;
+  z-index: var(--z-raised);
+  background: var(--panel-bg);
+}
 
-  [data-bill-table] .bill-table__party {
-    overflow-wrap: anywhere;
-  }
+[data-bill-table] .bill-table__items {
+  min-width: 12rem;
+}
+
+.bill-table__group--date .bill-table__group-meta {
+  margin-left: var(--sp-3);
 }
 
 .bill-table__by {
@@ -7861,11 +7978,30 @@ tr.bill-check-line .bill-check-msg {
   display: none;
 }
 
-/* Table view needs a wide screen (U-70): phones keep the cards */
-@media (max-width: 599.98px) {
-  .history-search > .btn-sm {
-    display: none;
-  }
+/* Cards ⇄ Table (2026-12-04): shown on every screen, pressed while the table is on */
+.history-search > .btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* Date groups (2026-12-04): Today, Yesterday, This week, This month, earlier months, earlier years */
+.history-group {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0 var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: var(--w-strong);
+  color: var(--ink);
+}
+
+.history-group__meta,
+.bill-table__group-meta {
+  font-weight: var(--w-regular);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* Bill details (U-67): money first (party, total, Paid / Due), the record's bookkeeping folded at the end;
@@ -8103,6 +8239,10 @@ tr.bill-check-line .bill-check-msg {
     padding: 0;
     list-style: none;
     counter-reset: chase;
+}
+
+.tab .aging-chase.panel {
+    margin-top: var(--section-gap);
 }
 
 .aging-chase li {
@@ -8515,7 +8655,7 @@ tr.bill-check-line .bill-check-msg {
 
 /* Needs attention: Today's one-line disclosure; inside, compact rows with the kg right-aligned */
 .stock-attn {
-  margin-bottom: var(--sp-3);
+  margin-bottom: var(--sp-4);
 }
 
 .stock-attn-list {
@@ -8564,8 +8704,42 @@ tr.bill-check-line .bill-check-msg {
   flex: none;
 }
 
+/* One row: search and the Needs attention chip, its panel below (as History's search + Filters) */
+.stock-find {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
 .stock-search {
-  margin-bottom: var(--sp-4);
+  flex: 1;
+  min-width: 0;
+}
+
+.stock-attn-chip {
+  flex: none;
+  gap: var(--sp-1);
+  padding-inline: var(--sp-2);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--w-strong);
+}
+
+.stock-attn-chip.tone-neg {
+  color: var(--negative);
+}
+
+.stock-attn-chip.tone-warn {
+  color: var(--warning);
+}
+
+.stock-attn-chev {
+  display: inline-flex;
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.stock-attn-chip[aria-expanded="true"] .stock-attn-chev {
+  transform: rotate(180deg);
 }
 
 .stock-rows {
@@ -8773,11 +8947,31 @@ tr.bill-check-line .bill-check-msg {
   display: none;
 }
 
-/* Adjustment reasons as one-tap chips (U-77) */
-.adjust-reasons {
+/* Reason select and note on one row (owner, 2026-12-04); stacked only on the narrowest phones */
+.adjust-note-line {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--sp-2);
+}
+
+.adjust-note-line > select {
+  flex: none;
+  width: auto;
+  max-width: 45%;
+}
+
+.adjust-note-line > .input:not(select) {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 319.98px) {
+  .adjust-note-line {
+    flex-direction: column;
+  }
+
+  .adjust-note-line > select {
+    max-width: none;
+  }
 }
 
 /* ---- css/charts.css ---- */

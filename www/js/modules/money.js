@@ -44,6 +44,7 @@ import { APP_IDENTITY } from '../config/app-identity.js';
 import { PrinterService } from '../services/printer.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
+import { warningNotesHtml } from '../ui/disclosure.js';
 import { expenseTypeLabelKey } from '../utils/linked-expense.js';
 import { doubtfulRatesNoticeHtml } from '../ui/doubtful-rates.js';
 import {
@@ -597,12 +598,13 @@ export const MoneyManager = {
         this.render();
     },
 
+    /** The caveats of these figures as notices (a list; warningNotesHtml folds them into one row). */
     caveatsHtml(m, ids) {
         const list = (m.caveats || []).filter(c => c.ids.some(id => ids.includes(id)));
         return list.map(c => {
             const params = { qty: c.qty, amount: formatAmount(c.estimate ?? c.amount ?? c.gap ?? 0) };
             return `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(screenMinus(t(`ui.money.caveat_${caveatKey(c)}`, params)))}</span></div>`;
-        }).join('');
+        });
     },
 
     renderProfit({ m, prev, ly, b, labels, r, now }) {
@@ -625,7 +627,7 @@ export const MoneyManager = {
             salesVsLastYear: change(m.M1.total, ly?.M1 ?? null),
             noSales
         })));
-        this.html('moneyProfitCaveats', this.caveatsHtml(m, ['M2', 'M6']) + doubtfulRatesNoticeHtml(['purchase', 'retail', 'wholesale']));
+        this.html('moneyProfitCaveats', warningNotesHtml('money-profit', 'moneyProfitWarn', [...this.caveatsHtml(m, ['M2', 'M6']), doubtfulRatesNoticeHtml(['purchase', 'retail', 'wholesale'])]));
         this.html('moneySales', moneyHtml(m.M1.total, TM));
         const splitLink = routeAvailable('insights-items')
             ? ` <button type="button" class="btn btn-ghost btn-sm" data-go="insights-items" data-metric-ref="I2">${esc(t('ui.money.split_link'))} ›</button>` : '';
@@ -695,7 +697,7 @@ export const MoneyManager = {
         this.html('moneyNetCash', moneyHtml(m.M14, TM));
         this.html('moneyCashCompare', compareHtml([vsItem(m.M14, prev?.M14, labels.prev), vsItem(m.M14, ly?.M14, labels.ly), vsB(m.M14, b?.M14, labels)]));
         this.html('moneyCashTakeaway', takeawayHtml(cashTakeaways({ net: m.M14, out: m.M13 })));
-        this.html('moneyCashCaveats', this.caveatsHtml(m, ['M12', 'M14']));
+        this.html('moneyCashCaveats', warningNotesHtml('money-cash', 'moneyCashWarn', this.caveatsHtml(m, ['M12', 'M14'])));
         this.html('moneyIn', moneyHtml(m.M12.total, TM));
         this.html('moneyOut', moneyHtml(m.M13.total, TM));
         this.html('moneyInSplit', `<span data-metric-ref="M12">${esc(t('ui.money.cash_online', { cash: formatRupees(m.M12.cash), online: formatRupees(m.M12.online) }))}</span>`);
@@ -721,7 +723,7 @@ export const MoneyManager = {
             show: { profit: this.can('profit'), personal: this.can('personalExpenses') },
             per100Sales: expensePer100Sales(m, this.cfg()), nudgeAt: this.cfg().expenseNudgePer100
         })));
-        this.html('moneySpendCaveats', this.caveatsHtml(m, ['M4']));
+        this.html('moneySpendCaveats', warningNotesHtml('money-spend', 'moneySpendWarn', this.caveatsHtml(m, ['M4'])));
         const max = Math.max(1, ...cats.map(c => c.total));
         this.html('moneyCategories', cats.length
             ? cats.map(c => `<div class="ins-barrow ins-tap" data-breakdown="business" role="button" tabindex="0"><span class="ins-barname">${esc(catName(c.category))}</span><span class="ins-bartrack"><span class="ins-barfill" style="--w:${sharePct(c.total, max)}%"></span></span><span class="ins-barval">${moneyHtml(c.total, TM)}</span></div>`).join('')
@@ -1012,9 +1014,9 @@ export const MoneyManager = {
         this.html('moneyWorthCompare', seeStock && Number.isFinite(stock) && (cmp.c || cmp.unknown) ? compareHtml([cmp]) : '');
         this.html('moneyWorthTakeaway', seeStock ? takeawayHtml(worthTakeaways({ worth, change: null, receivable: dues.receivable.total, sinceLabel, accountsKnown: accounts !== null || !cfg.netWorthTerms.includes('accounts') })) : '');
         const drawerWhy = drawerKnown ? '' : t(`ui.money.drawer_${drawer.state}`, { days: DRAWER_MAX_AGE_DAYS });
-        this.html('moneyWorthCaveats', (seeStock && worth !== null && cfg.netWorthTerms.includes('drawer') && !drawerKnown
-            ? `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(t('ui.money.worth_no_drawer', { why: drawerWhy }))}</span></div>` : '')
-            + (seeStock ? doubtfulRatesNoticeHtml(['purchase']) : ''));
+        this.html('moneyWorthCaveats', warningNotesHtml('money-worth', 'moneyWorthWarn', [(seeStock && worth !== null && cfg.netWorthTerms.includes('drawer') && !drawerKnown
+            ? `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(t('ui.money.worth_no_drawer', { why: drawerWhy }))}</span></div>` : ''),
+            seeStock ? doubtfulRatesNoticeHtml(['purchase']) : '']));
         const go = (link) => `<button type="button" class="btn btn-ghost btn-sm" data-go="${esc(link)}">${esc(t(`ui.money.home_${link.replace(/-/g, '_')}`))} ›</button>`;
         const term = (label, value, link, ref) => `<div class="row ins-line"><span class="row-main">${esc(t(label))}</span><span class="row-trail"><span class="row-amt"${ref ? ` data-metric-ref="${ref}"` : ''}>${moneyHtml(value, TM)}</span> ${go(link)}</span></div>`;
         // C9 not known (loading, not loaded, no count in 30 days): "—" and why, never ₹0 (#92)

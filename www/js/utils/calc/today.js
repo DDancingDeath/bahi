@@ -12,6 +12,7 @@ import { endOfLocalDayExclusive, parseAnyBillDate, startOfLocalDay } from '../da
 import { dueEvents, paymentBreakdown, saleTimePayment, sumDueEvents } from '../due-payments.js';
 import { labourForDay } from './labour-days.js';
 import { billDayTime } from './cash.js';
+import { lineItemIdentity } from '../item-catalog.js';
 
 /** Field of todaySummary() → its spec ID in docs/calculations.md. */
 export const TODAY_SPEC = Object.freeze({
@@ -42,26 +43,30 @@ const expenseAmount = (/** @type {Expense} */ e) => Number(e.amount) || 0;
 const sumOf = (list, valueOf) => list.reduce((sum, x) => sum + valueOf(x), 0);
 
 /**
- * T17 item rows: the day's lines grouped by item name, highest value first; `bills` is how many bills have the item.
+ * T17 item rows: the day's lines grouped by item (itemId, else the English or Hindi name; lineItemIdentity), named in
+ * the shown language and highest value first; `bills` is how many bills have the item.
  * @param {Bill[]} bills
+ * @param {Array<{id: string, name?: string, hindiName?: string}>} [items] the item catalogue
+ * @param {boolean} [showHindi=false]
  * @returns {Array<{name: string, count: number, bills: number, quantity: number, totalValue: number, avgRate: ?number}>}
  */
-export function itemRows(bills) {
+export function itemRows(bills, items = [], showHindi = false) {
     /** @type {Object<string, {name: string, count: number, bills: number, quantity: number, totalValue: number}>} */
-    const byName = {};
+    const byKey = {};
     bills.forEach(bill => {
         /** @type {Set<string>} */
         const seen = new Set();
         (bill.items || []).forEach((/** @type {Rec} */ item) => {
-            const name = item.item || item.name || 'Unknown';
-            if (!byName[name]) byName[name] = { name, count: 0, bills: 0, quantity: 0, totalValue: 0 };
-            byName[name].count += 1;
-            if (!seen.has(name)) { seen.add(name); byName[name].bills += 1; }
-            byName[name].quantity += parseFloat(item.qty || item.quantity || 0);
-            byName[name].totalValue += parseFloat(item.total || item.amount || 0);
+            const who = lineItemIdentity({ itemId: item.itemId, name: item.item || item.name }, items, showHindi);
+            const key = who.label ? who.key : 'name:Unknown';
+            if (!byKey[key]) byKey[key] = { name: who.label || 'Unknown', count: 0, bills: 0, quantity: 0, totalValue: 0 };
+            byKey[key].count += 1;
+            if (!seen.has(key)) { seen.add(key); byKey[key].bills += 1; }
+            byKey[key].quantity += parseFloat(item.qty || item.quantity || 0);
+            byKey[key].totalValue += parseFloat(item.total || item.amount || 0);
         });
     });
-    return Object.values(byName)
+    return Object.values(byKey)
         .sort((a, b) => b.totalValue - a.totalValue)
         .map(row => ({ ...row, avgRate: row.quantity > 0 ? row.totalValue / row.quantity : null }));
 }
@@ -104,10 +109,11 @@ export function dayBillRows(byType) {
  * @param {?{total?: number, count?: number, online?: number}} [src.personalDay] Today's personal expense total, count and online part
  *   (personalExpenseDays) when this phone's role can't read the personal rows (#98)
  * @param {CashSession[]} [src.sessions] Cash sessions of the day whose due legs count (each payment id once)
- * @param {Rec} [src.settings] Labour settings (laborRate, labourPackageKg)
+ * @param {Rec} [src.settings] Labour settings (laborRate, labourPackageKg); showHindi names the T17 items in Hindi
+ * @param {Array<{id: string, name?: string, hindiName?: string}>} [src.items] The item catalogue (T17 names)
  * @param {*} [src.today=new Date()] Any instant of the day (Date, ms or a bill date)
  */
-export function todaySummary({ bills = {}, expenses = [], personalDay = null, sessions = [], settings = {}, today = new Date() } = {}) {
+export function todaySummary({ bills = {}, expenses = [], personalDay = null, sessions = [], settings = {}, items = [], today = new Date() } = {}) {
     const from = /** @type {Date} */ (startOfLocalDay(today));
     const to = /** @type {Date} */ (endOfLocalDayExclusive(today));
     const onDay = (/** @type {Expense} */ record) => {
@@ -169,6 +175,7 @@ export function todaySummary({ bills = {}, expenses = [], personalDay = null, se
     const totalIn = round2(cashIn + onlineIn);
     const totalOut = round2(cashOut + onlineOut);
     const netOutflow = totalOut - totalIn;
+    const hi = !!settings?.showHindi;
 
     return {
         from: from.getTime(),
@@ -190,10 +197,10 @@ export function todaySummary({ bills = {}, expenses = [], personalDay = null, se
         dueReceived: round2(dues.receivedCash + dues.receivedOnline),
         duePaid: round2(dues.paidCash + dues.paidOnline),
         dueToReceive, dueToPay,
-        purchaseItems: itemRows(purchaseBills),
-        saleItems: itemRows(saleBills),
-        retailItems: itemRows(retailBills),
-        wholesaleItems: itemRows(wholesaleBills),
+        purchaseItems: itemRows(purchaseBills, items, hi),
+        saleItems: itemRows(saleBills, items, hi),
+        retailItems: itemRows(retailBills, items, hi),
+        wholesaleItems: itemRows(wholesaleBills, items, hi),
         channels: { retail: channelSplit(retailBills), wholesale: channelSplit(wholesaleBills), purchase: channelSplit(purchaseBills) },
         dayBills: dayBillRows({ purchase: purchaseBills, wholesale: wholesaleBills, retail: retailBills })
     };

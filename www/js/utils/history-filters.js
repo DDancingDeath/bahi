@@ -28,6 +28,9 @@ export const HISTORY_TAB_KEY = 'aadhat.historyTab';
 /** localStorage key for the Sale tab's Type filter (remembered per device, like the tab). */
 export const HISTORY_KIND_KEY = 'aadhat.historySaleKind';
 
+/** localStorage key for the History view, 'card' or 'table' (remembered per device). */
+export const HISTORY_VIEW_KEY = 'aadhat.historyView';
+
 /**
  * History tab for a stored or linked type. Old values: 'retail' is the Sale
  * tab, 'wholesale' (the old Wholesale tab) is Sale with Type = Wholesale
@@ -226,31 +229,83 @@ export function isBillInRange(bill, range) {
 }
 
 /**
- * Text search over bill number / customer / item names (case-insensitive).
- * @param {Rec} bill
- * @param {string} term
+ * Item search text: NFC, trimmed, spaces collapsed, lower-case and without the nukta
+ * (मज़दूरी = मजदूरी), as LABOUR_TYPE in utils/labour.js compares.
+ * @param {*} s
+ * @returns {string}
+ */
+export function normalizeItemSearch(s) {
+    return String(s ?? '').normalize('NFC').replace(/\u093C/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * The catalogue's names per item for History search (2026-12-04): English name, Hindi name and any
+ * aliases, normalized. Lines find their item by itemId, else by their stored English or Hindi name.
+ * Built once per search.
+ * @param {?Array<Rec>|undefined} items
+ * @returns {{byId: Map<string, string>, byName: Map<string, string>}}
+ */
+export function itemSearchIndex(items) {
+    const byId = new Map();
+    const byName = new Map();
+    (items || []).forEach(item => {
+        if (!item?.id) return;
+        const names = [item.name, item.hindiName, ...(Array.isArray(item.aliases) ? item.aliases : [])]
+            .map(normalizeItemSearch).filter(Boolean);
+        const text = names.join('\n');
+        byId.set(item.id, text);
+        names.forEach(n => { if (!byName.has(n)) byName.set(n, text); });
+    });
+    return { byId, byName };
+}
+
+/**
+ * Does a bill line match the item search? Its stored name (the name when it was saved), or the
+ * catalogue item's current English / Hindi name and aliases looked up by itemId.
+ * @param {Rec} line
+ * @param {string} q - normalizeItemSearch(term)
+ * @param {?ReturnType<typeof itemSearchIndex>} index
  * @returns {boolean}
  */
-export function matchesHistorySearch(bill, term) {
+function lineMatchesSearch(line, q, index) {
+    const stored = normalizeItemSearch(line?.name || line?.item || '');
+    if (stored.includes(q)) return true;
+    if (!index) return false;
+    const text = (line?.itemId && index.byId.get(line.itemId)) || index.byName.get(stored);
+    return !!text && text.includes(q);
+}
+
+/**
+ * Text search over bill number / customer / item names (case-insensitive). Item names also match
+ * the catalogue item's names in both languages when `index` (itemSearchIndex) is given.
+ * @param {Rec} bill
+ * @param {string} term
+ * @param {?ReturnType<typeof itemSearchIndex>} [index]
+ * @returns {boolean}
+ */
+export function matchesHistorySearch(bill, term, index = null) {
     const q = String(term || '').trim().toLowerCase();
     if (!q) return true;
     const billNumber = bill.billNumber || (typeof bill.id === 'string' ? bill.id.substring(0, 8) : String(bill.id ?? ''));
     if (String(billNumber).toLowerCase().includes(q)) return true;
     if (bill.customerName && String(bill.customerName).toLowerCase().includes(q)) return true;
-    return Array.isArray(bill.items) && bill.items.some(item => String(item?.name || '').toLowerCase().includes(q));
+    const itemQ = normalizeItemSearch(term);
+    return !!itemQ && Array.isArray(bill.items) && bill.items.some(item => lineMatchesSearch(item, itemQ, index));
 }
 
 /**
  * Filter by type, range and search, newest first.
  * @param {Array<Rec>} bills - type-tagged bills ({type: 'purchase'|'retail'|'wholesale'})
  *   ('all' type = no type filter, used by Wholesale › History)
- * @param {{type?: string, range?: ?{from: number|null, to: number|null}, search?: string}} filter
+ * @param {{type?: string, range?: ?{from: number|null, to: number|null}, search?: string, items?: ?Array<Rec>}} filter
+ *   items: the item catalogue, so a search finds lines by the item's names in both languages
  * @returns {Array<Rec>} new array
  */
-export function filterHistoryBills(bills, { type = 'all', range = null, search = '' } = {}) {
+export function filterHistoryBills(bills, { type = 'all', range = null, search = '', items = null } = {}) {
     const timeOf = (/** @type {Rec} */ b) => billTimeMs(b) ?? 0;
+    const index = String(search || '').trim() && items ? itemSearchIndex(items) : null;
     return (bills || [])
-        .filter(b => matchesHistoryType(b, type) && isBillInRange(b, range) && matchesHistorySearch(b, search))
+        .filter(b => matchesHistoryType(b, type) && isBillInRange(b, range) && matchesHistorySearch(b, search, index))
         .sort((a, b) => timeOf(b) - timeOf(a));
 }
 
@@ -265,6 +320,63 @@ export function historyListTotal(bills) {
     const list = bills || [];
     const known = list.filter(b => hasBillAmount(b));
     return { count: list.length, total: sumMoney(known, billTotal), unknown: list.length - known.length, due: sumMoney(list, outstandingDue) };
+}
+
+/**
+ * The date group of a bill time (2026-12-04), for the group headers of both History views: Today, Yesterday,
+ * This week (from Monday, as the This week preset), This month, then each earlier month of this year
+ * ("Nov 2026") and each earlier year ("2025"). Local (IST) calendar days. A bill with no date is in 'none'.
+ * @param {Date} [now=new Date()]
+ * @returns {(ms: ?number) => {key: string, label: string}}
+ */
+export function historyGrouper(now = new Date()) {
+    const today = dayStart(now).getTime();
+    const yesterday = dayStart(now, -1).getTime();
+    const week = /** @type {number} */ (resolveHistoryRange('week', now).from);
+    const month = /** @type {number} */ (resolveHistoryRange('month', now).from);
+    const year = now.getFullYear();
+    const fixed = {
+        today: { key: 'today', label: t('ui.history.today') },
+        yesterday: { key: 'yesterday', label: t('ui.history.yesterday') },
+        week: { key: 'week', label: t('ui.history.week') },
+        month: { key: 'month', label: t('ui.history.month') },
+        none: { key: 'none', label: t('ui.history.bad_date') }
+    };
+    /** @type {Map<string, {key: string, label: string}>} */
+    const older = new Map();
+    return (ms) => {
+        if (ms === null || ms === undefined || !Number.isFinite(ms)) return fixed.none;
+        if (ms >= today) return fixed.today;
+        if (ms >= yesterday) return fixed.yesterday;
+        if (ms >= week) return fixed.week;
+        if (ms >= month) return fixed.month;
+        const d = new Date(ms);
+        const key = d.getFullYear() === year ? `m${d.getMonth()}` : `y${d.getFullYear()}`;
+        let group = older.get(key);
+        if (!group) {
+            group = { key, label: key[0] === 'm' ? formatDate(ms, 'month') : String(d.getFullYear()) };
+            older.set(key, group);
+        }
+        return group;
+    };
+}
+
+/**
+ * H-TOTAL per date group of a newest-first list: each group's label and its count, ₹ total and due.
+ * @param {Array<Rec>} bills
+ * @param {(bill: Rec) => {key: string, label: string}} groupOf
+ * @returns {Map<string, {label: string, sum: {count: number, total: number, unknown: number, due: number}}>}
+ */
+export function historyGroupTotals(bills, groupOf) {
+    /** @type {Map<string, {label: string, bills: Array<Rec>}>} */
+    const byKey = new Map();
+    for (const bill of bills || []) {
+        const g = groupOf(bill);
+        const entry = byKey.get(g.key);
+        if (entry) entry.bills.push(bill);
+        else byKey.set(g.key, { label: g.label, bills: [bill] });
+    }
+    return new Map([...byKey].map(([key, g]) => [key, { label: g.label, sum: historyListTotal(g.bills) }]));
 }
 
 /**

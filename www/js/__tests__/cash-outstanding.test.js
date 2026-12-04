@@ -248,7 +248,7 @@ describe('#101 forgotten sessions are closed as "not counted"', () => {
             CashManagementManager.cachedSessions = sessions;
             CashManagementManager.renderHistoryFromCache();
             const list = document.getElementById('cashHistoryList').textContent.replace(/\s+/g, ' ');
-            expect(list).toContain('1 day closed without a cash count');
+            expect(list).toContain('1 day not counted');
             expect(list).toContain('Not counted');
             expect(list).not.toMatch(/-₹1,500/);
         });
