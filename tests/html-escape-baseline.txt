@@ -73,8 +73,6 @@ www/js/modules/items.js: rateIndex
 www/js/modules/items.js: rateIndex
 www/js/modules/miscellaneous.js: SyncStatus.chipHtml(payment.id)
 www/js/modules/miscellaneous.js: category
-www/js/modules/miscellaneous.js: category
-www/js/modules/miscellaneous.js: category (markup via this.renderSectionTools)
 www/js/modules/miscellaneous.js: i
 www/js/modules/miscellaneous.js: voidedBannerHtml(expense)
 www/js/modules/money.js: NaN (markup via barsSvg)
