@@ -148,7 +148,7 @@
 
             <div class="pay-line">
                 <label for="onlinePayment" id="onlinePaymentLabel" data-i18n="ui.billing.online_label">Online</label>
-                <label class="pay-fill" title="Fill: put the whole bill here" data-i18n-title="ui.billing.fill_all"><input type="checkbox" id="onlineCheckbox" aria-describedby="onlinePaymentLabel" data-onchange="billing.fillPayableAmount('online')" /><span class="pay-fill-off" data-i18n="ui.billing.fill">Fill</span><span class="pay-fill-on" data-i18n="ui.billing.filled">Filled</span><span class="pay-fill-hint" data-i18n="ui.billing.fill_hint">(put the whole bill here)</span></label>
+                <label class="pay-fill" title="Rest by online" data-i18n-title="ui.billing.tick_online"><input type="checkbox" id="onlineCheckbox" aria-label="Rest by online" data-i18n-aria-label="ui.billing.tick_online" data-onchange="billing.fillPayableAmount('online')" /></label>
                 <div class="adorn bill-money">
                     <span class="adorn-pre" aria-hidden="true">₹</span>
                     <input type="text" class="input" inputmode="decimal" data-money autocomplete="off" id="onlinePayment" enterkeyhint="next" data-oninput="billing.updatePaymentTotal()" placeholder="0" />
@@ -156,7 +156,7 @@
             </div>
             <div class="pay-line">
                 <label for="cashPayment" id="cashPaymentLabel" data-i18n="ui.billing.cash_label">Cash</label>
-                <label class="pay-fill" title="Fill: put the whole bill here" data-i18n-title="ui.billing.fill_all"><input type="checkbox" id="cashCheckbox" aria-describedby="cashPaymentLabel" data-onchange="billing.fillPayableAmount('cash')" /><span class="pay-fill-off" data-i18n="ui.billing.fill">Fill</span><span class="pay-fill-on" data-i18n="ui.billing.filled">Filled</span><span class="pay-fill-hint" data-i18n="ui.billing.fill_hint">(put the whole bill here)</span></label>
+                <label class="pay-fill" title="Rest in cash" data-i18n-title="ui.billing.tick_cash"><input type="checkbox" id="cashCheckbox" aria-label="Rest in cash" data-i18n-aria-label="ui.billing.tick_cash" data-onchange="billing.fillPayableAmount('cash')" /></label>
                 <div class="adorn bill-money">
                     <span class="adorn-pre" aria-hidden="true">₹</span>
                     <input type="text" class="input" inputmode="decimal" data-money autocomplete="off" id="cashPayment" enterkeyhint="next" data-oninput="billing.updatePaymentTotal()" placeholder="0" />
@@ -170,7 +170,7 @@
 
             <div class="pay-line">
                 <label for="dueAmount" id="dueAmountLabel" data-i18n="ui.billing.due_label">Due</label>
-                <label class="pay-fill" title="Fill: put the whole bill here" data-i18n-title="ui.billing.fill_all"><input type="checkbox" id="dueCheckbox" aria-describedby="dueAmountLabel" data-onchange="billing.fillPayableAmount('due')" /><span class="pay-fill-off" data-i18n="ui.billing.fill">Fill</span><span class="pay-fill-on" data-i18n="ui.billing.filled">Filled</span><span class="pay-fill-hint" data-i18n="ui.billing.fill_hint">(put the whole bill here)</span></label>
+                <label class="pay-fill" title="Rest as due" data-i18n-title="ui.billing.tick_due"><input type="checkbox" id="dueCheckbox" aria-label="Rest as due" data-i18n-aria-label="ui.billing.tick_due" data-onchange="billing.fillPayableAmount('due')" /></label>
                 <div class="adorn bill-money">
                     <span class="adorn-pre" aria-hidden="true">₹</span>
                     <input type="text" class="input" inputmode="decimal" data-money autocomplete="off" id="dueAmount" enterkeyhint="next" data-oninput="billing.updatePaymentTotal()" placeholder="0" />
@@ -333,7 +333,7 @@
 
             <div class="pay-line">
                 <label for="saleOnlinePayment" id="saleOnlinePaymentLabel" data-i18n="ui.billing.online_label">Online</label>
-                <label class="pay-fill" title="Fill: put the whole bill here" data-i18n-title="ui.billing.fill_all"><input type="checkbox" id="saleOnlineCheckbox" aria-describedby="saleOnlinePaymentLabel" data-onchange="billing.fillReceivableAmount('online')" /><span class="pay-fill-off" data-i18n="ui.billing.fill">Fill</span><span class="pay-fill-on" data-i18n="ui.billing.filled">Filled</span><span class="pay-fill-hint" data-i18n="ui.billing.fill_hint">(put the whole bill here)</span></label>
+                <label class="pay-fill" title="Rest by online" data-i18n-title="ui.billing.tick_online"><input type="checkbox" id="saleOnlineCheckbox" aria-label="Rest by online" data-i18n-aria-label="ui.billing.tick_online" data-onchange="billing.fillReceivableAmount('online')" /></label>
                 <div class="adorn bill-money">
                     <span class="adorn-pre" aria-hidden="true">₹</span>
                     <input type="text" class="input" inputmode="decimal" data-money autocomplete="off" id="saleOnlinePayment" enterkeyhint="next" data-oninput="billing.updateSalePaymentTotal()" placeholder="0" />
@@ -341,7 +341,7 @@
             </div>
             <div class="pay-line">
                 <label for="saleCashPayment" id="saleCashPaymentLabel" data-i18n="ui.billing.cash_label">Cash</label>
-                <label class="pay-fill" title="Fill: put the whole bill here" data-i18n-title="ui.billing.fill_all"><input type="checkbox" id="saleCashCheckbox" aria-describedby="saleCashPaymentLabel" data-onchange="billing.fillReceivableAmount('cash')" /><span class="pay-fill-off" data-i18n="ui.billing.fill">Fill</span><span class="pay-fill-on" data-i18n="ui.billing.filled">Filled</span><span class="pay-fill-hint" data-i18n="ui.billing.fill_hint">(put the whole bill here)</span></label>
+                <label class="pay-fill" title="Rest in cash" data-i18n-title="ui.billing.tick_cash"><input type="checkbox" id="saleCashCheckbox" aria-label="Rest in cash" data-i18n-aria-label="ui.billing.tick_cash" data-onchange="billing.fillReceivableAmount('cash')" /></label>
                 <div class="adorn bill-money">
                     <span class="adorn-pre" aria-hidden="true">₹</span>
                     <input type="text" class="input" inputmode="decimal" data-money autocomplete="off" id="saleCashPayment" enterkeyhint="next" data-oninput="billing.updateSalePaymentTotal()" placeholder="0" />
@@ -355,7 +355,7 @@
 
             <div class="pay-line">
                 <label for="saleDueAmount" id="saleDueAmountLabel" data-i18n="ui.billing.due_label">Due</label>
-                <label class="pay-fill" title="Fill: put the whole bill here" data-i18n-title="ui.billing.fill_all"><input type="checkbox" id="saleDueCheckbox" aria-describedby="saleDueAmountLabel" data-onchange="billing.fillReceivableAmount('due')" /><span class="pay-fill-off" data-i18n="ui.billing.fill">Fill</span><span class="pay-fill-on" data-i18n="ui.billing.filled">Filled</span><span class="pay-fill-hint" data-i18n="ui.billing.fill_hint">(put the whole bill here)</span></label>
+                <label class="pay-fill" title="Rest as due" data-i18n-title="ui.billing.tick_due"><input type="checkbox" id="saleDueCheckbox" aria-label="Rest as due" data-i18n-aria-label="ui.billing.tick_due" data-onchange="billing.fillReceivableAmount('due')" /></label>
                 <div class="adorn bill-money">
                     <span class="adorn-pre" aria-hidden="true">₹</span>
                     <input type="text" class="input" inputmode="decimal" data-money autocomplete="off" id="saleDueAmount" enterkeyhint="next" data-oninput="billing.updateSalePaymentTotal()" placeholder="0" />

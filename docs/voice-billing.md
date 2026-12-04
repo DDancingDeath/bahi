@@ -30,7 +30,7 @@ or English, in either script:
 | Rate | "rate 26", "bhav 26" | The last line heard, else the Rate box |
 | Payment | "cash 500", "500 cash", "nakad 500", "online 300", "UPI / PhonePe / GPay / Paytm 300", "udhaar 200" | Cash / Online / Due boxes |
 | Rest | "baaki udhaar", "rest due", "baad mein", "udhaar" alone; "baaki cash", "baaki online" | Rest → due (the page's own logic), or the rest in that box |
-| Whole bill | "pura cash", "full cash", "sab online", "pura udhaar" | As ticking that box's Fill |
+| Whole bill | "pura cash", "full cash", "sab online", "pura udhaar" | The whole bill in that row, 0 in the others |
 | Labour (Purchase) | "labour 60", "majdoori 60", "hammali 60" | The Labour box (as typed) |
 | Labour per bag | "labour 6 per bag", "labour 6 bori ka" | ₹6 × the bill's heavy bags, in the Labour box |
 | Labour off / on | "labour band", "labour charge band", "labour off", "labour nahi", "no labour", "मज़दूरी बंद"; "labour on" | The Labour switch |

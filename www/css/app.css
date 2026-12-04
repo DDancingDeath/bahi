@@ -6424,99 +6424,29 @@ select.voice-unclear {
   color: var(--ink);
 }
 
-/* "Fill" puts the whole bill in that row: the row's tick box, drawn as a text button. Ticked it reads
-   "Filled ✓" on a solid fill; its name is the visible word plus the hidden hint (.pay-fill-hint). */
+/* Each payment row's tick box (.pay-fill): ticking puts the whole bill in that row, unticking puts 0;
+   it is ticked whenever the row has an amount. The label is the 44 px tap target. */
 :is(#billing, .bill-page) .pay-line > .pay-fill {
-  position: relative;
   display: inline-flex;
   flex: none;
-  align-items: stretch;
-  min-width: 48px;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
   margin: 0;
-  color: var(--accent-text);
-  font-size: var(--fs-sm);
-  font-weight: var(--w-label);
   cursor: pointer;
 }
 
 :is(#billing, .bill-page) .pay-line > .pay-fill > input {
-  position: absolute;
-  inset: 0;
-  z-index: var(--z-base);
-  width: 100%;
-  height: 100%;
+  width: 24px;
+  height: 24px;
   margin: 0;
-  opacity: 0;
+  accent-color: var(--accent-text);
   cursor: pointer;
 }
 
-:is(#billing, .bill-page) .pay-line > .pay-fill > span {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  padding: 0 var(--sp-2);
-  border: 2px solid transparent;
-  border-radius: var(--r-control);
-  color: inherit;
-  font-size: inherit;
-  font-weight: inherit;
-  white-space: nowrap;
-}
-
-:is(#billing, .bill-page) .pay-line > .pay-fill > .pay-fill-on,
-:is(#billing, .bill-page) .pay-line > .pay-fill > input:checked ~ .pay-fill-off {
-  display: none;
-}
-
-:is(#billing, .bill-page) .pay-line > .pay-fill > input:checked ~ .pay-fill-on {
-  display: flex;
-  border-color: var(--accent-text);
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-ink);
-  font-weight: var(--w-strong);
-}
-
-:is(#billing, .bill-page) .pay-line > .pay-fill > .pay-fill-on::after {
-  content: "✓" / "";
-  margin-left: var(--sp-1);
-}
-
-:is(#billing, .bill-page) .pay-line > .pay-fill > .pay-fill-hint {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-@media (hover: hover) {
-  :is(#billing, .bill-page) .pay-line > .pay-fill:hover > input:not(:checked) ~ .pay-fill-off {
-    background: var(--state-hover);
-  }
-}
-
-:is(#billing, .bill-page) .pay-line > .pay-fill > input:focus-visible ~ span {
-  box-shadow: var(--focus);
-}
-
-#billing #saleSection .pay-line > .pay-fill {
-  color: var(--positive);
-}
-
-#billing #saleSection .pay-line > .pay-fill > input:checked ~ .pay-fill-on {
-  border-color: var(--positive);
-  background: var(--btn-sale-bg);
-  color: var(--btn-sale-ink);
-}
-
-@media (forced-colors: active) {
-  :is(#billing, .bill-page) .pay-line > .pay-fill > input:checked ~ .pay-fill-on {
-    outline: 2px solid Highlight;
-  }
+#billing #saleSection .pay-line > .pay-fill > input {
+  accent-color: var(--positive);
 }
 
 :is(#billing, .bill-page) .bill-notes > .bill-note-print {
@@ -8665,7 +8595,7 @@ tr.bill-check-line .bill-check-msg {
 
 /* Needs attention: Today's one-line disclosure; inside, compact rows with the kg right-aligned */
 .stock-attn {
-  margin-bottom: var(--sp-3);
+  margin-bottom: var(--sp-4);
 }
 
 .stock-attn-list {
@@ -8714,8 +8644,42 @@ tr.bill-check-line .bill-check-msg {
   flex: none;
 }
 
+/* One row: search and the Needs attention chip, its panel below (as History's search + Filters) */
+.stock-find {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
 .stock-search {
-  margin-bottom: var(--sp-4);
+  flex: 1;
+  min-width: 0;
+}
+
+.stock-attn-chip {
+  flex: none;
+  gap: var(--sp-1);
+  padding-inline: var(--sp-2);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--w-strong);
+}
+
+.stock-attn-chip.tone-neg {
+  color: var(--negative);
+}
+
+.stock-attn-chip.tone-warn {
+  color: var(--warning);
+}
+
+.stock-attn-chev {
+  display: inline-flex;
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.stock-attn-chip[aria-expanded="true"] .stock-attn-chev {
+  transform: rotate(180deg);
 }
 
 .stock-rows {
@@ -8923,11 +8887,31 @@ tr.bill-check-line .bill-check-msg {
   display: none;
 }
 
-/* Adjustment reasons as one-tap chips (U-77) */
-.adjust-reasons {
+/* Reason select and note on one row (owner, 2026-12-04); stacked only on the narrowest phones */
+.adjust-note-line {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--sp-2);
+}
+
+.adjust-note-line > select {
+  flex: none;
+  width: auto;
+  max-width: 45%;
+}
+
+.adjust-note-line > .input:not(select) {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 319.98px) {
+  .adjust-note-line {
+    flex-direction: column;
+  }
+
+  .adjust-note-line > select {
+    max-width: none;
+  }
 }
 
 /* ---- css/charts.css ---- */
