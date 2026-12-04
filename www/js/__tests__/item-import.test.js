@@ -93,6 +93,16 @@ describe('planItemImport', () => {
         expect(plan.adds).toEqual([]);
     });
 
+    test('Notes column is exported as "Notes"; import reads it and the old "Contact Person" header', () => {
+        expect(itemToSheetRow(catalogue()[1])).toMatchObject({ Notes: 'Ram' });
+        expect(itemToSheetRow(catalogue()[1])).not.toHaveProperty('Contact Person');
+        const plan = planItemImport([
+            { ID: 'a', 'Item Name': 'Chana', Notes: 'Buy before Diwali' },
+            { ID: 'b', 'Item Name': 'Gehu', 'Contact Person': 'Shyam' }
+        ], catalogue());
+        expect(plan.updates.map(u => u.fields.contactPerson)).toEqual(['Buy before Diwali', 'Shyam']);
+    });
+
     test('parseRateCell', () => {
         expect(parseRateCell('41,42')).toEqual({ rates: [41, 42], error: null });
         expect(parseRateCell(45)).toEqual({ rates: [45], error: null });

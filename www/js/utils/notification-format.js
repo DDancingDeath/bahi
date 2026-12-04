@@ -123,7 +123,7 @@ const MEMBER_LABEL = { en: 'Member', hi: 'सदस्य' };
 const FIELD_LABELS = {
     name: { en: 'name', hi: 'नाम' },
     hindiName: { en: 'Hindi name', hi: 'हिंदी नाम' },
-    contactPerson: { en: 'contact', hi: 'संपर्क' }
+    contactPerson: { en: 'notes', hi: 'नोट' }
 };
 
 /**
