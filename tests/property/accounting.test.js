@@ -287,7 +287,7 @@ test('AC6 drawer expected cash = opening + cash in − cash out (sampled days)',
 function todayScreen(s, ms) {
     const ids = ['todayTotalPurchases', 'todayPurchaseCount', 'todayTotalSales', 'todaySaleCount', 'todayLaborCost', 'todayBusinessExpenses',
         'todayBusinessExpenseCount', 'todayPersonalExpenses', 'todayPersonalExpenseCount', 'todayTotalIn', 'todayTotalOut', 'todayNetCashFlow',
-        'todayCashFlowLabel', 'todayCashReceived', 'todayOnlineReceived', 'todayCashPaid', 'todayOnlinePaid', 'todayTotalCashFlow',
+        'todayCashReceived', 'todayOnlineReceived', 'todayCashPaid', 'todayOnlinePaid', 'todayTotalCashFlow',
         'todayDueReceived', 'todayDuePaid', 'todayDueToReceive', 'todayDueToPay', 'todayPurchaseItems', 'todaySaleItems'];
     document.body.innerHTML = ids.map(id => `<div id="${id}"></div>`).join('');
     jest.setSystemTime(new Date(ms));

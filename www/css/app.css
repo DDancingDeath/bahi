@@ -2603,6 +2603,12 @@ a.row:active {
   color: var(--ink);
 }
 
+/* A hero without a caption (Today's net, owner 2026-12-04) starts with the figure: no gap above it */
+.hero > .hero-num:first-child,
+.hero > .hero-fig:first-child {
+  margin-top: 0;
+}
+
 /* ⋯ menu (ui/menus.js): <details class="menu"> with a ⋯ <summary> and a .panel.menu-list that floats over what is
    below, anchored to ⋯, so the row never moves; menus.js keeps it in the window and above the phone tab bar (data-up) */
 .menu {
@@ -7294,12 +7300,6 @@ tr.bill-check-line .bill-check-msg {
   min-width: 0;
 }
 
-/* The period as the shared chip (U-61); its whole text shows (Since 1 Sep 2026) */
-.history-date-filter > select.period-preset {
-  flex: 0 1 auto;
-  max-width: 100%;
-}
-
 .history-custom-range {
   display: flex;
   flex-wrap: wrap;
@@ -7478,12 +7478,13 @@ tr.bill-check-line .bill-check-msg {
   font-weight: var(--w-regular);
 }
 
-/* Chips wrap inside the card instead of running off a narrow phone (#68: 14 px text) */
+/* Chips wrap inside the card instead of running off a narrow phone (#68: 14 px text); on their own line they stay right, under the amount */
 [data-bill-row] .bill-row__chips {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
-  margin: 0;
+  margin: 0 0 0 auto;
+  justify-content: flex-end;
   gap: var(--sp-1);
   font-size: var(--fs-caption);
 }
@@ -7776,16 +7777,30 @@ tr.bill-check-line .bill-check-msg {
 }
 
 .exp-templates {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2);
   margin-bottom: var(--sp-3);
 }
 
-.exp-templates-label {
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
+/* Date, Paid by and Remarks closed to one row ("Today · Cash"), opened when needed (2026-12-04) */
+.exp-details .disclosure-toggle {
+  min-height: var(--tap-min);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--input-border);
+  border-radius: var(--r-control);
+}
+
+.exp-details .disclosure-summary {
+  color: var(--ink-2);
+  font-size: var(--fs-body);
+}
+
+.exp-details .disclosure-body {
+  border-top: none;
+}
+
+.exp-details .disclosure-body:not([hidden]) {
+  display: grid;
+  gap: var(--sp-5);
+  padding-top: var(--sp-5);
 }
 
 .exp-voided {
@@ -7874,7 +7889,8 @@ tr.bill-check-line .bill-check-msg {
   color: var(--negative);
 }
 
-/* History top on one row (U-73): date choice and search side by side, the "Date" label for screen readers only */
+/* History top on one row (2026-12-04): search, its ⓘ and the Filters button; the period, the Sale
+   Type and "Show voided bills" are in the Filters panel under it */
 .history-controls {
   display: flex;
   flex-wrap: wrap;
@@ -7883,23 +7899,57 @@ tr.bill-check-line .bill-check-msg {
   margin-bottom: var(--sp-2);
 }
 
-.history-controls > .history-date-filter {
-  flex: 1 1 calc(3 * var(--sp-10));
-  margin-bottom: 0;
-}
-
 .history-controls > .history-search {
-  flex: 2 1 calc(5 * var(--sp-10));
+  flex: 1 1 100%;
   margin-bottom: 0;
 }
 
-.history-controls .history-date-label {
+/* The Filters button with the count of filters that are on */
+.history-filters-open {
+  position: relative;
+}
+
+.history-filter-count {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+  top: 0;
+  right: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-full);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-caption);
+  font-weight: var(--w-strong);
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-filter-count[hidden],
+.history-date-filter[hidden],
+.history-filters[hidden],
+.history-voided[hidden] {
+  display: none;
+}
+
+.history-filters {
+  display: grid;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+
+.history-filters > .history-date-filter {
+  margin-bottom: 0;
+}
+
+.history-voided {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: var(--tap-min);
+  font-size: var(--fs-sm);
 }
 
 .history-search > .search-clear[hidden] {
@@ -8524,14 +8574,89 @@ tr.bill-check-line .bill-check-msg {
   display: none;
 }
 
-.stock-metrics {
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  margin-bottom: var(--sp-4);
+/* Short tab names on one line, also at 320 px and in Hindi */
+.stock-seg > button {
+  padding-inline: var(--sp-2);
+  white-space: nowrap;
 }
 
-.stock-metrics[hidden],
-.stock-metrics > .metric[hidden] {
+/* One summary line: "37 items · 1,77,340.7 kg · ≈₹86,54,892 ⓘ" */
+.stock-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-line[hidden],
+.stock-line > [hidden],
+.stock-attention[hidden] {
   display: none;
+}
+
+.stock-line > span:not([id$="Tip"]) {
+  white-space: nowrap;
+}
+
+.stock-line > span + span:not([id$="Tip"])::before {
+  content: '·';
+  margin-right: var(--sp-2);
+  color: var(--ink-3);
+}
+
+/* Needs attention: Today's one-line disclosure; inside, compact rows with the kg right-aligned */
+.stock-attn {
+  margin-bottom: var(--sp-3);
+}
+
+.stock-attn-list {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-4) var(--sp-2);
+  list-style: none;
+}
+
+.stock-attn-line,
+.stock-attn-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--sp-8);
+  font-size: var(--fs-sm);
+}
+
+.stock-attn-head {
+  margin-top: var(--sp-1);
+  color: var(--ink-3);
+}
+
+.stock-attn-name {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stock-attn-level {
+  color: var(--ink-3);
+  font-size: var(--fs-caption);
+  white-space: nowrap;
+}
+
+.stock-attn-qty {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--w-strong);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.stock-doubtful > .btn {
+  flex: none;
 }
 
 .stock-search {
@@ -8573,13 +8698,23 @@ tr.bill-check-line .bill-check-msg {
   padding: 0;
 }
 
-[data-stock-low] {
-  margin-bottom: var(--sp-4);
+/* Item row: name (and the owner's 32 px alert bell) over ₹/kg; kg and ≈₹ on the right */
+.stock-name {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
 }
 
-.stock-low-list {
-  margin: var(--sp-1) 0 0;
-  padding-left: var(--sp-4);
+.stock-act {
+  flex: none;
+  width: var(--sp-8);
+  min-height: var(--sp-8);
+  color: var(--ink-3);
+}
+
+.stock-rows .row-trail .row-meta {
+  white-space: nowrap;
 }
 
 .stock-note {
@@ -11976,6 +12111,7 @@ div.ins-wide,
   }
 
   [data-bill-row] .bill-row__chips {
+    margin: 0;
     justify-content: flex-end;
     flex-wrap: wrap;
   }

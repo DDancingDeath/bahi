@@ -1,6 +1,6 @@
 /**
- * @fileoverview History page review fixes: Purchase | Sale | Wholesale tabs
- * (Wholesale is the Wholesale page's old History tab, F14), old-app
+ * @fileoverview History page review fixes: Purchase | Sale tabs, Sale's Type filter All / Retail / Wholesale
+ * (2026-12-04; Type = Wholesale replaces the old Wholesale tab, F14), old-app
  * carried dues hidden behind a per-tab toggle, one aligned row layout shared
  * with Wholesale's recent bills, and the plain "not updated live" notice.
  */
@@ -15,7 +15,7 @@ import path from 'path';
 import { AppState } from '../utils/state.js';
 import { HistoryManager } from '../modules/history.js';
 import { WholesaleSalesManager } from '../modules/wholesale-sales.js';
-import { HISTORY_TAB_KEY, HISTORY_FILTER_KEY } from '../utils/history-filters.js';
+import { HISTORY_TAB_KEY, HISTORY_KIND_KEY, HISTORY_FILTER_KEY } from '../utils/history-filters.js';
 import { BILL_ROW_SLOTS, byNameHtml, paymentChipsHtml } from '../ui/bill-row.js';
 import { setLang } from '../i18n/index.js';
 import { resolveRoute } from '../ui/navigation.js';
@@ -41,8 +41,11 @@ const opening = (id, timestamp, amount = 2500) => bill(id, timestamp, {
 const html = `
     <div id="history">
       <div class="history-type-filter">
-        <button data-type="purchase"></button><button data-type="sale"></button><button data-type="wholesale" hidden></button>
+        <button data-type="purchase"></button><button data-type="sale"></button>
       </div>
+      <button id="historyFilterBtn"><span id="historyFilterCount" hidden></span></button>
+      <div id="historyKindField" hidden><div class="history-kind-filter">
+        <button data-kind="all"></button><button data-kind="retail"></button><button data-kind="wholesale"></button></div></div>
       <select id="historyDatePreset"><option value="all"></option><option value="today"></option>
         <option value="yesterday"></option><option value="week"></option><option value="month"></option>
         <option value="lastMonth"></option><option value="custom"></option></select>
@@ -62,7 +65,7 @@ beforeEach(() => {
     document.body.innerHTML = html;
     sessionStorage.clear();
     localStorage.clear();
-    Object.assign(HistoryManager, { filter: null, homeTab: null, homeDates: null, pageKey: '', viewMode: 'card', showOpening: { purchase: false, sale: false, wholesale: false } });
+    Object.assign(HistoryManager, { filter: null, homeTab: null, homeDates: null, pageKey: '', viewMode: 'card', showOpening: { purchase: false, sale: false } });
     delete window.FirebaseService;
     window.app = { nav: { showTab: jest.fn() } };
     AppState.historyLoadedFrom = 0;
@@ -73,7 +76,11 @@ beforeEach(() => {
     AppState.salesHistory = [bill('W1', day(0, 12), { source: 'sales-tab' }), bill('W2', day(-5)), opening('W-OLD-1', day(-6))];
 });
 
-describe('History tabs: Purchase | Sale (retail + wholesale) | Wholesale', () => {
+const pressed = (sel) => document.querySelector(`${sel}[aria-pressed="true"]`)?.dataset;
+const shownTab = () => pressed('.history-type-filter [data-type]')?.type;
+const shownKind = () => pressed('.history-kind-filter [data-kind]')?.kind;
+
+describe('History tabs: Purchase | Sale (retail + wholesale, Type filter in Filters)', () => {
     test('Sale lists retail and wholesale bills with a type tag for a role that may open Wholesale; the tab is remembered', () => {
         AppState.userRole = 'owner';
         HistoryManager.refreshHistory();
@@ -113,40 +120,74 @@ describe('History tabs: Purchase | Sale (retail + wholesale) | Wholesale', () =>
         HistoryManager.toggleView();
     });
 
-    test('Wholesale lists only wholesale bills (no type tag) and is remembered; its button shows for a role with Wholesale', () => {
+    test('Type = Wholesale lists only wholesale bills (no type tag) and is remembered; Retail only retail; the summary follows', () => {
         AppState.userRole = 'owner';
-        HistoryManager.filterHistory('wholesale');
+        HistoryManager.filterHistory('sale');
+        expect(document.getElementById('historyKindField').hidden).toBe(false);
+        expect(shownKind()).toBe('all');
+        expect(document.getElementById('historyFilterCount').hidden).toBe(true);
+
+        HistoryManager.setSaleKind('wholesale');
         expect(historyNos()).toEqual(['W1', 'W2']);
+        expect(shownTab()).toBe('sale');
+        expect(shownKind()).toBe('wholesale');
         expect(document.querySelectorAll('#historyList .bill-type-tag')).toHaveLength(0);
-        expect(document.querySelector('[data-type="wholesale"]').hidden).toBe(false);
-        expect(document.querySelector('[data-type="wholesale"]').getAttribute('aria-pressed')).toBe('true');
-        expect(localStorage.getItem(HISTORY_TAB_KEY)).toBe('wholesale');
+        expect(document.getElementById('historyRangeLabel').textContent).toBe('2 bills · ₹200');
+        expect(document.getElementById('historyFilterCount').textContent).toBe('1');
+        expect([localStorage.getItem(HISTORY_TAB_KEY), localStorage.getItem(HISTORY_KIND_KEY)]).toEqual(['sale', 'wholesale']);
         expect(window.app.nav.showTab).not.toHaveBeenCalled();
 
         const row = document.querySelector('#historyList [data-bill-row]');
         expect(row.getAttribute('data-onclick')).toBe("history.viewBill('id:W1', 'wholesale')");
         HistoryManager.toggleView();
         expect([...document.querySelectorAll('#historyList tbody tr.bill-table__row')].map(r => r.querySelector('.bill-table__no').textContent)).toEqual(['#W1', '#W2']);
+        expect(document.querySelectorAll('#historyList .bill-table__row .bill-type-tag')).toHaveLength(0);
         HistoryManager.toggleView();
 
-        HistoryManager.filter = null; // app reopened, or an old saved filter
+        HistoryManager.setSaleKind('retail');
+        expect(historyNos()).toEqual(['S20261022-005']);
+        expect(document.getElementById('historyRangeLabel').textContent).toBe('1 bill · ₹100');
+
+        // Purchase has no Type filter and does not count it
+        HistoryManager.filterHistory('purchase');
+        expect(document.getElementById('historyKindField').hidden).toBe(true);
+        expect(document.getElementById('historyFilterCount').hidden).toBe(true);
+        HistoryManager.filterHistory('sale');
+        expect(shownKind()).toBe('retail');
+    });
+
+    test('back-compat: an old "wholesale" tab (saved filter, remembered tab, button value) opens Sale with Type = Wholesale', () => {
+        AppState.userRole = 'owner';
         sessionStorage.setItem(HISTORY_FILTER_KEY, JSON.stringify({ type: 'wholesale', preset: 'all' }));
         HistoryManager.refreshHistory();
+        expect([shownTab(), shownKind()]).toEqual(['sale', 'wholesale']);
         expect(historyNos()).toEqual(['W1', 'W2']);
+
+        HistoryManager.filter = null;
+        sessionStorage.clear();
+        localStorage.setItem(HISTORY_TAB_KEY, 'wholesale'); // remembered by the app before 2026-12-04
+        HistoryManager.refreshHistory();
+        expect([shownTab(), shownKind()]).toEqual(['sale', 'wholesale']);
+
+        HistoryManager.setSaleKind('all');
+        HistoryManager.filterHistory('wholesale');
+        expect([shownTab(), shownKind()]).toEqual(['sale', 'wholesale']);
+        HistoryManager.renderHistory('purchase');
+        HistoryManager.renderHistory('wholesale');
+        expect([shownTab(), shownKind()]).toEqual(['sale', 'wholesale']);
         expect(resolveRoute('wholesale-history')).toEqual({ id: 'wholesale-history', tab: 'history', section: 'wholesale', needs: 'wholesale-sales', nav: 'history' });
     });
 
-    test('NEW-01: Wholesale bills shows the Wholesale tab for that visit only; a plain visit is back on the remembered tab', () => {
+    test('NEW-01: Wholesale bills shows Sale with Type = Wholesale for that visit only; a plain visit is back on the remembered tab and Type', () => {
         AppState.userRole = 'owner';
-        const shown = () => document.querySelector('.history-type-filter [aria-pressed="true"]')?.dataset.type;
         HistoryManager.open('wholesale');
-        expect(shown()).toBe('wholesale');
+        expect([shownTab(), shownKind()]).toEqual(['sale', 'wholesale']);
         expect(historyNos()).toEqual(['W1', 'W2']);
         expect(localStorage.getItem(HISTORY_TAB_KEY)).toBeNull();
         HistoryManager.setDatePreset('all');
-        expect(JSON.parse(sessionStorage.getItem(HISTORY_FILTER_KEY)).type).toBe('purchase');
+        expect(JSON.parse(sessionStorage.getItem(HISTORY_FILTER_KEY))).toMatchObject({ type: 'purchase', kind: 'all' });
         HistoryManager.open(null);
-        expect(shown()).toBe('purchase');
+        expect(shownTab()).toBe('purchase');
         expect(historyNos()).toEqual(['P1']);
 
         HistoryManager.filterHistory('sale');
@@ -154,14 +195,19 @@ describe('History tabs: Purchase | Sale (retail + wholesale) | Wholesale', () =>
         HistoryManager.filter = null; // app reopened during the link's visit
         HistoryManager.homeTab = null;
         HistoryManager.open(null);
-        expect(shown()).toBe('sale');
+        expect([shownTab(), shownKind()]).toEqual(['sale', 'all']);
 
-        // The Wholesale tab tapped on History itself is remembered, as before
+        // The Sale tab tapped during the visit is the user's own Type (All), as the Sale tab was before
         HistoryManager.open('wholesale');
-        HistoryManager.filterHistory('wholesale');
+        HistoryManager.filterHistory('sale');
+        expect([shownTab(), shownKind()]).toEqual(['sale', 'all']);
+
+        // Type = Wholesale picked on History itself is remembered
+        HistoryManager.open('wholesale');
+        HistoryManager.setSaleKind('wholesale');
         HistoryManager.open(null);
-        expect(shown()).toBe('wholesale');
-        expect(localStorage.getItem(HISTORY_TAB_KEY)).toBe('wholesale');
+        expect([shownTab(), shownKind()]).toEqual(['sale', 'wholesale']);
+        expect(localStorage.getItem(HISTORY_KIND_KEY)).toBe('wholesale');
     });
 
     test('Today\'s bills row: History on Today for that visit only; a plain visit is back on the picked dates', () => {
@@ -183,24 +229,27 @@ describe('History tabs: Purchase | Sale (retail + wholesale) | Wholesale', () =>
         expect(resolveRoute('history-today')).toEqual({ id: 'history-today', tab: 'history', section: 'today', needs: null, nav: 'history' });
     });
 
-    test('a member without Wholesale gets Sale (retail only) for a remembered Wholesale tab, and no Wholesale button', () => {
+    test('a member without Wholesale gets Sale (retail only) for a remembered Wholesale tab, and no Type filter', () => {
         AppState.userRole = 'staff';
         AppState.settings = { roleAccess: { staff: { wholesale: false } } };
         localStorage.setItem(HISTORY_TAB_KEY, 'wholesale');
         HistoryManager.refreshHistory();
         expect(historyNos()).toEqual(['S20261022-005']);
-        expect(document.querySelector('[data-type="wholesale"]').hidden).toBe(true);
+        expect(document.getElementById('historyKindField').hidden).toBe(true);
+        expect(document.getElementById('historyFilterCount').hidden).toBe(true);
         expect(document.querySelector('[data-type="sale"]').getAttribute('aria-pressed')).toBe('true');
         AppState.settings = {};
     });
 
-    test('tab labels: Purchase | Sale | Wholesale in English, खरीद | बिक्री | थोक in Hindi', () => {
+    test('tab labels: Purchase | Sale in English, खरीद | बिक्री in Hindi; Type: All | Retail | Wholesale', () => {
         const tpl = read('templates/history.html');
         const keys = [...tpl.matchAll(/data-type="(?:purchase|sale|wholesale)"[^>]*>.*?data-i18n="([^"]+)"/g)].map(m => m[1]);
-        expect(keys).toEqual(['ui.history.tab_purchase', 'ui.history.tab_sale', 'ui.history.tab_wholesale']);
-        expect(keys.map(k => en[k])).toEqual(['Purchase', 'Sale', 'Wholesale']);
-        expect(keys.map(k => hi[k])).toEqual(['खरीद', 'बिक्री', 'थोक']);
-        expect(tpl).not.toMatch(/data-type="(all|retail)"/);
+        expect(keys).toEqual(['ui.history.tab_purchase', 'ui.history.tab_sale']);
+        expect(keys.map(k => en[k])).toEqual(['Purchase', 'Sale']);
+        expect(keys.map(k => hi[k])).toEqual(['खरीद', 'बिक्री']);
+        expect(tpl).not.toMatch(/data-type="(all|retail|wholesale)"/);
+        const kinds = [...tpl.matchAll(/data-kind="(\w+)"[^>]*data-i18n="([^"]+)"/g)].map(m => [m[1], en[m[2]], hi[m[2]]]);
+        expect(kinds).toEqual([['all', 'All', 'सभी'], ['retail', 'Retail', 'खुदरा'], ['wholesale', 'Wholesale', 'थोक']]);
     });
 });
 

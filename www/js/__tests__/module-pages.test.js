@@ -259,11 +259,11 @@ describe('Stock', () => {
         const text = rows().map(r => r.textContent.replace(/\s+/g, ' ').trim());
         expect(text).toHaveLength(3);
         expect(text[0]).toContain('Rice');
-        expect(text[0]).toContain('Avg cost ₹32/kg');   // (100×30 + 50×36) / 150
-        expect(text[0]).toContain('150 kg');
-        expect(text[0]).toContain('≈ ₹4,800');
+        expect(text[0]).toContain('₹32/kg');   // (100×30 + 50×36) / 150
+        expect(text[0]).toContain('150.0 kg');
+        expect(text[0]).toContain('≈₹4,800');
         expect(text[1]).toContain('Wheat');
-        expect(text[1]).toContain('40 kg');
+        expect(text[1]).toContain('40.0 kg');
         expect(text[2]).toContain('Old Bajra');
         expect(text[2]).toContain('Unmatched');
     });
@@ -272,10 +272,10 @@ describe('Stock', () => {
         AppState.userRole = 'staff';
         jest.spyOn(FirebaseService, 'getStock').mockResolvedValue(cloneStock());
         await StockManager.renderStock();
-        expect(rows()[0].textContent).toContain('150 kg');
+        expect(rows()[0].textContent).toContain('150.0 kg');
         expect(rows()[0].textContent).not.toContain('Available');
         expect(rows()[0].querySelector('[data-perm="stockValue"]')).not.toBeNull();
-        expect(rows()[1].textContent).toContain('40 kg');
+        expect(rows()[1].textContent).toContain('40.0 kg');
     });
 
     test('search filters rendered rows and shows "No items found"', async () => {
@@ -364,7 +364,7 @@ describe('Stock', () => {
 describe('Today (day.js)', () => {
     const IDS = ['todayTotalPurchases', 'todayPurchaseCount', 'todayTotalSales', 'todaySaleCount', 'todayLaborCost',
         'todayBusinessExpenses', 'todayPersonalExpenses', 'todayTotalIn', 'todayTotalOut', 'todayNetCashFlow',
-        'todayCashFlowLabel', 'todayCashReceived', 'todayOnlineReceived', 'todayCashPaid', 'todayOnlinePaid',
+        'todayHero', 'todayCashReceived', 'todayOnlineReceived', 'todayCashPaid', 'todayOnlinePaid',
         'todayDueReceived', 'todayDuePaid', 'todayDueToReceive', 'todayDueToPay', 'todayMeter', 'todayDetails', 'todayDetailsTitle', 'todayDetailsBody'];
     const val = (id) => document.getElementById(id).textContent;
     const money = (n) => formatRupees(n);
@@ -412,7 +412,7 @@ describe('Today (day.js)', () => {
         expect(val('todayCashPaid')).toBe(money(1000 + 230));
         expect(val('todayTotalIn')).toBe(money(3300));
         expect(val('todayTotalOut')).toBe(money(1730));
-        expect(val('todayCashFlowLabel')).toBe('More came in than went out');
+        expect(document.getElementById('todayHero').getAttribute('aria-label')).toBe(`Net today ${money(1570)}`);
         expect(val('todayNetCashFlow')).toBe(money(1570));
         expect(val('todayDueToReceive')).toBe(money(2495));
         expect(val('todayDueToPay')).toBe(money(1068));

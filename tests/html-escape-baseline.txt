@@ -42,7 +42,7 @@ www/js/modules/day.js: type
 www/js/modules/day.js: type
 www/js/modules/health.js: html (sink)
 www/js/modules/history.js: (toMoney(item.total) ?? toMoney(item.amount)) === null ? '—' : formatAmount(toMoney(item.total) ?? toMoney(item.amount), { exact: true }) ← formatAmount(toMoney(item.total) ?? toMoney(item.amount), { exact: true })
-www/js/modules/history.js: billTableHtml(bills, { openings: this.pageOpenings, voided: this.pageVoided, typeTags: type === 'sale', onclickFor: (bill) => `history.viewB (sink)
+www/js/modules/history.js: billTableHtml(bills, { openings: this.pageOpenings, voided: this.pageVoided, typeTags: type === 'sale' && this.pageKind === 'all', onclickFo (sink)
 www/js/modules/history.js: editsRowHtml(bill, 'history.showEdits()')
 www/js/modules/history.js: shownDate.bad ? badDateBadgeHtml() : '' ← badDateBadgeHtml()
 www/js/modules/history.js: toMoney(item.rate) === null ? '—' : formatAmount(item.rate, 'rate') ← formatAmount(item.rate, 'rate')
@@ -73,8 +73,6 @@ www/js/modules/items.js: rateIndex
 www/js/modules/items.js: rateIndex
 www/js/modules/miscellaneous.js: SyncStatus.chipHtml(payment.id)
 www/js/modules/miscellaneous.js: category
-www/js/modules/miscellaneous.js: category
-www/js/modules/miscellaneous.js: category (markup via this.renderSectionTools)
 www/js/modules/miscellaneous.js: i
 www/js/modules/miscellaneous.js: voidedBannerHtml(expense)
 www/js/modules/money.js: NaN (markup via barsSvg)
@@ -320,7 +318,7 @@ www/js/modules/statements.js: totals.purchases ← totals from dayBook(this.src(
 www/js/modules/statements.js: totals.sales ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
 www/js/modules/statements.js: totals.salesCount ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
 www/js/modules/statements.js: totals.withdrawals ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
-www/js/modules/stock.js: doubtfulRatesNoticeHtml(['purchase']) (sink)
+www/js/modules/stock.js: disclosureHtml({ key: 'stock-attention', id: 'stockAttn', line: true, title: tx('ui.stock.attention'), summary: `<strong class="${tone}">${H
 www/js/modules/voice-billing.js: value
 www/js/modules/wholesale-sales.js: editsRowHtml(sale, 'history.showEdits()')
 www/js/modules/wholesale-sales.js: index

@@ -79,6 +79,17 @@ describe('History filters (#160)', () => {
         expect(document.getElementById('historyDatePreset').value).toBe('today');
     });
 
+    test('summary line: "N bills · ₹total · Due ₹" with the period first only when it is not the default', () => {
+        AppState.purchaseHistory = [bill('P-today', day(0), { payment: { cash: 0, online: 0, due: 1 } }), bill('P-old', day(-40))];
+        HistoryManager.refreshHistory();
+        const label = document.getElementById('historyRangeLabel');
+        expect(label.textContent).toBe('2 bills · ₹2 · Due ₹1');
+        HistoryManager.setDatePreset('today');
+        expect(label.textContent).toMatch(/^\d{1,2} \w{3} \d{4} · 1 bill · ₹1 · Due ₹1$/);
+        HistoryManager.setDatePreset('all');
+        expect(label.textContent).toBe('2 bills · ₹2 · Due ₹1');
+    });
+
     test('custom range shows the date inputs; old "retail" / "all" values map to Sale / Purchase', () => {
         HistoryManager.setDatePreset('custom');
         expect(document.getElementById('historyCustomRange').hidden).toBe(false);

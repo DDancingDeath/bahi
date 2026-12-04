@@ -26,7 +26,7 @@ import { icon } from '../ui/icons.js';
 const tx = (key, params) => Helpers.escapeHtml(t(key, params));
 import { can, canOpenTab, canVoidExpenseWith } from '../utils/role-access.js';
 import { expenseTypeLabelKey, isLinkedExpense } from '../utils/linked-expense.js';
-import { expenseMode, formatAmount, isActiveExpense, isPersonalExpense } from '../utils/money.js';
+import { expenseMode, formatAmount, isActiveExpense, isPersonalExpense, moneyText } from '../utils/money.js';
 import { entryAmount } from '../utils/calc/billing.js';
 import { DEFAULT_EXPENSE_MODE, expenseDateFields, expenseDayRange, validateExpenseEntry } from '../utils/expense-entry.js';
 import { toLocalISODate, formatDate } from '../utils/dates.js';
@@ -74,7 +74,7 @@ export class ExpensesManager {
     /** Search of each section's list (#90): words and an expense type ('' = any). */
     static search = { business: { text: '', type: '' }, personal: { text: '', type: '' } };
 
-    /** Template chips on screen per section (#90), in chip order. */
+    /** Quick fill entries on screen per section (#90), in dropdown order. */
     static templates = { business: [], personal: [] };
 
     /**
@@ -154,6 +154,8 @@ export class ExpensesManager {
         const day = dateInput?.dataset.picked && dateInput.value ? dateInput.value : toLocalISODate(now);
         const problem = validateExpenseEntry({ day, mode }, { role: AppState.userRole, roleAccess: AppState.settings?.roleAccess, now });
         if (problem) {
+            // The day and mode are in the closed details row: open it to show what to fix
+            this.setDetailsOpen(category, true);
             UIManager.showModal(t(problem.key, problem.params));
             return null;
         }
@@ -195,7 +197,55 @@ export class ExpensesManager {
             }
             input.disabled = false;
             if (!input.dataset.picked || !input.value) input.value = range.max;
+            const box = formField(category, 'Details');
+            if (box && !box.dataset.prepared) {
+                box.dataset.prepared = '1';
+                box.addEventListener('change', () => this.updateDetailsSummary(category));
+                box.addEventListener('input', () => this.updateDetailsSummary(category));
+            }
+            this.updateDetailsSummary(category);
         });
+    }
+
+    /**
+     * The closed details row of a form (2026-12-04): "Today · Cash", the day as "3 Dec" when it
+     * isn't today, then the remarks when there are any.
+     * @param {'business'|'personal'} category
+     * @returns {string} plain text
+     */
+    static detailsSummary(category) {
+        const today = toLocalISODate(new Date());
+        const day = formField(category, 'Date')?.value || today;
+        const mode = formField(category, 'Mode')?.value || DEFAULT_EXPENSE_MODE;
+        const remarks = formField(category, 'Remarks')?.value.trim() || '';
+        return [
+            day === today ? t('ui.expenses.details_today') : formatDate(day, 'datetime'),
+            t(mode === 'online' ? 'ui.expenses.mode_online' : 'ui.expenses.mode_cash'),
+            remarks
+        ].filter(Boolean).join(' · ');
+    }
+
+    /** @param {'business'|'personal'} category */
+    static updateDetailsSummary(category) {
+        const el = formField(category, 'DetailsSummary');
+        if (el) el.textContent = this.detailsSummary(category);
+    }
+
+    /**
+     * Opens or closes a form's Date / Paid by / Remarks (closed by default and after a save).
+     * @param {'business'|'personal'} category
+     * @param {boolean} open
+     */
+    static setDetailsOpen(category, open) {
+        const toggle = formField(category, 'DetailsToggle');
+        const body = formField(category, 'DetailsBody');
+        if (toggle) toggle.setAttribute('aria-expanded', String(open));
+        if (body) body.hidden = !open;
+    }
+
+    /** @param {'business'|'personal'} category */
+    static toggleDetails(category) {
+        this.setDetailsOpen(category, formField(category, 'DetailsToggle')?.getAttribute('aria-expanded') !== 'true');
     }
 
     /**
@@ -244,6 +294,7 @@ export class ExpensesManager {
         }
         const mode = formField(category, 'Mode');
         if (mode) mode.value = DEFAULT_EXPENSE_MODE;
+        this.setDetailsOpen(category, false);
         this.prepareExpenseForms();
     }
 
@@ -463,24 +514,26 @@ export class ExpensesManager {
             filter.innerHTML = `<option value="">${tx('ui.expenses.all_types')}</option>`
                 + types.map(type => `<option value="${Helpers.escapeHtml(type)}"${type === selected ? ' selected' : ''}>${Helpers.escapeHtml(type)}</option>`).join('');
         }
-        const chips = formField(category, 'Templates');
-        if (chips) {
+        const picker = formField(category, 'Templates');
+        if (picker) {
             const templates = expenseTemplates(counted);
             this.templates[category] = templates;
-            chips.hidden = templates.length === 0;
-            chips.innerHTML = templates.length === 0 ? '' : `<span class="exp-templates-label">${tx('ui.expenses.templates_label')}</span>`
-                + templates.map((tpl, i) => `<button type="button" class="chip exp-template" data-onclick="expenses.applyTemplate('${category}', ${i})">${Helpers.escapeHtml(tpl.type)}${tpl.personName ? ` · ${Helpers.escapeHtml(tpl.personName)}` : ''} · ${moneyHtml(tpl.amount, { small: true })}</button>`).join('');
+            picker.hidden = templates.length === 0;
+            picker.innerHTML = templates.length === 0 ? '' : `<option value="">${tx('ui.expenses.templates_label')}</option>`
+                + templates.map((tpl, i) => `<option value="${i}">${Helpers.escapeHtml(tpl.type)}${tpl.personName ? ` · ${Helpers.escapeHtml(tpl.personName)}` : ''} · ${Helpers.escapeHtml(moneyText(tpl.amount, { small: true }))}</option>`).join('');
         }
     }
 
     /**
-     * A template chip (#90): fills the type, name and amount of the form; the
-     * user checks the day and mode and saves it (never saved by the tap).
+     * The Quick fill dropdown (#90; a dropdown, not chips, since 2026-12-04): fills the type,
+     * name and amount of the form, then shows "Quick fill" again; the user checks the day and
+     * mode and saves it (never saved by the pick).
      * @param {'business'|'personal'} category
-     * @param {number} index
+     * @param {HTMLSelectElement} select
      */
-    static applyTemplate(category, index) {
-        const tpl = this.templates[category]?.[index];
+    static applyTemplate(category, select) {
+        const tpl = this.templates[category]?.[select?.value];
+        if (select) select.value = '';
         if (!tpl) return;
         const set = (name, value) => { const el = formField(category, name); if (el) el.value = value; };
         set('Type', tpl.type);
@@ -783,6 +836,9 @@ export class ExpensesManager {
             dateInput.value = day;
             if (day !== toLocalISODate(new Date())) dateInput.dataset.picked = '1';
         }
+        const today = toLocalISODate(new Date());
+        this.setDetailsOpen(category, (!!day && day !== today) || expenseMode(expense) !== DEFAULT_EXPENSE_MODE || !!expense.remarks);
+        this.updateDetailsSummary(category);
         const replacing = { id: String(expense.id), category };
         this.replacing = replacing;
         // Clearing the amount (or leaving the tab) ends the re-entry: the next save is a plain new expense

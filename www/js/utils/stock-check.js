@@ -278,8 +278,9 @@ export function lowStockLevel(item, fallback = DEFAULT_LOW_STOCK_KG) {
 /**
  * Low-stock alert rows (S-LOW): catalogue items whose stock has been set at some
  * point and is now below their level (lowStockLevel; `threshold` is the default
- * level), named in the app language. Stock buckets that match no catalogue item
- * are left out (no raw ids on screen).
+ * level), named in the app language. An item's id bucket and its legacy-name buckets
+ * count together, as the Stock list merges them (S1). Stock buckets that match no
+ * catalogue item are left out (no raw ids on screen).
  * @param {Rec} stock AppState.stock ({ [key]: { quantity } })
  * @param {Array<Rec>} items catalogue
  * @param {Set<string>} stocked from stockedItemKeys()
@@ -288,16 +289,58 @@ export function lowStockLevel(item, fallback = DEFAULT_LOW_STOCK_KG) {
  */
 export function lowStockItems(stock, items, stocked, { lang = 'en', threshold = DEFAULT_LOW_STOCK_KG } = {}) {
     const catalogue = Array.isArray(items) ? items : [];
-    /** @type {Array<{key: string, name: string, quantity: number, level: number}>} */
-    const out = [];
+    /** @type {Map<string, {item: Rec, quantity: number, stocked: boolean}>} */
+    const byItem = new Map();
     Object.entries(stock || {}).forEach(([key, data]) => {
         const item = catalogue.find(i => i.id === key)
             || catalogue.find(i => normalize(i.name) === normalize(key) || normalize(i.hindiName) === normalize(key));
         if (!item) return;
-        const q = Number(data?.quantity) || 0;
+        const seen = byItem.get(item.id) || { item, quantity: 0, stocked: false };
+        seen.quantity = Math.round((seen.quantity + (Number(data?.quantity) || 0)) * 1000) / 1000;
+        seen.stocked = seen.stocked || stocked.has(item.id) || stocked.has(key);
+        byItem.set(item.id, seen);
+    });
+    /** @type {Array<{key: string, name: string, quantity: number, level: number}>} */
+    const out = [];
+    byItem.forEach(({ item, quantity: q, stocked: wasStocked }) => {
         const level = lowStockLevel(item, threshold);
-        if (level <= 0 || q >= level || !(stocked.has(item.id) || stocked.has(key))) return;
+        if (level <= 0 || q >= level || !wasStocked) return;
         out.push({ key: item.id, name: (lang === 'hi' && item.hindiName) ? item.hindiName : item.name, quantity: q, level });
     });
     return out.sort((a, b) => a.quantity - b.quantity || a.name.localeCompare(b.name));
+}
+
+/**
+ * The alert level most low-stock rows share (shown once behind ⓘ; a row with another level says its own). A tie
+ * goes to the default level when it is one of them, else the lower level.
+ * @param {Array<{level: number}>} rows from lowStockItems()
+ * @param {number} [fallback]
+ * @returns {number}
+ */
+export function lowStockCommonLevel(rows, fallback = DEFAULT_LOW_STOCK_KG) {
+    /** @type {Map<number, number>} */
+    const seen = new Map();
+    (rows || []).forEach(r => seen.set(r.level, (seen.get(r.level) || 0) + 1));
+    let best = fallback;
+    let most = 0;
+    [...seen.keys()].sort((a, b) => (a === fallback ? -1 : b === fallback ? 1 : a - b)).forEach(level => {
+        const n = seen.get(level) || 0;
+        if (n > most) { best = level; most = n; }
+    });
+    return best;
+}
+
+/**
+ * Needs attention on Stock (S-LOW, U-12): the low-stock rows plus every item below zero not among them (no level),
+ * most negative first.
+ * @param {Array<{key: string, name: string, quantity: number, level: number}>} low from lowStockItems()
+ * @param {Array<{key: string, name: string, quantity: number}>} belowZero
+ * @returns {Array<{key: string, name: string, quantity: number, level: ?number}>}
+ */
+export function attentionStockRows(low, belowZero) {
+    /** @type {Array<{key: string, name: string, quantity: number, level: ?number}>} */
+    const rows = [...(low || [])];
+    const seen = new Set(rows.map(r => r.key));
+    (belowZero || []).forEach(r => { if (!seen.has(r.key)) { seen.add(r.key); rows.push({ ...r, level: null }); } });
+    return rows.sort((a, b) => a.quantity - b.quantity || String(a.name).localeCompare(String(b.name)));
 }
