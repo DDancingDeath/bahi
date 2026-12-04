@@ -1,7 +1,7 @@
 # AI in Bahi: cost, quotas and privacy
 
 Status: living doc, started 4 Dec 2026 for #558. Decisions: [D-015](project/DECISIONS.md) (photo of
-weights), [D-027](project/DECISIONS.md) (Gemini privacy), [D-028](project/DECISIONS.md) (cash-gap
+weights), [D-028](project/DECISIONS.md) (Gemini privacy), [D-029](project/DECISIONS.md) (cash-gap
 investigator). The plan behind it is the owner's agentic learning plan (§2 gap "No AI cost, quota or
 privacy policy doc", §6.1, §6.2).
 
@@ -14,7 +14,7 @@ Firestore rules decide access, and the owner decides what changes. No AI answer 
 |---|---|---|---|---|
 | Photo of weights (#374) | Live, off until the owner switches it on | `gemini-3.5-flash-lite` (pinned, `PHOTO_WEIGHTS_MODEL`) | One shrunk photo of a weight sheet | [photo-weights.md](photo-weights.md) |
 | Ask: why is the cash short (#558 PR 1, ASK-8) | Live, owner only | **None**: plain checks on the phone | Nothing | [pages/ask.md](pages/ask.md), [calculations.md](calculations.md) ASK-8 |
-| Ask: AI cash-gap investigator (#558 PR 2) | Planned, `bahi-happa-dev` only | `gemini-3.5-flash-lite` (pinned) | Synthetic data only (D-027) | "PR 2 design" below |
+| Ask: AI cash-gap investigator (#558 PR 2) | Planned, `bahi-happa-dev` only | `gemini-3.5-flash-lite` (pinned) | Synthetic data only (D-028) | "PR 2 design" below |
 
 Ask's other answers (ASK-1 … ASK-7) use no AI either: a word matcher on the phone.
 
@@ -23,7 +23,7 @@ Ask's other answers (ASK-1 … ASK-7) use no AI either: a word matcher on the ph
 - **Free tier (Spark, unpaid Gemini Developer API):** Google's terms say not to send sensitive or
   confidential information, and content may be used to improve Google's products. Shop bills, party
   names, amounts and cash are confidential.
-- **Decision (D-027):** a feature that sends shop data is built and evaluated on **synthetic data on
+- **Decision (D-028):** a feature that sends shop data is built and evaluated on **synthetic data on
   `bahi-happa-dev`** only. Real data needs a recorded owner decision: the paid tier (Blaze), or a
   written check that what is sent isn't sensitive. Photo of weights is the accepted exception (a sheet
   of weights only, owner, 15 Nov 2026).
@@ -40,8 +40,8 @@ Ask's other answers (ASK-1 … ASK-7) use no AI either: a word matcher on the ph
 |---|---|---|
 | Firebase AI Logic requests per user | Default 100 a minute; **lower to 5** for the cash-gap agent | Firebase console › AI Logic › Settings (per project; dev first) |
 | Gemini free-tier requests per minute / day for the pinned model | Set by Google per model; **TBD: record the numbers from AI Studio's rate-limit page when PR 2 starts** | AI Studio |
-| Cash-gap investigations | **10 per owner per phone per day** (app counter, D-028) | PR 2 |
-| Tool calls per question | **8** (D-028); 2 failures in a row stop the loop | PR 2 |
+| Cash-gap investigations | **10 per owner per phone per day** (app counter, D-029) | PR 2 |
+| Tool calls per question | **8** (D-029); 2 failures in a row stop the loop | PR 2 |
 | Photo of weights | No cap of our own (about 10 a day expected); the free tier's limit is the cap | photo-weights.md |
 | App Check | Enforced on AI Logic since 2 Nov 2026; limited-use tokens on every call | security.md "App Check" |
 
@@ -96,9 +96,9 @@ Record measured numbers here (model, date, requests and tokens per investigation
 - **Prompt injection:** bill notes and remarks go in a field marked untrusted; there are no write
   tools, so an injected note can at most change wording, never data. Tested with a note that says
   "ignore previous instructions".
-- **Access and gate (D-028):** owner only; a per-phone switch in Settings, off by default (kept on the
+- **Access and gate (D-029):** owner only; a per-phone switch in Settings, off by default (kept on the
   phone, so **no Firestore rules change**: the rules file is near its 126,000-byte limit); shown only
-  when the Firebase project id ends in `-dev` until D-027 allows real data and the eval gate passes;
+  when the Firebase project id ends in `-dev` until D-028 allows real data and the eval gate passes;
   synthetic data from `tools/dev/load-sample-data.js` on dev.
 - **App Check and limits:** limited-use App Check tokens as photo of weights; no App Check key → no AI
   (checks-only); AI Logic per-user limit lowered to 5 a minute; 10 investigations a day per phone.
