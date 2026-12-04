@@ -518,3 +518,29 @@ describe('History date groups and Cards ⇄ Table (2026-12-04)', () => {
         expect(hi['ui.history.table_view']).toBeTruthy();
     });
 });
+
+describe('History item names in the app language (by itemId)', () => {
+    afterEach(() => {
+        setLang('en');
+        AppState.items = [];
+    });
+
+    test('Hindi shows the catalogue Hindi name for an English-stored line, in the row and the table', () => {
+        AppState.items = [{ id: 'mahua', name: 'Mahua', hindiName: 'महुआ' }];
+        AppState.purchaseHistory = [bill('P1', day(0), { items: [{ itemId: 'mahua', name: 'Mahua', qty: 6, rate: 40 }], totalPackets: 6 })];
+        setLang('hi');
+        HistoryManager.refreshHistory();
+        const meta = document.querySelector('#historyList [data-bill-row] .bill-row__items').textContent;
+        expect(meta).toContain('महुआ');
+        expect(meta).not.toContain('Mahua');
+        HistoryManager.toggleView();
+        const cell = document.querySelector('#historyList td.bill-table__items').textContent;
+        expect(cell).toContain('महुआ');
+        expect(cell).not.toContain('Mahua');
+        HistoryManager.toggleView();
+
+        setLang('en');
+        HistoryManager.refreshHistory();
+        expect(document.querySelector('#historyList [data-bill-row] .bill-row__items').textContent).toContain('Mahua');
+    });
+});

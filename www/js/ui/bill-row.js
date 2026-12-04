@@ -9,7 +9,9 @@
  */
 
 import { Helpers } from '../utils/helpers.js';
-import { t, tn } from '../i18n/index.js';
+import { t, tn, getLang } from '../i18n/index.js';
+import { AppState } from '../utils/state.js';
+import { lineItemIdentity } from '../utils/item-catalog.js';
 import { billTotal, formatAmount, formatRupees, hasBillAmount, isActiveBill, isOpeningRecord, openingAmount, outstandingDue, readPayment, UNKNOWN_AMOUNT, formatKg, formatRate } from '../utils/money.js';
 import { billDateOf } from '../utils/history-filters.js';
 import { ageInDays, dueTone } from '../utils/aging.js';
@@ -97,13 +99,23 @@ export function paymentChipsHtml(bill) {
 }
 
 /**
+ * A bill line's item name in the app language: the catalogue item by itemId (else its English or Hindi name),
+ * so an English-stored line shows the Hindi name in Hindi; a line matching no item keeps its own name.
+ * @param {Object} line
+ * @returns {string} plain text (caller escapes)
+ */
+export function lineItemName(line) {
+    return lineItemIdentity({ itemId: line?.itemId || line?.id, name: line?.name || line?.item }, AppState.items, getLang() === 'hi').label;
+}
+
+/**
  * "Wheat, Rice • 3 packets", or the opening-record summary.
  * @param {Object} bill
  * @returns {string} plain text (caller escapes)
  */
 export function billItemsText(bill) {
     if (isOpeningRecord(bill)) return t('ui.history.opening_summary');
-    const names = (Array.isArray(bill?.items) ? bill.items : []).map(item => item?.name).filter(Boolean).join(', ');
+    const names = (Array.isArray(bill?.items) ? bill.items : []).map(lineItemName).filter(Boolean).join(', ');
     const packets = bill?.totalPackets;
     const packetText = packets !== undefined && packets !== null && packets !== '' ? tn('ui.history.n_packets', packets) : '';
     return [names, packetText].filter(Boolean).join(' • ');
@@ -272,7 +284,7 @@ function tableItemsHtml(bill) {
     if (isOpeningRecord(bill) || items.length === 0) return Helpers.escapeHtml(billItemsText(bill));
     return items.map(item => {
         const rate = item?.rate === undefined || item?.rate === null || item?.rate === '' ? '—' : formatRate(item.rate);
-        return `<div class="bill-table__item">${Helpers.escapeHtml(item?.name || '')} · ${formatKg(item?.qty || item?.quantity)} kg × ${rate}</div>`;
+        return `<div class="bill-table__item">${Helpers.escapeHtml(lineItemName(item))} · ${formatKg(item?.qty || item?.quantity)} kg × ${rate}</div>`;
     }).join('');
 }
 
