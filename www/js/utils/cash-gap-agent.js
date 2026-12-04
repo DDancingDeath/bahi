@@ -37,6 +37,7 @@ export const LIST_LIMIT = 60;
 const TEXT_MAX = 40;
 const SUMMARY_MAX = 400;
 const NOTE_MAX = 200;
+const DEVANAGARI_ZERO = 0x966;
 /** What the model is asked (ASK-8's question, fixed wording). */
 export const QUESTION = 'Why does the counted cash differ from the expected cash on this day? Find the most likely causes.';
 
@@ -116,7 +117,7 @@ export function cleanText(text) {
     return String(text ?? '')
         .normalize('NFC')
         .replace(/\p{Cc}/gu, ' ')
-        .replace(/\d[\d\s-]{5,}\d/g, '#')
+        .replace(/\p{Nd}[\p{Nd}\s.()/-]{5,}\p{Nd}/gu, '#')
         .replace(/[<>`{}[\]\\]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim()
@@ -398,7 +399,10 @@ export function parseAnswer(text) {
  * @param {Rec} ledger
  */
 function numbersGrounded(text, ledger) {
-    return (String(text).match(/\d[\d,]*(?:\.\d+)?/g) || []).every(raw => {
+    // A Hindi answer may write ४,५००: read Devanagari digits as ASCII; any other script's digits are not grounded
+    const ascii = String(text).replace(/[\u0966-\u096F]/g, d => String(d.charCodeAt(0) - DEVANAGARI_ZERO));
+    if (/[^\P{Nd}0-9]/u.test(ascii)) return false;
+    return (ascii.match(/\d[\d,]*(?:\.\d+)?/g) || []).every(raw => {
         const n = Number(raw.replace(/,/g, ''));
         return Number.isFinite(n) && (n <= 12 || ledger.numbers.has(round2(n)));
     });

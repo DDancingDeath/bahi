@@ -222,8 +222,19 @@ describe('gate, limits, reasons', () => {
         expect(fallbackReason(new Error('boom'))).toBe('error');
     });
 
-    test('cleanText removes phone numbers and markup', () => {
+    test('cleanText removes phone numbers (any digits, any separators) and markup', () => {
         expect(cleanText('call 98765 43210 <b>now</b>')).toBe('call # b now /b');
+        expect(cleanText('call ९८७६५४३२१० now')).toBe('call # now');
+        expect(cleanText('ph 98765.43210')).toBe('ph #');
+        expect(cleanText('(987) 654-3210')).toBe('(#');
+    });
+
+    test('grounding reads Devanagari digits: an invented ₹४,५०० is dropped', () => {
+        const { gap, ctx } = setup();
+        const ledger = newLedger();
+        runTool(ctx, 'gapChecks', { date: '2026-11-24' }, ledger);
+        expect(groundAnswer({ summary: 'कैश ₹४,५०० कम है' }, ledger, gap, ctx)).toBeNull();
+        expect(groundAnswer({ summary: '₹४,२१० नकद में नहीं लिखा', causes: [] }, ledger, gap, ctx).summary).toMatch(/४,२१०/);
     });
 
     test('the pinned model is the one AI Logic already serves photo of weights', () => {
