@@ -3,9 +3,15 @@
 > **Since the #72 cut-over (16 Nov 2026)** the web app is on `bahi-happa` (`happa.config.json`); the mentions of
 > `happa-bfc07` / `myhappa.web.app` below describe the time before it. `happa-bfc07` is retired (301 to bahi-happa).
 
-"Continue with Google" on the login card, next to email and password. It is **built but off**:
-`googleSignIn` in `happa.config.json` is `{ "web": false, "android": false }` until the owner has
-done the console steps below. Off means no button, and its code is never loaded.
+"Continue with Google" on the login card, next to email and password. It is **on** (owner request,
+4 Dec 2026): `googleSignIn` in `happa.config.json` is `{ "web": true, "android": true }`; the
+`bahi-happa-dev` target inherits it (a target without a `googleSignIn` block keeps the base one).
+On 4 Dec 2026 `accounts:createAuthUri` with each project's public web key returned a Google
+`authUri`, so the Google provider is enabled in both `bahi-happa` and `bahi-happa-dev`, and both
+sites serve `/__/auth/handler` and `/__/auth/iframe`. The APK shows the button only when it was
+built with `GOOGLE_SERVICES_JSON` (live) / `GOOGLE_SERVICES_JSON_DEV` (Bahi Dev, `com.happa.dev`)
+holding that project's Android app with the release key's fingerprints (step 4). Setting a switch
+to `false` again removes the button, and its code is then never loaded.
 
 Target projects: `bahi-happa` (live) and `bahi-happa-dev` (test); the Android package stays
 `com.happa` (owner decision). No Google sign-in is planned on the current project `happa-bfc07`
@@ -148,7 +154,9 @@ new projects. Nothing here goes in the repo except the last step.
    the same email".
 4. **Android app**: Project settings (gear) → General → Your apps → Add app → Android →
    - Android package name: `com.happa` (the `androidPackage` in `happa.config.json`; the APK build
-     stops if `google-services.json` has no client for the APK's package);
+     stops if `google-services.json` has no client for the APK's package); on `bahi-happa-dev` it is
+     `com.happa.dev` (the Bahi Dev test app, `config/targets/bahi-happa-dev.json`), signed with the
+     same release key, so the same fingerprints;
    - App nickname: happa Android;
    - Debug signing certificate SHA-1: the release key's SHA-1,
      `58:FD:C7:C6:D8:30:86:B0:60:C6:D4:16:B1:10:69:5D:33:9A:E3:43`

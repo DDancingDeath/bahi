@@ -73,7 +73,9 @@ describe('happa.config.json', () => {
     });
 
     test('Google sign-in is off unless switched on, per platform, from happa.config.json', () => {
-        const off = Object.fromEntries(plan(ROOT, filled()).map((p) => [p.file, p.wanted]));
+        const offRaw = filled();
+        offRaw.googleSignIn = { web: false, android: false };
+        const off = Object.fromEntries(plan(ROOT, offRaw).map((p) => [p.file, p.wanted]));
         expect(off['www/js/config/app-identity.js']).toContain('"googleSignIn": {\n        "web": false,\n        "android": false\n    }');
         expect(off['www/firebaseConfig.js']).toContain('const googleSignInWeb = false;\n// </happa-config>');
 

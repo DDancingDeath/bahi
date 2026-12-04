@@ -50,9 +50,9 @@ const NOTICE_TONE = { error: 'neg', success: 'pos', info: 'info' };
 /**
  * Whether "Continue with Google" is offered here (docs/google-sign-in.md): 'native' in the
  * Android app when switched on and the APK has the plugin with its Firebase config, 'web' in a
- * browser when switched on, else null. Both are off in happa.config.json until the owner's
- * console steps are done. Local E2E against the emulators may switch the web one on with
- * ?emulator=1&google=1 (localhost only).
+ * browser when switched on, else null. Both are on in happa.config.json (owner request, Dec 2026). Local
+ * E2E against the emulators may switch the web one on with
+ * ?emulator=1&google=1 (localhost only) when the switch is off.
  * @returns {'native'|'web'|null}
  */
 export function googleSignInMode(win = window, identity = APP_IDENTITY) {

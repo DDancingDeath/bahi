@@ -1,8 +1,8 @@
 /**
  * "Continue with Google" on the web (docs/google-sign-in.md) against the Auth emulator, under the
  * enforced CSP: the emulator's Google provider shows a fake account chooser in the popup.
- * Google sign-in is off in happa.config.json; on localhost ?google=1 (with ?emulator=1) stands in
- * for googleSignIn.web. The Android path (native picker) needs a real-device test.
+ * Google sign-in is on in happa.config.json; ?google=1 (with ?emulator=1, localhost only) also turns
+ * the web button on when the switch is off. The Android path (native picker) needs a real-device test.
  */
 const { test, expect, isReady, openApp } = require('./support/app');
 const { PASSWORD, signUp, commit, listDocs } = require('./support/emulator');
@@ -31,13 +31,9 @@ const profileOf = async (email) => (await listDocs('dev_users')).find((u) => u.e
 test.beforeEach(async () => { await seed(); });
 test.afterAll(async () => { await seed(); });
 
-test('off unless switched on: no button, and its code is never loaded', async ({ page, problems }) => {
-    const loaded = [];
-    page.on('request', (r) => { if (/google-signin\.js/.test(r.url())) loaded.push(r.url()); });
+test('switched on in happa.config.json: the button shows without ?google=1', async ({ page, problems }) => {
     await openApp(page);
-    await expect(page.locator('#googleSignIn')).toBeHidden();
-    await page.waitForTimeout(500);
-    expect(loaded).toEqual([]);
+    await expect(page.locator('#googleSignInBtn')).toBeVisible();
     expect(problems.pageErrors).toEqual([]);
 });
 
