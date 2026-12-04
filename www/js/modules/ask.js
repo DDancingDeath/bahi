@@ -16,7 +16,7 @@ import { can } from '../utils/role-access.js';
 import { parseQuestion, answerQuestion, cashGapDate } from '../utils/ask.js';
 import { CashManagementManager } from './cash-management.js';
 import { GAP_NORMAL_BELOW } from '../utils/cash-gap.js';
-import { QUESTION_MAX, SHOW_LEFT_BELOW, aiKilled, aiUsesLeft, nextAiUse, perMinute } from '../utils/ask-ai-gate.js';
+import { QUESTION_MAX, SHOW_LEFT_BELOW, aiKilled, aiUsesLeft, nextAiUse, perMinute, refundAiUse } from '../utils/ask-ai-gate.js';
 import { askAiOn } from '../ui/ask-ai-setting.js';
 import { ASK_HINTS, askContext, clearAskContext } from '../ui/ask-shortcut.js';
 import { safeSetItem } from '../utils/storage-full.js';
@@ -153,7 +153,7 @@ export const AskManager = {
             return this.show(entry, replace);
         }
         if (q.intent === 'item_report') {
-            entry.answer = null;
+            if (!replace) entry.answer = null;
             entry.answer = await this.reportAnswer(entry);
             return this.show(entry, replace);
         }
@@ -224,17 +224,23 @@ export const AskManager = {
         const left = aiUsesLeft(record, day);
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, reason: 'offline', left };
         if (left <= 0) return { ok: false, reason: 'limit', left };
-        const minute = perMinute(readJson(`${AI_TIMES_KEY}.${uid}`), Date.now());
+        const timesKey = `${AI_TIMES_KEY}.${uid}`;
+        const minute = perMinute(readJson(timesKey), Date.now());
         if (!minute.ok) return { ok: false, reason: 'rate', left };
+        // Charged before any wait, so questions asked meanwhile see it; given back when the kill switch says no
+        safeSetItem(usesKey, JSON.stringify(nextAiUse(record, day)));
+        safeSetItem(timesKey, JSON.stringify(minute.times));
+        const refund = (reason) => {
+            safeSetItem(usesKey, JSON.stringify(refundAiUse(readJson(usesKey), day)));
+            return { ok: false, reason, left };
+        };
         try {
             const settings = await FirebaseService.loadAppSettings({ refresh: Date.now() - killCheckedAt > KILL_CHECK_MS });
             killCheckedAt = Date.now();
-            if (aiKilled(settings)) return { ok: false, reason: 'killed', left };
+            if (aiKilled(settings)) return refund('killed');
         } catch (e) {
-            return { ok: false, reason: 'settings', left };
+            return refund('settings');
         }
-        safeSetItem(usesKey, JSON.stringify(nextAiUse(record, day)));
-        safeSetItem(`${AI_TIMES_KEY}.${uid}`, JSON.stringify(minute.times));
         const nowLeft = left - 1;
         const [AI, help] = await Promise.all([import('../utils/ask-ai.js'), this.helpIndex()]);
         const ctx = await this.aiContext(help, AI.questionLang(text));

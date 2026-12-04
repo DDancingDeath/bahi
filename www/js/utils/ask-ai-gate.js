@@ -57,6 +57,16 @@ export function nextAiUse(record, day) {
 }
 
 /**
+ * The day's record with one question given back (the kill switch said no after it was charged).
+ * @param {?{day?: string, count?: number}} record the record as stored now
+ * @param {string} day
+ * @returns {{day: string, count: number}}
+ */
+export function refundAiUse(record, day) {
+    return { day, count: record?.day === day ? Math.max(0, (Number(record.count) || 0) - 1) : 0 };
+}
+
+/**
  * The per-minute limit: the times of the questions asked in the last minute, and whether one more may go.
  * @param {*} times stored times (ms)
  * @param {number} now

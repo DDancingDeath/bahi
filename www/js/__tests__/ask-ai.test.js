@@ -94,6 +94,14 @@ describe('contact-info scrubber (every payload)', () => {
         expect(hasContact(scrubText(raw))).toBe(false);
     });
 
+    test('bill numbers are not phone numbers: kept in notes, and a sentence citing a grounded one stays', () => {
+        expect(scrubText('bill P20261124-085 left')).toBe('bill P20261124-085 left');
+        const ledger = newLedger();
+        ledger.billNumbers.add('P20261124-085');
+        ledger.numbers.add(500);
+        expect(groundAskReply({ bullets: ['Bill P20261124-085 was ₹500.'], links: [] }, ledger).bullets).toEqual(['Bill P20261124-085 was ₹500.']);
+    });
+
     test('names, amounts, dates and bill numbers stay', () => {
         expect(scrubText('Sharma Stores paid ₹12,34,567 on 24-11-2026')).toBe('Sharma Stores paid ₹12,34,567 on 24-11-2026');
         expect(scrubPayload({ billNumber: 'P20261124-085', date: '2026-11-24', party: 'Sita', total: 9876543210 }))
@@ -412,6 +420,24 @@ describe('Ask page: AI first, then the word parser', () => {
         const a = await AskManager.ask('kul baaki');
         expect(a.intent).toBe('total_due');
         if (!modelAsked) expect(send).not.toHaveBeenCalled();
+    });
+
+    test('two questions at once are both charged (no slipping past the caps while the kill switch is read)', async () => {
+        const waiting = [];
+        FirebaseService.loadAppSettings.mockImplementation(() => new Promise(r => { waiting.push(r); }));
+        AskManager.aiSend = scripted([reply(['ok'])]).send;
+        const a = AskManager.ask('one');
+        const b = AskManager.ask('two');
+        await Promise.resolve();
+        expect(JSON.parse(localStorage.getItem('happa.askAiUses.u1')).count).toBe(2);
+        waiting.forEach(r => r({}));
+        await Promise.all([a, b]);
+    });
+
+    test('kill switch: the use is given back', async () => {
+        FirebaseService.loadAppSettings.mockResolvedValue({ askAi: { disabled: true } });
+        await AskManager.ask('kul baaki');
+        expect(JSON.parse(localStorage.getItem('happa.askAiUses.u1')).count).toBe(0);
     });
 
     test('not understood offline: one short line and the chips', async () => {

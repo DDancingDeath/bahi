@@ -14,6 +14,9 @@
 export const CONTACT_FIELD = /^(address\w*|addr|phone\w*|mobile\w*|mob|email\w*|e_?mail|contact\w*|whatsapp\w*|wa|upi\w*|vpa|gstin?|pan|aadhaar\w*|uid|userid|user_id|createdby|editedby|voidedby|recordedbyid|deviceid|device\w*|\w*token\w*|appcheck\w*|push\w*|fcm\w*|password|pin)$/i;
 
 const DEVANAGARI = /[\u0966-\u096F]/g;
+// The app's bill numbers (P20261124-085: a prefix, the date, a counter) are not phone numbers
+const BILL_NO = /\b[A-Z]{1,3}\d{6,}-\d{1,5}\b/gi;
+const maskBills = (/** @type {string} */ s) => s.replace(BILL_NO, m => m.replace(/\d/g, 'x'));
 // Any script's digits as ASCII, so one pattern catches ९८७६५४३२१० too
 const asciiDigits = (/** @type {string} */ s) => s.replace(DEVANAGARI, d => String(d.charCodeAt(0) - 0x966)).replace(/\p{Nd}/gu, d => (/[0-9]/.test(d) ? d : '0'));
 
@@ -35,7 +38,7 @@ export function scrubText(value) {
     if (value === null || value === undefined) return '';
     const raw = String(value);
     // Work on a copy whose digits are ASCII, keeping the positions (each digit is one UTF-16 unit)
-    const digits = asciiDigits(raw);
+    const digits = maskBills(asciiDigits(raw));
     /** @type {Array<[number, number]>} */
     const cuts = [];
     for (const re of [LINK, EMAIL, UPI, PHONE]) {
@@ -95,6 +98,6 @@ const safeId = (v) => (Array.isArray(v) ? v.map(safeId) : String(v).replace(/[^\
  * @returns {boolean}
  */
 export function hasContact(value) {
-    const digits = asciiDigits(String(value ?? ''));
+    const digits = maskBills(asciiDigits(String(value ?? '')));
     return [LINK, EMAIL, UPI, PHONE].some(re => { re.lastIndex = 0; return re.test(digits); });
 }
