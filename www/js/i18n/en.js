@@ -3562,6 +3562,8 @@ export default {
     'ui.insights.act_you_owe_one': "You owe 1 party {amount} overdue (bills more than {days} days old).",
     'ui.insights.act_below_cost': "{item} was sold below its cost {times} times ({kg} kg), losing {amount}.",
     'ui.insights.act_below_cost_one': "{item} was sold below its cost once ({kg} kg), losing {amount}.",
+    'ui.insights.act_cost_uncertain': "Cost uncertain for {n} items: they look sold below cost, but their cost comes from a doubtful rate or unknown stock.",
+    'ui.insights.act_cost_uncertain_one': "Cost uncertain for {item}: it looks sold below cost, but its cost comes from a doubtful rate or unknown stock.",
     'ui.insights.act_low_profit': "{item} earns only ₹{value} per ₹100 sold (sales {sales}).",
     'ui.insights.act_loss_item': "{item} is sold at a loss: ₹{value} per ₹100 (sales {sales}).",
     'ui.insights.act_stock_up': "Stock up {item}: {month} is busy in {weeks} weeks, stock lasts about {cover} weeks.",

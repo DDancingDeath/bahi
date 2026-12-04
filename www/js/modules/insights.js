@@ -18,7 +18,7 @@ import { historyLoadedFrom, isFullHistoryLoaded, ensureHistoryFrom } from '../ut
 import { findDeadStock } from '../utils/dead-stock.js';
 import { can, canOpenTab, canOpenSection } from '../utils/role-access.js';
 import {
-    moneySummary, periodRange, comparisonRanges, change, itemSummary, belowCostSales, lowProfitItems,
+    moneySummary, periodRange, comparisonRanges, change, itemSummary, belowCostCheck, lowProfitItems,
     purchaseItems, partySummary, stoppedComingCheck, overdueParties, seasonIndex, stockUpItems,
     soldKgByMonth, seasonKgTotal, weeklyKgWindow, weeklyKgByItem, roundTo, sharePct,     topShare, addsUp, fiscalYearLabel, stepDayOrWeek
 } from '../utils/business-metrics.js';
@@ -265,10 +265,12 @@ export const InsightsManager = {
         } else {
             // ₹ lost and ₹ per ₹100 are profit figures: not built for roles without 'profit'.
             const showProfit = this.may('profit');
-            const below = showProfit ? belowCostSales(m).slice(0, 3) : [];
+            const check = showProfit ? belowCostCheck(m) : { sure: [], uncertain: [] };
+            const below = check.sure.slice(0, 3);
             this.html('insightsActionsBelow', below.map(b => this.actionCard(icon('alert'),
                 tn('ui.insights.act_below_cost', b.times, { item: nameOf(b), times: b.times, kg: formatKg(b.qty), amount: formatRupees(b.lost) }), null, '',
-                `<button type="button" class="btn btn-sm" data-item="${esc(b.itemKey)}">${esc(t('ui.insights.see_trend'))} ›</button>`)).join(''));
+                `<button type="button" class="btn btn-sm" data-item="${esc(b.itemKey)}">${esc(t('ui.insights.see_trend'))} ›</button>`)).join('')
+                + this.costUncertainCard(check.uncertain));
             const low = showProfit ? lowProfitItems(itemSummary(m), cfg).slice(0, 3) : [];
             this.html('insightsActionsLow', low.map(x => this.actionCard(icon('coins'),
                 screenMinus(t(x.per100 < 0 ? 'ui.insights.act_loss_item' : 'ui.insights.act_low_profit', { item: nameOf(x), value: formatAmount(roundTo(x.per100, 1), 'per100'), sales: formatRupees(x.sales) })),
@@ -283,6 +285,25 @@ export const InsightsManager = {
         const any = ['insightsActionsDues', 'insightsActionsBelow', 'insightsActionsLow', 'insightsActionsStock']
             .some(id => (document.getElementById(id)?.innerHTML || '').trim());
         if (!any) this.html('insightsActionsDues', `<div class="notice pos">${icon('check', 'i-sm')}<span class="grow"><span class="sr-only">✓ </span>${esc(t('ui.insights.nothing_urgent'))}</span></div>`);
+    },
+
+    /**
+     * I8-DOUBT: one card for the items that look sold below cost while their cost is in
+     * doubt (no ₹ loss is claimed). One doubtful purchase bill behind them all: a button
+     * opens it; otherwise Stock (its "Needs attention" row lists the doubtful bills).
+     * @param {Array<{item: string, itemHi: string, billId: ?string, billNo: string}>} list
+     * @returns {string}
+     */
+    costUncertainCard(list) {
+        if (!list || !list.length) return '';
+        const bills = [...new Set(list.map(x => x.billId).filter(Boolean))];
+        const text = tn('ui.insights.act_cost_uncertain', list.length, { n: formatAmount(list.length), item: nameOf(list[0]) });
+        if (bills.length === 1 && list.every(x => x.billId)) {
+            const label = t('ui.doubtful.open', { no: list[0].billNo || '' }).trim();
+            return this.actionCard(icon('alert'), text, null, '',
+                `<button type="button" class="btn btn-sm" data-onclick="history.viewBill('id:${Helpers.escapeJsAttr(bills[0])}', 'purchase')">${esc(label)} ›</button>`);
+        }
+        return this.actionCard(icon('alert'), text, 'stock', t('ui.insights.open_stock'));
     },
 
     deadStockCount(now) {

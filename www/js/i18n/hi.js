@@ -3562,6 +3562,8 @@ export default {
     'ui.insights.act_you_owe_one': "आपको 1 पार्टी के {amount} देने हैं, जिनका समय निकल गया ({days} दिन से पुराने बिल)।",
     'ui.insights.act_below_cost': "{item} {times} बार लागत से कम में बिका ({kg} kg), घाटा {amount}।",
     'ui.insights.act_below_cost_one': "{item} एक बार लागत से कम में बिका ({kg} kg), घाटा {amount}।",
+    'ui.insights.act_cost_uncertain': "{n} आइटम की लागत पक्की नहीं: ये लागत से कम में बिके दिखते हैं, पर इनकी लागत शक वाले रेट या अनजान स्टॉक से आई है।",
+    'ui.insights.act_cost_uncertain_one': "{item} की लागत पक्की नहीं: यह लागत से कम में बिका दिखता है, पर इसकी लागत शक वाले रेट या अनजान स्टॉक से आई है।",
     'ui.insights.act_low_profit': "{item} पर ₹100 की बिक्री में सिर्फ़ ₹{value} मुनाफ़ा (बिक्री {sales})।",
     'ui.insights.act_loss_item': "{item} घाटे में बिक रहा है: ₹100 पर ₹{value} (बिक्री {sales})।",
     'ui.insights.act_stock_up': "{item} का स्टॉक बढ़ाएँ: {weeks} हफ़्ते में {month} का मौसम, स्टॉक लगभग {cover} हफ़्ते का।",

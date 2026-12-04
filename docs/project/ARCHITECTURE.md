@@ -198,7 +198,7 @@ the migration. **Inline** = computed inside a page module.
 | I5 | `business-metrics.soldKgByMonth`, `seasonKgTotal`, `seasonIndex` | same |
 | I6 | `business-metrics.biggestChange` | same |
 | I7 | `business-metrics.lowProfitItems` | same |
-| I8 | `business-metrics.belowCostSales` | same |
+| I8 | `business-metrics.belowCostCheck` / `belowCostSales` (I8-DOUBT: `costDoubt` from `finance-calc.stockMovement`) | same |
 | I9 | `business-metrics.stockUpItems`, weekly kg `weeklyKgWindow`, `weeklyKgByItem` | same |
 | I10 | `business-metrics.overdueParties` | same |
 | I11 | `business-metrics.purchaseItems` | same |
