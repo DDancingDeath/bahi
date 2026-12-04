@@ -2446,6 +2446,8 @@ export default {
     'ui.expenses.total_month_since': "This month (since {date}) ₹{amount}",
     'ui.expenses.total_shown': "{count} shown ₹{amount}",
     'ui.expenses.templates_label': "Quick fill",
+    'ui.expenses.details_label': "Date, paid by and remarks",
+    'ui.expenses.details_today': "Today",
     'ui.expenses.void_title': "Void this expense?",
     'ui.expenses.void_confirm': "Void expense",
     'ui.expenses.reenter_title': "Void and enter again?",

@@ -8,7 +8,7 @@
 
         <!-- Business Expenses Section -->
         <div id="businessExpenseSection">
-            <div class="exp-templates" id="businessExpenseTemplates" hidden></div>
+            <select class="input exp-templates" id="businessExpenseTemplates" hidden aria-label="Quick fill" data-i18n-aria-label="ui.expenses.templates_label" data-onchange="expenses.applyTemplate('business', this)"></select>
 
             <div class="panel panel-pad exp-form">
             <div class="field-float">
@@ -26,35 +26,43 @@
             </div>
 
             <div class="field-float">
-                <label for="businessExpenseAmount" data-i18n="ui.expenses.amount">Amount</label>
-                <div class="adorn">
-                    <span class="adorn-pre" aria-hidden="true">₹</span>
-                    <input type="number" class="input" inputmode="decimal" id="businessExpenseAmount" enterkeyhint="next" placeholder="Enter amount" data-i18n-placeholder="ui.cash.enter_amount" />
-                </div>
-            </div>
-
-            <div class="field-float">
-                <label for="businessExpenseDate" data-i18n="ui.expenses.date">Date</label>
-                <input type="date" class="input" id="businessExpenseDate" />
-            </div>
-
-            <div class="field-float">
-                <label for="businessExpenseMode" data-i18n="ui.expenses.paid_by">Paid by</label>
-                <select class="input" id="businessExpenseMode">
-                    <option value="cash" data-i18n="ui.expenses.mode_cash">Cash</option>
-                    <option value="online" data-i18n="ui.expenses.mode_online">Online</option>
-                </select>
-            </div>
-
-            <div class="field-float">
                 <label for="businessExpensePerson" data-i18n="ui.expenses.person_name_optional">Person name (optional)</label>
                 <input type="text" class="input" id="businessExpensePerson" enterkeyhint="next" list="businessExpensePersonOptions" placeholder="Enter name" data-i18n-placeholder="ui.expenses.enter_name" />
                 <datalist id="businessExpensePersonOptions"></datalist>
             </div>
 
             <div class="field-float">
-                <label for="businessExpenseRemarks" data-i18n="ui.expenses.remarks_optional">Remarks (optional)</label>
-                <input type="text" class="input" id="businessExpenseRemarks" enterkeyhint="done" placeholder="Enter remarks" data-i18n-placeholder="ui.expenses.enter_remarks" />
+                <label for="businessExpenseAmount" data-i18n="ui.expenses.amount">Amount</label>
+                <div class="adorn">
+                    <span class="adorn-pre" aria-hidden="true">₹</span>
+                    <input type="number" class="input" inputmode="decimal" id="businessExpenseAmount" enterkeyhint="done" placeholder="Enter amount" data-i18n-placeholder="ui.cash.enter_amount" />
+                </div>
+            </div>
+
+            <div class="disclosure exp-details" id="businessExpenseDetails">
+                <div class="disclosure-head"><h3 class="disclosure-heading"><button type="button" class="disclosure-toggle" id="businessExpenseDetailsToggle" aria-expanded="false" aria-controls="businessExpenseDetailsBody" data-onclick="expenses.toggleDetails('business')">
+                    <span class="disclosure-main"><span class="sr-only" data-i18n="ui.expenses.details_label">Date, paid by and remarks</span><span class="disclosure-summary" id="businessExpenseDetailsSummary"></span></span>
+                    <span class="disclosure-chev"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></span>
+                </button></h3></div>
+                <div class="disclosure-body" id="businessExpenseDetailsBody" hidden>
+                <div class="field-float">
+                    <label for="businessExpenseDate" data-i18n="ui.expenses.date">Date</label>
+                    <input type="date" class="input" id="businessExpenseDate" />
+                </div>
+
+                <div class="field-float">
+                    <label for="businessExpenseMode" data-i18n="ui.expenses.paid_by">Paid by</label>
+                    <select class="input" id="businessExpenseMode">
+                        <option value="cash" data-i18n="ui.expenses.mode_cash">Cash</option>
+                        <option value="online" data-i18n="ui.expenses.mode_online">Online</option>
+                    </select>
+                </div>
+
+                <div class="field-float">
+                    <label for="businessExpenseRemarks" data-i18n="ui.expenses.remarks_optional">Remarks (optional)</label>
+                    <input type="text" class="input" id="businessExpenseRemarks" enterkeyhint="done" placeholder="Enter remarks" data-i18n-placeholder="ui.expenses.enter_remarks" />
+                </div>
+                </div>
             </div>
 
             <div class="exp-actions">
@@ -77,7 +85,7 @@
 
         <!-- Personal Expenses Section -->
         <div id="personalExpenseSection" data-perm="personalExpenses" hidden>
-            <div class="exp-templates" id="personalExpenseTemplates" hidden></div>
+            <select class="input exp-templates" id="personalExpenseTemplates" hidden aria-label="Quick fill" data-i18n-aria-label="ui.expenses.templates_label" data-onchange="expenses.applyTemplate('personal', this)"></select>
 
             <div class="panel panel-pad exp-form">
             <div class="field-float">
@@ -94,35 +102,43 @@
             </div>
 
             <div class="field-float">
-                <label for="personalExpenseAmount" data-i18n="ui.expenses.amount">Amount</label>
-                <div class="adorn">
-                    <span class="adorn-pre" aria-hidden="true">₹</span>
-                    <input type="number" class="input" inputmode="decimal" id="personalExpenseAmount" enterkeyhint="next" placeholder="Enter amount" data-i18n-placeholder="ui.cash.enter_amount" />
-                </div>
-            </div>
-
-            <div class="field-float">
-                <label for="personalExpenseDate" data-i18n="ui.expenses.date">Date</label>
-                <input type="date" class="input" id="personalExpenseDate" />
-            </div>
-
-            <div class="field-float">
-                <label for="personalExpenseMode" data-i18n="ui.expenses.paid_by">Paid by</label>
-                <select class="input" id="personalExpenseMode">
-                    <option value="cash" data-i18n="ui.expenses.mode_cash">Cash</option>
-                    <option value="online" data-i18n="ui.expenses.mode_online">Online</option>
-                </select>
-            </div>
-
-            <div class="field-float">
                 <label for="personalExpensePerson" data-i18n="ui.expenses.person_name_optional">Person name (optional)</label>
                 <input type="text" class="input" id="personalExpensePerson" enterkeyhint="next" list="personalExpensePersonOptions" placeholder="Enter name" data-i18n-placeholder="ui.expenses.enter_name" />
                 <datalist id="personalExpensePersonOptions"></datalist>
             </div>
 
             <div class="field-float">
-                <label for="personalExpenseRemarks" data-i18n="ui.expenses.remarks_optional">Remarks (optional)</label>
-                <input type="text" class="input" id="personalExpenseRemarks" enterkeyhint="done" placeholder="Enter remarks" data-i18n-placeholder="ui.expenses.enter_remarks" />
+                <label for="personalExpenseAmount" data-i18n="ui.expenses.amount">Amount</label>
+                <div class="adorn">
+                    <span class="adorn-pre" aria-hidden="true">₹</span>
+                    <input type="number" class="input" inputmode="decimal" id="personalExpenseAmount" enterkeyhint="done" placeholder="Enter amount" data-i18n-placeholder="ui.cash.enter_amount" />
+                </div>
+            </div>
+
+            <div class="disclosure exp-details" id="personalExpenseDetails">
+                <div class="disclosure-head"><h3 class="disclosure-heading"><button type="button" class="disclosure-toggle" id="personalExpenseDetailsToggle" aria-expanded="false" aria-controls="personalExpenseDetailsBody" data-onclick="expenses.toggleDetails('personal')">
+                    <span class="disclosure-main"><span class="sr-only" data-i18n="ui.expenses.details_label">Date, paid by and remarks</span><span class="disclosure-summary" id="personalExpenseDetailsSummary"></span></span>
+                    <span class="disclosure-chev"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></span>
+                </button></h3></div>
+                <div class="disclosure-body" id="personalExpenseDetailsBody" hidden>
+                <div class="field-float">
+                    <label for="personalExpenseDate" data-i18n="ui.expenses.date">Date</label>
+                    <input type="date" class="input" id="personalExpenseDate" />
+                </div>
+
+                <div class="field-float">
+                    <label for="personalExpenseMode" data-i18n="ui.expenses.paid_by">Paid by</label>
+                    <select class="input" id="personalExpenseMode">
+                        <option value="cash" data-i18n="ui.expenses.mode_cash">Cash</option>
+                        <option value="online" data-i18n="ui.expenses.mode_online">Online</option>
+                    </select>
+                </div>
+
+                <div class="field-float">
+                    <label for="personalExpenseRemarks" data-i18n="ui.expenses.remarks_optional">Remarks (optional)</label>
+                    <input type="text" class="input" id="personalExpenseRemarks" enterkeyhint="done" placeholder="Enter remarks" data-i18n-placeholder="ui.expenses.enter_remarks" />
+                </div>
+                </div>
             </div>
 
             <div class="exp-actions">
