@@ -11,6 +11,11 @@
             <select class="input exp-templates" id="businessExpenseTemplates" hidden aria-label="Quick fill" data-i18n-aria-label="ui.expenses.templates_label" data-onchange="expenses.applyTemplate('business', this)"></select>
 
             <div class="panel panel-pad exp-form">
+            <div class="notice info" id="businessExpenseEditNotice" role="status" hidden>
+                <svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-history"/></svg>
+                <span class="grow" data-i18n="ui.expenses.editing_notice">Editing expense. Save replaces it; nothing changes until then.</span>
+                <button type="button" class="btn btn-text btn-sm" data-onclick="expenses.cancelExpenseEdit()" data-i18n="ui.modals.cancel">Cancel</button>
+            </div>
             <div class="field-float">
                 <label for="businessExpenseType" data-i18n="ui.expenses.expense_type">Expense type</label>
                 <input type="text" class="input" id="businessExpenseType" enterkeyhint="next" list="businessExpenseTypeOptions" placeholder="Enter expense type" data-i18n-placeholder="ui.expenses.enter_expense_type" />
@@ -73,11 +78,21 @@
 
             <h3 class="exp-title" data-i18n="ui.expenses.business_expense_history">Business expense history</h3>
             <div class="exp-totals" id="businessExpenseTotals" aria-live="polite"></div>
-            <div class="exp-search">
+            <!-- One row (2026-12-04): search and Filters (type, voided), as on History -->
+            <div class="history-controls">
+            <div class="history-search">
+                <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
                 <input type="search" class="input" id="businessExpenseSearch" placeholder="Search expenses" data-i18n-placeholder="ui.expenses.search_placeholder" aria-label="Search expenses" data-i18n-aria-label="ui.expenses.search_placeholder" data-oninput="expenses.onSearch('business')" />
-                <select class="input" id="businessExpenseTypeFilter" aria-label="Expense type" data-i18n-aria-label="ui.expenses.expense_type" data-onchange="expenses.onSearch('business')"><option value="" data-i18n="ui.expenses.all_types">All types</option></select>
+                <button type="button" class="btn btn-icon history-filters-open" id="businessExpenseFilterBtn" aria-label="Filters" aria-expanded="false" aria-controls="businessExpenseFilters" data-i18n-aria-label="ui.history.filters" data-onclick="expenses.toggleFilters('business')"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg><span class="history-filter-count" id="businessExpenseFilterCount" aria-hidden="true" hidden></span></button>
             </div>
-            <label class="exp-voided"><input type="checkbox" class="switch" data-expense-voided-toggle data-onchange="expenses.toggleVoided(this.checked)"> <span data-i18n="ui.expenses.show_voided">Show voided</span></label>
+            </div>
+            <div id="businessExpenseFilters" class="panel panel-pad history-filters" hidden>
+                <div class="history-date-filter">
+                    <label for="businessExpenseTypeFilter" class="history-date-label" data-i18n="ui.expenses.expense_type">Expense type</label>
+                    <select class="input" id="businessExpenseTypeFilter" data-onchange="expenses.onSearch('business')"><option value="" data-i18n="ui.expenses.all_types">All types</option></select>
+                </div>
+                <label class="history-voided"><span data-expense-voided-text></span><input type="checkbox" class="switch" data-expense-voided-toggle data-onchange="expenses.toggleVoided(this.checked)"></label>
+            </div>
             <div id="businessExpenseHistoryList">
                 <div class="empty"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-banknote"/></svg></span><b data-i18n="ui.expenses.no_business_expenses_recorded_yet">No business expenses recorded yet</b></div>
             </div>
@@ -88,6 +103,11 @@
             <select class="input exp-templates" id="personalExpenseTemplates" hidden aria-label="Quick fill" data-i18n-aria-label="ui.expenses.templates_label" data-onchange="expenses.applyTemplate('personal', this)"></select>
 
             <div class="panel panel-pad exp-form">
+            <div class="notice info" id="personalExpenseEditNotice" role="status" hidden>
+                <svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-history"/></svg>
+                <span class="grow" data-i18n="ui.expenses.editing_notice">Editing expense. Save replaces it; nothing changes until then.</span>
+                <button type="button" class="btn btn-text btn-sm" data-onclick="expenses.cancelExpenseEdit()" data-i18n="ui.modals.cancel">Cancel</button>
+            </div>
             <div class="field-float">
                 <label for="personalExpenseType" data-i18n="ui.expenses.expense_type">Expense type</label>
                 <input type="text" class="input" id="personalExpenseType" enterkeyhint="next" list="personalExpenseTypeOptions" placeholder="Enter expense type" data-i18n-placeholder="ui.expenses.enter_expense_type" />
@@ -149,11 +169,21 @@
 
             <h3 class="exp-title" data-i18n="ui.expenses.personal_expense_history">Personal expense history</h3>
             <div class="exp-totals" id="personalExpenseTotals" aria-live="polite"></div>
-            <div class="exp-search">
+            <!-- One row (2026-12-04): search and Filters (type, voided), as on History -->
+            <div class="history-controls">
+            <div class="history-search">
+                <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
                 <input type="search" class="input" id="personalExpenseSearch" placeholder="Search expenses" data-i18n-placeholder="ui.expenses.search_placeholder" aria-label="Search expenses" data-i18n-aria-label="ui.expenses.search_placeholder" data-oninput="expenses.onSearch('personal')" />
-                <select class="input" id="personalExpenseTypeFilter" aria-label="Expense type" data-i18n-aria-label="ui.expenses.expense_type" data-onchange="expenses.onSearch('personal')"><option value="" data-i18n="ui.expenses.all_types">All types</option></select>
+                <button type="button" class="btn btn-icon history-filters-open" id="personalExpenseFilterBtn" aria-label="Filters" aria-expanded="false" aria-controls="personalExpenseFilters" data-i18n-aria-label="ui.history.filters" data-onclick="expenses.toggleFilters('personal')"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg><span class="history-filter-count" id="personalExpenseFilterCount" aria-hidden="true" hidden></span></button>
             </div>
-            <label class="exp-voided"><input type="checkbox" class="switch" data-expense-voided-toggle data-onchange="expenses.toggleVoided(this.checked)"> <span data-i18n="ui.expenses.show_voided">Show voided</span></label>
+            </div>
+            <div id="personalExpenseFilters" class="panel panel-pad history-filters" hidden>
+                <div class="history-date-filter">
+                    <label for="personalExpenseTypeFilter" class="history-date-label" data-i18n="ui.expenses.expense_type">Expense type</label>
+                    <select class="input" id="personalExpenseTypeFilter" data-onchange="expenses.onSearch('personal')"><option value="" data-i18n="ui.expenses.all_types">All types</option></select>
+                </div>
+                <label class="history-voided"><span data-expense-voided-text></span><input type="checkbox" class="switch" data-expense-voided-toggle data-onchange="expenses.toggleVoided(this.checked)"></label>
+            </div>
             <div id="personalExpenseHistoryList">
                 <div class="empty"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-banknote"/></svg></span><b data-i18n="ui.expenses.no_personal_expenses_recorded_yet">No personal expenses recorded yet</b></div>
             </div>
@@ -168,7 +198,7 @@
                 </div>
                 <div class="dialog-actions exp-dialog-actions">
                     <button type="button" class="btn btn-ghost" data-dismiss data-onclick="expenses.closeExpenseDetails()" data-i18n="ui.common.close">Close</button>
-                    <button type="button" class="btn btn-tonal" id="expenseReenterBtn" data-onclick="expenses.reenterExpenseFromModal()"><span data-i18n="ui.expenses.reenter_btn">Void &amp; re-enter</span></button>
+                    <button type="button" class="btn btn-tonal" id="expenseEditBtn" data-onclick="expenses.editExpenseFromModal()"><span data-i18n="ui.expenses.edit_btn">Edit</span></button>
                     <button type="button" class="btn danger" id="expenseVoidBtn" data-onclick="expenses.voidExpenseFromModal()"><span data-i18n="ui.expenses.void_btn">Void</span></button>
                 </div>
             </div>

@@ -23,6 +23,16 @@ export { EXPENSE_MODES };
 /** Payment mode of a new expense unless the user picks another. */
 export const DEFAULT_EXPENSE_MODE = 'cash';
 
+/** The void reason an Edit stores on the expense it replaces (2026-12-04): a stable code, shown as "Edited". */
+export const EXPENSE_EDITED_REASON = 'Edited';
+
+/**
+ * Voided by an Edit: replaced by a newer entry that names it in `replacesId`.
+ * @param {*} e
+ * @returns {boolean}
+ */
+export const isEditedExpense = (e) => e?.voided === true && e?.voidReason === EXPENSE_EDITED_REASON;
+
 /**
  * Days that may be picked for a new expense.
  * @param {{role?: string, roleAccess?: Rec, now?: Date}} who

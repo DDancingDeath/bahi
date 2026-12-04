@@ -47,6 +47,7 @@ describe('History paging (#24)', () => {
         expect(cards()).toHaveLength(100);
         showMore().click();
         expect(cards()).toHaveLength(120);
+        expect(document.querySelectorAll('#historyList .history-group')).toHaveLength(1);
         expect(showMore()).toBeNull();
         expect(olderScrollEnabled()).toBe(true);
     });
@@ -68,8 +69,8 @@ describe('History paging (#24)', () => {
     test('table view is paged too', () => {
         HistoryManager.viewMode = 'table';
         HistoryManager.renderHistory('purchase');
-        expect(document.querySelectorAll('#historyList tbody tr')).toHaveLength(50);
+        expect(document.querySelectorAll('#historyList tbody tr.bill-table__row')).toHaveLength(50);
         showMore().click();
-        expect(document.querySelectorAll('#historyList tbody tr')).toHaveLength(100);
+        expect(document.querySelectorAll('#historyList tbody tr.bill-table__row')).toHaveLength(100);
     });
 });
