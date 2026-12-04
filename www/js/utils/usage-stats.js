@@ -22,12 +22,14 @@
  * - `voice.undo`: the last voice change was undone; `voice.edit`: a heard line was corrected before use
  * - `photo_weights.read`: a photo of weights was read (#374); `photo_weights.added`: its weights were added;
  *   `photo_weights.edited`: a reading was changed, removed or added by hand before adding (in-field accuracy)
+ * - `ask.cash_gap`: the owner asked Ask why a cash day is short or over (#558, ASK-8)
  */
 export const USAGE_EVENTS = Object.freeze([
     'bill.save.purchases', 'bill.save.retailSales', 'bill.save.wholesaleSales',
     'payment.record', 'cash.close', 'print.bill', 'share.whatsapp', 'perf.diagnostic_run',
     'voice.miss', 'voice.undo', 'voice.edit',
-    'photo_weights.read', 'photo_weights.added', 'photo_weights.edited'
+    'photo_weights.read', 'photo_weights.added', 'photo_weights.edited',
+    'ask.cash_gap'
 ]);
 
 const PAGE_EVENT = /^page\.[a-z][a-z0-9-]{0,39}$/;

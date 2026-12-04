@@ -12,7 +12,10 @@ import { FirebaseService } from '../firebase/firestore-service.js';
 import { t, tn, getLang } from '../i18n/index.js';
 import { formatKg, formatRate, formatRupees, moneyText } from '../utils/money.js';
 import { can } from '../utils/role-access.js';
-import { parseQuestion, answerQuestion, exampleNames } from '../utils/ask.js';
+import { parseQuestion, answerQuestion, exampleNames, cashGapDate } from '../utils/ask.js';
+import { CashManagementManager } from './cash-management.js';
+import { GAP_NORMAL_BELOW } from '../utils/cash-gap.js';
+import { track } from '../services/usage.js';
 import { approxStockNote } from '../utils/stock-check.js';
 import { pickLang } from '../i18n/localize.js';
 import { estimateReportReads, groupLabel, mergeReportBills, quickItemSummary, quickPeriodOk, REPORT_COLLECTIONS, REPORT_GROUPS, REPORT_PRESETS, REPORT_TYPES, reportBillTypes, reportCsv, reportDays, reportPeriod, reportSheets, totalLabelKey } from '../utils/ask-report.js';
@@ -77,6 +80,7 @@ export const AskManager = {
 
     async ask(text) {
         const q = parseQuestion(text);
+        if (q.intent === 'cash_gap') return this.cashGapAnswer(text, q);
         if (q.intent === 'item_report') {
             const entry = { uid: this.uid(), id: `a${++seq}`, question: text, q, answer: null };
             entry.answer = await this.reportAnswer(entry);
@@ -111,6 +115,49 @@ export const AskManager = {
         this.answers = [{ uid: this.uid(), id: `a${++seq}`, question: text, answer }, ...this.mine()].slice(0, MAX_ANSWERS);
         this.renderAnswers();
         return answer;
+    },
+
+    /**
+     * ASK-8 (#558): why a closed cash day is short or over, from the bills, cancelled bills, expenses
+     * and cash sessions already on this phone (no server read; offline too). Owner only.
+     */
+    async cashGapAnswer(text, q) {
+        const owner = AppState.userRole === 'owner';
+        const date = owner ? cashGapDate(q, new Date()) : null;
+        const sessions = date ? await this.gapSessions(date) : [];
+        const voided = {};
+        Object.entries(REPORT_COLLECTIONS).forEach(([kind, coll]) => { voided[kind] = FirebaseService.voidedBills?.(coll) || []; });
+        const answer = answerQuestion(q, {
+            bills: { purchases: AppState.purchaseHistory, retailSales: AppState.retailSalesHistory, wholesaleSales: AppState.salesHistory },
+            expenses: AppState.expensesHistory,
+            items: AppState.items,
+            settings: AppState.settings,
+            sessions,
+            voided
+        }, { role: AppState.userRole, today: new Date() });
+        if (owner) track('ask.cash_gap');
+        this.answers = [{ uid: this.uid(), id: `a${++seq}`, question: text, answer }, ...this.mine()].slice(0, MAX_ANSWERS);
+        this.renderAnswers();
+        return answer;
+    },
+
+    /** The day's cash sessions held in memory (Cash, Today), else the phone's offline copy: never a server read. */
+    async gapSessions(date) {
+        const held = [CashManagementManager.todaySession, ...(CashManagementManager.cachedSessions || [])]
+            .filter(s => s && s.date === date);
+        if (held.length) return held;
+        try {
+            return await FirebaseService.loadCashSessionsForDate(date, { source: 'cache' }) || [];
+        } catch (e) {
+            console.warn('Ask: cash day not on this phone:', e?.message || e);
+            return [];
+        }
+    },
+
+    /** A cash day in the answer opens Today › Cash, as the Day report does. */
+    openCash() {
+        window.app?.nav?.showTab('day');
+        setTimeout(() => window.app?.day?.showSubTab('cash'), 150);
     },
 
     /** Sign-out: nothing of this person's answers stays on the page. */
@@ -407,6 +454,60 @@ export const AskManager = {
         return html + controls;
     },
 
+    /**
+     * ASK-8 as HTML: the gap, each cause with its bill as a button (History's bill, the same call as
+     * Anomalies), the best explanation, what to ask the worker and the side findings. Every figure
+     * comes from utils/cash-gap.js; text from t(), escaped; ids only through escapeJsAttr.
+     */
+    gapHtml(a, line) {
+        const lang = getLang();
+        const day = a.date ? formatDay(a.date, { lang }) : '';
+        const signed = (n) => `${n > 0 ? '+' : ''}${moneyText(n)}`;
+        const openCash = `<button type="button" class="btn btn-sm ask-open" data-onclick="ask.openCash()">${esc(t('ui.ask.open_cash'))}</button>`;
+        const billLabel = (c) => (c.billNumber ? `#${c.billNumber}` : t('ui.ask.gap_bill'));
+        const billBtn = (type, billId, label) => `<button type="button" class="btn btn-sm btn-ghost ask-bill" data-onclick="history.viewBill('id:${Helpers.escapeJsAttr(billId)}', '${Helpers.escapeJsAttr(type)}')">${esc(label)}</button>`;
+        if (a.notAllowed) return line(t('ui.ask.gap_owner_only'));
+        if (a.otherDay) return line(t('ui.ask.gap_other_day')) + openCash;
+        if (a.status === 'no-session') return line(t('ui.ask.gap_no_session', { day })) + openCash;
+        if (a.status === 'open') return line(t('ui.ask.gap_open', { day })) + openCash;
+        if (a.status === 'not-counted') return line(t('ui.ask.gap_not_counted', { day })) + openCash;
+        const head = line(t('ui.ask.gap_head', { day, expected: moneyText(a.expected), counted: moneyText(a.counted), diff: signed(a.difference) }));
+        if (a.status === 'normal') return head + line(t('ui.ask.gap_normal', { limit: formatRupees(GAP_NORMAL_BELOW) })) + openCash;
+        const causeText = (c) => {
+            if (c.check === 'split') return t('ui.ask.gap_split', { amount: moneyText(c.amount), total: moneyText(c.total), cash: moneyText(c.cash) });
+            if (c.check === 'cancelled') return t('ui.ask.gap_cancelled', { amount: moneyText(c.amount) });
+            if (c.check === 'duplicate') return t('ui.ask.gap_duplicate', { amount: moneyText(c.amount) });
+            return t('ui.ask.gap_changed', { live: moneyText(c.total), saved: moneyText(c.cash) });
+        };
+        const causes = a.causes.length
+            ? line(t('ui.ask.gap_causes')) + a.causes.map(c => `<div class="ask-line">${c.billId ? `${billBtn(c.billType, c.billId, billLabel(c))} ` : ''}`
+                + `${esc(`${causeText(c)} ${t('ui.ask.gap_if', { after: signed(c.after) })}`)}</div>`).join('')
+            : line(t('ui.ask.gap_no_causes'));
+        const byId = new Map(a.causes.map(c => [c.id, c]));
+        const bestCauses = a.best ? a.best.ids.map(cid => byId.get(cid)).filter(Boolean) : [];
+        const best = a.best
+            ? line(t('ui.ask.gap_best', { causes: bestCauses.map(c => (c.billId ? billLabel(c) : t('ui.ask.gap_changed_short'))).join(' + '), after: signed(a.best.after) }))
+            : '';
+        const sale = (c) => (c.billType === 'purchase' ? 'purchase' : 'sale');
+        const questions = (bestCauses.length ? bestCauses : a.causes.slice(0, 3)).filter(c => c.billId).map(c => {
+            const params = { bill: billLabel(c), total: moneyText(c.total), amount: moneyText(c.amount) };
+            const key = c.check === 'duplicate' ? 'ui.ask.gap_q_duplicate' : `ui.ask.gap_q_${c.check}_${sale(c)}`;
+            return line(t(key, params));
+        });
+        const ask = questions.length ? line(t('ui.ask.gap_ask_head')) + questions.join('') : '';
+        const side = a.side.length
+            ? line(t('ui.ask.gap_side_head')) + a.side.map(s => {
+                const expense = `<button type="button" class="btn btn-sm btn-ghost ask-bill" data-onclick="expenses.viewExpenseDetails('${Helpers.escapeJsAttr(s.expenseId)}', 'business')">${esc(t('ui.ask.gap_expense'))}</button>`;
+                const bill = s.billId ? billBtn(s.billType, s.billId, s.billNumber ? `#${s.billNumber}` : t('ui.ask.gap_bill')) : '';
+                const text = s.billId
+                    ? t('ui.ask.gap_side_due_bill', { amount: moneyText(s.amount), name: s.name, bill: s.billNumber ? `#${s.billNumber}` : t('ui.ask.gap_bill'), due: moneyText(s.due) })
+                    : t('ui.ask.gap_side_due', { amount: moneyText(s.amount), name: s.name });
+                return `<div class="ask-line">${expense}${bill ? ` ${bill}` : ''} ${esc(text)}</div>`;
+            }).join('')
+            : '';
+        return head + causes + best + ask + side + line(t('ui.ask.gap_checks_only')) + openCash;
+    },
+
     renderAnswers() {
         const host = document.getElementById('askAnswers');
         if (!host) return;
@@ -443,6 +544,8 @@ export const AskManager = {
                 + open;
         case 'item_report':
             return this.reportHtml(a, id, { line, choose, itemName });
+        case 'cash_gap':
+            return this.gapHtml(a, line);
         case 'item_stock':
             if (a.needsItem) return line(t('ui.ask.which_item'));
             if (a.failed) return line(t('ui.ask.stock_failed')) + open;

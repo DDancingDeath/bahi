@@ -15,6 +15,9 @@ import { buildAging, dueRows } from './aging.js';
 import { partyNameKey } from './parties.js';
 import { devanagariToLatin, latinToDevanagari, suggestEnglishName, suggestHindiName } from './item-name-autofill.js';
 import { itemReport, kgOnlyReport, matchKinds, reportBillTypes, reportKinds, reportParties, reportPeriod, startsKindName, validateSpec } from './ask-report.js';
+import { investigateCashGap } from './cash-gap.js';
+import { sessionForDate } from './cash-session.js';
+import { addLocalDays, toLocalISODate } from './dates.js';
 
 /** Answer → its spec ID in docs/calculations.md. */
 export const ASK_SPEC = Object.freeze({
@@ -24,7 +27,8 @@ export const ASK_SPEC = Object.freeze({
     party_due: 'ASK-2',
     total_due: 'ASK-3',
     item_stock: 'ASK-4',
-    item_report: 'ASK-5'
+    item_report: 'ASK-5',
+    cash_gap: 'ASK-8'
 });
 
 /** Members see "Available" above this many kg, as on the Stock page. */
@@ -118,6 +122,34 @@ const MONTHLY_DEFAULT = 'since-last-month';
 
 const hasAny = (/** @type {string[]} */ tokens, /** @type {Set<string>} */ set) => tokens.some(w => set.has(w));
 
+// Why the drawer is short or over (ASK-8, #558): a cash word with a short / why / difference word,
+// or a short word with a why word ("4061 kam kyun aaya").
+const DRAWER = words(['cash', 'kaish', 'galla', 'gulla', 'drawer', 'नकद', 'कैश', 'गल्ला', 'गल्ले']);
+const SHORT = words(['kam', 'kum', 'short', 'shortage', 'less', 'gap', 'difference', 'diff', 'mismatch', 'antar', 'fark', 'farak', 'farq', 'kami',
+    'over', 'zyada', 'jyada', 'extra', 'कम', 'कमी', 'अंतर', 'फ़र्क', 'फर्क', 'फरक', 'ज़्यादा', 'ज्यादा']);
+const WHY = words(['kyon', 'kyun', 'kyu', 'kyo', 'kyoon', 'why', 'क्यों', 'क्यूँ', 'क्यूं', 'क्यो']);
+const NOT_MATCHED = /(^|\s)((nahi|nahin|nhi)\s+(mila|mili|mile|milta|match)|match\s+(nahi|nahin|nhi)|(नहीं|नही)\s+(मिला|मिली|मिले|मिलता)|didn['’]?t\s+match|not\s+match(ing)?)(?=[\s?!.,]|$)/;
+// The cash day asked about: today, yesterday ("kal" looks back here), the day before
+const YESTERDAY = words(['kal', 'yesterday', 'कल']);
+const DAY_BEFORE = words(['parso', 'parson', 'परसों']);
+
+/**
+ * A "why is the cash short" question (ASK-8) and the day it asks about: 0 today, 1 yesterday,
+ * 2 the day before; null for another day ("24 Nov", "pichle hafte"). Null when it isn't one.
+ * @param {string} text
+ * @param {string[]} tokens questionWords()
+ * @returns {?{intent: 'cash_gap', daysAgo: ?number}}
+ */
+function cashGapQuestion(text, tokens) {
+    const lower = String(text || '').normalize('NFC').toLowerCase();
+    const short = hasAny(tokens, SHORT);
+    const why = hasAny(tokens, WHY);
+    if (!(hasAny(tokens, DRAWER) ? short || why || NOT_MATCHED.test(lower) : short && why)) return null;
+    const other = tokens.some(w => /[\d\u0966-\u096F]/.test(w)) || tokens.some(w => OTHER_DAY.has(w) && !YESTERDAY.has(w) && !DAY_BEFORE.has(w));
+    if (other) return { intent: 'cash_gap', daysAgo: null };
+    return { intent: 'cash_gap', daysAgo: hasAny(tokens, DAY_BEFORE) ? 2 : hasAny(tokens, YESTERDAY) ? 1 : 0 };
+}
+
 /**
  * The words of a report question that may name items or a party: the request, period, bill
  * type, grouping and pronoun words left out.
@@ -178,12 +210,14 @@ export function questionWords(text) {
 /**
  * What the question asks.
  * @param {string} text
- * @returns {{intent: 'help'|'sales_today'|'purchases_today'|'expenses_today'|'today_only'|'party_due'|'total_due'|'item_stock'|'item_report'|'unknown',
- *   subject?: string, range?: string, billType?: string, groupBy?: string}}
+ * @returns {{intent: 'help'|'sales_today'|'purchases_today'|'expenses_today'|'today_only'|'party_due'|'total_due'|'item_stock'|'item_report'|'cash_gap'|'unknown',
+ *   subject?: string, range?: string, billType?: string, groupBy?: string, daysAgo?: ?number}}
  */
 export function parseQuestion(text) {
     const tokens = questionWords(text);
     if (!tokens.length || hasAny(tokens, HELP)) return { intent: 'help' };
+    const gap = cashGapQuestion(text, tokens);
+    if (gap) return gap;
     const KEYWORDS = [LINK, TODAY, TOTAL, NOISE, DUES, STOCK, GOODS, SALES, SOLD, PURCHASES, EXPENSES];
     const named = (/** @type {number} */ i) => AMBIGUOUS.has(tokens[i]) && NAME_NEXT.has(tokens[i + 1]);
     const leftover = () => tokens.filter((w, i) => named(i) || (!AMBIGUOUS.has(w) && !KEYWORDS.some(s => s.has(w)))).join(' ');
@@ -303,16 +337,31 @@ function matchItems(items, rows, text) {
 }
 
 /**
+ * The cash day an ASK-8 question asks about (YYYY-MM-DD, local), null for a day Ask doesn't check.
+ * @param {{daysAgo?: ?number}} q parseQuestion()
+ * @param {Date} [today]
+ * @returns {?string}
+ */
+export function cashGapDate(q, today = new Date()) {
+    const n = q?.daysAgo;
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) return null;
+    const day = addLocalDays(today, -n);
+    return day ? toLocalISODate(day) : null;
+}
+
+/**
  * The questions Ask understands, with the data each needs. `role` decides
  * what the role may see, as on the pages: wholesale dues only with Wholesale
  * (`wholesale`), members see "Available" above 100 kg on Stock.
- * @param {{intent: string, subject?: string, range?: string, billType?: string, groupBy?: string, keys?: string[]}} q parseQuestion(); keys: kinds picked by hand
+ * @param {{intent: string, subject?: string, range?: string, billType?: string, groupBy?: string, keys?: string[], daysAgo?: ?number}} q parseQuestion(); keys: kinds picked by hand
  * @param {Object} src
  * @param {{purchases?: Rec[], retailSales?: Rec[], wholesaleSales?: Rec[]}} [src.bills]
  * @param {Rec[]} [src.expenses]
  * @param {Object<string, {quantity: number, rate: number}>} [src.stock]
  * @param {Array<{id: string, name: string, hindiName?: string}>} [src.items] catalogue
  * @param {Rec} [src.settings]
+ * @param {Rec[]} [src.sessions] cash sessions on the phone (ASK-8)
+ * @param {{purchase?: Rec[], retail?: Rec[], wholesale?: Rec[]}} [src.voided] cancelled bills on the phone (ASK-8)
  * @param {{role?: string, wholesale?: boolean, reports?: boolean, stockReady?: boolean, today?: Date, covered?: boolean, limitFrom?: number, cfg?: Rec}} [opts]
  *   reports: the role may open Statements (a manager's item reports, in kg only); covered: false when the bills an
  *   item report needs are not all on the phone; limitFrom: the oldest bill time a manager's report may need; cfg: insightsSettings()
@@ -322,6 +371,23 @@ export function answerQuestion(q, src = {}, { role = 'staff', wholesale = false,
     const intent = q?.intent || 'unknown';
     const spec = /** @type {Rec} */ (ASK_SPEC)[intent] || null;
     const bills = src.bills || {};
+
+    if (intent === 'cash_gap') {
+        // Owner only (#558 decision, 4 Dec 2026): it shows the drawer and who was paid what
+        if (role !== 'owner') return { intent, spec, page: null, notAllowed: true };
+        const date = cashGapDate(q, today);
+        if (!date) return { intent, spec, page: 'cash', otherDay: true };
+        const gap = investigateCashGap({
+            date,
+            session: sessionForDate(src.sessions || [], date),
+            bills: { purchase: bills.purchases || [], retail: bills.retailSales || [], wholesale: bills.wholesaleSales || [] },
+            voided: src.voided || {},
+            expenses: src.expenses || [],
+            thresholds: src.settings?.checkThresholds || {},
+            catalogue: src.items || []
+        });
+        return { intent, spec, page: 'cash', ...gap };
+    }
 
     if (intent === 'sales_today' || intent === 'purchases_today' || intent === 'expenses_today') {
         const s = todaySummary({

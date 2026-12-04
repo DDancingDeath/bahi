@@ -77,7 +77,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261204a-today-no-new-bill';
+const BUILD_ID = '20261204i-cash-gap-checks';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1587,7 +1587,8 @@ window.app = {
         loadOlder: (id) => loadAsk().then(m => m.loadOlder(id)),
         download: (id, format) => loadAsk().then(m => m.download(id, format)),
         changeReport: (id, field, value) => loadAsk().then(m => m.changeReport(id, field, value)),
-        toggleKind: (id, key) => loadAsk().then(m => m.toggleKind(id, key))
+        toggleKind: (id, key) => loadAsk().then(m => m.toggleKind(id, key)),
+        openCash: () => loadAsk().then(m => m.openCash())
     },
 
     // Statements (redesign §5.4): statements.js is imported on first use
