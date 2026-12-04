@@ -74,8 +74,8 @@ export function lastActivityByItem(sources, items) {
 }
 
 /**
- * Items with stock on hand and no sale in the last `minDays` days, sorted
- * by stock value (highest first).
+ * Items with stock on hand and no sale in the last `minDays` days, oldest
+ * sale first (byOldestSale).
  *
  * `windowStart` is the start of the loaded history (ms; 0 = everything is
  * loaded). An item with no sale in the loaded data gets `saleBeyondWindow`
@@ -131,7 +131,24 @@ export function findDeadStock({ stock, items, sources, now, minDays = DEFAULT_DE
             purchaseBeyondWindow: lastPurchaseAt === null && !full
         });
     });
-    return rows.sort((a, b) => (b.value - a.value) || a.name.localeCompare(b.name));
+    return rows.sort(byOldestSale);
+}
+
+/** Older first; no time (none in the loaded bills, so older than all of them) before any time. */
+const olderFirst = (/** @type {?number} */ a, /** @type {?number} */ b) => (a === b ? 0 : a === null ? -1 : b === null ? 1 : a - b);
+
+/**
+ * Not selling order (owner, 2026-12-04): last sale oldest first (no sale in the loaded bills first), then last
+ * purchase oldest first (none first), then the higher value, then the name.
+ * @param {Rec} a
+ * @param {Rec} b
+ * @returns {number}
+ */
+export function byOldestSale(a, b) {
+    return olderFirst(a.lastSaleAt, b.lastSaleAt)
+        || olderFirst(a.lastPurchaseAt, b.lastPurchaseAt)
+        || (b.value - a.value)
+        || String(a.name).localeCompare(String(b.name));
 }
 
 /**
