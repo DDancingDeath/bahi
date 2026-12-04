@@ -53,7 +53,8 @@ function answerReason(text) {
 
 beforeEach(() => {
     setLang('en');
-    document.body.innerHTML = `<div id="history"><input id="historySearch" value=""><div id="historyList"></div></div>${MODALS}`;
+    document.body.innerHTML = `<div id="history"><input id="historySearch" value=""><button id="historyFilterBtn"><span id="historyFilterCount" hidden></span></button>
+        <label id="historyVoidedField" hidden><span id="historyVoidedText"></span><input type="checkbox" id="historyVoidedToggle"></label><div id="historyList"></div></div>${MODALS}`;
     sessionStorage.clear();
     localStorage.clear();
     HistoryManager.filter = null;
@@ -80,18 +81,30 @@ afterEach(() => {
 });
 
 describe('voided bills in History (#75)', () => {
-    test('hidden by default behind "Show voided bills (N)"; shown greyed with the chip and the reason', () => {
+    test('hidden by default behind the "Show voided bills (N)" switch in Filters; shown greyed with the chip and the reason', () => {
         HistoryManager.refreshHistory();
         expect(rows()).toEqual([['P-1', false], ['P-2', false]]);
-        const chip = document.getElementById('historyVoidedToggle');
-        expect(chip.textContent).toBe('Show voided bills (1)');
-        chip.click();
+        const toggle = document.getElementById('historyVoidedToggle');
+        expect(document.getElementById('historyVoidedField').hidden).toBe(false);
+        expect(document.getElementById('historyVoidedText').textContent).toBe('Show voided bills (1)');
+        expect(toggle.checked).toBe(false);
+        expect(document.getElementById('historyFilterCount').hidden).toBe(true);
+        HistoryManager.toggleVoided(); // the switch's data-onchange
         expect(rows()).toEqual([['P-void', true], ['P-1', false], ['P-2', false]]);
         expect(document.querySelector('.bill-group--voided .bill-group__title').textContent).toBe('Voided bills (not counted anywhere)');
         const row = document.querySelector('[data-history-item].is-voided');
         expect(row.querySelector('.voided-chip').textContent).toBe('Voided');
         expect(row.querySelector('.voided-reason').textContent).toBe('Entered twice');
-        expect(document.getElementById('historyVoidedToggle').textContent).toBe('Hide voided bills (1)');
+        expect(toggle.checked).toBe(true);
+        // Voided bills shown count as one filter on the Filters button
+        expect(document.getElementById('historyFilterCount').textContent).toBe('1');
+        expect(document.getElementById('historyFilterBtn').getAttribute('aria-label')).toBe('Filters (1 on)');
+
+        // No voided bills on a tab: no switch
+        AppState.retailSalesHistory = [bill('S-1')];
+        HistoryManager.filterHistory('sale');
+        expect(document.getElementById('historyVoidedField').hidden).toBe(true);
+        expect(document.getElementById('historyFilterCount').hidden).toBe(true);
     });
 
     test('Table View lists them in their own group too', () => {

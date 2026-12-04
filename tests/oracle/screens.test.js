@@ -140,7 +140,7 @@ describe('Today screen == oracle', () => {
     };
     const want = O.today(data, NOW, FIX.session);
     beforeEach(() => {
-        const ids = [...Object.values(SCREEN), 'todayPurchaseCount', 'todaySaleCount', 'todayNetCashFlow', 'todayCashFlowLabel',
+        const ids = [...Object.values(SCREEN), 'todayPurchaseCount', 'todaySaleCount', 'todayNetCashFlow', 'todayHero',
             'todayTotalCashFlow', 'todayBusinessExpenseCount', 'todayPersonalExpenseCount', 'todayPurchaseItems', 'todaySaleItems'];
         document.body.innerHTML = ids.map(id => `<div id="${id}"></div>`).join('');
         jest.spyOn(AnomaliesManager, 'renderDayReport').mockImplementation(() => {});
@@ -155,9 +155,9 @@ describe('Today screen == oracle', () => {
         expect(shown('todayPurchaseCount')).toBe(want.T1_purchaseCount);
         expect(shown('todaySaleCount')).toBe(want.T2_saleCount);
     });
-    specTest('T12_net')('T12_net: net flow amount and its in/out label', () => {
+    specTest('T12_net')('T12_net: net flow amount and its signed screen-reader name', () => {
         expect(shown('todayNetCashFlow')).toBe(rupee(Math.abs(want.T12_net)));
-        expect(document.getElementById('todayCashFlowLabel').textContent).toMatch(want.T12_net < 0 ? /^More went out/ : /^More came in/);
+        expect(document.getElementById('todayHero').getAttribute('aria-label')).toMatch(want.T12_net < 0 ? /^Net today [-−]₹/ : /^Net today ₹/);
     });
 });
 

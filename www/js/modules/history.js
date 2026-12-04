@@ -20,10 +20,10 @@ import {
 } from '../utils/history-window.js';
 import {
     filterHistoryBills, resolveHistoryRange, normalizeHistoryFilter, formatHistoryRange, billTimeMs,
-    validateCustomRange, olderMonthsToLoad, normalizeHistoryTab, historyListTotal,
-    HISTORY_FILTER_KEY, HISTORY_TAB_KEY, WIDE_LOAD_MONTHS
+    validateCustomRange, olderMonthsToLoad, normalizeHistoryTab, historyListTotal, historyKindOf, normalizeHistoryKind,
+    historyFilterCount, DEFAULT_HISTORY_FILTER, HISTORY_FILTER_KEY, HISTORY_TAB_KEY, HISTORY_KIND_KEY, WIDE_LOAD_MONTHS
 } from '../utils/history-filters.js';
-import { buildBillRow, buildOpeningGroup, addOpeningToggle, addVoidedToggle, billTableHtml, printStatusText, billRowDate, badDateBadgeHtml } from '../ui/bill-row.js';
+import { buildBillRow, buildOpeningGroup, addOpeningToggle, billTableHtml, printStatusText, billRowDate, badDateBadgeHtml } from '../ui/bill-row.js';
 import { printStatusOf, recordPrint } from '../utils/print-status.js';
 import { STORAGE_FULL_KEY } from '../utils/storage-full.js';
 import { accessFor, canDeleteBillWith, canOpenPage, canVoidBillWith, historyCutoff, withinBillEditWindow } from '../utils/role-access.js';
@@ -44,7 +44,7 @@ import { billLabour, billLineTotal, billTotal, hasBillAmount, isActiveBill, isOp
 const L = (key, params) => Helpers.escapeHtml(t(key, params));
 /** A bill line's item name in the language item names are shown in (F58). */
 const lineName = (line) => lineItemIdentity({ itemId: line?.itemId || line?.id, name: line?.name || line?.item }, AppState.items, !!AppState.settings?.showHindi).label;
-const NOUN_KEYS = { purchase: 'ui.history.noun_purchase', sale: 'ui.history.noun_sale', wholesale: 'ui.history.noun_wholesale' };
+const NOUN_KEYS = { purchase: 'ui.history.noun_purchase', sale: 'ui.history.noun_sale', retail: 'ui.history.noun_sale', wholesale: 'ui.history.noun_wholesale' };
 /** Bill type → Firestore collection key and AppState list. */
 const BILL_COLLECTION = { purchase: 'purchases', retail: 'retailSales', wholesale: 'wholesaleSales' };
 const BILL_STATE = { purchase: 'purchaseHistory', retail: 'retailSalesHistory', wholesale: 'salesHistory' };
@@ -119,13 +119,16 @@ export class HistoryManager {
     /** Old-app opening records of the last render (shown only when the toggle is on). */
     static pageOpenings = [];
 
+    /** Sale Type of the last render ('all' | 'retail' | 'wholesale'; 'all' on Purchase). */
+    static pageKind = 'all';
+
     /** "Show dues carried from old app" toggle, per tab (off by default). */
-    static showOpening = { purchase: false, sale: false, wholesale: false };
+    static showOpening = { purchase: false, sale: false };
     /** Old-app opening records matching the current tab, dates and search. */
     static openingCount = 0;
 
     /** "Show voided bills" toggle, per tab (off by default, #75). */
-    static showVoided = { purchase: false, sale: false, wholesale: false };
+    static showVoided = { purchase: false, sale: false };
     /** Voided bills of the last render (shown only when the toggle is on). */
     static pageVoided = [];
     /** Voided bills matching the current tab, dates and search. */
@@ -153,17 +156,24 @@ export class HistoryManager {
     static loadingGap = false;
 
     /**
-     * Tab (Purchase / Sale / Wholesale, remembered per device) + dates (remembered for the session).
-     * @returns {{type: 'purchase'|'sale'|'wholesale', preset: string, from: string, to: string}}
+     * Tab (Purchase / Sale) and the Sale Type (remembered per device) + dates (remembered for the session).
+     * A remembered old Wholesale tab is Sale with Type = Wholesale.
+     * @returns {{type: 'purchase'|'sale', kind: 'all'|'retail'|'wholesale', preset: string, from: string, to: string}}
      */
     static getFilter() {
         if (!this.filter) {
             let saved = null;
             let tab = null;
+            let kind = null;
             try { saved = sessionStorage.getItem(HISTORY_FILTER_KEY); } catch { /* storage blocked */ }
             try { tab = localStorage.getItem(HISTORY_TAB_KEY); } catch { /* storage blocked */ }
+            try { kind = localStorage.getItem(HISTORY_KIND_KEY); } catch { /* storage blocked */ }
             const filter = normalizeHistoryFilter(saved);
-            this.filter = { ...filter, type: tab ? normalizeHistoryTab(tab) : filter.type };
+            this.filter = {
+                ...filter,
+                type: tab ? normalizeHistoryTab(tab) : filter.type,
+                kind: kind ? normalizeHistoryKind(kind) : (historyKindOf(tab) || filter.kind)
+            };
         }
         return this.filter;
     }
@@ -171,29 +181,44 @@ export class HistoryManager {
     static setFilter(patch) {
         if (patch.preset !== undefined) this.homeDates = null;
         this.filter = normalizeHistoryFilter({ ...this.getFilter(), ...patch });
-        const saved = { ...this.filter, ...(this.homeTab ? { type: this.homeTab } : {}), ...(this.homeDates || {}) };
+        const saved = { ...this.filter, ...(this.homeTab || {}), ...(this.homeDates || {}) };
         try { sessionStorage.setItem(HISTORY_FILTER_KEY, JSON.stringify(saved)); } catch { /* storage blocked */ }
-        if (patch.type !== undefined) {
-            try { localStorage.setItem(HISTORY_TAB_KEY, this.filter.type); } catch { /* storage blocked */ }
+        if (patch.type !== undefined || patch.kind !== undefined) {
+            try {
+                localStorage.setItem(HISTORY_TAB_KEY, this.filter.type);
+                localStorage.setItem(HISTORY_KIND_KEY, this.filter.kind);
+            } catch { /* storage blocked */ }
         }
         return this.filter;
     }
 
-    /** Tab the user picked, while a link's tab (Wholesale bills) is shown for one visit; null otherwise. */
+    /**
+     * The filter patch for a tab value from a button, a link or an old saved filter:
+     * 'wholesale' (the old Wholesale tab) is Sale with Type = Wholesale.
+     * @param {*} type
+     * @returns {{type: 'purchase'|'sale', kind?: 'wholesale'}}
+     */
+    static tabPatch(type) {
+        const kind = historyKindOf(type);
+        return { type: normalizeHistoryTab(type), ...(kind ? { kind } : {}) };
+    }
+
+    /** Tab and Type the user picked, while a link's (Wholesale bills) are shown for one visit; null otherwise. */
     static homeTab = null;
 
     /**
      * History opened from the menu or tab bar: the remembered tab. 'wholesale' (Wholesale bills)
-     * shows the Wholesale tab for this visit only, 'today' (Today's bills row) the Today dates; the next plain visit is back on the remembered tab and dates.
+     * shows Sale with Type = Wholesale for this visit only, 'today' (Today's bills row) the Today dates; the next plain
+     * visit is back on the remembered tab, Type and dates.
      * @param {?string} [section]
      */
     static open(section) {
         let filter = this.getFilter();
         if (section === 'wholesale') {
-            if (this.homeTab === null) this.homeTab = filter.type;
-            filter = { ...filter, type: 'wholesale' };
+            if (this.homeTab === null) this.homeTab = { type: filter.type, kind: filter.kind };
+            filter = { ...filter, ...this.tabPatch('wholesale') };
         } else if (this.homeTab !== null) {
-            filter = { ...filter, type: this.homeTab };
+            filter = { ...filter, ...this.homeTab };
             this.homeTab = null;
         }
         if (section === 'today') {
@@ -216,28 +241,37 @@ export class HistoryManager {
         return !role || canOpenPage('wholesale-sales', role, AppState.settings?.roleAccess);
     }
 
-    /** The tab shown: a remembered Wholesale tab is Sale for a role without Wholesale. */
+    /** The tab shown (Purchase / Sale). */
     static shownTab() {
-        const type = this.getFilter().type;
-        return type === 'wholesale' && !this.canSeeWholesale() ? 'sale' : type;
+        return normalizeHistoryTab(this.getFilter().type);
+    }
+
+    /** The Sale Type shown: 'all' on Purchase and for a role without Wholesale (it gets no Type filter). */
+    static shownKind() {
+        return this.shownTab() === 'sale' && this.canSeeWholesale() ? normalizeHistoryKind(this.getFilter().kind) : 'all';
     }
 
     /**
-     * Render purchase, sale (retail + wholesale) or wholesale bills with date filter, search and paging.
+     * Render purchase or sale (retail + wholesale, narrowed by the Sale Type) bills with date filter, search and paging.
      * Old-app opening records are
      * hidden unless the tab's "Show dues carried from old app" toggle is on.
      * Supports both card and table view modes
      * @param {'purchase'|'sale'|'wholesale'} [type] - Tab (defaults to the remembered one;
-     *   old values: 'retail' = Sale, 'all' = Purchase)
+     *   old values: 'retail' = Sale, 'wholesale' = Sale with Type = Wholesale, 'all' = Purchase)
      * @param {string} [searchTerm=''] - Optional search term to filter by
      */
     static renderHistory(type, searchTerm = '') {
         const container = document.getElementById("historyList");
         if (!container) return;
 
-        if (type && normalizeHistoryTab(type) !== this.getFilter().type) this.setFilter({ type: normalizeHistoryTab(type) });
+        if (type) {
+            const patch = this.tabPatch(type);
+            const now = this.getFilter();
+            if (patch.type !== now.type || (patch.kind && patch.kind !== now.kind)) this.setFilter(patch);
+        }
         const filter = this.getFilter();
         type = this.shownTab();
+        const kind = this.shownKind();
         this.syncFilterUi();
         syncAllDatesLabel(/** @type {?HTMLSelectElement} */ (document.getElementById('historyDatePreset')));
 
@@ -269,8 +303,7 @@ export class HistoryManager {
         });
         
         const wholesale = () => billPool('wholesale').map(s => ({ ...s, type: 'wholesale', isPurchase: false }));
-        const tabBills = type === 'wholesale' ? wholesale()
-            : type === 'sale'
+        const tabBills = type === 'sale'
             ? [
                 ...billPool('retail').map(s => ({ ...s, type: 'retail', isPurchase: false })),
                 ...(this.canSeeWholesale() ? wholesale() : [])
@@ -278,7 +311,9 @@ export class HistoryManager {
             : billPool('purchase').map(b => ({ ...b, type: 'purchase', isPurchase: true }));
         const allHistory = tabBills.filter(b => cutoff === null || billTimeMs(b) >= cutoff);
         
-        const matched = filterHistoryBills(allHistory, { type, range, search: searchTerm });
+        // The Sale Type narrows Sale to retail or wholesale bills (the H-TOTAL line follows it)
+        const listType = type === 'sale' && kind !== 'all' ? kind : type;
+        const matched = filterHistoryBills(allHistory, { type: listType, range, search: searchTerm });
         // Voided bills (#75) and old-app carried dues are hidden unless their toggle is on.
         const voided = matched.filter(b => !isActiveBill(b));
         const live = matched.filter(isActiveBill);
@@ -290,12 +325,14 @@ export class HistoryManager {
         this.openingCount = openings.length;
         this.pageVoided = showVoided ? voided : [];
         this.voidedCount = voided.length;
+        this.pageKind = kind;
         this.activeSearch = (searchTerm || '').trim();
+        this.syncFilterBadge();
         this.updateRangeLabel(range, sortedBills.length + this.pageOpenings.length + this.pageVoided.length, historyListTotal(sortedBills));
         
         // Only the first PAGE_SIZE bills go into the DOM; live refreshes keep
         // how many are shown, a new filter/search/view starts over (#24).
-        const pageKey = `${type}|${filter.preset}|${range.from}|${range.to}|${this.activeSearch}|${this.viewMode}|${showOpenings}|${showVoided}`;
+        const pageKey = `${type}|${kind}|${filter.preset}|${range.from}|${range.to}|${this.activeSearch}|${this.viewMode}|${showOpenings}|${showVoided}`;
         if (pageKey !== this.pageKey) {
             this.pageKey = pageKey;
             this.visibleCount = this.PAGE_SIZE;
@@ -386,7 +423,8 @@ export class HistoryManager {
             kind: bill.type,
             onclick: `history.viewBill('${billRef(bill)}', '${Helpers.escapeJsAttr(bill.type)}')`,
             rowTap: true,
-            typeTag: this.pageType === 'sale' && (bill.type === 'retail' || bill.type === 'wholesale')
+            // Only while Sale lists both kinds (Type = All)
+            typeTag: this.pageType === 'sale' && this.pageKind === 'all' && (bill.type === 'retail' || bill.type === 'wholesale')
         });
     }
 
@@ -397,11 +435,46 @@ export class HistoryManager {
         this.refreshHistory();
     }
 
-    /** "Show voided bills" chip for the current tab (#75). */
+    /** "Show voided bills" switch in Filters, for the current tab (#75). */
     static toggleVoided() {
         const tab = this.shownTab();
         this.showVoided = { ...this.showVoided, [tab]: !this.showVoided[tab] };
         this.refreshHistory();
+    }
+
+    /** The filter button opens or closes the Filters panel under the search row. */
+    static toggleFilters() {
+        const panel = document.getElementById('historyFilters');
+        if (!panel) return;
+        panel.hidden = !panel.hidden;
+        document.getElementById('historyFilterBtn')?.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
+    }
+
+    /** Sale Type in Filters (All / Retail / Wholesale), remembered per device like the tab. */
+    static setSaleKind(kind) {
+        this.homeTab = null;
+        this.setFilter({ type: 'sale', kind: normalizeHistoryKind(kind) });
+        this.refreshHistory();
+    }
+
+    /**
+     * The filter button's count (filters not at their default: period, Sale Type, voided bills shown)
+     * and the voided switch (shown only when the list has voided bills).
+     */
+    static syncFilterBadge() {
+        const n = historyFilterCount({ preset: this.getFilter().preset, kind: this.shownKind() }, { voidedOn: this.pageVoided.length > 0 });
+        const count = document.getElementById('historyFilterCount');
+        if (count) {
+            count.textContent = n ? String(n) : '';
+            count.hidden = !n;
+        }
+        document.getElementById('historyFilterBtn')?.setAttribute('aria-label', t(n ? 'ui.history.filters_n' : 'ui.history.filters', { n }));
+        const field = document.getElementById('historyVoidedField');
+        if (field) field.hidden = !this.voidedCount;
+        const text = document.getElementById('historyVoidedText');
+        if (text) text.textContent = t('ui.void.show', { count: this.voidedCount });
+        const toggle = /** @type {?HTMLInputElement} */ (document.getElementById('historyVoidedToggle'));
+        if (toggle) toggle.checked = this.pageVoided.length > 0;
     }
 
     /**
@@ -412,7 +485,8 @@ export class HistoryManager {
      */
     static emptyMessage(type, searchTerm) {
         if (searchTerm && searchTerm.trim()) return t('ui.history.no_results_for', { searchTerm });
-        const noun = t(NOUN_KEYS[type] || NOUN_KEYS.purchase);
+        const nounType = type === 'sale' && this.pageKind !== 'all' ? this.pageKind : type;
+        const noun = t(NOUN_KEYS[nounType] || NOUN_KEYS.purchase);
         const r = this.activeRange;
         if (this.rangeGap && (this.rangeGap.kind === 'confirm' || (r.to !== null && r.to <= historyLoadedFrom()))) {
             const date = formatWindowDate(historyLoadedFrom());
@@ -435,10 +509,6 @@ export class HistoryManager {
         const list = document.getElementById('historyList');
         if (!list) return;
 
-        addVoidedToggle(list, {
-            id: 'historyVoidedToggle', count: this.voidedCount, on: this.pageVoided.length > 0,
-            onToggle: () => this.toggleVoided()
-        });
         addOpeningToggle(list, {
             id: 'historyOpeningToggle', count: this.openingCount, on: this.pageOpenings.length > 0,
             onToggle: () => this.toggleOpenings()
@@ -922,8 +992,10 @@ export class HistoryManager {
      * @param {string} type
      */
     static filterHistory(type) {
+        // A tab tapped during a link's visit (Wholesale bills) starts from the user's own Type
+        const home = this.homeTab;
         this.homeTab = null;
-        this.setFilter({ type: normalizeHistoryTab(type) });
+        this.setFilter({ ...(home ? { kind: home.kind } : {}), ...this.tabPatch(type) });
         this.refreshHistory();
     }
 
@@ -1062,7 +1134,15 @@ export class HistoryManager {
             const active = btn.dataset.type === tab;
             btn.classList.toggle('active', active);
             btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-            if (btn.dataset.type === 'wholesale') btn.hidden = !this.canSeeWholesale();
+        });
+        // Sale Type: only on Sale, only for a role that may see wholesale bills
+        const kindField = document.getElementById('historyKindField');
+        if (kindField) kindField.hidden = tab !== 'sale' || !this.canSeeWholesale();
+        const kind = this.shownKind();
+        document.querySelectorAll('#history .history-kind-filter [data-kind]').forEach(btn => {
+            const active = /** @type {HTMLElement} */ (btn).dataset.kind === kind;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
         const preset = document.getElementById('historyDatePreset');
         if (preset && preset.value !== filter.preset) preset.value = filter.preset;
@@ -1083,16 +1163,15 @@ export class HistoryManager {
     static syncedRangeKey = null;
 
     /**
-     * "01/10/2026 – 22/10/2026 · 12 bills · ₹4,500" under the filters (H-TOTAL: the
-     * counted bills listed; "All dates" without a search shows no line).
+     * "12 bills · ₹4,500 · Due ₹300" under the search row (H-TOTAL: the counted bills listed; an
+     * empty list without a search shows no line). The period leads only when it is not the default
+     * (2026-12-04): "1 Oct 2026 – 22 Oct 2026 · 12 bills · ₹4,500".
      */
     static updateRangeLabel(range, count, sum = null) {
         const label = document.getElementById('historyRangeLabel');
         if (!label) return;
-        // One line for the list shown, whatever the filter (U-73): period · N bills · ₹ total · Due ₹
-        const text = formatHistoryRange(range) || (isFullHistoryLoaded() ? t('ui.history.all_dates')
-            : t('ui.history.since_date', { date: formatWindowDate(historyLoadedFrom()) }));
-        const parts = count > 0 || this.activeSearch ? [text, t(count === 1 ? 'ui.outstanding.bills_one' : 'ui.outstanding.bills_many', { count })] : [];
+        const period = this.getFilter().preset !== DEFAULT_HISTORY_FILTER.preset ? formatHistoryRange(range) : '';
+        const parts = count > 0 || this.activeSearch ? [period, t(count === 1 ? 'ui.outstanding.bills_one' : 'ui.outstanding.bills_many', { count })] : [];
         if (parts.length && sum && sum.count > 0) {
             parts.push(sum.unknown > 0 ? t('ui.history.list_total_unknown', { total: formatRupees(sum.total), n: sum.unknown }) : formatRupees(sum.total));
             if (sum.due > 0) parts.push(t('ui.history.list_due', { amount: formatRupees(sum.due) }));
@@ -1210,7 +1289,7 @@ export class HistoryManager {
         container.innerHTML = billTableHtml(bills, {
             openings: this.pageOpenings,
             voided: this.pageVoided,
-            typeTags: type === 'sale',
+            typeTags: type === 'sale' && this.pageKind === 'all',
             onclickFor: (bill) => `history.viewBill('${billRef(bill)}', '${Helpers.escapeJsAttr(bill.type)}')`
         });
     }

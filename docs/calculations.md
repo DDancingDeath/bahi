@@ -80,7 +80,7 @@ One pure function computes every figure: `todaySummary({ bills, expenses, sessio
 | T9 | Online paid | BILL-AT-SAVE online of today's purchases + today's online expenses (EXP-MODE) + online part of DUE-PAYs paid today. | `onlineOut` (expenses term: `expensesOnline`) |
 | T10 | Total in | T6 + T7. | `totalIn` |
 | T11 | Total out | T8 + T9. | `totalOut` |
-| T12 | Net inflow / outflow | T10 − T11, shown as an amount with "More came in than went out" or "More went out than came in" (U-35). | `net` (= −`netOutflow`); label from `isOutflow`, amount `netAmount` |
+| T12 | Net inflow / outflow | T10 − T11, shown as an amount with no caption (owner 2026-12-04; the in / out line gives the direction); the hero's aria-label reads "Net today" and the signed net. | `net` (= −`netOutflow`); amount `netAmount`, aria-label from `net` |
 | T13 | Due received | DUE-PAYs received today (cash + online). | `dueReceived` |
 | T14 | Due paid | DUE-PAYs paid today (cash + online). | `duePaid` |
 | T15 | New udhaar today (was "Due to receive") | Σ BILL-DUE of today's sales (new dues made today; OPENING records are not today's sales even when dated today). The all-time total is on Outstanding / Finance (F9). | `dueToReceive` |
@@ -285,7 +285,7 @@ Each section (Business, Personal) shows its totals above its list, a search and 
 | EXP-LIST E1 | Today ₹X | Σ `amount` of the section's loaded expenses that count (`isActiveExpense`) whose day (local day of `date`, as T4/T5) is today. Cash and online both count. | `expenseTotals().today` |
 | EXP-LIST E2 | This month ₹X | Same, for the days from the 1st of this month to today. When the loaded history starts after the 1st (members' window), it says "since" that day and counts the days from it: older expenses of the month are not loaded (one saved later but dated earlier is left out too). | `expenseTotals().month` |
 | EXP-LIST E3 | N shown ₹X (only while searching) | Σ `amount` of the rows the search shows that count (voided rows shown by "Show voided" are not added). | `expenseTotals().shown` |
-| EXP-LIST E4 | Quick fill chips (not money) | The newest 6 distinct (type, name, amount) of the section's expenses that count, newest save first; a tap fills type, name and amount, the user checks the day and mode and saves. Search: every word in type, name, remarks, amount or date; the type filter matches the type ignoring case and spaces. | `expenseTemplates()`, `filterExpenses()`, `expenseTypes()` |
+| EXP-LIST E4 | Quick fill dropdown (not money) | The newest 6 distinct (type, name, amount) of the section's expenses that count, newest save first, as one dropdown (not chips, 2026-12-04); picking one fills type, name and amount and the dropdown shows "Quick fill" again, the user checks the day and mode and saves. Search: every word in type, name, remarks, amount or date; the type filter matches the type ignoring case and spaces. | `expenseTemplates()`, `filterExpenses()`, `expenseTypes()` |
 
 ## Cash drawer (`templates/cash-management.html`, `modules/cash-management.js`)
 

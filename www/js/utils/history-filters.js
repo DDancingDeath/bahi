@@ -1,8 +1,8 @@
 // @ts-check
 /**
  * @fileoverview Pure helpers for the History screen filters (#160):
- * bill tab (Purchase / Sale / Wholesale; Sale = retail and wholesale sales,
- * Wholesale = wholesale bills only, F14), date-range presets in local (IST) time, search, and the
+ * bill tab (Purchase / Sale; Sale = retail and wholesale sales, with a Type filter All / Retail / Wholesale;
+ * the old Wholesale tab, F14, is Sale with Type = Wholesale), date-range presets in local (IST) time, search, and the
  * filter remembered for the session (the tab is remembered per device).
  * Nothing here touches the DOM, Firestore or AppState.
  * @module utils/history-filters
@@ -12,10 +12,12 @@ import { toJsDate, parseLocalDate, formatDate } from './dates.js';
 import { t } from '../i18n/index.js';
 import { billTotal, hasBillAmount, sumMoney, outstandingDue } from './money.js';
 
-export const HISTORY_TYPES = ['purchase', 'sale', 'wholesale'];
+export const HISTORY_TYPES = ['purchase', 'sale'];
+/** The Sale tab's Type filter (2026-12-04): all sales, retail only or wholesale only. */
+export const HISTORY_KINDS = ['all', 'retail', 'wholesale'];
 export const HISTORY_PRESETS = ['all', 'today', 'yesterday', 'week', 'month', 'lastMonth', 'custom'];
 
-export const DEFAULT_HISTORY_FILTER = Object.freeze({ type: 'purchase', preset: 'all', from: '', to: '' });
+export const DEFAULT_HISTORY_FILTER = Object.freeze({ type: 'purchase', kind: 'all', preset: 'all', from: '', to: '' });
 
 /** sessionStorage key for the last History filter (dates). */
 export const HISTORY_FILTER_KEY = 'aadhat.historyFilter';
@@ -23,16 +25,50 @@ export const HISTORY_FILTER_KEY = 'aadhat.historyFilter';
 /** localStorage key for the last History tab (remembered per device). */
 export const HISTORY_TAB_KEY = 'aadhat.historyTab';
 
+/** localStorage key for the Sale tab's Type filter (remembered per device, like the tab). */
+export const HISTORY_KIND_KEY = 'aadhat.historySaleKind';
+
 /**
  * History tab for a stored or linked type. Old values: 'retail' is the Sale
- * tab; 'all' / unknown fall back to Purchase.
+ * tab, 'wholesale' (the old Wholesale tab) is Sale with Type = Wholesale
+ * (see historyKindOf); 'all' / unknown fall back to Purchase.
  * @param {*} type
- * @returns {'purchase'|'sale'|'wholesale'}
+ * @returns {'purchase'|'sale'}
  */
 export function normalizeHistoryTab(type) {
-    if (type === 'sale' || type === 'retail') return 'sale';
-    if (type === 'wholesale') return 'wholesale';
+    if (type === 'sale' || type === 'retail' || type === 'wholesale') return 'sale';
     return 'purchase';
+}
+
+/**
+ * The Sale Type a stored or linked tab value asks for: the old Wholesale tab is Type = Wholesale;
+ * anything else asks for none (null: keep the current Type).
+ * @param {*} type
+ * @returns {?'wholesale'}
+ */
+export function historyKindOf(type) {
+    return type === 'wholesale' ? 'wholesale' : null;
+}
+
+/**
+ * @param {*} kind
+ * @returns {'all'|'retail'|'wholesale'}
+ */
+export function normalizeHistoryKind(kind) {
+    return HISTORY_KINDS.includes(kind) ? kind : 'all';
+}
+
+/**
+ * How many History filters differ from their default (the filter button's badge): the period,
+ * the Sale Type (only where it is shown) and "Show voided bills" when it shows some.
+ * @param {{preset?: string, kind?: string}} filter - kind as shown (pass 'all' where the Type filter is hidden)
+ * @param {{voidedOn?: boolean}} [o]
+ * @returns {number}
+ */
+export function historyFilterCount(filter, o = {}) {
+    return (filter?.preset && filter.preset !== DEFAULT_HISTORY_FILTER.preset ? 1 : 0)
+        + (filter?.kind && filter.kind !== DEFAULT_HISTORY_FILTER.kind ? 1 : 0)
+        + (o.voidedOn ? 1 : 0);
 }
 
 /** Earliest date a custom range may start (no business data before this). */
@@ -234,7 +270,7 @@ export function historyListTotal(bills) {
 /**
  * Validate a restored filter into a complete one.
  * @param {*} value - object or JSON string (e.g. from sessionStorage)
- * @returns {{type: string, preset: string, from: string, to: string}}
+ * @returns {{type: string, kind: string, preset: string, from: string, to: string}}
  */
 export function normalizeHistoryFilter(value) {
     let obj = value;
@@ -248,6 +284,7 @@ export function normalizeHistoryFilter(value) {
     };
     return {
         type: normalizeHistoryTab(obj.type),
+        kind: HISTORY_KINDS.includes(obj.kind) ? obj.kind : (historyKindOf(obj.type) || DEFAULT_HISTORY_FILTER.kind),
         preset: HISTORY_PRESETS.includes(obj.preset) ? obj.preset : DEFAULT_HISTORY_FILTER.preset,
         from: isoOrEmpty(obj.from),
         to: isoOrEmpty(obj.to)
