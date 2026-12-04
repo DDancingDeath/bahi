@@ -364,7 +364,7 @@ describe('Stock', () => {
 describe('Today (day.js)', () => {
     const IDS = ['todayTotalPurchases', 'todayPurchaseCount', 'todayTotalSales', 'todaySaleCount', 'todayLaborCost',
         'todayBusinessExpenses', 'todayPersonalExpenses', 'todayTotalIn', 'todayTotalOut', 'todayNetCashFlow',
-        'todayCashFlowLabel', 'todayCashReceived', 'todayOnlineReceived', 'todayCashPaid', 'todayOnlinePaid',
+        'todayHero', 'todayCashReceived', 'todayOnlineReceived', 'todayCashPaid', 'todayOnlinePaid',
         'todayDueReceived', 'todayDuePaid', 'todayDueToReceive', 'todayDueToPay', 'todayMeter', 'todayDetails', 'todayDetailsTitle', 'todayDetailsBody'];
     const val = (id) => document.getElementById(id).textContent;
     const money = (n) => formatRupees(n);
@@ -412,7 +412,7 @@ describe('Today (day.js)', () => {
         expect(val('todayCashPaid')).toBe(money(1000 + 230));
         expect(val('todayTotalIn')).toBe(money(3300));
         expect(val('todayTotalOut')).toBe(money(1730));
-        expect(val('todayCashFlowLabel')).toBe('More came in than went out');
+        expect(document.getElementById('todayHero').getAttribute('aria-label')).toBe(`Net today ${money(1570)}`);
         expect(val('todayNetCashFlow')).toBe(money(1570));
         expect(val('todayDueToReceive')).toBe(money(2495));
         expect(val('todayDueToPay')).toBe(money(1068));

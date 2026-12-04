@@ -228,7 +228,8 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   Workers, Settings › Billing tools, Roles & access). A `summary.btn` never draws the disclosure marker (`forms.css`).
 - **Hero figure** `.hero` (C1): the page's one big figure, plain on the page with no fill: a caption
   `.hero-cap` (or `.metric-label`) above a `.hero-num` (or a `.display-num` `.hero-fig`), then its
-  in / out or compare line. Money, Statements and Today use it; `ins-hero`, `today-hero` and the
+  in / out or compare line. Money, Statements and Today use it (Today has no caption, owner 2026-12-04: the
+  figure comes first with no top gap and the `.hero` carries an `aria-label`); `ins-hero`, `today-hero` and the
   bespoke card classes of the legacy registry are gone (theme tiles keep their previews in a panel frame).
 - **Money figure** `.money` with the sign in `<span class="cur">₹</span>` (smaller, `--fs-cur`, and muted
   `ink-3`; plain in print): `<strong class="money"><span class="cur">₹</span><span id="…">0</span></strong>`.

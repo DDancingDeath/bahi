@@ -57,7 +57,7 @@ describe('order and groups (phone)', () => {
     test('Money now (hero, drawer, tiles) → Needs attention (Day report, Reminders) → Settle today → Details', () => {
         DayManager.loadTodayData();
         const order = ids('#dayTodayContent .hero, #todayDrawer, #dayTodayContent .today-metrics, #todayAttentionTitle, #dayReportCard, #todayReminders, #todaySettleTitle, #todayLabourToggle, #todayDuesToggle, #todayDetailsTitle, #todayItemsToggle, #todayBillsLink');
-        expect(order).toEqual(['hero', 'todayDrawer', 'panel metrics today-metrics', 'todayAttentionTitle', 'dayReportCard', 'todayReminders',
+        expect(order).toEqual(['todayHero', 'todayDrawer', 'panel metrics today-metrics', 'todayAttentionTitle', 'dayReportCard', 'todayReminders',
             'todaySettleTitle', 'todayLabourToggle', 'todayDuesToggle', 'todayDetailsTitle', 'todayItemsToggle', 'todayBillsLink']);
         expect(['todayAttentionTitle', 'todaySettleTitle', 'todayDetailsTitle'].map(id => document.getElementById(id).textContent))
             .toEqual(['Needs attention', 'Settle today', 'Details']);

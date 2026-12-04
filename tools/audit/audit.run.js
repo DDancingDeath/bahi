@@ -72,7 +72,7 @@ const TODAY = {
     T15_dueToReceive: 'todayDueToReceive', T16_dueToPay: 'todayDueToPay'
 };
 function todayScreen(ms, session) {
-    const ids = [...Object.values(TODAY), 'todayPurchaseCount', 'todaySaleCount', 'todayNetCashFlow', 'todayCashFlowLabel', 'todayTotalCashFlow',
+    const ids = [...Object.values(TODAY), 'todayPurchaseCount', 'todaySaleCount', 'todayNetCashFlow', 'todayTotalCashFlow',
         'todayBusinessExpenseCount', 'todayPersonalExpenseCount', 'todayPurchaseItems', 'todaySaleItems'];
     document.body.innerHTML = ids.map(id => `<div id="${id}"></div>`).join('');
     at(ms);
@@ -83,7 +83,7 @@ function todayScreen(ms, session) {
     out.T1_purchaseCount = shown('todayPurchaseCount');
     out.T2_saleCount = shown('todaySaleCount');
     const net = shown('todayNetCashFlow');
-    out.T12_net = /^More went out/.test(document.getElementById('todayCashFlowLabel').textContent) ? -net : net;
+    out.T12_net = /^[-−]/.test(document.getElementById('todayTotalCashFlow').textContent.trim()) ? -net : net;
     return out;
 }
 
