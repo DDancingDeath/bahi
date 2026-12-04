@@ -2485,7 +2485,7 @@ export default {
     'ui.expenses.void_btn': "रद्द करें",
     'ui.expenses.details_title': "खर्च की जानकारी",
     'ui.expenses.reenter_btn': "रद्द करके फिर लिखें",
-    'ui.expenses.show_voided': "रद्द किए भी दिखाएँ",
+    'ui.expenses.show_voided_n': "रद्द किए भी दिखाएँ ({count})",
     'ui.expenses.search_placeholder': "खर्च खोजें",
     'ui.expenses.all_types': "सभी प्रकार",
     'ui.expenses.no_match': "इस खोज से कोई खर्च नहीं मिला",

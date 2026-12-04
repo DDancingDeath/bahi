@@ -7776,8 +7776,7 @@ tr.bill-check-line .bill-check-msg {
 
 /* Expenses (redesign 5.4b): a form panel, then each section's totals, search and list of rows */
 .exp-seg,
-.exp-form,
-.exp-voided {
+.exp-form {
   margin-bottom: var(--sp-4);
 }
 
@@ -7807,22 +7806,6 @@ tr.bill-check-line .bill-check-msg {
   font-size: var(--fs-sm);
 }
 
-.exp-search {
-  display: flex;
-  gap: var(--sp-2);
-  margin-bottom: var(--sp-2);
-}
-
-.exp-search > input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.exp-search > select {
-  flex: 0 1 40%;
-  min-width: 0;
-}
-
 .exp-templates {
   margin-bottom: var(--sp-3);
 }
@@ -7848,14 +7831,6 @@ tr.bill-check-line .bill-check-msg {
   display: grid;
   gap: var(--sp-5);
   padding-top: var(--sp-5);
-}
-
-.exp-voided {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
 }
 
 .exp-row {

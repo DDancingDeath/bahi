@@ -14,3 +14,9 @@ again after a save. **Quick fill** is one dropdown above the form (the newest en
 "Type · Name · ₹amount"): picking one fills type, name and amount, nothing is saved.
 Owner decision 2026-12-04: Quick fill is a dropdown, not chips, and the date / paid by / remarks
 stay collapsed until needed.
+
+Each history (business and personal) starts with today's and this month's totals, then one row:
+the search box and a **Filters** button. Filters opens a panel under the row with the expense
+**Type** (All types by default) and **Show voided (n)** (off by default); the button's badge counts
+the filters that are not at their default. Owner decision 2026-12-04: search and Filters on one row,
+as on History.
