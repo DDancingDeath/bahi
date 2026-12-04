@@ -2290,6 +2290,7 @@ export default {
     'ui.items.unarchive_item': "आइटम वापस लाएँ",
     'ui.items.show_archived': "आर्काइव भी दिखाएँ",
     'ui.items.sort_az': "नाम के क्रम में",
+    'ui.items.more_options': "और विकल्प",
     'ui.items.archived_chip': "आर्काइव",
     'ui.items.item_name': "आइटम का नाम",
     'ui.items.purchase_rates': "ख़रीद रेट",

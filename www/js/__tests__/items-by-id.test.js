@@ -31,7 +31,7 @@ import { FirebaseService } from '../firebase/firestore-service.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { AppState } from '../utils/state.js';
 import { ItemsManager } from '../modules/items.js';
-import { findDuplicateItem, normalizeItemName, itemUsageFrequency, visibleItems, duplicateItemMessage } from '../utils/item-catalog.js';
+import { findDuplicateItem, normalizeItemName, itemUsageFrequency, visibleItems, duplicateItemMessage, itemMatchesSearch } from '../utils/item-catalog.js';
 
 const A = () => ({ id: 'a', name: 'Chana', hindiName: 'चना', rates: [50], saleRates: [], wholesaleRates: [] });
 const B = () => ({ id: 'b', name: 'Gehu', hindiName: 'गेहूं', rates: [30], saleRates: [], wholesaleRates: [], createdAt: 123 });
@@ -40,7 +40,7 @@ const C = () => ({ id: 'c', name: 'Moong', hindiName: '', rates: [], saleRates: 
 function setupDom() {
     document.body.innerHTML = `
         <input id="itemsSearchInput" value="">
-        <input type="checkbox" id="itemsShowArchived">
+        <input type="checkbox" id="itemsShowArchived"><span id="itemsOptionsDot" hidden></span>
         <table><tbody id="itemsViewTableBody"></tbody></table>
         <div id="itemEditOverlay" style="display:none">
             <input id="itemModalName"><input id="itemModalHindiName"><input id="itemModalContactPerson">
@@ -133,6 +133,23 @@ describe('archive instead of delete (#123)', () => {
         ItemsManager.toggleArchived(true);
         const gehu = [...document.querySelectorAll('#itemsViewTableBody tr')].find(r => r.textContent.includes('Gehu'));
         expect(gehu.querySelector('.item-archived-chip')).not.toBeNull();
+        expect(gehu.classList.contains('is-archived')).toBe(true);
+    });
+
+    test('the ⋯ next to search shows its dot while Show archived or A–Z order is on', () => {
+        const sortAz = ItemsManager.sortAz;
+        ItemsManager.sortAz = false;
+        ItemsManager.renderItemsTable();
+        const dot = document.getElementById('itemsOptionsDot');
+        expect(dot.hidden).toBe(true);
+        ItemsManager.toggleArchived(true);
+        expect(dot.hidden).toBe(false);
+        expect(document.getElementById('itemsShowArchived').checked).toBe(true);
+        ItemsManager.toggleArchived(false);
+        ItemsManager.sortAz = true;
+        ItemsManager.renderItemsTable();
+        expect(dot.hidden).toBe(false);
+        ItemsManager.sortAz = sortAz;
     });
 
     test('the dialog of an archived item offers Unarchive, which brings it back', async () => {
@@ -244,6 +261,15 @@ describe('table rows', () => {
         gehuRow.onclick();
         expect(ItemsManager.currentEditingItemId).toBe('b');
         expect(document.getElementById('itemModalName').value).toBe('Gehu');
+    });
+
+    test('a row is focusable and Enter opens its item', () => {
+        ItemsManager.renderItemsTable();
+        const row = [...document.querySelectorAll('#itemsViewTableBody tr')].find(r => r.textContent.includes('Moong'));
+        expect(row.tabIndex).toBe(0);
+        expect(row.cells[0].tagName).toBe('TH');
+        row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        expect(ItemsManager.currentEditingItemId).toBe('c');
     });
 });
 
@@ -454,4 +480,14 @@ test('U-95: the edit sheet says when a rate last changed, from the newest histor
     expect(last.hidden).toBe(false);
     expect(last.textContent).toMatch(/^Last changed 12 Nov: .*24.*→.*26/);
     delete FirebaseService.loadRateHistory;
+});
+
+describe('search', () => {
+    test('matches the English or Hindi name, NFC and case-insensitive', () => {
+        const item = { id: 'k', name: 'Kabuli Chana', hindiName: '\u0915\u093C\u093E\u092C\u0941\u0932\u0940' };
+        expect(itemMatchesSearch(item, 'CHANA')).toBe(true);
+        expect(itemMatchesSearch(item, '\u0958\u093E\u092C')).toBe(true);
+        expect(itemMatchesSearch(item, 'masoor')).toBe(false);
+        expect(itemMatchesSearch(item, '  ')).toBe(true);
+    });
 });

@@ -268,7 +268,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   translated sentence with `moneyHtml` (`opts` as `formatRupees`, e.g. the preset `'rate'`; a missing amount
   leaves its text as it is).
 - **Rates and Stock (5.6)**: Rates is a `.table` in a panel (purchase / retail / wholesale headers carry their `.mode-dot`,
-  rates in ink), Export / Import / Add item as buttons (Add item primary), a `.search-field`, archived items a `.tag`.
+  rates in ink), Export / Import / Add item as buttons (Add item primary), a `.search-field`, archived items a `.tag` (row greyed, `.is-archived`). Since 2026-12-04 the Rates `.table` is the same on phones (Item | Buy | Retail | Wholesale, rate cells on the `--mode-*-soft` tints, sticky header row and Item column, scrolling inside `.rates-scroll`, rows focusable with Enter); Show archived and A–Z order are checkboxes in a `details.menu` ⋯ beside the search (dot while on).
   Stock: Stock | Adjust | Not selling is a `.seg` (short names, one line at 320 px); then one summary line (items · kg ·
   ≈₹, ⓘ for how the value is worked out), one row with the `.search-field` and a compact ghost chip "⚠ N ▾" (only when
   N > 0; red with an item below zero, else amber; `aria-expanded` / `aria-controls`, as History's search + Filters) that

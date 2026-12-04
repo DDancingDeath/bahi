@@ -18,19 +18,24 @@
                        data-oninput="items.search(this.value)">
                 <button type="button" class="btn btn-icon btn-ghost search-clear" id="itemsSearchClear" hidden aria-label="Clear search" data-i18n-aria-label="ui.common.clear_search" data-onclick="items.clearSearch()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
             </div>
-            <label class="rates-option"><input type="checkbox" id="itemsShowArchived" data-onchange="items.toggleArchived(this.checked)"> <span data-i18n="ui.items.show_archived">Show archived</span></label>
-            <label class="rates-option"><input type="checkbox" id="itemsSortAz" data-onchange="items.setSortAz(this.checked)"> <span data-i18n="ui.items.sort_az">A–Z order</span></label>
+            <details class="menu rates-more" id="itemsOptionsMenu">
+                <summary class="btn btn-ghost btn-icon" aria-label="More options" data-i18n-aria-label="ui.items.more_options" title="More options" data-i18n-title="ui.items.more_options" aria-expanded="false"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-dots"/></svg><span class="rates-more-dot" id="itemsOptionsDot" aria-hidden="true" hidden></span></summary>
+                <div class="panel menu-list" role="group" aria-label="More options" data-i18n-aria-label="ui.items.more_options">
+                    <label class="rates-option"><input type="checkbox" id="itemsShowArchived" data-onchange="items.toggleArchived(this.checked)"> <span data-i18n="ui.items.show_archived">Show archived</span></label>
+                    <label class="rates-option"><input type="checkbox" id="itemsSortAz" data-onchange="items.setSortAz(this.checked)"> <span data-i18n="ui.items.sort_az">A–Z order</span></label>
+                </div>
+            </details>
         </div>
 
         <div class="scroll-cue">
-        <div id="itemsTableScroll" class="scroll-cue-inner panel" tabindex="0" role="region" aria-label="Items &amp; rates" data-i18n-aria-label="ui.nav.rates">
+        <div id="itemsTableScroll" class="scroll-cue-inner panel rates-scroll" tabindex="0" role="region" aria-label="Items &amp; rates" data-i18n-aria-label="ui.nav.rates">
             <table id="itemsViewTable" class="table rates-table">
                 <thead>
                     <tr>
-                        <th scope="col" data-i18n="ui.items.item_name">Item name</th>
-                        <th scope="col" data-perm="purchaseRates"><span class="rates-head"><span class="mode-dot" aria-hidden="true"></span><span data-i18n="ui.items.purchase_rates">Purchase rates</span><span class="rates-unit" data-i18n="ui.common.per_kg_unit">₹/kg</span></span></th>
-                        <th scope="col"><span class="rates-head"><span class="mode-dot sale" aria-hidden="true"></span><span data-i18n="ui.items.retail_rates">Retail rates</span><span class="rates-unit" data-i18n="ui.common.per_kg_unit">₹/kg</span></span></th>
-                        <th scope="col" class="wholesale-column"><span class="rates-head"><span class="mode-dot wholesale" aria-hidden="true"></span><span data-i18n="ui.items.wholesale_rates">Wholesale rates</span><span class="rates-unit" data-i18n="ui.common.per_kg_unit">₹/kg</span></span></th>
+                        <th scope="col" class="rates-col-name" data-i18n="ui.common.item">Item</th>
+                        <th scope="col" class="rates-col-buy" data-perm="purchaseRates"><span class="rates-head"><span class="mode-dot" aria-hidden="true"></span><span data-i18n="ui.items.short_buy">Buy</span></span></th>
+                        <th scope="col" class="rates-col-retail"><span class="rates-head"><span class="mode-dot sale" aria-hidden="true"></span><span data-i18n="ui.items.short_retail">Retail</span></span></th>
+                        <th scope="col" class="wholesale-column rates-col-wholesale"><span class="rates-head"><span class="mode-dot wholesale" aria-hidden="true"></span><span data-i18n="ui.items.short_wholesale">Wholesale</span></span></th>
                     </tr>
                 </thead>
                 <tbody id="itemsViewTableBody">
