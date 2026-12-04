@@ -111,6 +111,29 @@ describe('Expenses page: search, templates and totals (#90)', () => {
         expect(list().textContent).toContain('No expenses match this search');
     });
 
+    test('one row: search and a Filters button; the panel holds Type and "Show voided (n)", the badge counts what is on', () => {
+        FirebaseService.voidedExpenses.mockReturnValue([ROWS[4]]);
+        ExpensesManager.renderexpensesHistory();
+        const btn = document.getElementById('businessExpenseFilterBtn');
+        const panel = document.getElementById('businessExpenseFilters');
+        const badge = document.getElementById('businessExpenseFilterCount');
+        expect(btn.closest('.history-search').querySelector('#businessExpenseSearch')).not.toBeNull();
+        expect(panel.hidden).toBe(true);
+        expect(panel.querySelector('#businessExpenseTypeFilter')).not.toBeNull();
+        expect(panel.querySelector('[data-expense-voided-text]').textContent).toBe('Show voided (1)');
+        expect(badge.hidden).toBe(true);
+        btn.click();
+        expect([panel.hidden, btn.getAttribute('aria-expanded')]).toEqual([false, 'true']);
+        const filter = document.getElementById('businessExpenseTypeFilter');
+        filter.value = 'Labour';
+        ExpensesManager.onSearch('business');
+        ExpensesManager.toggleVoided(true);
+        expect([badge.hidden, badge.textContent, btn.getAttribute('aria-label')]).toEqual([false, '2', 'Filters (2 on)']);
+        ExpensesManager.toggleVoided(false);
+        expect(badge.textContent).toBe('1');
+        expect(document.getElementById('personalExpenseFilterCount').hidden).toBe(true);
+    });
+
     test('the picked type stays selected when a newer entry spells it in another case', () => {
         const filter = document.getElementById('businessExpenseTypeFilter');
         filter.value = 'Labour';

@@ -38,6 +38,7 @@ import { billTraceId } from '../utils/status-report.js';
 import { t, tn, loadAllCatalogues } from '../i18n/index.js';
 import { moneyHtml, moneyInText, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
+import { syncFilterCount, toggleFilterPanel } from '../ui/filter-panel.js';
 import { lineItemIdentity } from '../utils/item-catalog.js';
 import { billLabour, billLineTotal, billTotal, hasBillAmount, isActiveBill, isOpeningRecord, readPayment, UNKNOWN_AMOUNT, formatRupees, formatAmount, formatKg, formatWeight, toMoney } from '../utils/money.js';
 
@@ -444,10 +445,7 @@ export class HistoryManager {
 
     /** The filter button opens or closes the Filters panel under the search row. */
     static toggleFilters() {
-        const panel = document.getElementById('historyFilters');
-        if (!panel) return;
-        panel.hidden = !panel.hidden;
-        document.getElementById('historyFilterBtn')?.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
+        toggleFilterPanel('historyFilters', 'historyFilterBtn');
     }
 
     /** Sale Type in Filters (All / Retail / Wholesale), remembered per device like the tab. */
@@ -463,12 +461,7 @@ export class HistoryManager {
      */
     static syncFilterBadge() {
         const n = historyFilterCount({ preset: this.getFilter().preset, kind: this.shownKind() }, { voidedOn: this.pageVoided.length > 0 });
-        const count = document.getElementById('historyFilterCount');
-        if (count) {
-            count.textContent = n ? String(n) : '';
-            count.hidden = !n;
-        }
-        document.getElementById('historyFilterBtn')?.setAttribute('aria-label', t(n ? 'ui.history.filters_n' : 'ui.history.filters', { n }));
+        syncFilterCount('historyFilterBtn', 'historyFilterCount', n);
         const field = document.getElementById('historyVoidedField');
         if (field) field.hidden = !this.voidedCount;
         const text = document.getElementById('historyVoidedText');

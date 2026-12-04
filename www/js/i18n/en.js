@@ -2482,7 +2482,7 @@ export default {
     'ui.expenses.void_btn': "Void",
     'ui.expenses.details_title': "Expense details",
     'ui.expenses.reenter_btn': "Void & re-enter",
-    'ui.expenses.show_voided': "Show voided",
+    'ui.expenses.show_voided_n': "Show voided ({count})",
     'ui.expenses.search_placeholder': "Search expenses",
     'ui.expenses.all_types': "All types",
     'ui.expenses.no_match': "No expenses match this search",
