@@ -28,7 +28,7 @@ const TEXT_IDS = [
     'todayLaborCost', 'todayLabourPaid', 'todayLabourToPay', 'todayBillsCount',
     'todayBusinessExpenses', 'todayBusinessExpenseCount', 'todayPersonalExpenses', 'todayPersonalExpenseCount',
     'todayCashReceived', 'todayOnlineReceived', 'todayCashPaid', 'todayOnlinePaid',
-    'todayTotalIn', 'todayTotalOut', 'todayCashFlowLabel', 'todayNetCashFlow', 'todayTotalCashFlow',
+    'todayTotalIn', 'todayTotalOut', 'todayNetCashFlow', 'todayTotalCashFlow',
     'todayDueReceived', 'todayDuePaid', 'todayDueToReceive', 'todayDueToPay'
 ];
 const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -54,6 +54,7 @@ async function renderToday(c) {
     return {
         text: Object.fromEntries(TEXT_IDS.map(id => [id, document.getElementById(id).textContent])),
         netColor: document.getElementById('todayNetCashFlow').style.color,
+        netLabel: document.getElementById('todayHero').getAttribute('aria-label'),
         purchaseItems: document.getElementById('todayPurchaseItems')?.innerHTML ?? '',
         retailItems: document.getElementById('todayRetailItems')?.innerHTML ?? '',
         wholesaleItems: document.getElementById('todayWholesaleItems')?.innerHTML ?? '',

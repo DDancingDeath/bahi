@@ -4,13 +4,25 @@
         <div class="seg history-type-filter" role="group" aria-label="Bill type" data-i18n-aria-label="ui.history.bill_type">
             <button type="button" class="filter-purchase active" aria-pressed="true" data-type="purchase" data-onclick="history.filterHistory('purchase')"><span class="mode-dot" aria-hidden="true"></span><span data-i18n="ui.history.tab_purchase">Purchase</span></button>
             <button type="button" class="filter-sale" aria-pressed="false" data-type="sale" data-onclick="history.filterHistory('sale')"><span class="mode-dot sale" aria-hidden="true"></span><span data-i18n="ui.history.tab_sale">Sale</span></button>
-                        <button type="button" class="filter-wholesale" aria-pressed="false" data-type="wholesale" hidden data-onclick="history.filterHistory('wholesale')"><span class="mode-dot wholesale" aria-hidden="true"></span><span data-i18n="ui.history.tab_wholesale">Wholesale</span></button>
         </div>
 
+        <!-- One row (2026-12-04): search, what it finds behind the ⓘ, and Filters (period, Sale type, voided bills) -->
         <div class="history-controls">
+        <div class="history-search">
+            <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
+            <input type="text" id="historySearch" class="input" placeholder="Search" aria-label="Search bills"
+                   data-oninput="history.searchHistory(this.value)" data-i18n-placeholder="ui.history.search" data-i18n-aria-label="ui.history.search_bills"/>
+            <button type="button" class="btn btn-icon btn-ghost search-clear" id="historySearchClear" hidden aria-label="Clear search" data-i18n-aria-label="ui.common.clear_search" data-onclick="history.clearSearch()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
+            <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.history.search_help">Finds bills by bill number, party or item.</div></details>
+            <button type="button" data-onclick="history.toggleView()" id="historyViewToggle" class="btn btn-sm" data-i18n="ui.history.table_view">Table view</button>
+            <button type="button" class="btn btn-icon history-filters-open" id="historyFilterBtn" aria-label="Filters" aria-expanded="false" aria-controls="historyFilters" data-i18n-aria-label="ui.history.filters" data-onclick="history.toggleFilters()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg><span class="history-filter-count" id="historyFilterCount" aria-hidden="true" hidden></span></button>
+        </div>
+        </div>
+
+        <div id="historyFilters" class="panel panel-pad history-filters" hidden>
         <div class="history-date-filter">
             <label for="historyDatePreset" class="history-date-label" data-i18n="ui.history.date">Date</label>
-            <select id="historyDatePreset" class="period-preset" data-onchange="history.setDatePreset(this.value)">
+            <select id="historyDatePreset" class="input" data-onchange="history.setDatePreset(this.value)">
                 <option value="all" data-i18n="ui.history.all_dates">All dates</option>
                 <option value="today" data-i18n="ui.history.today">Today</option>
                 <option value="yesterday" data-i18n="ui.history.yesterday">Yesterday</option>
@@ -27,14 +39,15 @@
             </div>
             <div id="historyRangeHint" class="history-range-hint" role="alert" hidden></div>
         </div>
-
-        <div class="history-search">
-            <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
-            <input type="text" id="historySearch" class="input" placeholder="Search by bill number, customer, or item…" aria-label="Search by bill number, customer, or item…"
-                   data-oninput="history.searchHistory(this.value)" data-i18n-placeholder="ui.history.search_bill_number_customer" data-i18n-aria-label="ui.history.search_bill_number_customer"/>
-            <button type="button" class="btn btn-icon btn-ghost search-clear" id="historySearchClear" hidden aria-label="Clear search" data-i18n-aria-label="ui.common.clear_search" data-onclick="history.clearSearch()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
-            <button type="button" data-onclick="history.toggleView()" id="historyViewToggle" class="btn btn-sm" data-i18n="ui.history.table_view">Table view</button>
+        <div class="history-date-filter" id="historyKindField" hidden>
+            <span class="history-date-label" id="historyKindLabel" data-i18n="ui.history.kind">Type</span>
+            <div class="seg history-kind-filter" role="group" aria-labelledby="historyKindLabel">
+                <button type="button" aria-pressed="true" data-kind="all" data-onclick="history.setSaleKind('all')" data-i18n="ui.history.kind_all">All</button>
+                <button type="button" aria-pressed="false" data-kind="retail" data-onclick="history.setSaleKind('retail')" data-i18n="ui.history.tag_retail">Retail</button>
+                <button type="button" aria-pressed="false" data-kind="wholesale" data-onclick="history.setSaleKind('wholesale')" data-i18n="ui.history.tag_wholesale">Wholesale</button>
+            </div>
         </div>
+        <label class="history-voided" id="historyVoidedField" hidden><span id="historyVoidedText"></span><input type="checkbox" class="switch" id="historyVoidedToggle" data-onchange="history.toggleVoided()"></label>
         </div>
         <div id="historyRangeLabel" class="history-range-label" hidden></div>
 

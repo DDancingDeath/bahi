@@ -474,6 +474,7 @@
   }
 
   [data-bill-row] .bill-row__chips {
+    margin: 0;
     justify-content: flex-end;
     flex-wrap: wrap;
   }

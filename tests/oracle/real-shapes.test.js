@@ -88,7 +88,7 @@ describe('Today == oracle with opening records and a legacy later payment', () =
     };
     beforeEach(() => {
         jest.spyOn(AnomaliesManager, 'renderDayReport').mockImplementation(() => {});
-        spans([...Object.values(SCREEN), 'todayLaborCost', 'todayPersonalExpenses', 'todayNetCashFlow', 'todayCashFlowLabel', 'todayTotalCashFlow',
+        spans([...Object.values(SCREEN), 'todayLaborCost', 'todayPersonalExpenses', 'todayNetCashFlow', 'todayTotalCashFlow',
             'todayBusinessExpenseCount', 'todayPersonalExpenseCount', 'todayPurchaseItems', 'todaySaleItems']);
         DayManager.loadTodayData();
     });

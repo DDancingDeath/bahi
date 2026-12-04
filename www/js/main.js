@@ -77,7 +77,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261204f-pay-checkboxes';
+const BUILD_ID = '20261204h-pay-checkboxes';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1436,7 +1436,7 @@ window.app = {
         render: () => HistoryManager.renderHistory(),
         // Re-render keeping the selected Purchase/Sale filter and search text (used by live sync)
         refresh: () => HistoryManager.refreshHistory(),
-        // Opened from the menu / tab bar, or 'wholesale' from Wholesale bills (that visit only)
+        // Opened from the menu / tab bar, or 'wholesale' from Wholesale bills (Sale, Type = Wholesale; that visit only)
         open: (section) => HistoryManager.open(section),
         viewBill: (index, type) => HistoryManager.viewBill(index, type),
         
@@ -1449,6 +1449,10 @@ window.app = {
         searchHistory: (searchTerm) => HistoryManager.searchHistory(searchTerm),
         clearSearch: () => HistoryManager.clearSearch(),
         toggleView: () => HistoryManager.toggleView(),
+        // Filters panel (2026-12-04): open / close, Sale Type, Show voided bills
+        toggleFilters: () => HistoryManager.toggleFilters(),
+        setSaleKind: (kind) => HistoryManager.setSaleKind(kind),
+        toggleVoided: () => HistoryManager.toggleVoided(),
         setDatePreset: (preset) => HistoryManager.setDatePreset(preset),
         setCustomRange: (from, to) => HistoryManager.setCustomRange(from, to),
         applyCustomRange: (from, to) => HistoryManager.applyCustomRange(from, to),
@@ -1529,7 +1533,9 @@ window.app = {
         reenterExpenseFromModal: () => withExpenses(m => m.reenterExpenseFromModal()),
         toggleVoided: (show) => withExpenses(m => m.toggleVoided(show)),
         onSearch: (category) => withExpenses(m => m.onSearch(category)),
-        applyTemplate: (category, index) => withExpenses(m => m.applyTemplate(category, index))
+        applyTemplate: (category, select) => withExpenses(m => m.applyTemplate(category, select)),
+        toggleDetails: (category) => withExpenses(m => m.toggleDetails(category)),
+        setDetailsOpen: (category, open) => withExpenses(m => m.setDetailsOpen(category, open))
     },
     
     // Anomalies (#187, #40): Day report card on Today + Anomalies page (anomalies.js is imported on first use)
