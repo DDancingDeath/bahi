@@ -36,6 +36,9 @@ describe('parseQuestion: cash gap', () => {
         ['yesterday cash difference', 1],
         ['parso cash kam kyon', 2],
         ['24 Nov ko ₹4,061 kam kyun aaya?', null],
+        ['24/11 cash kam kyon', null],
+        ['aaj 4061 kam kyun aaya', 0],
+        ['cash 4061 kam kyon', 0],
         ['pichle hafte cash kam kyon', null]
     ])('%s → cash_gap, %s days ago', (text, daysAgo) => {
         expect(parseQuestion(text)).toEqual({ intent: 'cash_gap', daysAgo });
@@ -46,7 +49,12 @@ describe('parseQuestion: cash gap', () => {
         ['cash baaki', 'unknown'],
         ['kul baaki', 'total_due'],
         ['chawal ka stock', 'item_stock'],
-        ['sabse zyada kya bika', 'item_report']
+        ['sabse zyada kya bika', 'item_report'],
+        ['gehun ka stock kam kyon hai', 'item_stock'],
+        ['why is wheat stock less', 'item_stock'],
+        ['Ramesh ka baaki zyada kyon hai', 'party_due'],
+        ['aaj bikri kam kyon hui', 'item_report'],
+        ['why are sales less today', 'item_report']
     ])('%s is not a cash-gap question', (text, intent) => {
         expect(parseQuestion(text).intent).toBe(intent);
     });

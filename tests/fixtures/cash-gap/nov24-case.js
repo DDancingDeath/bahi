@@ -91,7 +91,7 @@ export function buildCase() {
     ];
 
     const session = {
-        id: `cash_${DATE}`, date: DATE, openingBalance: 28350, signedOut: true, counted: true,
+        id: `cash_${DATE}`, date: DATE, openingBalance: 28350, signedOut: true, counted: true, signOutTime: new Date(at(19, 30)).toISOString(),
         cashDeposits: [140000, 40000, 40000, 20000].map((amount, i) => ({ id: `d${i}`, amount })),
         duePayments: [],
         transactions: { cashSales: 7868, cashPurchases: 208436, businessExpenses: 41511, personalExpenses: 0, dueReceived: 0, duePaid: 0, cashDeposits: 240000 },

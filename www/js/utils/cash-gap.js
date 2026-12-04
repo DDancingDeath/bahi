@@ -19,7 +19,7 @@ import { activeExpenses, activityBills, billTotal, isOnlineExpense, isPersonalEx
 import { validatePaymentSplit } from './calc/billing.js';
 import { billDayTime, dayBounds, drawerDay, WARN_FROM } from './calc/cash.js';
 import { isNotCounted, sessionTotals } from './cash-session.js';
-import { parseAnyBillDate } from './dates.js';
+import { parseAnyBillDate, toJsDate } from './dates.js';
 
 /** A difference under this many rupees is normal counting / rounding: no causes are offered (C8 "ok" band). */
 export const GAP_NORMAL_BELOW = WARN_FROM;
@@ -264,10 +264,16 @@ export function investigateCashGap({ date, session, bills = {}, voided = {}, exp
     const day = {};
     /** @type {Object<string, Array<Rec>>} */
     const cancelled = {};
+    // A bill cancelled after the close was still in the saved expected cash: the "changed" check covers it
+    const closedAt = toJsDate(session.signOutTime)?.getTime() ?? NaN;
+    const cancelledBeforeClose = (/** @type {Rec} */ b) => {
+        const at = toJsDate(b.voidedAt)?.getTime() ?? NaN;
+        return !Number.isFinite(closedAt) || !Number.isFinite(at) || at <= closedAt;
+    };
     KINDS.forEach(kind => {
         all[kind] = /** @type {Array<Rec>} */ (activityBills(bills[kind])).filter(b => b && b.id != null);
         day[kind] = all[kind].filter(inDay);
-        cancelled[kind] = (voided[kind] || []).filter(b => b && b.id != null && b.voided === true && inDay(b));
+        cancelled[kind] = (voided[kind] || []).filter(b => b && b.id != null && b.voided === true && inDay(b) && cancelledBeforeClose(b));
     });
 
     /** @type {Map<string, GapCause>} */

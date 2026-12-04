@@ -132,6 +132,11 @@ const NOT_MATCHED = /(^|\s)((nahi|nahin|nhi)\s+(mila|mili|mile|milta|match)|matc
 // The cash day asked about: today, yesterday ("kal" looks back here), the day before
 const YESTERDAY = words(['kal', 'yesterday', 'कल']);
 const DAY_BEFORE = words(['parso', 'parson', 'परसों']);
+const MONTH_NAMES = words(['jan', 'january', 'feb', 'february', 'mar', 'march', 'apr', 'april', 'may', 'jun', 'june', 'jul', 'july', 'aug', 'august',
+    'sep', 'sept', 'september', 'oct', 'october', 'nov', 'november', 'dec', 'december', 'tarikh', 'tareekh',
+    'जनवरी', 'फरवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर', 'तारीख', 'तारीख़']);
+// "24/11", "24-11-2026", "24th"
+const DATE_LIKE = /(^|[^\d])\d{1,2}\s*[/-]\s*\d{1,2}([^\d]|$)|(^|\s)\d{1,2}(st|nd|rd|th)(?=[\s?!.,]|$)/;
 
 /**
  * A "why is the cash short" question (ASK-8) and the day it asks about: 0 today, 1 yesterday,
@@ -144,8 +149,12 @@ function cashGapQuestion(text, tokens) {
     const lower = String(text || '').normalize('NFC').toLowerCase();
     const short = hasAny(tokens, SHORT);
     const why = hasAny(tokens, WHY);
-    if (!(hasAny(tokens, DRAWER) ? short || why || NOT_MATCHED.test(lower) : short && why)) return null;
-    const other = tokens.some(w => /[\d\u0966-\u096F]/.test(w)) || tokens.some(w => OTHER_DAY.has(w) && !YESTERDAY.has(w) && !DAY_BEFORE.has(w));
+    // Without a cash word, "stock kam kyon", "bikri kam kyon", "Ramesh ka baaki zyada kyon" stay their own questions
+    const otherSubject = [STOCK, GOODS, DUES, SALES, SOLD, PURCHASES, BOUGHT, EXPENSES].some(set => hasAny(tokens, set));
+    if (!(hasAny(tokens, DRAWER) ? short || why || NOT_MATCHED.test(lower) : short && why && !otherSubject)) return null;
+    // An amount ("4061 kam kyun aaya") is not a day; a date ("24 Nov", "24/11", "24 tarikh") is
+    const dated = DATE_LIKE.test(lower) || tokens.some(w => MONTH_NAMES.has(w));
+    const other = dated || tokens.some(w => OTHER_DAY.has(w) && !YESTERDAY.has(w) && !DAY_BEFORE.has(w));
     if (other) return { intent: 'cash_gap', daysAgo: null };
     return { intent: 'cash_gap', daysAgo: hasAny(tokens, DAY_BEFORE) ? 2 : hasAny(tokens, YESTERDAY) ? 1 : 0 };
 }

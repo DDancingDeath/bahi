@@ -120,6 +120,16 @@ describe('ASK-8 edges', () => {
         expect(split).toEqual(expect.objectContaining({ check: 'split', billType: 'retail', effect: 300, after: 0 }));
     });
 
+    test('a bill cancelled after the close is not a "cancelled" cause: the saved expected still had it ("changed" covers it)', () => {
+        const c = buildCase();
+        const ts = new Date(2026, 10, 24, 16, 0).getTime();
+        const late = { ...purchase('p095', 'P20261124-095', ts, 2222, { party: 'L', item: 'L', voided: true }), voidedAt: new Date(2026, 10, 25, 9, 0).toISOString() };
+        const r = run({ ...c, voided: { ...c.voided, purchase: [...c.voided.purchase, late] } });
+        expect(r.causes.some(x => x.billId === 'p095')).toBe(false);
+        const before = { ...late, voidedAt: new Date(2026, 10, 24, 17, 0).toISOString() };
+        expect(run({ ...c, voided: { ...c.voided, purchase: [...c.voided.purchase, before] } }).causes.some(x => x.billId === 'p095')).toBe(true);
+    });
+
     test('a cancelled bill without cash on it never moves the drawer', () => {
         const c = buildCase();
         const dueOnly = purchase('p090', 'P20261124-090', new Date(2026, 10, 24, 15, 0).getTime(), 3333, { cash: 0, due: 3333, party: 'D', item: 'D', voided: true });
