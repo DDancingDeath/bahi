@@ -12,19 +12,47 @@
   white-space: nowrap;
 }
 
+/* Search and its ⋯ (Show archived, A–Z order) on one line (2026-12-04) */
 .rates-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   margin-bottom: var(--sp-4);
+}
+
+.rates-tools > .search-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.rates-more > summary {
+  position: relative;
+}
+
+/* On while either option is on */
+.rates-more-dot {
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-round);
+  background: var(--accent);
+}
+
+.rates-more-dot[hidden] {
+  display: none;
 }
 
 .rates-option {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  margin-top: var(--sp-2);
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
+  padding: 0 var(--sp-2);
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
 }
-
 .rates-head {
   display: inline-flex;
   align-items: center;
@@ -176,43 +204,65 @@
   display: none;
 }
 
-/* Phones (U-70): one block per item, its rates labelled underneath (Buy · Retail · Wholesale), no hidden column */
-@media (max-width: 599.98px) {
-  .rates-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
+/* The rates table (2026-12-04): Item | Buy | Retail | Wholesale on every width, compact rows, the header row and
+   the Item column stay in view; it scrolls inside its panel, never the page */
+.rates-scroll {
+  max-height: 70vh;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+}
 
-  .rates-table tbody tr {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--sp-1) var(--sp-3);
-    padding: var(--sp-2) var(--sp-3);
-    border-bottom: 1px var(--rule-style) var(--line);
-  }
+.rates-table {
+  min-width: 100%;
+  width: max-content;
+}
 
-  .rates-table tbody td {
-    display: block;
-    height: auto;
-    padding: 0;
-    border: none;
-  }
+.rates-table th,
+.rates-table td {
+  height: auto;
+  padding: var(--sp-2) var(--sp-3);
+  white-space: nowrap;
+  vertical-align: top;
+}
 
-  .rates-table tbody .rates-name {
-    flex: 1 1 100%;
-  }
+.rates-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-raised);
+  background: var(--panel-bg);
+}
 
-  .rates-table tbody .rates-figs[data-label]::before {
-    content: attr(data-label) " ";
-    color: var(--ink-3);
-    font-size: var(--fs-sm);
-  }
+.rates-table .rates-name {
+  position: sticky;
+  left: 0;
+  z-index: var(--z-base);
+  max-width: 40vw;
+  background: var(--panel-bg);
+  color: var(--ink);
+  font-size: var(--fs-body);
+  white-space: normal;
+  border-bottom: 1px var(--rule-style) var(--line);
+}
 
-  .rates-table tbody td[colspan] {
-    flex: 1 1 100%;
-  }
+.rates-table thead .rates-col-name {
+  left: 0;
+  z-index: var(--z-sticky);
+}
+
+.rates-table tbody tr:hover > .rates-name {
+  background: var(--surface-2);
+}
+
+.rates-table tbody .rates-col-buy { background: var(--mode-purchase-soft); }
+.rates-table tbody .rates-col-retail { background: var(--mode-sale-soft); }
+.rates-table tbody .rates-col-wholesale { background: var(--mode-wholesale-soft); }
+
+.rates-table tr.is-archived > .rates-name,
+.rates-table tr.is-archived > .rates-figs {
+  color: var(--ink-3);
+}
+
+.rates-table tr.is-clickable:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }

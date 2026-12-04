@@ -2289,6 +2289,7 @@ export default {
     'ui.items.unarchive_item': "Unarchive item",
     'ui.items.show_archived': "Show archived",
     'ui.items.sort_az': "A–Z order",
+    'ui.items.more_options': "More options",
     'ui.items.archived_chip': "Archived",
     'ui.items.item_name': "Item name",
     'ui.items.purchase_rates': "Purchase rates",
