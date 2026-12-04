@@ -151,6 +151,13 @@ describe('StockManager.applyStockAdjustment', () => {
         expect(note.getAttribute('aria-invalid')).toBe('true');
         expect(document.activeElement).toBe(note);
         expect(FirebaseService.startSaveStockAdjustment).not.toHaveBeenCalled();
+        // Typing the note (noteChanged) or picking another reason clears the mark at once
+        StockManager.markReasonError('');
+        expect(note.hasAttribute('aria-invalid')).toBe(false);
+        note.setAttribute('aria-invalid', 'true');
+        StockManager.setReason('damage');
+        expect(note.hasAttribute('aria-invalid')).toBe(false);
+        StockManager.setReason('other');
         note.value = 'spoiled';
         await StockManager.applyStockAdjustment();
         expect(note.hasAttribute('aria-invalid')).toBe(false);

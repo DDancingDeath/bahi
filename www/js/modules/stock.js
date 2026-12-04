@@ -496,12 +496,12 @@ export class StockManager {
         </div>`;
     }
 
-    /** Adjustment reason: the select at the start of the note row (U-77); choosing one clears its error mark. */
+    /** Adjustment reason: the select at the start of the note row (U-77); choosing one clears the error marks. */
     static setReason(code) {
         const select = document.getElementById('adjustReasonCode');
         if (!select) return;
         select.value = code;
-        select.removeAttribute('aria-invalid');
+        this.markReasonError('');
     }
 
     /**
