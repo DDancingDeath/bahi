@@ -112,6 +112,43 @@ describe('filterHistoryBills', () => {
         expect(matchesHistorySearch(bills[1], 'wheat')).toBe(false);
         expect(matchesHistorySearch({ id: 12345, items: [{}] }, '123')).toBe(true);
     });
+
+    describe('item names in both languages, by itemId (2026-12-04)', () => {
+        const items = [
+            { id: 'ch', name: 'Chaval', hindiName: 'चावल' },
+            { id: 'mz', name: 'Mazdoori Bag', hindiName: 'मज़दूरी बोरी' },
+            { id: 'rn', name: 'Basmati', hindiName: 'बासमती' }
+        ];
+        const list = [
+            { id: 'x', type: 'purchase', timestamp: 1, items: [{ itemId: 'ch', name: 'Chaval' }] },
+            { id: 'y', type: 'purchase', timestamp: 2, items: [{ name: 'चावल' }] },
+            { id: 'z', type: 'purchase', timestamp: 3, items: [{ itemId: 'rn', name: 'Old Rice' }] },
+            { id: 'm', type: 'purchase', timestamp: 4, items: [{ itemId: 'mz', name: 'Mazdoori Bag' }] }
+        ];
+        const ids = (search) => filterHistoryBills(list, { search, items }).map(b => b.id).sort();
+
+        test('a Hindi search finds an English-stored line, an English one a Hindi-stored line', () => {
+            expect(ids('चावल')).toEqual(['x', 'y']);
+            expect(ids('chaval')).toEqual(['x', 'y']);
+            expect(ids('  CHAVAL ')).toEqual(['x', 'y']);
+        });
+
+        test('a renamed item is found by its new names and its stored old name', () => {
+            expect(ids('basmati')).toEqual(['z']);
+            expect(ids('बासमती')).toEqual(['z']);
+            expect(ids('old rice')).toEqual(['z']);
+        });
+
+        test('nukta-insensitive, NFC and spaces collapsed', () => {
+            expect(ids('मजदूरी')).toEqual(['m']);
+            expect(ids('म\u091C\u093Cदूरी   बोरी')).toEqual(['m']);
+        });
+
+        test('without the catalogue only the stored name matches; party search unchanged', () => {
+            expect(filterHistoryBills(list, { search: 'चावल' }).map(b => b.id)).toEqual(['y']);
+            expect(matchesHistorySearch({ customerName: 'Ram', items: [] }, 'ram')).toBe(true);
+        });
+    });
 });
 
 describe('normalizeHistoryFilter / formatHistoryRange', () => {

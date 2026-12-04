@@ -226,31 +226,83 @@ export function isBillInRange(bill, range) {
 }
 
 /**
- * Text search over bill number / customer / item names (case-insensitive).
- * @param {Rec} bill
- * @param {string} term
+ * Item search text: NFC, trimmed, spaces collapsed, lower-case and without the nukta
+ * (मज़दूरी = मजदूरी), as LABOUR_TYPE in utils/labour.js compares.
+ * @param {*} s
+ * @returns {string}
+ */
+export function normalizeItemSearch(s) {
+    return String(s ?? '').normalize('NFC').replace(/\u093C/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * The catalogue's names per item for History search (2026-12-04): English name, Hindi name and any
+ * aliases, normalized. Lines find their item by itemId, else by their stored English or Hindi name.
+ * Built once per search.
+ * @param {?Array<Rec>|undefined} items
+ * @returns {{byId: Map<string, string>, byName: Map<string, string>}}
+ */
+export function itemSearchIndex(items) {
+    const byId = new Map();
+    const byName = new Map();
+    (items || []).forEach(item => {
+        if (!item?.id) return;
+        const names = [item.name, item.hindiName, ...(Array.isArray(item.aliases) ? item.aliases : [])]
+            .map(normalizeItemSearch).filter(Boolean);
+        const text = names.join('\n');
+        byId.set(item.id, text);
+        names.forEach(n => { if (!byName.has(n)) byName.set(n, text); });
+    });
+    return { byId, byName };
+}
+
+/**
+ * Does a bill line match the item search? Its stored name (the name when it was saved), or the
+ * catalogue item's current English / Hindi name and aliases looked up by itemId.
+ * @param {Rec} line
+ * @param {string} q - normalizeItemSearch(term)
+ * @param {?ReturnType<typeof itemSearchIndex>} index
  * @returns {boolean}
  */
-export function matchesHistorySearch(bill, term) {
+function lineMatchesSearch(line, q, index) {
+    const stored = normalizeItemSearch(line?.name || line?.item || '');
+    if (stored.includes(q)) return true;
+    if (!index) return false;
+    const text = (line?.itemId && index.byId.get(line.itemId)) || index.byName.get(stored);
+    return !!text && text.includes(q);
+}
+
+/**
+ * Text search over bill number / customer / item names (case-insensitive). Item names also match
+ * the catalogue item's names in both languages when `index` (itemSearchIndex) is given.
+ * @param {Rec} bill
+ * @param {string} term
+ * @param {?ReturnType<typeof itemSearchIndex>} [index]
+ * @returns {boolean}
+ */
+export function matchesHistorySearch(bill, term, index = null) {
     const q = String(term || '').trim().toLowerCase();
     if (!q) return true;
     const billNumber = bill.billNumber || (typeof bill.id === 'string' ? bill.id.substring(0, 8) : String(bill.id ?? ''));
     if (String(billNumber).toLowerCase().includes(q)) return true;
     if (bill.customerName && String(bill.customerName).toLowerCase().includes(q)) return true;
-    return Array.isArray(bill.items) && bill.items.some(item => String(item?.name || '').toLowerCase().includes(q));
+    const itemQ = normalizeItemSearch(term);
+    return !!itemQ && Array.isArray(bill.items) && bill.items.some(item => lineMatchesSearch(item, itemQ, index));
 }
 
 /**
  * Filter by type, range and search, newest first.
  * @param {Array<Rec>} bills - type-tagged bills ({type: 'purchase'|'retail'|'wholesale'})
  *   ('all' type = no type filter, used by Wholesale › History)
- * @param {{type?: string, range?: ?{from: number|null, to: number|null}, search?: string}} filter
+ * @param {{type?: string, range?: ?{from: number|null, to: number|null}, search?: string, items?: ?Array<Rec>}} filter
+ *   items: the item catalogue, so a search finds lines by the item's names in both languages
  * @returns {Array<Rec>} new array
  */
-export function filterHistoryBills(bills, { type = 'all', range = null, search = '' } = {}) {
+export function filterHistoryBills(bills, { type = 'all', range = null, search = '', items = null } = {}) {
     const timeOf = (/** @type {Rec} */ b) => billTimeMs(b) ?? 0;
+    const index = String(search || '').trim() && items ? itemSearchIndex(items) : null;
     return (bills || [])
-        .filter(b => matchesHistoryType(b, type) && isBillInRange(b, range) && matchesHistorySearch(b, search))
+        .filter(b => matchesHistoryType(b, type) && isBillInRange(b, range) && matchesHistorySearch(b, search, index))
         .sort((a, b) => timeOf(b) - timeOf(a));
 }
 

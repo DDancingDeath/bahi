@@ -11,6 +11,7 @@ import { billDateOf } from './history-filters.js';
 import { getLang, t } from '../i18n/index.js';
 import { formatDay, formatTimeOfDay } from './dates.js';
 import { normalizePhone } from './due-reminder.js';
+import { lineItemIdentity } from './item-catalog.js';
 
 /**
  * "COPY" mark on a reprinted slip / shared text, in the app language (or `lang`).
@@ -127,6 +128,15 @@ export function shareDateTime(date) {
     return day ? `${day}, ${formatTimeOfDay(date, { lang })}` : '';
 }
 
+/**
+ * Item name on shared text in the app language, found by itemId in the catalogue (else the stored
+ * English or Hindi name); the line's own name when no item matches (2026-12-04).
+ * @param {Rec} line
+ * @param {?Array<{id: string, name?: string, hindiName?: string}>|undefined} catalogue
+ * @returns {string}
+ */
+const shareName = (line, catalogue) => (catalogue ? lineItemIdentity(line, catalogue, getLang() === 'hi').label : String(line?.name || ''));
+
 /** One bill line on shared text: "  ₹55.00 × 20 kg = ₹1,100" (rate with paise, whole-rupee amount, MONEY-TEXT). */
 const shareLine = (/** @type {{rate: number, qty: number, total: number}} */ item) =>
     `  ${formatRupees(item.rate, 'ratePaise')} × ${formatKg(item.qty)} kg = ${formatRupees(item.total)}`;
@@ -168,10 +178,10 @@ export function buildBillShareCaption(bill, type) {
  * Internal figures (expenses, profit, who created it) are never included.
  * @param {Rec} bill
  * @param {string} [type]
- * @param {{copy?: boolean}} [opts]
+ * @param {{copy?: boolean, catalogue?: ?Array<Rec>}} [opts] catalogue: the item catalogue (item names in the app language)
  * @returns {string}
  */
-export function buildBillShareText(bill, type, { copy = true } = {}) {
+export function buildBillShareText(bill, type, { copy = true, catalogue = null } = {}) {
     const p = buildReprintPayload(bill, type);
     const kind = p.type;
     const date = billDateOf(bill);
@@ -182,7 +192,7 @@ export function buildBillShareText(bill, type, { copy = true } = {}) {
     if (p.printComments && String(p.comments || '').trim()) lines.push(`${t('ui.bill.note')}: ${String(p.comments).trim()}`);
     lines.push('', `*${t('ui.bill.items')}:*`);
     p.items.forEach((/** @type {{name: string, rate: number, qty: number, total: number}} */ item) => {
-        lines.push(item.name);
+        lines.push(shareName(item, catalogue));
         lines.push(shareLine(item));
     });
     lines.push('');
@@ -218,9 +228,10 @@ export function buildBillShareText(bill, type, { copy = true } = {}) {
  * @param {number} [draft.labour] - purchase only
  * @param {number} [draft.expenses] - wholesale only
  * @param {number} [draft.profit] - wholesale only
+ * @param {?Array<Rec>} [draft.catalogue] the item catalogue (item names in the app language)
  * @returns {string}
  */
-export function buildDraftShareText({ kind, customer, date = new Date(), note, items = [], total, labour = 0, expenses = 0, profit = 0 }) {
+export function buildDraftShareText({ kind, customer, date = new Date(), note, items = [], total, labour = 0, expenses = 0, profit = 0, catalogue = null }) {
     // Not saved yet: says so, so nobody takes it for a recorded bill (S-10)
     const lines = [`*${t(TITLES[kind] || TITLES.retail)}* (${t('ui.bill.draft_mark')})`, ''];
     lines.push(`${partyLabel(kind)}: ${customer || partyLabel(kind)}`);
@@ -228,7 +239,7 @@ export function buildDraftShareText({ kind, customer, date = new Date(), note, i
     if (note) lines.push(`${t('ui.bill.note')}: ${note}`);
     lines.push('', `*${t('ui.bill.items')}:*`);
     items.forEach(item => {
-        lines.push(item.name);
+        lines.push(shareName(item, catalogue));
         lines.push(shareLine(item));
     });
     lines.push('', `*${t('ui.bill.total')}: ${formatRupees(total)}*`);

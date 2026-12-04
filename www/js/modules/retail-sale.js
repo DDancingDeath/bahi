@@ -806,7 +806,7 @@ const RetailSaleManager = {
         const salesTotal = computeRetailTotals(saleItems).screenTotal;
         const customer = document.getElementById('saleCustomerName')?.value;
         const message = buildDraftShareText({
-            kind: 'retail', customer, items: saleItems, total: salesTotal
+            kind: 'retail', customer, items: saleItems, total: salesTotal, catalogue: AppState.items
         });
         const draft = {
             type: 'retail', isPurchase: false, isDraft: true, customerName: String(customer || '').trim(), items: saleItems,
