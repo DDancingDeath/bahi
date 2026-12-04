@@ -218,6 +218,18 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
       <div class="disclosure-body" id="dayReportBody" hidden>…</div>
   </div></div>
   ```
+- **Warnings** `.page-warning` (`warningHtml({ key, id, summary, body, tone, cls })` / `warningNotesHtml(key, id, notes)` in
+  `www/js/ui/disclosure.js`; owner, 2026-12-04): **a page warning is a collapsed one-line summary by default; the details are
+  behind the expand; blocking errors stay visible.** The row is a one-line Disclosure on a tint, amber (`warn`) or red (`neg`),
+  "⚠ 2 days not counted ▾" (`aria-expanded`, kept per device as `happa.open.warn-<key>`, closed by default); the body holds the
+  sentence, the links or the notices as before (their own tint dropped). Nothing to show: no row. `warningNotesHtml` folds
+  several notices about the same figures into one "⚠ 2 notes on these figures ▾" row (Money, Insights). Attention / priority
+  lists (Today's and Stock's Needs attention, Dues › Who to chase first) are closed one-line Disclosures the same way. **Stay
+  visible**: what blocks a save or needs an answer now (Billing's payment and bill-check notices, required fields, the voice
+  sheet's checks, Recurring bills' unusual amount, the auto-saved bill, destructive confirms such as Admin's "cannot be
+  undone"), load / sync / quota failures and the clock warning, a check result just asked for (Backup), the cash day's
+  record-the-count form, one-line status buttons that open their details (Money / Insights checks, the stock gap), and printed
+  report content (Statements' caveats).
 - **Info tip** `details.menu.info-tip` (`www/js/ui/info-tip.js`, `infoTipHtml(text)` / `infoTipEl(text)`): the one way to put an
   explanation behind a tap. A 32 px ghost ⓘ (`i-info`, `aria-label` "More info") after a short line opens a small floating
   `.panel.menu-list.info-pop` (the ⋯ menu's float, so `ui/menus.js` closes it on a tap elsewhere, Esc or Tab out). Used by the

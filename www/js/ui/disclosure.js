@@ -7,6 +7,7 @@
  */
 
 import { safeSetItem } from '../utils/storage-full.js';
+import { tn } from '../i18n/index.js';
 import { icon } from './icons.js';
 
 const PREFIX = 'happa.open.';
@@ -51,6 +52,43 @@ export function disclosureHtml(o) {
         + '</div>'
         + `<div class="disclosure-body" id="${bodyId}"${open ? '' : ' hidden'}>${o.body}</div>`
         + '</div>';
+}
+
+/**
+ * A page warning (docs/design-system.md §3 "Warnings"): one amber (`warn`) or red (`neg`) row "⚠ summary ▾",
+ * closed by default, the details behind the tap. '' when there is nothing to show. Blocking errors don't use it.
+ * @param {{key: string, id: string, summary: string, body: string, tone?: 'warn'|'neg', cls?: string}} o -
+ *   `summary` and `body` are HTML the caller has escaped; `key` is kept per device as `warn-<key>`
+ * @returns {string}
+ */
+export function warningHtml(o) {
+    if (!o || !o.body) return '';
+    const tone = o.tone === 'neg' ? 'neg' : 'warn';
+    return `<div class="page-warning ${tone}${o.cls ? ` ${o.cls}` : ''}" data-warning="${o.key}">`
+        + disclosureHtml({
+            key: `warn-${o.key}`,
+            id: o.id,
+            line: true,
+            lead: `<span class="warning-icon" aria-hidden="true">${(tone === 'neg' ? icon('alert', 'i-sm') : icon('triangle', 'i-sm'))}</span>`,
+            title: o.summary,
+            body: o.body
+        })
+        + '</div>';
+}
+
+/**
+ * Several warning notices about the same figures (Money, Insights, Statements) as one warning row,
+ * "⚠ 2 notes on these figures ▾". '' when there are none.
+ * @param {string} key
+ * @param {string} id
+ * @param {string[]} notes HTML of each notice, '' entries skipped
+ * @returns {string}
+ */
+export function warningNotesHtml(key, id, notes) {
+    const list = (notes || []).filter(Boolean);
+    if (!list.length) return '';
+    const summary = String(tn('ui.warn.notes', list.length)).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    return warningHtml({ key, id, summary, body: list.join('') });
 }
 
 /**

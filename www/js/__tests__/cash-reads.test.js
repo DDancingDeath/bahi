@@ -139,7 +139,11 @@ describe('partial history: the targeted queries fill what the 2-day window misse
         AppState.settings = { roleAccess: { manager: { oldCashSessions: false } } };
         await CashManagementManager.init();
         const text = document.getElementById('cashHistoryList').textContent;
-        expect(text).toContain('3 days closed without a cash count');
+        expect(text).toContain('3 days not counted');
+        // One closed warning row (2026-12-04); the day links are behind it
+        const toggle = document.querySelector('#cashHistoryList [data-warning="cash-uncounted"] .disclosure-toggle');
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(document.getElementById('cashUncountedBody').hidden).toBe(true);
         expect(document.querySelectorAll('#cashHistoryList a[data-onclick*="showDetails"]')).toHaveLength(3);
         AppState.settings = {};
     });

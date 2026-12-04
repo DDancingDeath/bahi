@@ -2964,6 +2964,63 @@ a.row:active {
   display: none;
 }
 
+/* Warning row (ui/disclosure.js warningHtml): a page warning closed to one toned row "⚠ summary ▾"; the notices it
+   holds open below it without their own tint */
+.page-warning {
+  border-radius: var(--r-md);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--fs-sm);
+}
+
+.page-warning.neg {
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+
+.page-warning .disclosure-toggle,
+.page-warning .disclosure-chev {
+  color: inherit;
+}
+
+.page-warning .disclosure-toggle {
+  border-radius: var(--r-md);
+}
+
+.page-warning .disclosure-toggle:hover {
+  background: none;
+}
+
+.page-warning .disclosure-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.warning-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.page-warning .disclosure-body {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  border-top-color: currentColor;
+}
+
+.page-warning .disclosure-body[hidden] {
+  display: none;
+}
+
+.page-warning .disclosure-body > .notice {
+  padding: 0;
+  background: none;
+}
+
+.page-warning[hidden] {
+  display: none;
+}
+
 .notice-actions {
   display: flex;
   flex-wrap: wrap;
@@ -8183,6 +8240,10 @@ tr.bill-check-line .bill-check-msg {
     padding: 0;
     list-style: none;
     counter-reset: chase;
+}
+
+.tab .aging-chase.panel {
+    margin-top: var(--section-gap);
 }
 
 .aging-chase li {

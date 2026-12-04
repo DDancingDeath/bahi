@@ -221,6 +221,12 @@ describe('#46/#77 Outstanding panel', () => {
         expect(panel.querySelector('.aging-badge').textContent).toContain('Over 90 days');
         expect(panel.querySelector('.aging-overdue').textContent).toBe('Overdue (> 30 days) ₹500');
         expect(panel.querySelector('.aging-chase li').textContent).toContain('₹500 overdue');
+        // Who to chase first: one closed row with the top party and the overdue total (2026-12-04)
+        const chase = panel.querySelector('[data-disclosure="dues-chase"] .disclosure-toggle');
+        expect(chase.getAttribute('aria-expanded')).toBe('false');
+        expect(chase.querySelector('.disclosure-title').textContent).toBe('Who to chase first (1)');
+        expect(chase.querySelector('.disclosure-summary').textContent).toContain('₹500 overdue');
+        expect(document.getElementById('dueChaseBody').hidden).toBe(true);
         expect(panel.textContent.toLowerCase()).not.toContain('staff');
         expect(document.querySelectorAll('#dueList [data-history-item]')).toHaveLength(2);
     });
