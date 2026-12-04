@@ -2301,6 +2301,7 @@ export default {
     'ui.items.item_name': "Item name",
     'ui.items.purchase_rates': "Purchase rates",
     'ui.items.short_buy': "Buy",
+    'ui.items.per_kg_caption': "₹/kg",
     'ui.items.short_retail': "Retail",
     'ui.items.short_wholesale': "Wholesale",
     'ui.items.retail_rates': "Retail rates",

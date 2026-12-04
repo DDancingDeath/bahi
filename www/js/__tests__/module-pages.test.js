@@ -54,14 +54,31 @@ describe('Rates page (items list)', () => {
         ItemsManager.renderItemsTable();
         expect(rowNames()).toEqual(['Maize', 'Mustard', 'Rice', 'Wheat']);
         const rice = [...document.querySelectorAll('#itemsViewTableBody tr')][2];
-        expect([...rice.cells].map(c => c.textContent.trim())).toEqual(['Rice', '₹30', '₹36', '₹34']);
+        expect([...rice.cells].map(c => c.textContent.trim())).toEqual(['Rice', '30', '36', '34']);
     });
 
-    test('F31: several rates each show ₹ (paise only when they have them); no rate is "—"', () => {
+    test('F31: numbers only (₹/kg is in the header), one rate per line, paise only when they have them; no rate is "—"', () => {
         AppState.items = [{ id: 'x', name: 'Makai', rates: [25, 25.5, 2400], saleRates: [27, 28], wholesaleRates: [] }];
         ItemsManager.renderItemsTable();
-        const cells = [...document.querySelector('#itemsViewTableBody tr').cells].map(c => c.textContent.trim());
-        expect(cells).toEqual(['Makai', '₹25, ₹25.50, ₹2,400', '₹27, ₹28', '—']);
+        const cells = [...document.querySelector('#itemsViewTableBody tr').cells];
+        const lines = (c) => [...c.querySelectorAll('.rate-line')].map(l => l.textContent);
+        expect(cells[0].textContent.trim()).toBe('Makai');
+        expect(lines(cells[1])).toEqual(['25', '25.50', '2,400']);
+        expect(lines(cells[2])).toEqual(['27', '28']);
+        expect(cells[3].textContent.trim()).toBe('—');
+        expect(cells.map(c => c.textContent).join('')).not.toContain('₹');
+    });
+
+    test('the table fits a phone: fixed 34/22/22/22 % columns, rates wrap by line, names at most two lines', () => {
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'css', 'items.css'), 'utf8');
+        const rule = (sel) => (new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css) || [])[1] || '';
+        expect(rule('.rates-table')).toMatch(/table-layout:\s*fixed/);
+        expect(rule('.rates-table')).not.toMatch(/max-content/);
+        expect(rule('.rates-table .rates-col-name')).toMatch(/width:\s*34%/);
+        expect(css).toMatch(/\.rates-col-wholesale\s*\{\s*width:\s*22%/);
+        expect(rule('.rates-table .rate-line')).toMatch(/display:\s*block/);
+        expect(rule('.rates-name-text')).toMatch(/line-clamp:\s*2/);
+        expect(rule('.rates-scroll')).toMatch(/overflow:\s*auto/);
     });
 
     test.each([
