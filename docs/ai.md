@@ -14,9 +14,9 @@ Firestore rules decide access, and the owner decides what changes. No AI answer 
 |---|---|---|---|---|
 | Photo of weights (#374) | Live, off until the owner switches it on | `gemini-3.5-flash-lite` (pinned, `PHOTO_WEIGHTS_MODEL`) | One shrunk photo of a weight sheet | [photo-weights.md](photo-weights.md) |
 | Ask: why is the cash short (#558 PR 1, ASK-8) | Live, owner only | **None**: plain checks on the phone | Nothing | [pages/ask.md](pages/ask.md), [calculations.md](calculations.md) ASK-8 |
-| Ask: AI cash-gap investigator (#558 PR 2) | Planned, `bahi-happa-dev` only | `gemini-3.5-flash-lite` (pinned) | Synthetic data only (D-028) | "PR 2 design" below |
+| Ask: AI cash-gap investigator (#558 PR 2, ASK-9) | Built; **`bahi-happa-dev` builds only**, owner's per-phone switch, off by default | `gemini-3.5-flash-lite` (pinned, `CASH_GAP_MODEL`) | Synthetic data only (D-028); aliases, cleaned text | "Cash-gap investigator" below |
 
-Ask's other answers (ASK-1 … ASK-7) use no AI either: a word matcher on the phone.
+Ask's other answers (ASK-1 … ASK-8) use no AI: a word matcher on the phone.
 
 ## Privacy
 
@@ -69,7 +69,12 @@ Record measured numbers here (model, date, requests and tokens per investigation
 3. Live-model evals on a versioned synthetic golden set, several runs each, reporting pass@k and pass^k;
    weekly with a budget. An LLM judge only for wording, never for money.
 
-## #558 PR 2 design (AI investigator; not built yet)
+## Cash-gap investigator (#558 PR 2, ASK-9)
+
+Built as designed below (`utils/cash-gap-agent.js`, `utils/cash-gap-gate.js`, `firebase/cash-gap-ai.js`,
+`ui/cash-gap-ai-setting.js`, `modules/ask.js` `runAi`; tests `__tests__/cash-gap-agent.test.js`). Differences from
+the first design: the model gets ASK-8's question in fixed words, never the typed text (it may hold a name); one
+overall 60 s limit on top of the 25 s per request; the switch is kept per phone and per owner.
 
 - **Where it runs:** Ask → a short-lived controller for one day → Gemini through **Firebase AI Logic**
   (the same vendored modular `firebase/ai` and second Firebase app as photo of weights; shared start-up
@@ -108,3 +113,18 @@ Record measured numbers here (model, date, requests and tokens per investigation
   rank P-085 first with the AI on.
 - **Telemetry:** TIP / usage counters `ask.cash_gap` (exists), plus fallback reason and grounding
   pass/fail counters; no text.
+
+## Owner / console steps (before the AI cash check can work on `bahi-happa-dev`)
+
+1. Firebase console › **bahi-happa-dev** › AI Logic: make sure the **Gemini Developer API** is on (it is for
+   photo of weights; check it still is) and that `gemini-3.5-flash-lite` is listed for the project.
+2. App Check › APIs: **Firebase AI Logic enforced** on bahi-happa-dev (security.md "App Check" says it is;
+   confirm). The dev web app's reCAPTCHA Enterprise key is the one in `config/targets/bahi-happa-dev.json`.
+3. AI Logic › Settings › **per-user rate limit: lower from 100 to 5 requests a minute** (D-029).
+4. Monitoring: leave AI Logic **prompt and response logging off** (or set short retention) so no bill data is kept.
+5. Load **synthetic data only** on dev (`node tools/dev/load-sample-data.js --apply`; it refuses any project not
+   ending in `-dev`), sign in there as the owner, Settings › Billing tools › **AI cash check (test)** on.
+6. Live (`bahi-happa`): nothing to do. The switch never shows there; turning it on for real data needs a new
+   decision after D-028 (paid tier or "not sensitive") and the eval gate (weekly live-model runs, pass^k).
+7. When the model has to change (Google retires it), change `CASH_GAP_MODEL` and `PHOTO_WEIGHTS_MODEL`
+   together and run the evals first; record measured requests and tokens per investigation in "Cost".

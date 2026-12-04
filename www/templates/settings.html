@@ -232,6 +232,15 @@
                 <p class="setting-description" data-i18n="ui.settings.photo_weights_hint">Off unless the owner switches it on. Then everyone sees “Photo of weights” on Purchase billing: take a photo of the weight sheet, check the weights and add them to the bag weights. Nothing is saved until the bill is saved. The photo is sent to Google’s Gemini to be read and is not kept. Photograph only the weights, not names or phone numbers. Saved for everyone.</p>
             </details>
         </div>
+
+        <div class="panel panel-pad set-panel" id="cashGapAiCard" hidden>
+            <h3 class="set-title" data-i18n="ui.settings.cash_gap_ai">AI cash check (test)</h3>
+            <label class="set-toggle">
+                <span data-i18n="ui.settings.cash_gap_ai_toggle">Explain a cash difference with AI</span>
+                <input type="checkbox" class="switch" id="settingCashGapAi" disabled data-onchange="cashGapAi.setOn(this.checked)">
+            </label>
+            <p class="setting-description" data-i18n="ui.settings.cash_gap_ai_hint">Test builds only, for the owner. When on, Ask's "why is the cash short" also asks Google's Gemini to look through this day's bills with the app's own checks. Only test data: names are replaced and nothing is saved. At most 10 a day. Saved on this phone.</p>
+        </div>
     </section>
 
     <section class="settings-section settings-group" id="settingsShop" data-settings-group="shop" aria-labelledby="settingsShopTitle" hidden>

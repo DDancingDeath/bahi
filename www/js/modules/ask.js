@@ -15,6 +15,11 @@ import { can } from '../utils/role-access.js';
 import { parseQuestion, answerQuestion, exampleNames, cashGapDate } from '../utils/ask.js';
 import { CashManagementManager } from './cash-management.js';
 import { GAP_NORMAL_BELOW } from '../utils/cash-gap.js';
+import { aiUsesLeft, buildAgentContext, fallbackReason, groundAnswer, nextAiUse, parseAnswer, runInvestigation } from '../utils/cash-gap-agent.js';
+import { cashGapAiOn } from '../ui/cash-gap-ai-setting.js';
+import { sessionForDate } from '../utils/cash-session.js';
+import { safeSetItem } from '../utils/storage-full.js';
+import { todayLocalISO } from '../utils/dates.js';
 import { track } from '../services/usage.js';
 import { approxStockNote } from '../utils/stock-check.js';
 import { pickLang } from '../i18n/localize.js';
@@ -39,6 +44,12 @@ const LOADED = { purchase: 'purchaseHistory', retail: 'retailSalesHistory', whol
 const bills = (n) => tn('ui.today.bills_count', n);
 const parties = (n) => tn('ui.ask.parties_count', n);
 let seq = 0;
+/** A bill as a button that opens it in History (the same call as Anomalies); id and type escaped for the handler. */
+const billButton = (type, billId, label) => `<button type="button" class="btn btn-sm btn-ghost ask-bill" data-onclick="history.viewBill('id:${Helpers.escapeJsAttr(billId)}', '${Helpers.escapeJsAttr(type)}')">${esc(label)}</button>`;
+/** Today's AI investigations on this phone, per owner (`<key>.<uid>`: {day, count}). */
+const AI_USES_KEY = 'happa.cashGapAiUses';
+/** The whole AI investigation (all turns) gives up after this long: checks-only answer. */
+const AI_TOTAL_MS = 60000;
 /** The oldest bill's time per collection: one read per signed-in person, shared by questions asked meanwhile. */
 let oldest = { uid: undefined, promises: new Map() };
 
@@ -136,9 +147,61 @@ export const AskManager = {
             voided
         }, { role: AppState.userRole, today: new Date() });
         if (owner) track('ask.cash_gap');
-        this.answers = [{ uid: this.uid(), id: `a${++seq}`, question: text, answer }, ...this.mine()].slice(0, MAX_ANSWERS);
+        const entry = { uid: this.uid(), id: `a${++seq}`, question: text, answer };
+        this.answers = [entry, ...this.mine()].slice(0, MAX_ANSWERS);
+        if (answer.status === 'gap' && cashGapAiOn()) {
+            answer.ai = { state: 'running' };
+            this.aiPending = this.runAi(entry, { session: sessionForDate(sessions, answer.date), voided })
+                .then(() => { if (this.mine().includes(entry)) this.renderAnswers(); });
+        }
         this.renderAnswers();
         return answer;
+    },
+
+    /**
+     * ASK-9 (#558 PR 2, dev builds, owner's switch on): Gemini looks into the gap with the read-only
+     * tools of utils/cash-gap-agent.js and words an explanation; only what is grounded in this run's
+     * tool results is kept. Offline, past the daily cap, on a 429, an error or a failed check the
+     * answer stays the checks-only one (ASK-8) with one line saying why. Nothing is saved.
+     * @param {{id: string, question: string, answer: Object}} entry
+     * @param {{session: ?Object, voided: Object}} src
+     */
+    async runAi(entry, src) {
+        const a = entry.answer;
+        const fallback = (reason) => {
+            a.ai = { state: 'fallback', reason };
+            track('ask.cash_gap_ai_fallback');
+        };
+        const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+        if (!online) return fallback('offline');
+        const key = `${AI_USES_KEY}.${this.uid() || ''}`;
+        let record = null;
+        try { record = JSON.parse(localStorage.getItem(key) || 'null'); } catch { record = null; }
+        const day = todayLocalISO();
+        if (aiUsesLeft(record, day) <= 0) return fallback('limit');
+        safeSetItem(key, JSON.stringify(nextAiUse(record, day)));
+        track('ask.cash_gap_ai');
+        const ctx = buildAgentContext({
+            date: a.date, gap: a, session: src.session,
+            bills: { purchase: AppState.purchaseHistory, retail: AppState.retailSalesHistory, wholesale: AppState.salesHistory },
+            voided: src.voided, expenses: AppState.expensesHistory
+        });
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), AI_TOTAL_MS);
+        try {
+            const send = this.aiSend || (await import('../firebase/cash-gap-ai.js')).cashGapSend({ lang: getLang(), signal: ctrl.signal });
+            const run = await runInvestigation({ send, ctx });
+            if (!run.ok) return fallback(run.reason);
+            const grounded = groundAnswer(parseAnswer(run.text), run.ledger, a, ctx);
+            if (!grounded) return fallback('grounding');
+            a.ai = { state: 'done', ...grounded };
+            return undefined;
+        } catch (err) {
+            console.warn('Ask: AI cash check not used:', err?.message || err);
+            return fallback(fallbackReason(err, { online: typeof navigator === 'undefined' || navigator.onLine !== false }));
+        } finally {
+            clearTimeout(timer);
+        }
     },
 
     /** The day's cash sessions held in memory (Cash, Today), else the phone's offline copy: never a server read. */
@@ -465,7 +528,6 @@ export const AskManager = {
         const signed = (n) => `${n > 0 ? '+' : ''}${moneyText(n)}`;
         const openCash = `<button type="button" class="btn btn-sm ask-open" data-onclick="ask.openCash()">${esc(t('ui.ask.open_today'))}</button>`;
         const billLabel = (c) => (c.billNumber ? `#${c.billNumber}` : t('ui.ask.gap_bill'));
-        const billBtn = (type, billId, label) => `<button type="button" class="btn btn-sm btn-ghost ask-bill" data-onclick="history.viewBill('id:${Helpers.escapeJsAttr(billId)}', '${Helpers.escapeJsAttr(type)}')">${esc(label)}</button>`;
         if (a.notAllowed) return line(t('ui.ask.gap_owner_only'));
         if (a.otherDay) return line(t('ui.ask.gap_other_day')) + openCash;
         if (a.status === 'no-session') return line(t('ui.ask.gap_no_session', { day })) + openCash;
@@ -473,6 +535,7 @@ export const AskManager = {
         if (a.status === 'not-counted') return line(t('ui.ask.gap_not_counted', { day })) + openCash;
         const head = line(t('ui.ask.gap_head', { day, expected: moneyText(a.expected), counted: moneyText(a.counted), diff: signed(a.difference) }));
         if (a.status === 'normal') return head + line(t('ui.ask.gap_normal', { limit: formatRupees(GAP_NORMAL_BELOW) })) + openCash;
+        const aiBlock = this.aiHtml(a.ai, line);
         const causeText = (c) => {
             if (c.check === 'split') return t('ui.ask.gap_split', { amount: moneyText(c.amount), total: moneyText(c.total), cash: moneyText(c.cash) });
             if (c.check === 'cancelled') return t('ui.ask.gap_cancelled', { amount: moneyText(c.amount) });
@@ -480,7 +543,7 @@ export const AskManager = {
             return t('ui.ask.gap_changed', { live: moneyText(c.total), saved: moneyText(c.cash) });
         };
         const causes = a.causes.length
-            ? line(t('ui.ask.gap_causes')) + a.causes.map(c => `<div class="ask-line">${c.billId ? `${billBtn(c.billType, c.billId, billLabel(c))} ` : ''}`
+            ? line(t('ui.ask.gap_causes')) + a.causes.map(c => `<div class="ask-line">${c.billId ? `${billButton(c.billType, c.billId, billLabel(c))} ` : ''}`
                 + `${esc(`${causeText(c)} ${t('ui.ask.gap_if', { after: signed(c.after) })}`)}</div>`).join('')
             : line(t('ui.ask.gap_no_causes'));
         const byId = new Map(a.causes.map(c => [c.id, c]));
@@ -498,14 +561,34 @@ export const AskManager = {
         const side = a.side.length
             ? line(t('ui.ask.gap_side_head')) + a.side.map(s => {
                 const expense = `<button type="button" class="btn btn-sm btn-ghost ask-bill" data-onclick="expenses.viewExpenseDetails('${Helpers.escapeJsAttr(s.expenseId)}', 'business')">${esc(t('ui.ask.gap_expense'))}</button>`;
-                const bill = s.billId ? billBtn(s.billType, s.billId, s.billNumber ? `#${s.billNumber}` : t('ui.ask.gap_bill')) : '';
+                const bill = s.billId ? billButton(s.billType, s.billId, s.billNumber ? `#${s.billNumber}` : t('ui.ask.gap_bill')) : '';
                 const text = s.billId
                     ? t('ui.ask.gap_side_due_bill', { amount: moneyText(s.amount), name: s.name, bill: s.billNumber ? `#${s.billNumber}` : t('ui.ask.gap_bill'), due: moneyText(s.due) })
                     : t('ui.ask.gap_side_due', { amount: moneyText(s.amount), name: s.name });
                 return `<div class="ask-line">${expense}${bill ? ` ${bill}` : ''} ${esc(text)}</div>`;
             }).join('')
             : '';
-        return head + causes + best + ask + side + line(t('ui.ask.gap_checks_only')) + openCash;
+        return head + aiBlock + causes + best + ask + side + line(t('ui.ask.gap_checks_only')) + openCash;
+    },
+
+    /**
+     * ASK-9 block: the grounded AI explanation (each cause and question with its bill as the app's own
+     * button; model text escaped, its figures never shown), or why it fell back. '' without AI.
+     */
+    aiHtml(ai, line) {
+        const billLabel = (c) => (c.billNumber ? `#${c.billNumber}` : t('ui.ask.gap_bill'));
+        if (!ai) return '';
+        if (ai.state === 'running') return line(t('ui.ask.ai_running'));
+        if (ai.state === 'fallback') {
+            const reason = ['offline', 'limit', 'quota'].includes(ai.reason) ? ai.reason : 'other';
+            return line(t(`ui.ask.ai_fallback_${reason}`));
+        }
+        const causes = ai.causes.map(({ cause, note }) => `<div class="ask-line">${cause.billId ? `${billButton(cause.billType, cause.billId, billLabel(cause))} ` : ''}`
+            + `${esc(note || t('ui.ask.ai_cause_no_note'))}</div>`).join('');
+        const questions = ai.questions.map(q => `<div class="ask-line">${billButton(q.billType, q.billId, q.billNumber ? `#${q.billNumber}` : t('ui.ask.gap_bill'))} ${esc(q.text)}</div>`).join('');
+        return line(t('ui.ask.ai_head')) + (ai.summary ? line(ai.summary) : '') + causes
+            + (questions ? line(t('ui.ask.gap_ask_head')) + questions : '')
+            + (ai.dropped ? line(t('ui.ask.ai_dropped', { count: ai.dropped })) : '');
     },
 
     renderAnswers() {
