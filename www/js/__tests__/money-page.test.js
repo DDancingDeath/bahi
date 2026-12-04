@@ -205,7 +205,7 @@ describe('comparisons and takeaways', () => {
             .toEqual(['No sales in this period.', 'No sales in this period yet.', 'No sales yet this week.']);
     });
 
-    test('this month so far compares with the same days: "vs 1–21 Sep", "vs 1–21 Oct 2025"; a whole month by its name (O-19)', () => {
+    test('this month so far compares with the same days: "vs 1–21 Sep" (O-19)', () => {
         const sepStart = new Date(2026, 8, 1).getTime();
         AppState.historyLoadedFrom = sepStart;
         jest.spyOn(FirebaseService, 'getStockCheckpointState').mockReturnValue({ state: {}, asOf: sepStart });
@@ -213,7 +213,8 @@ describe('comparisons and takeaways', () => {
         MoneyManager.init('profit');
         const text = () => document.getElementById('moneyProfitCompare').textContent;
         expect(text()).toMatch(/vs 1–21 Sep\b/);
-        expect(text()).toContain('vs 1–21 Oct 2025');
+        // last year not loaded, no snapshot: left out
+        expect(text()).not.toContain('2025');
         setLang('hi');
         try {
             MoneyManager.render();
@@ -223,8 +224,8 @@ describe('comparisons and takeaways', () => {
             setLang('en');
         }
         MoneyManager.step(-1);
-        expect(text()).toMatch(/vs Aug\b/);
-        expect(text()).toContain('vs Sep 2025');
+        // Aug and Sep 2025 are not loaded and have no snapshot: no comparison line
+        expect(text()).toBe('');
     });
 
     test('profit takeaways prefer last year, name the biggest item change and flag sales up / profit down', () => {
@@ -256,29 +257,19 @@ describe('comparisons and takeaways', () => {
             .toEqual(['ui.tk.worth_up', 'ui.tk.worth_receivable']);
     });
 
-    test('compareHtml uses arrows and words; nothing to compare is said', () => {
+    test('compareHtml uses arrows and words', () => {
         expect(compareHtml([{ c: { pct: 12, dir: 'up' }, label: 'Sep' }])).toContain('▲ 12% vs Sep');
         expect(compareHtml([{ c: { pct: 1, dir: 'same' }, label: 'Sep' }])).toContain('about the same as Sep');
-        expect(compareHtml([{ c: null, label: 'Sep' }])).toContain('Nothing to compare with yet');
     });
 
-    test('a comparison that is not known is said for each period, never dropped', () => {
-        const html = compareHtml([vsItem(120, 100, 'Sep'), vsItem(120, null, 'Oct 2025')]);
-        expect(html).toContain('▲ 20% vs Sep');
-        expect(html).toContain('vs Oct 2025: not known');
-        expect(compareHtml([vsItem(120, undefined, 'Sep'), vsItem(120, null, 'Oct 2025')])).toBe(
-            '<span class="ins-cmp ins-cmp-none">vs Sep: not known</span><span class="ins-dot"> · </span><span class="ins-cmp ins-cmp-none">vs Oct 2025: not known</span>');
-        // Last year known but 0: no % is possible, as before.
-        expect(compareHtml([vsItem(120, 0, 'Oct 2025')])).toContain('Nothing to compare with yet');
-        setLang('hi');
-        try {
-            expect(compareHtml([vsItem(120, null, 'अक्टू 2025')])).toContain('अक्टू 2025 से तुलना: पता नहीं');
-        } finally {
-            setLang('en');
-        }
+    test('only the comparisons that are known are shown; none known, no line (2026-12-04)', () => {
+        expect(compareHtml([vsItem(120, 100, 'Sep'), vsItem(120, null, 'Oct 2025')])).toBe('<span class="ins-cmp ins-cmp-up">▲ 20% vs Sep</span>');
+        expect(compareHtml([vsItem(120, undefined, 'Sep'), vsItem(120, null, 'Oct 2025')])).toBe('');
+        // Last year known but 0: no % is possible
+        expect(compareHtml([vsItem(120, 0, 'Oct 2025')])).toBe('');
     });
 
-    test('on screen: last year not loaded and no snapshot says "not known" next to "vs previous" (Profit, Cash, Spending, Worth; en + hi)', () => {
+    test('on screen: last year not loaded and no snapshot leaves that comparison out (Profit, Cash, Spending, Worth)', () => {
         const sepStart = new Date(2026, 8, 1).getTime();
         AppState.historyLoadedFrom = sepStart;
         jest.spyOn(FirebaseService, 'getStockCheckpointState').mockReturnValue({ state: {}, asOf: sepStart });
@@ -286,22 +277,21 @@ describe('comparisons and takeaways', () => {
         AppState.expensesHistory.push({ id: 'eSep', date: '2026-09-10', amount: 100, category: 'business', type: 'rent' });
         MoneyManager.init('profit');
         const text = (id) => document.getElementById(id).textContent;
-        expect(text('moneyProfitCompare')).toContain('vs 1–21 Oct 2025: not known');
-        MoneyManager.setSection('cash');
-        expect(text('moneyCashCompare')).toContain('vs 1–21 Oct 2025: not known');
+        expect(text('moneyProfitCompare')).not.toMatch(/2025|not known/);
         MoneyManager.setSection('spending');
-        expect(text('moneySpendCompare')).toMatch(/^[▲▼＝] .*(% vs 1–21 Sep|about the same as 1–21 Sep) · vs 1–21 Oct 2025: not known$/);
+        expect(text('moneySpendCompare')).toMatch(/^[▲▼＝] .*(% vs 1–21 Sep|about the same as 1–21 Sep)$/);
         MoneyManager.setSection('worth');
-        expect(text('moneyWorthCompare')).toBe('stock vs Oct 2025: not known');
-        setLang('hi');
-        try {
-            MoneyManager.setSection('spending');
-            expect(text('moneySpendCompare')).toContain('2025 से तुलना: पता नहीं');
-            expect(text('moneySpendCompare')).toMatch(/%/);
-            expect(text('moneySpendCompare')).not.toMatch(/[A-Za-z]/);
-        } finally {
-            setLang('en');
-        }
+        expect(text('moneyWorthCompare')).toBe('');
+    });
+
+    test('Today compares with yesterday and the same day last year', () => {
+        setInsightsContext({ preset: 'today' });
+        MoneyManager.init('profit');
+        const r = MoneyManager.range();
+        jest.spyOn(MoneyManager, 'figuresFor').mockReturnValue({ M1: 1, M4: 1, M6: 1, M14: 1, M16: 1 });
+        MoneyManager.render();
+        expect(r.day).toBeTruthy();
+        expect(document.getElementById('moneyProfitCompare').textContent).toMatch(/vs yesterday.*vs same day last year/);
     });
 });
 
@@ -405,8 +395,12 @@ describe('taps, caveats and checks', () => {
         const text = (id) => document.getElementById(id).textContent;
         expect(text('moneyProfitLabel')).toBe('Profit (estimate)');
         expect(text('moneyProfitEqLabel')).toBe('= Profit (estimate)');
-        expect(text('moneyProfitCaveats')).toMatch(/^1 note on these figures⚠ Cost not known for 12 kg sold before it was bought/);
-        expect(document.getElementById('moneyProfitWarnBody').hidden).toBe(true);
+        // One collapsed "Cost not known (1 item)": the profit estimate and the Stock check's other ₹ explained inside (2026-12-04)
+        expect(text('moneyProfitCaveats')).toMatch(/^Cost not known \(1 item\)Cost not known for 12 kg sold before it was bought; profit may be about ₹\d+ too high\.The Stock check is off by ₹\d+ for the same reason/);
+        expect(document.getElementById('moneyCostWarnBody').hidden).toBe(true);
+        expect(document.querySelectorAll('#moneyProfitCaveats .page-warning')).toHaveLength(1);
+        expect(document.querySelector('#moneyStockMovement .ins-stock-note').classList.contains('warn')).toBe(false);
+        expect(text('moneyStockMovement')).toMatch(/see Cost not known, above/);
         expect(text('moneyProfitTakeaway')).not.toMatch(/kg|cost/i);
         setLang('hi');
         try {
@@ -808,7 +802,7 @@ describe('stale month snapshots (a bill of an older month changed after the snap
         expect(rangeFigures({ '2025-10': doc }, b.from, b.from + 10 * 86400000)).toBeNull();
     });
 
-    test('on screen: vs last year from a stale snapshot is "not known" with the rebuild hint; rebuilt it is a %', () => {
+    test('on screen: vs last year from a stale snapshot is left out with the rebuild hint; rebuilt it is a %', () => {
         const sepStart = new Date(2026, 8, 1).getTime();
         AppState.historyLoadedFrom = sepStart;
         jest.spyOn(FirebaseService, 'getStockCheckpointState').mockReturnValue({ state: {}, asOf: sepStart });
@@ -817,7 +811,7 @@ describe('stale month snapshots (a bill of an older month changed after the snap
         MoneyManager.snapshots = { '2025-10': { ...doc, stale: true, staleAt: 5 } };
         MoneyManager.init('profit');
         const text = (id) => document.getElementById(id).textContent;
-        expect(text('moneyProfitCompare')).toContain('vs 1–21 Oct 2025: not known');
+        expect(text('moneyProfitCompare')).not.toContain('Oct 2025');
         expect(text('moneyBuildHistory')).toContain(t('ui.money.stale_hint'));
         expect(document.querySelector('#moneyBuildHistory button')).not.toBeNull();
         MoneyManager.snapshots = { '2025-10': doc };
@@ -840,7 +834,7 @@ describe('stale month snapshots (a bill of an older month changed after the snap
         window.dispatchEvent(new CustomEvent('aadhat:monthstale', { detail: { months: ['2025-10'], at: 77 } }));
         expect(MoneyManager.snapshots['2025-10']).toMatchObject({ stale: true, staleAt: 77, m: doc.m });
         expect(MoneyManager.staleSeen['2025-10']).toBe(NOW);
-        expect(document.getElementById('moneyProfitCompare').textContent).toContain('vs 1–21 Oct 2025: not known');
+        expect(document.getElementById('moneyProfitCompare').textContent).not.toContain('Oct 2025');
     });
 
     test('rebuild: an older stale month is rebuilt from full history read after the mark was seen, clearing the flag', async () => {
@@ -1071,7 +1065,7 @@ describe('recurring bills (RB-12) and worker pay (WP-12) count in M4 through the
     });
 });
 
-describe('labour on Money › Spending (T-LAB-1, T-LAB-2 for the period)', () => {
+describe('labour on Money › Labour, one line on Spending (T-LAB-1, T-LAB-2 for the period)', () => {
     let unexplainedValuesOf;
     beforeAll(async () => {
         const { unexplainedValues } = await import('../utils/metric-registry.js');
@@ -1082,6 +1076,11 @@ describe('labour on Money › Spending (T-LAB-1, T-LAB-2 for the period)', () =>
         MoneyManager.init('spending');
         const w = O.metrics(data, OCT);
         expect(shown('moneyLabour')).toBe(rupee(w.M7_labour));
+        // Spending: one line, a link to Money › Labour
+        expect(document.getElementById('moneyLabourLink').dataset.go).toBe('money-labour');
+        expect(document.querySelectorAll('#moneySpending [data-metric="M18"], #moneySpending [data-metric="M20"]')).toHaveLength(0);
+        MoneyManager.setSection('labour');
+        expect(shown('lhDeducted')).toBe(rupee(w.M7_labour));
         const kgByDay = {};
         FIX.purchases.filter(b => !O.isOpening(b)).forEach(b => {
             const t = O.timeOf(b.timestamp ?? b.date);
@@ -1090,7 +1089,7 @@ describe('labour on Money › Spending (T-LAB-1, T-LAB-2 for the period)', () =>
             kgByDay[d] = (kgByDay[d] || 0) + b.items.reduce((a, l) => a + Number(l.qty ?? l.quantity ?? 0), 0);
         });
         const toPay = Object.values(kgByDay).reduce((a, kg) => a + Math.ceil(kg / 35) * 6, 0);
-        expect(shown('moneyLabourToPay')).toBe(toPay);
+        expect(shown('lhEst')).toBe(toPay);
         expect(document.getElementById('moneyLabourCalc').textContent).toMatch(/35 kg/);
         expect(document.getElementById('moneyLabourDiff').textContent).toMatch(toPay > w.M7_labour ? /more than deducted/ : /less than deducted|matches/);
         expect(document.querySelector('#moneyProfit [data-metric="M7"]')).toBeNull();
@@ -1105,10 +1104,10 @@ describe('labour on Money › Spending (T-LAB-1, T-LAB-2 for the period)', () =>
             { id: 'L3', date: '2026-10-21', amount: 70, category: 'personal', type: 'Labour' },
             { id: 'L4', date: '2026-10-21', amount: 90, category: 'business', type: 'Labour', voided: true },
             { id: 'L5', date: '2026-09-10', amount: 40, category: 'business', type: 'मजदूरी' });
-        MoneyManager.init('spending');
+        MoneyManager.init('labour');
         const text = (id) => document.getElementById(id).textContent;
         const M7 = O.metrics(data, OCT).M7_labour;
-        expect(shown('moneyLabourPaid')).toBe(350);
+        expect(shown('lhPaid')).toBe(350);
         expect(text('moneyLabourPaidCount')).toBe('(2 expenses)');
         expect(text('moneyLabourPaidDiff')).toBe(`₹${350 - M7} more paid than deducted`);
         setLang('hi');
@@ -1119,7 +1118,7 @@ describe('labour on Money › Spending (T-LAB-1, T-LAB-2 for the period)', () =>
             setLang('en');
         }
         MoneyManager.step(-1);
-        expect(shown('moneyLabourPaid')).toBe(40);
+        expect(shown('lhPaid')).toBe(40);
         expect(text('moneyLabourPaidCount')).toBe('(1 expense)');
     });
 
@@ -1133,7 +1132,8 @@ describe('labour on Money › Spending (T-LAB-1, T-LAB-2 for the period)', () =>
         const open = jest.spyOn(FinanceBreakdownSheet, 'open').mockImplementation(() => {});
         MoneyManager.init('spending');
         expect(shown('moneyLabour')).toBe(6);
-        document.querySelector('#moneySpending [data-breakdown="labour"]').click();
+        MoneyManager.setSection('labour');
+        document.querySelector('#moneyLabourHistory [data-breakdown="labour"]').click();
         const fin = open.mock.calls[0][1].getSummary();
         expect(fin.purchases.labour).toBe(6);
         expect(fin.detail.labour.reduce((a, r) => a + r.amount, 0)).toBe(6);

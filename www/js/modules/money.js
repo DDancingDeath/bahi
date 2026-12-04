@@ -39,13 +39,14 @@ import { profitTakeaways, noSalesTakeaway, cashTakeaways, spendingTakeaways, wor
 import { can, canEditWorthAccounts, canReadWorthAccounts, canOpenSection } from '../utils/role-access.js';
 import { labourPeriod } from '../utils/calc/labour-days.js';
 import { dataSignature } from '../utils/render-memo.js';
-import { runNumberChecks, failedChecks, NUMBER_CHECK_TOLERANCE } from '../utils/number-checks.js';
+import { runNumberChecks, failedChecks, overAllowance } from '../utils/number-checks.js';
 import { openExternal } from '../utils/open-external.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import { PrinterService } from '../services/printer.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
-import { warningNotesHtml } from '../ui/disclosure.js';
+import { warningHtml, warningNotesHtml } from '../ui/disclosure.js';
+import { infoTipHtml } from '../ui/info-tip.js';
 import { expenseTypeLabelKey } from '../utils/linked-expense.js';
 import { doubtfulRatesNoticeHtml } from '../ui/doubtful-rates.js';
 import {
@@ -85,28 +86,36 @@ export function takeawayParams(params) {
     return out;
 }
 
-/** Renders takeaways as escaped sentences; a link becomes a small button. */
+/**
+ * Renders takeaways as escaped sentences; a link becomes a small button. A sentence that only says the headline
+ * again (`restates`) goes behind an ⓘ at the end of the first one.
+ */
 export function takeawayHtml(list) {
-    return (list || []).map(x => {
-        const text = esc(screenMinus(t(x.key, takeawayParams(x.params))));
+    const items = list || [];
+    const sentence = (x) => screenMinus(t(x.key, takeawayParams(x.params)));
+    const tip = infoTipHtml(items.filter(x => x.restates).map(sentence).join(' '));
+    const paras = items.filter(x => !x.restates).map(x => {
         const link = x.link && routeAvailable(x.link) ? ` <button type="button" class="btn btn-ghost btn-sm" data-go="${esc(x.link)}">${esc(t('ui.money.open'))} ›</button>` : '';
-        return `<p>${text}${link}</p>`;
-    }).join('');
+        return [esc(sentence(x)), link];
+    });
+    if (!tip) return paras.map(([text, link]) => `<p>${text}${link}</p>`).join('');
+    if (!paras.length) return `<p>${tip}</p>`;
+    return paras.map(([text, link], i) => `<p>${text}${link}${i === 0 ? ` ${tip}` : ''}</p>`).join('');
 }
 
 /**
- * "▲ 12% vs Sep · ▼ 3% vs Oct 2025" (arrows and words, not only colour). A comparison whose other
- * figure is not known (bills not loaded, no month snapshot, a stale one) is said: "vs Oct 2025: not known".
- * @param {Array<{c: ?Object, label: string, unknown?: boolean, unknownText?: string}>} items
+ * "▲ 12% vs Sep · ▼ 3% vs Oct 2025" (arrows and words, not only colour). Only the comparisons that are known:
+ * one whose other figure is not known (bills not loaded, no month snapshot, a stale one) or is 0 is left out
+ * (2026-12-04), and with none there is no line.
+ * @param {Array<{c: ?Object, label: string, unknown?: boolean}>} items
  */
 export function compareHtml(items) {
-    const parts = (items || []).filter(x => x && (x.c || x.unknown)).map(({ c, label, unknownText }) => {
-        if (!c) return `<span class="ins-cmp ins-cmp-none">${esc(unknownText || t('ui.money.vs_not_known', { when: label }))}</span>`;
+    const parts = (items || []).filter(x => x && x.c).map(({ c, label }) => {
         const arrow = c.dir === 'up' ? '▲' : c.dir === 'down' ? '▼' : '＝';
         const text = c.dir === 'same' ? t('ui.money.same_as', { when: label }) : t('ui.money.pct_vs', { pct: Math.abs(c.pct), when: label });
         return `<span class="ins-cmp ins-cmp-${c.dir}">${arrow} ${esc(text)}</span>`;
     });
-    return parts.length ? parts.join('<span class="ins-dot"> · </span>') : `<span class="ins-cmp ins-cmp-none">${esc(t('ui.money.no_comparison'))}</span>`;
+    return parts.join('<span class="ins-dot"> · </span>');
 }
 
 /** One compareHtml item: the change from `then`, or "not known" when `then` is missing. */
@@ -493,7 +502,7 @@ export const MoneyManager = {
         const monthText = (x, year) => (toDate && x ? this.monthToDate(x, year) : formatMonth(x?.from, { lang, year }));
         const labels = {
             prev: r.month ? monthText(cmpR.previous, false) : t(prevKey),
-            ly: r.month ? monthText(cmpR.lastYear, true) : t('ui.money.last_year')
+            ly: r.month ? monthText(cmpR.lastYear, true) : t(r.day ? 'ui.money.same_day_last_year' : 'ui.money.last_year')
         };
         const target = compareTarget(this.cfg(), now);
         const b = target ? this.figuresFor(target.range, now) : null;
@@ -600,12 +609,37 @@ export const MoneyManager = {
         this.render();
     },
 
-    /** The caveats of these figures as notices (a list; warningNotesHtml folds them into one row). */
-    caveatsHtml(m, ids) {
-        const list = (m.caveats || []).filter(c => c.ids.some(id => ids.includes(id)));
+    /** The caveats of these figures as notices (a list; warningNotesHtml folds them into one row); `skip`: caveat keys left out. */
+    caveatsHtml(m, ids, skip = []) {
+        const list = (m.caveats || []).filter(c => c.ids.some(id => ids.includes(id)) && !skip.includes(c.key));
         return list.map(c => {
             const params = { qty: c.qty, amount: formatAmount(c.estimate ?? c.amount ?? c.gap ?? 0) };
             return `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(screenMinus(t(`ui.money.caveat_${caveatKey(c)}`, params)))}</span></div>`;
+        });
+    },
+
+    /** M17's check gap, when it is more than the checks' ₹1 allowance; else null. */
+    stockGap(m) {
+        return m.M17 ? overAllowance(m.M17.gap) : null;
+    },
+
+    /**
+     * One collapsed "⚠ Cost not known (n items) ▾" for goods sold before their purchase was written: the profit
+     * estimate (the uncosted caveat) and, when the Stock check is off too, why its ₹ is another number.
+     */
+    uncostedWarningHtml(m) {
+        const c = (m.caveats || []).find(x => x.key === 'uncosted');
+        if (!c) return '';
+        const items = new Set((m.detail?.stock?.uncosted || []).map(x => x.itemKey)).size;
+        const line = (text) => `<p>${esc(screenMinus(text))}</p>`;
+        const gap = this.stockGap(m);
+        return warningHtml({
+            key: 'money-cost-unknown', id: 'moneyCostWarn',
+            summary: esc(items ? tn('ui.money.cost_unknown_n', items) : t('ui.money.cost_unknown')),
+            body: [
+                line(t(`ui.money.caveat_${caveatKey(c)}`, { qty: c.qty, amount: formatAmount(c.estimate ?? 0) })),
+                gap === null ? '' : line(t('ui.money.cost_unknown_gap', { amount: formatAmount(gap) }))
+            ].join('')
         });
     },
 
@@ -629,7 +663,8 @@ export const MoneyManager = {
             salesVsLastYear: change(m.M1.total, ly?.M1 ?? null),
             noSales
         })));
-        this.html('moneyProfitCaveats', warningNotesHtml('money-profit', 'moneyProfitWarn', [...this.caveatsHtml(m, ['M2', 'M6']), doubtfulRatesNoticeHtml(['purchase', 'retail', 'wholesale'])]));
+        this.html('moneyProfitCaveats', this.uncostedWarningHtml(m)
+            + warningNotesHtml('money-profit', 'moneyProfitWarn', [...this.caveatsHtml(m, ['M2', 'M6'], ['uncosted']), doubtfulRatesNoticeHtml(['purchase', 'retail', 'wholesale'])]));
         this.html('moneySales', moneyHtml(m.M1.total, TM));
         const splitLink = routeAvailable('insights-items')
             ? ` <button type="button" class="btn btn-ghost btn-sm" data-go="insights-items" data-metric-ref="I2">${esc(t('ui.money.split_link'))} ›</button>` : '';
@@ -665,7 +700,17 @@ export const MoneyManager = {
             + row('ui.money.cogs_minus', s.cogs, 'cogs')
             + row('ui.money.corrections', s.adjustments, 'stockAdjustments')
             + row('ui.money.closing_stock', s.closing, 'stockClosing')
-            + (Math.abs(s.gap) > NUMBER_CHECK_TOLERANCE ? `<div class="notice warn ins-caveat ins-stock-note ins-tap" data-breakdown="stockCheck" role="button" tabindex="0">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(screenMinus(t('ui.money.caveat_gap', { amount: formatAmount(s.gap) })))}</span></div>` : `<div class="notice pos ins-stock-note">${icon('check', 'i-sm')}<span class="grow"><span class="sr-only">✓ </span>${esc(t('ui.money.check_ok'))}</span></div>`));
+            + this.stockNoteHtml(m));
+    },
+
+    /** Under the Stock check: ✓ adds up; off by ₹X, explained in "Cost not known" above when that is shown; else a warning. */
+    stockNoteHtml(m) {
+        const gap = this.stockGap(m);
+        if (gap === null) return `<div class="notice pos ins-stock-note">${icon('check', 'i-sm')}<span class="grow"><span class="sr-only">✓ </span>${esc(t('ui.money.check_ok'))}</span></div>`;
+        if (m.caveats.some(c => c.key === 'uncosted')) {
+            return `<p class="ins-hint ins-stock-note ins-tap" data-breakdown="stockCheck" role="button" tabindex="0">${esc(screenMinus(t('ui.money.gap_see_cost', { amount: formatAmount(gap) })))}</p>`;
+        }
+        return `<div class="notice warn ins-caveat ins-stock-note ins-tap" data-breakdown="stockCheck" role="button" tabindex="0">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(screenMinus(t('ui.money.caveat_gap', { amount: formatAmount(gap) })))}</span></div>`;
     },
 
     /** M11: 13 months of profit, last year as a faint line. */
@@ -745,26 +790,30 @@ export const MoneyManager = {
         });
     },
 
-    /**
-     * Labour for the period (one home for periods; Today has today's): T-LAB-1 deducted (M7), paid to labourers (M20)
-     * and the difference (M21, display only: not in profit), T-LAB-2 to pay per day (M18, an estimate).
-     */
+    /** Spending's one labour line (M7, deducted): a link to Money › Labour where that tab may open, else its breakdown. */
     renderLabour(r) {
-        const { deducted, paid, toPay: days } = this.labourFor(r);
+        this.html('moneyLabour', moneyHtml(this.labourFor(r).deducted.amount, TM));
+        const link = document.getElementById('moneyLabourLink');
+        if (!link) return;
+        if (this.labourAllowed()) link.dataset.go = 'money-labour';
+        else delete link.dataset.go;
+    },
+
+    /**
+     * The labour figures' notes behind the Labour tab's ⓘ: T-LAB-1 bills, T-LAB-2's working (M18), T-LAB-3, the
+     * labour expenses (M20) and paid − deducted (M21, display only: not in profit).
+     */
+    renderLabourNotes({ deducted, paid, toPay: days }) {
         const { laborRate: rate, labourPackageKg: packageKg } = normalizeLabourSettings(AppState.settings || {});
         const toPay = { ...days, packageKg, rate };
-        this.html('moneyLabour', moneyHtml(deducted.amount, TM));
         this.text('moneyLabourBills', tn('ui.today.labour_deducted_bills', deducted.bills));
         const paidGap = labourPaidGap(paid.amount, deducted.amount);
-        this.html('moneyLabourPaid', moneyHtml(paid.amount, TM));
         this.text('moneyLabourPaidCount', tn('ui.today.labour_paid_count', paid.count));
         this.text('moneyLabourPaidDiff', t({ same: 'ui.today.labour_paid_same', more: 'ui.today.labour_paid_more', less: 'ui.today.labour_paid_less' }[paidGap.kind], { amount: formatRupees(paidGap.amount) }));
-        this.html('moneyLabourToPay', moneyHtml(toPay.amount, TM));
         this.text('moneyLabourCalc', labourCalcText(toPay, 'ui.money.labour_to_pay_calc'));
         const gap = periodLabourGap(toPay.amount, deducted.amount);
         const key = { same: 'ui.today.labour_same', more: 'ui.today.labour_more', less: 'ui.today.labour_less' }[gap.kind];
         this.text('moneyLabourDiff', t(key, { amount: formatRupees(gap.amount) }));
-        return { deducted, toPay, paid };
     },
 
     /** LH1–LH3: the period's days with labour, each as Today's Labour card shows it, and the running balance. */
@@ -776,6 +825,7 @@ export const MoneyManager = {
         this.html('lhEst', moneyHtml(totals.toPay, TM));
         this.html('lhPaid', moneyHtml(totals.paid, TM));
         this.html('lhBalance', labourBalanceHtml(totals.balance));
+        this.renderLabourNotes(h);
         const lang = getLang();
         this.html('lhDays', h.days.length
             ? `<table class="table"><thead><tr><th scope="col">${esc(t('ui.money.lh_date'))}</th>`
@@ -1014,8 +1064,8 @@ export const MoneyManager = {
         const lyClose = figuresFromSnapshot(this.snapshots[monthKeyOf(lyMonth.getTime())])?.closing;
         const sinceLabel = formatMonth(lyMonth, { lang: getLang() });
         // Compared on the stock + dues part only (old dues and accounts are not kept per month).
-        const cmp = { ...vsItem(stock, lyClose, t('ui.money.stock_vs', { when: sinceLabel })), unknownText: t('ui.money.stock_vs_not_known', { when: sinceLabel }) };
-        this.html('moneyWorthCompare', seeStock && Number.isFinite(stock) && (cmp.c || cmp.unknown) ? compareHtml([cmp]) : '');
+        const cmp = vsItem(stock, lyClose, t('ui.money.stock_vs', { when: sinceLabel }));
+        this.html('moneyWorthCompare', seeStock && Number.isFinite(stock) ? compareHtml([cmp]) : '');
         this.html('moneyWorthTakeaway', seeStock ? takeawayHtml(worthTakeaways({ worth, change: null, receivable: dues.receivable.total, sinceLabel, accountsKnown: accounts !== null || !cfg.netWorthTerms.includes('accounts') })) : '');
         const drawerWhy = drawerKnown ? '' : t(`ui.money.drawer_${drawer.state}`, { days: DRAWER_MAX_AGE_DAYS });
         this.html('moneyWorthCaveats', warningNotesHtml('money-worth', 'moneyWorthWarn', [(seeStock && worth !== null && cfg.netWorthTerms.includes('drawer') && !drawerKnown

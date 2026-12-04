@@ -278,3 +278,13 @@ div.ins-wide,
 
 /* Month statement: the month chip sits between ‹ and › (U-61) */
 .st-month-step .st-month-pick:not([multiple]):not([size]) { flex: 1 1 auto; max-width: none; }
+/* Money's period row (2026-12-04): ‹ label › + the period menu (an icon over its select) + Compare & share as an icon,
+   one row at 360 px; the label never wraps */
+.period-compact { gap: var(--sp-1); }
+.period-compact .ins-period-label { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: var(--fs-sm); white-space: nowrap; text-overflow: ellipsis; }
+.period-menu { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--tap-min); min-height: var(--tap-min); border: 1px solid var(--line-control); border-radius: var(--r-chip); color: var(--ink-2); }
+.period-menu:focus-within { box-shadow: var(--focus); }
+.period-menu > .ins-preset:not([multiple]):not([size]) { position: absolute; inset: 0; width: 100%; max-width: none; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.lh-foot { display: flex; align-items: center; gap: var(--sp-1); }
+.lh-foot > .lh-balance { flex: 1; }
+.lh-tip-line { display: block; margin-bottom: var(--sp-1); }

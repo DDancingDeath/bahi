@@ -226,15 +226,10 @@ describe('figures the phone path used to skip', () => {
 });
 
 describe('what the screen says when a comparison can\'t be made', () => {
-    test('"Nothing to compare with yet" when neither comparison can be made', () => {
-        expect(C.unknowns.some(u => /^CMP_/.test(u.spec) && /Nothing to compare with yet/.test(u.reason))).toBe(true);
-        expect(of(/^CMP_.*_none_hidden$/)).toEqual([]);
-    });
-
-    // Fixed by PR #174 (money.js compareHtml: "vs {label}: not known").
-    test('"vs {label}: not known" next to the comparison that is shown (no snapshot / part month)', () => {
-        expect(of(/^CMP_.*_not_known_hidden$/)).toEqual([]);
-        expect(C.unknowns.some(u => /^CMP_/.test(u.spec) && /not known/.test(u.reason))).toBe(true);
+    // Owner, 2026-12-04: Money shows only the comparisons it knows; one it can't make is left out (counted as unknown).
+    test('a comparison the app can\'t make is left out, never shown as a %', () => {
+        expect(of(/^CMP_.*_(none|not_known)_hidden$/)).toEqual([]);
+        expect(C.unknowns.some(u => /^CMP_/.test(u.spec) && /comparison left out/.test(u.reason))).toBe(true);
     });
 });
 

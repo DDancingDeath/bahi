@@ -123,9 +123,8 @@ describe('Money › Labour', () => {
         openMoney('today');
         const labourTab = ['lhDeducted', 'lhEst', 'lhPaid'].map(text);
         MoneyManager.setSection('spending');
-        const spending = ['moneyLabour', 'moneyLabourToPay', 'moneyLabourPaid'].map(text);
         const today = todaySummary({ bills: { purchase: AppState.purchaseHistory }, expenses: AppState.expensesHistory, settings: SETTINGS, today: NOW }).labour;
-        expect(spending).toEqual(labourTab);
+        expect(text('moneyLabour')).toBe(labourTab[0]);
         expect(labourTab).toEqual([today.deducted.amount, today.toPay.amount, today.paid.amount].map(v => `₹${v}`));
         expect(labourTab).toEqual(['₹84', '₹186', '₹100']);
         expect(text('moneyLabourBills')).toBe('(2 bills)');
@@ -145,7 +144,11 @@ describe('Money › Labour', () => {
         ]);
         expect(document.querySelectorAll('#lhDays tbody td:not(.num)')).toHaveLength(0);
         // numbers only: no sentences, and the ± column is a plain signed number
-        expect(document.querySelector('#moneyLabourHistory').textContent).not.toMatch(/more|less|owed|extra|than/i);
+        const shownText = [...document.querySelectorAll('#moneyLabourHistory > :not(.lh-foot), #lhBalance')].map(e => e.textContent).join(' ');
+        expect(shownText).not.toMatch(/more|less|owed|extra|than/i);
+        // Today's order and words: Deducted · Estimated pay · Paid; the notes (M21, T-LAB-3, M18's working) behind the ⓘ
+        expect([...document.querySelectorAll('.lh-totals .metric-label')].map(e => e.textContent)).toEqual(['Deducted', 'Estimated pay', 'Paid']);
+        expect(document.querySelector('#lhNotes .info-pop').textContent).toMatch(/kg ÷ 35 kg/);
         expect(document.querySelector('#lhDays tbody [class*="tone-"]')).toBeNull();
         // compare & share is for the other tabs
         expect(document.getElementById('moneyCmpToggle').hidden).toBe(true);

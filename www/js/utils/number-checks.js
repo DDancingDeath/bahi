@@ -19,6 +19,15 @@ export const NUMBER_CHECK_TOLERANCE = 1;
 export const MAX_ROWS = 20;
 
 /**
+ * A gap the checks would flag: more than NUMBER_CHECK_TOLERANCE either way.
+ * @param {number} gap
+ * @returns {?number} the gap, else null
+ */
+export function overAllowance(gap) {
+    return Number.isFinite(gap) && Math.abs(gap) > NUMBER_CHECK_TOLERANCE ? gap : null;
+}
+
+/**
  * Ids of the failed checks of a run.
  * @param {?Array<{id: string, status: string}>|undefined} results runNumberChecks()
  * @returns {string[]}

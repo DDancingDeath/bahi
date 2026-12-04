@@ -483,30 +483,16 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
         cmp('M16_purchaseCount', 'Money (phone)', P(preset), o.M16_purchaseCount, m.M16.count, f.M16.count, end, 'count');
         const dues = m.caveats.find(c => c.key === 'dues');
         if (dues) unknown('M12–M14', 'Money (phone)', P(preset), '"payments may be missing" shown (sessions not loaded)', o.M14_net);
-        // Screen headline figures, and the comparisons line under each (CMP) as shown.
+        // Screen headline figures.
         const scr = {};
-        const cmpShown = {};
-        const cmpOf = (id) => {
-            const el = document.getElementById(id);
-            const spans = [...(el?.querySelectorAll('.ins-cmp') || [])];
-            return {
-                none: spans.some(s => s.classList.contains('ins-cmp-none')),
-                // "vs {label}: not known" (PR fix/phone-path-gaps) for a comparison the app can't make.
-                notKnown: spans.filter(s => /not known/i.test(s.textContent)).length,
-                known: spans.filter(s => !s.classList.contains('ins-cmp-none') && !/not known/i.test(s.textContent)).length
-            };
-        };
         MoneyManager.init('profit');
         Object.assign(scr, { M1_sales: shown('moneySales'), M2_cogs: shown('moneyCogs'), M6_profit: shown('moneyProfitValue'), M16_purchases: shown('moneyPurchases') });
-        cmpShown.M6_profit = cmpOf('moneyProfitCompare');
         const movement = [...document.querySelectorAll('#moneyStockMovement .ins-line span:last-child')].map(el => shownNumber(el.textContent));
         const movementText = document.getElementById('moneyStockMovement')?.textContent || '';
         MoneyManager.init('cash');
         scr.M14_net = shown('moneyNetCash');
-        cmpShown.M14_net = cmpOf('moneyCashCompare');
         MoneyManager.init('spending');
         Object.assign(scr, { M4_businessExpenses: shown('moneyBusiness'), M8_personalExpenses: shown('moneyPersonal'), M9_withdrawals: shown('moneyWithdrawn'), M7_labour: shown('moneyLabour') });
-        cmpShown.M4_businessExpenses = cmpOf('moneySpendCompare');
         const fullOf = { M1_sales: f.M1.total, M2_cogs: f.M2, M6_profit: f.M6.total, M16_purchases: f.M16.total, M14_net: f.M14,
             M4_businessExpenses: f.M4.total, M8_personalExpenses: f.M8.total, M9_withdrawals: f.M9, M7_labour: f.M7 };
         Object.entries(scr).forEach(([k, v]) => {
@@ -562,20 +548,11 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
                 cmp(`CMP_${k}`, page, period, w ? w.pct : null, w && Math.abs(a.pct - w.pct) <= 1 ? w.pct : a.pct, fa ? fa.pct : null, range.to, 'count');
             });
         }
-        // A comparison the oracle can make and the app can't must say so on screen: "Nothing to compare with
-        // yet" when neither can be made, else "vs {label}: not known" next to the one shown.
+        // A comparison the oracle can make and the app can't is left out of the line (owner, 2026-12-04: Money shows
+        // only the comparisons it knows; before, it said "vs {label}: not known"): counted as unknown.
         Object.entries(sides).forEach(([k, list]) => {
-            const shownCmp = cmpShown[k];
-            const bothMissing = list.every(x => !x.a);
             list.filter(x => !x.a && x.w).forEach(x => {
-                if (bothMissing) {
-                    if (shownCmp.none || shownCmp.notKnown >= 2) unknown(`CMP_${k}`, x.page, x.period, `${x.why}: "Nothing to compare with yet" shown`, x.w.pct, 'count');
-                    else cmp(`CMP_${k}_none_hidden`, x.page, x.period, 1, 0, null, end, 'count');
-                } else if (shownCmp.notKnown >= 1) {
-                    unknown(`CMP_${k}`, x.page, x.period, `${x.why}: "vs …: not known" shown`, x.w.pct, 'count');
-                } else {
-                    cmp(`CMP_${k}_not_known_hidden`, x.page, x.period, 1, 0, null, end, 'count');
-                }
+                unknown(`CMP_${k}`, x.page, x.period, `${x.why}: comparison left out`, x.w.pct, 'count');
             });
         });
 

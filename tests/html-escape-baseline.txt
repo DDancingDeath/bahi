@@ -105,7 +105,7 @@ www/js/modules/money.js: height
 www/js/modules/money.js: insightsSettings(AppState.settings?.insights) (markup via this.renderCash)
 www/js/modules/money.js: insightsSettings(AppState.settings?.insights) (markup via this.renderProfit)
 www/js/modules/money.js: insightsSettings(AppState.settings?.insights) (markup via this.renderSpending)
-www/js/modules/money.js: items (markup via map(({ c, label, unknownText }) => { if (!c) return `<span class="ins-cmp ins-cmp-none">${esc(unknownText || t('ui.money.vs_not_known', { when: ) .dir)
+www/js/modules/money.js: items (markup via map(({ c, label }) => { const arrow = c.dir === 'up' ? '▲' : c.dir === 'down' ? '▼' : '＝'; const text = c.dir === 'same' ? t('ui.money.same_as',) .dir)
 www/js/modules/money.js: k (markup via barsSvg)
 www/js/modules/money.js: k (markup via barsSvg)
 www/js/modules/money.js: label (markup via compareHtml)
@@ -120,6 +120,8 @@ www/js/modules/money.js: labels.prev (markup via vsItem)
 www/js/modules/money.js: labels.prev (markup via vsItem)
 www/js/modules/money.js: labels.prev (markup via vsItem)
 www/js/modules/money.js: lastMonthKeys(now.getTime(), 13) (markup via map((k, i) => ({ key: k, tick: i % 3 === 0 || i === keys.length - 1 ? formatMonth(monthBounds(k).from, { lang, year: false }) : '', title: `${fo))
+www/js/modules/money.js: link
+www/js/modules/money.js: link
 www/js/modules/money.js: localDayKeys(r.from, Math.min(r.to, Date.now())) (markup via map((k, i) => ({ key: k, tick: i % 7 === 0 ? String(Number(k.slice(8))) : '', title: `${formatDay(k, { lang, year: false })}: ${moneyText(net[i]))
 www/js/modules/money.js: m.M1.total ← m = this.summary(r) (markup via this.renderCash .ly)
 www/js/modules/money.js: m.M1.total ← m = this.summary(r) (markup via this.renderCash .prev)
@@ -196,12 +198,14 @@ www/js/modules/money.js: t('ui.money.cmp_days', { month: formatMonth(x.from, { l
 www/js/modules/money.js: t('ui.money.cmp_days', { month: formatMonth(x.from, { lang, year }), day }) (markup via this.renderProfit)
 www/js/modules/money.js: t('ui.money.cmp_days', { month: formatMonth(x.from, { lang, year }), day }) (markup via this.renderSpending)
 www/js/modules/money.js: t('ui.money.stock_vs', { when: sinceLabel }) (markup via vsItem)
-www/js/modules/money.js: t('ui.money.stock_vs_not_known', { when: sinceLabel }) (markup via compareHtml)
 www/js/modules/money.js: tag ← onTap
+www/js/modules/money.js: text
+www/js/modules/money.js: text
 www/js/modules/money.js: v (markup via barsSvg)
 www/js/modules/money.js: value (sink)
+www/js/modules/money.js: warningHtml({ key: 'money-cost-unknown', id: 'moneyCostWarn', summary: esc(items ? tn('ui.money.cost_unknown_n', items) : t('ui.money.cost_u (sink via this.html)
 www/js/modules/money.js: warningNotesHtml('money-cash', 'moneyCashWarn', this.caveatsHtml(m, ['M12', 'M14'])) (sink via this.html)
-www/js/modules/money.js: warningNotesHtml('money-profit', 'moneyProfitWarn', [...this.caveatsHtml(m, ['M2', 'M6']), doubtfulRatesNoticeHtml(['purchase', 'retail', 'w (sink via this.html)
+www/js/modules/money.js: warningNotesHtml('money-profit', 'moneyProfitWarn', [...this.caveatsHtml(m, ['M2', 'M6'], ['uncosted']), doubtfulRatesNoticeHtml(['purchase' (sink via this.html)
 www/js/modules/money.js: warningNotesHtml('money-spend', 'moneySpendWarn', this.caveatsHtml(m, ['M4'])) (sink via this.html)
 www/js/modules/money.js: warningNotesHtml('money-worth', 'moneyWorthWarn', [(seeStock && worth !== null && cfg.netWorthTerms.includes('drawer') && !drawerKnown ? `<d (sink via this.html)
 www/js/modules/outstanding.js: Helpers.formatDate(transaction.date)
