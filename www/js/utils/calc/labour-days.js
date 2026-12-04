@@ -85,3 +85,26 @@ export function labourDays({ purchases = [], expenses = [], settings = {}, from,
     const totals = { deducted: round2(deducted), toPay: round2(toPay), paid: round2(paid) };
     return { days, totals: { ...totals, balance: labourBalance(totals.toPay, totals.paid) } };
 }
+
+/**
+ * Money's labour for a period: Spending (M7, M18, M20) and Money › Labour (LH1–LH3) both read this, so they show
+ * the same totals, each day picked as Today picks it. Adds the counts and kg Spending shows to labourDays().
+ * @param {Parameters<typeof labourDays>[0]} src
+ */
+export function labourPeriod(src) {
+    const h = labourDays(src);
+    let bills = 0, kg = 0, packages = 0, days = 0, paidCount = 0;
+    h.days.forEach(d => {
+        bills += d.deducted.bills;
+        kg += d.toPay.kg;
+        packages += d.toPay.packages;
+        paidCount += d.paid.count;
+        if (d.rows.length) days += 1;
+    });
+    return {
+        ...h,
+        deducted: { amount: h.totals.deducted, bills },
+        toPay: { amount: h.totals.toPay, kg: round2(kg), packages, days },
+        paid: { amount: h.totals.paid, count: paidCount }
+    };
+}

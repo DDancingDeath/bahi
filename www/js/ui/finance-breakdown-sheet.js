@@ -14,7 +14,7 @@ import { openSheet, closeSheet } from './ui-manager.js';
 import {
     CARDS, buildBreakdown, searchRows, sortRows, groupRows, groupOptions, sumRows, billsOfLines, PAGE_SIZE
 } from '../utils/finance-breakdown.js';
-import { formatKg, formatAmount, moneyText } from '../utils/money.js';
+import { formatKg, formatAmount, moneyText, withdrawalNoteText } from '../utils/money.js';
 
 const esc = (v) => Helpers.escapeHtml(String(v ?? ''));
 const SHEET_ID = 'financeBreakdownSheet';
@@ -52,7 +52,7 @@ export function describeRow(r, showTerm = false) {
         sub = r.note || '';
     } else if (r.term === 'withdrawn') {
         title = [dateText(r.t), r.party].filter(Boolean).join(' · ');
-        sub = r.note || '';
+        sub = withdrawalNoteText(r.note);
     } else if (r.term === 'stockAdjustments') {
         title = [dateText(r.t), item].filter(Boolean).join(' · ');
         sub = `${ADJ_KEYS[r.note] ? t(ADJ_KEYS[r.note]) : r.note} ${qtyText(r.qty)}`;

@@ -11,7 +11,7 @@ import { Helpers } from '../utils/helpers.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { t, tn, getLang } from '../i18n/index.js';
-import { formatRupees, formatAmount, formatKg } from '../utils/money.js';
+import { formatRupees, formatAmount, formatKg, withdrawalNoteText } from '../utils/money.js';
 import { caveatKey } from '../utils/takeaways.js';
 import { formatDay, formatMonth, formatDayTime, toLocalISODate, parseLocalDate, todayLocalISO, monthStart, endOfLocalDayExclusive, addLocalDays } from '../utils/dates.js';
 import { pickReplayBase } from '../utils/finance-calc.js';
@@ -306,9 +306,10 @@ export const StatementsManager = {
         const { rows, totals } = dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions: sessions.list });
         const isToday = this.day === todayLocalISO();
         const timeOf = (r) => (r.t ? formatDayTime(r.t, { lang }).split(', ').pop() : '');
+        const noteOf = (r, l) => (r.kind === 'withdrawal' ? withdrawalNoteText(r.note, l) : r.note);
         // Phones stack each row like the party ledger (N-20): time and kind, then the details, with the amount always on the right
         const dueLabel = esc(t('ui.statements.due'));
-        const body = rows.map(r => `<tr><td class="st-when">${esc(timeOf(r))}</td><td class="st-what">${esc(this.kindLabel(r.kind))}</td><td class="st-detail">${esc([r.billNo, r.party, r.note].filter(Boolean).join(' · '))}</td><td class="num st-amt">${moneyHtml(r.amount)}</td><td class="num st-due" data-label="${dueLabel}">${r.due ? moneyHtml(r.due) : ''}</td></tr>`).join('');
+        const body = rows.map(r => `<tr><td class="st-when">${esc(timeOf(r))}</td><td class="st-what">${esc(this.kindLabel(r.kind))}</td><td class="st-detail">${esc([r.billNo, r.party, noteOf(r)].filter(Boolean).join(' · '))}</td><td class="num st-amt">${moneyHtml(r.amount)}</td><td class="num st-due" data-label="${dueLabel}">${r.due ? moneyHtml(r.due) : ''}</td></tr>`).join('');
         const tot = [
             ['ui.statements.t_sales', totals.sales, totals.salesCount], ['ui.statements.t_purchases', totals.purchases, totals.purchaseCount],
             ['ui.statements.t_expenses', totals.expenses], ['ui.statements.t_withdrawals', totals.withdrawals],
@@ -322,9 +323,9 @@ export const StatementsManager = {
             + (isToday ? '' : `<div class="st-totals">${tot.map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.statements.t_sales' ? 'M1' : k === 'ui.statements.t_purchases' ? 'M16' : 'M4'}">${Number.isFinite(Number(v)) ? esc(formatRupees(Number(v))) : '—'}</span></div>`).join('')}</div>`);
         let share = [title, ...tot.map(([k, v]) => `${t(k)}: ${formatRupees(v)}`)].join('\n');
         // Today's totals have one home (Today); today's day book lists the bills only.
-        if (isToday) share = [title, ...rows.map(r => [timeOf(r), this.kindLabel(r.kind), r.billNo, r.party, r.note, formatRupees(r.amount)].filter(Boolean).join(' · '))].join('\n');
+        if (isToday) share = [title, ...rows.map(r => [timeOf(r), this.kindLabel(r.kind), r.billNo, r.party, noteOf(r), formatRupees(r.amount)].filter(Boolean).join(' · '))].join('\n');
         const csvHeader = [tc('ui.statements.time'), tc('ui.statements.what'), tc('ui.statements.bill_no'), tc('ui.insights.party'), tc('ui.statements.details'), tc('ui.money.amount'), tc('ui.statements.cash'), tc('ui.statements.online'), tc('ui.statements.due')];
-        const csvRows = rows.map(r => [isoMinute(r.t), this.kindLabel(r.kind, cl), r.billNo, r.party, r.note, r.amount, r.cash, r.online, r.due]);
+        const csvRows = rows.map(r => [isoMinute(r.t), this.kindLabel(r.kind, cl), r.billNo, r.party, noteOf(r, cl), r.amount, r.cash, r.online, r.due]);
         return { title, html, share, csvHeader, csvRows };
     },
 

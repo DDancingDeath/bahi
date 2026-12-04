@@ -13,10 +13,19 @@ import { collectEvents, createItemKeyResolver, purchaseLineValue, replayEvents }
 import { parseAnyBillDate } from './dates.js';
 import { sessionTotals } from './cash-session.js';
 
-/** Allowed gap (₹) before a check fails. */
+/** Allowed gap (₹) before a check fails: Number checks, Money's check line and its Stock check note. */
 export const NUMBER_CHECK_TOLERANCE = 1;
 /** Rows kept per failing check (the count still covers all of them). */
 export const MAX_ROWS = 20;
+
+/**
+ * Ids of the failed checks of a run.
+ * @param {?Array<{id: string, status: string}>|undefined} results runNumberChecks()
+ * @returns {string[]}
+ */
+export function failedChecks(results) {
+    return (Array.isArray(results) ? results : []).filter(r => r && r.status === 'fail').map(r => r.id);
+}
 
 const BILL_KINDS = [['purchases', 'purchase'], ['wholesaleSales', 'wholesale'], ['retailSales', 'retail']];
 

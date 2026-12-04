@@ -105,10 +105,14 @@ OPENING records left out (`activityBills()`). On Today they are `todaySummary().
 | T-LAB-4 | Today › Labour "Paid ₹P" — owner decision OD-03 step 1, 8 Nov 2026 | P = Σ `amount` of today's LABOUR-EXP expenses: the business expenses that count for T4 (same day rule, voided ones never) whose type is a labour wage; N = their number. The shop pays the labourers at the end of the day and enters it under Expenses (owner, 8 Nov 2026). **Display only:** these expenses are already in T4 / M4 and profit, and nothing here changes them. Code: `labour.labourPaid` (in `todaySummary().labour.paid`). Oracle: `tests/oracle/labour.test.js`. |
 | T-LAB-5 | Money: "₹Z more paid than deducted" / "₹Z less paid than deducted" / "Paid matches what was deducted" (Today shows no line for it since the Today layout, Nov 2026) | Z = \|P − X\| (T-LAB-4 − T-LAB-1, to paise); "matches" within 50 paise. The shop's own labour cost for the day is P − X (owner, 8 Nov 2026). **Not in profit:** counting the deductions in profit ("Labour recovered from farmers") is OD-03 step 2 and needs a separate owner OK. Code: `labour.labourPaidGap`. |
 
-On Money › Spending (M7, M18), for
+On Money › Spending (M7, M18, M20), for
 a period longer than a day, T-LAB-1 is the sum over
 the period; T-LAB-2 is the sum of each day's T-LAB-2 (labour is paid per day,
-so each day is rounded up on its own).
+so each day is rounded up on its own). Spending and Money › Labour read one function, `labourPeriod()`
+(`utils/calc/labour-days.js`), which picks each day as Today does (bills by BILL-TIME with `billDayTime()`,
+expenses by their date): Spending's three figures always equal Money › Labour's LH2 for the same period, and
+for one day the Today Labour card (2026-12-04; before, Spending picked bills by the stock-replay time and could
+differ on a bill whose `timestamp` is not a time).
 
 #### Labour history: Money › Labour (`utils/calc/labour-days.js`)
 
@@ -485,25 +489,25 @@ and close on the figure of the home page:
 | M4 | Business expenses | Σ business expenses (EXP-KIND), by category (the expense `type`; untagged ones are their own row). Same as F3. Recurring-bill payments and worker pay count here once, through their expenses (RB-12 "Bills", WP-12 "Salaries"). |
 | M5 | Bad debts (on screen "Dues written off") | Dues to receive written off in the period, on the write-off date (as in F4): Σ `amount` of the bills' `payments[]` entries with `kind: 'writeOff'` (sales; a purchase written off is not a bad debt). A write-off is the only way a due to receive goes down without money or a recorded bill edit (OD-13, owner decision 2026-11-08): **Write off as bad debt** on Outstanding, or Mark as cleared › "Write off as bad debt", with a reason; the rules refuse a due zeroed any other way, the owner's included (OD-14). It stays on the bill (bill details, "Written off") and in the party's statement (ST3). |
 | M6 | Profit | M3 − M4 − M5. **The** profit (#36); same as F4. "—" with a caveat while the cost of goods sold isn't known. Labelled **"Profit (estimate)"** (Money › Profit: the headline and the "= Profit" line) while some kg sold has no cost yet, the existing *uncosted* caveat (`uncostedWarning`: sold before its purchase was written); otherwise "Profit". Each reason is said once, by its caveat, not again in the takeaway (V2 O-18). |
-| M7 | Labour on purchases | Σ labour on the period's purchases = T-LAB-1 over the period (`labourSummary()`). Each bill's labour is read by `billLabour()` (`laborCharges`, older bills `labour`) everywhere: Spending, its breakdown, Statements, month snapshots, items and parties. **Not** subtracted from profit (owner decision 2026-10-26). Shown on Money › Spending with M18. |
+| M7 | Labour on purchases | Σ labour on the period's purchases = T-LAB-1 over the period: Σ of each day's T-LAB-1 (`labourPeriod()`, Today's day rule; = LH2 Deducted). Each bill's labour is read by `billLabour()` (`laborCharges`, older bills `labour`) everywhere: Spending, its breakdown, Statements, month snapshots, items and parties. **Not** subtracted from profit (owner decision 2026-10-26). Shown on Money › Spending with M18. |
 | M8 | Personal expenses | Σ expenses tagged personal. Same as F5. |
-| M9 | Withdrawals | Σ withdrawals dated in the period. Same as F11. |
+| M9 | Withdrawals | Σ withdrawals dated in the period. Same as F11. A withdrawal saved with no purpose stores the code `personal`, shown in the app language ("Personal use"); older ones stored the English "Personal Use" and are shown the same (2026-12-04). |
 | M10 | Kept in business | M6 − M8 − M9. |
 | M11 | Profit by month / day | M6 per calendar month (13 months, last year faint) and per day of a month; the days add up to M6. A month from a stale snapshot has no bar until it is rebuilt; owners and managers see why and a "Build month history" button. |
 | M12 | Money in | BILL-AT-SAVE of the period's sales + DUE-PAYs received; split cash / online. |
 | M13 | Money out | BILL-AT-SAVE of the period's purchases + DUE-PAYs paid + all expenses; split cash / online, expenses by their mode (EXP-MODE; no mode = cash). |
 | M14 | Net money in / out | M12 − M13. Same as F7. Its takeaway (`cashTakeaways`) says which way the money went and the biggest outflow only: no sentence explains why net money in differs from profit (V2 O-3: "money in is below profit because ₹X is still owed" named one cause as *the* reason and was removed; nothing replaces it until a reconciliation built from the data is specified). |
 | M15 | Net worth | S4 + O4 + other accounts + last counted drawer cash − O3 (owner decision #39, 2026-10-26; `netWorthTerms`). Each due counted once. Other accounts (#74): the bank, savings and other accounts in the shared `settings/accounts` doc, the same on every phone (owner and managers with Money enter them), each balance in whole rupees, "I owe this" ones negative (`accountsList` → `accountsTotal`). Until that doc is loaded the term and M15 show "—". Bank balances are private to the owner and managers with Money on (rules and app): a member's phone never reads them, and a member's M15 leaves the accounts term out (S4 + O4 + C9 − O3), with the note "Bank balances: owner and managers only". Accounts saved on one phone before #74 (the owner's or a manager's) no longer count; while the shared list is empty the owner can move them in with one tap (same name in another case = one account with their total; any that can't be moved stay on that phone, and the owner is told). Drawer term (#92): C9 only when a session of the last 30 days (that day 30 days back included) was counted (`drawerTerm`, `DRAWER_MAX_AGE_DAYS`). While the sessions are loading, when they could not be loaded, or with no count in 30 days the term shows "—" with the reason ("still loading", "couldn't load", "not counted in the last 30 days") and M15 leaves it out (adds nothing, never a ₹0 shown as a count), with the note "Net worth leaves out the drawer cash: …". Money › Worth is where things stand now: no period, no compare bar, and it is always drawn (stock now from this month's replay), whatever period the other tabs show. |
-| M16 | Purchases | Σ BILL-TOTAL (after labour) of purchases with BILL-TIME in the period; BILL-COUNT; line value before labour and M7 as its two parts. |
+| M16 | Purchases (on screen "Bought, after labour", under the Stock check) | Σ BILL-TOTAL (after labour) of purchases with BILL-TIME in the period; BILL-COUNT; line value before labour and M7 as its two parts. The Stock check's "+ Bought (at line rate)" is M17's purchases term, before labour, so the two differ by the labour (2026-12-04: relabelled, so the page no longer shows two plain "Bought" figures). |
 | M17 | Stock movement check (on screen "Stock check") | Opening stock value + purchases at their saved line amounts (AVG-COST; the screen says "at line rate") − M2 ± adjustments = closing (as F8). |
-| M20 | Paid to labourers (Money › Spending, under M7) — OD-03 step 1 | T-LAB-4 over the period: Σ of M4's expenses (the active business expenses dated in the period, the same filter) that are LABOUR-EXP; part of M4, so never more than it. Display only (profit M6 unchanged). Amounts are read the way M4 reads them (`parseFloat`), so M20 is never more than M4. Code: `business-metrics.labourPaidIn`. Oracle: `tests/oracle/labour.test.js`, worked example in `tests/oracle/business-metrics.test.js`. |
+| M20 | Paid to labourers (Money › Spending, under M7) — OD-03 step 1 | T-LAB-4 over the period: Σ of M4's expenses (the active business expenses dated in the period, the same filter) that are LABOUR-EXP; part of M4, so never more than it. Display only (profit M6 unchanged). Σ of each day's T-LAB-4 (`labourPeriod()`, as Today and LH2 Paid read them; until 2026-12-04 `business-metrics.labourPaidIn`, which reads the same expenses and stays as a cross-check). Oracle: `tests/oracle/labour.test.js`, worked example in `tests/oracle/business-metrics.test.js`. |
 | M21 | Paid − deducted (Money › Spending) | T-LAB-5 for the period: M20 − M7, "₹Z more / less paid than deducted" or "matches" (50 paise). Not in profit (OD-03 step 2 is a separate decision). |
 | M22 | *Retired (#373)* | Was: worker pay as its own Money line, outside M4. Worker pay now counts in M4 through its expenses (WP-12). |
 | M23 | *Retired (#437)* | Was: regular bills paid, outside M4. Recurring-bill payments now count in M4 through their expenses (RB-12). |
 | M24 | *Retired (#437)* | Was: M22 + M23. |
 | M25 | *Retired (#373)* | Was: M6 − M22. M6 now includes worker pay through M4. |
 | M26 | *Retired (#373)* | Was: M14 − M22. M14 now includes worker pay through M13. |
-| M18 | Labour to pay (estimate) | T-LAB-2 for each day of the period (purchase bills by BILL-TIME, local day), each day rounded up on its own, summed (`labourToPayByDay()`). Money › Spending shows it under M7 with T-LAB-3's more / less / matches. |
+| M18 | Labour to pay (estimate) | T-LAB-2 for each day of the period (purchase bills by BILL-TIME, local day), each day rounded up on its own, summed (`labourPeriod()`, = LH2 Est. pay). Money › Spending shows it under M7 with T-LAB-3's more / less / matches. |
 | M19 | Expenses per ₹100 of sales (Money › Spending takeaway, Q7 of #111) | M4 ÷ M1 × 100, to 1 decimal: business expenses only (personal expenses are never business, EXP-KIND); no figure without sales. The takeaway "Business expenses were ₹X for every ₹100 of sales, more than ₹10" shows only above `expenseNudgePer100` (`insights-config.js`, default 10). Code: `business-metrics.expensePer100Sales`. |
 | I1 | Item sales and profit | Per catalogue item: Σ sale line totals, Σ their COGS, profit = sales − COGS, profit per ₹100 (AC10). |
 | I2 | Retail / wholesale | I1 split by bill type. |
@@ -528,7 +532,7 @@ Which function computes each of these (all pure, in `utils/`; the pages only ren
 | `business-metrics.netWorth`, `accountsTotal`, `accountsList`, `accountEntry`, `accountsFromPhone` | M15 (and its "other accounts" term, #74) |
 | `business-metrics.drawerTerm` | M15's drawer term (C9 of the last 30 days, or why it is not known; #92) |
 | `business-metrics.periodRange`, `comparisonRanges`, `dayOrWeekSpan`, `stepDayOrWeek` | PERIOD (with Today / This week, #92), PERIOD-FY, PERIOD-CUSTOM, CMP |
-| `labour.labourSummary`, `labourToPayByDay`, `periodLabourGap` | M7, M18, T-LAB-3 for the period |
+| `calc/labour-days.labourPeriod` (with `labour.periodLabourGap`, `labourPaidGap`) | M7, M18, M20, M21, T-LAB-3 for the period, LH1–LH3 |
 | `business-metrics.itemSummary`, `sharePct` | I1, I2 (and the retail / wholesale % of M1) |
 | `month-snapshots.snapshotItemSales` | I1 "vs last year" from month snapshots (whole months) |
 | `business-metrics.partySummary`, `topShare` | I3, I4, I12 |
@@ -659,6 +663,14 @@ a new mismatch is a new flag. It is created only when it isn't stored yet: one r
 phone hasn't filed before (it remembers the ids), at most 50 a day (money checks first), none when
 all pass. A mismatch marked fixed that comes back on the same bill / item / day is not flagged again
 (Diagnostics and TIP still show it).
+
+Money's check line ("Numbers match Dues, the cash drawer and Stock" / "Some numbers don't add up") says what
+Number checks says: the same `runNumberChecks()` on the loaded data (no drawer session: AC6 is Today › Cash's)
+plus AC10, so it warns when Number checks fails, the run that files the flags Today's Day report shows. One
+allowance, `NUMBER_CHECK_TOLERANCE` (₹1, `utils/number-checks.js`), for the checks and for the note under
+Money's Stock check (M17's gap). Until 2026-12-04 the line also warned on an M17 gap over ₹100, which no number
+check or Day report flag showed; that gap is by design after a refilled oversell (F8) and stays the Stock
+check's note.
 
 | ID | Check |
 |---|---|

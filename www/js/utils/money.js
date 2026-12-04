@@ -385,6 +385,23 @@ export function isPersonalExpense(expense) {
     return String(expense?.category || expense?.type || '').trim().toLowerCase() === 'personal';
 }
 
+/** A withdrawal saved without a purpose stores this code; older ones stored the English "Personal Use". */
+export const WITHDRAWAL_PURPOSE_PERSONAL = 'personal';
+
+/**
+ * A withdrawal's note ("purpose · notes") as shown: the purpose code (or the old "Personal Use") in the app
+ * language, anything typed as is.
+ * @param {*} note
+ * @param {'en'|'hi'} [lang]
+ * @returns {string}
+ */
+export function withdrawalNoteText(note, lang) {
+    const [purpose, ...rest] = String(note ?? '').split(' · ');
+    const p = purpose.trim();
+    const shown = p === WITHDRAWAL_PURPOSE_PERSONAL || p === 'Personal Use' ? t('ui.money.wd_personal_use', null, lang) : purpose;
+    return [shown, ...rest].join(' · ');
+}
+
 /** EXP-MODE: the ways an expense can be paid (#118). */
 export const EXPENSE_MODES = Object.freeze(['cash', 'online']);
 
