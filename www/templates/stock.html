@@ -21,19 +21,24 @@
         </div>
 
         <div id="currentStockSection">
-            <!-- One summary line, then Needs attention (closed, only when something needs it), then search and the list -->
+            <!-- The summary line, then one row: search and the Needs attention chip (only when something needs it), its panel
+                 below (closed by default), then the list -->
             <div id="stockSummary" class="stock-line" hidden>
                 <span id="stockSummaryItems"></span><span id="stockSummaryKg"></span><span id="stockSummaryValue" class="stock-line-value" data-perm="stockValue" data-metric="S4"></span><span id="stockSummaryTip"></span>
             </div>
-            <div id="stockAttention" class="stock-attention" hidden></div>
-            <div class="search-field stock-search">
-                <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
-                <input type="text" class="input"
-                       id="stockSearchInput"
-                       placeholder="Search items…" data-i18n-placeholder="ui.stock.search_items"
-                       aria-label="Search items…" data-i18n-aria-label="ui.stock.search_items"
-                       data-oninput="stock.searchStock()">
+            <div id="stockApprox"></div>
+            <div class="stock-find">
+                <div class="search-field stock-search">
+                    <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
+                    <input type="text" class="input"
+                           id="stockSearchInput"
+                           placeholder="Search items…" data-i18n-placeholder="ui.stock.search_items"
+                           aria-label="Search items…" data-i18n-aria-label="ui.stock.search_items"
+                           data-oninput="stock.searchStock()">
+                </div>
+                <button type="button" class="btn btn-ghost stock-attn-chip" id="stockAttnToggle" hidden aria-expanded="false" aria-controls="stockAttention" data-onclick="stock.toggleAttention()"></button>
             </div>
+            <div id="stockAttention" class="stock-attention" hidden></div>
             <div id="stockList">
                 <div class="empty"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-box"/></svg></span><b data-i18n="ui.stock.no_stock_data_available">No stock data available</b></div>
             </div>

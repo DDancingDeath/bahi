@@ -430,9 +430,13 @@ describe('reverse an adjustment and stock count (#146)', () => {
     });
 });
 
+/** Current stock: the search row with the Needs attention chip, its panel below, the list. */
+const ATTN_DOM = '<div id="currentStockSection"></div><div id="stockApprox"></div><div class="stock-find"><input id="stockSearchInput"><button type="button" id="stockAttnToggle" hidden aria-expanded="false" aria-controls="stockAttention"></button></div><div id="stockAttention" hidden></div><div id="stockList"></div>';
+
 describe('low-stock card and alert level on Current stock (#146)', () => {
+    beforeEach(() => localStorage.clear());
     test('items below their level are listed; owner/manager set a level per item', async () => {
-        document.body.innerHTML = '<div id="currentStockSection"></div><div id="stockAttention" hidden></div><input id="stockSearchInput"><div id="stockList"></div>';
+        document.body.innerHTML = ATTN_DOM;
         AppState.userRole = 'owner';
         AppState.settings = { showHindi: false };
         AppState.stockReady = true;
@@ -442,11 +446,23 @@ describe('low-stock card and alert level on Current stock (#146)', () => {
         FirebaseService.getStock.mockResolvedValue({ a: { quantity: 8, rate: 50 }, b: { quantity: 2, rate: 20 } });
         await StockManager.renderStock();
         const card = document.querySelector('[data-stock-low]');
-        const toggle = card.querySelector('.disclosure-toggle');
-        expect(toggle.textContent).toContain('Needs attention');
-        expect(toggle.textContent).toContain('1');
-        expect(toggle.getAttribute('aria-expanded')).toBe('false');
-        expect(card.querySelector('.disclosure-body').hidden).toBe(true);
+        // One row: search and the chip "⚠ 1 ▾" (amber: low, nothing below zero), the panel closed below it
+        const chip = document.getElementById('stockAttnToggle');
+        const box = document.getElementById('stockAttention');
+        expect(chip.hidden).toBe(false);
+        expect(chip.textContent).toBe('1');
+        expect(chip.getAttribute('aria-label')).toBe('Needs attention, 1 item');
+        expect(chip.classList.contains('tone-warn')).toBe(true);
+        expect(chip.getAttribute('aria-expanded')).toBe('false');
+        expect(box.hidden).toBe(true);
+        expect(box.contains(card)).toBe(true);
+        StockManager.toggleAttention();
+        expect(chip.getAttribute('aria-expanded')).toBe('true');
+        expect(box.hidden).toBe(false);
+        await StockManager.renderStock();
+        expect(document.getElementById('stockAttention').hidden).toBe(false);
+        StockManager.toggleAttention();
+        expect(box.hidden).toBe(true);
         const low = [...card.querySelectorAll('[data-stock-low-item]')];
         expect(low.map(r => r.querySelector('.stock-attn-name').textContent)).toEqual(['Chana']);
         expect(low[0].querySelector('.stock-attn-qty').textContent).toContain('8.0 kg');
@@ -469,7 +485,7 @@ describe('low-stock card and alert level on Current stock (#146)', () => {
     });
 
     test('Needs attention holds the doubtful-rate line (details behind ⓘ, Open ›) and items below zero; hidden when nothing', async () => {
-        document.body.innerHTML = '<div id="currentStockSection"></div><div id="stockAttention" hidden></div><input id="stockSearchInput"><div id="stockList"></div>';
+        document.body.innerHTML = ATTN_DOM;
         AppState.userRole = 'owner';
         AppState.settings = { showHindi: false };
         AppState.stockReady = true;
@@ -479,8 +495,11 @@ describe('low-stock card and alert level on Current stock (#146)', () => {
         FirebaseService.getStock.mockResolvedValue({ w: { quantity: 177340.733, rate: 30 }, r: { quantity: -13529.75, rate: 20 } });
         await StockManager.renderStock();
         const box = document.getElementById('stockAttention');
-        expect(box.hidden).toBe(false);
-        expect(box.querySelector('.disclosure-toggle').textContent).toContain('2');
+        const chip = document.getElementById('stockAttnToggle');
+        expect(box.hidden).toBe(true);
+        expect(chip.textContent).toBe('2');
+        expect(chip.getAttribute('aria-label')).toBe('Needs attention, 2 items');
+        expect(chip.classList.contains('tone-neg')).toBe(true);
         const bill = box.querySelector('[data-stock-doubtful]');
         expect(bill.textContent).toContain('1 bill: doubtful rate');
         expect(bill.querySelector('.info-pop').textContent).toContain('Wheat: ₹2,400/kg');
@@ -494,5 +513,6 @@ describe('low-stock card and alert level on Current stock (#146)', () => {
         await StockManager.renderStock();
         expect(box.hidden).toBe(true);
         expect(box.innerHTML).toBe('');
+        expect(chip.hidden).toBe(true);
     });
 });

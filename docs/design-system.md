@@ -269,9 +269,10 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
 - **Rates and Stock (5.6)**: Rates is a `.table` in a panel (purchase / retail / wholesale headers carry their `.mode-dot`,
   rates in ink), Export / Import / Add item as buttons (Add item primary), a `.search-field`, archived items a `.tag`.
   Stock: Stock | Adjust | Not selling is a `.seg` (short names, one line at 320 px); then one summary line (items · kg ·
-  ≈₹, ⓘ for how the value is worked out), one closed one-line **Disclosure** "Needs attention (N)" (only when N > 0: the
-  doubtful-rate line with ⓘ and Open ›, then the low / below-zero items with kg right-aligned, the alert level once behind
-  ⓘ), the search and the list; items and dead stock are `.row`s in a panel (`[data-stock-item]` is the hook; name and ₹/kg
+  ≈₹, ⓘ for how the value is worked out), one row with the `.search-field` and a compact ghost chip "⚠ N ▾" (only when
+  N > 0; red with an item below zero, else amber; `aria-expanded` / `aria-controls`, as History's search + Filters) that
+  opens the Needs attention panel full width below the row, closed by default (the doubtful-rate line with ⓘ and Open ›,
+  then the low / below-zero items with kg right-aligned, the alert level once behind ⓘ), then the list; items and dead stock are `.row`s in a panel (`[data-stock-item]` is the hook; name and ₹/kg
   left, kg at one decimal in green / amber when low / red below zero and ≈₹ right; an unmatched bucket takes a tone on its
   note and kg); the adjustment form is a panel of `.field`s with kg and ₹ … /kg as `.adorn`, the reason a `<select>` on one row with the note, current stock and average
   rate as `.metrics`; adjustments are panels (`[data-history-item]` hook). Sections switch with `hidden`.

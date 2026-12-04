@@ -1402,6 +1402,7 @@ window.app = {
         startOpeningStock: () => withStock(m => m.startOpeningStock()),
         setReason: (code) => withStock(m => m.setReason(code)),
         noteChanged: () => withStock(m => m.markReasonError('')),
+        toggleAttention: () => withStock(m => m.toggleAttention()),
         renderAdjustmentHistory: () => withStock(m => m.renderAdjustmentHistory()),
         renderDeadStock: () => withStock(m => m.renderDeadStock()),
         setDeadStockDays: (days) => withStock(m => m.setDeadStockDays(days)),

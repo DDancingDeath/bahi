@@ -2096,6 +2096,8 @@ export default {
     'ui.stock.tab_stock': "Stock",
     'ui.stock.value_tip': "≈ value: each item's kg × its average cost, added up.",
     'ui.stock.attention': "Needs attention",
+    'ui.stock.attention_label': "Needs attention, {n} items",
+    'ui.stock.attention_label_one': "Needs attention, 1 item",
     'ui.stock.low_tip': "Alert below {level} kg. Red: below zero; amber: low. Change an item's alert with the bell on its row.",
     'ui.stock.low_tag': "Low stock",
     'ui.doubtful.short': "{n} bills: doubtful rate",

@@ -43,7 +43,7 @@
 
 /* Needs attention: Today's one-line disclosure; inside, compact rows with the kg right-aligned */
 .stock-attn {
-  margin-bottom: var(--sp-3);
+  margin-bottom: var(--sp-4);
 }
 
 .stock-attn-list {
@@ -92,8 +92,42 @@
   flex: none;
 }
 
+/* One row: search and the Needs attention chip, its panel below (as History's search + Filters) */
+.stock-find {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
 .stock-search {
-  margin-bottom: var(--sp-4);
+  flex: 1;
+  min-width: 0;
+}
+
+.stock-attn-chip {
+  flex: none;
+  gap: var(--sp-1);
+  padding-inline: var(--sp-2);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--w-strong);
+}
+
+.stock-attn-chip.tone-neg {
+  color: var(--negative);
+}
+
+.stock-attn-chip.tone-warn {
+  color: var(--warning);
+}
+
+.stock-attn-chev {
+  display: inline-flex;
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.stock-attn-chip[aria-expanded="true"] .stock-attn-chev {
+  transform: rotate(180deg);
 }
 
 .stock-rows {

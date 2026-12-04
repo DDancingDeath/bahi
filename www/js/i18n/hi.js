@@ -2096,6 +2096,8 @@ export default {
     'ui.stock.tab_stock': "स्टॉक",
     'ui.stock.value_tip': "≈ कीमत: हर आइटम का kg × उसकी औसत लागत, सबका जोड़।",
     'ui.stock.attention': "ध्यान दें",
+    'ui.stock.attention_label': "ध्यान दें, {n} आइटम",
+    'ui.stock.attention_label_one': "ध्यान दें, 1 आइटम",
     'ui.stock.low_tip': "{level} kg से कम पर अलर्ट। लाल: शून्य से कम; पीला: कम। किसी आइटम का अलर्ट उसकी लाइन की घंटी से बदलें।",
     'ui.stock.low_tag': "कम स्टॉक",
     'ui.doubtful.short': "{n} बिल: रेट पर शक",
