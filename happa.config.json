@@ -7,8 +7,8 @@
   "ownerConfirmed": true,
   "pushUrl": "https://script.google.com/macros/s/AKfycbyFJF7n7nCqhA7r4tGMoWpNDlavuHzWf55ye8qmBP7rtu7QOz7R-bmo4le0vMl_Dfs-rw/exec",
   "googleSignIn": {
-    "web": false,
-    "android": false
+    "web": true,
+    "android": true
   },
   "appCheck": {
     "siteKey": "6LeLOiMuAAAAAFwG1zM7ElYJWZlvqpxROKr2qpCp"

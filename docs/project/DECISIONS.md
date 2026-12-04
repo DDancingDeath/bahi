@@ -56,6 +56,7 @@ this repo.
 | D-027 | Stock page: one summary line, one Needs attention row, weights at one decimal | Accepted |
 | D-028 | Gemini privacy: synthetic data only on the free tier | Accepted |
 | D-029 | Cash-gap investigator (#558): owner only, dev first, low limits, checks-only fallback | Accepted |
+| D-030 | Stock › Not selling: oldest sale first | Accepted |
 | D-031 | Billing payment rows: tick boxes instead of "Fill" | Accepted |
 
 ---
@@ -240,6 +241,12 @@ this repo.
 - **Decision** (1) **Data to Gemini:** not real bill details for now (D-028); synthetic only, and party names never, even after D-028 allows real data (aliases instead). (2) **Who:** the owner only, in PR 1 (checks-only) and PR 2 (AI); managers only by a later entry. (3) **Limit:** at most 10 AI investigations per owner per phone per day, at most 8 tool calls per question, and the Firebase AI Logic per-user limit lowered from 100 to 5 requests a minute; past any limit, offline or on any error the answer is the checks-only one. (4) **Where first:** `bahi-happa-dev` with synthetic data, behind an owner-only switch that is off by default; live only after the eval gate passes and D-028's real-data decision is recorded. Model pinned (`gemini-3.5-flash-lite`, as photo of weights), through Firebase AI Logic with App Check. Money stays in code: the AI picks what to look at and words the answer; every rupee and bill comes from the ASK-8 functions.
 - **Consequences** PR 1 ships the checks-only answer to everyone's app but shows it to owners only; no Firestore rules change, no new reads.
 - **Confirmation** `tests/oracle/cash-gap.test.js` (24 Nov golden case), `www/js/__tests__/cash-gap.test.js` (owner only, links, no server read); `www/js/__tests__/cash-gap-agent.test.js` (PR 2, scripted model: allow-list, call cap, grounding, aliases, injection, 429 / offline / cap fallback, dev-only switch).
+
+### D-030 — Stock › Not selling: oldest sale first
+- **Status** Accepted · **Date** 2026-12-04 · **Decider** Owner ("should be oldest to latest") · **Related** [docs/pages/stock.md](../pages/stock.md) S6
+- **Context** The Not selling list was sorted by stock value, highest first.
+- **Decision** Last sale oldest first (no sale in the loaded bills, shown as "> N days" or "never", first), then last purchase oldest first (none first), then the higher ≈₹ value, then the name. The "No sale in N days" filter is unchanged.
+- **Confirmation** `byOldestSale` in `www/js/utils/dead-stock.js`; `dead-stock.test.js`.
 
 ### D-031 — Billing payment rows: tick boxes instead of "Fill"
 - **Status** Accepted · **Date** 2026-12-04 · **Decider** Owner ("can we make these checkboxes") · **Supersedes** the "Fill" / "Filled ✓" text button of Redesign 3.5 (13 Nov 2026, commits fbb6ab30, 3c43eaf3; no recorded owner decision) · **Related** [pages/billing.md](../pages/billing.md), [calculations.md](../calculations.md) BF-FILL
