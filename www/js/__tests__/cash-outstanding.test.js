@@ -534,7 +534,8 @@ describe('#95 Today shows dues and the hero equals the breakdown (fixture tests/
         expect(val('todayDuePaid')).toBe(money(e.duePaid));
         expect(val('todayDueToReceive')).toBe(money(e.dueToReceive));
         expect(val('todayDueToPay')).toBe(money(e.dueToPay));
-        expect(val('todayCashFlowLabel')).toBe(e.netLabel);
+        expect(document.getElementById('todayCashFlowLabel')).toBeNull();
+        expect(document.getElementById('todayHero').getAttribute('aria-label')).toBe(`Net today ${money(e.net)}`);
         expect(val('todayNetCashFlow')).toBe(money(e.net));
     });
 
