@@ -7,6 +7,7 @@ import { BottomNav } from './ui/bottom-nav.js';
 import { VoiceMic } from './ui/voice-mic.js';
 import { rememberPrintNote } from './utils/print-note.js';
 import { PhotoWeights } from './ui/photo-weights.js';
+import { CashGapAiSetting } from './ui/cash-gap-ai-setting.js';
 import { PrinterShortcut } from './ui/printer-shortcut.js';
 import { CrashReports } from './services/crash-reports.js';
 import { BusinessSwitcher } from './ui/business-switcher.js';
@@ -77,7 +78,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261204b-google-sign-in';
+const BUILD_ID = '20261204k-google-sign-in';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1157,6 +1158,10 @@ window.app = {
         picked: (input) => PhotoWeights.picked(input),
         setOn: (on) => SettingsManager.savePhotoWeights(on)
     },
+    // #558 PR 2: the owner's per-phone AI cash check switch (dev builds only)
+    cashGapAi: {
+        setOn: (on) => CashGapAiSetting.setOn(on)
+    },
     
     // Business switcher (#149) and Rentals (#170): rentals.* methods are added when the section loads
     business: {
@@ -1436,7 +1441,7 @@ window.app = {
         render: () => HistoryManager.renderHistory(),
         // Re-render keeping the selected Purchase/Sale filter and search text (used by live sync)
         refresh: () => HistoryManager.refreshHistory(),
-        // Opened from the menu / tab bar, or 'wholesale' from Wholesale bills (that visit only)
+        // Opened from the menu / tab bar, or 'wholesale' from Wholesale bills (Sale, Type = Wholesale; that visit only)
         open: (section) => HistoryManager.open(section),
         viewBill: (index, type) => HistoryManager.viewBill(index, type),
         
@@ -1449,6 +1454,10 @@ window.app = {
         searchHistory: (searchTerm) => HistoryManager.searchHistory(searchTerm),
         clearSearch: () => HistoryManager.clearSearch(),
         toggleView: () => HistoryManager.toggleView(),
+        // Filters panel (2026-12-04): open / close, Sale Type, Show voided bills
+        toggleFilters: () => HistoryManager.toggleFilters(),
+        setSaleKind: (kind) => HistoryManager.setSaleKind(kind),
+        toggleVoided: () => HistoryManager.toggleVoided(),
         setDatePreset: (preset) => HistoryManager.setDatePreset(preset),
         setCustomRange: (from, to) => HistoryManager.setCustomRange(from, to),
         applyCustomRange: (from, to) => HistoryManager.applyCustomRange(from, to),
@@ -1529,7 +1538,9 @@ window.app = {
         reenterExpenseFromModal: () => withExpenses(m => m.reenterExpenseFromModal()),
         toggleVoided: (show) => withExpenses(m => m.toggleVoided(show)),
         onSearch: (category) => withExpenses(m => m.onSearch(category)),
-        applyTemplate: (category, index) => withExpenses(m => m.applyTemplate(category, index))
+        applyTemplate: (category, select) => withExpenses(m => m.applyTemplate(category, select)),
+        toggleDetails: (category) => withExpenses(m => m.toggleDetails(category)),
+        setDetailsOpen: (category, open) => withExpenses(m => m.setDetailsOpen(category, open))
     },
     
     // Anomalies (#187, #40): Day report card on Today + Anomalies page (anomalies.js is imported on first use)
@@ -1587,7 +1598,8 @@ window.app = {
         loadOlder: (id) => loadAsk().then(m => m.loadOlder(id)),
         download: (id, format) => loadAsk().then(m => m.download(id, format)),
         changeReport: (id, field, value) => loadAsk().then(m => m.changeReport(id, field, value)),
-        toggleKind: (id, key) => loadAsk().then(m => m.toggleKind(id, key))
+        toggleKind: (id, key) => loadAsk().then(m => m.toggleKind(id, key)),
+        openCash: () => loadAsk().then(m => m.openCash())
     },
 
     // Statements (redesign §5.4): statements.js is imported on first use

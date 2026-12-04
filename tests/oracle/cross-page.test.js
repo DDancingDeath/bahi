@@ -80,7 +80,7 @@ function renderToday() {
     const ids = ['todayTotalPurchases', 'todayPurchaseCount', 'todayTotalSales', 'todaySaleCount', 'todayLaborCost', 'todayBusinessExpenses',
         'todayBusinessExpenseCount', 'todayPersonalExpenses', 'todayPersonalExpenseCount', 'todayCashReceived', 'todayOnlineReceived',
         'todayCashPaid', 'todayOnlinePaid', 'todayTotalIn', 'todayTotalOut', 'todayDueReceived', 'todayDuePaid', 'todayDueToReceive',
-        'todayDueToPay', 'todayNetCashFlow', 'todayCashFlowLabel', 'todayTotalCashFlow', 'todayPurchaseItems', 'todaySaleItems'];
+        'todayDueToPay', 'todayNetCashFlow', 'todayTotalCashFlow', 'todayPurchaseItems', 'todaySaleItems'];
     document.body.innerHTML = ids.map(id => `<span id="${id}"></span>`).join('');
     DayManager.loadTodayData();
 }

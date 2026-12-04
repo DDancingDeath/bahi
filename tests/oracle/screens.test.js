@@ -140,7 +140,7 @@ describe('Today screen == oracle', () => {
     };
     const want = O.today(data, NOW, FIX.session);
     beforeEach(() => {
-        const ids = [...Object.values(SCREEN), 'todayPurchaseCount', 'todaySaleCount', 'todayNetCashFlow', 'todayCashFlowLabel',
+        const ids = [...Object.values(SCREEN), 'todayPurchaseCount', 'todaySaleCount', 'todayNetCashFlow', 'todayHero',
             'todayTotalCashFlow', 'todayBusinessExpenseCount', 'todayPersonalExpenseCount', 'todayPurchaseItems', 'todaySaleItems'];
         document.body.innerHTML = ids.map(id => `<div id="${id}"></div>`).join('');
         jest.spyOn(AnomaliesManager, 'renderDayReport').mockImplementation(() => {});
@@ -155,9 +155,9 @@ describe('Today screen == oracle', () => {
         expect(shown('todayPurchaseCount')).toBe(want.T1_purchaseCount);
         expect(shown('todaySaleCount')).toBe(want.T2_saleCount);
     });
-    specTest('T12_net')('T12_net: net flow amount and its in/out label', () => {
+    specTest('T12_net')('T12_net: net flow amount and its signed screen-reader name', () => {
         expect(shown('todayNetCashFlow')).toBe(rupee(Math.abs(want.T12_net)));
-        expect(document.getElementById('todayCashFlowLabel').textContent).toMatch(want.T12_net < 0 ? /^More went out/ : /^More came in/);
+        expect(document.getElementById('todayHero').getAttribute('aria-label')).toMatch(want.T12_net < 0 ? /^Net today [-−]₹/ : /^Net today ₹/);
     });
 });
 
@@ -322,23 +322,23 @@ describe('Stock screen == oracle (S1, S2, S3, S5)', () => {
         held.forEach(([id, v]) => {
             const row = shownRows.find(r => r.includes(itemOf(id).name));
             expect(row).toContain(`₹${(Math.round(v.rate * 10) / 10).toLocaleString('en-IN', { maximumFractionDigits: 1 })}/kg`);
-            expect(row).toContain(`${v.qty.toLocaleString('en-IN', { maximumFractionDigits: 3 })} kg`);
-            expect(row).toContain(`≈ ₹${rupee(v.value).toLocaleString('en-IN')}`);
+            expect(row).toContain(`${(Math.round(v.qty * 10) / 10).toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`);
+            expect(row).toContain(`≈₹${rupee(v.value).toLocaleString('en-IN')}`);
         });
     });
 
-    test('summary card (#92): items in stock and their kg (S7), stock value (S4)', async () => {
+    test('summary line (#92): items in stock and their kg (S7, one decimal), stock value (S4)', async () => {
         await StockManager.renderStock();
         const held = Object.values(want.perItem).filter(v => v.qty > 0);
         const kg = held.reduce((a, v) => a + v.qty, 0);
         expect(document.getElementById('stockSummary').hidden).toBe(false);
-        expect(document.getElementById('stockSummaryItems').textContent).toBe(String(held.length));
+        expect(document.getElementById('stockSummaryItems').textContent).toBe(`${held.length} items`);
         expect(document.getElementById('stockSummaryKg').textContent)
-            .toBe(`${kg.toLocaleString('en-IN', { maximumFractionDigits: 3 })} kg`);
-        expect(document.getElementById('stockSummaryValue').textContent).toBe(`≈ ₹${rupee(want.closing).toLocaleString('en-IN')}`);
+            .toBe(`${(Math.round(kg * 10) / 10).toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`);
+        expect(document.getElementById('stockSummaryValue').textContent).toBe(`≈₹${rupee(want.closing).toLocaleString('en-IN')}`);
     });
 
-    test('summary card for a member: items and kg; the value only with Stock value on (U-09)', async () => {
+    test('summary line for a member: items and kg; the value only with Stock value on (U-09)', async () => {
         const role = AppState.userRole;
         AppState.userRole = 'staff';
         try {
@@ -347,18 +347,18 @@ describe('Stock screen == oracle (S1, S2, S3, S5)', () => {
             AppState.userRole = role;
         }
         expect(document.getElementById('stockSummary').hidden).toBe(false);
-        expect(document.getElementById('stockSummaryKgCell').hidden).toBe(false);
-        expect(document.getElementById('stockSummaryValueCell').hidden).toBe(true);
+        expect(document.getElementById('stockSummaryKg').textContent).toMatch(/ kg$/);
+        expect(document.getElementById('stockSummaryValue').hidden).toBe(true);
     });
 
-    test('low-stock card (S-LOW, #146): the items below their own level (default 10 kg)', async () => {
+    test('Needs attention (S-LOW, #146): the items below their own level (default 10 kg)', async () => {
         AppState.items = copy(FIX.items).map((i, n) => (n === 0 ? { ...i, lowStockKg: 1e6 } : i));
         await StockManager.renderStock();
         const level = (i) => (typeof i.lowStockKg === 'number' ? i.lowStockKg : 10);
         const expected = AppState.items.filter(i => want.perItem[i.id] && want.perItem[i.id].qty < level(i)).map(i => i.name).sort();
         const card = document.querySelector('[data-stock-low]');
         expect(expected.length).toBeGreaterThan(0);
-        expect([...card.querySelectorAll('li strong')].map(el => el.textContent).sort()).toEqual(expected);
+        expect([...card.querySelectorAll('[data-stock-low-item] .stock-attn-name')].map(el => el.textContent).sort()).toEqual(expected);
     });
 
     test('adjustment cards: value = quantity × its rate, else the average cost now (S5)', async () => {

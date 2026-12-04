@@ -3,7 +3,7 @@
  * Provides offline functionality and caching
  */
 
-const CACHE_NAME = 'happa-v784';
+const CACHE_NAME = 'happa-v793';
 // Generated/verified by scripts/check-sw-assets.js (npm run check:sw).
 // Every entry must exist: a 404 here used to make the whole precache fail.
 const STATIC_ASSETS = [
@@ -332,6 +332,10 @@ const LAZY_ASSETS = [
     '/js/modules/ask.js',
     '/js/utils/ask.js',
     '/js/utils/ask-report.js',
+    '/js/utils/cash-gap.js',
+    '/js/utils/cash-gap-agent.js',
+    '/js/utils/cash-gap-gate.js',
+    '/js/ui/cash-gap-ai-setting.js',
     '/vendor/sheetjs/0.20.1/xlsx.mini.min.js',
     '/css/rent-receipt.css',
     '/js/rentals/rent-deposit.js',
@@ -364,6 +368,7 @@ const LAZY_ASSETS = [
     '/js/modules/photo-weights.js',
     '/js/utils/photo-weights.js',
     '/js/firebase/photo-weights-ai.js',
+    '/js/firebase/cash-gap-ai.js',
     '/js/ui/printer-test.js',
     '/js/utils/escpos-image.js'
 ];

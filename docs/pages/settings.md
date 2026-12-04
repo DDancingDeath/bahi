@@ -23,7 +23,8 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   in use but not connected (after the app restarts) has **Connect**. The same Bluetooth printer controls open from
   the printer button next to the bell on Billing ([billing.md](billing.md)).
 - **Settings › Billing tools** (everyone): Voice billing and Beep after listening (per device), and **Photo of weights**
-  (on or off for everyone; only the owner switches it).
+  (on or off for everyone; only the owner switches it). On a test build (`bahi-happa-dev`) the owner also sees
+  **AI cash check (test)** (#558, ASK-9): off by default, saved on this phone; see [Ask](ask.md).
 - **Settings › Aadhat** (owner and managers; a manager changes them only when Roles & access allows): business name
   and details, UPI ID (name@handle, checked by the app and the rules), labour rate and package weight, bill checks, bill numbers and this phone's code, opening stock.
   Each change saves for everyone when you leave the box ("Saved for everyone at …" under the title); the UPI ID in

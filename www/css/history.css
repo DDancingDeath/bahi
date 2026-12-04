@@ -238,12 +238,6 @@
   min-width: 0;
 }
 
-/* The period as the shared chip (U-61); its whole text shows (Since 1 Sep 2026) */
-.history-date-filter > select.period-preset {
-  flex: 0 1 auto;
-  max-width: 100%;
-}
-
 .history-custom-range {
   display: flex;
   flex-wrap: wrap;
@@ -422,12 +416,13 @@
   font-weight: var(--w-regular);
 }
 
-/* Chips wrap inside the card instead of running off a narrow phone (#68: 14 px text) */
+/* Chips wrap inside the card instead of running off a narrow phone (#68: 14 px text); on their own line they stay right, under the amount */
 [data-bill-row] .bill-row__chips {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
-  margin: 0;
+  margin: 0 0 0 auto;
+  justify-content: flex-end;
   gap: var(--sp-1);
   font-size: var(--fs-caption);
 }
@@ -720,16 +715,30 @@
 }
 
 .exp-templates {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2);
   margin-bottom: var(--sp-3);
 }
 
-.exp-templates-label {
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
+/* Date, Paid by and Remarks closed to one row ("Today · Cash"), opened when needed (2026-12-04) */
+.exp-details .disclosure-toggle {
+  min-height: var(--tap-min);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--input-border);
+  border-radius: var(--r-control);
+}
+
+.exp-details .disclosure-summary {
+  color: var(--ink-2);
+  font-size: var(--fs-body);
+}
+
+.exp-details .disclosure-body {
+  border-top: none;
+}
+
+.exp-details .disclosure-body:not([hidden]) {
+  display: grid;
+  gap: var(--sp-5);
+  padding-top: var(--sp-5);
 }
 
 .exp-voided {
@@ -818,7 +827,8 @@
   color: var(--negative);
 }
 
-/* History top on one row (U-73): date choice and search side by side, the "Date" label for screen readers only */
+/* History top on one row (2026-12-04): search, its ⓘ and the Filters button; the period, the Sale
+   Type and "Show voided bills" are in the Filters panel under it */
 .history-controls {
   display: flex;
   flex-wrap: wrap;
@@ -827,23 +837,57 @@
   margin-bottom: var(--sp-2);
 }
 
-.history-controls > .history-date-filter {
-  flex: 1 1 calc(3 * var(--sp-10));
-  margin-bottom: 0;
-}
-
 .history-controls > .history-search {
-  flex: 2 1 calc(5 * var(--sp-10));
+  flex: 1 1 100%;
   margin-bottom: 0;
 }
 
-.history-controls .history-date-label {
+/* The Filters button with the count of filters that are on */
+.history-filters-open {
+  position: relative;
+}
+
+.history-filter-count {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+  top: 0;
+  right: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-full);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-caption);
+  font-weight: var(--w-strong);
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-filter-count[hidden],
+.history-date-filter[hidden],
+.history-filters[hidden],
+.history-voided[hidden] {
+  display: none;
+}
+
+.history-filters {
+  display: grid;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+
+.history-filters > .history-date-filter {
+  margin-bottom: 0;
+}
+
+.history-voided {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: var(--tap-min);
+  font-size: var(--fs-sm);
 }
 
 .history-search > .search-clear[hidden] {

@@ -12,14 +12,14 @@ import { FirebaseService } from '../firebase/firestore-service.js';
 import { AuditService } from '../services/audit.js';
 import { Helpers } from '../utils/helpers.js';
 import { SAVED_ON_PHONE_KEY } from '../utils/storage-full.js';
-import { formatAmount, formatRupees, formatKg } from '../utils/money.js';
+import { formatAmount, formatRupees, formatRate, formatKg, formatWeight, screenKgText } from '../utils/money.js';
 import { parseAnyBillDate, formatDate } from '../utils/dates.js';
 import { stockRows, itemValue, stockValue, stockSummary, adjustItemStock, adjustmentValue, deadStockValue } from '../utils/calc/stock.js';
-import { doubtfulRatesNoticeHtml } from '../ui/doubtful-rates.js';
+import { doubtfulBills } from '../ui/doubtful-rates.js';
 import { attachOlderHistoryScroll } from '../ui/infinite-scroll.js';
 import { isFullHistoryLoaded, historyLoadedFrom, formatWindowDate } from '../utils/history-window.js';
 import { planStockAdjustment, adjustReasonText, canReverseAdjustment, reversalPlan, stockCountPlan, adjustmentDelta, lastPurchaseRate, restockCost } from '../utils/stock-adjust.js';
-import { approxStockNote, lowStockItems, lowStockLevel, stockedItemKeys, DEFAULT_LOW_STOCK_KG } from '../utils/stock-check.js';
+import { approxStockNote, lowStockItems, lowStockLevel, lowStockCommonLevel, attentionStockRows, stockedItemKeys, DEFAULT_LOW_STOCK_KG } from '../utils/stock-check.js';
 import { isArchivedItem } from '../utils/item-catalog.js';
 import { evaluateStockAdjustment, toFlags } from '../utils/bill-checks.js';
 import { findDeadStock, daysSinceLabel, localDaysBetween, DEAD_STOCK_DAY_OPTIONS, DEFAULT_DEAD_STOCK_DAYS } from '../utils/dead-stock.js';
@@ -31,8 +31,13 @@ import { can } from '../utils/role-access.js';
 import { awaitingServer } from '../utils/data-freshness.js';
 import { icon } from '../ui/icons.js';
 import { moneyHtml, moneyInText, emptyState } from '../ui/components.js';
+import { disclosureHtml } from '../ui/disclosure.js';
+import { infoTipHtml } from '../ui/info-tip.js';
 
-const stockKg = (q) => formatKg(q);
+/** Stock's kg at one decimal (WEIGHT-TEXT, Billing's weight formatter); a typed level and the count / reverse dialogs keep formatKg. */
+const stockKg = (q) => formatWeight(q, { maxDecimals: 1 });
+/** "−13,529.8 kg" on screen (the true minus). */
+const kgText = (q) => screenKgText(`${stockKg(q)} kg`);
 
 const DEAD_STOCK_DAYS_KEY = 'aadhat.deadStockDays';
 
@@ -144,85 +149,65 @@ export class StockManager {
         // What a role sees comes from Roles & access only (U-09): kg always, the ₹ value per stockValue
         const hideValue = !can(AppState.userRole, 'stockValue', AppState.settings?.roleAccess);
 
-        const belowZeroCount = stockWithDetails.filter(r => r.belowZero).length;
-        this.renderSummary(stockSummary(stockWithDetails), stockValue(stock), hideValue, belowZeroCount);
-        const approxNote = stockApproxNoteHtml(AppState.stockApprox);
-        if (approxNote) container.insertAdjacentHTML('beforeend', approxNote);
-        // A purchase at a 100× rate skews the stock rate and value (U-01)
-        if (this.canManageStock()) container.insertAdjacentHTML('beforeend', doubtfulRatesNoticeHtml(['purchase']));
-        container.insertAdjacentHTML('beforeend', this.lowStockHtml(stock));
+        this.renderSummary(stockSummary(stockWithDetails), stockValue(stock), hideValue);
         const canSetAlerts = this.canManageStock();
+        // Low and below-zero items and a doubtful purchase rate (U-01) go in one closed "Needs attention" row
+        const low = this.attentionRows(stock, stockWithDetails);
+        const lowKeys = new Set(low.map(r => r.key));
+        this.renderAttention(low, canSetAlerts ? doubtfulBills(['purchase']) : []);
         const list = document.createElement('div');
         list.className = 'panel stock-rows';
         container.appendChild(list);
-        
+
         stockWithDetails.forEach(item => {
             const displayName = (AppState.settings.showHindi && item.hindiName) ? item.hindiName : item.name;
             const div = document.createElement("div");
             div.className = "row";
             div.dataset.stockItem = '';
-            const rateLine = txMoney('ui.stock.avg_cost_per_kg', { rate: formatAmount(item.rate, 'avgRate') }, item.rate, 'avgRate');
+            const rateLine = `<div class="row-meta stock-rate" data-perm="profit">${figHtml(item.rate, 'avgRate')}/kg</div>`;
+            const name = `<div class="row-title">${Helpers.escapeHtml(displayName)}</div>`;
 
             if (item.isOrphan) {
-                // Orphan rows: highlight in red so the user can spot the
-                // discrepancy. Always shown to all users (including staff)
-                // because they signal a data integrity issue.
-                div.classList.add('stock-orphan', item.quantity < 0 ? 'tone-neg' : 'tone-warn');
+                // A bucket with no catalogue item: a data problem, shown to everyone with its note
+                div.classList.add('stock-orphan');
                 div.innerHTML = `
                         <div class="row-main">
-                            <div class="row-title">${Helpers.escapeHtml(displayName)}</div>
-                            <div class="stock-orphan-note">${icon('triangle', 'i-sm')} ${tx('ui.stock.unmatched')}</div>
+                            ${name}
+                            <div class="stock-orphan-note ${item.quantity < 0 ? 'tone-neg' : 'tone-warn'}">${icon('triangle', 'i-sm')} ${tx('ui.stock.unmatched')}</div>
                         </div>
                         <div class="row-trail">
-                            <div class="row-amt">${stockKg(item.quantity)} kg</div>
-                            <div class="row-meta" data-perm="profit">${rateLine}</div>
+                            <div class="row-amt ${item.quantity < 0 ? 'tone-neg' : 'tone-warn'}">${Helpers.escapeHtml(kgText(item.quantity))}</div>
+                            ${rateLine}
                         </div>
                 `;
                 list.appendChild(div);
                 return;
             }
 
-            if (item.belowZero) {
-                // Sold before the purchase was entered: shown to everyone, at the top,
-                // with words (not only colour) so a stock count can fix it (U-12).
-                div.classList.add('stock-below-zero', 'tone-neg');
-                const fix = canSetAlerts
-                    ? `<button type="button" class="btn btn-ghost btn-sm" data-stock-adjust data-onclick="stock.openStockCount()">${tx('ui.stock.fix_with_count')}</button>`
-                    : '';
-                div.innerHTML = `
-                        <div class="row-main">
-                            <div class="row-title">${Helpers.escapeHtml(displayName)}</div>
-                            <div class="stock-orphan-note">${icon('triangle', 'i-sm')} ${tx('ui.stock.below_zero_note')}</div>${fix}
-                        </div>
-                        <div class="row-trail">
-                            <div class="row-amt">${stockKg(item.quantity)} kg</div>
-                            <div class="row-meta">${tx('ui.stock.below_zero_tag')}</div>
-                        </div>
-                `;
-                list.appendChild(div);
-                return;
-            }
-
-            const quantityDisplay = `${stockKg(item.quantity)} kg`;
-            const valueDisplay = `<div class="row-meta" data-perm="stockValue">≈ ${figHtml(itemValue(item))}</div>`;
-            
             const catalogueItem = AppState.items.find(i => i.id === item.itemId);
-            const level = lowStockLevel(catalogueItem);
-            const alertLine = canSetAlerts && catalogueItem ? `
-                        <button type="button" class="btn btn-ghost btn-sm stock-alert-link" data-onclick="stock.editLowStock('${Helpers.escapeJsAttr(catalogueItem.id)}')">
-                            ${icon('bell', 'i-sm')}${level > 0 ? tx('ui.stock.alert_below', { level: stockKg(level) }) : tx('ui.stock.alert_off')}
-                        </button>` : '';
+            // kg colour: red below zero (U-12, its words for screen readers), amber below the item's alert level, else green
+            const low = lowKeys.has(item.itemId);
+            const tone = item.belowZero ? 'tone-neg' : low ? 'tone-warn' : 'tone-pos';
+            const state = item.belowZero ? ` <span class="sr-only">${tx('ui.stock.below_zero_tag')}</span>`
+                : low ? ` <span class="sr-only">${tx('ui.stock.low_tag')}</span>` : '';
+            if (item.belowZero) div.classList.add('stock-below-zero');
+            let bell = '';
+            if (canSetAlerts && catalogueItem) {
+                const level = lowStockLevel(catalogueItem);
+                const label = level > 0 ? tx('ui.stock.alert_below', { level: formatKg(level) }) : tx('ui.stock.alert_off');
+                bell = `<button type="button" class="btn btn-ghost btn-icon stock-act stock-alert-link" aria-label="${label}" title="${label}" data-onclick="stock.editLowStock('${Helpers.escapeJsAttr(catalogueItem.id)}')">${icon('bell', 'i-sm')}</button>`;
+            }
             div.innerHTML = `
                 <div class="row-main">
-                    <div class="row-title">${Helpers.escapeHtml(displayName)}</div>
-                    <div class="row-meta" data-perm="profit">${rateLine}</div>${alertLine}
+                    <div class="stock-name">${name}${bell}</div>
+                    ${rateLine}
                 </div>
                 <div class="row-trail">
-                    <div class="row-amt">${quantityDisplay}</div>
-                    ${valueDisplay}
+                    <div class="row-amt ${tone}">${Helpers.escapeHtml(kgText(item.quantity))}${state}</div>
+                    ${item.belowZero ? '' : `<div class="row-meta" data-perm="stockValue">≈${figHtml(itemValue(item))}</div>`}
                 </div>
             `;
-            
+
             list.appendChild(div);
             });
         } catch (error) {
@@ -233,30 +218,29 @@ export class StockManager {
     }
 
     /**
-     * Summary card above the list (#92): items in stock and their kg (S7), stock value (S4).
-     * The value shows only to roles with Stock value on in Roles & access (U-09).
-     * @param {?{items: number, kg: number}} summary null hides the card
+     * The summary line under the tabs (#92): items in stock, their kg (S7, one decimal) and the stock value (S4, "≈",
+     * how it is worked out behind ⓘ). The value shows only to roles with Stock value on in Roles & access (U-09).
+     * Without a summary (empty, still updating, failed) the line and Needs attention go.
+     * @param {?{items: number, kg: number}} summary null hides the line
      * @param {number} [value] S4
      * @param {boolean} [hideValue]
-     * @param {number} [belowZero] items below zero (U-12), shown as their own figure
      */
-    static renderSummary(summary, value = 0, hideValue = false, belowZero = 0) {
+    static renderSummary(summary, value = 0, hideValue = false) {
         const box = document.getElementById('stockSummary');
+        if (!summary) this.renderAttention([], []);
         if (!box) return;
-        box.hidden = !summary || (summary.items === 0 && !belowZero);
+        box.hidden = !summary || summary.items === 0;
         if (box.hidden) return;
         const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-        set('stockSummaryItems', formatAmount(summary.items));
-        set('stockSummaryBelowZero', formatAmount(belowZero));
-        const bzCell = document.getElementById('stockSummaryBelowZeroCell');
-        if (bzCell) bzCell.hidden = !belowZero;
+        set('stockSummaryItems', tn('ui.stock.summary_items', summary.items, { n: formatAmount(summary.items) }));
         set('stockSummaryKg', `${stockKg(summary.kg)} kg`);
         const valueEl = document.getElementById('stockSummaryValue');
-        if (valueEl) valueEl.innerHTML = `≈ ${figHtml(value)}`;
-        const kgCell = document.getElementById('stockSummaryKgCell');
-        if (kgCell) kgCell.hidden = false;
-        const valueCell = document.getElementById('stockSummaryValueCell');
-        if (valueCell) valueCell.hidden = hideValue;
+        if (valueEl) {
+            valueEl.innerHTML = `≈${figHtml(value)}`;
+            valueEl.hidden = hideValue;
+        }
+        const tip = document.getElementById('stockSummaryTip');
+        if (tip) tip.innerHTML = hideValue ? '' : infoTipHtml(t('ui.stock.value_tip'));
     }
 
     /** Owners and managers adjust stock and set low-stock levels (firestore.rules: items and stockAdjustments). */
@@ -265,17 +249,78 @@ export class StockManager {
     }
 
     /**
-     * "Low stock (N)" card at the top of Current stock (#146, S-LOW): items below
-     * their own level (default 10 kg), lowest first.
+     * Items for Needs attention (#146 S-LOW, U-12): below their own low-stock level, and every item below zero,
+     * most negative first.
      * @param {Object} stock AppState.stock
-     * @returns {string} HTML ('' when nothing is low)
+     * @param {Array<Object>} rows stockRows() rows
+     * @returns {Array<{key: string, name: string, quantity: number, level: ?number}>}
      */
-    static lowStockHtml(stock) {
+    static attentionRows(stock, rows) {
         const stocked = stockedItemKeys({ purchases: AppState.purchaseHistory, stockAdjustments: AppState.stockAdjustments }, AppState.items, stock);
-        const rows = lowStockItems(stock, AppState.items, stocked, { lang: AppState.settings?.showHindi ? 'hi' : 'en' });
-        if (!rows.length) return '';
-        const lines = rows.map(r => `<li><strong>${Helpers.escapeHtml(r.name)}</strong> ${tx('ui.stock.low_row', { qty: stockKg(r.quantity), level: stockKg(r.level) })}</li>`).join('');
-        return `<div class="notice warn" data-stock-low role="status">${icon('triangle')}<div class="grow"><b>${tx('ui.stock.low_title', { n: rows.length })}</b><ul class="stock-low-list">${lines}</ul></div></div>`;
+        const low = lowStockItems(stock, AppState.items, stocked, { lang: AppState.settings?.showHindi ? 'hi' : 'en' });
+        const belowZero = (rows || []).filter(r => r.belowZero && !r.isOrphan).map(r => ({
+            key: r.itemId,
+            name: (AppState.settings?.showHindi && r.hindiName) ? r.hindiName : r.name,
+            quantity: r.quantity
+        }));
+        return attentionStockRows(low, belowZero);
+    }
+
+    /**
+     * "Needs attention (n)" above the search (Today's one-line disclosure, closed by default; hidden when n = 0):
+     * the doubtful-rate line (U-01, BF-USUAL; owner and managers: "⚠ N bills: doubtful rate", the details behind ⓘ,
+     * Open ›) and the low / below-zero items (name, kg at one decimal: red below zero, amber low; the alert level
+     * most of them share once behind ⓘ, a row with another level says its own). The approximate-stock note (#129)
+     * stays visible above it.
+     * @param {Array<{key: string, name: string, quantity: number, level: ?number}>} rows attentionRows()
+     * @param {Array<{id: string, billNumber: ?string, kind: string, item: string, rate: number, todayRate: number}>} doubtful
+     */
+    static renderAttention(rows, doubtful) {
+        const box = document.getElementById('stockAttention');
+        if (!box) return;
+        const items = rows || [];
+        const bills = doubtful || [];
+        const n = items.length + bills.length;
+        const approx = stockApproxNoteHtml(AppState.stockApprox);
+        if (!n) {
+            box.innerHTML = approx;
+            box.hidden = !approx;
+            return;
+        }
+        let billLine = '';
+        if (bills.length) {
+            const first = bills[0];
+            const detail = tn('ui.doubtful.notice', bills.length, { item: first.item, rate: formatRate(first.rate), today: formatRate(first.todayRate) });
+            const label = t('ui.doubtful.open', { no: first.billNumber || '' }).trim();
+            billLine = `<li class="stock-attn-line stock-doubtful" data-stock-doubtful>`
+                + `<span class="stock-attn-name tone-warn">${icon('triangle', 'i-sm')}${Helpers.escapeHtml(tn('ui.doubtful.short', bills.length, { n: formatAmount(bills.length) }))}</span>`
+                + infoTipHtml(detail)
+                + `<button type="button" class="btn btn-ghost btn-sm" aria-label="${Helpers.escapeHtml(label)}" data-onclick="history.viewBill('id:${Helpers.escapeJsAttr(first.id)}', '${Helpers.escapeJsAttr(first.kind)}')">${tx('ui.doubtful.open_short')} ›</button>`
+                + '</li>';
+        }
+        const levelled = items.filter(r => typeof r.level === 'number');
+        const common = lowStockCommonLevel(levelled);
+        const lines = items.map(r => {
+            const own = typeof r.level === 'number' && r.level !== common
+                ? `<span class="stock-attn-level">${tx('ui.stock.low_row', { level: formatKg(r.level) })}</span>` : '';
+            const below = r.quantity < 0;
+            return `<li class="stock-attn-line" data-stock-low-item><span class="stock-attn-name">${Helpers.escapeHtml(r.name)}</span>${own}`
+                + `<span class="stock-attn-qty ${below ? 'tone-neg' : 'tone-warn'}">${Helpers.escapeHtml(kgText(r.quantity))}`
+                + `<span class="sr-only"> ${tx(below ? 'ui.stock.below_zero_tag' : 'ui.stock.low_tag')}</span></span></li>`;
+        }).join('');
+        const head = items.length
+            ? `<li class="stock-attn-head"><span>${tx('ui.stock.low_title')}</span>${levelled.length ? infoTipHtml(t('ui.stock.low_tip', { level: formatKg(common) })) : ''}</li>`
+            : '';
+        const tone = items.some(r => r.quantity < 0) ? 'tone-neg' : 'tone-warn';
+        box.innerHTML = approx + `<div class="panel stock-attn" data-stock-low>${disclosureHtml({
+            key: 'stock-attention',
+            id: 'stockAttn',
+            line: true,
+            title: tx('ui.stock.attention'),
+            summary: `<strong class="${tone}">${Helpers.escapeHtml(formatAmount(n))}</strong>`,
+            body: `<ul class="stock-attn-list">${billLine}${head}${lines}</ul>`
+        })}</div>`;
+        box.hidden = false;
     }
 
     /**
@@ -351,8 +396,8 @@ export class StockManager {
         }
         const name = (AppState.settings?.showHindi && item.hindiName) ? item.hindiName : item.name;
         const full = Math.abs(adjustmentDelta(adj));
-        const message = [t('msg.stock.reverse_confirm', { item: name, from: stockKg(plan.previousStock), to: stockKg(plan.newStock) }),
-            plan.capped ? t('msg.stock.reverse_capped', { qty: stockKg(plan.quantity), full: stockKg(full) }) : ''].filter(Boolean).join(' ');
+        const message = [t('msg.stock.reverse_confirm', { item: name, from: formatKg(plan.previousStock), to: formatKg(plan.newStock) }),
+            plan.capped ? t('msg.stock.reverse_capped', { qty: formatKg(plan.quantity), full: formatKg(full) }) : ''].filter(Boolean).join(' ');
         const ok = await UIManager.showModal(message, t('ui.stock.reverse_title'), true, { confirmLabel: t('ui.confirm.reverse'), danger: true });
         if (!ok) return;
         // Kg put back keep a cost (S2), also after a mistaken "remove everything" left it at 0
@@ -395,7 +440,7 @@ export class StockManager {
         const items = [...AppState.items].filter(i => i && i.id && !i.archived).sort((a, b) => String(show(a)).localeCompare(String(show(b))));
         const rows = items.map(i => `<div class="row stock-count-line">
                 <label class="row-main" for="count_${Helpers.escapeHtml(i.id)}"><span class="row-title">${Helpers.escapeHtml(show(i))}</span>
-                    <span class="row-meta">${tx('ui.stock.count_now', { qty: stockKg(AppState.stock[i.id]?.quantity) })}</span></label>
+                    <span class="row-meta">${tx('ui.stock.count_now', { qty: formatKg(AppState.stock[i.id]?.quantity) })}</span></label>
                 <input type="number" inputmode="decimal" min="0" id="count_${Helpers.escapeHtml(i.id)}" class="input" data-count-item="${Helpers.escapeHtml(i.id)}" placeholder="${tx('ui.stock.counted_kg')}">
             </div>`).join('');
         const html = `<div class="stock-count"><p class="stock-note">${tx('ui.stock.count_explain')}</p>${rows}</div>`;
@@ -595,7 +640,7 @@ export class StockManager {
         this.renderAdjustmentHistory();
         const updating = document.querySelector('#stockList .stock-updating');
         if (updating) updating.outerHTML = stockUpdatingHtml();
-        const approx = document.querySelector('#stockList .stock-approx');
+        const approx = document.querySelector('#stock .stock-approx');
         if (approx) approx.outerHTML = stockApproxNoteHtml(AppState.stockApprox);
     }
 
@@ -659,7 +704,7 @@ export class StockManager {
                             <div class="row-meta">${e(t('ui.deadstock.last_purchase'))}: ${e(purchase)}</div>
                         </div>
                         <div class="row-trail">
-                            <div class="row-amt tone-neg">${e(stockKg(r.quantity))} kg</div>
+                            <div class="row-amt tone-neg">${e(kgText(r.quantity))}</div>
                             <div class="row-meta">≈ ${figHtml(r.value)}</div>
                             <div class="row-meta">${txMoney('ui.deadstock.avg_rate', { rate: formatRupees(r.rate, 'avgRate') }, r.rate, 'avgRate')}</div>
                         </div>

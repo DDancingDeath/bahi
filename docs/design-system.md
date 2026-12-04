@@ -228,7 +228,8 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   Workers, Settings › Billing tools, Roles & access). A `summary.btn` never draws the disclosure marker (`forms.css`).
 - **Hero figure** `.hero` (C1): the page's one big figure, plain on the page with no fill: a caption
   `.hero-cap` (or `.metric-label`) above a `.hero-num` (or a `.display-num` `.hero-fig`), then its
-  in / out or compare line. Money, Statements and Today use it; `ins-hero`, `today-hero` and the
+  in / out or compare line. Money, Statements and Today use it (Today has no caption, owner 2026-12-04: the
+  figure comes first with no top gap and the `.hero` carries an `aria-label`); `ins-hero`, `today-hero` and the
   bespoke card classes of the legacy registry are gone (theme tiles keep their previews in a panel frame).
 - **Money figure** `.money` with the sign in `<span class="cur">₹</span>` (smaller, `--fs-cur`, and muted
   `ink-3`; plain in print): `<strong class="money"><span class="cur">₹</span><span id="…">0</span></strong>`.
@@ -267,14 +268,21 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   leaves its text as it is).
 - **Rates and Stock (5.6)**: Rates is a `.table` in a panel (purchase / retail / wholesale headers carry their `.mode-dot`,
   rates in ink), Export / Import / Add item as buttons (Add item primary), a `.search-field`, archived items a `.tag`.
-  Stock: Current | Adjustment | Not selling is a `.seg`; the summary is `.metrics`; items and dead stock are `.row`s
-  in a panel (`[data-stock-item]` is the hook; an unmatched bucket takes a tone on its note and kg); the low-stock list is a
-  `.notice`; the adjustment form is a panel of `.field`s with kg and ₹ … /kg as `.adorn`, current stock and average
+  Stock: Stock | Adjust | Not selling is a `.seg` (short names, one line at 320 px); then one summary line (items · kg ·
+  ≈₹, ⓘ for how the value is worked out), one closed one-line **Disclosure** "Needs attention (N)" (only when N > 0: the
+  doubtful-rate line with ⓘ and Open ›, then the low / below-zero items with kg right-aligned, the alert level once behind
+  ⓘ), the search and the list; items and dead stock are `.row`s in a panel (`[data-stock-item]` is the hook; name and ₹/kg
+  left, kg at one decimal in green / amber when low / red below zero and ≈₹ right; an unmatched bucket takes a tone on its
+  note and kg); the adjustment form is a panel of `.field`s with kg and ₹ … /kg as `.adorn`, current stock and average
   rate as `.metrics`; adjustments are panels (`[data-history-item]` hook). Sections switch with `hidden`.
 - **History (5.4a, C4)**: a bill is a `.row` (`[data-history-item][data-bill-row]` is the hook, also on Wholesale's recent bills); consecutive rows join into one panel with hairlines. The bill number has its `.mode-dot` (no side stripe), number and amount in ink; online / cash / due are `.tag`s (the Due tag ages with `dueTone`). Table View and the other desktop lists (Day labour, Rate trends, Recurring bills, Workers) are `.table`s. Bill details are one `.panel`: the head (party, total, then Paid / Due as plain `--ink-2` text, never tinted chips), then weights, items, totals (Labour in ink) and payment as `.bill-view-sec` sections under hairlines; item names follow the item-name language (`lineItemIdentity`), and a weight never wraps inside its number.
-- **Expenses (5.4b)**: Business | Personal is a `.seg`; each form is a `.panel` of `.field`s (₹ as an `.adorn`) with a primary
+- **Expenses (5.4b)**: Business | Personal is a `.seg`; each form is a `.panel` of `.field`s (₹ as an `.adorn`): type, name,
+  amount, then Date / Paid by / Remarks closed in one `.disclosure` row (`.exp-details`, summary "Today · Cash", not
+  remembered per device; opens itself for a day / mode error or a re-entry that isn't today and cash or has remarks;
+  owner decision 2026-12-04), with a primary
   Save and a tonal Print; a section's list is a `.panel` of `.row`s (amount in `.row-trail`, voided rows `.is-voided` with a
-  `.tag`), "Show voided" is a `.switch` and the quick-fill templates are `.chip`s. Expense details: the amount as a
+  `.tag`), "Show voided" is a `.switch` and Quick fill is one native `<select>` above the form (owner decision 2026-12-04:
+  a dropdown, not chips). Expense details: the amount as a
   `.display-num`, then a `.panel` of label | value `.row`s with sprite icons and the remarks as a `.notice`.
 - **Settings, App health and Anomalies (5.8a)**: Settings is a short list (Language and Account panels, then a `.panel` of
   `.row`s with a lead icon, title, `.row-meta` subtitle and a chevron, `.set-groups`); each row opens its group, a sub-page
