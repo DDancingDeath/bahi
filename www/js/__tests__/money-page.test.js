@@ -20,6 +20,8 @@ import { setInsightsContext, resetInsightsContextForTests, getInsightsContext, c
 import { t, tn, setLang } from '../i18n/index.js';
 import { billsOfLines } from '../utils/finance-breakdown.js';
 import { formatAmount } from '../utils/money.js';
+import { runNumberChecks } from '../utils/number-checks.js';
+import { numberCheckFlags } from '../utils/number-check-flags.js';
 import { createFakeFirestore } from './__mocks__/fake-firestore.js';
 
 const ROOT = path.resolve(__dirname, '../../..');
@@ -463,6 +465,66 @@ describe('taps, caveats and checks', () => {
         MoneyManager.init('profit');
         expect(document.getElementById('moneyChecks').textContent).toMatch(/Numbers match/);
     });
+
+    test('the checks line says what Number checks says, the source of the Day report\'s flags, with its ₹1 allowance', () => {
+        const run = () => runNumberChecks({
+            items: AppState.items, purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory,
+            retailSales: AppState.retailSalesHistory, stockAdjustments: AppState.stockAdjustments
+        });
+        const line = () => document.getElementById('moneyChecks').textContent;
+        const setDue = (due) => {
+            AppState.retailSalesHistory = AppState.retailSalesHistory.map(b => (b.id === 'r1' ? { ...b, payment: { ...b.payment, due } } : b));
+        };
+        setDue(250.5);
+        MoneyManager.init('profit');
+        expect(numberCheckFlags(run(), NOW)).toEqual([]);
+        expect(line()).toMatch(/Numbers match/);
+        // ₹5 off the bill total: Number checks fails AC2 and files a flag for Today's Day report; the line agrees
+        setDue(255);
+        MoneyManager.render();
+        expect(numberCheckFlags(run(), NOW).map(f => f.type)).toEqual(['numcheck-ac2']);
+        expect(line()).toMatch(/don't add up/);
+    });
+
+    test('tapping a day of the Money in and out chart opens that day\'s cash drawer', async () => {
+        const showDetails = jest.fn();
+        window.app = { nav: { showTab: jest.fn(() => Promise.resolve()) }, cashManagement: { showDetails } };
+        try {
+            MoneyManager.init('profit');
+            const bar = document.querySelector('#moneyCashChart [data-day="2026-10-05"]');
+            bar.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(window.app.nav.showTab).toHaveBeenCalledWith('cash-management');
+            expect(showDetails).toHaveBeenCalledWith('2026-10-05');
+        } finally {
+            delete window.app;
+        }
+    });
+
+    test('a withdrawal saved without a purpose stores a code, shown in the app language; old "Personal Use" too', () => {
+        const save = jest.spyOn(FirebaseService, 'startSaveWithdrawal').mockReturnValue({ committed: new Promise(() => {}) });
+        jest.spyOn(MoneyManager, 'render').mockImplementation(() => {});
+        document.getElementById('moneyWdAmount').value = '500';
+        document.getElementById('moneyWdPerson').value = 'Owner';
+        document.getElementById('moneyWdDate').value = '2026-10-20';
+        MoneyManager._saveWithdrawal();
+        expect(save.mock.calls[0][0].purpose).toBe('personal');
+        setLang('hi');
+        try {
+            MoneyManager.renderWithdrawals({ detail: { withdrawn: [
+                { id: 'w1', t: NOW, party: 'Owner', note: 'personal', amount: 500 },
+                { id: 'w2', t: NOW, party: 'Owner', note: 'Personal Use · Diwali', amount: 300 },
+                { id: 'w3', t: NOW, party: 'Owner', note: 'Shaadi', amount: 200 }
+            ] } });
+            const titles = [...document.querySelectorAll('#moneyWithdrawalList .row-title')].map(e => e.textContent);
+            expect(titles).toEqual(['Owner · निजी काम', 'Owner · निजी काम · Diwali', 'Owner · Shaadi']);
+        } finally {
+            setLang('en');
+        }
+    });
+
+
 });
 
 describe('#92 sign-off fixes', () => {

@@ -16,17 +16,17 @@ import { UIManager } from '../ui/ui-manager.js';
 import { SyncStatus } from '../ui/sync-status.js';
 import { FinanceBreakdownSheet } from '../ui/finance-breakdown-sheet.js';
 import { t, tn, getLang } from '../i18n/index.js';
-import { formatRupees, formatAmount, normalizeLabourSettings, moneyText, screenMinus } from '../utils/money.js';
+import { formatRupees, formatAmount, normalizeLabourSettings, moneyText, screenMinus, withdrawalNoteText, WITHDRAWAL_PURPOSE_PERSONAL } from '../utils/money.js';
 import { entryAmount } from '../utils/calc/billing.js';
-import { labourSummary, labourToPayByDay, labourCalcText, periodLabourGap, labourPaidGap } from '../utils/labour.js';
+import { labourCalcText, periodLabourGap, labourPaidGap } from '../utils/labour.js';
 import { formatMonth, formatDay, toLocalISODate, parseAnyBillDate, monthStart, addLocalDays, periodBounds, localDayKeys, endUpToNow, daysInMonth } from '../utils/dates.js';
-import { pickReplayBase, billsInRange } from '../utils/finance-calc.js';
+import { pickReplayBase } from '../utils/finance-calc.js';
 import { historyLoadedFrom, isFullHistoryLoaded, ensureHistoryFrom, refreshOnDemandHistory } from '../utils/history-window.js';
 import { refusedForClock } from '../utils/clock-skew.js';
 import {
     moneySummary, periodRange, comparisonRanges, change, outstandingTotals, netWorth, fiscalYearLabel, periodCompare,
-    itemSummary, biggestChange, profitPerDay, billTime, roundTo, sharePct, addsUp, netMoneyByDay,
-    accountsTotal, accountsList, accountEntry, accountsFromPhone, MAX_WORTH_ACCOUNTS, expensePer100Sales, labourPaidIn,
+    itemSummary, biggestChange, profitPerDay, roundTo, sharePct, addsUp, netMoneyByDay,
+    accountsTotal, accountsList, accountEntry, accountsFromPhone, MAX_WORTH_ACCOUNTS, expensePer100Sales,
     drawerTerm, stepDayOrWeek, dayOrWeekSpan, DRAWER_MAX_AGE_DAYS
 } from '../utils/business-metrics.js';
 import { insightsSettings } from '../utils/insights-config.js';
@@ -37,8 +37,9 @@ import {
 } from '../utils/month-snapshots.js';
 import { profitTakeaways, noSalesTakeaway, cashTakeaways, spendingTakeaways, worthTakeaways, caveatKey } from '../utils/takeaways.js';
 import { can, canEditWorthAccounts, canReadWorthAccounts, canOpenSection } from '../utils/role-access.js';
-import { labourDays } from '../utils/calc/labour-days.js';
+import { labourPeriod } from '../utils/calc/labour-days.js';
 import { dataSignature } from '../utils/render-memo.js';
+import { runNumberChecks, failedChecks, NUMBER_CHECK_TOLERANCE } from '../utils/number-checks.js';
 import { openExternal } from '../utils/open-external.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import { PrinterService } from '../services/printer.js';
@@ -169,6 +170,7 @@ export const MoneyManager = {
     building: false,
     lastSummary: null,
     summaryCache: { sig: null, map: new Map(), computed: 0 },
+    checksCache: null,
 
     /** Opens the page (from the side menu or a route like money-cash). */
     init(section) {
@@ -663,7 +665,7 @@ export const MoneyManager = {
             + row('ui.money.cogs_minus', s.cogs, 'cogs')
             + row('ui.money.corrections', s.adjustments, 'stockAdjustments')
             + row('ui.money.closing_stock', s.closing, 'stockClosing')
-            + (Math.abs(s.gap) > 1 ? `<div class="notice warn ins-caveat ins-stock-note ins-tap" data-breakdown="stockCheck" role="button" tabindex="0">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(screenMinus(t('ui.money.caveat_gap', { amount: formatAmount(s.gap) })))}</span></div>` : `<div class="notice pos ins-stock-note">${icon('check', 'i-sm')}<span class="grow"><span class="sr-only">✓ </span>${esc(t('ui.money.check_ok'))}</span></div>`));
+            + (Math.abs(s.gap) > NUMBER_CHECK_TOLERANCE ? `<div class="notice warn ins-caveat ins-stock-note ins-tap" data-breakdown="stockCheck" role="button" tabindex="0">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(screenMinus(t('ui.money.caveat_gap', { amount: formatAmount(s.gap) })))}</span></div>` : `<div class="notice pos ins-stock-note">${icon('check', 'i-sm')}<span class="grow"><span class="sr-only">✓ </span>${esc(t('ui.money.check_ok'))}</span></div>`));
     },
 
     /** M11: 13 months of profit, last year as a faint line. */
@@ -735,19 +737,24 @@ export const MoneyManager = {
         this.renderLabour(r);
     },
 
+    /** Money's labour for the period: Spending and Money › Labour read the same days (labourPeriod), picked as Today picks them. */
+    labourFor(r) {
+        return labourPeriod({
+            purchases: AppState.purchaseHistory || [], expenses: AppState.expensesHistory || [],
+            settings: AppState.settings || {}, from: r.from, to: r.to
+        });
+    },
+
     /**
      * Labour for the period (one home for periods; Today has today's): T-LAB-1 deducted (M7), paid to labourers (M20)
      * and the difference (M21, display only: not in profit), T-LAB-2 to pay per day (M18, an estimate).
      */
     renderLabour(r) {
-        const bills = billsInRange(AppState.purchaseHistory || [], r.from, r.to);
-        const settings = AppState.settings || {};
-        const { deducted } = labourSummary(bills, settings);
-        const { laborRate: rate, labourPackageKg: packageKg } = normalizeLabourSettings(settings);
-        const toPay = { ...labourToPayByDay(bills, settings, b => { const t = billTime(b); return t === null ? null : toLocalISODate(new Date(t)); }), packageKg, rate };
+        const { deducted, paid, toPay: days } = this.labourFor(r);
+        const { laborRate: rate, labourPackageKg: packageKg } = normalizeLabourSettings(AppState.settings || {});
+        const toPay = { ...days, packageKg, rate };
         this.html('moneyLabour', moneyHtml(deducted.amount, TM));
         this.text('moneyLabourBills', tn('ui.today.labour_deducted_bills', deducted.bills));
-        const paid = labourPaidIn(AppState.expensesHistory || [], r.from, r.to);
         const paidGap = labourPaidGap(paid.amount, deducted.amount);
         this.html('moneyLabourPaid', moneyHtml(paid.amount, TM));
         this.text('moneyLabourPaidCount', tn('ui.today.labour_paid_count', paid.count));
@@ -762,10 +769,7 @@ export const MoneyManager = {
 
     /** LH1–LH3: the period's days with labour, each as Today's Labour card shows it, and the running balance. */
     renderLabourHistory(r) {
-        const h = labourDays({
-            purchases: AppState.purchaseHistory || [], expenses: AppState.expensesHistory || [],
-            settings: AppState.settings || {}, from: r.from, to: r.to
-        });
+        const h = this.labourFor(r);
         this.lastLabourDays = h;
         const { totals } = h;
         this.html('lhDeducted', moneyHtml(totals.deducted, TM));
@@ -819,7 +823,7 @@ export const MoneyManager = {
         const rows = (m.detail?.withdrawn || []).slice().sort((a, b) => (b.t || 0) - (a.t || 0));
         const lang = getLang();
         this.html('moneyWithdrawalList', rows.length
-            ? rows.map(w => `<div class="row"><span class="row-main"><span class="row-title">${esc(w.party || '—')}${w.note ? ` · ${esc(w.note)}` : ''}</span><span class="row-meta">${esc(formatDay(w.t, { lang }))}${SyncStatus.chipHtml(w.id)}</span></span><span class="row-amt">${moneyHtml(w.amount, TM)}</span></div>`).join('')
+            ? rows.map(w => `<div class="row"><span class="row-main"><span class="row-title">${esc(w.party || '—')}${w.note ? ` · ${esc(withdrawalNoteText(w.note))}` : ''}</span><span class="row-meta">${esc(formatDay(w.t, { lang }))}${SyncStatus.chipHtml(w.id)}</span></span><span class="row-amt">${moneyHtml(w.amount, TM)}</span></div>`).join('')
             : emptyState({ icon: 'banknote', title: t('ui.money.no_withdrawals') }));
         const people = [...new Set((AppState.withdrawalsHistory || []).map(w => w.person).filter(Boolean))];
         this.html('moneyWdPeople', people.map(p => `<option value="${esc(p)}">`).join(''));
@@ -856,7 +860,7 @@ export const MoneyManager = {
         };
         let committed;
         try {
-            ({ committed } = FirebaseService.startSaveWithdrawal({ amount, person, purpose: val('moneyWdPurpose') || 'Personal Use', date, createdAt: new Date().toISOString() }));
+            ({ committed } = FirebaseService.startSaveWithdrawal({ amount, person, purpose: val('moneyWdPurpose') || WITHDRAWAL_PURPOSE_PERSONAL, date, createdAt: new Date().toISOString() }));
         } catch (e) {
             failed(e);
             return;
@@ -1055,13 +1059,29 @@ export const MoneyManager = {
         }
     },
 
-    /** AC12 / AC5: the page's dues agree with Outstanding's rule, items add up to sales. */
+    /**
+     * The check line says what Diagnostics › Number checks says (and, through its daily flags, Today's Day report):
+     * the same checks (runNumberChecks) with the same ₹1 allowance, plus AC10 (items add up to sales).
+     */
     renderChecks({ m }) {
-        const items = itemSummary(m);
-        const okItems = addsUp(items, 'sales', m.M1.total);
-        const okStock = !m.M17 || Math.abs(m.M17.gap) <= 100;
-        const ok = okItems && okStock;
+        const okItems = addsUp(itemSummary(m), 'sales', m.M1.total);
+        const ok = okItems && !failedChecks(this.numberChecks()).length;
         this.html('moneyChecks', `<button type="button" class="notice ins-checkline ${ok ? 'pos ok' : 'warn'}" data-go="diagnostics">${ok ? icon('check', 'i-sm') : icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">${ok ? '✓' : '⚠'} </span>${esc(t(ok ? 'ui.money.checks_ok' : 'ui.money.checks_warn'))}</span></button>`);
+    },
+
+    /** runNumberChecks on the loaded data, once per data change (no drawer session: AC6 is Today › Cash's). */
+    numberChecks() {
+        const sig = dataSignature();
+        if (this.checksCache?.sig !== sig) {
+            this.checksCache = {
+                sig,
+                results: runNumberChecks({
+                    items: AppState.items || [], purchases: AppState.purchaseHistory || [], wholesaleSales: AppState.salesHistory || [],
+                    retailSales: AppState.retailSalesHistory || [], stockAdjustments: AppState.stockAdjustments || []
+                }, { fullHistory: isFullHistoryLoaded() })
+            };
+        }
+        return this.checksCache.results;
     },
 
     // ---- month snapshots
@@ -1248,7 +1268,7 @@ export const MoneyManager = {
             const go = e.target.closest('[data-go]');
             if (go) { e.preventDefault(); window.app?.nav?.showTab(go.dataset.go); return; }
             const day = e.target.closest('[data-day]');
-            if (day && day.dataset.day) { window.app?.nav?.showTab('cash-management'); return; }
+            if (day && day.dataset.day) { this.openCashDay(day.dataset.day); return; }
             const month = e.target.closest('[data-month]');
             if (month && month.dataset.month) {
                 setInsightsContext({ preset: month.dataset.month === monthKeyOf(Date.now()) ? 'this-month' : `month:${month.dataset.month}` });
@@ -1264,6 +1284,15 @@ export const MoneyManager = {
         };
         page.addEventListener('click', handler);
         page.addEventListener('keydown', handler);
+    },
+
+    /** A day of the Money in and out chart: Today › Cash, with that day's drawer open. */
+    openCashDay(key) {
+        const nav = window.app?.nav;
+        if (!nav) return Promise.resolve();
+        return Promise.resolve(nav.showTab('cash-management'))
+            .then(() => window.app?.cashManagement?.showDetails?.(key))
+            .catch(e => console.warn('Money: opening the cash day failed:', e));
     },
 
     openBreakdown(cardId) {
