@@ -1,6 +1,6 @@
 # Decision log
 
-> **Status:** Living log · **Owner:** Hitesh (owner) · **Last reviewed:** 2026-11-21
+> **Status:** Living log · **Owner:** Hitesh (owner) · **Last reviewed:** 2026-12-04
 >
 > **What this file is:** a short record of decisions already made, and why, so nobody re-argues
 > them. It links to the authoritative home of each rule and never replaces it: the rules
@@ -54,6 +54,8 @@ this repo.
 | D-025 | A recurring-bill payment is one expense; everyone with the page pays | Accepted |
 | D-026 | Worker pay is one expense too (Salaries) | Accepted |
 | D-027 | Stock page: one summary line, one Needs attention row, weights at one decimal | Accepted |
+| D-028 | Gemini privacy: synthetic data only on the free tier | Accepted |
+| D-029 | Cash-gap investigator (#558): owner only, dev first, low limits, checks-only fallback | Accepted |
 
 ---
 
@@ -224,3 +226,16 @@ this repo.
 - **Options** Old app's list only (totals behind ⓘ) · keep our page arranged clean (chosen after the owner's second look).
 - **Decision** Short tabs (Stock | Adjust | Not selling); one summary line "37 items · 1,77,340.7 kg · ≈₹86,54,892" with the value note behind ⓘ; one closed one-line disclosure "Needs attention (N)" (hidden at 0) holding the doubtful-rate line (details behind ⓘ, Open ›) and the low / below-zero items; then search and the list (name + ₹/kg left, kg coloured + ≈₹ right). Stock's kg are at exactly one decimal through the shared `formatWeight(kg, { maxDecimals: 1 })`. Calculations unchanged.
 - **Confirmation** `stock-adjust.test.js` (Needs attention), `tests/oracle/screens.test.js` (summary line, rows), `pages-pinned.expected.json`, `money.test.js` (formatWeight).
+
+### D-028 — Gemini privacy: synthetic data only on the free tier
+- **Status** Accepted · **Date** 2026-12-04 · **Decider** Agent, on the owner's "go" for #558 (the owner may override with a new entry) · **Related** #558, D-015, [ai.md](../ai.md), [security.md](../security.md) "Privacy"
+- **Context** On the free (unpaid) tier, Google's Gemini API terms say not to send sensitive or confidential information, and free-tier content may be used to improve Google's products. Shop bills (amounts, party names, who was paid what) are confidential. Photo of weights (D-015) is the one exception the owner accepted: a sheet of weights only.
+- **Decision** Any new AI feature that sends shop data (bills, parties, amounts, cash) is built and evaluated on **synthetic data on `bahi-happa-dev` only**. Real shop data goes to Gemini only after a **recorded owner decision** here: either the paid tier (Blaze; check then that its terms still say content isn't used to improve Google's products) or a written check that what is sent isn't sensitive. Even then: no phone numbers, party names replaced by stable aliases on the phone, only the fields a tool needs.
+- **Consequences** #558 PR 2 runs on dev with sample data; live keeps the checks-only answer (D-029). Photo of weights is unchanged.
+- **Confirmation** The dev-only gate and its test in #558 PR 2; [ai.md](../ai.md) "Privacy"; review rule `no-external-ml-api`.
+
+### D-029 — Cash-gap investigator (#558): owner only, dev first, low limits, checks-only fallback
+- **Status** Accepted · **Date** 2026-12-04 · **Decider** Agent, on the owner's "go" (the four open questions of #558; the owner may override with a new entry) · **Related** #558, D-028, [ai.md](../ai.md), [calculations.md](../calculations.md) ASK-8
+- **Decision** (1) **Data to Gemini:** not real bill details for now (D-028); synthetic only, and party names never, even after D-028 allows real data (aliases instead). (2) **Who:** the owner only, in PR 1 (checks-only) and PR 2 (AI); managers only by a later entry. (3) **Limit:** at most 10 AI investigations per owner per phone per day, at most 8 tool calls per question, and the Firebase AI Logic per-user limit lowered from 100 to 5 requests a minute; past any limit, offline or on any error the answer is the checks-only one. (4) **Where first:** `bahi-happa-dev` with synthetic data, behind an owner-only switch that is off by default; live only after the eval gate passes and D-028's real-data decision is recorded. Model pinned (`gemini-3.5-flash-lite`, as photo of weights), through Firebase AI Logic with App Check. Money stays in code: the AI picks what to look at and words the answer; every rupee and bill comes from the ASK-8 functions.
+- **Consequences** PR 1 ships the checks-only answer to everyone's app but shows it to owners only; no Firestore rules change, no new reads.
+- **Confirmation** `tests/oracle/cash-gap.test.js` (24 Nov golden case), `www/js/__tests__/cash-gap.test.js` (owner only, links, no server read); PR 2's scripted-model tests (see [ai.md](../ai.md)).

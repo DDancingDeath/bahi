@@ -35,5 +35,17 @@ Insights › Seasons' stats, at once and with no bills read (a few reads, about 
 It is kg × rate before labour, so it can differ a little from the bill-by-bill figure; it is not
 shown for one party's bills or for a report by party or month.
 
+**Why is the cash short? (ASK-8, #558, owner only).** Ask "aaj cash kam kyon", "why is today's cash
+short?" or "कल का कैश क्यों नहीं मिला" after the cash is closed with a count. Ask shows the day's
+expected cash, the count and the difference, then the bills that could explain it, most likely first:
+a bill whose money is not all marked as cash, online or due, a bill cancelled with cash on it and not
+entered again (a cancelled bill that was entered again is fine and not shown), a bill saved twice, and
+bills or expenses that changed after the close. Each one says what the difference would become if it
+were the cause, and its bill number opens that bill, as in History. Then the best explanation, one
+question per bill to ask the worker, and an expense that looks like paying a bill's due while the bill
+still shows the due (open Dues to record it there). A difference under ₹50 is normal: Ask says nothing
+unusual. It checks today, yesterday or the day before, from what is already on this phone (no internet
+needed, no data read); for an older day open Cash. These are the app's own checks, with no AI.
+
 **Managers** with Statements on see the same reports in kg and bill counts only (no amounts or
 rates, no Excel), from the bills on their phone; a longer period needs the owner.
