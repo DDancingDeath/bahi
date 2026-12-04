@@ -2,13 +2,18 @@
 
 Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [rates.hi.md](rates.hi.md). The codes in brackets are spec IDs in [calculations.md](../calculations.md).
 
-The item list with purchase, sale and wholesale rates, each with ₹ ("Buy ₹25, ₹25.50"; "—" when there is none). Every change is kept in the
+The item list with purchase, sale and wholesale rates in ₹ per kg ("25", "25.50"; "—" when there is none). Every change is kept in the
 rate history (also Excel imports). The most used items come first; tick **A–Z order** to sort
 by name (kept on this phone). Renaming an item asks first and is kept in the rate history.
 
 **Layout (owner decision, 2026-12-04).** One table on every screen: **Item | Buy | Retail | Wholesale**, each rate column
-tinted in its colour (the same as the History dots). The header row and the Item column stay in place; on a narrow phone the
-table scrolls sideways inside its box, never the page. Tap a row (or focus it and press Enter) to edit the item. Search finds
+tinted in its colour (the same as the History dots). The header row stays in place.
+
+**Fits the phone (owner decision, 2026-12-04).** The table fits a 360 px phone without sideways scrolling: fixed
+columns (Item about a third, each rate column about a fifth), the unit said once as **₹/kg** under **Item**, the rate cells
+show numbers only (thousands with commas, paise only when the rate has them), and several rates stand one per line in the
+cell (a single rate is one line). A long item name wraps to at most two lines. Only on a screen narrower than about
+340 px does the table scroll sideways inside its box (touch, trackpad or Shift + mouse wheel), never the page. Tap a row (or focus it and press Enter) to edit the item. Search finds
 an item by its English or Hindi name. **Show archived** and **A–Z order** sit in the **⋯** at the right of the search box
 (a dot on ⋯ while either is on); archived items show greyed with an **Archived** tag.
 

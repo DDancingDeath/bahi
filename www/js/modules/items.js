@@ -26,7 +26,7 @@ import { friendlyError } from '../utils/friendly-error.js';
 import { attachScrollCue } from '../ui/scroll-cue.js';
 import { CHANGED_ELSEWHERE, isOffline, writeErrorKey } from '../utils/write-conflict.js';
 import { suggestHindiName, suggestEnglishName, autofillValue } from '../utils/item-name-autofill.js';
-import { formatRate, formatKg, UNKNOWN_AMOUNT } from '../utils/money.js';
+import { formatRate, formatKg, formatAmount, UNKNOWN_AMOUNT } from '../utils/money.js';
 import { icon } from '../ui/icons.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
 
@@ -723,7 +723,10 @@ const ItemsManager = {
                 ? item.hindiName 
                 : item.name;
             
-            const rateList = (list) => (Array.isArray(list) && list.length ? list.map(formatRate).join(', ') : UNKNOWN_AMOUNT);
+            // Numbers only (the header says ₹/kg once), one rate per line
+            const rateList = (list) => (Array.isArray(list) && list.length
+                ? list.map(r => `<span class="rate-line">${Helpers.escapeHtml(formatAmount(r, 'rate'))}</span>`).join('')
+                : Helpers.escapeHtml(UNKNOWN_AMOUNT));
             const purchaseRates = rateList(item.rates);
             const wholesaleRates = rateList(item.wholesaleRates);
             const saleRates = rateList(item.saleRates);
@@ -744,7 +747,8 @@ const ItemsManager = {
             const row = document.createElement('tr');
             if (archived) row.classList.add('is-archived');
             
-            const nameHtml = `${Helpers.escapeHtml(displayName || item.name || '-')}${archivedChip}`;
+            const shown = displayName || item.name || '-';
+            const nameHtml = `<span class="rates-name-text" title="${Helpers.escapeHtml(shown)}">${Helpers.escapeHtml(shown)}</span>${archivedChip}`;
             if (!isStaff) {
                 row.classList.add('is-clickable');
                 row.tabIndex = 0;
@@ -760,9 +764,9 @@ const ItemsManager = {
             // Staff: name, buy, retail. Others: name, buy, retail, wholesale
             row.innerHTML = `
                     <th scope="row" class="rates-name">${nameHtml}</th>
-                    <td data-perm="purchaseRates" class="rates-figs rates-col-buy">${Helpers.escapeHtml(purchaseRates)}</td>
-                    <td class="rates-figs rates-col-retail">${Helpers.escapeHtml(saleRates)}</td>${isStaff ? '' : `
-                    <td class="wholesale-column rates-figs rates-col-wholesale">${Helpers.escapeHtml(wholesaleRates)}</td>`}
+                    <td data-perm="purchaseRates" class="rates-figs rates-col-buy">${purchaseRates}</td>
+                    <td class="rates-figs rates-col-retail">${saleRates}</td>${isStaff ? '' : `
+                    <td class="wholesale-column rates-figs rates-col-wholesale">${wholesaleRates}</td>`}
                 `;
             tbody.appendChild(row);
         });
