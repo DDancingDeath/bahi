@@ -3,11 +3,11 @@
  * @fileoverview One-line takeaways for Money and Insights (docs/insights-redesign.md
  * §5.1, §5.5): plain sentences built from figures and comparisons, as i18n keys
  * + params (catalogues: ui.tk.*). Pure; the page translates and escapes them.
- * Each takeaway may carry a `link` (route) for its next step.
+ * Each takeaway may carry a `link` (route) for its next step; one that only says the headline again is `restates`.
  * @module utils/takeaways
  */
 
-/** @typedef {{key: string, params?: Rec, link?: string}} Takeaway */
+/** @typedef {{key: string, params?: Rec, link?: string, restates?: boolean}} Takeaway restates: only says the headline again (shown behind an ⓘ) */
 
 const dirOf = (/** @type {?{dir: string}|undefined} */ c) => (c ? c.dir : null);
 
@@ -33,9 +33,9 @@ export function profitTakeaways({ profit, vsLastYear, vsPrevious, lastYearLabel,
     const amount = Math.abs(Math.round(profit));
     const cmp = vsLastYear || vsPrevious;
     const label = vsLastYear ? lastYearLabel : previousLabel;
-    if (profit < 0) out.push({ key: 'ui.tk.loss', params: { amount } });
+    if (profit < 0) out.push({ key: 'ui.tk.loss', params: { amount }, restates: true });
     else if (cmp) out.push({ key: `ui.tk.profit_${cmp.dir}`, params: { amount, pct: Math.abs(cmp.pct), when: label } });
-    else out.push({ key: 'ui.tk.profit', params: { amount } });
+    else out.push({ key: 'ui.tk.profit', params: { amount }, restates: true });
     if (driver && driver.name && Math.round(driver.diff) !== 0) {
         out.push({ key: driver.diff > 0 ? 'ui.tk.driver_up' : 'ui.tk.driver_down', params: { item: driver.name, amount: Math.abs(Math.round(driver.diff)) }, link: 'insights-items' });
     }
@@ -67,7 +67,7 @@ export function noSalesTakeaway({ count, day = false, week = false, month = null
  */
 export function cashTakeaways({ net, out }) {
     /** @type {Takeaway[]} */
-    const res = [{ key: net >= 0 ? 'ui.tk.cash_in' : 'ui.tk.cash_out', params: { amount: Math.abs(Math.round(net)) } }];
+    const res = [{ key: net >= 0 ? 'ui.tk.cash_in' : 'ui.tk.cash_out', params: { amount: Math.abs(Math.round(net)) }, restates: true }];
     const parts = [['purchases', out.atPurchase], ['dues_paid', out.duePaid], ['expenses', out.expenses]].filter(([, v]) => v > 0)
         .sort((a, b) => b[1] - a[1]);
     if (parts.length) res.push({ key: `ui.tk.biggest_out_${parts[0][0]}`, params: { amount: Math.round(parts[0][1]) } });
@@ -121,7 +121,7 @@ export function worthTakeaways({ worth, change, receivable, sinceLabel, accounts
     if (worth === null || worth === undefined) return [{ key: 'ui.tk.worth_unknown', link: 'stock' }];
     const out = [];
     if (change && change.dir !== 'same') out.push({ key: `ui.tk.worth_${change.dir}`, params: { amount: Math.abs(Math.round(change.diff)), when: sinceLabel } });
-    else out.push({ key: 'ui.tk.worth', params: { amount: Math.round(worth) } });
+    else out.push({ key: 'ui.tk.worth', params: { amount: Math.round(worth) }, restates: true });
     if (receivable > 0) out.push({ key: 'ui.tk.worth_receivable', params: { amount: Math.round(receivable) }, link: 'due' });
     return out;
 }

@@ -254,7 +254,13 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   its ⚠ / ✓ status words that way beside the sprite icon).
 - **Money, Insights, Statements (5.7)**: plain hero figures (`.hero-num`), section titles above panels of `.row`s,
   Cash in / out as `.metrics`, `.tabs` for the sections and `.seg` for sub-views, `.notice` caveats and checks,
-  `.empty`, `.table`; `.ins-line` is the hook (oracle, number audit, statement print).
+  `.empty`, `.table`; `.ins-line` is the hook (oracle, number audit, statement print). Money (owner, 2026-12-04): the
+  period is one row at 360 px (`.period.period-compact`: ‹ label › with the label on one line, the period menu as a calendar
+  icon over its `<select>` (`.period-menu`), Compare & share as a sliders icon button); captions that only explain a figure
+  (profit, cash drawer, accounts, the labour notes, a takeaway that only restates its headline, `restates`) are behind an
+  **Info tip**; goods sold before their purchase was written are one `warningHtml` row "⚠ Cost not known (n items)"; labour
+  is one line on Spending ("Labour ₹… ›") and lives on the Labour tab in Today's order (Deducted · Estimated pay · Paid);
+  money in / out use Today's words (Total in, Total out, Net).
 - **Billing (3.5)**: the totals are a plain panel (the payable is the big ink figure, Total paid a plain row);
   each payment row has a plain tick box (`.pay-fill > #cashCheckbox` …, a 44 px label, no visible word; named
   "Rest in cash" …): ticking puts what the other rows leave unpaid there, unticking puts 0, and it is ticked whenever the row
