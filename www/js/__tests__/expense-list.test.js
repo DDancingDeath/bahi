@@ -196,6 +196,13 @@ describe('Expenses page: search, templates and totals (#90)', () => {
         ExpensesManager.stopReplacing();
     });
 
+    test('every expenses.* action in the page is in the app table (main.js)', () => {
+        const main = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+        const table = main.slice(main.indexOf('    expenses: {'), main.indexOf('\n    },', main.indexOf('    expenses: {')));
+        const called = new Set([...TEMPLATE.matchAll(/expenses\.(\w+)\(/g)].map(m => m[1]));
+        expect([...called].filter(name => !new RegExp(`\\b${name}:`).test(table))).toEqual([]);
+    });
+
     test('names are escaped in Quick fill and the type filter', () => {
         AppState.expensesHistory = [{ id: 'x', category: 'business', type: '<img src=x onerror=alert(1)>', amount: 5, date: '31/10/2026, 9:00:00 am', timestamp: 1 }];
         ExpensesManager.renderexpensesHistory();

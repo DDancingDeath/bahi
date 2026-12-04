@@ -1529,7 +1529,9 @@ window.app = {
         reenterExpenseFromModal: () => withExpenses(m => m.reenterExpenseFromModal()),
         toggleVoided: (show) => withExpenses(m => m.toggleVoided(show)),
         onSearch: (category) => withExpenses(m => m.onSearch(category)),
-        applyTemplate: (category, index) => withExpenses(m => m.applyTemplate(category, index))
+        applyTemplate: (category, select) => withExpenses(m => m.applyTemplate(category, select)),
+        toggleDetails: (category) => withExpenses(m => m.toggleDetails(category)),
+        setDetailsOpen: (category, open) => withExpenses(m => m.setDetailsOpen(category, open))
     },
     
     // Anomalies (#187, #40): Day report card on Today + Anomalies page (anomalies.js is imported on first use)
