@@ -9,11 +9,22 @@ total and count (T5), and the cash drawer counts them (C3).
 
 The form shows Expense type, Person name and Amount, then one closed row with the date, how it
 was paid and any remarks ("Today · Cash"); tap it to change them. It opens by itself when the date
-or mode needs fixing, or when a re-entered expense has another day, Online or remarks, and closes
+or mode needs fixing, or when an expense being edited has another day, Online or remarks, and closes
 again after a save. **Quick fill** is one dropdown above the form (the newest entries as
 "Type · Name · ₹amount"): picking one fills type, name and amount, nothing is saved.
 Owner decision 2026-12-04: Quick fill is a dropdown, not chips, and the date / paid by / remarks
 stay collapsed until needed.
+
+**Edit** (an expense's details: Close | Edit | Void; owner decision 2026-12-04): the expense's section opens
+with the form filled in (type, name, amount, date, paid by, remarks) under "Editing expense" with
+**Cancel**. Nothing changes until **Save**: the save voids the old entry and saves the corrected one in
+one write (VOID-EXP), so leaving or cancelling loses nothing. The same people as Void (the owner any
+expense, a manager any, a member their own, inside the role's edit days; a salary expense the owner
+only), with the internet. Edit is off, with the reason, for a recurring-bill payment (edit it from
+Recurring bills), a worker's pay (from Workers) and a day older than the role may enter now (Void still
+works). The old entry stays behind **Show voided** marked "Edited" (who and when, and **See new
+entry**); the new one shows a small "Edited" mark and **See earlier entry**. A cash expense edited on
+a day whose cash is closed: that day keeps its count (C3).
 
 Each history (business and personal) starts with today's and this month's totals, then one row:
 the search box and a **Filters** button. Filters opens a panel under the row with the expense

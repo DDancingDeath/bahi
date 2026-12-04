@@ -42,6 +42,8 @@ export class AuditService {
         RECORD_EXPENSE: 'RECORD_EXPENSE',
         // An expense kept but left out of every total (#99)
         VOID_EXPENSE: 'VOID_EXPENSE',
+        // Edit (2026-12-04): an expense voided and replaced by its corrected entry in one write
+        EDIT_EXPENSE: 'EDIT_EXPENSE',
         // Cash day opened / counted and closed (#85)
         CASH_OPEN: 'CASH_OPEN',
         CASH_CLOSE: 'CASH_CLOSE',

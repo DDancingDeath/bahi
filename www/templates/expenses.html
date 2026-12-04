@@ -11,6 +11,11 @@
             <select class="input exp-templates" id="businessExpenseTemplates" hidden aria-label="Quick fill" data-i18n-aria-label="ui.expenses.templates_label" data-onchange="expenses.applyTemplate('business', this)"></select>
 
             <div class="panel panel-pad exp-form">
+            <div class="notice info" id="businessExpenseEditNotice" role="status" hidden>
+                <svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-history"/></svg>
+                <span class="grow" data-i18n="ui.expenses.editing_notice">Editing expense. Save replaces it; nothing changes until then.</span>
+                <button type="button" class="btn btn-text btn-sm" data-onclick="expenses.cancelExpenseEdit()" data-i18n="ui.modals.cancel">Cancel</button>
+            </div>
             <div class="field-float">
                 <label for="businessExpenseType" data-i18n="ui.expenses.expense_type">Expense type</label>
                 <input type="text" class="input" id="businessExpenseType" enterkeyhint="next" list="businessExpenseTypeOptions" placeholder="Enter expense type" data-i18n-placeholder="ui.expenses.enter_expense_type" />
@@ -98,6 +103,11 @@
             <select class="input exp-templates" id="personalExpenseTemplates" hidden aria-label="Quick fill" data-i18n-aria-label="ui.expenses.templates_label" data-onchange="expenses.applyTemplate('personal', this)"></select>
 
             <div class="panel panel-pad exp-form">
+            <div class="notice info" id="personalExpenseEditNotice" role="status" hidden>
+                <svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-history"/></svg>
+                <span class="grow" data-i18n="ui.expenses.editing_notice">Editing expense. Save replaces it; nothing changes until then.</span>
+                <button type="button" class="btn btn-text btn-sm" data-onclick="expenses.cancelExpenseEdit()" data-i18n="ui.modals.cancel">Cancel</button>
+            </div>
             <div class="field-float">
                 <label for="personalExpenseType" data-i18n="ui.expenses.expense_type">Expense type</label>
                 <input type="text" class="input" id="personalExpenseType" enterkeyhint="next" list="personalExpenseTypeOptions" placeholder="Enter expense type" data-i18n-placeholder="ui.expenses.enter_expense_type" />
@@ -188,7 +198,7 @@
                 </div>
                 <div class="dialog-actions exp-dialog-actions">
                     <button type="button" class="btn btn-ghost" data-dismiss data-onclick="expenses.closeExpenseDetails()" data-i18n="ui.common.close">Close</button>
-                    <button type="button" class="btn btn-tonal" id="expenseReenterBtn" data-onclick="expenses.reenterExpenseFromModal()"><span data-i18n="ui.expenses.reenter_btn">Void &amp; re-enter</span></button>
+                    <button type="button" class="btn btn-tonal" id="expenseEditBtn" data-onclick="expenses.editExpenseFromModal()"><span data-i18n="ui.expenses.edit_btn">Edit</span></button>
                     <button type="button" class="btn danger" id="expenseVoidBtn" data-onclick="expenses.voidExpenseFromModal()"><span data-i18n="ui.expenses.void_btn">Void</span></button>
                 </div>
             </div>

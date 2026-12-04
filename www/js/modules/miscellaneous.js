@@ -29,8 +29,8 @@ import { can, canOpenTab, canVoidExpenseWith } from '../utils/role-access.js';
 import { expenseTypeLabelKey, isLinkedExpense } from '../utils/linked-expense.js';
 import { expenseMode, formatAmount, isActiveExpense, isPersonalExpense, moneyText } from '../utils/money.js';
 import { entryAmount } from '../utils/calc/billing.js';
-import { DEFAULT_EXPENSE_MODE, expenseDateFields, expenseDayRange, validateExpenseEntry } from '../utils/expense-entry.js';
-import { toLocalISODate, formatDate } from '../utils/dates.js';
+import { DEFAULT_EXPENSE_MODE, expenseDateFields, expenseDayRange, isEditedExpense, validateExpenseEntry } from '../utils/expense-entry.js';
+import { toLocalISODate, formatDate, formatDayTime } from '../utils/dates.js';
 import { personalDayKey } from '../utils/personal-expenses.js';
 import { sessionForDate } from '../utils/cash-session.js';
 import { expenseTemplates, expenseTotals, expenseTypes, filterExpenses, isExpenseSearch, sameExpenseType } from '../utils/expense-list.js';
@@ -63,9 +63,10 @@ const currentUserInfo = () => ({ uid: AppState.currentUser?.uid, role: AppState.
  */
 export class ExpensesManager {
     /**
-     * Voided expense being entered again ({ id, category }), or null (#99): the
-     * next save of that category is the corrected expense, linked by `replacesId`.
-     * @type {{id: string, category: string}|null}
+     * Expense being edited ({ id, category, expense }), or null (2026-12-04): its section's form holds
+     * it, and the next save of that category voids it and saves the corrected one (`replacesId`) in one
+     * transaction. Nothing changes until that save.
+     * @type {{id: string, category: string, expense: Object}|null}
      */
     static replacing = null;
 
@@ -86,15 +87,15 @@ export class ExpensesManager {
     static pendingExpense = null;
 
     /**
-     * Create a new expense. Expenses are never changed in place (#99): a
-     * correction voids the old one and saves a new one with `replacesId`.
+     * Create a new expense. Expenses are never changed in place (#99): an Edit
+     * voids the old one and saves a new one with `replacesId` (persistEdit).
      * @param {Object} expense - Expense built from the form
      * @returns {Promise<false|null>} false when saved; null if this phone refused it
      *   or has not confirmed storing it (message already shown)
      */
     static async persistExpense(expense) {
         const replacing = this.replacing?.category === expense.category ? this.replacing : null;
-        if (replacing) expense.replacesId = replacing.id;
+        if (replacing) return this.persistEdit(expense, replacing);
         // Shown at once (also offline); the listener reconciles it (#89). A save
         // after "not confirmed" reuses that expense's id so it can't duplicate.
         const pending = this.pendingExpense?.category === expense.category ? this.pendingExpense : null;
@@ -121,7 +122,49 @@ export class ExpensesManager {
         }
         forget();
         if (ok !== true) return null;
-        if (replacing && this.replacing === replacing) this.stopReplacing(false);
+        return false;
+    }
+
+    /**
+     * Saves an Edit (2026-12-04): the old expense is voided (reason "Edited") and the corrected one saved
+     * with `replacesId`, in one transaction. Needs the internet, as a void; on any failure nothing
+     * changed and the form keeps the entry.
+     * @param {Object} expense from the form
+     * @param {{id: string, category: string, expense: Object}} replacing
+     * @returns {Promise<false|null>} false when saved; null when not (message shown)
+     */
+    static async persistEdit(expense, replacing) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            UIManager.showToast(t('msg.expenses.void_needs_internet'));
+            return null;
+        }
+        const old = this.findExpense(replacing.id, replacing.category) || replacing.expense;
+        if (!canVoidExpenseWith(old, currentUserInfo())) {
+            UIManager.showToast(t(EXPENSE_LOCKED_KEY), 4000);
+            return null;
+        }
+        const audit = AuditService.entry(AuditService.ACTIONS.EDIT_EXPENSE, {
+            expenseId: replacing.id,
+            category: replacing.category,
+            before: { amount: old.amount, type: old.type ?? '', day: old.day || personalDayKey(old.date), paymentMode: expenseMode(old) },
+            after: { amount: expense.amount, type: expense.type, day: expense.day, paymentMode: expense.paymentMode }
+        });
+        try {
+            const { record } = await FirebaseService.replaceExpense(replacing.id, expense, { audit });
+            expense.id = record.id;
+            expense.replacesId = record.replacesId;
+        } catch (error) {
+            console.error('Expense edit failed:', error);
+            UIManager.showToast(isPermissionDenied(error) ? t(EXPENSE_LOCKED_KEY)
+                : error?.code === 'already-voided' ? t('msg.expenses.already_voided')
+                    : error?.code === 'linked' ? t('msg.expenses.edit_linked')
+                        : error?.code === 'wrong-section' ? t('msg.expenses.edit_wrong_section')
+                            : t('msg.expenses.edit_failed'), 5000);
+            this.refreshExpenseViews();
+            return null;
+        }
+        if (this.replacing === replacing) this.stopReplacing(false);
+        this.refreshExpenseViews();
         return false;
     }
 
@@ -570,11 +613,13 @@ export class ExpensesManager {
         }
         container.innerHTML = `<div class="panel exp-list">${expenses.map(payment => {
             const voided = !isActiveExpense(payment);
+            // An Edit's old entry says "Edited", not "Voided"; the entry that replaced it has a small "Edited" too
+            const chipKey = voided ? (isEditedExpense(payment) ? 'ui.expenses.edited_chip' : 'ui.void.chip') : payment.replacesId ? 'ui.expenses.edited_chip' : '';
             return `
             <div class="row exp-row${voided ? ' is-voided' : ''}" data-onclick="expenses.viewExpenseDetails('${Helpers.escapeJsAttr(payment.id)}', '${category}')">
                 <div class="row-main">
                     ${payment.personName ? `<div class="row-title">${Helpers.escapeHtml(payment.personName)}</div>` : ''}
-                    <div class="exp-row-type">${Helpers.escapeHtml(typeLabel(payment.type))}${voided ? ` <span class="tag">${tx('ui.void.chip')}</span>` : ''} ${SyncStatus.chipHtml(payment.id)}</div>
+                    <div class="exp-row-type">${Helpers.escapeHtml(typeLabel(payment.type))}${chipKey ? ` <span class="tag"${voided ? '' : ' data-edited'}>${tx(chipKey)}</span>` : ''} ${SyncStatus.chipHtml(payment.id)}</div>
                     ${payment.remarks ? `<div class="row-meta exp-row-note">${icon('file', 'i-sm')} ${Helpers.escapeHtml(payment.remarks)}</div>` : ''}
                     <div class="row-meta">${icon('calendar', 'i-sm')} ${Helpers.escapeHtml(formatDate(payment.date, 'datetime') || payment.date)} • ${modeLabel(payment)}${payment.createdByName ? ` • ${tx('ui.outstanding.by_name', { name: payment.createdByName })}` : ''}</div>
                 </div>
@@ -691,8 +736,13 @@ export class ExpensesManager {
         window.currentExpenseId = String(expense.id);
         window.currentExpenseCategory = category;
 
+        // Hide what the rules would refuse (#99): void and edit inside the role's edit window
+        const allowed = canVoidExpenseWith(expense, currentUserInfo());
+        const editHintKey = allowed ? this.editBlockedKey(expense) : '';
         const content = `
-            ${voidedBannerHtml(expense)}
+            ${isEditedExpense(expense) ? this.editedBannerHtml(expense, category) : voidedBannerHtml(expense)}
+            ${expense.replacesId && isActiveExpense(expense) ? `<div class="notice info" data-edited-from>${icon('history', 'i-sm')}<span class="grow">${tx('ui.expenses.edited_new')}</span>
+                <button type="button" class="btn btn-text btn-sm" data-onclick="expenses.viewExpenseDetails('${Helpers.escapeJsAttr(String(expense.replacesId))}', '${Helpers.escapeJsAttr(category)}')">${tx('ui.expenses.open_old_version')}</button></div>` : ''}
             <div class="exp-detail-figure">
                 <div class="metric-label">${tx('ui.outstanding.sort_amount')}</div>
                 <div class="display-num">${moneyHtml(expense.amount, { exact: true })}</div>
@@ -709,19 +759,57 @@ export class ExpensesManager {
             <div class="notice exp-detail-note">${icon('file', 'i-sm')}<div class="grow"><b>${tx('ui.expenses.d_remarks')}</b>${Helpers.escapeHtml(expense.remarks)}</div></div>
             ` : ''}
             ${linkedNoteKey(expense) ? `<p class="notice info" data-linked-bill>${tx(linkedNoteKey(expense))}</p>` : ''}
+            ${editHintKey ? `<p class="notice info" id="expenseEditHint">${icon('info', 'i-sm')}<span class="grow">${tx(editHintKey)}</span></p>` : ''}
             ${this.mayLinkBill(expense, category) ? `<button type="button" class="btn btn-tonal btn-sm" data-onclick="recurring.linkFrom('${Helpers.escapeJsAttr(String(expense.id))}')">${tx('ui.expenses.link_bill')}</button>` : ''}
         `;
 
         document.getElementById('expenseDetailsContent').innerHTML = content;
-        // Hide what the rules would refuse (#99): void inside the role's edit window
-        const allowed = canVoidExpenseWith(expense, currentUserInfo());
         const voidBtn = document.getElementById('expenseVoidBtn');
         if (voidBtn) voidBtn.style.display = allowed ? '' : 'none';
-        // Re-entry on the same day must still be inside the role's back-dating window
-        const reenterBtn = document.getElementById('expenseReenterBtn');
-        // A bill payment's or worker pay's expense is corrected on its page (void, then record again), never re-entered here
-        if (reenterBtn) reenterBtn.style.display = allowed && !isLinkedExpense(expense) && !this.reenterProblem(expense) ? '' : 'none';
+        // Edit: shown wherever Void is; off (with the reason above) for a linked expense or a day the role can't enter now
+        const editBtn = document.getElementById('expenseEditBtn');
+        if (editBtn) {
+            editBtn.style.display = allowed ? '' : 'none';
+            editBtn.disabled = !!editHintKey;
+            if (editHintKey) editBtn.setAttribute('aria-describedby', 'expenseEditHint');
+            else editBtn.removeAttribute('aria-describedby');
+        }
         UIManager.openSheet(document.getElementById('expenseDetailsOverlay'));
+    }
+
+    /**
+     * The old entry of an Edit (voided with reason "Edited"): who edited it and when, and a link to the
+     * entry that replaced it when that one is loaded.
+     * @param {Object} expense
+     * @param {'business'|'personal'} category
+     * @returns {string} HTML
+     */
+    static editedBannerHtml(expense, category) {
+        const when = formatDayTime(expense.voidedAt);
+        const by = expense.voidedByName || '';
+        const line = by ? tx('ui.expenses.edited_by', { name: by, when: when || '—' }) : (when ? tx('ui.expenses.edited_when', { when }) : '');
+        const newer = AppState.expensesHistory.find(e => e && String(e.replacesId) === String(expense.id)
+            && (category === 'personal') === isPersonalExpense(e));
+        return `<div class="notice bill-voided-notice" role="status" data-edited-old>
+            <span class="voided-chip">${tx('ui.expenses.edited_chip')}</span>
+            <div class="bill-voided-notice__reason">${tx('ui.expenses.edited_old')}</div>
+            ${line ? `<div class="bill-voided-notice__by">${line}</div>` : ''}
+            ${newer ? `<button type="button" class="btn btn-text btn-sm" data-onclick="expenses.viewExpenseDetails('${Helpers.escapeJsAttr(String(newer.id))}', '${Helpers.escapeJsAttr(category)}')">${tx('ui.expenses.open_new_version')}</button>` : ''}
+        </div>`;
+    }
+
+    /**
+     * Why Edit is off for an expense the user may void, as an i18n key ('' = it may be edited): a
+     * recurring-bill payment or a worker's pay is changed on its page; a day older than the role may
+     * enter now can only be voided (EXP-MODE).
+     * @param {Object} expense
+     * @returns {string}
+     */
+    static editBlockedKey(expense) {
+        if (!isActiveExpense(expense)) return '';
+        if (expense.recurringBillId) return 'ui.expenses.edit_linked_bill';
+        if (expense.workerId) return 'ui.expenses.edit_linked_salary';
+        return this.editDayProblem(expense) ? 'ui.expenses.edit_too_old' : '';
     }
 
     /**
@@ -743,10 +831,9 @@ export class ExpensesManager {
      * Voids the open expense with a reason (#99): it stays in the list, struck
      * through, and counts in no total. A cash expense's money goes back into its
      * day's drawer while that day's cash is open; a closed day keeps its count.
-     * @param {{reenter?: boolean}} [opts] reenter: then put it in the form to save it corrected
      * @returns {Promise<boolean>} true when voided
      */
-    static async voidExpenseFromModal({ reenter = false } = {}) {
+    static async voidExpenseFromModal() {
         const category = window.currentExpenseCategory;
         const expense = this.findExpense(window.currentExpenseId, category);
         if (!expense) {
@@ -762,18 +849,14 @@ export class ExpensesManager {
             return false;
         }
         const day = expense.day || personalDayKey(expense.date);
-        if (reenter && this.reenterProblem(expense)) {
-            UIManager.showToast(t('msg.expenses.reenter_too_old'), 5000);
-            return false;
-        }
         const cash = expenseMode(expense) === 'cash';
         const explainKey = !cash ? 'ui.expenses.void_explain'
             : (day && await this.cashDayClosed(day)) ? 'ui.expenses.void_explain_closed' : 'ui.expenses.void_explain_cash';
         const reason = await askReason({
-            titleKey: reenter ? 'ui.expenses.reenter_title' : 'ui.expenses.void_title',
+            titleKey: 'ui.expenses.void_title',
             explainKey,
             labelKey: 'ui.expenses.void_reason',
-            confirmKey: reenter ? 'ui.expenses.reenter_btn' : 'ui.expenses.void_confirm',
+            confirmKey: 'ui.expenses.void_confirm',
             danger: true,
             leadHtml: linkedNoteKey(expense) ? `<p>${tx(linkedNoteKey(expense))}</p>` : ''
         });
@@ -803,34 +886,67 @@ export class ExpensesManager {
                 .catch(e => console.error('Cash refresh after void failed:', e));
             window.app.cashManagement.updateUI();
         }
-        if (reenter) this.startReentry(expense, category);
-        else UIManager.showToast(t('msg.expenses.voided'));
+        UIManager.showToast(t('msg.expenses.voided'));
         return true;
     }
 
     /**
-     * Why the voided expense couldn't be saved again on its own day (back-dating
-     * window of the role, #118), or null. Checked before the void.
+     * Why the expense couldn't be saved again on its own day (back-dating window of the role, #118), or
+     * null: such an expense is not edited, only voided.
      * @param {Object} expense
      * @returns {?Object}
      */
-    static reenterProblem(expense) {
+    static editDayProblem(expense) {
         return validateExpenseEntry({ day: expense.day || personalDayKey(expense.date), mode: expenseMode(expense) },
             { role: AppState.userRole, roleAccess: AppState.settings?.roleAccess, now: new Date() });
     }
 
-    /** "Void & re-enter" of the open expense. */
-    static reenterExpenseFromModal() {
-        return this.voidExpenseFromModal({ reenter: true });
+    /**
+     * Edit of the open expense (2026-12-04): its section's form, filled with it, in an "Editing" state.
+     * Nothing changes until Save (persistEdit); Cancel or leaving the tab drops the edit.
+     * @returns {boolean} true when the form is open for the edit
+     */
+    static editExpenseFromModal() {
+        const category = window.currentExpenseCategory;
+        const expense = this.findExpense(window.currentExpenseId, category);
+        if (!expense || !isActiveExpense(expense)) {
+            UIManager.showToast(t(expense ? 'msg.expenses.already_voided' : 'msg.expenses.expense_not_found'));
+            return false;
+        }
+        if (!canVoidExpenseWith(expense, currentUserInfo())) {
+            UIManager.showToast(t(EXPENSE_LOCKED_KEY), 4000);
+            return false;
+        }
+        const blocked = this.editBlockedKey(expense);
+        if (blocked) {
+            UIManager.showToast(t(blocked), 5000);
+            return false;
+        }
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            UIManager.showToast(t('msg.expenses.void_needs_internet'));
+            return false;
+        }
+        this.closeExpenseDetails();
+        // The sheet also opens from other pages (Ask): go to Expenses first, then fill its form
+        const onPage = document.getElementById('expenses')?.classList.contains('active');
+        const shown = onPage ? null : window.app?.nav?.showTab?.('expenses');
+        if (shown && typeof shown.then === 'function') {
+            shown.then(ok => { if (ok !== false) this.startEdit(expense, category); });
+            return true;
+        }
+        if (shown === false) return false;
+        this.startEdit(expense, category);
+        return true;
     }
 
     /**
-     * Puts a voided expense in its section's form to be saved corrected, on its
-     * own day; the save links the new expense to it (`replacesId`).
-     * @param {Object} expense the voided expense
+     * Puts an expense in its section's form to be saved corrected, on its own day unless the user picks
+     * another; the save replaces it (`replacesId`). The Date / Paid by / Remarks row opens when they
+     * differ from today and cash, or there are remarks.
+     * @param {Object} expense
      * @param {'business'|'personal'} category
      */
-    static startReentry(expense, category) {
+    static startEdit(expense, category) {
         this.stopReplacing();
         const tabBtn = [...document.querySelectorAll(EXPENSE_TABS)][category === 'personal' ? 1 : 0];
         this.filterExpenseTab(category, tabBtn ? { target: tabBtn } : undefined);
@@ -849,30 +965,36 @@ export class ExpensesManager {
         const today = toLocalISODate(new Date());
         this.setDetailsOpen(category, (!!day && day !== today) || expenseMode(expense) !== DEFAULT_EXPENSE_MODE || !!expense.remarks);
         this.updateDetailsSummary(category);
-        const replacing = { id: String(expense.id), category };
-        this.replacing = replacing;
-        // Clearing the amount (or leaving the tab) ends the re-entry: the next save is a plain new expense
-        const amountInput = formField(category, 'Amount');
-        const onAmountInput = () => {
-            if (amountInput.value.trim() === '' && this.replacing === replacing) this.stopReplacing();
-        };
-        amountInput?.addEventListener('input', onAmountInput);
-        replacing.cleanup = () => amountInput?.removeEventListener('input', onAmountInput);
-        UIManager.showToast(t('msg.expenses.reenter_hint'), 4000);
+        this.replacing = { id: String(expense.id), category, expense };
+        this.renderEditNotice(category);
+        formField(category, 'Amount')?.focus?.();
+    }
+
+    /** The "Editing expense" line above a section's form, while that section holds an Edit. */
+    static renderEditNotice(category) {
+        const notice = formField(category, 'EditNotice');
+        if (notice) notice.hidden = this.replacing?.category !== category;
     }
 
     /**
-     * Ends a re-entry: the next save is a new expense (today, cash, unless picked).
+     * Ends an Edit: the next save is a new expense. `resetForm`: also empty the form (today, cash), as on
+     * Cancel; after a save the save clears it.
      * @param {boolean} [resetForm=true]
      */
     static stopReplacing(resetForm = true) {
         const was = this.replacing;
-        was?.cleanup?.();
         this.replacing = null;
-        if (was && resetForm && typeof document !== 'undefined') this.resetExpenseForm(was.category);
+        if (!was || typeof document === 'undefined') return;
+        this.renderEditNotice(was.category);
+        if (!resetForm) return;
+        ['Type', 'Person', 'Amount', 'Remarks'].forEach(name => {
+            const el = formField(was.category, name);
+            if (el) el.value = '';
+        });
+        this.resetExpenseForm(was.category);
     }
 
-    /** Leaving the section or the tab abandons a re-entry. */
+    /** Cancel of an Edit, or leaving the section or the tab: the expense stays as it was. */
     static cancelExpenseEdit() {
         this.stopReplacing();
     }

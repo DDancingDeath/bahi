@@ -78,7 +78,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261204s-expense-filters';
+const BUILD_ID = '20261204t-expense-edit';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1533,7 +1533,8 @@ window.app = {
         viewExpenseDetails: (index, category) => withExpenses(m => m.viewExpenseDetails(index, category)),
         closeExpenseDetails: () => withExpenses(m => m.closeExpenseDetails()),
         voidExpenseFromModal: () => withExpenses(m => m.voidExpenseFromModal()),
-        reenterExpenseFromModal: () => withExpenses(m => m.reenterExpenseFromModal()),
+        editExpenseFromModal: () => withExpenses(m => m.editExpenseFromModal()),
+        cancelExpenseEdit: () => withExpenses(m => m.cancelExpenseEdit()),
         toggleVoided: (show) => withExpenses(m => m.toggleVoided(show)),
         toggleFilters: (category) => withExpenses(m => m.toggleFilters(category)),
         onSearch: (category) => withExpenses(m => m.onSearch(category)),
