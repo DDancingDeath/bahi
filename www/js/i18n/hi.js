@@ -2445,6 +2445,8 @@ export default {
     'ui.expenses.total_month_since': "इस महीने ({date} से) ₹{amount}",
     'ui.expenses.total_shown': "{count} दिखे ₹{amount}",
     'ui.expenses.templates_label': "जल्दी भरें",
+    'ui.expenses.details_label': "तारीख, भुगतान कैसे और टिप्पणी",
+    'ui.expenses.details_today': "आज",
     'ui.expenses.void_title': "यह खर्च रद्द करें?",
     'ui.expenses.void_confirm': "खर्च रद्द करें",
     'ui.expenses.reenter_title': "रद्द करके फिर से लिखें?",

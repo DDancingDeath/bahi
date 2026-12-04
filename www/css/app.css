@@ -7484,12 +7484,13 @@ tr.bill-check-line .bill-check-msg {
   font-weight: var(--w-regular);
 }
 
-/* Chips wrap inside the card instead of running off a narrow phone (#68: 14 px text) */
+/* Chips wrap inside the card instead of running off a narrow phone (#68: 14 px text); on their own line they stay right, under the amount */
 [data-bill-row] .bill-row__chips {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
-  margin: 0;
+  margin: 0 0 0 auto;
+  justify-content: flex-end;
   gap: var(--sp-1);
   font-size: var(--fs-caption);
 }
@@ -7782,16 +7783,30 @@ tr.bill-check-line .bill-check-msg {
 }
 
 .exp-templates {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2);
   margin-bottom: var(--sp-3);
 }
 
-.exp-templates-label {
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
+/* Date, Paid by and Remarks closed to one row ("Today · Cash"), opened when needed (2026-12-04) */
+.exp-details .disclosure-toggle {
+  min-height: var(--tap-min);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--input-border);
+  border-radius: var(--r-control);
+}
+
+.exp-details .disclosure-summary {
+  color: var(--ink-2);
+  font-size: var(--fs-body);
+}
+
+.exp-details .disclosure-body {
+  border-top: none;
+}
+
+.exp-details .disclosure-body:not([hidden]) {
+  display: grid;
+  gap: var(--sp-5);
+  padding-top: var(--sp-5);
 }
 
 .exp-voided {
@@ -11982,6 +11997,7 @@ div.ins-wide,
   }
 
   [data-bill-row] .bill-row__chips {
+    margin: 0;
     justify-content: flex-end;
     flex-wrap: wrap;
   }
