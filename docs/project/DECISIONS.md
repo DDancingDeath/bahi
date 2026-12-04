@@ -57,6 +57,7 @@ this repo.
 | D-028 | Gemini privacy: synthetic data only on the free tier | Accepted |
 | D-029 | Cash-gap investigator (#558): owner only, dev first, low limits, checks-only fallback | Accepted |
 | D-030 | Stock › Not selling: oldest sale first | Accepted |
+| D-031 | Billing payment rows: tick boxes instead of "Fill" | Accepted |
 
 ---
 
@@ -246,3 +247,9 @@ this repo.
 - **Context** The Not selling list was sorted by stock value, highest first.
 - **Decision** Last sale oldest first (no sale in the loaded bills, shown as "> N days" or "never", first), then last purchase oldest first (none first), then the higher ≈₹ value, then the name. The "No sale in N days" filter is unchanged.
 - **Confirmation** `byOldestSale` in `www/js/utils/dead-stock.js`; `dead-stock.test.js`.
+
+### D-031 — Billing payment rows: tick boxes instead of "Fill"
+- **Status** Accepted · **Date** 2026-12-04 · **Decider** Owner ("can we make these checkboxes") · **Supersedes** the "Fill" / "Filled ✓" text button of Redesign 3.5 (13 Nov 2026, commits fbb6ab30, 3c43eaf3; no recorded owner decision) · **Related** [pages/billing.md](../pages/billing.md), [calculations.md](../calculations.md) BF-FILL
+- **Context** 3.5 drew each payment row's tick box (`#cashCheckbox` …) as a "Fill" text button; the owner wants plain checkboxes.
+- **Decision** Purchase, Retail and Wholesale show a plain checkbox (44 px tap, named "Rest in cash" / "Rest by online" / "Rest as due", sentence case per the design system; Hindi बाकी नकद / ऑनलाइन / उधार) where Fill was. Ticking puts the rest in that row (BF-FILL `tickRest`: total − the other two rows, never below 0) and leaves the other rows, so Online ₹7,000 typed + tick Cash on ₹7,291 gives Cash ₹291; with nothing left (already fully paid) the box stays unticked and nothing changes. With the other rows empty that is the whole bill, as Fill was (Fill also put 0 in the others; voice "pura cash" still does). Unticking puts 0 in that row; each box is ticked whenever its row has an amount (typed, Rest → Due, a draft, an edited bill or voice). Saved bills, print and WhatsApp unchanged.
+- **Confirmation** `billing-calc.test.js` (tickRest), `bill-forms-characterisation.test.js` (split tick, tick when paid, untick), E2E `themes.spec.js` (name, tap, fill).

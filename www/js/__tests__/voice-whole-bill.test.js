@@ -220,7 +220,7 @@ describe('check sheet: the whole page, only on Fill bill', () => {
     });
 
     test('Retail sale: "Ramesh ko … pura cash" fills the customer and the whole bill in cash', async () => {
-        const fillAll = jest.spyOn(RetailSaleManager, 'fillReceivableAmount').mockImplementation(() => {});
+        const fillAll = jest.spyOn(RetailSaleManager, 'fillWholeBill').mockImplementation(() => {});
         window.webkitSpeechRecognition = fakeWebSpeech(['Ramesh ko, pura cash, labour 20']);
         const modal = sheet(true);
         await VoiceBilling.listenOnce('sale', 'web');

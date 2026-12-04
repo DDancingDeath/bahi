@@ -14,7 +14,7 @@ import { Helpers } from '../utils/helpers.js';
 import { KEPT_SERVER_PAYMENT_KEY, normalizeLabourSettings, paymentSplitMessage, formatRate, formatRupees, formatKg, formatWeight, formatAmount } from '../utils/money.js';
 import {
     autoLabour, bagChecks, buildPaymentSplit, withLineRate, computeLine, computePurchaseTotals, draftLineSum, editSplitFor, paidOnScreen, payableOnScreen,
-    paymentSplit, pendingLine, prefillPayment, restInDue, shownAmount, sumWeights, validatePaymentSplit
+    paymentSplit, pendingLine, prefillPayment, restInDue, shownAmount, sumWeights, tickRest, validatePaymentSplit
 } from '../utils/calc/billing.js';
 import { showAmount } from '../ui/number-input.js';
 import { showUndo, hideUndo } from '../ui/undo-bar.js';
@@ -37,6 +37,13 @@ import { allowBackdatedCash, billDateWho, lockBillDate, pickedBillDay, resetBill
 
 /** Name to show for a catalogue item or bill line in the chosen item-name language. */
 const lineLabel = (line) => lineItemIdentity(line && 'itemId' in line ? line : { itemId: line?.id, name: line?.name }, AppState.items, AppState.settings.showHindi).label;
+
+/** Each payment row: [amount box, tick box]. */
+const PAY_IDS = {
+    online: ['onlinePayment', 'onlineCheckbox'],
+    cash: ['cashPayment', 'cashCheckbox'],
+    due: ['dueAmount', 'dueCheckbox']
+};
 
 /** Buttons disabled while a purchase save/print is in flight */
 const PURCHASE_BUTTONS = '#saveBillBtn, #printBillBtn';
@@ -516,6 +523,7 @@ const PurchaseManager = {
         if (totalPaymentElement) {
             totalPaymentElement.textContent = formatAmount(paidOnScreen(split), 'exact');
         }
+        Helpers.syncPaymentTicks(PAY_IDS);
         Helpers.showSplitRemaining('purchaseSplitRemaining', validatePaymentSplit(this.computeTotals().grandTotal, split));
         BillChecksUI.schedule('purchase');
     },
@@ -583,15 +591,20 @@ const PurchaseManager = {
     },
 
     /**
-     * Fill payable amount based on payment type
+     * A payment row's tick box: ticked, the rest of the payable in that row; unticked, 0 (BF-FILL).
      * @param {'online'|'cash'|'due'} type - Payment type
      */
     fillPayableAmount(type) {
-        Helpers.applyPaymentPrefill(type, prefillPayment(type, this.computeTotals().grandTotal), {
-            online: ['onlinePayment', 'onlineCheckbox'],
-            cash: ['cashPayment', 'cashCheckbox'],
-            due: ['dueAmount', 'dueCheckbox']
-        });
+        Helpers.applyPaymentTick(type, tickRest(type, this.computeTotals().grandTotal, this.readPaymentSplit()), PAY_IDS);
+        this.updatePaymentTotal();
+    },
+
+    /**
+     * The whole payable in one row, 0 in the others (voice "pura cash").
+     * @param {'online'|'cash'|'due'} type - Payment type
+     */
+    fillWholeBill(type) {
+        Helpers.applyPaymentPrefill(type, prefillPayment(type, this.computeTotals().grandTotal), PAY_IDS);
         this.updatePaymentTotal();
     },
 
