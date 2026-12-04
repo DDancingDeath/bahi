@@ -422,12 +422,13 @@
   font-weight: var(--w-regular);
 }
 
-/* Chips wrap inside the card instead of running off a narrow phone (#68: 14 px text) */
+/* Chips wrap inside the card instead of running off a narrow phone (#68: 14 px text); on their own line they stay right, under the amount */
 [data-bill-row] .bill-row__chips {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
-  margin: 0;
+  margin: 0 0 0 auto;
+  justify-content: flex-end;
   gap: var(--sp-1);
   font-size: var(--fs-caption);
 }

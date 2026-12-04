@@ -78,9 +78,7 @@
 #dayTodayContent .section-title { margin: var(--section-gap) 0 var(--sp-2); color: var(--ink-3); font-size: var(--fs-sm); font-weight: var(--w-label); }
 
 /* Hero: net (T12), in (T10) and out (T11); in / out open the cash and online sheet */
-/* "New bill" beside the net figure, for every role (U-35) */
-.today-new-bill { float: right; gap: var(--sp-1); margin-left: var(--sp-3); }
-.today-inout { clear: both; display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); margin-top: var(--sp-1); color: var(--ink-2); font-size: var(--fs-sm); }
+.today-inout { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); margin-top: var(--sp-1); color: var(--ink-2); font-size: var(--fs-sm); }
 .today-inout > button { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap-min); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .today-in .i { color: var(--positive); }
 .today-out .i { color: var(--accent-text); }
