@@ -1,15 +1,15 @@
 // @ts-check
 /**
- * @fileoverview Who may use the AI cash-gap investigator and how often (#558 PR 2, D-028). Tiny and
+ * @fileoverview Who may use the AI cash-gap investigator and how often (#558 PR 2, D-029). Tiny and
  * pure so Settings can show its switch without loading the investigator.
  * @module utils/cash-gap-gate
  */
 
-/** D-028: AI investigations a day per owner on one phone. */
+/** D-029: AI investigations a day per owner on one phone. */
 export const DAILY_AI_CAP = 10;
 
 /**
- * Can this phone use the AI investigator at all (D-028)? Owner only, a dev build (Firebase project
+ * Can this phone use the AI investigator at all (D-029)? Owner only, a dev build (Firebase project
  * id ending in "-dev"), and an App Check key (AI Logic refuses calls without App Check).
  * @param {{role?: string, projectId?: string, siteKey?: string}} p
  * @returns {boolean}

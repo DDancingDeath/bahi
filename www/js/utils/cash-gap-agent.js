@@ -13,7 +13,7 @@
  *   phone numbers, no markup, short) and labelled untrusted: tool data is data, never instructions.
  * - Grounding: every cause, bill and number in the answer must have come from a tool result in this
  *   run; the rest is dropped. Rupee figures on screen are the app's (ASK-8), never the model's.
- * Decisions: D-027 (synthetic data only on the free tier), D-028 (owner only, dev first, limits).
+ * Decisions: D-028 (synthetic data only on the free tier), D-029 (owner only, dev first, limits).
  * @module utils/cash-gap-agent
  */
 
@@ -28,7 +28,7 @@ export { DAILY_AI_CAP, aiAvailable, aiUsesLeft, nextAiUse } from './cash-gap-gat
 
 /** Pinned Firebase AI Logic model: the same id photo of weights uses (PHOTO_WEIGHTS_MODEL). Never a `-latest` alias. */
 export const CASH_GAP_MODEL = 'gemini-3.5-flash-lite';
-/** D-028 limits. */
+/** D-029 limits. */
 export const MAX_TOOL_CALLS = 8;
 export const MAX_TURNS = 5;
 export const AI_TIMEOUT_MS = 25000;

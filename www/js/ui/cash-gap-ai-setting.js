@@ -1,5 +1,5 @@
 /**
- * @fileoverview The owner's per-phone switch for the AI cash-gap investigator (#558 PR 2, D-028):
+ * @fileoverview The owner's per-phone switch for the AI cash-gap investigator (#558 PR 2, D-029):
  * shown only to the owner on a dev build (Firebase project id ending in "-dev") with an App Check
  * key, off by default, kept on this phone only (no Firestore write, so no rules change).
  * @module ui/cash-gap-ai-setting
