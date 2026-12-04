@@ -303,6 +303,19 @@ for (const role of A) {
                         await expect(page.locator('#items')).toBeVisible();
                         await expect(page.locator('#rtTrafficSection')).toBeHidden();
                     });
+                    await test.step('Items & rates: search and ⋯ on one line; the ⋯ holds Show archived and A–Z order', async () => {
+                        const search = await page.locator('#items .rates-tools > .search-field').boundingBox();
+                        const more = page.locator('#itemsOptionsMenu > summary');
+                        const moreBox = await more.boundingBox();
+                        expect(Math.abs((search?.y ?? 0) - (moreBox?.y ?? 99)) < (search?.height ?? 0)).toBe(true);
+                        await expect(page.locator('#itemsShowArchived')).toBeHidden();
+                        await more.click();
+                        await expect(more).toHaveAttribute('aria-expanded', 'true');
+                        await expect(page.locator('#itemsShowArchived')).toBeVisible();
+                        await expect(page.locator('#itemsSortAz')).toBeVisible();
+                        await page.keyboard.press('Escape');
+                        await expect(page.locator('#itemsShowArchived')).toBeHidden();
+                    });
                 }
             }
 

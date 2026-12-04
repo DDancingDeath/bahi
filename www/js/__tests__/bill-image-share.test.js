@@ -100,6 +100,20 @@ describe('one receipt layout for the print and the WhatsApp picture', () => {
         await renderBillImage({ ...buildReprintPayload(BILL, 'purchase'), isCopy: false, isDraft: true });
         expect(texts().map(e => e[1])).toContain('DRAFT, not saved');
     });
+
+    test('item names come from the catalogue by itemId in the receipt language (2026-12-04)', async () => {
+        AppState.items = [{ id: 'm1', name: 'Mahua Dry', hindiName: 'महुआ' }];
+        const bill = { ...BILL, items: [{ itemId: 'm1', name: 'Mahua', rate: 55, qty: 20, total: 1100 }, { name: 'महुआ', rate: 1, qty: 1, total: 1 }] };
+        await renderBillImage(buildReprintPayload(bill, 'purchase'));
+        const en = texts().map(e => e[1]);
+        expect(en.filter(s => s === 'Mahua Dry')).toHaveLength(2);
+        expect(en).not.toContain('Mahua');
+        log = [];
+        PrinterService.updateSettings?.({ receiptLang: 'hi' });
+        setLang('hi');
+        await renderBillImage(buildReprintPayload(bill, 'purchase'));
+        expect(texts().map(e => e[1]).filter(s => s === 'महुआ')).toHaveLength(2);
+    });
 });
 
 describe('share path', () => {
@@ -196,6 +210,14 @@ describe('caption, number and text', () => {
         const draft = buildDraftShareText({ kind: 'purchase', customer: 'Hitesh', date: new Date(2026, 10, 25, 0, 14), items: BILL.items, total: 1100 });
         expect(draft).toContain('Date: 25 Nov 2026, 12:14 am');
         expect(draft).toContain('\n  ₹55.00 × 20 kg = ₹1,100\n');
+    });
+
+    test('text: item names by itemId in the app language with the catalogue (2026-12-04)', () => {
+        const catalogue = [{ id: 'm1', name: 'Mahua Dry', hindiName: 'महुआ' }];
+        expect(buildBillShareText(BILL, 'purchase', { catalogue }).split('\n')).toContain('Mahua Dry');
+        setLang('hi');
+        expect(buildBillShareText(BILL, 'purchase', { catalogue }).split('\n')).toContain('महुआ');
+        expect(buildDraftShareText({ kind: 'purchase', items: BILL.items, total: 1100, catalogue }).split('\n')).toContain('महुआ');
     });
 });
 

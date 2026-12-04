@@ -12,7 +12,7 @@ import { FirebaseService } from '../firebase/firestore-service.js';
 import { AuditService } from '../services/audit.js';
 import { Helpers } from '../utils/helpers.js';
 import { ensureXLSX } from '../utils/lazy-scripts.js';
-import { findItemById, findDuplicateItem, duplicateItemMessage, itemUsageFrequency, sortItemsByUsage, sortItemsByName, itemToSheetRow, planItemImport, isArchivedItem, visibleItems } from '../utils/item-catalog.js';
+import { findItemById, findDuplicateItem, duplicateItemMessage, itemUsageFrequency, sortItemsByUsage, sortItemsByName, itemToSheetRow, planItemImport, isArchivedItem, visibleItems, itemMatchesSearch } from '../utils/item-catalog.js';
 import { adjustItemStock } from '../utils/calc/stock.js';
 import { todayLocalISO, formatDateTimeIN, formatDay } from '../utils/dates.js';
 import {
@@ -522,6 +522,19 @@ const ItemsManager = {
         this.refreshTable();
     },
 
+    /** The ⋯ next to search: its dot shows while Show archived or A–Z order is on; aria-expanded follows it. */
+    syncOptionsMenu() {
+        const archivedBox = /** @type {?HTMLInputElement} */ (document.getElementById('itemsShowArchived'));
+        if (archivedBox) archivedBox.checked = this.showArchived;
+        const dot = document.getElementById('itemsOptionsDot');
+        if (dot) dot.hidden = !(this.showArchived || this.sortAz);
+        const menu = /** @type {?HTMLDetailsElement} */ (document.getElementById('itemsOptionsMenu'));
+        if (menu && !menu.dataset.wired) {
+            menu.dataset.wired = '1';
+            menu.addEventListener('toggle', () => menu.querySelector('summary')?.setAttribute('aria-expanded', String(menu.open)));
+        }
+    },
+
     /** Current text in the Items search box (kept across re-renders). */
     currentSearchQuery() {
         return document.getElementById('itemsSearchInput')?.value || '';
@@ -693,12 +706,7 @@ const ItemsManager = {
         // Filter items based on search query
         let filteredItems = visibleItems(AppState.items, { showArchived: this.showArchived });
         if (searchQuery.trim()) {
-            const query = searchQuery.toLowerCase();
-            filteredItems = filteredItems.filter(item => {
-                const name = (item.name || '').toLowerCase();
-                const hindiName = (item.hindiName || '').toLowerCase();
-                return name.includes(query) || hindiName.includes(query);
-            });
+            filteredItems = filteredItems.filter(item => itemMatchesSearch(item, searchQuery));
         }
         
         // Most used first, then alphabetically; or A–Z by the name shown (Q48)
@@ -706,6 +714,7 @@ const ItemsManager = {
         const sortedItems = this.sortAz ? sortItemsByName(filteredItems, shownName) : sortItemsByUsage(filteredItems, frequency);
         const sortBox = document.getElementById('itemsSortAz');
         if (sortBox) sortBox.checked = this.sortAz;
+        this.syncOptionsMenu();
         
         sortedItems.forEach((item) => {
             // Determine which name to display based on settings
@@ -728,24 +737,31 @@ const ItemsManager = {
                 }
             }
             
-            const archivedChip = isArchivedItem(item)
+            const archived = isArchivedItem(item);
+            const archivedChip = archived
                 ? ` <span class="tag item-archived-chip">${Helpers.escapeHtml(t('ui.items.archived_chip'))}</span>` : '';
             const row = document.createElement('tr');
+            if (archived) row.classList.add('is-archived');
             
+            const nameHtml = `${Helpers.escapeHtml(displayName || item.name || '-')}${archivedChip}`;
             if (!isStaff) {
-                row.className = 'is-clickable';
+                row.classList.add('is-clickable');
+                row.tabIndex = 0;
                 row.onclick = () => this.openEditModal(item.id);
+                row.onkeydown = (e) => {
+                    if (e.target === row && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        this.openEditModal(item.id);
+                    }
+                };
             }
             
-            // Staff view: show item name, purchase rates, and retail sale rates
-            // Non-staff view: show item name, purchase rates, sale rates, wholesale rates
+            // Staff: name, buy, retail. Others: name, buy, retail, wholesale
             row.innerHTML = `
-                    <td class="rates-name">
-                        ${Helpers.escapeHtml(displayName || item.name || '-')}${archivedChip}
-                    </td>
-                    <td data-perm="purchaseRates" class="rates-figs" data-label="${Helpers.escapeHtml(t('ui.items.short_buy'))}">${Helpers.escapeHtml(purchaseRates)}</td>
-                    <td class="rates-figs" data-label="${Helpers.escapeHtml(t('ui.items.short_retail'))}">${Helpers.escapeHtml(saleRates)}</td>${isStaff ? '' : `
-                    <td class="wholesale-column rates-figs" data-label="${Helpers.escapeHtml(t('ui.items.short_wholesale'))}">${Helpers.escapeHtml(wholesaleRates)}</td>`}
+                    <th scope="row" class="rates-name">${nameHtml}</th>
+                    <td data-perm="purchaseRates" class="rates-figs rates-col-buy">${Helpers.escapeHtml(purchaseRates)}</td>
+                    <td class="rates-figs rates-col-retail">${Helpers.escapeHtml(saleRates)}</td>${isStaff ? '' : `
+                    <td class="wholesale-column rates-figs rates-col-wholesale">${Helpers.escapeHtml(wholesaleRates)}</td>`}
                 `;
             tbody.appendChild(row);
         });

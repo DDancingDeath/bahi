@@ -47,12 +47,19 @@ import {
 } from '../utils/money.js';
 import {
     buildPaymentSplit, computeLine, computeWholesaleTotals, draftLineSum, editKeepsMoney, editSplitFor, paidOnScreen, paymentSplit, pendingLine,
-    prefillPayment, restInDue, shownAmount, typedAmount, validatePaymentSplit, wholesaleLiveProfit, withLineRate
+    restInDue, shownAmount, tickRest, typedAmount, validatePaymentSplit, wholesaleLiveProfit, withLineRate
 } from '../utils/calc/billing.js';
 import { askEditReason, BillingManager, commitBillEdit, editCheckContext, syncBillNotes } from './billing.js';
 
 /** Wholesale bills shown under the entry form (the rest are in History › Wholesale). */
 const RECENT_SALES = 5;
+
+/** Each payment row: [amount box, tick box]. */
+const PAY_IDS = {
+    online: ['wholesaleOnlinePayment', 'wholesaleOnlineCheckbox'],
+    cash: ['wholesaleCashPayment', 'wholesaleCashCheckbox'],
+    due: ['wholesaleDueAmount', 'wholesaleDueCheckbox']
+};
 
 /** Buttons disabled while a wholesale save/print is in flight */
 const WHOLESALE_BUTTONS = '[data-onclick*="wholesaleSales.completeSale"], [data-onclick*="wholesaleSales.printWholesaleSale"]';
@@ -553,21 +560,18 @@ export class WholesaleSalesManager {
         if (receivedEl) {
             receivedEl.textContent = formatAmount(paidOnScreen(split), 'exact');
         }
+        Helpers.syncPaymentTicks(PAY_IDS);
         Helpers.showSplitRemaining('wholesaleSplitRemaining', validatePaymentSplit(this.computeTotals().total, split));
         BillChecksUI.schedule('wholesale');
     }
 
     /**
-     * Tick Online / Cash / Due to put the whole bill in that one field
-     * (same as the retail sale form).
+     * A payment row's tick box: ticked, the rest of the bill in that row; unticked, 0 (BF-FILL,
+     * same as the retail sale form).
      * @param {'online'|'cash'|'due'} type
      */
     static fillReceivableAmount(type) {
-        Helpers.applyPaymentPrefill(type, prefillPayment(type, this.computeTotals().total), {
-            online: ['wholesaleOnlinePayment', 'wholesaleOnlineCheckbox'],
-            cash: ['wholesaleCashPayment', 'wholesaleCashCheckbox'],
-            due: ['wholesaleDueAmount', 'wholesaleDueCheckbox']
-        });
+        Helpers.applyPaymentTick(type, tickRest(type, this.computeTotals().total, this.readPaymentSplit()), PAY_IDS);
         this.updatePaymentTotal();
     }
 
@@ -931,7 +935,7 @@ export class WholesaleSalesManager {
         const comments = Helpers.getInputText('salesComments');
         
         const message = buildDraftShareText({
-            kind: 'wholesale', customer: customerName, note: comments, items: wholesaleSaleItems, total, expenses, profit
+            kind: 'wholesale', customer: customerName, note: comments, items: wholesaleSaleItems, total, expenses, profit, catalogue: AppState.items
         });
         const draft = {
             type: 'wholesale', isPurchase: false, isDraft: true, customerName, items: wholesaleSaleItems,

@@ -15,6 +15,8 @@ www/js/modules/ask.js: this.answerHtml(a.answer, a.id) ← line(t('ui.ask.report
 www/js/modules/ask.js: this.answers (markup via map(a => `<div class="ask-answer"><div class="ask-question">${esc(a.question)}</div>${this.answerHtml(a.answer, a.id)}</div>`) .answer)
 www/js/modules/cash-management.js: SyncStatus.chipHtml(session.id)
 www/js/modules/cash-management.js: date ← (parseAnyBillDate(session.date) || new Date(NaN)).toLocaleDateString(displayLoca
+www/js/modules/cash-management.js: warningHtml({ key: 'cash-duplicates', id: 'cashDuplicates', tone: 'neg', cls: 'cash-history-notice', summary: Helpers.escapeHtml(tn('ui.cash (sink)
+www/js/modules/cash-management.js: warningHtml({ key: 'cash-uncounted', id: 'cashUncounted', cls: 'cash-history-notice', summary: Helpers.escapeHtml(tn('ui.cash.days_not_count (sink)
 www/js/modules/day.js: REMINDER_ICONS[kind] ← REMINDER_ICONS = { collect: icon('arrIn'), collect_wholesale: icon('truck'), pay: icon('arrOut'),
 www/js/modules/day.js: disclosureHtml({ key: TODAY_DUES_KEY, id: 'todayDues', line: true, title: e(t('ui.today.dues_today')), summary: `<span>${e(t('ui.today.dues_
 www/js/modules/day.js: disclosureHtml({ key: TODAY_LABOUR_KEY, id: 'todayLabour', line: true, title: e(t('ui.today.labor')), summary: `<span>${e(t('ui.today.labour
@@ -56,6 +58,8 @@ www/js/modules/insights.js: partySummary(src, kind, r) (markup via table)
 www/js/modules/insights.js: pct(m.M1.retail.total) ← sharePct(v, total)
 www/js/modules/insights.js: pct(m.M1.wholesale.total) ← sharePct(v, total)
 www/js/modules/insights.js: value (sink)
+www/js/modules/insights.js: warningNotesHtml('insights-items', 'insightsItemsWarn', [unc ? `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class=" (sink via this.html)
+www/js/modules/insights.js: warningNotesHtml('insights-stopped', 'insightsStoppedWarn', [`<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="gr (concatenated)
 www/js/modules/items.js: idx
 www/js/modules/items.js: idx
 www/js/modules/items.js: idx
@@ -81,8 +85,6 @@ www/js/modules/money.js: c.dir
 www/js/modules/money.js: card
 www/js/modules/money.js: change(now, then) (markup via compareHtml)
 www/js/modules/money.js: compareTableHtml(this.compareRows(m, b), { a, b: labels.b }) (sink via this.html)
-www/js/modules/money.js: doubtfulRatesNoticeHtml(['purchase', 'retail', 'wholesale']) (sink via this.html)
-www/js/modules/money.js: doubtfulRatesNoticeHtml(['purchase']) (sink via this.html)
 www/js/modules/money.js: figuresFromSnapshot(this.snapshots[lyKey(k)])?.M6 (markup via map(v => (v === null ? NaN : v)))
 www/js/modules/money.js: formatDay(k, { lang, year: false }) (markup via barsSvg)
 www/js/modules/money.js: formatDay(x.from, { lang, year }) (markup via this.renderCash)
@@ -198,9 +200,14 @@ www/js/modules/money.js: t('ui.money.stock_vs_not_known', { when: sinceLabel }) 
 www/js/modules/money.js: tag ← onTap
 www/js/modules/money.js: v (markup via barsSvg)
 www/js/modules/money.js: value (sink)
+www/js/modules/money.js: warningNotesHtml('money-cash', 'moneyCashWarn', this.caveatsHtml(m, ['M12', 'M14'])) (sink via this.html)
+www/js/modules/money.js: warningNotesHtml('money-profit', 'moneyProfitWarn', [...this.caveatsHtml(m, ['M2', 'M6']), doubtfulRatesNoticeHtml(['purchase', 'retail', 'w (sink via this.html)
+www/js/modules/money.js: warningNotesHtml('money-spend', 'moneySpendWarn', this.caveatsHtml(m, ['M4'])) (sink via this.html)
+www/js/modules/money.js: warningNotesHtml('money-worth', 'moneyWorthWarn', [(seeStock && worth !== null && cfg.netWorthTerms.includes('drawer') && !drawerKnown ? `<d (sink via this.html)
 www/js/modules/outstanding.js: Helpers.formatDate(transaction.date)
 www/js/modules/outstanding.js: by
 www/js/modules/outstanding.js: chaseFirst(aging.parties) (markup via map(p => ` <li class="row aging-b${p.bucket}"><button type="button" class="aging-chase-tap" data-onclick="${esc(chaseTap(p))}"><span class="row-) .bucket)
+www/js/modules/outstanding.js: disclosureHtml({ key: 'dues-chase', id: 'dueChase', line: true, title: tt('ui.outstanding.who_to_chase', { count: chase.length }), summary: 
 www/js/modules/outstanding.js: i
 www/js/modules/outstanding.js: i
 www/js/modules/outstanding.js: label
@@ -318,7 +325,7 @@ www/js/modules/statements.js: totals.purchases ← totals from dayBook(this.src(
 www/js/modules/statements.js: totals.sales ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
 www/js/modules/statements.js: totals.salesCount ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
 www/js/modules/statements.js: totals.withdrawals ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
-www/js/modules/stock.js: disclosureHtml({ key: 'stock-attention', id: 'stockAttn', line: true, title: tx('ui.stock.attention'), summary: `<strong class="${tone}">${H
+www/js/modules/stock.js: warningHtml({ key: 'stock-approx', id: 'stockApprox', cls: 'stock-approx', summary: Helpers.escapeHtml(t('ui.stock.approx_short')), body: `< (sink)
 www/js/modules/voice-billing.js: value
 www/js/modules/wholesale-sales.js: editsRowHtml(sale, 'history.showEdits()')
 www/js/modules/wholesale-sales.js: index
@@ -380,6 +387,7 @@ www/js/rentals/rent-report.js: MAX_NOTICE_MONTHS
 www/js/rentals/rent-report.js: cls
 www/js/rentals/rent-report.js: field
 www/js/rentals/rent-report.js: new Set([base, base - 1, base - 2, base - 3, report.year]) (markup via map(y => `<option value="${y}"${y === report.year ? ' selected' : ''}>${c.esc(yearLabel(y))}</option>`))
+www/js/rentals/rent-report.js: report.data.cut ? warningHtml({ key: 'rent-year-cut', id: 'rentYearCut', summary: c.esc(t('msg.rent.yr_cut_short')), body: `<p>${c.esc(t('ms ← warningHtml({ key: 'rent-year-cut', id: 'rentYearCut', summary: c.esc(t('msg.ren
 www/js/rentals/rent-report.js: y
 www/js/rentals/rent-settings.js: MAX_RECEIPT_ADDRESS
 www/js/rentals/rent-settings.js: MAX_RECEIPT_HEADER
@@ -440,15 +448,25 @@ www/js/ui/bill-row.js: tag.cls ← tag = TYPE_TAGS[type]
 www/js/ui/bill-status.js: REASON_MAX
 www/js/ui/bill-status.js: leadHtml
 www/js/ui/bill-status.js: onclick
+www/js/ui/disclosure.js: String(tn('ui.warn.notes', list.length)).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`) (markup via warningHtml .summary)
 www/js/ui/disclosure.js: bodyId ← o.id
 www/js/ui/disclosure.js: bodyId ← o.id
+www/js/ui/disclosure.js: id (markup via warningHtml .id)
+www/js/ui/disclosure.js: key (markup via warningHtml .key)
+www/js/ui/disclosure.js: notes (markup via warningHtml .body)
 www/js/ui/disclosure.js: o.alert
 www/js/ui/disclosure.js: o.body
+www/js/ui/disclosure.js: o.body (markup via disclosureHtml .body)
+www/js/ui/disclosure.js: o.cls ? ` ${o.cls}` : '' ← o.cls
 www/js/ui/disclosure.js: o.id
+www/js/ui/disclosure.js: o.id (markup via disclosureHtml .id)
 www/js/ui/disclosure.js: o.key
 www/js/ui/disclosure.js: o.key
+www/js/ui/disclosure.js: o.key
+www/js/ui/disclosure.js: o.key (markup via disclosureHtml .key)
 www/js/ui/disclosure.js: o.lead || '' ← o.lead (concatenated)
 www/js/ui/disclosure.js: o.summary
+www/js/ui/disclosure.js: o.summary (markup via disclosureHtml .title)
 www/js/ui/disclosure.js: o.title (concatenated)
 www/js/ui/disclosure.js: o.tools || '' ← o.tools (concatenated)
 www/js/ui/disclosure.js: open ← o.open

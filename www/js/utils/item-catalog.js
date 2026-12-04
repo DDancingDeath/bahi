@@ -23,6 +23,19 @@ export function normalizeItemName(s) {
 }
 
 /**
+ * Whether an item's English or Hindi name contains the search text (both
+ * normalised with normalizeItemName). An empty query matches every item.
+ * @param {?Rec} item
+ * @param {*} query
+ * @returns {boolean}
+ */
+export function itemMatchesSearch(item, query) {
+    const q = normalizeItemName(query);
+    if (!q) return true;
+    return normalizeItemName(item?.name).includes(q) || normalizeItemName(item?.hindiName).includes(q);
+}
+
+/**
  * Finds an item by id.
  * @template {{id: string}} T
  * @param {?Array<T>|undefined} items

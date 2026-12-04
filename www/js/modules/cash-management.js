@@ -23,6 +23,7 @@ import {
 import { outstandingDue, formatAmount, moneyText } from '../utils/money.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
+import { warningHtml } from '../ui/disclosure.js';
 import { entryAmount } from '../utils/calc/billing.js';
 import { toFlags } from '../utils/bill-checks.js';
 import { OutstandingManager } from './outstanding.js';
@@ -1193,19 +1194,24 @@ export class CashManagementManager {
             day: 'numeric',
             month: 'short'
         });
-        const review = notCounted.length > 0 ? `
-            <div class="notice warn cash-history-notice">${icon('triangle', 'i-sm')}
-                <div class="grow"><strong>${Helpers.escapeHtml(tn('ui.cash.days_not_counted', notCounted.length))}</strong>
-                <div>${L('ui.cash.tap_day_to_count')} ${notCounted.map(s => `<a href="#" data-onclick="cashManagement.showDetails('${Helpers.escapeJsAttr(s.date)}'); return false;">${Helpers.escapeHtml(dayLabel(s))}</a>`).join(', ')}</div></div>
-            </div>` : '';
+        const review = warningHtml({
+            key: 'cash-uncounted',
+            id: 'cashUncounted',
+            cls: 'cash-history-notice',
+            summary: Helpers.escapeHtml(tn('ui.cash.days_not_counted', notCounted.length)),
+            body: notCounted.length ? `<div>${L('ui.cash.tap_day_to_count')} ${notCounted.map(s => `<a href="#" data-onclick="cashManagement.showDetails('${Helpers.escapeJsAttr(s.date)}'); return false;">${Helpers.escapeHtml(dayLabel(s))}</a>`).join(', ')}</div>` : ''
+        });
         const dupDays = AppState.userRole === 'owner'
             ? [...new Set([...(this.duplicateDays || []), ...duplicateSessionDays(sessions)])].sort().reverse()
             : [];
-        const duplicates = dupDays.length > 0 ? `
-            <div class="notice neg cash-history-notice">${icon('alert', 'i-sm')}
-                <div class="grow"><strong>${Helpers.escapeHtml(tn('ui.cash.duplicate_days', dupDays.length))}</strong>
-                <div>${dupDays.map(d => Helpers.escapeHtml(dayLabel({ date: d }))).join(', ')}</div></div>
-            </div>` : '';
+        const duplicates = warningHtml({
+            key: 'cash-duplicates',
+            id: 'cashDuplicates',
+            tone: 'neg',
+            cls: 'cash-history-notice',
+            summary: Helpers.escapeHtml(tn('ui.cash.duplicate_days', dupDays.length)),
+            body: dupDays.length ? `<div>${dupDays.map(d => Helpers.escapeHtml(dayLabel({ date: d }))).join(', ')}</div>` : ''
+        });
 
         container.innerHTML = review + duplicates + sessions.map(session => {
             const date = dayLabel(session);

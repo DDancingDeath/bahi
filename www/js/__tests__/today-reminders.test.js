@@ -7,7 +7,7 @@ import { DayManager } from '../modules/day.js';
 import { drillReminder, recordDrill } from '../utils/backup-verify.js';
 import { AppState } from '../utils/state.js';
 import { setLang } from '../i18n/index.js';
-import { toggleDisclosure } from '../ui/disclosure.js';
+import { toggleDisclosure, warningHtml, warningNotesHtml } from '../ui/disclosure.js';
 import { savePayDue, payDueReminder, payDueStale, saveBillsDue, billsDueReminder, billsDueStale } from '../utils/pay-reminder.js';
 
 const TODAY = new Date(2026, 10, 15, 10, 0, 0);
@@ -394,4 +394,32 @@ describe('Today page order', () => {
         expect(document.querySelector('#tipHealthBanner, .tip-health, #dayTodayContent .notice.neg')).toBeNull();
     });
 
+});
+
+describe('Warnings closed to one row (ui/disclosure.js warningHtml, 2026-12-04)', () => {
+    beforeEach(() => localStorage.clear());
+
+    test('nothing to show: no row', () => {
+        expect(warningHtml({ key: 'x', id: 'x', summary: 'S', body: '' })).toBe('');
+        expect(warningNotesHtml('x', 'x', ['', ''])).toBe('');
+    });
+
+    test('one toned row, closed, the details open on tap', () => {
+        document.body.innerHTML = warningHtml({ key: 'dup', id: 'dup', tone: 'neg', summary: '2 days', body: '<p>Mon, Tue</p>' });
+        const row = document.querySelector('[data-warning="dup"]');
+        expect(row.classList.contains('neg')).toBe(true);
+        const btn = document.getElementById('dupToggle');
+        expect(btn.getAttribute('aria-expanded')).toBe('false');
+        expect(btn.textContent).toBe('2 days');
+        expect(document.getElementById('dupBody').hidden).toBe(true);
+        toggleDisclosure('warn-dup');
+        expect(btn.getAttribute('aria-expanded')).toBe('true');
+        expect(document.getElementById('dupBody').hidden).toBe(false);
+    });
+
+    test('several notices: one row that counts them', () => {
+        document.body.innerHTML = warningNotesHtml('m', 'm', ['<div class="notice warn">a</div>', '', '<div class="notice warn">b</div>']);
+        expect(document.getElementById('mToggle').textContent).toBe('2 notes on these figures');
+        expect(document.querySelectorAll('#mBody .notice')).toHaveLength(2);
+    });
 });

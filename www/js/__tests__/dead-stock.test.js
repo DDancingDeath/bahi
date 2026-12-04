@@ -2,7 +2,7 @@
  * @fileoverview Dead stock (#48): items with stock and no sale in N days,
  * computed from the loaded bills only (IST day boundaries, window edges).
  */
-import { findDeadStock, lastActivityByItem, localDaysBetween, daysSinceLabel } from '../utils/dead-stock.js';
+import { findDeadStock, lastActivityByItem, localDaysBetween, daysSinceLabel, byOldestSale } from '../utils/dead-stock.js';
 
 // Jest pins TZ=Asia/Kolkata; local Date constructors are IST wall-clock times.
 const at = (y, m, d, h = 12, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -61,10 +61,25 @@ describe('findDeadStock', () => {
         expect(alive.find(r => r.itemId === 'wheat')).toBeUndefined();
     });
 
-    test('zero stock excluded, recently sold excluded, sorted by ₹ value', () => {
+    test('zero stock excluded, recently sold excluded, oldest sale first (no sale in the bills first)', () => {
         const rows = findDeadStock({ stock, items, sources: sources(at(2026, 8, 1)), now: NOW, minDays: 30 });
-        expect(rows.map(r => r.itemId)).toEqual(['wheat', 'chana']);
-        expect(rows[1]).toMatchObject({ quantity: 10, rate: 60, value: 600, lastSaleAt: null, daysSincePurchase: 51 });
+        expect(rows.map(r => r.itemId)).toEqual(['chana', 'wheat']);
+        expect(rows[0]).toMatchObject({ quantity: 10, rate: 60, value: 600, lastSaleAt: null, daysSincePurchase: 51 });
+    });
+
+    test('byOldestSale: last sale oldest first, then last purchase oldest first (none first), then higher value, then name', () => {
+        const r = (name, lastSaleAt, lastPurchaseAt, value) => ({ name, lastSaleAt, lastPurchaseAt, value });
+        const rows = [
+            r('recent', 300, 100, 9000),
+            r('nosaleB', null, 50, 10),
+            r('nosaleNoBuy', null, null, 1),
+            r('old', 100, 100, 5),
+            r('oldRicher', 100, 100, 50),
+            r('oldEarlierBuy', 100, 20, 1),
+            r('nosaleA', null, 50, 10)
+        ];
+        expect([...rows].sort(byOldestSale).map(x => x.name))
+            .toEqual(['nosaleNoBuy', 'nosaleA', 'nosaleB', 'oldEarlierBuy', 'oldRicher', 'old', 'recent']);
     });
 
     test('no sale inside a partial window → "> window", not "never"; uncertain when window < N', () => {
