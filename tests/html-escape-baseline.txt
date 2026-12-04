@@ -5,6 +5,7 @@ www/js/modules/admin.js: t('ui.admin.type_word_to_confirm', { word: `<strong>${H
 www/js/modules/anomalies.js: colorOf(ty) ← TYPE_COLORS[Math.max(0, p.types.indexOf(type)) % TYPE_COLORS.length] {TYPE_COLORS = ['#dc2626', '#2563eb', '#d97706', '#059669', '#7c3aed', '#db2777', '#0891b2', '#}
 www/js/modules/anomalies.js: disclosureHtml({ key: DAY_REPORT_KEY, id: 'dayReport', line: true, title: `<span class="anom-card-title">${esc(t('ui.anom.day_report'))}</sp (sink)
 www/js/modules/anomalies.js: title
+www/js/modules/ask.js: AI_LINKS[l][0] ← AI_LINKS = { today: ["nav.showTab('day', event)", 'ui.nav.today'], cash: ['ask.openCash()',
 www/js/modules/ask.js: a.answer (markup via this.answerHtml .page)
 www/js/modules/ask.js: a.page
 www/js/modules/ask.js: html ← line(t('ui.ask.report_head', { type: t(`ui.ask.type_${a.billType}`), period: thi | line(t('ui.ask.report_party', { name: a.party })) | line(t('ui.ask.report_retail_only')) | line(t('ui.ask.report_all_items')) | line(t('ui.ask.report_kinds', { names: a.kinds.map(named).join(', ') })) | line(t(a.no (concatenated)
@@ -12,7 +13,7 @@ www/js/modules/ask.js: line(t(a.failed ? 'ui.ask.report_load_failed' : 'ui.ask.r
 www/js/modules/ask.js: quickHtml ? line(t('ui.ask.quick_exact')) : '' ← line(t('ui.ask.quick_exact')) (concatenated)
 www/js/modules/ask.js: quickHtml ← line(t(a.billType === 'purchase' ? 'ui.ask.quick_head_purchase' : 'ui.ask.quick_ | line(t('ui.ask.report_kind', { name: label(g), ...figures(g.totals), bills: bill | line(t('ui.ask.report_none')) | line(t('ui.ask.quick_total', { name: t('ui.ask.total_kinds'), ...figures(q.total | line(t('ui.ask.q (concatenated)
 www/js/modules/ask.js: this.answerHtml(a.answer, a.id) ← line(t('ui.ask.report_not_allowed')) | line(t('ui.ask.report_head', { type: t(`ui.ask.type_${a.billType}`), period: thi | line(t('ui.ask.report_party', { name: a.party })) | line(t('ui.ask.report_retail_only')) | line(t('ui.ask.report_all_items')) | line(t('ui.ask.report_kinds', { names: a.kinds.
-www/js/modules/ask.js: this.answers (markup via map(a => `<div class="ask-answer"><div class="ask-question">${esc(a.question)}</div>${this.answerHtml(a.answer, a.id)}</div>`) .answer)
+www/js/modules/ask.js: this.answers (markup via map(a => `<div class="ask-answer"><div class="ask-question">${esc(a.question)}</div>${this.answerHtml(a.answer, a.id)}${this.leftHtml(a.answer)}) .answer)
 www/js/modules/cash-management.js: SyncStatus.chipHtml(session.id)
 www/js/modules/cash-management.js: date ← (parseAnyBillDate(session.date) || new Date(NaN)).toLocaleDateString(displayLoca
 www/js/modules/cash-management.js: warningHtml({ key: 'cash-duplicates', id: 'cashDuplicates', tone: 'neg', cls: 'cash-history-notice', summary: Helpers.escapeHtml(tn('ui.cash (sink)

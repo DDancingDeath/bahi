@@ -1,10 +1,10 @@
 <div id="ask" class="tab">
     <div class="ask-page">
         <div class="page-head"><h2 data-i18n="ui.ask.title">Ask</h2></div>
-        <p class="ask-intro" data-i18n="ui.ask.intro">Ask about today's sales, a party's due, an item's stock, or what was bought or sold. Answers come from the data on this phone, so it works offline too.</p>
         <form class="ask-form" data-onsubmit="ask.submit(event)">
-            <input type="text" id="askInput" autocomplete="off" maxlength="80" enterkeyhint="send" placeholder="e.g. Ramesh due" data-i18n-placeholder="ui.ask.placeholder" aria-label="Your question" data-i18n-aria-label="ui.ask.input_label">
+            <input type="text" id="askInput" autocomplete="off" maxlength="500" enterkeyhint="send" placeholder="Ask anything…" data-i18n-placeholder="ui.ask.placeholder" aria-label="Your question" data-i18n-aria-label="ui.ask.input_label">
             <button type="submit" class="btn btn-primary" data-i18n="ui.ask.ask_button">Ask</button>
+            <details class="ask-info"><summary class="btn btn-ghost btn-icon" aria-label="How Ask works" data-i18n-aria-label="ui.ask.info_label"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><p class="ask-info-text" data-i18n="ui.ask.info">Answers come from this phone's data.</p></details>
         </form>
         <div class="ask-examples" id="askExamples"></div>
         <div class="ask-answers" id="askAnswers" aria-live="polite"></div>

@@ -47,13 +47,19 @@ still shows the due (open Dues to record it there). A difference under ₹50 is 
 unusual. It checks today, yesterday or the day before, from what is already on this phone (no internet
 needed, no data read); for an older day open Cash. These are the app's own checks, with no AI.
 
-**AI explanation (ASK-9, test builds only).** On the test app (`bahi-happa-dev`), the owner can switch on
-**AI cash check (test)** in Settings › Billing tools (off by default, this phone only). Then the same question
-also asks Google's Gemini to look through the day with the app's own read-only checks, and shows its
-explanation above the checks: each cause and question with its bill's button, and only what the app's
-data backs (anything else is left out and counted). At most 10 a day per phone. Offline, at the limit,
-or when it fails, the app's own checks are shown with one line saying why. Party names are replaced
-before anything is sent, and nothing is saved. Only test data is used.
+**AI answers (ASK-9, owner).** Turn on Settings › Billing tools › **AI answers on this phone** (off at first). Then,
+online, every question goes to Google's Gemini first: "how is my business doing?", "which items gave the most
+profit last month?", "how do I record a due payment?", in English, Hinglish or Hindi. It looks up the shop's own
+figures (the same as Money, Dues, Stock and Insights) and the owner guide, and answers in a few short points with
+buttons to the page. Every ₹, kg and % it writes is checked against those figures; anything else is left out. A
+small "AI" mark with ⓘ shows on its answers. It never changes anything. Phone numbers and other contact details
+are never sent. At most 50 a day on this phone (the count shows when fewer than 10 are left). Offline, at the
+limit or when it can't answer, Ask answers by itself as before, or says "Couldn't answer offline." with a few
+suggestions. "Allow AI on all phones" (owner) turns it off on every phone at once.
+
+**The Ask button** in the bar at the top of every page (left of the bell) opens Ask with the box ready; opened from
+Stock, the box says "Ask about stock…". The suggestions under the box are one row you can swipe; they hide once
+there are answers and come back after **Clear**.
 
 **Managers** with Statements on see the same reports in kg and bill counts only (no amounts or
 rates, no Excel), from the bills on their phone; a longer period needs the owner.

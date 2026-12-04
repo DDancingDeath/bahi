@@ -29,6 +29,7 @@ const bar = (page) => page.evaluate(() => {
     const shown = [...document.getElementById('appBar').children].filter(el => el.offsetParent && getComputedStyle(el).display !== 'none');
     return {
         printer: box(document.getElementById('printerShortcut')),
+        ask: document.getElementById('askShortcut')?.hidden === false ? box(document.getElementById('askShortcut')) : null,
         bell: document.getElementById('notifBell').hidden ? null : box(document.getElementById('notifBell')),
         parts: shown.map(el => ({ id: el.id || el.className, ...box(el) })),
         vw: innerWidth,
@@ -37,7 +38,7 @@ const bar = (page) => page.evaluate(() => {
 });
 
 for (const width of [390, 360]) {
-    test(`printer button next to the bell and its sheet at ${width} px`, async ({ page, problems }, testInfo) => {
+    test(`printer button next to the Ask button and the bell, and its sheet, at ${width} px`, async ({ page, problems }, testInfo) => {
         test.skip(testInfo.project.name !== 'phone', 'phone app bar');
         await fakePlugin(page);
         await page.setViewportSize({ width, height: 800 });
@@ -56,9 +57,16 @@ for (const width of [390, 360]) {
         const where = JSON.stringify(got);
         expect(got.printer.width, where).toBeGreaterThanOrEqual(44);
         expect(got.printer.height, where).toBeGreaterThanOrEqual(44);
-        if (got.bell) {
-            expect(got.printer.right, where).toBeLessThanOrEqual(got.bell.left + 1);
-            expect(got.bell.left - got.printer.right, where).toBeLessThanOrEqual(16);
+        // Printer, then the Ask button, then the bell, each next to the other (#558 phase 3)
+        const next = got.ask || got.bell;
+        if (next) {
+            expect(got.printer.right, where).toBeLessThanOrEqual(next.left + 1);
+            expect(next.left - got.printer.right, where).toBeLessThanOrEqual(16);
+        }
+        if (got.ask && got.bell) {
+            expect(got.ask.right, where).toBeLessThanOrEqual(got.bell.left + 1);
+            expect(got.bell.left - got.ask.right, where).toBeLessThanOrEqual(16);
+            expect(got.ask.width, where).toBeGreaterThanOrEqual(44);
         }
         for (const p of got.parts) expect(p.right, `${p.id} inside the bar (${where})`).toBeLessThanOrEqual(got.vw + 0.5);
         const sorted = [...got.parts].sort((a, b) => a.left - b.left);

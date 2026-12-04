@@ -24,7 +24,7 @@ import { groupOf, settingsView, shownGroup } from '../utils/settings-sections.js
 import { NavigationManager, showShopName } from '../ui/navigation.js';
 import { BusinessSwitcher } from '../ui/business-switcher.js';
 import { PhotoWeights } from '../ui/photo-weights.js';
-import { CashGapAiSetting } from '../ui/cash-gap-ai-setting.js';
+import { AskAiSetting } from '../ui/ask-ai-setting.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import { forgetPrinter, normalizePrinterSettings, normalizeReceiptOptions, PAPER_WIDTHS, setPaperWidth, usePrinter } from '../utils/printer-settings.js';
 import { AuthManager, authErrorMessage } from '../auth/authentication.js';
@@ -482,6 +482,8 @@ export class SettingsManager {
         showShopName();
         // Photo of weights (#374): the owner's switch for every phone, off unless set
         PhotoWeights.setShared(appSettings?.photoWeights);
+        // AI answers in Ask: the owner's switch for every phone (D-033)
+        AskAiSetting.setShared(appSettings?.askAi);
         storeLocalSettings();
         const hasShared = !!appSettings && (appSettings.laborRate !== undefined || appSettings.heavyWeightThreshold !== undefined
             || appSettings.labourPackageKg !== undefined);
@@ -611,7 +613,7 @@ export class SettingsManager {
         if (this.group === 'shop') this.renderShop(view.shop.editable);
         if (this.group === 'billing') {
             PhotoWeights.apply();
-            CashGapAiSetting.apply();
+            AskAiSetting.apply();
         }
         if (this.group === 'rentals') this.renderRentals(view.rentals.editable).catch(e => console.warn('Rentals settings not shown:', e));
         else {
@@ -660,6 +662,35 @@ export class SettingsManager {
             UIManager.showToast(t(messageKey));
             PhotoWeights.setShared(previous);
             await this.afterRefusedSave(error, () => PhotoWeights.setShared(previous));
+            return false;
+        }
+    }
+
+    /**
+     * "Allow AI on all phones" (D-033): the owner's kill switch for AI answers, in settings/app
+     * (`askAi.disabled`); each phone reads it again before asking.
+     * @param {boolean} on
+     * @returns {Promise<boolean>} true when saved
+     */
+    static async saveAskAiAll(on) {
+        const previous = AskAiSetting.shared() || { disabled: false };
+        if (AppState.userRole !== 'owner') {
+            AskAiSetting.apply();
+            return false;
+        }
+        const next = { disabled: on !== true };
+        AskAiSetting.setShared(next);
+        try {
+            await FirebaseService.saveAskAiSettings(next);
+            noteSettingsChange('ask_ai', previous, next);
+            UIManager.showToast(t('msg.admin.settings_saved_everyone'));
+            return true;
+        } catch (error) {
+            console.error('Saving AI answers switch failed:', error);
+            const messageKey = writeErrorKey(error, 'msg.admin.not_saved_everyone_check_internet');
+            UIManager.showToast(t(messageKey));
+            AskAiSetting.setShared(previous);
+            await this.afterRefusedSave(error, () => AskAiSetting.setShared(previous));
             return false;
         }
     }

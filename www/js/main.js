@@ -7,7 +7,8 @@ import { BottomNav } from './ui/bottom-nav.js';
 import { VoiceMic } from './ui/voice-mic.js';
 import { rememberPrintNote } from './utils/print-note.js';
 import { PhotoWeights } from './ui/photo-weights.js';
-import { CashGapAiSetting } from './ui/cash-gap-ai-setting.js';
+import { AskAiSetting } from './ui/ask-ai-setting.js';
+import { AskShortcut } from './ui/ask-shortcut.js';
 import { PrinterShortcut } from './ui/printer-shortcut.js';
 import { CrashReports } from './services/crash-reports.js';
 import { BusinessSwitcher } from './ui/business-switcher.js';
@@ -78,7 +79,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261205b-items-table-fit';
+const BUILD_ID = '20261205c-ask-ai';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -677,6 +678,8 @@ async function initializeUserData() {
             appContent.classList.remove('hidden');
         }
         
+        // The Ask button left of the bell (every page, roles that may open Ask)
+        AskShortcut.init();
         // Billing's printer button and sheet: the Settings printer panel, Settings put in first
         PrinterShortcut.init({
             loadPanel: async () => {
@@ -1155,8 +1158,12 @@ window.app = {
         setOn: (on) => SettingsManager.savePhotoWeights(on)
     },
     // #558 PR 2: the owner's per-phone AI cash check switch (dev builds only)
-    cashGapAi: {
-        setOn: (on) => CashGapAiSetting.setOn(on)
+    askAi: {
+        setOn: (on) => AskAiSetting.setOn(on),
+        setAll: (on) => SettingsManager.saveAskAiAll(on)
+    },
+    askShortcut: {
+        open: () => AskShortcut.open()
     },
     
     // Business switcher (#149) and Rentals (#170): rentals.* methods are added when the section loads
@@ -1599,7 +1606,9 @@ window.app = {
         download: (id, format) => loadAsk().then(m => m.download(id, format)),
         changeReport: (id, field, value) => loadAsk().then(m => m.changeReport(id, field, value)),
         toggleKind: (id, key) => loadAsk().then(m => m.toggleKind(id, key)),
-        openCash: () => loadAsk().then(m => m.openCash())
+        openCash: () => loadAsk().then(m => m.openCash()),
+        clear: () => loadAsk().then(m => m.clear()),
+        focus: (fromPage) => loadAsk().then(m => m.focus(fromPage))
     },
 
     // Statements (redesign §5.4): statements.js is imported on first use

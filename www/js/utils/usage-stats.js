@@ -22,14 +22,15 @@
  * - `voice.undo`: the last voice change was undone; `voice.edit`: a heard line was corrected before use
  * - `photo_weights.read`: a photo of weights was read (#374); `photo_weights.added`: its weights were added;
  *   `photo_weights.edited`: a reading was changed, removed or added by hand before adding (in-field accuracy)
- * - `ask.cash_gap`: the owner asked Ask why a cash day is short or over (#558, ASK-8); `ask.cash_gap_ai` / `ask.cash_gap_ai_fallback`: the AI investigator ran / fell back to the checks (ASK-9)
+ * - `ask.cash_gap`: the owner asked Ask why a cash day is short or over (#558, ASK-8); `ask.ai*`: AI answers in Ask (ASK-9, D-033): asked, answered, answered with parts dropped, fell back (and why: `ask.ai_fallback.<reason>`), a tool call, slow (> 15 s); never the question or the answer
  */
 export const USAGE_EVENTS = Object.freeze([
     'bill.save.purchases', 'bill.save.retailSales', 'bill.save.wholesaleSales',
     'payment.record', 'cash.close', 'print.bill', 'share.whatsapp', 'perf.diagnostic_run',
     'voice.miss', 'voice.undo', 'voice.edit',
     'photo_weights.read', 'photo_weights.added', 'photo_weights.edited',
-    'ask.cash_gap', 'ask.cash_gap_ai', 'ask.cash_gap_ai_fallback'
+    'ask.cash_gap', 'ask.ai', 'ask.ai_answered', 'ask.ai_dropped', 'ask.ai_fallback', 'ask.ai_tool', 'ask.ai_slow',
+    'ask.ai_fallback.offline', 'ask.ai_fallback.limit', 'ask.ai_fallback.rate', 'ask.ai_fallback.killed', 'ask.ai_fallback.settings', 'ask.ai_fallback.quota', 'ask.ai_fallback.app-check', 'ask.ai_fallback.timeout', 'ask.ai_fallback.error', 'ask.ai_fallback.grounding', 'ask.ai_fallback.call-cap', 'ask.ai_fallback.tool-errors', 'ask.ai_fallback.turns'
 ]);
 
 const PAGE_EVENT = /^page\.[a-z][a-z0-9-]{0,39}$/;

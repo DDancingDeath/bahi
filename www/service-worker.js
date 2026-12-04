@@ -3,7 +3,7 @@
  * Provides offline functionality and caching
  */
 
-const CACHE_NAME = 'happa-v810';
+const CACHE_NAME = 'happa-v811';
 // Generated/verified by scripts/check-sw-assets.js (npm run check:sw).
 // Every entry must exist: a 404 here used to make the whole precache fail.
 const STATIC_ASSETS = [
@@ -168,6 +168,9 @@ const STATIC_ASSETS = [
     '/js/ui/voice-mic.js',
     '/js/ui/photo-weights.js',
     '/js/ui/printer-shortcut.js',
+    '/js/ui/ask-shortcut.js',
+    '/js/ui/ask-ai-setting.js',
+    '/js/utils/ask-ai-gate.js',
     '/js/modules/voice-billing.js',
     '/js/utils/voice-parse.js',
     '/js/utils/voice-bill-parse.js',
@@ -339,9 +342,6 @@ const LAZY_ASSETS = [
     '/js/utils/ask.js',
     '/js/utils/ask-report.js',
     '/js/utils/cash-gap.js',
-    '/js/utils/cash-gap-agent.js',
-    '/js/utils/cash-gap-gate.js',
-    '/js/ui/cash-gap-ai-setting.js',
     '/vendor/sheetjs/0.20.1/xlsx.mini.min.js',
     '/css/rent-receipt.css',
     '/js/rentals/rent-deposit.js',
@@ -374,7 +374,10 @@ const LAZY_ASSETS = [
     '/js/modules/photo-weights.js',
     '/js/utils/photo-weights.js',
     '/js/firebase/photo-weights-ai.js',
-    '/js/firebase/cash-gap-ai.js',
+    '/js/firebase/ask-ai.js',
+    '/js/utils/ask-ai.js',
+    '/js/utils/contact-scrub.js',
+    '/js/data/help-index.json',
     '/js/ui/printer-test.js',
     '/js/utils/escpos-image.js'
 ];
