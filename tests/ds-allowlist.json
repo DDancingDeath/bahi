@@ -39,7 +39,7 @@
     {"metric":"idSelector","file":"www/css/charts.css","count":2,"list":"cascade","reason":"#modalMessage (the shared modal body) and #billRate's rate-list arrow (::-webkit-calendar-picker-indicator / -list-button)"},
     {"metric":"idSelector","file":"www/css/day.css","count":1,"list":"cascade","reason":"#dayTodayContent section titles and items grid"},
     {"metric":"idSelector","file":"www/css/desktop.css","count":29,"list":"cascade","reason":"desktop billing grid on :is(#billing, .bill-page) and #purchaseSection / #saleSection"},
-    {"metric":"idSelector","file":"www/css/totals.css","count":45,"list":"cascade","reason":":is(#billing, .bill-page) totals and payment layer"},
+    {"metric":"idSelector","file":"www/css/totals.css","count":35,"list":"cascade","reason":":is(#billing, .bill-page) totals and payment layer"},
     {"metric":"inlineStyle","file":"www/templates/billing.html","count":3,"list":"js-state","reason":"#purchaseSection / #saleSection display (billing.js toggles it, keyboard-shortcuts reads it, desktop.css matches [style*=\"none\"]) and the hidden receipt preview image"},
     {"metric":"inlineStyle","file":"www/templates/day.html","count":2,"list":"js-state","reason":"#dayReportCard and #dayCashContent start hidden; anomalies.js and day.js read and set style.display"},
     {"metric":"inlineStyle","file":"www/templates/rate-trends.html","count":4,"list":"js-state","reason":"#rate-trends, #rtDenied, #rtTableView and #rtTrafficSection start hidden; rate-trends.js sets style.display"},

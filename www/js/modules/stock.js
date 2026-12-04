@@ -31,7 +31,7 @@ import { can } from '../utils/role-access.js';
 import { awaitingServer } from '../utils/data-freshness.js';
 import { icon } from '../ui/icons.js';
 import { moneyHtml, moneyInText, emptyState } from '../ui/components.js';
-import { disclosureHtml, warningHtml } from '../ui/disclosure.js';
+import { isDisclosureOpen, setDisclosureOpen, warningHtml } from '../ui/disclosure.js';
 import { infoTipHtml } from '../ui/info-tip.js';
 
 /** Stock's kg at one decimal (WEIGHT-TEXT, Billing's weight formatter); a typed level and the count / reverse dialogs keep formatKg. */
@@ -40,6 +40,8 @@ const stockKg = (q) => formatWeight(q, { maxDecimals: 1 });
 const kgText = (q) => screenKgText(`${stockKg(q)} kg`);
 
 const DEAD_STOCK_DAYS_KEY = 'aadhat.deadStockDays';
+/** Needs attention open / closed on this device (ui/disclosure.js, closed by default). */
+const ATTENTION_KEY = 'stock-attention';
 
 /**
  * Stock not final: being worked out, or from data the server is about to confirm (#59). A count, a
@@ -273,24 +275,31 @@ export class StockManager {
     }
 
     /**
-     * "Needs attention (n)" above the search (Today's one-line disclosure, closed by default; hidden when n = 0):
-     * the doubtful-rate line (U-01, BF-USUAL; owner and managers: "⚠ N bills: doubtful rate", the details behind ⓘ,
-     * Open ›) and the low / below-zero items (name, kg at one decimal: red below zero, amber low; the alert level
-     * most of them share once behind ⓘ, a row with another level says its own). The approximate-stock note (#129)
-     * is its own closed warning row above it.
+     * Needs attention (owner, 2026-12-04): a compact chip "⚠ N ▾" at the end of the search row (red when an item is
+     * below zero, else amber; hidden when N = 0) opens the panel full width below the row, closed by default (the
+     * choice is kept per device like any disclosure, key `stock-attention`). The panel: the doubtful-rate line (U-01,
+     * BF-USUAL; owner and managers: "⚠ N bills: doubtful rate", the details behind ⓘ, Open ›) and the low / below-zero
+     * items (name, kg at one decimal: red below zero, amber low; the alert level most of them share once behind ⓘ, a
+     * row with another level says its own). The approximate-stock note (#129) is its own closed warning row above the row.
      * @param {Array<{key: string, name: string, quantity: number, level: ?number}>} rows attentionRows()
      * @param {Array<{id: string, billNumber: ?string, kind: string, item: string, rate: number, todayRate: number}>} doubtful
      */
     static renderAttention(rows, doubtful) {
+        const approxBox = document.getElementById('stockApprox');
+        if (approxBox) approxBox.innerHTML = stockApproxNoteHtml(AppState.stockApprox);
         const box = document.getElementById('stockAttention');
+        const chip = document.getElementById('stockAttnToggle');
         if (!box) return;
         const items = rows || [];
         const bills = doubtful || [];
         const n = items.length + bills.length;
-        const approx = stockApproxNoteHtml(AppState.stockApprox);
         if (!n) {
-            box.innerHTML = approx;
-            box.hidden = !approx;
+            box.innerHTML = '';
+            box.hidden = true;
+            if (chip) {
+                chip.hidden = true;
+                chip.setAttribute('aria-expanded', 'false');
+            }
             return;
         }
         let billLine = '';
@@ -317,18 +326,30 @@ export class StockManager {
         const head = items.length
             ? `<li class="stock-attn-head"><span>${tx('ui.stock.low_title')}</span>${levelled.length ? infoTipHtml(t('ui.stock.low_tip', { level: formatKg(common) })) : ''}</li>`
             : '';
-        const tone = items.some(r => r.quantity < 0) ? 'tone-neg' : 'tone-warn';
-        box.innerHTML = approx + `<div class="panel stock-attn" data-stock-low>${disclosureHtml({
-            key: 'stock-attention',
-            id: 'stockAttn',
-            line: true,
-            title: tx('ui.stock.attention'),
-            summary: `<strong class="${tone}">${Helpers.escapeHtml(formatAmount(n))}</strong>`,
-            body: `<ul class="stock-attn-list">${billLine}${head}${lines}</ul>`
-        })}</div>`;
-        box.hidden = false;
+        const open = isDisclosureOpen(ATTENTION_KEY);
+        box.innerHTML = `<div class="panel stock-attn" data-stock-low><ul class="stock-attn-list">${billLine}${head}${lines}</ul></div>`;
+        box.hidden = !open;
+        if (chip) {
+            const below = items.some(r => r.quantity < 0);
+            chip.classList.toggle('tone-neg', below);
+            chip.classList.toggle('tone-warn', !below);
+            chip.innerHTML = `${icon('triangle', 'i-sm')}<span class="stock-attn-n">${Helpers.escapeHtml(formatAmount(n))}</span><span class="stock-attn-chev">${icon('chevD', 'i-sm')}</span>`;
+            chip.setAttribute('aria-label', tn('ui.stock.attention_label', n, { n: formatAmount(n) }));
+            chip.setAttribute('aria-expanded', String(open));
+            chip.hidden = false;
+        }
     }
 
+    /** The Needs attention chip: opens or closes the panel below the search row and remembers it on this device. */
+    static toggleAttention() {
+        const box = document.getElementById('stockAttention');
+        const chip = document.getElementById('stockAttnToggle');
+        if (!box || !chip || chip.hidden) return;
+        const open = chip.getAttribute('aria-expanded') !== 'true';
+        setDisclosureOpen(ATTENTION_KEY, open);
+        chip.setAttribute('aria-expanded', String(open));
+        box.hidden = !open;
+    }
     /**
      * Owner/manager: the low-stock level of one item (#146). Blank = the default
      * level, 0 = never alert. Needs the internet (an item write).
@@ -502,12 +523,28 @@ export class StockManager {
         </div>`;
     }
 
-    /** Adjustment reason chips (U-77): the chosen one is pressed; the hidden select holds the value. */
+    /** Adjustment reason: the select at the start of the note row (U-77); choosing one clears the error marks. */
     static setReason(code) {
         const select = document.getElementById('adjustReasonCode');
-        if (select) select.value = code;
-        const chosen = select ? select.value : code;
-        document.querySelectorAll('#stock [data-reason]').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.reason === chosen)));
+        if (!select) return;
+        select.value = code;
+        this.markReasonError('');
+    }
+
+    /**
+     * A refused adjustment points at the field to fix: the reason select (none chosen) or the note ("Other" without one).
+     * @param {string} error planStockAdjustment's message
+     */
+    static markReasonError(error) {
+        const target = error === t('msg.stock.choose_reason') ? 'adjustReasonCode'
+            : error === t('msg.stock.write_reason') ? 'adjustReason' : '';
+        ['adjustReasonCode', 'adjustReason'].forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (id === target) el.setAttribute('aria-invalid', 'true');
+            else el.removeAttribute('aria-invalid');
+        });
+        if (target) document.getElementById(target)?.focus();
     }
 
     /** "Set opening stock": the adjustment form, ready for one item's opening quantity and cost per kg. */
@@ -841,6 +878,7 @@ export class StockManager {
 
         const currentStock = AppState.stock[item.id]?.quantity || 0;
         const plan = planStockAdjustment({ adjustType, quantity, currentStock, reasonCode, reasonNote, rate });
+        this.markReasonError(plan.ok ? '' : plan.error);
         if (!plan.ok) {
             UIManager.showToast(plan.error);
             return;

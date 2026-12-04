@@ -153,7 +153,7 @@ the migration. **Inline** = computed inside a page module.
 | BF-KG, BF-LINE | `calc/billing.sumWeights`, `computeLine`, `weightsForEdit` (step 2f); purchase / retail / wholesale forms only render | same |
 | BF-TOTAL | `calc/billing.computePurchaseTotals`, `computeRetailTotals`, `computeWholesaleTotals`, `draftLineSum` (moved from money.js) | same |
 | BF-LAB, BF-PAYABLE | `calc/billing.autoLabour`, `computePurchaseTotals`, `payableOnScreen` | same |
-| BF-PAID, BF-SPLIT, BF-FILL, BF-SAVE | `calc/billing.paidOnScreen`, `validatePaymentSplit` (was `money.checkPaymentSplit`), `prefillPayment`, `restInDue`, `paymentSplit`, `buildPaymentSplit`; one copy for the three forms (`Helpers.applyPaymentPrefill` writes the ticks) | same |
+| BF-PAID, BF-SPLIT, BF-FILL, BF-SAVE | `calc/billing.paidOnScreen`, `validatePaymentSplit` (was `money.checkPaymentSplit`), `tickRest`, `prefillPayment`, `restInDue`, `paymentSplit`, `buildPaymentSplit`; one copy for the three forms (`Helpers.applyPaymentTick` writes a tick, `applyPaymentPrefill` voice's whole bill) | same |
 | WS-PROFIT, WS-MARGIN | `calc/billing.computeWholesaleTotals`, `wholesaleLiveProfit` (the WhatsApp draft no longer reads the profit back from the screen) | same |
 | DUE-CHECK | `calc/billing.validateDuePayment` (was `due-payments.checkPaymentSplit`): Outstanding and Wholesale › Outstanding | same |
 | T13, T14 | `due-payments.dueEvents` + `sumDueEvents`, inside `todaySummary` | same |

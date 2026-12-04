@@ -39,7 +39,7 @@ the stacking order stays exact. `ds-guard` counts any numeric `z-index`.
 
 | Token | Value | Used by |
 |---|---|---|
-| `--z-base` | 1 | Billing's Fill tick box over its label |
+| `--z-base` | 1 | a control drawn over its label |
 | `--z-raised` | 2 | desktop Billing summary's sticky totals and actions |
 | `--z-sticky` (`--z-menu`) | 5 | sticky page heads (Insights), the bill-check notice, a page's pop-up menu |
 | `--z-popover` | 30 | the party name suggestions |
@@ -256,8 +256,9 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   Cash in / out as `.metrics`, `.tabs` for the sections and `.seg` for sub-views, `.notice` caveats and checks,
   `.empty`, `.table`; `.ins-line` is the hook (oracle, number audit, statement print).
 - **Billing (3.5)**: the totals are a plain panel (the payable is the big ink figure, Total paid a plain row);
-  each payment row's "Fill" (`.pay-fill`) is its tick box (`#cashCheckbox` …) drawn as a text button, so ticking
-  still puts the whole bill there; ticked it reads "Filled ✓" on the primary (sale: sale) fill, its name is the visible word plus a hidden hint; the bill lines are a row list in a panel below 1024 px (the same `#billTable`
+  each payment row has a plain tick box (`.pay-fill > #cashCheckbox` …, a 44 px label, no visible word; named
+  "Rest in cash" …): ticking puts what the other rows leave unpaid there, unticking puts 0, and it is ticked whenever the row
+  has an amount (D-031, 4 Dec 2026; it was a "Fill" / "Filled ✓" text button from 3.5); the bill lines are a row list in a panel below 1024 px (the same `#billTable`
   cells; desktop keeps the table); Notes and Date sit side by side.
 - **Dues (5.3)**: the owed total is the hero figure, with a `.meter` and its legend (the age groups,
   still buttons that filter). Age colours: up to 30 days `--ink-3`, 31–60 `--warning-dot`, 61–90
@@ -279,13 +280,14 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   translated sentence with `moneyHtml` (`opts` as `formatRupees`, e.g. the preset `'rate'`; a missing amount
   leaves its text as it is).
 - **Rates and Stock (5.6)**: Rates is a `.table` in a panel (purchase / retail / wholesale headers carry their `.mode-dot`,
-  rates in ink), Export / Import / Add item as buttons (Add item primary), a `.search-field`, archived items a `.tag`.
+  rates in ink), Export / Import / Add item as buttons (Add item primary), a `.search-field`, archived items a `.tag` (row greyed, `.is-archived`). Since 2026-12-04 the Rates `.table` is the same on phones (Item | Buy | Retail | Wholesale, rate cells on the `--mode-*-soft` tints, sticky header row and Item column, scrolling inside `.rates-scroll`, rows focusable with Enter); Show archived and A–Z order are checkboxes in a `details.menu` ⋯ beside the search (dot while on).
   Stock: Stock | Adjust | Not selling is a `.seg` (short names, one line at 320 px); then one summary line (items · kg ·
-  ≈₹, ⓘ for how the value is worked out), one closed one-line **Disclosure** "Needs attention (N)" (only when N > 0: the
-  doubtful-rate line with ⓘ and Open ›, then the low / below-zero items with kg right-aligned, the alert level once behind
-  ⓘ), the search and the list; items and dead stock are `.row`s in a panel (`[data-stock-item]` is the hook; name and ₹/kg
+  ≈₹, ⓘ for how the value is worked out), one row with the `.search-field` and a compact ghost chip "⚠ N ▾" (only when
+  N > 0; red with an item below zero, else amber; `aria-expanded` / `aria-controls`, as History's search + Filters) that
+  opens the Needs attention panel full width below the row, closed by default (the doubtful-rate line with ⓘ and Open ›,
+  then the low / below-zero items with kg right-aligned, the alert level once behind ⓘ), then the list; items and dead stock are `.row`s in a panel (`[data-stock-item]` is the hook; name and ₹/kg
   left, kg at one decimal in green / amber when low / red below zero and ≈₹ right; an unmatched bucket takes a tone on its
-  note and kg); the adjustment form is a panel of `.field`s with kg and ₹ … /kg as `.adorn`, current stock and average
+  note and kg); the adjustment form is a panel of `.field`s with kg and ₹ … /kg as `.adorn`, the reason a `<select>` on one row with the note, current stock and average
   rate as `.metrics`; adjustments are panels (`[data-history-item]` hook). Sections switch with `hidden`.
 - **History (5.4a, C4)**: a bill is a `.row` (`[data-history-item][data-bill-row]` is the hook, also on Wholesale's recent bills); consecutive rows join into one panel with hairlines. The bill number has its `.mode-dot` (no side stripe), number and amount in ink; online / cash / due are `.tag`s (the Due tag ages with `dueTone`). Table View and the other desktop lists (Day labour, Rate trends, Recurring bills, Workers) are `.table`s. Bill details are one `.panel`: the head (party, total, then Paid / Due as plain `--ink-2` text, never tinted chips), then weights, items, totals (Labour in ink) and payment as `.bill-view-sec` sections under hairlines; item names follow the item-name language (`lineItemIdentity`), and a weight never wraps inside its number.
 - **Expenses (5.4b)**: Business | Personal is a `.seg`; each form is a `.panel` of `.field`s (₹ as an `.adorn`): type, name,
