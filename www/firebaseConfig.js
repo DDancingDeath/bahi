@@ -76,7 +76,7 @@ const firebaseConfig = {
   "appId": "1:6046579556:web:ce3a9215b01c41c3fb9871"
 };
 const appCheckSiteKey = "6LeLOiMuAAAAAFwG1zM7ElYJWZlvqpxROKr2qpCp";
-const googleSignInWeb = false;
+const googleSignInWeb = true;
 // </happa-config>
 
 // --- auth-domain (Google sign-in, docs/google-sign-in.md; unit-tested by google-signin.test.js) ---
