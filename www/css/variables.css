@@ -281,6 +281,8 @@
   --row-h: 56px;
   --appbar-h: 52px;
   --bottomnav-h: 56px;
+  /* Room under a page's last line: the phone tab bar, the home-indicator inset, a gap (every .tab, navigation.css) */
+  --tab-end: calc(var(--bottomnav-h) + env(safe-area-inset-bottom, 0px) + var(--sp-10));
   --phone-col-max: 480px;
   /* A wide dialog (.dialog-wide); 680 px on desktop (desktop.css) */
   --dialog-wide: 560px;

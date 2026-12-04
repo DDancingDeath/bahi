@@ -283,6 +283,8 @@
   --row-h: 56px;
   --appbar-h: 52px;
   --bottomnav-h: 56px;
+  /* Room under a page's last line: the phone tab bar, the home-indicator inset, a gap (every .tab, navigation.css) */
+  --tab-end: calc(var(--bottomnav-h) + env(safe-area-inset-bottom, 0px) + var(--sp-10));
   --phone-col-max: 480px;
   /* A wide dialog (.dialog-wide); 680 px on desktop (desktop.css) */
   --dialog-wide: 560px;
@@ -3289,7 +3291,7 @@ body:has(> .auth-screen:not([style*="none"])) .shell-notice {
 /* ---------- Toast: near-black in every theme; the type shows as a coloured bar ---------- */
 .toast {
   position: fixed;
-  bottom: 80px;
+  bottom: calc(var(--bottomnav-h) + var(--sp-6) + env(safe-area-inset-bottom, 0px));
   left: 50%;
   z-index: var(--z-toast);
   max-width: 85%;
@@ -3807,7 +3809,7 @@ body {
   /* The tab is the scroll container. 100dvh is the visible height while the
      browser's URL bar shows, so the page bottom is not hidden under it (#104);
      100vh is the fallback for older WebViews. */
-  padding: var(--tab-top) 16px calc(96px + env(safe-area-inset-bottom, 0px)) 16px;
+  padding: var(--tab-top) 16px var(--tab-end) 16px;
   max-width: 480px;
   min-height: 100vh;
   min-height: 100dvh;
@@ -4360,6 +4362,13 @@ body:not(.biz-rentals) .bottom-nav-item[data-rent-bar],
 
 .pull-refresh.ready .pull-refresh-release {
   display: inline;
+}
+
+/* A theme preview's bar (settings.css) floats above the tab bar: the page ends clear of both */
+@media (max-width: 1023.98px) {
+  body:has(.theme-preview-bar:not([hidden])) .tab {
+    padding-bottom: calc(var(--tab-end) + var(--row-h) + var(--sp-4));
+  }
 }
 
 /* The Android update banner sits above the bar, not on it */
@@ -6745,7 +6754,7 @@ select.voice-unclear {
     z-index: calc(var(--z-appbar) - 10);
     margin: 0;
     padding: 10px max(var(--sp-4), calc((100vw - 480px) / 2 + var(--sp-4)));
-    padding-bottom: calc(10px + 56px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(10px + var(--bottomnav-h) + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--line);
     background: var(--surface);
   }
@@ -6761,7 +6770,7 @@ select.voice-unclear {
 
   /* Room under the last field (notes, date) to scroll clear of the bar, and for focus scrolling */
   :is(#billing, .bill-page).tab {
-    padding-bottom: calc(80px + 56px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(80px + var(--bottomnav-h) + env(safe-area-inset-bottom, 0px));
     scroll-padding-bottom: calc(64px + 72px + env(safe-area-inset-bottom, 0px));
   }
 
@@ -11464,7 +11473,6 @@ body.no-perm-contacts [data-perm~="contacts"] {
    Everything else is a shared component: .page-head, .tabs, .seg, .panel, .row, .metrics, .hero-num, .money,
    .notice, .empty, .table, .btn. Tokens only. Desktop rules live in desktop.css. Tap targets ≥ 44px. */
 
-.ins-page { padding-bottom: var(--sp-8); }
 .ins-page [hidden] { display: none; }
 
 .ins-head {
