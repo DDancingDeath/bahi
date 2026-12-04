@@ -430,3 +430,91 @@ describe('"By {name}" on bill rows', () => {
         expect(byNameHtml('Ram')).toBe('<strong>Ram</strong> द्वारा');
     });
 });
+
+describe('History date groups and Cards ⇄ Table (2026-12-04)', () => {
+    const lastYear = new Date().getFullYear() - 1;
+    const old = new Date(lastYear, 5, 1, 10).getTime();
+    const heads = () => [...document.querySelectorAll('#historyList .history-group')].map(h => [h.firstChild.textContent, h.lastChild.textContent]);
+    const tableHeads = () => [...document.querySelectorAll('#historyList tr.bill-table__group--date')].map(r => r.textContent);
+    const addViewButton = () => document.getElementById('historyFilterBtn').insertAdjacentHTML('beforebegin', '<button id="historyViewToggle" aria-pressed="false"></button>');
+
+    beforeEach(() => {
+        AppState.purchaseHistory = [
+            bill('P1', day(0, 11)), bill('P2', day(0, 9), { total: 300, payment: { cash: 200, online: 0, due: 100 } }),
+            bill('P3', day(-1)), bill('P4', old)
+        ];
+        HistoryManager.viewModeRead = false;
+    });
+
+    test('cards: one header per group, newest first, with the group count, ₹ total and Due only when > 0', () => {
+        HistoryManager.refreshHistory();
+        expect(heads()).toEqual([
+            ['Today', '2 bills · ₹400 · Due ₹100'],
+            ['Yesterday', '1 bill · ₹100'],
+            [String(lastYear), '1 bill · ₹100']
+        ]);
+        expect(historyNos()).toEqual(['P1', 'P2', 'P3', 'P4']);
+        HistoryManager.renderHistory('purchase', 'P4');
+        expect(heads()).toEqual([[String(lastYear), '1 bill · ₹100']]);
+    });
+
+    test('Show more continues a group without a second header; totals cover the whole group', () => {
+        const size = HistoryManager.PAGE_SIZE;
+        HistoryManager.PAGE_SIZE = 1;
+        try {
+            HistoryManager.refreshHistory();
+            expect(heads()).toEqual([['Today', '2 bills · ₹400 · Due ₹100']]);
+            HistoryManager.showMoreHistory();
+            expect(heads()).toHaveLength(1);
+            expect(historyNos()).toEqual(['P1', 'P2']);
+            HistoryManager.showMoreHistory();
+            expect(heads().map(h => h[0])).toEqual(['Today', 'Yesterday']);
+        } finally {
+            HistoryManager.PAGE_SIZE = size;
+        }
+    });
+
+    test('the table has the same groups as header rows over every column; the view is remembered on the device', () => {
+        addViewButton();
+        HistoryManager.refreshHistory();
+        expect(document.getElementById('historyViewToggle').getAttribute('aria-pressed')).toBe('false');
+        HistoryManager.toggleView();
+        expect(localStorage.getItem('aadhat.historyView')).toBe('table');
+        expect(document.getElementById('historyViewToggle').getAttribute('aria-pressed')).toBe('true');
+        expect(tableHeads()).toEqual(['Today2 bills · ₹400 · Due ₹100', 'Yesterday1 bill · ₹100', `${lastYear}1 bill · ₹100`]);
+        expect(document.querySelector('#historyList tr.bill-table__group--date th').getAttribute('colspan')).toBe('6');
+
+        HistoryManager.viewMode = 'card'; // app reopened
+        HistoryManager.viewModeRead = false;
+        HistoryManager.refreshHistory();
+        expect(document.querySelectorAll('#historyList tr.bill-table__row')).toHaveLength(4);
+        HistoryManager.toggleView();
+        expect(localStorage.getItem('aadhat.historyView')).toBe('card');
+        expect(historyNos()).toEqual(['P1', 'P2', 'P3', 'P4']);
+    });
+
+    test('Sale table: a Type column only with Type All', () => {
+        AppState.userRole = 'owner';
+        localStorage.setItem('aadhat.historyView', 'table');
+        HistoryManager.filterHistory('sale');
+        const cols = () => [...document.querySelectorAll('#historyList thead th')].map(th => th.className);
+        expect(cols()).toContain('bill-table__type');
+        expect([...document.querySelectorAll('#historyList td.bill-table__type')].map(td => td.textContent)).toEqual(['Wholesale', 'Retail', 'Wholesale']);
+        expect(document.querySelector('#historyList tr.bill-table__group--date th').getAttribute('colspan')).toBe('7');
+        HistoryManager.setSaleKind('retail');
+        expect(cols()).not.toContain('bill-table__type');
+        expect(document.querySelectorAll('#historyList .bill-type-tag')).toHaveLength(0);
+        HistoryManager.toggleView();
+    });
+
+    test('the view button is in the search row and no CSS hides it or the table columns on a phone', () => {
+        const tpl = read('templates/history.html');
+        const row = tpl.match(/<div class="history-search">([\s\S]*?)<\/div>\s*<\/div>/)[1];
+        expect(row).toMatch(/id="historyViewToggle"[^>]*aria-pressed="false"[^>]*data-i18n-aria-label="ui.history.table_view"/);
+        expect(row.indexOf('historyViewToggle')).toBeLessThan(row.indexOf('historyFilterBtn'));
+        const css = read('css/history.css') + read('css/billing.css') + read('css/surfaces.css');
+        expect(css).not.toMatch(/historyViewToggle|\.history-search\s*>\s*\.btn-sm/);
+        expect(read('css/history.css')).not.toMatch(/bill-table__(date|items|chips)\)?\s*\{\s*display:\s*none/);
+        expect(hi['ui.history.table_view']).toBeTruthy();
+    });
+});

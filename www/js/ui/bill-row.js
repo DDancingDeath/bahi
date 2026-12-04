@@ -283,9 +283,13 @@ function tableItemsHtml(bill) {
  * @param {Object} opts
  * @param {(bill: Object) => string} opts.onclickFor - safe data-onclick call per bill
  * @param {Array<Object>} [opts.openings] - opening records shown as a separate group on top
+ * @param {boolean} [opts.typeTags] - a Type column (Retail / Wholesale), for Sale with Type All
+ * @param {(bill: Object) => {key: string, label: string, meta: string}} [opts.groupOf] - a header row
+ *   (label, then meta) before each bill whose group differs from the one above
  * @returns {string} HTML
  */
-export function billTableHtml(bills, { onclickFor, openings = [], voided = [], typeTags = false } = {}) {
+export function billTableHtml(bills, { onclickFor, openings = [], voided = [], typeTags = false, groupOf = null } = {}) {
+    const cols = typeTags ? 7 : 6;
     const row = (bill) => {
         const opening = isOpeningRecord(bill);
         const isVoided = !isActiveBill(bill);
@@ -296,15 +300,24 @@ export function billTableHtml(bills, { onclickFor, openings = [], voided = [], t
             <tr class="bill-table__row${opening ? ' is-opening' : ''}${isVoided ? ' is-voided' : ''}" data-type="${Helpers.escapeHtml(bill?.type || '')}" data-onclick="${onclickFor(bill)}">
                 <td class="bill-table__no" title="#${Helpers.escapeHtml(number)}">#${Helpers.escapeHtml(number)}</td>
                 <td class="bill-table__party">${Helpers.escapeHtml(bill?.customerName || '—')}</td>
-                <td class="bill-table__amount">${Helpers.escapeHtml(billListAmountText(bill))}</td>
+                <td class="bill-table__amount">${Helpers.escapeHtml(billListAmountText(bill))}</td>${typeTags ? `
+                <td class="bill-table__type">${typeTagHtml(bill?.type)}</td>` : ''}
                 <td class="bill-table__date">${Helpers.escapeHtml(date.text)}${date.bad ? badDateBadgeHtml() : ''}${by ? `<div class="bill-table__by">${byNameHtml(by, false)}</div>` : ''}</td>
                 <td class="bill-table__items">${tableItemsHtml(bill)}</td>
-                <td class="bill-table__chips">${typeTags ? typeTagHtml(bill?.type) : ''}${opening ? `<span class="old-app-chip">${L('ui.history.old_app_chip')}</span>` : ''}${opening ? '' : SyncStatus.chipHtml(bill?.id)}${voidedChipHtml(bill)}${printStatusChipHtml(bill)}${paymentChipsHtml(bill)}</td>
+                <td class="bill-table__chips">${opening ? `<span class="old-app-chip">${L('ui.history.old_app_chip')}</span>` : ''}${opening ? '' : SyncStatus.chipHtml(bill?.id)}${voidedChipHtml(bill)}${printStatusChipHtml(bill)}${paymentChipsHtml(bill)}</td>
             </tr>`;
     };
     const group = (list, key) => (list.length ? `
-            <tr class="bill-table__group"><th colspan="6" scope="rowgroup">${L(key)}</th></tr>
+            <tr class="bill-table__group"><th colspan="${cols}" scope="rowgroup">${L(key)}</th></tr>
             ${list.map(row).join('')}` : '');
+    let lastKey = null;
+    const dated = (bill) => {
+        const g = groupOf?.(bill);
+        if (!g || g.key === lastKey) return row(bill);
+        lastKey = g.key;
+        return `
+            <tr class="bill-table__group bill-table__group--date"><th colspan="${cols}" scope="rowgroup"><span class="bill-table__group-label">${Helpers.escapeHtml(g.label)}</span><span class="bill-table__group-meta">${Helpers.escapeHtml(g.meta)}</span></th></tr>${row(bill)}`;
+    };
     const openingRows = group(openings, 'ui.history.old_dues_group');
     const voidedRows = group(voided, 'ui.void.group');
     return `
@@ -314,13 +327,14 @@ export function billTableHtml(bills, { onclickFor, openings = [], voided = [], t
                     <tr>
                         <th class="bill-table__no">${L('ui.history.col_bill_no')}</th>
                         <th class="bill-table__party">${L('ui.history.customer')}</th>
-                        <th class="bill-table__amount">${L('ui.history.total_rs')}</th>
+                        <th class="bill-table__amount">${L('ui.history.total_rs')}</th>${typeTags ? `
+                        <th class="bill-table__type">${L('ui.history.kind')}</th>` : ''}
                         <th class="bill-table__date">${L('ui.history.date')}</th>
                         <th class="bill-table__items">${L('ui.history.items')}</th>
                         <th class="bill-table__chips">${L('ui.history.col_payment')}</th>
                     </tr>
                 </thead>
-                <tbody>${openingRows}${voidedRows}${bills.map(row).join('')}</tbody>
+                <tbody>${openingRows}${voidedRows}${bills.map(dated).join('')}</tbody>
             </table>
         </div>`;
 }

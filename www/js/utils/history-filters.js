@@ -28,6 +28,9 @@ export const HISTORY_TAB_KEY = 'aadhat.historyTab';
 /** localStorage key for the Sale tab's Type filter (remembered per device, like the tab). */
 export const HISTORY_KIND_KEY = 'aadhat.historySaleKind';
 
+/** localStorage key for the History view, 'card' or 'table' (remembered per device). */
+export const HISTORY_VIEW_KEY = 'aadhat.historyView';
+
 /**
  * History tab for a stored or linked type. Old values: 'retail' is the Sale
  * tab, 'wholesale' (the old Wholesale tab) is Sale with Type = Wholesale
@@ -265,6 +268,63 @@ export function historyListTotal(bills) {
     const list = bills || [];
     const known = list.filter(b => hasBillAmount(b));
     return { count: list.length, total: sumMoney(known, billTotal), unknown: list.length - known.length, due: sumMoney(list, outstandingDue) };
+}
+
+/**
+ * The date group of a bill time (2026-12-04), for the group headers of both History views: Today, Yesterday,
+ * This week (from Monday, as the This week preset), This month, then each earlier month of this year
+ * ("Nov 2026") and each earlier year ("2025"). Local (IST) calendar days. A bill with no date is in 'none'.
+ * @param {Date} [now=new Date()]
+ * @returns {(ms: ?number) => {key: string, label: string}}
+ */
+export function historyGrouper(now = new Date()) {
+    const today = dayStart(now).getTime();
+    const yesterday = dayStart(now, -1).getTime();
+    const week = /** @type {number} */ (resolveHistoryRange('week', now).from);
+    const month = /** @type {number} */ (resolveHistoryRange('month', now).from);
+    const year = now.getFullYear();
+    const fixed = {
+        today: { key: 'today', label: t('ui.history.today') },
+        yesterday: { key: 'yesterday', label: t('ui.history.yesterday') },
+        week: { key: 'week', label: t('ui.history.week') },
+        month: { key: 'month', label: t('ui.history.month') },
+        none: { key: 'none', label: t('ui.history.bad_date') }
+    };
+    /** @type {Map<string, {key: string, label: string}>} */
+    const older = new Map();
+    return (ms) => {
+        if (ms === null || ms === undefined || !Number.isFinite(ms)) return fixed.none;
+        if (ms >= today) return fixed.today;
+        if (ms >= yesterday) return fixed.yesterday;
+        if (ms >= week) return fixed.week;
+        if (ms >= month) return fixed.month;
+        const d = new Date(ms);
+        const key = d.getFullYear() === year ? `m${d.getMonth()}` : `y${d.getFullYear()}`;
+        let group = older.get(key);
+        if (!group) {
+            group = { key, label: key[0] === 'm' ? formatDate(ms, 'month') : String(d.getFullYear()) };
+            older.set(key, group);
+        }
+        return group;
+    };
+}
+
+/**
+ * H-TOTAL per date group of a newest-first list: each group's label and its count, ₹ total and due.
+ * @param {Array<Rec>} bills
+ * @param {(bill: Rec) => {key: string, label: string}} groupOf
+ * @returns {Map<string, {label: string, sum: {count: number, total: number, unknown: number, due: number}}>}
+ */
+export function historyGroupTotals(bills, groupOf) {
+    /** @type {Map<string, {label: string, bills: Array<Rec>}>} */
+    const byKey = new Map();
+    for (const bill of bills || []) {
+        const g = groupOf(bill);
+        const entry = byKey.get(g.key);
+        if (entry) entry.bills.push(bill);
+        else byKey.set(g.key, { label: g.label, bills: [bill] });
+    }
+    return new Map([...byKey].map(([key, g]) => [key, { label: g.label, sum: historyListTotal(g.bills) }]));
 }
 
 /**
