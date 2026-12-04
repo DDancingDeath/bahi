@@ -311,6 +311,7 @@ export default {
     'msg.expenses.voided': "✓ Expense voided: it counts in no total now",
     'msg.expenses.edit_failed': "Could not save the change. Nothing was changed: check the internet and try again.",
     'msg.expenses.edit_linked': "This expense counts a payment: change it from Recurring bills or Workers.",
+    'msg.expenses.edit_wrong_section': "An edit stays in its section (business or personal). Void this one and enter it in the other section.",
     'msg.expenses.expense_saved_but_printing_failed': "Expense saved, but printing failed",
     'msg.expenses.locked': "Only the owner can void this expense now (managers: any expense, members: their own, within the edit window in Roles & access)",
     'msg.expenses.personal_expense_saved': "✓ Personal expense saved",

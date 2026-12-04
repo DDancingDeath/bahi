@@ -10,7 +10,7 @@ import {
     personalDaysFromRows, personalOnlineFromRows
 } from '../../utils/personal-expenses.js';
 import { col, getDb, serverCreatedAt } from '../db.js';
-import { isActiveExpense, isOnlineExpense } from '../../utils/money.js';
+import { isActiveExpense, isOnlineExpense, isPersonalExpense } from '../../utils/money.js';
 import { AppState } from '../../utils/state.js';
 import {
     ensureTimestamp, findRecord, forgetRecord, locateExpense, noteLocalCreate, noteLocalRecordWrite, noteMonthWrite,
@@ -293,7 +293,9 @@ export const expenseMethods = {
      * names it in `replacesId`, in one transaction: nothing is voided unless the new expense is saved too.
      * A personal expense's day doc loses the old key and gains the new one in the same write (`drop`
      * when both are on one day, firestore.rules validPersonalDay). An expense linked to a recurring-bill
-     * payment or a worker's pay is refused (`code` 'linked'): it is changed on that page. Needs a connection.
+     * payment or a worker's pay is refused (`code` 'linked'): it is changed on that page. A personal expense
+     * still in `expenses` (saved before #98) is voided there and replaced in personalExpenses, in the same
+     * transaction (its new key is the only day-doc write: the old row never had one). Needs a connection.
      * Throws with `code` 'not-found' | 'already-voided' | 'linked' | 'wrong-section'.
      * @param {string|number} expenseId
      * @param {Object} expense the corrected expense, from the same section's form
@@ -302,14 +304,17 @@ export const expenseMethods = {
      */
     async replaceExpense(expenseId, expense, { audit = null } = {}) {
         const { collKey, previous, docId } = await expenseDoc(expenseId);
-        if (expenseCollectionFor(expense) !== collKey) throw Object.assign(new Error('An edit stays in its section'), { code: 'wrong-section' });
+        const newColl = expenseCollectionFor(expense);
+        const wrongSection = () => Object.assign(new Error('An edit stays in its section'), { code: 'wrong-section' });
+        // A legacy personal row in `expenses` moves to personalExpenses (#98); nothing else changes section
+        const legacyPersonal = collKey === 'expenses' && newColl === 'personalExpenses';
+        if (newColl !== collKey && !(legacyPersonal && (!previous || isPersonalExpense(previous)))) throw wrongSection();
         if (!expense.userId && AppState.currentUser) expense.userId = AppState.currentUser.uid;
         if (!expense.userName && AppState.userName) expense.userName = AppState.userName;
         ensureTimestamp(expense, true);
-        if (collKey === 'personalExpenses' && !expense.day) expense.day = personalDayKey(expense.date);
-        const coll = getDb().collection(col(collKey));
-        const ref = coll.doc(String(docId));
-        const newRef = coll.doc();
+        if (newColl === 'personalExpenses' && !expense.day) expense.day = personalDayKey(expense.date);
+        const ref = getDb().collection(col(collKey)).doc(String(docId));
+        const newRef = getDb().collection(col(newColl)).doc();
         const data = { ...expense, replacesId: String(previous?.id ?? expenseId) };
         const fields = expenseVoidFields(EXPENSE_EDITED_REASON);
         const entry = audit ? { id: newAuditId(), data: audit } : null;
@@ -317,10 +322,11 @@ export const expenseMethods = {
         await getDb().runTransaction(async tx => {
             stored = await activeExpenseIn(tx, ref);
             if (isLinkedExpense(stored)) throw Object.assign(new Error('A linked expense is changed on its page'), { code: 'linked' });
+            if (legacyPersonal && !isPersonalExpense(stored)) throw wrongSection();
             tx.update(ref, fields);
             tx.set(newRef, data);
-            if (collKey === 'personalExpenses') {
-                const from = personalDayOf(stored);
+            if (newColl === 'personalExpenses') {
+                const from = collKey === 'personalExpenses' ? personalDayOf(stored) : null;
                 const amount = Number(data.amount) || 0;
                 if (from === data.day) {
                     const [dayRef, write, opts] = personalDayWrite(data.day, newRef.id, amount, isOnlineExpense(data));
@@ -340,9 +346,9 @@ export const expenseMethods = {
         });
         const voided = noteExpenseVoided(collKey, docId, previous, stored, fields);
         const record = { id: newRef.id, ...data };
-        noteLocalCreate(collKey, newRef.id, record);
-        noteMonthWrite(collKey, null, record);
-        if (collKey === 'personalExpenses') personalDayCache.delete(data.day);
+        noteLocalCreate(newColl, newRef.id, record);
+        noteMonthWrite(newColl, null, record);
+        if (newColl === 'personalExpenses') personalDayCache.delete(data.day);
         return { record, voided };
     },
 

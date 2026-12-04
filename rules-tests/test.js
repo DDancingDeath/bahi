@@ -3211,6 +3211,18 @@ function defineSuite(prefix) {
         await assertSucceeds(b.commit());
     });
 
+    t('expense Edit (2026-12-04): a personal expense still in `expenses` (before #98) is voided there and replaced in personalExpenses', async () => {
+        await personalOn();
+        const db = as('staff1');
+        const D = istDay(0);
+        await seedBill(expenses, 'lp', expense('staff1', { category: 'personal' }));
+        const b = db.batch();
+        b.update(db.collection(expenses).doc('lp'), voidOf('staff1', { voidReason: 'Edited' }));
+        b.set(db.collection(personal).doc('lp2'), pexp('staff1', { amount: 75, replacesId: 'lp' }));
+        b.set(db.collection(personalDays).doc(D), dayKey('lp2', 75), { merge: true });
+        await assertSucceeds(b.commit());
+    });
+
     // ---- expense date and payment mode (#118) ----
 
     const dated = (uid, offset, extra = {}) => expense(uid, { paymentMode: 'cash', day: istDay(offset), date: onDay(istDay(offset)), ...extra });

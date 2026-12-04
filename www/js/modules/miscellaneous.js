@@ -157,7 +157,8 @@ export class ExpensesManager {
             UIManager.showToast(isPermissionDenied(error) ? t(EXPENSE_LOCKED_KEY)
                 : error?.code === 'already-voided' ? t('msg.expenses.already_voided')
                     : error?.code === 'linked' ? t('msg.expenses.edit_linked')
-                        : t('msg.expenses.edit_failed'), 5000);
+                        : error?.code === 'wrong-section' ? t('msg.expenses.edit_wrong_section')
+                            : t('msg.expenses.edit_failed'), 5000);
             this.refreshExpenseViews();
             return null;
         }

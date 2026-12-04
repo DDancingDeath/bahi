@@ -201,6 +201,20 @@ describe('FirebaseService personal expenses (#98)', () => {
         expect(fake.raw('personalExpenses').get('p2').voided).toBeUndefined();
     });
 
+    test('Edit of a personal expense still in `expenses` (before #98): voided there, replaced in personalExpenses with its day key', async () => {
+        fake.seed('expenses', [{ id: 'old1', amount: 70, category: 'personal', date, timestamp: NOW, userId: 'u1' }]);
+        fake.seed('personalExpenseDays', [{ id: today, amounts: { p9: 5 }, online: {} }]);
+        await open('owner');
+        const { record } = await FirebaseService.replaceExpense('old1', { type: 'Food', amount: 75, category: 'personal', date, day: today, paymentMode: 'cash' });
+        await settle(fake);
+        expect(fake.raw('expenses').get('old1')).toMatchObject({ amount: 70, voided: true, voidReason: 'Edited' });
+        expect(fake.raw('personalExpenses').get(record.id)).toMatchObject({ amount: 75, replacesId: 'old1', category: 'personal' });
+        expect(fake.raw('expenses').has(record.id)).toBe(false);
+        expect(fake.raw('personalExpenseDays').get(today)).toMatchObject({ amounts: { p9: 5, [record.id]: 75 }, last: record.id });
+        expect(fake.raw('personalExpenseDays').get(today).drop).toBeUndefined();
+        expect(AppState.expensesHistory.map(e => e.id)).toEqual([record.id]);
+    });
+
     test('saving again over a not-yet-confirmed personal expense keeps one key', async () => {
         await open('owner');
         const first = FirebaseService.startSaveExpense({ type: 'Food', amount: 80, category: 'personal', date });
