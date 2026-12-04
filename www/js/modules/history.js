@@ -313,7 +313,7 @@ export class HistoryManager {
         
         // The Sale Type narrows Sale to retail or wholesale bills (the H-TOTAL line follows it)
         const listType = type === 'sale' && kind !== 'all' ? kind : type;
-        const matched = filterHistoryBills(allHistory, { type: listType, range, search: searchTerm });
+        const matched = filterHistoryBills(allHistory, { type: listType, range, search: searchTerm, items: AppState.items });
         // Voided bills (#75) and old-app carried dues are hidden unless their toggle is on.
         const voided = matched.filter(b => !isActiveBill(b));
         const live = matched.filter(isActiveBill);
@@ -1262,7 +1262,7 @@ export class HistoryManager {
             return undefined;
         }
         return shareBill(buildReprintPayload(current.bill, current.type), {
-            type: current.type, text: buildBillShareText(current.bill, current.type), asText
+            type: current.type, text: buildBillShareText(current.bill, current.type, { catalogue: AppState.items }), asText
         });
     }
 

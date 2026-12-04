@@ -27,6 +27,10 @@ the bill on the Wholesale page, with **Cancel edit** to leave it unchanged.
 
 ## Decisions
 
+- **2026-12-04, items found in both languages (owner).** A bill line keeps the item's id and English name. Search also finds a
+  line by its item's current English and Hindi names (looked up by id; a line without an id by its stored name), so
+  "चावल", "chaval" and "Chaval" find the same bills in either app language, and a renamed item is found by its new and old
+  names. Case, spaces and the nukta (ज़ = ज) don't matter. Party and bill number search are unchanged.
 - **2026-12-04, search and filters (owner: "there should be search and filter option right? this could have been simpler").**
   The top was four lines (period chip, a search field whose long placeholder was cut off, the summary line, and
   "Show voided bills"). Now: one row with a full-width search (placeholder "Search"; what it finds behind the shared ⓘ)

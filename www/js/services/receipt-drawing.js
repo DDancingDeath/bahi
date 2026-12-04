@@ -18,6 +18,7 @@ import { encodeQr } from '../utils/qr-code.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import { canvasToEscPos } from './printer.js';
 import { weightGrid } from '../utils/weight-grid.js';
+import { lineItemIdentity } from '../utils/item-catalog.js';
 
 /** Receipts are laid out for 58 mm paper; wider paper scales them up. */
 const LAYOUT_DOTS = PAPER_DOTS[58];
@@ -90,8 +91,7 @@ class ReceiptDrawing {
         
         billData.items.forEach(item => {
             if (item.weights && item.weights.length > 1) {
-                const itemObj = AppState.items.find(i => i.id === item.itemId || i.name === item.name);
-                const displayName = this._itemName(itemObj, item);
+                const displayName = this._itemName(item);
                 
                 y = utils.drawLeft(`${displayName} (${this._tn('ui.print.packets_kg', item.weights.length, { kg: formatWeight(item.qty) })})`, y, { size: 18, weight: 'bold' });
 
@@ -125,10 +125,12 @@ class ReceiptDrawing {
         return this._receipt?.lang;
     }
 
-    /** Item name on the slip: the Hindi name on a Hindi receipt (the receipt language, else the app's), else the bill's name (N-16). */
-    _itemName(itemObj, item) {
-        if ((this._receipt?.lang || getLang()) === 'hi' && itemObj?.hindiName) return itemObj.hindiName;
-        return item.name;
+    /**
+     * Item name on the slip, found by itemId (else the stored English or Hindi name): the Hindi name on a Hindi receipt
+     * (the receipt language, else the app's), else the item's current English name; the bill's own name when no item matches (N-16).
+     */
+    _itemName(item) {
+        return lineItemIdentity(item, AppState.items, (this._receipt?.lang || getLang()) === 'hi').label;
     }
 
     /** "3 bags × ₹6" from the bill's stored working ("6 × 3"), when it still gives the labour taken off. */
@@ -242,8 +244,7 @@ class ReceiptDrawing {
         const widthIn = (font, text) => { ctx.font = font; return ctx.measureText(text).width; };
         const head = ['ui.print.th_item', 'ui.print.th_rate', 'ui.print.th_qty', 'ui.print.th_total'].map((k) => this._t(k));
         const rows = billData.items.map((item) => {
-            const itemObj = AppState.items.find(i => i.id === item.itemId || i.name === item.name);
-            return [this._itemName(itemObj, item), String(item.rate), formatKg(item.qty), String(Math.round(item.total))];
+            return [this._itemName(item), String(item.rate), formatKg(item.qty), String(Math.round(item.total))];
         });
         // Rate, Qty and Total are as wide as their widest cell, right-aligned from the paper edge; the name gets the rest
         const gap = 10;
