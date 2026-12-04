@@ -233,13 +233,17 @@
             </details>
         </div>
 
-        <div class="panel panel-pad set-panel" id="cashGapAiCard" hidden>
-            <h3 class="set-title" data-i18n="ui.settings.cash_gap_ai">AI cash check (test)</h3>
+        <div class="panel panel-pad set-panel" id="askAiCard" hidden>
+            <h3 class="set-title" data-i18n="ui.settings.ask_ai">AI answers in Ask</h3>
             <label class="set-toggle">
-                <span data-i18n="ui.settings.cash_gap_ai_toggle">Explain a cash difference with AI</span>
-                <input type="checkbox" class="switch" id="settingCashGapAi" disabled data-onchange="cashGapAi.setOn(this.checked)">
+                <span data-i18n="ui.settings.ask_ai_toggle">AI answers on this phone</span>
+                <input type="checkbox" class="switch" id="settingAskAi" disabled data-onchange="askAi.setOn(this.checked)">
             </label>
-            <p class="setting-description" data-i18n="ui.settings.cash_gap_ai_hint">Test builds only, for the owner. When on, Ask's "why is the cash short" also asks Google's Gemini to look through this day's bills with the app's own checks. Only test data: names are replaced and nothing is saved. At most 10 a day. Saved on this phone.</p>
+            <label class="set-toggle">
+                <span data-i18n="ui.settings.ask_ai_all">Allow AI on all phones</span>
+                <input type="checkbox" class="switch" id="settingAskAiAll" disabled data-onchange="askAi.setAll(this.checked)">
+            </label>
+            <p class="setting-description" data-i18n="ui.settings.ask_ai_hint">Owner only. Ask sends the question and the shop's figures to Google's Gemini, never phone numbers or other contact details. At most 50 a day. Turn off "Allow AI on all phones" to stop it everywhere at once.</p>
         </div>
     </section>
 

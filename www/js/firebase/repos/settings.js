@@ -124,6 +124,20 @@ export const settingsMethods = {
     },
 
     /**
+     * AI answers in Ask (D-033): the owner's kill switch for every phone, `askAi.disabled`.
+     * @param {{disabled: boolean}} s
+     * @returns {Promise<void>}
+     */
+    async saveAskAiSettings({ disabled }, opts) {
+        const fields = {
+            askAi: { disabled: disabled === true },
+            askAiUpdatedAt: Date.now(),
+            askAiUpdatedBy: AppState.currentUser?.uid || 'unknown'
+        };
+        await saveSettingsSection(this, fields, 'askAiUpdatedAt', opts);
+    },
+
+    /**
      * Saves the labour rate, heavy-packet weight and labour package weight for every device (#20).
      * settings/app is owner-only (firestore.rules); merge keeps minClientVersion etc.
      * @param {{laborRate: number, heavyWeightThreshold: number, labourPackageKg?: number}} labour

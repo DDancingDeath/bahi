@@ -71,8 +71,10 @@ afterEach(() => {
     jest.restoreAllMocks();
 });
 
-test('the button sits right before the bell, as an app-bar action named in the app language', () => {
-    expect(btn().nextElementSibling.id).toBe('notifBell');
+test('the button sits right before the Ask button and the bell, as an app-bar action named in the app language', () => {
+    // then the Ask button, right of it the bell (#558 phase 3)
+    expect(btn().nextElementSibling.id).toBe('askShortcut');
+    expect(btn().nextElementSibling.nextElementSibling.id).toBe('notifBell');
     expect(btn().getAttribute('data-i18n-aria-label')).toBe('ui.printer.shortcut');
     expect(btn().getAttribute('data-i18n-title')).toBe('ui.printer.shortcut');
     expect(btn().classList.contains('app-bar-action')).toBe(true);

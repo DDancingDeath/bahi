@@ -1,8 +1,9 @@
 /**
- * @fileoverview Ask page (#88): a box for short questions answered from the
- * data already on this phone, offline, no AI. utils/ask.js understands the
- * question and works out the answer with the home pages' own functions; this
- * module only gathers AppState and renders. Imported on first open.
+ * @fileoverview Ask page (#88): a box for questions. With the owner's "AI answers in Ask" switch on
+ * and the phone online, every question goes to Gemini first (ASK-9, D-033: utils/ask-ai.js, read-only
+ * tools over the phone's data, checked answers); otherwise, and whenever AI can't answer, utils/ask.js
+ * understands the question by its words and answers with the home pages' own functions, offline.
+ * This module gathers AppState and renders. Imported on first open.
  * @module modules/ask
  */
 
@@ -12,14 +13,17 @@ import { FirebaseService } from '../firebase/firestore-service.js';
 import { t, tn, getLang } from '../i18n/index.js';
 import { formatKg, formatRate, formatRupees, moneyText } from '../utils/money.js';
 import { can } from '../utils/role-access.js';
-import { parseQuestion, answerQuestion, exampleNames, cashGapDate } from '../utils/ask.js';
+import { parseQuestion, answerQuestion, cashGapDate } from '../utils/ask.js';
 import { CashManagementManager } from './cash-management.js';
 import { GAP_NORMAL_BELOW } from '../utils/cash-gap.js';
-import { aiUsesLeft, buildAgentContext, fallbackReason, groundAnswer, nextAiUse, parseAnswer, runInvestigation } from '../utils/cash-gap-agent.js';
-import { cashGapAiOn } from '../ui/cash-gap-ai-setting.js';
-import { sessionForDate } from '../utils/cash-session.js';
+import { QUESTION_MAX, SHOW_LEFT_BELOW, aiKilled, aiUsesLeft, nextAiUse, perMinute } from '../utils/ask-ai-gate.js';
+import { askAiOn } from '../ui/ask-ai-setting.js';
+import { ASK_HINTS, askContext, clearAskContext } from '../ui/ask-shortcut.js';
 import { safeSetItem } from '../utils/storage-full.js';
 import { todayLocalISO } from '../utils/dates.js';
+import { pickReplayBase } from '../utils/finance-calc.js';
+import { historyLoadedFrom, isFullHistoryLoaded } from '../utils/history-window.js';
+import { icon } from '../ui/icons.js';
 import { track } from '../services/usage.js';
 import { approxStockNote } from '../utils/stock-check.js';
 import { pickLang } from '../i18n/localize.js';
@@ -34,7 +38,17 @@ import { UIManager } from '../ui/ui-manager.js';
 import { historyCutoff } from '../utils/role-access.js';
 
 const esc = (s) => Helpers.escapeHtml(String(s ?? ''));
-const EXAMPLES = 6;
+/** Suggestion chips (generic, never a party or item name): the last two only with AI answers. */
+const CHIPS = ['sales', 'due', 'expenses', 'summary', 'stock_alerts'];
+const AI_CHIPS = new Set(['summary', 'stock_alerts']);
+const CHIPS_MAX = 5;
+/** AI answers' page buttons: page → handler and label. */
+const AI_LINKS = {
+    today: ["nav.showTab('day', event)", 'ui.nav.today'], cash: ['ask.openCash()', 'ui.ask.link_cash'],
+    money: ["nav.showTab('money', event)", 'ui.nav.money'], dues: ["nav.showTab('due', event)", 'ui.nav.outstanding_short'],
+    stock: ["nav.showTab('stock', event)", 'ui.nav.stocks'], insights: ["nav.showTab('insights', event)", 'ui.nav.insights'],
+    statements: ["nav.showTab('statements', event)", 'ui.nav.statements'], history: ["nav.showTab('history', event)", 'ui.nav.history']
+};
 const MAX_ANSWERS = 10;
 /** A quick figure reads about one stats doc per kind and year: more kinds than this wait for the bills. */
 const QUICK_MAX_KINDS = 20;
@@ -46,10 +60,16 @@ const parties = (n) => tn('ui.ask.parties_count', n);
 let seq = 0;
 /** A bill as a button that opens it in History (the same call as Anomalies); id and type escaped for the handler. */
 const billButton = (type, billId, label) => `<button type="button" class="btn btn-sm btn-ghost ask-bill" data-onclick="history.viewBill('id:${Helpers.escapeJsAttr(billId)}', '${Helpers.escapeJsAttr(type)}')">${esc(label)}</button>`;
-/** Today's AI investigations on this phone, per owner (`<key>.<uid>`: {day, count}). */
-const AI_USES_KEY = 'happa.cashGapAiUses';
-/** The whole AI investigation (all turns) gives up after this long: checks-only answer. */
-const AI_TOTAL_MS = 60000;
+/** Today's AI questions on this phone, per owner (`<key>.<uid>`: {day, count}). */
+const AI_USES_KEY = 'happa.askAiUses';
+/** The last minute's AI question times on this phone, per owner. */
+const AI_TIMES_KEY = 'happa.askAiTimes';
+/** The kill switch (settings/app) is read again at most this often while asking. */
+const KILL_CHECK_MS = 60000;
+let killCheckedAt = 0;
+/** An AI answer slower than this counts as slow (usage counter). */
+const AI_SLOW_MS = 15000;
+const readJson = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
 /** The oldest bill's time per collection: one read per signed-in person, shared by questions asked meanwhile. */
 let oldest = { uid: undefined, promises: new Map() };
 
@@ -57,27 +77,43 @@ export const AskManager = {
     answers: [],
 
     init() {
-        this.renderExamples();
+        this.renderChips();
         this.renderAnswers();
+        this.setPlaceholder(askContext());
         const input = document.getElementById('askInput');
         if (input && !window.matchMedia?.('(pointer: coarse)')?.matches) input.focus();
     },
 
-    renderExamples() {
+    /** From the app-bar button: the box focused (phones too), with the page's hint as placeholder. */
+    focus(fromPage = '') {
+        this.setPlaceholder(fromPage);
+        const input = document.getElementById('askInput');
+        if (input) setTimeout(() => input.focus(), 120);
+    },
+
+    setPlaceholder(fromPage) {
+        const input = document.getElementById('askInput');
+        const hint = ASK_HINTS[fromPage];
+        if (input) input.placeholder = t(hint ? `ui.ask.placeholder_${hint}` : 'ui.ask.placeholder');
+    },
+
+    /** One row of generic suggestion chips, only while there is no answer on the page. */
+    renderChips() {
         const host = document.getElementById('askExamples');
         if (!host) return;
-        // The last two use this shop's own top customer and item, so a first tap gives an answer (U-96)
-        const names = exampleNames({
-            retailSales: AppState.retailSalesHistory, wholesaleSales: AppState.salesHistory, items: AppState.items, stock: AppState.stock
-        }, { wholesale: can(AppState.userRole, 'wholesale', AppState.settings?.roleAccess), hindi: getLang() === 'hi' });
-        const list = Array.from({ length: EXAMPLES - 2 }, (_, i) => t(`ui.ask.example_${i + 1}`));
-        if (names.party) list.push(t('ui.ask.example_party_due', { name: names.party }));
-        if (names.item) list.push(t('ui.ask.example_item_stock', { name: names.item }));
+        const ai = askAiOn();
+        const list = CHIPS.filter(k => ai || !AI_CHIPS.has(k)).slice(0, CHIPS_MAX).map(k => t(`ui.ask.chip_${k}`));
         host.innerHTML = list
-            .map(q => `<button type="button" class="chip ask-example" title="${esc(q)}" data-onclick="ask.ask('${Helpers.escapeJsAttr(q)}')">${esc(q)}</button>`)
+            .map(q => `<button type="button" class="chip ask-example" data-onclick="ask.ask('${Helpers.escapeJsAttr(q)}')">${esc(q)}</button>`)
             .join('');
-        const input = document.getElementById('askInput');
-        if (input && names.party) input.placeholder = t('ui.ask.placeholder_for', { q: t('ui.ask.example_party_due', { name: names.party }) });
+        host.hidden = this.mine().length > 0;
+    },
+
+    /** Clear the answers: the chips come back. */
+    clear() {
+        const uid = this.uid();
+        this.answers = this.answers.filter(a => a.uid !== uid);
+        this.renderAnswers();
     },
 
     submit(event) {
@@ -90,14 +126,36 @@ export const AskManager = {
     },
 
     async ask(text) {
+        const question = String(text || '').trim().slice(0, QUESTION_MAX);
+        if (!question) return undefined;
+        if (askAiOn()) return this.aiAnswer(question);
+        return this.localAnswer(question);
+    },
+
+    /** Adds the entry (or puts its new answer in place) and redraws. */
+    show(entry, replace) {
+        if (!replace) this.answers = [entry, ...this.mine()].slice(0, MAX_ANSWERS);
+        this.renderAnswers();
+        return entry.answer;
+    },
+
+    /**
+     * The word parser's answer (ASK-1 … ASK-8), offline; `replace`: the AI entry it stands in for.
+     * @param {string} text
+     * @param {?Object} [replace]
+     */
+    async localAnswer(text, replace = null) {
         const q = parseQuestion(text);
-        if (q.intent === 'cash_gap') return this.cashGapAnswer(text, q);
+        const entry = replace || { uid: this.uid(), id: `a${++seq}`, question: text };
+        entry.q = q;
+        if (q.intent === 'cash_gap') {
+            entry.answer = await this.cashGapAnswer(q);
+            return this.show(entry, replace);
+        }
         if (q.intent === 'item_report') {
-            const entry = { uid: this.uid(), id: `a${++seq}`, question: text, q, answer: null };
+            entry.answer = null;
             entry.answer = await this.reportAnswer(entry);
-            this.answers = [entry, ...this.mine()].slice(0, MAX_ANSWERS);
-            this.renderAnswers();
-            return entry.answer;
+            return this.show(entry, replace);
         }
         let stockReady = true;
         let stockFailed = false;
@@ -123,16 +181,120 @@ export const AskManager = {
             today: new Date()
         });
         if (answer.intent === 'item_stock') Object.assign(answer, { failed: stockFailed, approx: stockFailed ? null : AppState.stockApprox || null });
-        this.answers = [{ uid: this.uid(), id: `a${++seq}`, question: text, answer }, ...this.mine()].slice(0, MAX_ANSWERS);
-        this.renderAnswers();
+        entry.answer = answer;
+        return this.show(entry, replace);
+    },
+
+    /**
+     * ASK-9 (D-033): Gemini first. Shows "…" at once, then the checked AI answer; when AI can't
+     * answer (offline, a limit, the kill switch, an error, nothing checked), the word parser's.
+     * @param {string} text
+     */
+    async aiAnswer(text) {
+        const page = askContext();
+        const entry = { uid: this.uid(), id: `a${++seq}`, question: text, answer: { intent: 'ai', state: 'running' } };
+        this.show(entry);
+        const started = Date.now();
+        const res = await this.runAskAi(text, page).catch(err => ({ ok: false, reason: 'error', err }));
+        track('ask.ai');
+        if (res.ok) {
+            entry.answer = { intent: 'ai', state: 'done', ...res.reply, left: res.left };
+            track(res.reply.dropped ? 'ask.ai_dropped' : 'ask.ai_answered');
+            if (Date.now() - started > AI_SLOW_MS) track('ask.ai_slow');
+            if (this.mine().includes(entry)) this.renderAnswers();
+            return entry.answer;
+        }
+        track('ask.ai_fallback');
+        track(`ask.ai_fallback.${res.reason}`);
+        const answer = await this.localAnswer(text, entry);
+        if (answer && typeof answer === 'object') answer.left = res.left;
+        if (this.mine().includes(entry)) this.renderAnswers();
         return answer;
+    },
+
+    /**
+     * One AI question within the guardrails (docs/ai.md): online, the kill switch, 50 a day and 5 a
+     * minute on this phone, a total time limit. Resolves {ok, reply, left} or {ok: false, reason, left}.
+     */
+    async runAskAi(text, page) {
+        const uid = this.uid() || '';
+        const day = todayLocalISO();
+        const usesKey = `${AI_USES_KEY}.${uid}`;
+        const record = readJson(usesKey);
+        const left = aiUsesLeft(record, day);
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, reason: 'offline', left };
+        if (left <= 0) return { ok: false, reason: 'limit', left };
+        const minute = perMinute(readJson(`${AI_TIMES_KEY}.${uid}`), Date.now());
+        if (!minute.ok) return { ok: false, reason: 'rate', left };
+        try {
+            const settings = await FirebaseService.loadAppSettings({ refresh: Date.now() - killCheckedAt > KILL_CHECK_MS });
+            killCheckedAt = Date.now();
+            if (aiKilled(settings)) return { ok: false, reason: 'killed', left };
+        } catch (e) {
+            return { ok: false, reason: 'settings', left };
+        }
+        safeSetItem(usesKey, JSON.stringify(nextAiUse(record, day)));
+        safeSetItem(`${AI_TIMES_KEY}.${uid}`, JSON.stringify(minute.times));
+        const nowLeft = left - 1;
+        const [AI, help] = await Promise.all([import('../utils/ask-ai.js'), this.helpIndex()]);
+        const ctx = await this.aiContext(help, AI.questionLang(text));
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), AI.TOTAL_MS);
+        try {
+            const send = this.aiSend || (await import('../firebase/ask-ai.js')).askAiSend({ lang: ctx.lang, today: day, page, signal: ctrl.signal });
+            const run = await AI.runAskLoop({
+                send, ctx, question: text, page, deadline: Date.now() + AI.TOTAL_MS, onTool: () => track('ask.ai_tool')
+            });
+            if (!run.ok) return { ok: false, reason: run.reason, left: nowLeft };
+            const reply = AI.groundAskReply(AI.parseAskReply(run.text), run.ledger, { question: text });
+            if (!reply) return { ok: false, reason: 'grounding', left: nowLeft };
+            return { ok: true, reply, left: nowLeft };
+        } catch (err) {
+            console.warn('Ask: AI answer not used:', err?.message || err);
+            return { ok: false, reason: AI.fallbackReason(err, { online: typeof navigator === 'undefined' || navigator.onLine !== false }), left: nowLeft };
+        } finally {
+            clearTimeout(timer);
+        }
+    },
+
+    /** The owner-guide index for helpSearch (scripts/build-help-index.js), fetched once; [] when it can't be. */
+    helpIndex() {
+        if (!this.helpPromise) {
+            this.helpPromise = (typeof fetch === 'function' ? fetch('js/data/help-index.json').then(r => (r.ok ? r.json() : [])) : Promise.resolve([])).catch(() => []);
+            this.helpPromise.then(list => { if (!list.length) this.helpPromise = null; });
+        }
+        return this.helpPromise;
+    },
+
+    /** What the AI tools read: the pages' own inputs (as Money builds them), stock, cash days, cancelled bills. */
+    async aiContext(help, lang) {
+        const now = new Date();
+        const today = todayLocalISO();
+        const yesterday = cashGapDate({ daysAgo: 1 }, now);
+        const sessions = [...await this.gapSessions(today), ...await this.gapSessions(yesterday)];
+        const voided = {};
+        Object.entries(REPORT_COLLECTIONS).forEach(([kind, coll]) => { voided[kind] = FirebaseService.voidedBills?.(coll) || []; });
+        const full = isFullHistoryLoaded();
+        const loadedFrom = full ? 0 : Number(historyLoadedFrom()) || 0;
+        let stockReady = AppState.stockReady !== false;
+        try { await FirebaseService.getStock(); } catch { stockReady = false; }
+        return {
+            now, lang, help, sessions, voided, fullHistory: full, loadedFrom, stockReady, stockApprox: AppState.stockApprox || null,
+            cfg: insightsSettings(AppState.settings?.insights), settings: AppState.settings, thresholds: AppState.settings?.checkThresholds || {},
+            data: {
+                purchases: AppState.purchaseHistory || [], wholesaleSales: AppState.salesHistory || [], retailSales: AppState.retailSalesHistory || [],
+                stockAdjustments: AppState.stockAdjustments || [], expenses: AppState.expensesHistory || [], withdrawals: AppState.withdrawalsHistory || [],
+                items: AppState.items || [], stock: AppState.stock || {}, sessions: [], duesComplete: true,
+                base: pickReplayBase({ checkpoint: FirebaseService.getStockCheckpointState?.() || null, fullHistory: full, from: loadedFrom })
+            }
+        };
     },
 
     /**
      * ASK-8 (#558): why a closed cash day is short or over, from the bills, cancelled bills, expenses
      * and cash sessions already on this phone (no server read; offline too). Owner only.
      */
-    async cashGapAnswer(text, q) {
+    async cashGapAnswer(q) {
         const owner = AppState.userRole === 'owner';
         const date = owner ? cashGapDate(q, new Date()) : null;
         const sessions = date ? await this.gapSessions(date) : [];
@@ -147,61 +309,7 @@ export const AskManager = {
             voided
         }, { role: AppState.userRole, today: new Date() });
         if (owner) track('ask.cash_gap');
-        const entry = { uid: this.uid(), id: `a${++seq}`, question: text, answer };
-        this.answers = [entry, ...this.mine()].slice(0, MAX_ANSWERS);
-        if (answer.status === 'gap' && cashGapAiOn()) {
-            answer.ai = { state: 'running' };
-            this.aiPending = this.runAi(entry, { session: sessionForDate(sessions, answer.date), voided })
-                .then(() => { if (this.mine().includes(entry)) this.renderAnswers(); });
-        }
-        this.renderAnswers();
         return answer;
-    },
-
-    /**
-     * ASK-9 (#558 PR 2, dev builds, owner's switch on): Gemini looks into the gap with the read-only
-     * tools of utils/cash-gap-agent.js and words an explanation; only what is grounded in this run's
-     * tool results is kept. Offline, past the daily cap, on a 429, an error or a failed check the
-     * answer stays the checks-only one (ASK-8) with one line saying why. Nothing is saved.
-     * @param {{id: string, question: string, answer: Object}} entry
-     * @param {{session: ?Object, voided: Object}} src
-     */
-    async runAi(entry, src) {
-        const a = entry.answer;
-        const fallback = (reason) => {
-            a.ai = { state: 'fallback', reason };
-            track('ask.cash_gap_ai_fallback');
-        };
-        const online = typeof navigator === 'undefined' || navigator.onLine !== false;
-        if (!online) return fallback('offline');
-        const key = `${AI_USES_KEY}.${this.uid() || ''}`;
-        let record = null;
-        try { record = JSON.parse(localStorage.getItem(key) || 'null'); } catch { record = null; }
-        const day = todayLocalISO();
-        if (aiUsesLeft(record, day) <= 0) return fallback('limit');
-        safeSetItem(key, JSON.stringify(nextAiUse(record, day)));
-        track('ask.cash_gap_ai');
-        const ctx = buildAgentContext({
-            date: a.date, gap: a, session: src.session,
-            bills: { purchase: AppState.purchaseHistory, retail: AppState.retailSalesHistory, wholesale: AppState.salesHistory },
-            voided: src.voided, expenses: AppState.expensesHistory
-        });
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), AI_TOTAL_MS);
-        try {
-            const send = this.aiSend || (await import('../firebase/cash-gap-ai.js')).cashGapSend({ lang: getLang(), signal: ctrl.signal });
-            const run = await runInvestigation({ send, ctx });
-            if (!run.ok) return fallback(run.reason);
-            const grounded = groundAnswer(parseAnswer(run.text), run.ledger, a, ctx);
-            if (!grounded) return fallback('grounding');
-            a.ai = { state: 'done', ...grounded };
-            return undefined;
-        } catch (err) {
-            console.warn('Ask: AI cash check not used:', err?.message || err);
-            return fallback(fallbackReason(err, { online: typeof navigator === 'undefined' || navigator.onLine !== false }));
-        } finally {
-            clearTimeout(timer);
-        }
     },
 
     /** The day's cash sessions held in memory (Cash, Today), else the phone's offline copy: never a server read. */
@@ -226,6 +334,7 @@ export const AskManager = {
     /** Sign-out: nothing of this person's answers stays on the page. */
     reset() {
         this.answers = [];
+        clearAskContext();
         oldest = { uid: undefined, promises: new Map() };
         const host = document.getElementById('askAnswers');
         if (host) host.innerHTML = '';
@@ -535,7 +644,6 @@ export const AskManager = {
         if (a.status === 'not-counted') return line(t('ui.ask.gap_not_counted', { day })) + openCash;
         const head = line(t('ui.ask.gap_head', { day, expected: moneyText(a.expected), counted: moneyText(a.counted), diff: signed(a.difference) }));
         if (a.status === 'normal') return head + line(t('ui.ask.gap_normal', { limit: formatRupees(GAP_NORMAL_BELOW) })) + openCash;
-        const aiBlock = this.aiHtml(a.ai, line);
         const causeText = (c) => {
             if (c.check === 'split') return t('ui.ask.gap_split', { amount: moneyText(c.amount), total: moneyText(c.total), cash: moneyText(c.cash) });
             if (c.check === 'cancelled') return t('ui.ask.gap_cancelled', { amount: moneyText(c.amount) });
@@ -568,34 +676,41 @@ export const AskManager = {
                 return `<div class="ask-line">${expense}${bill ? ` ${bill}` : ''} ${esc(text)}</div>`;
             }).join('')
             : '';
-        return head + aiBlock + causes + best + ask + side + line(t('ui.ask.gap_checks_only')) + openCash;
+        return head + causes + best + ask + side + line(t('ui.ask.gap_checks_only')) + openCash;
     },
 
-    /**
-     * ASK-9 block: the grounded AI explanation (each cause and question with its bill as the app's own
-     * button; model text escaped, its figures never shown), or why it fell back. '' without AI.
-     */
-    aiHtml(ai, line) {
-        const billLabel = (c) => (c.billNumber ? `#${c.billNumber}` : t('ui.ask.gap_bill'));
-        if (!ai) return '';
-        if (ai.state === 'running') return line(t('ui.ask.ai_running'));
-        if (ai.state === 'fallback') {
-            const reason = ['offline', 'limit', 'quota'].includes(ai.reason) ? ai.reason : 'other';
-            return line(t(`ui.ask.ai_fallback_${reason}`));
-        }
-        const causes = ai.causes.map(({ cause, note }) => `<div class="ask-line">${cause.billId ? `${billButton(cause.billType, cause.billId, billLabel(cause))} ` : ''}`
-            + `${esc(note || t('ui.ask.ai_cause_no_note'))}</div>`).join('');
-        const questions = ai.questions.map(q => `<div class="ask-line">${billButton(q.billType, q.billId, q.billNumber ? `#${q.billNumber}` : t('ui.ask.gap_bill'))} ${esc(q.text)}</div>`).join('');
-        return line(t('ui.ask.ai_head')) + (ai.summary ? line(ai.summary) : '') + causes
-            + (questions ? line(t('ui.ask.gap_ask_head')) + questions : '')
-            + (ai.dropped ? line(t('ui.ask.ai_dropped', { count: ai.dropped })) : '');
+    /** The chips inside an answer the word parser didn't understand. */
+    chipsHtml() {
+        const ai = askAiOn();
+        return `<div class="ask-examples ask-chips-inline">${CHIPS.filter(k => ai || !AI_CHIPS.has(k)).slice(0, CHIPS_MAX).map(k => t(`ui.ask.chip_${k}`))
+            .map(q => `<button type="button" class="chip ask-example" data-onclick="ask.ask('${Helpers.escapeJsAttr(q)}')">${esc(q)}</button>`).join('')}</div>`;
     },
 
     renderAnswers() {
         const host = document.getElementById('askAnswers');
         if (!host) return;
         this.answers = this.mine();
-        host.innerHTML = this.answers.map(a => `<div class="ask-answer"><div class="ask-question">${esc(a.question)}</div>${this.answerHtml(a.answer, a.id)}</div>`).join('');
+        host.innerHTML = this.answers.map(a => `<div class="ask-answer"><div class="ask-question">${esc(a.question)}</div>${this.answerHtml(a.answer, a.id)}${this.leftHtml(a.answer)}</div>`).join('')
+            + (this.answers.length ? `<button type="button" class="btn btn-sm btn-ghost ask-clear" data-onclick="ask.clear()">${esc(t('ui.ask.clear'))}</button>` : '');
+        const chips = document.getElementById('askExamples');
+        if (chips) chips.hidden = this.answers.length > 0;
+    },
+
+    /** The AI answer: a tiny "AI" tag with ⓘ, the checked bullets (escaped text) and the app's own page buttons. */
+    aiHtml(a) {
+        if (a.state === 'running') return `<div class="ask-line ask-thinking" aria-busy="true">${esc(t('ui.ask.ai_thinking'))}</div>`;
+        const tag = `<div class="ask-ai-tag"><span class="tag">${esc(t('ui.ask.ai_tag'))}</span>`
+            + `<details class="ask-ai-info"><summary class="btn btn-ghost btn-sm btn-icon" aria-label="${esc(t('ui.ask.ai_info_label'))}">${icon('info', 'i-sm')}</summary>`
+            + `<span class="ask-ai-note">${esc(t('ui.ask.ai_note'))}</span></details></div>`;
+        const bullets = `<ul class="ask-bullets">${a.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>`;
+        const advice = a.advice ? `<div class="ask-line">${esc(t('ui.ask.ai_advice'))}</div>` : '';
+        const links = a.links.filter(l => AI_LINKS[l]).map(l => `<button type="button" class="btn btn-sm ask-open" data-onclick="${AI_LINKS[l][0]}">${esc(t(AI_LINKS[l][1]))}</button>`).join('');
+        return tag + bullets + advice + links;
+    },
+
+    /** "N AI answers left today", only below SHOW_LEFT_BELOW. */
+    leftHtml(a) {
+        return a && Number.isFinite(a.left) && a.left < SHOW_LEFT_BELOW ? `<div class="ask-left">${esc(tn('ui.ask.ai_left', a.left))}</div>` : '';
     },
 
     /** One answer as HTML (text from t(), names escaped). */
@@ -607,6 +722,9 @@ export const AskManager = {
         const itemName = (n) => (getLang() === 'hi' && n.hindiName ? n.hindiName : n.name);
 
         switch (a.intent) {
+        case 'ai':
+            return this.aiHtml(a);
+
         case 'today_only':
             return line(t('ui.ask.today_only'));
         case 'help':
@@ -641,7 +759,7 @@ export const AskManager = {
                     : t('ui.ask.ans_stock_none', { name: itemName(a) }))
                 + (a.approx ? line(pickLang(approxStockNote(a.approx))) : '') + open;
         default:
-            return line(t('ui.ask.unknown'));
+            return line(t('ui.ask.unknown')) + this.chipsHtml();
         }
     }
 };

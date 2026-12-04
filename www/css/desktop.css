@@ -96,7 +96,8 @@
     color: var(--ink);
   }
 
-  .app-bar .printer-shortcut {
+  .app-bar .printer-shortcut,
+  .app-bar .ask-shortcut {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -113,7 +114,8 @@
     transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
   }
 
-  .app-bar .printer-shortcut:hover {
+  .app-bar .printer-shortcut:hover,
+  .app-bar .ask-shortcut:hover {
     background: var(--state-hover);
     color: var(--ink);
   }

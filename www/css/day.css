@@ -196,12 +196,30 @@
 .today-reminder-form-actions { display: flex; gap: var(--sp-2); }
 
 /* Ask (#88) */
+/* The Ask button left of the bell (ui/ask-shortcut.js): an app-bar action like the bell */
+.app-bar .ask-shortcut[hidden] { display: none; }
 .ask-page { max-width: 720px; }
-.ask-intro { color: var(--ink-2); margin: var(--sp-1) 0 var(--sp-3); }
-.ask-form { display: flex; gap: var(--sp-2); }
+.ask-form { display: flex; align-items: center; gap: var(--sp-2); }
 .ask-form input { flex: 1; min-width: 0; min-height: 44px; font-size: var(--fs-input); padding: var(--sp-2) var(--sp-3); }
-.ask-examples { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--sp-3) 0; }
-.ask-example { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ask-info { position: relative; flex: none; }
+.ask-info > summary { list-style: none; }
+.ask-info > summary::-webkit-details-marker { display: none; }
+.ask-info-text { position: absolute; right: 0; top: 100%; z-index: var(--z-popover); width: max-content; max-width: 260px; margin: var(--sp-1) 0 0; padding: var(--sp-2) var(--sp-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--e2); color: var(--ink-2); font-size: var(--fs-sm); }
+/* One row of suggestion chips that scrolls sideways (no wrapping) */
+.ask-examples { display: flex; flex-wrap: nowrap; gap: var(--sp-2); margin: var(--sp-3) 0; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.ask-examples::-webkit-scrollbar { display: none; }
+.ask-example { flex: none; white-space: nowrap; scroll-snap-align: start; }
+.ask-chips-inline { margin: var(--sp-2) 0 0; }
+.ask-ai-tag { display: flex; align-items: center; gap: var(--sp-1); color: var(--ink-3); font-size: var(--fs-caption); }
+.ask-ai-tag .tag { font-size: var(--fs-caption); }
+.ask-ai-info { position: relative; }
+.ask-ai-info > summary { list-style: none; }
+.ask-ai-info > summary::-webkit-details-marker { display: none; }
+.ask-ai-note { display: block; color: var(--ink-3); font-size: var(--fs-caption); }
+.ask-bullets { margin: var(--sp-1) 0; padding-left: var(--sp-4); }
+.ask-thinking, .ask-left { color: var(--ink-3); font-size: var(--fs-sm); }
+.ask-left { margin-top: var(--sp-1); }
+.ask-clear { align-self: flex-start; }
 .ask-answers { display: flex; flex-direction: column; gap: 10px; }
 .ask-answer { background: var(--panel-bg); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; }
 .ask-question { font-weight: var(--w-strong); margin-bottom: var(--sp-1); }
