@@ -916,6 +916,14 @@ export class ExpensesManager {
             return false;
         }
         this.closeExpenseDetails();
+        // The sheet also opens from other pages (Ask): go to Expenses first, then fill its form
+        const onPage = document.getElementById('expenses')?.classList.contains('active');
+        const shown = onPage ? null : window.app?.nav?.showTab?.('expenses');
+        if (shown && typeof shown.then === 'function') {
+            shown.then(ok => { if (ok !== false) this.startEdit(expense, category); });
+            return true;
+        }
+        if (shown === false) return false;
         this.startEdit(expense, category);
         return true;
     }

@@ -184,6 +184,23 @@ describe('Expenses form (#118)', () => {
             expect(saved[0].replacesId).toBeUndefined();
         });
 
+        test('Edit from another page (Ask) opens Expenses first, then fills its form', async () => {
+            const showTab = jest.fn().mockResolvedValue(true);
+            window.app = { nav: { showTab } };
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            expect(ExpensesManager.editExpenseFromModal()).toBe(true);
+            expect(showTab).toHaveBeenCalledWith('expenses');
+            await Promise.resolve();
+            await Promise.resolve();
+            expect([value('businessExpenseAmount'), notice().hidden]).toEqual(['40', false]);
+            document.getElementById('expenses').classList.add('active');
+            ExpensesManager.cancelExpenseEdit();
+            ExpensesManager.viewExpenseDetails('x1', 'business');
+            ExpensesManager.editExpenseFromModal();
+            expect(showTab).toHaveBeenCalledTimes(1);
+            expect(value('businessExpenseAmount')).toBe('40');
+        });
+
         test('Cancel leaves the expense as it was and empties the form', async () => {
             ExpensesManager.viewExpenseDetails('x1', 'business');
             ExpensesManager.editExpenseFromModal();
