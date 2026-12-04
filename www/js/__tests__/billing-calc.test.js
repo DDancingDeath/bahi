@@ -7,7 +7,7 @@ import {
     autoLabour, BILLING_SPEC, buildPaymentSplit, computeLine, computePurchaseTotals, computeRetailTotals,
     computeWholesaleTotals, draftLineSum, editedPaymentSplit, editKeepsMoney, entryAmount, hasPaise, meterAmount,
     paidOnScreen, payableOnScreen, paymentSplit, settleSplit,
-    prefillPayment, restInDue, roundFor, ROUNDING, shownAmount, sumWeights, typedAmount, validateDuePayment,
+    prefillPayment, restInDue, roundFor, tickRest, ROUNDING, shownAmount, sumWeights, typedAmount, validateDuePayment,
     validatePaymentSplit, weightsForEdit, wholesaleCostRate, wholesaleLiveProfit
 } from '../utils/calc/billing.js';
 import * as billing from '../utils/calc/billing.js';
@@ -145,7 +145,13 @@ describe('BF-PAID, BF-SAVE, BF-FILL: the payment split', () => {
         // 123 units × ₹7.35 = ₹904.05
         expect([meterAmount(123, 7.35), meterAmount(50.5, 8), meterAmount(3, 0.5)]).toEqual([904, 404, 2]);
     });
-    test('a tick fills the whole total in rupees, 0 in the others', () => {
+    test('a tick puts the rest of the total in that row (the others as they are), never below 0', () => {
+        expect(tickRest('cash', 7291, { online: 7000, cash: 0, due: 0 })).toBe(291);
+        expect(tickRest('due', 1940.5, {})).toBe(1941);
+        expect(tickRest('online', 1000, { online: 400, cash: 300, due: 200 })).toBe(500);
+        expect([tickRest('due', 500, { cash: 500 }), tickRest('due', 500, { cash: 600 })]).toEqual([0, 0]);
+    });
+    test('voice "pura cash" fills the whole total in rupees, 0 in the others', () => {
         expect(prefillPayment('cash', 1940.5)).toEqual({ online: '0', cash: 1941, due: '0' });
         expect(prefillPayment('online', 706)).toEqual({ online: 706, cash: '0', due: '0' });
         expect(prefillPayment('due', 99.4)).toEqual({ online: '0', cash: '0', due: 99 });
