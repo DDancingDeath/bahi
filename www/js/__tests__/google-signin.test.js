@@ -98,9 +98,20 @@ afterEach(() => {
 describe('switch (happa.config.json googleSignIn)', () => {
     const win = (search, extra = {}) => ({ location: new URL(`http://localhost/${search}`), ...extra });
 
-    test('off by default: no mode, and the login card shows no Google button', async () => {
+    test('switched off: no mode', () => {
         expect(googleSignInMode(win(''), OFF)).toBeNull();
-        expect(googleSignInMode(win(''))).toBeNull(); // the committed config
+        expect(googleSignInMode(win(''), {})).toBeNull();
+    });
+
+    test('the committed config switches it on in the browser and in the APK (when the APK has the plugin)', () => {
+        const cap = (plugin) => ({ Capacitor: { isNativePlatform: () => true, isPluginAvailable: () => plugin } });
+        expect(googleSignInMode(win(''))).toBe('web');
+        expect(googleSignInMode(win('', cap(true)))).toBe('native');
+        expect(googleSignInMode(win('', cap(false)))).toBeNull();
+    });
+
+    test('an APK without the plugin (no google-services.json): the login card shows no Google button', async () => {
+        window.Capacitor = { isNativePlatform: () => true, isPluginAvailable: () => false };
         at('');
         renderCard();
         await AuthManager.initGoogleSignIn();
