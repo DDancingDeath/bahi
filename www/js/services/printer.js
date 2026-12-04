@@ -1180,6 +1180,7 @@ const PrinterService = {
             billNumber: saleData.billNumber,
             customerName: saleData.customerName || t('ui.print.walk_in_customer', undefined, receiptLang(this.receipt())),
             items: saleData.items.map(item => ({
+                itemId: item.itemId,
                 name: item.name,
                 rate: item.rate,
                 qty: item.qty || item.quantity,

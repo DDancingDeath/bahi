@@ -548,7 +548,6 @@ service cloud.firestore {
               && !d.keys().hasAny(['rateType', 'rateTypeLabel', 'oldRate', 'newRate']));
     }
 
-    // An owner tells another owner they were demoted, in the same batch as the demotion.
     function roleNoteOk(u, d) {
       let p = /databases/$(database)/documents/$(u)/$(d.userId);
       return isOwnerIn(u) && d.get('newRole', '') in ['manager', 'staff'] && activeOwnerData(get(p).data)
@@ -602,12 +601,14 @@ service cloud.firestore {
       let d = request.resource.data;
       let before = resource == null ? {} : resource.data;
       return dayKeyOk(docId)
-        && d.keys().hasOnly(['amounts', 'online', 'last'])
+        && d.keys().hasOnly(['amounts', 'online', 'last', 'drop'])
         && d.get('amounts', null) is map
         && d.get('online', {}) is map
         && d.get('last', null) is string && d.last.matches('^[A-Za-z0-9_-]{1,100}$')
-        && d.amounts.diff(before.get('amounts', {})).affectedKeys().hasOnly([d.last])
-        && d.get('online', {}).diff(before.get('online', {})).affectedKeys().hasOnly([d.last])
+        && d.amounts.diff(before.get('amounts', {})).affectedKeys().difference([d.get('drop', '')].toSet()).hasOnly([d.last])
+        && d.get('online', {}).diff(before.get('online', {})).affectedKeys().difference([d.get('drop', '')].toSet()).hasOnly([d.last])
+        && (!('drop' in d) || !(d.drop in d.amounts) && goneAfter(
+             /databases/$(database)/documents/$((u == 'dev_users' ? 'dev_' : '') + 'personalExpenses')/$(d.drop)))
         && personalDayKeyOk(u, docId, d,
              /databases/$(database)/documents/$((u == 'dev_users' ? 'dev_' : '') + 'personalExpenses')/$(d.last),
              d.amounts.diff(before.get('amounts', {})).affectedKeys().size() == 0
@@ -622,7 +623,11 @@ service cloud.firestore {
           && ((d.last in d.get('online', {}) && d.online[d.last] == true)
               == (getAfter(p).data.get('paymentMode', 'cash') == 'online'))
           && (isManagerIn(u) || same || !exists(p) || get(p).data != getAfter(p).data)
-        : !existsAfter(p) || getAfter(p).data.get('voided', false) == true;
+        : goneAfter(p);
+    }
+
+    function goneAfter(p) {
+      return !existsAfter(p) || getAfter(p).data.get('voided', false) == true;
     }
 
     function personalTagged(m) {
@@ -833,7 +838,6 @@ service cloud.firestore {
         && d.get('createdAt', null) == request.time;
     }
 
-    // A username + PIN sign-in (U-56) is only ever a Member, and keeps its email.
     function workerRoleOk(d) {
       let e = resource.data.get('email', '');
       return !(e is string && e.lower().matches('.*[.]bahi[.]invalid$'))
@@ -1523,8 +1527,6 @@ service cloud.firestore {
             && getAfter(rentLeasePath(usersCol, l)).data.status == 'active');
     }
 
-    // A payment, a receipt number on a payment, a meter reading, a change of unit or an advance
-    // moving out/back; the owner or a manager may also edit the payments or void one.
     function rentChargeUpdateOk(usersCol, docId) {
       let role = rentRoleIn(usersCol);
       let mgr = role in ['owner', 'manager'];

@@ -6,7 +6,7 @@
             <button type="button" class="filter-sale" aria-pressed="false" data-type="sale" data-onclick="history.filterHistory('sale')"><span class="mode-dot sale" aria-hidden="true"></span><span data-i18n="ui.history.tab_sale">Sale</span></button>
         </div>
 
-        <!-- One row (2026-12-04): search, what it finds behind the ⓘ, and Filters (period, Sale type, voided bills) -->
+        <!-- One row (2026-12-04): search, what it finds behind the ⓘ, Cards ⇄ Table, and Filters (period, Sale type, voided bills) -->
         <div class="history-controls">
         <div class="history-search">
             <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
@@ -14,7 +14,7 @@
                    data-oninput="history.searchHistory(this.value)" data-i18n-placeholder="ui.history.search" data-i18n-aria-label="ui.history.search_bills"/>
             <button type="button" class="btn btn-icon btn-ghost search-clear" id="historySearchClear" hidden aria-label="Clear search" data-i18n-aria-label="ui.common.clear_search" data-onclick="history.clearSearch()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
             <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.history.search_help">Finds bills by bill number, party or item.</div></details>
-            <button type="button" data-onclick="history.toggleView()" id="historyViewToggle" class="btn btn-sm" data-i18n="ui.history.table_view">Table view</button>
+            <button type="button" class="btn btn-icon btn-ghost" id="historyViewToggle" aria-pressed="false" aria-label="Table view" title="Table view" data-i18n-aria-label="ui.history.table_view" data-i18n-title="ui.history.table_view" data-onclick="history.toggleView()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-grid"/></svg></button>
             <button type="button" class="btn btn-icon history-filters-open" id="historyFilterBtn" aria-label="Filters" aria-expanded="false" aria-controls="historyFilters" data-i18n-aria-label="ui.history.filters" data-onclick="history.toggleFilters()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg><span class="history-filter-count" id="historyFilterCount" aria-hidden="true" hidden></span></button>
         </div>
         </div>
