@@ -78,10 +78,10 @@ setting is missing or invalid.
   For everyone, the owner included, each section stamp a write sets (`labour`, `checks`, `business`,
   `receipt`, `tip`, `roleAccess` + `UpdatedAt` / `UpdatedBy`) must be an int (ms) and a string of at
   most 128 characters (`settingsStampsOk`); stamps already stored are not re-checked.
-- Pages that read owner/manager-only collections (Admin, Workers / Salaries, Diagnostics, Anomalies, Insights › Seasons (Trends and Product traffic),
+- Pages that read owner/manager-only collections (Admin, Crew / Salaries, Diagnostics, Anomalies, Insights › Seasons (Trends and Product traffic),
   App health) and the stock adjustment / item edit actions are not in the list: their rules are
   fixed and the setting could not open them. `TAB_ROLES` in `role-access.js` lists them (Admin and
-  Workers / Salaries: owner; the others: owner and manager); `canOpenTab()` refuses them for other roles, and
+  Crew / Salaries: owner; the others: owner and manager); `canOpenTab()` refuses them for other roles, and
   `NavigationManager` shows Today with a message instead. Trends and Product traffic are views of
   Insights › Seasons with the extra permission id `rate-trends` (routes `insights-seasons`,
   `insights-trends`, `insights-traffic`; old `reports-trends`, `reports-traffic`, `rate-trends`,

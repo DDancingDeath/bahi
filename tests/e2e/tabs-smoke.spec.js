@@ -94,7 +94,7 @@ const STEPS = [
     { name: 'Anomalies › List', route: 'anomalies', page: 'anomalies', roles: OM, expect: '#anomalyListView' },
     { name: 'Anomalies › Patterns', route: 'anomalies', page: 'anomalies', act: "window.app.anomalies.showView('patterns')", roles: OM, expect: '#anomalyTabPatterns.active' },
     { name: 'App health', route: 'health', page: 'health', roles: OM },
-    { name: 'Workers', route: 'workers', page: 'workers', roles: O, expect: '#workersBody .wp-metrics' },
+    { name: 'Crew', route: 'workers', page: 'workers', roles: O, expect: '#workersBody .wp-metrics' },
     { name: 'Recurring bills', route: 'recurring', page: 'recurring', roles: A, expect: '#recurringBody .rb-metrics' },
     { name: 'Admin › Users', route: 'admin', page: 'admin', act: "window.app.admin.showTab('users')", roles: O, expect: '#adminTeamLink' },
     { name: 'Admin › Data', route: 'admin', page: 'admin', act: "window.app.admin.showTab('data')", roles: O, expect: '#adminContainer .danger-zone' },

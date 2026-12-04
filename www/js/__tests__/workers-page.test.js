@@ -207,7 +207,7 @@ test('a background refresh still in flight when the page loads and saves never o
     AppState.currentUser = null;
 });
 
-test('F63/F39: a skeleton while loading; then Add worker sits on the right of the counts, above the list', async () => {
+test('F63/F39: a skeleton while loading; then Add member sits on the right of the counts, above the list', async () => {
     let done;
     repo.loadWorkers.mockReturnValue(new Promise(r => { done = r; }));
     const open = W.init();

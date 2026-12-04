@@ -21,7 +21,7 @@ with the form filled in (type, name, amount, date, paid by, remarks) under "Edit
 one write (VOID-EXP), so leaving or cancelling loses nothing. The same people as Void (the owner any
 expense, a manager any, a member their own, inside the role's edit days; a salary expense the owner
 only), with the internet. Edit is off, with the reason, for a recurring-bill payment (edit it from
-Recurring bills), a worker's pay (from Workers) and a day older than the role may enter now (Void still
+Recurring bills), a crew member's pay (from Crew) and a day older than the role may enter now (Void still
 works). The old entry stays behind **Show voided** marked "Edited" (who and when, and **See new
 entry**); the new one shows a small "Edited" mark and **See earlier entry**. A cash expense edited on
 a day whose cash is closed: that day keeps its count (C3).

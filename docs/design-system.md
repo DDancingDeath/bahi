@@ -181,7 +181,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   `.filter-btn` are `.btn .btn-sm`). **One chosen look (U-61)**: the chosen segment, chip and tab all show `--seg-on-ink` with a
   `--seg-on-line` edge (2 px on a segment, 1 px ring + soft accent fill on a chip, the underline on a tab), never a black fill.
   **Period control** `.period` (Money, Insights and Statements keep `.ins-period` beside it as a hook; `.wp-month` is an old hook): ‹ `-icon` stepper, the period label (`.period-label`),
-  › stepper and a preset `<select>` drawn as a chip (`.period-preset` / `.ins-preset`); Money, Insights and Workers use it.
+  › stepper and a preset `<select>` drawn as a chip (`.period-preset` / `.ins-preset`); Money, Insights and Crew use it.
 - **Tab keyboard** (`www/js/ui/seg.js`, installed once on the document): every `role="tablist"` has a roving
   tabindex (only the selected tab is a Tab stop) and Left / Right / Home / End select a tab through its own
   click handler, also for tablists drawn later.
@@ -234,10 +234,10 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   explanation behind a tap. A 32 px ghost ⓘ (`i-info`, `aria-label` "More info") after a short line opens a small floating
   `.panel.menu-list.info-pop` (the ⋯ menu's float, so `ui/menus.js` closes it on a tap elsewhere, Esc or Tab out). Used by the
   rate warning ("⚠️ ₹25 · usual ₹55" ⓘ the full sentence), the Billing labour rule, the voice strip (only what was heard, ⓘ what was
-  filled and the next step). A whole block of details (the printer status) is a closed **Disclosure** instead.
-- **About help** `details.page-help` (`surfaces.css`): a `-ghost -sm` button-summary ("About this page", or "About" in a Settings
-  card) over the longer text, so the screen keeps a one- or two-line hint and the rest is one tap away (Recurring bills,
-  Workers, Settings › Billing tools, Roles & access). A `summary.btn` never draws the disclosure marker (`forms.css`).
+  filled and the next step), and a page's own explanation: `.page-info` (`surfaces.css`), the ⓘ alone at the top
+  right of Recurring bills and Crew, outside `.page-head` (hidden on phones). A whole block of details (the printer status) is a closed **Disclosure** instead.
+- **About help** `details.page-help` (`surfaces.css`): a `-ghost -sm` button-summary ("About" in a Settings card) over the longer text, so the screen keeps a one- or two-line hint and the rest is one tap away (Settings › Billing tools,
+  Roles & access). A `summary.btn` never draws the disclosure marker (`forms.css`).
 - **Hero figure** `.hero` (C1): the page's one big figure, plain on the page with no fill: a caption
   `.hero-cap` (or `.metric-label`) above a `.hero-num` (or a `.display-num` `.hero-fig`), then its
   in / out or compare line. Money, Statements and Today use it (Today has no caption, owner 2026-12-04: the
@@ -269,7 +269,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
 - **Dues (5.3)**: the owed total is the hero figure, with a `.meter` and its legend (the age groups,
   still buttons that filter). Age colours: up to 30 days `--ink-3`, 31–60 `--warning-dot`, 61–90
   `--on-caution-soft`, 90+ `--negative`; dues themselves stay in ink, and ages are `.tag` (`.warn` after 30
-  days, `.neg` after 90). The rule is `dueTone(days, amount)` in `utils/aging.js` (History's Due tag and Workers' dues use it too): ₹0 is never coloured, so an empty age group shows a muted dot and amount. Party rows are `.row`s in a panel with an initials avatar drawn from
+  days, `.neg` after 90). The rule is `dueTone(days, amount)` in `utils/aging.js` (History's Due tag and Crew's dues use it too): ₹0 is never coloured, so an empty age group shows a muted dot and amount. Party rows are `.row`s in a panel with an initials avatar drawn from
   `data-initials` (CSS, so the row's text is unchanged); the bills are one `.panel.due-bills` of `.due-bill` rows with hairlines (bill no. in accent without underline, the due right-aligned, the Received / Pay label above its Cash / Online pair).
 - **Today › Cash (5.2a)**: no hero: a `.metrics` panel (Opening | Cash in / Cash out | Expected cash, the last `[data-emphasis]`: accent tint and a bolder figure; a count line `.cash-count` under it once counted) (each figure draws its
   own hairlines, so the grid holds whichever ones show); Open, Record and Close are panels of `.field-float`s with ₹ as an `.adorn-pre`,
@@ -295,7 +295,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   left, kg at one decimal in green / amber when low / red below zero and ≈₹ right; an unmatched bucket takes a tone on its
   note and kg); the adjustment form is a panel of `.field`s with kg and ₹ … /kg as `.adorn`, the reason a `<select>` on one row with the note, current stock and average
   rate as `.metrics`; adjustments are panels (`[data-history-item]` hook). Sections switch with `hidden`.
-- **History (5.4a, C4)**: a bill is a `.row` (`[data-history-item][data-bill-row]` is the hook, also on Wholesale's recent bills); consecutive rows join into one panel with hairlines. The bill number has its `.mode-dot` (no side stripe), number and amount in ink; online / cash / due are `.tag`s (the Due tag ages with `dueTone`). Table View and the other desktop lists (Day labour, Rate trends, Recurring bills, Workers) are `.table`s. Bill details are one `.panel`: the head (party, total, then Paid / Due as plain `--ink-2` text, never tinted chips), then weights, items, totals (Labour in ink) and payment as `.bill-view-sec` sections under hairlines; item names follow the item-name language (`lineItemIdentity`), and a weight never wraps inside its number.
+- **History (5.4a, C4)**: a bill is a `.row` (`[data-history-item][data-bill-row]` is the hook, also on Wholesale's recent bills); consecutive rows join into one panel with hairlines. The bill number has its `.mode-dot` (no side stripe), number and amount in ink; online / cash / due are `.tag`s (the Due tag ages with `dueTone`). Table View and the other desktop lists (Day labour, Rate trends, Recurring bills, Crew) are `.table`s. Bill details are one `.panel`: the head (party, total, then Paid / Due as plain `--ink-2` text, never tinted chips), then weights, items, totals (Labour in ink) and payment as `.bill-view-sec` sections under hairlines; item names follow the item-name language (`lineItemIdentity`), and a weight never wraps inside its number.
 - **Expenses (5.4b)**: Business | Personal is a `.seg`; each form is a `.panel` of `.field`s (₹ as an `.adorn`): type, name,
   amount, then Date / Paid by / Remarks closed in one `.disclosure` row (`.exp-details`, summary "Today · Cash", not
   remembered per device; opens itself for a day / mode error or a re-entry that isn't today and cash or has remarks;
@@ -311,7 +311,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   with one gap); Language, Appearance (Light / Dark / System with the sun, moon and auto icons) and the Usage range are
   `.seg`s; the theme gallery's tiles show the preview flush on top and a check on the chosen theme ("Always dark" is a
   `.tag`). Units are `.adorn`s, never "(₹)" / "(kg)" in a field label (labour kg and ₹, the bill-check limits, the Rentals
-  rent, deposit, amount and electricity rate, Workers and Recurring bills amounts, the low-stock alert, voice Correct boxes); a rate
+  rent, deposit, amount and electricity rate, Crew and Recurring bills amounts, the low-stock alert, voice Correct boxes); a rate
   chip on Rates and in the Item dialog shows ₹ … /kg inside the chip (`.rate-unit`). `.settings-card` and `.danger-btn` are
   deleted (Admin no longer uses them). The card hooks `#notifSettingsCard`, `#installAppCard`, `#roleAccessCard`, the printer buttons and the
   native share button start `hidden`; their scripts set `hidden` with `style.display`. App health: sections are panels,

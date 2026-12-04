@@ -511,7 +511,7 @@ a.row:active {
 }
 
 /* "About" help (U-93): <details class="page-help"> with a ghost .btn-sm summary; the screen comes first,
-   the longer text is one tap away (Recurring bills, Workers, Settings groups) */
+   the longer text is one tap away (Settings groups) */
 .page-help > summary {
   width: fit-content;
 }
@@ -519,6 +519,14 @@ a.row:active {
 .page-help[open] {
   display: grid;
   gap: var(--sp-2);
+}
+
+/* A page's ⓘ (Recurring bills, Crew): what the page is, behind one tap at the top right. Outside .page-head, which
+   is hidden on phones (the app bar holds the title there) */
+.page-info {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 var(--sp-2);
 }
 
 /* Money figure: the ₹ sign smaller and muted beside the digits (<span class="cur">₹</span>) */

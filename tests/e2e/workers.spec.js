@@ -1,5 +1,5 @@
 /**
- * Workers / Salaries (#373, WP-*): the owner adds a worker, records a mid-month advance (part-paid),
+ * Crew (formerly Workers) / Salaries (#373, WP-*): the owner adds a worker, records a mid-month advance (part-paid),
  * then more than the rest (paid, advance carried); Today shows the salaries due (WP-11); the page reads the workers once per open and
  * works in Hindi; managers and members cannot open it.
  */
@@ -36,7 +36,7 @@ test('the owner records an advance and the rest; the month goes part-paid, then 
     await showTab(page, 'day');
     const salaries = page.locator('#todayReminders [data-reminder="salaries"]');
     await expect(salaries).toContainText(`Salaries due ${toPay}`);
-    await expect(salaries).toContainText(/\d+ workers? still to be paid/);
+    await expect(salaries).toContainText(/\d+ crew members? still to be paid/);
     await expect(page.locator('#todayRemindersToggle')).toContainText(`Salaries ${toPay}`);
     await openDisclosure(page, 'todayReminders');
     await salaries.locator('button').click();
@@ -66,7 +66,7 @@ test('the owner records an advance and the rest; the month goes part-paid, then 
     await expect(row(page, name).locator('[data-wp-state]')).toHaveText('Paid');
 
     await page.evaluate(() => window.app.i18n.setLang('hi'));
-    await expect(page.locator('#workers h2')).toHaveText('कर्मचारी');
+    await expect(page.locator('#workers h2')).toHaveText('दल');
     await expect(row(page, name).locator('[data-wp-state]')).toHaveText('चुकाया');
     await expect(row(page, name)).toContainText('एडवांस ₹2,000 अगले महीने में गया');
     await page.evaluate(() => window.app.i18n.setLang('en'));
@@ -75,7 +75,7 @@ test('the owner records an advance and the rest; the month goes part-paid, then 
 });
 
 for (const [role, label] of [['manager', 'manager'], ['staff', 'member']]) {
-    test(`a ${label} has no Workers / Salaries link and cannot open the page`, async ({ page, problems }) => {
+    test(`a ${label} has no Crew link and cannot open the page`, async ({ page, problems }) => {
         await login(page, role);
         await expect(page.locator('#workersNavLink')).toBeHidden();
         await page.evaluate(() => window.app.nav.showTab('workers'));
