@@ -225,6 +225,23 @@ describe('purchase form', () => {
         });
     });
 
+    test('tick boxes: unticking puts 0 in that row; a box is ticked whenever its row has an amount', async () => {
+        await buildBill();
+        tick('cashCheckbox');
+        PurchaseManager.fillPayableAmount('cash');
+        expect([$('cashPayment').value, $('cashCheckbox').checked]).toEqual(['1947', true]);
+        $('cashCheckbox').checked = false;
+        PurchaseManager.fillPayableAmount('cash');
+        expect([$('cashPayment').value, $('cashCheckbox').checked, text('totalPayment')]).toEqual(['0', false, '0']);
+
+        setVal('onlinePayment', 500);
+        PurchaseManager.updatePaymentTotal();
+        expect([$('onlineCheckbox').checked, $('cashCheckbox').checked, $('dueCheckbox').checked]).toEqual([true, false, false]);
+        setVal('onlinePayment', '');
+        PurchaseManager.updatePaymentTotal();
+        expect($('onlineCheckbox').checked).toBe(false);
+    });
+
     test('split payment: Online / Due ticks, Rest → Due with paise labour, overpaid rest', async () => {
         await buildBill();
         tick('onlineCheckbox');

@@ -37,6 +37,13 @@ import { allowBackdatedCash, billDateWho, lockBillDate, pickedBillDay, resetBill
 /** Name to show for a catalogue item or bill line in the chosen item-name language. */
 const lineLabel = (line) => lineItemIdentity(line && 'itemId' in line ? line : { itemId: line?.id, name: line?.name }, AppState.items, AppState.settings.showHindi).label;
 
+/** Each payment row: [amount box, tick box]. */
+const PAY_IDS = {
+    online: ['saleOnlinePayment', 'saleOnlineCheckbox'],
+    cash: ['saleCashPayment', 'saleCashCheckbox'],
+    due: ['saleDueAmount', 'saleDueCheckbox']
+};
+
 /** Buttons disabled while a retail save/print is in flight */
 const RETAIL_BUTTONS = '#saveSaleBtn, #printSaleBtn';
 
@@ -446,6 +453,7 @@ const RetailSaleManager = {
         if (totalReceivedEl) {
             totalReceivedEl.textContent = formatAmount(paidOnScreen(split), 'exact');
         }
+        Helpers.syncPaymentTicks(PAY_IDS);
         Helpers.showSplitRemaining('saleSplitRemaining', validatePaymentSplit(computeRetailTotals(saleItems).total, split));
         BillChecksUI.schedule('retail');
     },
@@ -493,11 +501,7 @@ const RetailSaleManager = {
      * @param {'online'|'cash'|'due'} type - Payment type
      */
     fillReceivableAmount(type) {
-        Helpers.applyPaymentPrefill(type, prefillPayment(type, computeRetailTotals(saleItems).screenTotal), {
-            online: ['saleOnlinePayment', 'saleOnlineCheckbox'],
-            cash: ['saleCashPayment', 'saleCashCheckbox'],
-            due: ['saleDueAmount', 'saleDueCheckbox']
-        });
+        Helpers.applyPaymentPrefill(type, prefillPayment(type, computeRetailTotals(saleItems).screenTotal), PAY_IDS);
         this.updateSalePaymentTotal();
     },
 

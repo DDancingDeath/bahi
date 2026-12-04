@@ -30,8 +30,9 @@ While a bill is being typed:
 - **Labour** (BF-LAB) = labour rate × heavy packets (above 30 kg by default),
   unless typed by hand. **Payable** (BF-PAYABLE) = bill total − labour.
 - **Cash / Online / Due** (BF-SPLIT): must add up to the payable (purchase) or
-  total (sale) within ₹1, or the bill is not saved. "Fill" puts the whole
-  amount in that row; "Rest → Due" puts what is left in Due.
+  total (sale) within ₹1, or the bill is not saved. Ticking a row's box puts the whole
+  amount in that row (and 0 in the others), unticking it puts 0 there; a row with an amount is
+  ticked. "Rest → Due" puts what is left in Due.
 - **Wholesale profit** (WS-PROFIT) = total − cost (kg × the item's current
   average cost) − expenses. Shown as "—" when an item's cost is not known (never
   bought, no opening stock).
@@ -85,7 +86,7 @@ While a bill is being typed:
   one decimal (45.0, 23.5) right-aligned in tabular figures, a small × on each; the total is at one decimal too.
 - **Each line once**: a line's bag / packet weights are one small line under the item ("3 packets:
   52.5 · 48.0 · 50.5"); tap the line to change it. Cash, Online, "Total paid / received" and Due
-  always show, each with **Fill**; Retail's "Sale total" (always the same as Total receivable) is not shown.
+  always show, each with a tick box; Retail's "Sale total" (always the same as Total receivable) is not shown.
   Labour reads "7 bags × ₹6 = ₹42" once; tapping it opens the amount box, with the rule ("bags over 30 kg") behind
   an ⓘ (the bill and the slip keep "6 × 7"). Only lines already added to the bill count.
 - **Rate far from usual**: one short amber line "⚠️ ₹25 · usual ₹55"; the full sentence is behind its ⓘ.

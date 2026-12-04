@@ -445,13 +445,19 @@ export class Helpers {
 
     /**
      * Ticking Online / Cash / Due on a bill form: when that box is ticked, write
-     * the amounts from prefillPayment() (utils/calc/billing.js) and untick the others.
+     * the amounts from prefillPayment() (utils/calc/billing.js) and untick the others;
+     * unticking it puts 0 in that box only.
      * @param {'online'|'cash'|'due'} type
      * @param {Record<string, *>} values - {online, cash, due}
      * @param {Record<string, string[]>} ids - [input id, checkbox id] per kind (online, cash, due)
      */
     static applyPaymentPrefill(type, values, ids) {
-        if (!ids[type] || !/** @type {HTMLInputElement|null} */ (document.getElementById(ids[type][1]))?.checked) return;
+        if (!ids[type]) return;
+        if (!/** @type {HTMLInputElement|null} */ (document.getElementById(ids[type][1]))?.checked) {
+            const input = /** @type {HTMLInputElement|null} */ (document.getElementById(ids[type][0]));
+            if (input) input.value = '0';
+            return;
+        }
         Object.entries(ids).forEach(([key, [inputId, checkboxId]]) => {
             const input = /** @type {HTMLInputElement|null} */ (document.getElementById(inputId));
             if (input) input.value = input.hasAttribute('data-money') ? groupIndianText(values[key]) : values[key];
@@ -459,6 +465,17 @@ export class Helpers {
                 const box = /** @type {HTMLInputElement|null} */ (document.getElementById(checkboxId));
                 if (box) box.checked = false;
             }
+        });
+    }
+
+    /**
+     * Each payment row's tick box shows whether that row has an amount (more than 0).
+     * @param {Record<string, string[]>} ids - [input id, checkbox id] per kind (online, cash, due)
+     */
+    static syncPaymentTicks(ids) {
+        Object.values(ids).forEach(([inputId, checkboxId]) => {
+            const box = /** @type {HTMLInputElement|null} */ (document.getElementById(checkboxId));
+            if (box) box.checked = Helpers.getInputNumber(inputId) > 0;
         });
     }
 

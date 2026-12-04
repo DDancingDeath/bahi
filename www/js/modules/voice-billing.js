@@ -527,7 +527,7 @@ const lineAmount = (line) => voiceLineAmount(line);
 const hasExtras = (b) => !!b && (b.rate !== null || b.labour || b.note || b.date || b.unclear.length > 0
     || ['cash', 'online', 'due', 'rest', 'full'].some(k => b.payment[k] !== null && b.payment[k] !== undefined)
     || b.lines.some(l => Array.isArray(l.weights) && l.weights.length > 0));
-/** A payment leg's Fill box (onlineCheckbox, saleCashCheckbox…). */
+/** A payment leg's tick box (onlineCheckbox, saleCashCheckbox…). */
 const payBox = (f, k) => byId(f.key === 'sale' ? `sale${k[0].toUpperCase()}${k.slice(1)}Checkbox` : `${k}Checkbox`);
 const PAY_LABEL = { cash: 'ui.billing.cash_label', online: 'ui.billing.online_label', due: 'ui.billing.due_label' };
 const HONORIFIC_END = new Set(['ji', 'जी']);
@@ -1132,7 +1132,7 @@ export const VoiceBilling = {
         };
         let did = false;
         if (pay.full) {
-            // As tapping that leg's Fill box
+            // As ticking that leg's box
             const box = payBox(f, pay.full);
             if (box) box.checked = true;
             f.fillAll(pay.full);

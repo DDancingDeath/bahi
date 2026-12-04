@@ -54,6 +54,13 @@ import { askEditReason, BillingManager, commitBillEdit, editCheckContext, syncBi
 /** Wholesale bills shown under the entry form (the rest are in History › Wholesale). */
 const RECENT_SALES = 5;
 
+/** Each payment row: [amount box, tick box]. */
+const PAY_IDS = {
+    online: ['wholesaleOnlinePayment', 'wholesaleOnlineCheckbox'],
+    cash: ['wholesaleCashPayment', 'wholesaleCashCheckbox'],
+    due: ['wholesaleDueAmount', 'wholesaleDueCheckbox']
+};
+
 /** Buttons disabled while a wholesale save/print is in flight */
 const WHOLESALE_BUTTONS = '[data-onclick*="wholesaleSales.completeSale"], [data-onclick*="wholesaleSales.printWholesaleSale"]';
 
@@ -553,6 +560,7 @@ export class WholesaleSalesManager {
         if (receivedEl) {
             receivedEl.textContent = formatAmount(paidOnScreen(split), 'exact');
         }
+        Helpers.syncPaymentTicks(PAY_IDS);
         Helpers.showSplitRemaining('wholesaleSplitRemaining', validatePaymentSplit(this.computeTotals().total, split));
         BillChecksUI.schedule('wholesale');
     }
@@ -563,11 +571,7 @@ export class WholesaleSalesManager {
      * @param {'online'|'cash'|'due'} type
      */
     static fillReceivableAmount(type) {
-        Helpers.applyPaymentPrefill(type, prefillPayment(type, this.computeTotals().total), {
-            online: ['wholesaleOnlinePayment', 'wholesaleOnlineCheckbox'],
-            cash: ['wholesaleCashPayment', 'wholesaleCashCheckbox'],
-            due: ['wholesaleDueAmount', 'wholesaleDueCheckbox']
-        });
+        Helpers.applyPaymentPrefill(type, prefillPayment(type, this.computeTotals().total), PAY_IDS);
         this.updatePaymentTotal();
     }
 

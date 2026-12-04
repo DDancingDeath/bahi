@@ -53,6 +53,7 @@ this repo.
 | D-023 | Rentals: one view, no Simple / Advanced | Accepted |
 | D-025 | A recurring-bill payment is one expense; everyone with the page pays | Accepted |
 | D-026 | Worker pay is one expense too (Salaries) | Accepted |
+| D-027 | Billing payment rows: tick boxes instead of "Fill" | Accepted |
 
 ---
 
@@ -216,3 +217,9 @@ this repo.
 - **Context** Worker pay showed as its own Money line (M22, M25, M26) outside Expenses, so cash pay from the drawer left Expected cash wrong.
 - **Decision** Each pay or advance saves (or links) exactly one business expense, type "Salaries", with the worker as the person and an explicit cash / online, in one batch; it counts once in M4, Today and, only when cash, the drawer. M22 / M25 / M26 retired. The Workers page stays owner only; only the owner creates or voids a salary expense. Salary expenses are listed in Expenses like any other. Older entries: "Add to Money figures" per entry, no backfill.
 - **Confirmation** `tests/oracle/recurring-in-money.test.js` (worker pay), `workers-page.test.js`, `linked-expense-repo.test.js`, rules tests "worker pay".
+
+### D-027 — Billing payment rows: tick boxes instead of "Fill"
+- **Status** Accepted · **Date** 2026-12-04 · **Decider** Owner ("can we make these checkboxes") · **Supersedes** the "Fill" / "Filled ✓" text button of Redesign 3.5 (13 Nov 2026, commits fbb6ab30, 3c43eaf3; no recorded owner decision) · **Related** [pages/billing.md](../pages/billing.md), [calculations.md](../calculations.md) BF-FILL
+- **Context** 3.5 drew each payment row's tick box (`#cashCheckbox` …) as a "Fill" text button; the owner wants plain checkboxes.
+- **Decision** Purchase, Retail and Wholesale show a plain checkbox (44 px tap, named "Whole bill in Cash" …) where Fill was. Ticking does what Fill did (BF-FILL: the whole bill in that row, 0 in the others); unticking puts 0 in that row; each box is ticked whenever its row has an amount (typed, Rest → Due, a draft, an edited bill or voice). Saved bills, print and WhatsApp unchanged.
+- **Confirmation** `bill-forms-characterisation.test.js` (tick boxes), E2E `themes.spec.js` (name, tap, fill).

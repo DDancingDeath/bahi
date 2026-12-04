@@ -39,7 +39,7 @@ the stacking order stays exact. `ds-guard` counts any numeric `z-index`.
 
 | Token | Value | Used by |
 |---|---|---|
-| `--z-base` | 1 | Billing's Fill tick box over its label |
+| `--z-base` | 1 | a control drawn over its label |
 | `--z-raised` | 2 | desktop Billing summary's sticky totals and actions |
 | `--z-sticky` (`--z-menu`) | 5 | sticky page heads (Insights), the bill-check notice, a page's pop-up menu |
 | `--z-popover` | 30 | the party name suggestions |
@@ -243,8 +243,9 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   Cash in / out as `.metrics`, `.tabs` for the sections and `.seg` for sub-views, `.notice` caveats and checks,
   `.empty`, `.table`; `.ins-line` is the hook (oracle, number audit, statement print).
 - **Billing (3.5)**: the totals are a plain panel (the payable is the big ink figure, Total paid a plain row);
-  each payment row's "Fill" (`.pay-fill`) is its tick box (`#cashCheckbox` …) drawn as a text button, so ticking
-  still puts the whole bill there; ticked it reads "Filled ✓" on the primary (sale: sale) fill, its name is the visible word plus a hidden hint; the bill lines are a row list in a panel below 1024 px (the same `#billTable`
+  each payment row has a plain tick box (`.pay-fill > #cashCheckbox` …, a 44 px label, no visible word; named
+  "Whole bill in Cash" …): ticking puts the whole bill there, unticking puts 0, and it is ticked whenever the row
+  has an amount (D-027, 4 Dec 2026; it was a "Fill" / "Filled ✓" text button from 3.5); the bill lines are a row list in a panel below 1024 px (the same `#billTable`
   cells; desktop keeps the table); Notes and Date sit side by side.
 - **Dues (5.3)**: the owed total is the hero figure, with a `.meter` and its legend (the age groups,
   still buttons that filter). Age colours: up to 30 days `--ink-3`, 31–60 `--warning-dot`, 61–90
