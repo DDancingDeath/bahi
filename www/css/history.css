@@ -850,6 +850,7 @@
 }
 
 .history-filter-count[hidden],
+.history-date-filter[hidden],
 .history-filters[hidden],
 .history-voided[hidden] {
   display: none;

@@ -57,7 +57,7 @@ const STEPS = [
     { name: 'History › Sale', route: 'history', page: 'history', act: "window.app.history.filterHistory('sale')", roles: A, expect: '#history .filter-sale.active' },
     { name: 'History › Sale, Type Wholesale', route: 'wholesale-history', page: 'history', roles: OM, expect: '#history .filter-sale.active' },
     // A member without Wholesale has no Type filter; the old link lands on History unfiltered
-    { name: 'History › no Wholesale for a member', route: 'wholesale-history', page: 'history', roles: M, expect: '#history .history-type-filter .active', hidden: ['#history [data-kind="wholesale"]'] },
+    { name: 'History › no Wholesale for a member', route: 'wholesale-history', page: 'history', act: "document.getElementById('historyFilterBtn').click()", roles: M, expect: '#history .history-type-filter .active', hidden: ['#history [data-kind="wholesale"]'] },
     { name: 'Stock › Current', route: 'stock', page: 'stock', roles: A, expect: '#currentStockSection' },
     { name: 'Stock › Not selling', route: 'stock', page: 'stock', act: "window.app.stock.filterTab('dead')", roles: OM, expect: '#deadStockSection' },
     { name: 'Stock › Adjustment', route: 'stock', page: 'stock', act: "window.app.stock.filterTab('adjustment')", roles: OM, expect: '#stockAdjustmentSection' },
