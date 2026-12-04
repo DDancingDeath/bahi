@@ -1151,7 +1151,6 @@ export default {
     'ui.ask.gap_expense': "Expense",
     'ui.ask.gap_bill': "Bill",
     'ui.ask.gap_checks_only': "Found by the app's own checks, with no AI. Ask before changing any bill.",
-    'ui.ask.open_cash': "Open Cash",
     'ui.nav.anomalies': "Anomalies",
     'ui.nav.billing': "Billing",
     'ui.nav.diagnostics': "Diagnostics",

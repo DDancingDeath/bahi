@@ -463,7 +463,7 @@ export const AskManager = {
         const lang = getLang();
         const day = a.date ? formatDay(a.date, { lang }) : '';
         const signed = (n) => `${n > 0 ? '+' : ''}${moneyText(n)}`;
-        const openCash = `<button type="button" class="btn btn-sm ask-open" data-onclick="ask.openCash()">${esc(t('ui.ask.open_cash'))}</button>`;
+        const openCash = `<button type="button" class="btn btn-sm ask-open" data-onclick="ask.openCash()">${esc(t('ui.ask.open_today'))}</button>`;
         const billLabel = (c) => (c.billNumber ? `#${c.billNumber}` : t('ui.ask.gap_bill'));
         const billBtn = (type, billId, label) => `<button type="button" class="btn btn-sm btn-ghost ask-bill" data-onclick="history.viewBill('id:${Helpers.escapeJsAttr(billId)}', '${Helpers.escapeJsAttr(type)}')">${esc(label)}</button>`;
         if (a.notAllowed) return line(t('ui.ask.gap_owner_only'));

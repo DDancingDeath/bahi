@@ -1151,7 +1151,6 @@ export default {
     'ui.ask.gap_expense': "खर्च",
     'ui.ask.gap_bill': "बिल",
     'ui.ask.gap_checks_only': "ऐप की अपनी जाँच से मिला, बिना किसी एआई के। कोई बिल बदलने से पहले पूछ लें।",
-    'ui.ask.open_cash': "नकद खोलें",
     'ui.nav.anomalies': "गड़बड़ियाँ",
     'ui.nav.billing': "बिलिंग",
     'ui.nav.diagnostics': "जाँच",
