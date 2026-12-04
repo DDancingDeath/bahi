@@ -256,7 +256,7 @@ describe('Expenses form (#118)', () => {
             AppState.userRole = 'owner';
             AppState.expensesHistory = [{ ...old, workerId: 'w1', workerPayId: 'p1' }];
             ExpensesManager.viewExpenseDetails('x1', 'business');
-            expect([document.getElementById('expenseEditBtn').disabled, hint()]).toEqual([true, 'To change it, edit the pay from Workers.']);
+            expect([document.getElementById('expenseEditBtn').disabled, hint()]).toEqual([true, 'To change it, edit the pay from Crew.']);
             expect(ExpensesManager.editExpenseFromModal()).toBe(false);
             expect(replace).not.toHaveBeenCalled();
         });

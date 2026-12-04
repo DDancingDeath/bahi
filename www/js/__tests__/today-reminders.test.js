@@ -219,22 +219,22 @@ describe('WP-11 salaries due (#373)', () => {
     const card = () => document.querySelector('[data-reminder="salaries"]');
     const keep = (months, uid = 'u1', at = TODAY.getTime()) => savePayDue(localStorage, { uid, months, at });
 
-    test('the owner sees who is still to be paid this month and opens Workers / Salaries; nobody else does', () => {
+    test('the owner sees who is still to be paid this month and opens Crew; nobody else does', () => {
         AppState.userRole = 'owner';
         DayManager.renderReminders(TODAY);
         expect(card()).toBeNull();
         keep({ '2026-11': { count: 2, due: 15000 }, '2026-12': { count: 3, due: 24000 } });
         DayManager.renderReminders(TODAY);
         expect(card().textContent).toContain('Salaries due ₹15,000');
-        expect(card().textContent).toContain('2 workers still to be paid');
+        expect(card().textContent).toContain('2 crew members still to be paid');
         expect(card().querySelector('button').getAttribute('data-onclick')).toBe("nav.showTab('workers')");
         keep({ '2026-11': { count: 1, due: 6000 } });
         DayManager.renderReminders(TODAY);
-        expect(card().textContent).toContain('1 worker still to be paid');
+        expect(card().textContent).toContain('1 crew member still to be paid');
         setLang('hi');
         DayManager.renderReminders(TODAY);
         expect(card().textContent).toContain('वेतन बाकी ₹6,000');
-        expect(card().textContent).toContain('1 कर्मचारी का वेतन देना बाकी');
+        expect(card().textContent).toContain('1 दल सदस्य का वेतन देना बाकी');
         for (const role of ['manager', 'staff']) {
             AppState.userRole = role;
             DayManager.renderReminders(TODAY);

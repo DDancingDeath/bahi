@@ -2,7 +2,7 @@
 import fs from 'fs';
 import path from 'path';
 import { BAR_TABS, BottomNav, opensKeyboard, pageTitleKey, swipeTarget, trackTyping } from '../ui/bottom-nav.js';
-import { setLang, resetLangForTests } from '../i18n/index.js';
+import { setLang, resetLangForTests, t } from '../i18n/index.js';
 
 const NAV = fs.readFileSync(path.resolve(__dirname, '../../templates/navigation.html'), 'utf8');
 
@@ -127,5 +127,16 @@ test('every page template has one page head: a translated h2 without emoji (V1)'
         expect([f, heads.length]).toEqual([f, 1]);
         expect(heads[0][2]).not.toMatch(/\p{Extended_Pictographic}/u);
         expect(html).not.toMatch(/class="(?:ins-title|health-title|rent-title|anomaly-page-title)"/);
+    }
+});
+
+test('Recurring bills and Crew explain themselves with one ⓘ outside the page head, no "About this page" block', () => {
+    for (const [f, key] of [['recurring.html', 'ui.rbills.info'], ['workers.html', 'ui.workers.info']]) {
+        const html = fs.readFileSync(path.resolve(__dirname, '../../templates', f), 'utf8');
+        expect([f, html.includes('page-help'), html.includes('notice info')]).toEqual([f, false, false]);
+        const tips = [...html.matchAll(/<div class="page-info"><details class="menu info-tip">[\s\S]*?data-i18n="([\w.]+)"[\s\S]*?<\/details><\/div>/g)];
+        expect(tips.map(m => m[1])).toEqual([key]);
+        expect(t(key, null, 'en')).not.toBe(key);
+        expect(t(key, null, 'hi')).not.toBe(t(key, null, 'en'));
     }
 });

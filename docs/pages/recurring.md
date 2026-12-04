@@ -2,11 +2,12 @@
 
 Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [recurring.hi.md](recurring.hi.md). The codes in brackets are spec IDs in [calculations.md](../calculations.md).
 
-The owner, managers and members see this page (More › Money › Recurring bills, next to Workers /
-Salaries): Settings › Roles & access › **Recurring bills page** is on for managers and members unless the
+The owner, managers and members see this page (More › Money › Recurring bills, next to
+Crew): Settings › Roles & access › **Recurring bills page** is on for managers and members unless the
 owner turns it off. Everyone who sees it records payments; only the owner and managers add, edit and stop
 bills and enter bill amounts. It is loaded only when opened: nothing is read at start, and each
-opening reads every bill once (one read per bill).
+opening reads every bill once (one read per bill). The ⓘ at the top of the page says in short what the
+page is and how payments count in Money.
 
 **Bills.** Add each bill that repeats: a name (Electricity, Water, Shop rent, Internet, Phone, Property
 tax …), how often it comes (monthly, every 2, 3 or 6 months, yearly), the day of the month it is due

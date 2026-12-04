@@ -1,6 +1,6 @@
 /**
  * Themes (redesign 2.6, DIRECTION §4): text contrast (axe `color-contrast`, WCAG AA) on Billing (with a line and a ticked payment box),
- * Today, Outstanding, Cash (drawer open, a count typed), Money, Insights and Statements, on the open Workers row, and on the app bar with the More sheet open, in every theme × mode (and in Hindi for the serif themes, whose Devanagari stays
+ * Today, Outstanding, Cash (drawer open, a count typed), Money, Insights and Statements, on the open Crew row, and on the app bar with the More sheet open, in every theme × mode (and in Hindi for the serif themes, whose Devanagari stays
  * in the sans face), and the Settings › Appearance gallery: a tap previews
  * a theme app-wide without saving it, Cancel or leaving Settings restores the saved one, Apply saves it
  * (it survives a reload, applied before first paint); printing from a serif theme looks like Modern.
@@ -104,7 +104,7 @@ for (const [theme, appearance, lang = 'en'] of COMBOS) {
                 for (const n of v.nodes) found.push(`${name}: ${n.target.join(' ')} — ${(n.any[0]?.message || v.help).replace(/\s+/g, ' ')}`);
             }
         }
-        // Workers / Salaries (#373): the open row, and each row's name above its details
+        // Crew / Salaries (#373): the open row, and each row's name above its details
         await commit([['dev_workers', 'e2e-theme-worker', THEME_WORKER]]);
         await showTab(page, 'workers');
         const worker = page.locator('#workersBody .row[data-worker="e2e-theme-worker"]');
@@ -118,7 +118,7 @@ for (const [theme, appearance, lang = 'en'] of COMBOS) {
         expect(box, 'details sit below the name, and the row fits the screen').toEqual({ below: true, fits: true });
         const workers = await new AxeBuilder({ page }).include('#workersBody .wp-list').withRules(['color-contrast']).analyze();
         for (const v of workers.violations) {
-            for (const n of v.nodes) found.push(`Workers: ${n.target.join(' ')} — ${(n.any[0]?.message || v.help).replace(/\s+/g, ' ')}`);
+            for (const n of v.nodes) found.push(`Crew: ${n.target.join(' ')} — ${(n.any[0]?.message || v.help).replace(/\s+/g, ' ')}`);
         }
         // The app bar and the More sheet (redesign 4.1)
         await page.evaluate(() => window.app.nav.toggleMenu());
