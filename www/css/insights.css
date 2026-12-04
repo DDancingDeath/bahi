@@ -2,7 +2,6 @@
    Everything else is a shared component: .page-head, .tabs, .seg, .panel, .row, .metrics, .hero-num, .money,
    .notice, .empty, .table, .btn. Tokens only. Desktop rules live in desktop.css. Tap targets ≥ 44px. */
 
-.ins-page { padding-bottom: var(--sp-8); }
 .ins-page [hidden] { display: none; }
 
 .ins-head {

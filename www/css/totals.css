@@ -597,7 +597,7 @@
     z-index: calc(var(--z-appbar) - 10);
     margin: 0;
     padding: 10px max(var(--sp-4), calc((100vw - 480px) / 2 + var(--sp-4)));
-    padding-bottom: calc(10px + 56px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(10px + var(--bottomnav-h) + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--line);
     background: var(--surface);
   }
@@ -613,7 +613,7 @@
 
   /* Room under the last field (notes, date) to scroll clear of the bar, and for focus scrolling */
   :is(#billing, .bill-page).tab {
-    padding-bottom: calc(80px + 56px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(80px + var(--bottomnav-h) + env(safe-area-inset-bottom, 0px));
     scroll-padding-bottom: calc(64px + 72px + env(safe-area-inset-bottom, 0px));
   }
 
