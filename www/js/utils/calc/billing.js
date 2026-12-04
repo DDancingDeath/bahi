@@ -361,11 +361,11 @@ export function unitSlip(rate, usual) {
  * @param {Array<*>} bills - saved bills of one kind
  * @param {Array<Rec>} catalogue
  * @param {'purchase'|'retail'|'wholesale'} kind
- * @returns {Array<{id: string, billNumber: ?string, kind: string, item: string, rate: number, todayRate: number}>}
+ * @returns {Array<{id: string, billNumber: ?string, kind: string, item: string, itemId: ?string, rate: number, todayRate: number}>}
  */
 export function doubtfulRateBills(bills, catalogue, kind) {
     const cat = Array.isArray(catalogue) ? catalogue : [];
-    /** @type {Array<{id: string, billNumber: ?string, kind: string, item: string, rate: number, todayRate: number}>} */
+    /** @type {Array<{id: string, billNumber: ?string, kind: string, item: string, itemId: ?string, rate: number, todayRate: number}>} */
     const out = [];
     for (const bill of Array.isArray(bills) ? bills : []) {
         if (!bill || bill.voided === true || !Array.isArray(bill.items)) continue;
@@ -376,7 +376,7 @@ export function doubtfulRateBills(bills, catalogue, kind) {
                 || cat.find(i => normName(name) && (normName(i.name) === normName(name) || normName(i.hindiName) === normName(name)));
             const hit = extremeRate(rate, todaysRates(item, kind));
             if (!hit) continue;
-            out.push({ id: String(bill.id), billNumber: bill.billNumber || null, kind, item: name || item?.name || '', rate, todayRate: hit.todayRate });
+            out.push({ id: String(bill.id), billNumber: bill.billNumber || null, kind, item: name || item?.name || '', itemId: item?.id || null, rate, todayRate: hit.todayRate });
             break;
         }
     }
@@ -707,7 +707,7 @@ export function prefillPayment(type, total) {
  * @returns {number} 0 when the other rows already cover the total
  */
 export function tickRest(type, total, split) {
-    const others = ['online', 'cash', 'due'].filter(k => k !== type).reduce((sum, k) => sum + (toMoney(split[k]) || 0), 0);
+    const others = /** @type {Array<'online'|'cash'|'due'>} */ (['online', 'cash', 'due']).filter(k => k !== type).reduce((sum, k) => sum + (toMoney(split[k]) || 0), 0);
     return Math.max(0, roundFor('tickFill', (toMoney(total) || 0) - others));
 }
 

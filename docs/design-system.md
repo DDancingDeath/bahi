@@ -246,7 +246,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
 - **Billing (3.5)**: the totals are a plain panel (the payable is the big ink figure, Total paid a plain row);
   each payment row has a plain tick box (`.pay-fill > #cashCheckbox` …, a 44 px label, no visible word; named
   "Rest in cash" …): ticking puts what the other rows leave unpaid there, unticking puts 0, and it is ticked whenever the row
-  has an amount (D-027, 4 Dec 2026; it was a "Fill" / "Filled ✓" text button from 3.5); the bill lines are a row list in a panel below 1024 px (the same `#billTable`
+  has an amount (D-030, 4 Dec 2026; it was a "Fill" / "Filled ✓" text button from 3.5); the bill lines are a row list in a panel below 1024 px (the same `#billTable`
   cells; desktop keeps the table); Notes and Date sit side by side.
 - **Dues (5.3)**: the owed total is the hero figure, with a `.meter` and its legend (the age groups,
   still buttons that filter). Age colours: up to 30 days `--ink-3`, 31–60 `--warning-dot`, 61–90
@@ -269,9 +269,12 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   leaves its text as it is).
 - **Rates and Stock (5.6)**: Rates is a `.table` in a panel (purchase / retail / wholesale headers carry their `.mode-dot`,
   rates in ink), Export / Import / Add item as buttons (Add item primary), a `.search-field`, archived items a `.tag`.
-  Stock: Current | Adjustment | Not selling is a `.seg`; the summary is `.metrics`; items and dead stock are `.row`s
-  in a panel (`[data-stock-item]` is the hook; an unmatched bucket takes a tone on its note and kg); the low-stock list is a
-  `.notice`; the adjustment form is a panel of `.field`s with kg and ₹ … /kg as `.adorn`, current stock and average
+  Stock: Stock | Adjust | Not selling is a `.seg` (short names, one line at 320 px); then one summary line (items · kg ·
+  ≈₹, ⓘ for how the value is worked out), one closed one-line **Disclosure** "Needs attention (N)" (only when N > 0: the
+  doubtful-rate line with ⓘ and Open ›, then the low / below-zero items with kg right-aligned, the alert level once behind
+  ⓘ), the search and the list; items and dead stock are `.row`s in a panel (`[data-stock-item]` is the hook; name and ₹/kg
+  left, kg at one decimal in green / amber when low / red below zero and ≈₹ right; an unmatched bucket takes a tone on its
+  note and kg); the adjustment form is a panel of `.field`s with kg and ₹ … /kg as `.adorn`, current stock and average
   rate as `.metrics`; adjustments are panels (`[data-history-item]` hook). Sections switch with `hidden`.
 - **History (5.4a, C4)**: a bill is a `.row` (`[data-history-item][data-bill-row]` is the hook, also on Wholesale's recent bills); consecutive rows join into one panel with hairlines. The bill number has its `.mode-dot` (no side stripe), number and amount in ink; online / cash / due are `.tag`s (the Due tag ages with `dueTone`). Table View and the other desktop lists (Day labour, Rate trends, Recurring bills, Workers) are `.table`s. Bill details are one `.panel`: the head (party, total, then Paid / Due as plain `--ink-2` text, never tinted chips), then weights, items, totals (Labour in ink) and payment as `.bill-view-sec` sections under hairlines; item names follow the item-name language (`lineItemIdentity`), and a weight never wraps inside its number.
 - **Expenses (5.4b)**: Business | Personal is a `.seg`; each form is a `.panel` of `.field`s (₹ as an `.adorn`): type, name,

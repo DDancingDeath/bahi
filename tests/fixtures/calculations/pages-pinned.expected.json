@@ -1,12 +1,12 @@
 {
   "stock.owner": {
     "list": [
-      "Dal Avg cost ₹0/kg Alert below 10 kg 0.04 kg ≈ ₹0",
-      "Rice Avg cost ₹31.5/kg Alert below 10 kg 132.9 kg ≈ ₹4,191",
-      "Salt Avg cost ₹7.8/kg Alert below 10 kg 3.333 kg ≈ ₹26",
-      "Wheat Avg cost ₹26/kg Alert below 10 kg 40 kg ≈ ₹1,040",
-      "ghost item Unmatched — no catalogue item with this id/name -3.5 kg Avg cost ₹0/kg",
-      "old name Unmatched — no catalogue item with this id/name 7.25 kg Avg cost ₹12.8/kg"
+      "Dal ₹0/kg 0.0 kg Low stock ≈₹0",
+      "Rice ₹31.5/kg 132.9 kg ≈₹4,191",
+      "Salt ₹7.8/kg 3.3 kg Low stock ≈₹26",
+      "Wheat ₹26/kg 40.0 kg ≈₹1,040",
+      "ghost item Unmatched — no catalogue item with this id/name −3.5 kg ₹0/kg",
+      "old name Unmatched — no catalogue item with this id/name 7.3 kg ₹12.8/kg"
     ],
     "adjustments": [
       "Rice Added 10 kg 31 Jan, 10:00 am • By Owner Rate ₹30/kg • Value: ₹300 110.5 kg → 120.5 kg found Reverse",
@@ -21,8 +21,8 @@
       "summary": "3 items · ≈ ₹3,802 in stockUsing all bills.",
       "rows": [
         "Rice Last sale: never Last purchase: never 120.5 kg ≈ ₹3,776 avg ₹31.3/kg",
-        "Salt Last sale: never Last purchase: never 3.333 kg ≈ ₹26 avg ₹7.8/kg",
-        "Dal Last sale: never Last purchase: never 0.04 kg ≈ ₹0 avg ₹0/kg"
+        "Salt Last sale: never Last purchase: never 3.3 kg ≈ ₹26 avg ₹7.8/kg",
+        "Dal Last sale: never Last purchase: never 0.0 kg ≈ ₹0 avg ₹0/kg"
       ]
     },
     "current": {
@@ -53,20 +53,20 @@
     }
   },
   "stock.staff": [
-    "Dal Avg cost ₹0/kg 0.04 kg ≈ ₹0",
-    "Rice Avg cost ₹31.5/kg 132.9 kg ≈ ₹4,191",
-    "Salt Avg cost ₹7.8/kg 3.333 kg ≈ ₹26",
-    "Wheat Avg cost ₹26/kg 40 kg ≈ ₹1,040",
-    "ghost item Unmatched — no catalogue item with this id/name -3.5 kg Avg cost ₹0/kg",
-    "old name Unmatched — no catalogue item with this id/name 7.25 kg Avg cost ₹12.8/kg"
+    "Dal ₹0/kg 0.0 kg Low stock ≈₹0",
+    "Rice ₹31.5/kg 132.9 kg ≈₹4,191",
+    "Salt ₹7.8/kg 3.3 kg Low stock ≈₹26",
+    "Wheat ₹26/kg 40.0 kg ≈₹1,040",
+    "ghost item Unmatched — no catalogue item with this id/name −3.5 kg ₹0/kg",
+    "old name Unmatched — no catalogue item with this id/name 7.3 kg ₹12.8/kg"
   ],
   "stock.first": {
     "list": [
-      "Gram Avg cost ₹47.6/kg Alert below 10 kg 3,748.5 kg ≈ ₹1,78,374",
-      "Maize Avg cost ₹19.7/kg Alert below 10 kg 2,394.5 kg ≈ ₹47,221",
-      "Mustard Avg cost ₹53.4/kg Alert below 10 kg 3,573 kg ≈ ₹1,90,825",
-      "Rice Avg cost ₹32.8/kg Alert below 10 kg 4,999.5 kg ≈ ₹1,63,715",
-      "Wheat Avg cost ₹24.8/kg Alert below 10 kg 6,123 kg ≈ ₹1,51,814"
+      "Gram ₹47.6/kg 3,748.5 kg ≈₹1,78,374",
+      "Maize ₹19.7/kg 2,394.5 kg ≈₹47,221",
+      "Mustard ₹53.4/kg 3,573.0 kg ≈₹1,90,825",
+      "Rice ₹32.8/kg 4,999.5 kg ≈₹1,63,715",
+      "Wheat ₹24.8/kg 6,123.0 kg ≈₹1,51,814"
     ],
     "dead": {
       "summary": "Using all bills.",
@@ -85,11 +85,11 @@
   },
   "stock.jan31": {
     "list": [
-      "Gram Avg cost ₹47.5/kg Alert below 10 kg 3,835.5 kg ≈ ₹1,82,182",
-      "Maize Avg cost ₹19/kg Alert below 10 kg 1,875.5 kg ≈ ₹35,679",
-      "Mustard Avg cost ₹54.9/kg Alert below 10 kg 6,023.5 kg ≈ ₹3,30,634",
-      "Rice Avg cost ₹32.3/kg Alert below 10 kg 6,284 kg ≈ ₹2,02,641",
-      "Wheat Avg cost ₹24.1/kg Alert below 10 kg 4,134.5 kg ≈ ₹99,525"
+      "Gram ₹47.5/kg 3,835.5 kg ≈₹1,82,182",
+      "Maize ₹19/kg 1,875.5 kg ≈₹35,679",
+      "Mustard ₹54.9/kg 6,023.5 kg ≈₹3,30,634",
+      "Rice ₹32.3/kg 6,284.0 kg ≈₹2,02,641",
+      "Wheat ₹24.1/kg 4,134.5 kg ≈₹99,525"
     ],
     "dead": {
       "summary": "Using all bills.",
@@ -108,11 +108,11 @@
   },
   "stock.leapDay": {
     "list": [
-      "Gram Avg cost ₹48.4/kg Alert below 10 kg 6,738 kg ≈ ₹3,25,923",
-      "Maize Avg cost ₹18.9/kg Alert below 10 kg 5,889 kg ≈ ₹1,11,213",
-      "Mustard Avg cost ₹55.1/kg Alert below 10 kg 6,707.5 kg ≈ ₹3,69,687",
-      "Rice Avg cost ₹31.7/kg Alert below 10 kg 5,720.5 kg ≈ ₹1,81,121",
-      "Wheat Avg cost ₹24.1/kg Alert below 10 kg 7,447 kg ≈ ₹1,79,188"
+      "Gram ₹48.4/kg 6,738.0 kg ≈₹3,25,923",
+      "Maize ₹18.9/kg 5,889.0 kg ≈₹1,11,213",
+      "Mustard ₹55.1/kg 6,707.5 kg ≈₹3,69,687",
+      "Rice ₹31.7/kg 5,720.5 kg ≈₹1,81,121",
+      "Wheat ₹24.1/kg 7,447.0 kg ≈₹1,79,188"
     ],
     "dead": {
       "summary": "Using all bills.",
@@ -131,11 +131,11 @@
   },
   "stock.mar31": {
     "list": [
-      "Gram Avg cost ₹47.2/kg Alert below 10 kg 2,831.5 kg ≈ ₹1,33,669",
-      "Maize Avg cost ₹19.7/kg Alert below 10 kg 2,106 kg ≈ ₹41,395",
-      "Mustard Avg cost ₹54.9/kg Alert below 10 kg 5,133 kg ≈ ₹2,81,561",
-      "Rice Avg cost ₹32.2/kg Alert below 10 kg 7,005 kg ≈ ₹2,25,251",
-      "Wheat Avg cost ₹24/kg Alert below 10 kg 4,645 kg ≈ ₹1,11,437"
+      "Gram ₹47.2/kg 2,831.5 kg ≈₹1,33,669",
+      "Maize ₹19.7/kg 2,106.0 kg ≈₹41,395",
+      "Mustard ₹54.9/kg 5,133.0 kg ≈₹2,81,561",
+      "Rice ₹32.2/kg 7,005.0 kg ≈₹2,25,251",
+      "Wheat ₹24/kg 4,645.0 kg ≈₹1,11,437"
     ],
     "dead": {
       "summary": "Using all bills.",
@@ -154,11 +154,11 @@
   },
   "stock.jan1": {
     "list": [
-      "Gram Avg cost ₹46.8/kg Alert below 10 kg 2,785 kg ≈ ₹1,30,362",
-      "Maize Avg cost ₹18.4/kg Alert below 10 kg 1,053.5 kg ≈ ₹19,429",
-      "Mustard Avg cost ₹54.6/kg Alert below 10 kg 5,996.5 kg ≈ ₹3,27,627",
-      "Rice Avg cost ₹32/kg Alert below 10 kg 7,329 kg ≈ ₹2,34,507",
-      "Wheat Avg cost ₹23.8/kg Alert below 10 kg 5,148 kg ≈ ₹1,22,657"
+      "Gram ₹46.8/kg 2,785.0 kg ≈₹1,30,362",
+      "Maize ₹18.4/kg 1,053.5 kg ≈₹19,429",
+      "Mustard ₹54.6/kg 5,996.5 kg ≈₹3,27,627",
+      "Rice ₹32/kg 7,329.0 kg ≈₹2,34,507",
+      "Wheat ₹23.8/kg 5,148.0 kg ≈₹1,22,657"
     ],
     "dead": {
       "summary": "Using all bills.",
