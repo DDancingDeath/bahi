@@ -444,27 +444,40 @@ export class Helpers {
     }
 
     /**
-     * Ticking Online / Cash / Due on a bill form: when that box is ticked, write
-     * the amounts from prefillPayment() (utils/calc/billing.js) and untick the others;
-     * unticking it puts 0 in that box only.
+     * Ticking Online / Cash / Due on a bill form: ticked, that box gets `rest` (tickRest(),
+     * utils/calc/billing.js), or stays unticked when nothing is left to pay; unticked, it gets 0.
+     * The other boxes are not touched.
+     * @param {'online'|'cash'|'due'} type
+     * @param {number} rest - what is not paid in the other boxes
+     * @param {Record<string, string[]>} ids - [input id, checkbox id] per kind (online, cash, due)
+     */
+    static applyPaymentTick(type, rest, ids) {
+        if (!ids[type]) return;
+        const input = /** @type {HTMLInputElement|null} */ (document.getElementById(ids[type][0]));
+        const box = /** @type {HTMLInputElement|null} */ (document.getElementById(ids[type][1]));
+        if (!box?.checked) {
+            if (input) input.value = '0';
+        } else if (!(rest > 0)) {
+            box.checked = false;
+        } else if (input) {
+            input.value = input.hasAttribute('data-money') ? groupIndianText(rest) : String(rest);
+        }
+    }
+
+    /**
+     * The whole bill in one box (voice "pura cash"): write the amounts from prefillPayment()
+     * (utils/calc/billing.js), tick that box and untick the others.
      * @param {'online'|'cash'|'due'} type
      * @param {Record<string, *>} values - {online, cash, due}
      * @param {Record<string, string[]>} ids - [input id, checkbox id] per kind (online, cash, due)
      */
     static applyPaymentPrefill(type, values, ids) {
         if (!ids[type]) return;
-        if (!/** @type {HTMLInputElement|null} */ (document.getElementById(ids[type][1]))?.checked) {
-            const input = /** @type {HTMLInputElement|null} */ (document.getElementById(ids[type][0]));
-            if (input) input.value = '0';
-            return;
-        }
         Object.entries(ids).forEach(([key, [inputId, checkboxId]]) => {
             const input = /** @type {HTMLInputElement|null} */ (document.getElementById(inputId));
             if (input) input.value = input.hasAttribute('data-money') ? groupIndianText(values[key]) : values[key];
-            if (key !== type) {
-                const box = /** @type {HTMLInputElement|null} */ (document.getElementById(checkboxId));
-                if (box) box.checked = false;
-            }
+            const box = /** @type {HTMLInputElement|null} */ (document.getElementById(checkboxId));
+            if (box) box.checked = key === type;
         });
     }
 

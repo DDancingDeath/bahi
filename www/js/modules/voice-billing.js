@@ -52,7 +52,7 @@ const FIELDS = {
         split: () => PurchaseManager.readPaymentSplit(),
         payChanged: () => PurchaseManager.updatePaymentTotal(),
         restToDue: () => PurchaseManager.putRestInDue(),
-        fillAll: (type) => PurchaseManager.fillPayableAmount(type),
+        fillAll: (type) => PurchaseManager.fillWholeBill(type),
         heavyPackets: () => PurchaseManager.computeTotals(0).heavyPackets,
         totalsChanged: () => PurchaseManager.updateTotals()
     },
@@ -78,7 +78,7 @@ const FIELDS = {
         split: () => RetailSaleManager.readPaymentSplit(),
         payChanged: () => RetailSaleManager.updateSalePaymentTotal(),
         restToDue: () => RetailSaleManager.putRestInDue(),
-        fillAll: (type) => RetailSaleManager.fillReceivableAmount(type),
+        fillAll: (type) => RetailSaleManager.fillWholeBill(type),
         heavyPackets: () => 0,
         totalsChanged: () => RetailSaleManager.updateSaleTotals?.()
     }
@@ -1132,7 +1132,7 @@ export const VoiceBilling = {
         };
         let did = false;
         if (pay.full) {
-            // As ticking that leg's box
+            // The whole bill in that leg, 0 in the others
             const box = payBox(f, pay.full);
             if (box) box.checked = true;
             f.fillAll(pay.full);

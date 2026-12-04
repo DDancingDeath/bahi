@@ -40,7 +40,7 @@ async function billWithFill(page) {
     await page.press('#newWeight', 'Enter');
     await page.evaluate(() => window.app.billing.addToBill());
     await expect(page.locator('#billTable tbody tr.bill-line')).toHaveCount(1);
-    await expect(page.locator('#cashCheckbox')).toHaveAccessibleName(/^(Whole bill in Cash|पूरा बिल नकद)$/);
+    await expect(page.locator('#cashCheckbox')).toHaveAccessibleName(/^(Rest in cash|बाकी नकद)$/);
     const cash = page.locator('#purchaseSection .pay-fill', { has: page.locator('#cashCheckbox') });
     const box = await cash.boundingBox();
     expect(Math.min(box.width, box.height), 'the tick box label is a 30px+ target (44px on a phone)').toBeGreaterThanOrEqual(30);

@@ -47,7 +47,7 @@ import {
 } from '../utils/money.js';
 import {
     buildPaymentSplit, computeLine, computeWholesaleTotals, draftLineSum, editKeepsMoney, editSplitFor, paidOnScreen, paymentSplit, pendingLine,
-    prefillPayment, restInDue, shownAmount, typedAmount, validatePaymentSplit, wholesaleLiveProfit, withLineRate
+    restInDue, shownAmount, tickRest, typedAmount, validatePaymentSplit, wholesaleLiveProfit, withLineRate
 } from '../utils/calc/billing.js';
 import { askEditReason, BillingManager, commitBillEdit, editCheckContext, syncBillNotes } from './billing.js';
 
@@ -566,12 +566,12 @@ export class WholesaleSalesManager {
     }
 
     /**
-     * Tick Online / Cash / Due to put the whole bill in that one field
-     * (same as the retail sale form).
+     * A payment row's tick box: ticked, the rest of the bill in that row; unticked, 0 (BF-FILL,
+     * same as the retail sale form).
      * @param {'online'|'cash'|'due'} type
      */
     static fillReceivableAmount(type) {
-        Helpers.applyPaymentPrefill(type, prefillPayment(type, this.computeTotals().total), PAY_IDS);
+        Helpers.applyPaymentTick(type, tickRest(type, this.computeTotals().total, this.readPaymentSplit()), PAY_IDS);
         this.updatePaymentTotal();
     }
 

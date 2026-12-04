@@ -182,7 +182,7 @@ describe('purchase form', () => {
         expect(text('amountPayable')).toBe('1,940');
         tick('cashCheckbox');
         PurchaseManager.fillPayableAmount('cash');
-        expect([$('cashPayment').value, $('onlinePayment').value, $('dueAmount').value]).toEqual(['1940', '0', '0']);
+        expect([$('cashPayment').value, $('onlinePayment').value, $('dueAmount').value]).toEqual(['1940', '', '']);
         expect(text('totalPayment')).toBe('1,940');
         expect(text('purchaseSplitRemaining')).toBe('✓ ₹0');
 
@@ -246,10 +246,16 @@ describe('purchase form', () => {
         await buildBill();
         tick('onlineCheckbox');
         PurchaseManager.fillPayableAmount('online');
-        expect([$('onlinePayment').value, $('cashPayment').value, $('dueAmount').value]).toEqual(['1947', '0', '0']);
+        expect([$('onlinePayment').value, $('cashPayment').value, $('dueAmount').value]).toEqual(['1947', '', '']);
+        // Fully paid: ticking Due fills nothing and leaves it unticked
         tick('dueCheckbox');
         PurchaseManager.fillPayableAmount('due');
-        expect([$('onlinePayment').value, $('cashPayment').value, $('dueAmount').value]).toEqual(['0', '0', '1947']);
+        expect([$('onlinePayment').value, $('dueAmount').value, $('dueCheckbox').checked, $('onlineCheckbox').checked]).toEqual(['1947', '', false, true]);
+        $('onlineCheckbox').checked = false;
+        PurchaseManager.fillPayableAmount('online');
+        tick('dueCheckbox');
+        PurchaseManager.fillPayableAmount('due');
+        expect([$('onlinePayment').value, $('cashPayment').value, $('dueAmount').value]).toEqual(['0', '', '1947']);
         expect([$('onlineCheckbox').checked, $('cashCheckbox').checked]).toEqual([false, false]);
         expect(text('totalPayment')).toBe('0');
 
@@ -352,14 +358,16 @@ describe('retail sale form', () => {
         await buildSale();
         tick('saleOnlineCheckbox');
         RetailSaleManager.fillReceivableAmount('online');
-        expect([$('saleOnlinePayment').value, $('saleCashPayment').value, $('saleDueAmount').value]).toEqual(['2753', '0', '0']);
+        expect([$('saleOnlinePayment').value, $('saleCashPayment').value, $('saleDueAmount').value]).toEqual(['2753', '', '']);
         expect(text('totalReceived')).toBe('2,753');
+        // Split: Online typed, Cash ticked gets the rest; Online stays
+        setVal('saleOnlinePayment', '2000');
         tick('saleCashCheckbox');
         RetailSaleManager.fillReceivableAmount('cash');
-        expect([$('saleOnlinePayment').value, $('saleCashPayment').value, $('saleOnlineCheckbox').checked]).toEqual(['0', '2753', false]);
+        expect([$('saleOnlinePayment').value, $('saleCashPayment').value, $('saleOnlineCheckbox').checked, $('saleCashCheckbox').checked]).toEqual(['2000', '753', true, true]);
         tick('saleDueCheckbox');
         RetailSaleManager.fillReceivableAmount('due');
-        expect([$('saleCashPayment').value, $('saleDueAmount').value, $('saleCashCheckbox').checked]).toEqual(['0', '2753', false]);
+        expect([$('saleDueAmount').value, $('saleDueCheckbox').checked]).toEqual(['', false]);
 
         setVal('saleCashPayment', 1000.5);
         setVal('saleOnlinePayment', 999.25);
@@ -511,11 +519,12 @@ describe('wholesale sale form', () => {
         await buildSale();
         tick('wholesaleCashCheckbox');
         WholesaleSalesManager.fillReceivableAmount('cash');
-        expect([$('wholesaleOnlinePayment').value, $('wholesaleCashPayment').value, $('wholesaleDueAmount').value]).toEqual(['0', '706', '0']);
+        expect([$('wholesaleOnlinePayment').value, $('wholesaleCashPayment').value, $('wholesaleDueAmount').value]).toEqual(['', '706', '']);
         expect(text('wholesaleTotalReceived')).toBe('706');
+        setVal('wholesaleCashPayment', 500);
         tick('wholesaleOnlineCheckbox');
         WholesaleSalesManager.fillReceivableAmount('online');
-        expect([$('wholesaleOnlinePayment').value, $('wholesaleCashPayment').value, $('wholesaleCashCheckbox').checked]).toEqual(['706', '0', false]);
+        expect([$('wholesaleOnlinePayment').value, $('wholesaleCashPayment').value, $('wholesaleCashCheckbox').checked]).toEqual(['206', '500', true]);
 
         setVal('wholesaleOnlinePayment', 100.25);
         setVal('wholesaleCashPayment', 300);

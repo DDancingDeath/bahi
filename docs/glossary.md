@@ -45,7 +45,7 @@ the simple shop Hindi workers speak: short words, English loan words where shops
 | Sign in / out | **Log in** / **Log out** | **लॉगिन** / **लॉगआउट** | Not "Login" as a verb, not "logout". |
 | Store | **Save** / **Saved** | **सेव करें** / **सेव हुआ** | Shared settings: "Saved for everyone" = "सभी के लिए सेव हुआ". |
 | Undo a bill | **Cancel** (void) | **रद्द करें** | |
-| Put the whole bill in one payment box | the row's tick box, named **Whole bill in Cash** (by Online, as Due) | **पूरा बिल नकद** (ऑनलाइन, उधार) | No visible word since D-027; it was "Fill" / "सब यहाँ". |
+| Put what is still unpaid in one payment box | the row's tick box, named **Rest in cash** (by Online, as Due) | **बाकी नकद** (ऑनलाइन, उधार) | No visible word since D-027; it was "Fill" / "सब यहाँ" (the whole bill). |
 | Anomaly checked, nothing wrong | **Looks right** | **सही है** | |
 | Anomaly checked and the bill corrected | **I corrected it** / **Corrected** | **मैंने सुधारा** / **सुधारा गया** | |
 | The "More" tab | **More** | **बाकी सब** | "और" alone reads as "and". |

@@ -14,7 +14,7 @@ import { Helpers } from '../utils/helpers.js';
 import { KEPT_SERVER_PAYMENT_KEY, paymentSplitMessage, formatRate, formatRupees, formatKg, formatWeight, formatAmount } from '../utils/money.js';
 import {
     bagChecks, buildPaymentSplit, computeLine, computeRetailTotals, editSplitFor, paidOnScreen, paymentSplit, pendingLine, prefillPayment, restInDue,
-    shownAmount, sumWeights, validatePaymentSplit, weightsForEdit, withLineRate
+    shownAmount, sumWeights, tickRest, validatePaymentSplit, weightsForEdit, withLineRate
 } from '../utils/calc/billing.js';
 import { showAmount } from '../ui/number-input.js';
 import { showUndo, hideUndo } from '../ui/undo-bar.js';
@@ -497,10 +497,19 @@ const RetailSaleManager = {
     },
 
     /**
-     * Fill receivable amount based on payment type
+     * A payment row's tick box: ticked, the rest of the sale in that row; unticked, 0 (BF-FILL).
      * @param {'online'|'cash'|'due'} type - Payment type
      */
     fillReceivableAmount(type) {
+        Helpers.applyPaymentTick(type, tickRest(type, computeRetailTotals(saleItems).screenTotal, this.readPaymentSplit()), PAY_IDS);
+        this.updateSalePaymentTotal();
+    },
+
+    /**
+     * The whole sale in one row, 0 in the others (voice "pura cash").
+     * @param {'online'|'cash'|'due'} type - Payment type
+     */
+    fillWholeBill(type) {
         Helpers.applyPaymentPrefill(type, prefillPayment(type, computeRetailTotals(saleItems).screenTotal), PAY_IDS);
         this.updateSalePaymentTotal();
     },

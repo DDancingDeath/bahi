@@ -92,7 +92,7 @@
 
                 <div class="pay-line">
                     <label for="wholesaleOnlinePayment" id="wholesaleOnlinePaymentLabel" data-i18n="ui.billing.online_label">Online</label>
-                    <label class="pay-fill" title="Whole bill by Online" data-i18n-title="ui.billing.tick_online"><input type="checkbox" id="wholesaleOnlineCheckbox" aria-label="Whole bill by Online" data-i18n-aria-label="ui.billing.tick_online" data-onchange="wholesaleSales.fillReceivableAmount('online')" /></label>
+                    <label class="pay-fill" title="Rest by online" data-i18n-title="ui.billing.tick_online"><input type="checkbox" id="wholesaleOnlineCheckbox" aria-label="Rest by online" data-i18n-aria-label="ui.billing.tick_online" data-onchange="wholesaleSales.fillReceivableAmount('online')" /></label>
                     <div class="adorn bill-money">
                         <span class="adorn-pre" aria-hidden="true">₹</span>
                         <input type="text" class="input" inputmode="decimal" data-money autocomplete="off" id="wholesaleOnlinePayment" enterkeyhint="next" data-oninput="wholesaleSales.updatePaymentTotal()" placeholder="0" />
@@ -101,7 +101,7 @@
 
                 <div class="pay-line">
                     <label for="wholesaleCashPayment" id="wholesaleCashPaymentLabel" data-i18n="ui.billing.cash_label">Cash</label>
-                    <label class="pay-fill" title="Whole bill in Cash" data-i18n-title="ui.billing.tick_cash"><input type="checkbox" id="wholesaleCashCheckbox" aria-label="Whole bill in Cash" data-i18n-aria-label="ui.billing.tick_cash" data-onchange="wholesaleSales.fillReceivableAmount('cash')" /></label>
+                    <label class="pay-fill" title="Rest in cash" data-i18n-title="ui.billing.tick_cash"><input type="checkbox" id="wholesaleCashCheckbox" aria-label="Rest in cash" data-i18n-aria-label="ui.billing.tick_cash" data-onchange="wholesaleSales.fillReceivableAmount('cash')" /></label>
                     <div class="adorn bill-money">
                         <span class="adorn-pre" aria-hidden="true">₹</span>
                         <input type="text" class="input" inputmode="decimal" data-money autocomplete="off" id="wholesaleCashPayment" enterkeyhint="next" data-oninput="wholesaleSales.updatePaymentTotal()" placeholder="0" />
@@ -115,7 +115,7 @@
 
                 <div class="pay-line">
                     <label for="wholesaleDueAmount" id="wholesaleDueAmountLabel" data-i18n="ui.billing.due_label">Due</label>
-                    <label class="pay-fill" title="Whole bill as Due" data-i18n-title="ui.billing.tick_due"><input type="checkbox" id="wholesaleDueCheckbox" aria-label="Whole bill as Due" data-i18n-aria-label="ui.billing.tick_due" data-onchange="wholesaleSales.fillReceivableAmount('due')" /></label>
+                    <label class="pay-fill" title="Rest as due" data-i18n-title="ui.billing.tick_due"><input type="checkbox" id="wholesaleDueCheckbox" aria-label="Rest as due" data-i18n-aria-label="ui.billing.tick_due" data-onchange="wholesaleSales.fillReceivableAmount('due')" /></label>
                     <div class="adorn bill-money">
                         <span class="adorn-pre" aria-hidden="true">₹</span>
                         <input type="text" class="input" inputmode="decimal" data-money autocomplete="off" id="wholesaleDueAmount" enterkeyhint="next" data-oninput="wholesaleSales.updatePaymentTotal()" placeholder="0" />

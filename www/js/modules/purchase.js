@@ -14,7 +14,7 @@ import { Helpers } from '../utils/helpers.js';
 import { KEPT_SERVER_PAYMENT_KEY, normalizeLabourSettings, paymentSplitMessage, formatRate, formatRupees, formatKg, formatWeight, formatAmount } from '../utils/money.js';
 import {
     autoLabour, bagChecks, buildPaymentSplit, withLineRate, computeLine, computePurchaseTotals, draftLineSum, editSplitFor, paidOnScreen, payableOnScreen,
-    paymentSplit, pendingLine, prefillPayment, restInDue, shownAmount, sumWeights, validatePaymentSplit
+    paymentSplit, pendingLine, prefillPayment, restInDue, shownAmount, sumWeights, tickRest, validatePaymentSplit
 } from '../utils/calc/billing.js';
 import { showAmount } from '../ui/number-input.js';
 import { showUndo, hideUndo } from '../ui/undo-bar.js';
@@ -591,10 +591,19 @@ const PurchaseManager = {
     },
 
     /**
-     * Fill payable amount based on payment type
+     * A payment row's tick box: ticked, the rest of the payable in that row; unticked, 0 (BF-FILL).
      * @param {'online'|'cash'|'due'} type - Payment type
      */
     fillPayableAmount(type) {
+        Helpers.applyPaymentTick(type, tickRest(type, this.computeTotals().grandTotal, this.readPaymentSplit()), PAY_IDS);
+        this.updatePaymentTotal();
+    },
+
+    /**
+     * The whole payable in one row, 0 in the others (voice "pura cash").
+     * @param {'online'|'cash'|'due'} type - Payment type
+     */
+    fillWholeBill(type) {
         Helpers.applyPaymentPrefill(type, prefillPayment(type, this.computeTotals().grandTotal), PAY_IDS);
         this.updatePaymentTotal();
     },
