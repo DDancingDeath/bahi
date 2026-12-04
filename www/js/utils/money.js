@@ -236,14 +236,17 @@ export function formatKg(kg) {
 
 /**
  * A listed bag / packet weight (WEIGHT-TEXT): one decimal always ("45.0", "23.5", "1,250.0") so a list lines up in
- * tabular figures; a weight typed finer keeps its decimals ("23.25"). No unit.
+ * tabular figures; a weight typed finer keeps its decimals ("23.25"). No unit. `maxDecimals: 1` rounds a worked-out
+ * weight (Stock's kg, a sum) to exactly one decimal ("1,77,340.7").
  * @param {*} kg
+ * @param {{maxDecimals?: 1|3}} [opts]
  * @returns {string}
  */
-export function formatWeight(kg) {
+export function formatWeight(kg, { maxDecimals = 3 } = {}) {
     const n = Number(kg);
-    const v = Number.isFinite(n) ? Math.round(n * 1000) / 1000 : 0;
-    return (Object.is(v, -0) ? 0 : v).toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
+    const f = maxDecimals === 1 ? 10 : 1000;
+    const v = Number.isFinite(n) ? Math.sign(n) * Math.round(Math.abs(n) * f) / f : 0;
+    return (Object.is(v, -0) ? 0 : v).toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: maxDecimals === 1 ? 1 : 3 });
 }
 
 /**

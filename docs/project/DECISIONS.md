@@ -53,6 +53,7 @@ this repo.
 | D-023 | Rentals: one view, no Simple / Advanced | Accepted |
 | D-025 | A recurring-bill payment is one expense; everyone with the page pays | Accepted |
 | D-026 | Worker pay is one expense too (Salaries) | Accepted |
+| D-027 | Stock page: one summary line, one Needs attention row, weights at one decimal | Accepted |
 
 ---
 
@@ -216,3 +217,10 @@ this repo.
 - **Context** Worker pay showed as its own Money line (M22, M25, M26) outside Expenses, so cash pay from the drawer left Expected cash wrong.
 - **Decision** Each pay or advance saves (or links) exactly one business expense, type "Salaries", with the worker as the person and an explicit cash / online, in one batch; it counts once in M4, Today and, only when cash, the drawer. M22 / M25 / M26 retired. The Workers page stays owner only; only the owner creates or voids a salary expense. Salary expenses are listed in Expenses like any other. Older entries: "Add to Money figures" per entry, no backfill.
 - **Confirmation** `tests/oracle/recurring-in-money.test.js` (worker pay), `workers-page.test.js`, `linked-expense-repo.test.js`, rules tests "worker pay".
+
+### D-027 — Stock page: one summary line, one Needs attention row, weights at one decimal
+- **Status** Accepted · **Date** 2026-12-04 · **Decider** Owner (feedback "too bad" on Stock › Current stock at 360 px) · **Related** [docs/pages/stock.md](../pages/stock.md), [calculations.md](../calculations.md) S7, S-LOW, WEIGHT-TEXT
+- **Context** Tabs wrapped, a 3+1 KPI grid overflowed ("1,77,340.733 kg"), a long doubtful-rate paragraph and a "Low stock (15)" box listing every item pushed the list down.
+- **Options** Old app's list only (totals behind ⓘ) · keep our page arranged clean (chosen after the owner's second look).
+- **Decision** Short tabs (Stock | Adjust | Not selling); one summary line "37 items · 1,77,340.7 kg · ≈₹86,54,892" with the value note behind ⓘ; one closed one-line disclosure "Needs attention (N)" (hidden at 0) holding the doubtful-rate line (details behind ⓘ, Open ›) and the low / below-zero items; then search and the list (name + ₹/kg left, kg coloured + ≈₹ right). Stock's kg are at exactly one decimal through the shared `formatWeight(kg, { maxDecimals: 1 })`. Calculations unchanged.
+- **Confirmation** `stock-adjust.test.js` (Needs attention), `tests/oracle/screens.test.js` (summary line, rows), `pages-pinned.expected.json`, `money.test.js` (formatWeight).

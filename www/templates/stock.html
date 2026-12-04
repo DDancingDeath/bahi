@@ -2,8 +2,8 @@
     <div class="page-head"><h2 data-i18n="ui.nav.stocks">Stock</h2></div>
 
         <div class="seg stock-seg" role="group">
-            <button type="button" aria-pressed="true" data-onclick="stock.filterTab('current', event)" data-i18n="ui.stock.current_stock">Current stock</button>
-            <button type="button" aria-pressed="false" data-onclick="stock.filterTab('adjustment', event)" data-i18n="ui.stock.stock_adjustment">Stock adjustment</button>
+            <button type="button" aria-pressed="true" data-onclick="stock.filterTab('current', event)" data-i18n="ui.stock.tab_stock">Stock</button>
+            <button type="button" aria-pressed="false" data-onclick="stock.filterTab('adjustment', event)" data-i18n="ui.stock.stock_adjustment">Adjust</button>
             <button type="button" aria-pressed="false" id="deadStockTabBtn" hidden data-onclick="stock.filterTab('dead', event)" data-i18n="ui.deadstock.tab">Not selling</button>
         </div>
 
@@ -21,24 +21,11 @@
         </div>
 
         <div id="currentStockSection">
-            <div id="stockSummary" class="panel metrics stock-metrics" hidden>
-                <div class="metric">
-                    <div class="metric-label" data-i18n="ui.stock.summary_items">Items in stock</div>
-                    <div id="stockSummaryItems" class="metric-value">0</div>
-                </div>
-                <div class="metric tone-neg" id="stockSummaryBelowZeroCell" hidden>
-                    <div class="metric-label" data-i18n="ui.stock.summary_below_zero">Below zero</div>
-                    <div id="stockSummaryBelowZero" class="metric-value">0</div>
-                </div>
-                <div class="metric" id="stockSummaryKgCell">
-                    <div class="metric-label" data-i18n="ui.stock.summary_kg">Total weight</div>
-                    <div id="stockSummaryKg" class="metric-value">0 kg</div>
-                </div>
-                <div class="metric" id="stockSummaryValueCell" data-perm="stockValue">
-                    <div class="metric-label" data-i18n="ui.stock.summary_value">Stock value</div>
-                    <div id="stockSummaryValue" class="metric-value" data-metric="S4">₹0</div>
-                </div>
+            <!-- One summary line, then Needs attention (closed, only when something needs it), then search and the list -->
+            <div id="stockSummary" class="stock-line" hidden>
+                <span id="stockSummaryItems"></span><span id="stockSummaryKg"></span><span id="stockSummaryValue" class="stock-line-value" data-perm="stockValue" data-metric="S4"></span><span id="stockSummaryTip"></span>
             </div>
+            <div id="stockAttention" class="stock-attention" hidden></div>
             <div class="search-field stock-search">
                 <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
                 <input type="text" class="input"
