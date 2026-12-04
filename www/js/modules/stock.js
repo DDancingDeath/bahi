@@ -496,12 +496,28 @@ export class StockManager {
         </div>`;
     }
 
-    /** Adjustment reason chips (U-77): the chosen one is pressed; the hidden select holds the value. */
+    /** Adjustment reason: the select at the start of the note row (U-77); choosing one clears its error mark. */
     static setReason(code) {
         const select = document.getElementById('adjustReasonCode');
-        if (select) select.value = code;
-        const chosen = select ? select.value : code;
-        document.querySelectorAll('#stock [data-reason]').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.reason === chosen)));
+        if (!select) return;
+        select.value = code;
+        select.removeAttribute('aria-invalid');
+    }
+
+    /**
+     * A refused adjustment points at the field to fix: the reason select (none chosen) or the note ("Other" without one).
+     * @param {string} error planStockAdjustment's message
+     */
+    static markReasonError(error) {
+        const target = error === t('msg.stock.choose_reason') ? 'adjustReasonCode'
+            : error === t('msg.stock.write_reason') ? 'adjustReason' : '';
+        ['adjustReasonCode', 'adjustReason'].forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (id === target) el.setAttribute('aria-invalid', 'true');
+            else el.removeAttribute('aria-invalid');
+        });
+        if (target) document.getElementById(target)?.focus();
     }
 
     /** "Set opening stock": the adjustment form, ready for one item's opening quantity and cost per kg. */
@@ -835,6 +851,7 @@ export class StockManager {
 
         const currentStock = AppState.stock[item.id]?.quantity || 0;
         const plan = planStockAdjustment({ adjustType, quantity, currentStock, reasonCode, reasonNote, rate });
+        this.markReasonError(plan.ok ? '' : plan.error);
         if (!plan.ok) {
             UIManager.showToast(plan.error);
             return;

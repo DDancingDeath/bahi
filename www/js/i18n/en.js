@@ -2088,7 +2088,7 @@ export default {
     'ui.stock.updating': "Stock updating…",
     'ui.stock.approx_note': "{note} — exact once the owner or a manager opens the app.",
     'ui.stock.reason': "Reason",
-    'ui.stock.select_reason': "Select reason",
+    'ui.stock.reason_note': "Reason and note",
     'ui.stock.reason_count': "Physical count",
     'ui.stock.reason_reverse': "Reversal",
     'ui.stock.low_title': "Low stock",

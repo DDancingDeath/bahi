@@ -2088,7 +2088,7 @@ export default {
     'ui.stock.updating': "स्टॉक अपडेट हो रहा है…",
     'ui.stock.approx_note': "{note} — मालिक या मैनेजर के ऐप खोलने पर सही होगा।",
     'ui.stock.reason': "कारण",
-    'ui.stock.select_reason': "कारण चुनें",
+    'ui.stock.reason_note': "कारण और टिप्पणी",
     'ui.stock.reason_count': "गिनती",
     'ui.stock.reason_reverse': "पिछला बदलाव वापस",
     'ui.stock.low_title': "कम स्टॉक",

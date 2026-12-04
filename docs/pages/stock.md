@@ -8,6 +8,7 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [stock.
 | Average rate (S2) | The average cost after all of that, shown to at most one decimal ("Avg cost ₹19.3/kg"). |
 | Value per item, total value (S3, S4) | Quantity × average rate; the total is their sum. |
 | Adjustment value (S5) | Quantity of a correction × its rate (or today's average rate). |
+| Adjust: reason and note (2026-12-04) | One row: a **Reason** dropdown (Physical count, Damaged, Theft or loss, Opening stock, Other) and the note beside it (one under the other only on the narrowest phones). A reason is required (nothing chosen at first; "Set opening stock" chooses Opening stock); Other needs a note. A refused save marks and focuses the field to fix. |
 | "A bill has a doubtful rate" (BF-USUAL; owner and managers) | A loaded purchase with a line at least 5× (or at most ⅕ of) the item's rate on Items & rates, e.g. ₹2,400/kg against ₹24/kg. Such a bill moves the average rate and the value. One line in **Needs attention** ("⚠ 4 bills: doubtful rate"); ⓘ shows the item and both rates, **Open ›** shows the newest such bill to correct (Edit) or keep. |
 | Dead stock value (S6) | Value of items with stock and no sale in the chosen days. |
 | Summary line (S7, S4) | One line under the tabs: items in stock, their total kg (one decimal) and ≈ the stock value (S4; ⓘ says how it is worked out). Members see the value only with Stock value on. |

@@ -138,6 +138,43 @@ describe('StockManager.applyStockAdjustment', () => {
         expect(FirebaseService.startSaveStockAdjustment).not.toHaveBeenCalled();
     });
 
+    test('the refusal points at the reason select, then at the note for "Other"; choosing a reason clears the mark', async () => {
+        const select = document.getElementById('adjustReasonCode');
+        const note = document.getElementById('adjustReason');
+        fill('add', '5', '');
+        await StockManager.applyStockAdjustment();
+        expect(select.getAttribute('aria-invalid')).toBe('true');
+        expect(document.activeElement).toBe(select);
+        fill('add', '5', 'other');
+        await StockManager.applyStockAdjustment();
+        expect(select.hasAttribute('aria-invalid')).toBe(false);
+        expect(note.getAttribute('aria-invalid')).toBe('true');
+        expect(document.activeElement).toBe(note);
+        expect(FirebaseService.startSaveStockAdjustment).not.toHaveBeenCalled();
+        note.value = 'spoiled';
+        await StockManager.applyStockAdjustment();
+        expect(note.hasAttribute('aria-invalid')).toBe(false);
+        expect(FirebaseService.startSaveStockAdjustment).toHaveBeenCalledWith(expect.objectContaining({ reasonCode: 'other' }));
+        StockManager.setReason('');
+        select.setAttribute('aria-invalid', 'true');
+        StockManager.setReason('count');
+        expect(select.value).toBe('count');
+        expect(select.hasAttribute('aria-invalid')).toBe(false);
+    });
+
+    test('the Adjust form: one visible reason select (placeholder "Reason", 5 reasons) and the note on the same row; no chips', () => {
+        const html = require('fs').readFileSync(require('path').resolve(__dirname, '../../templates/stock.html'), 'utf8');
+        document.body.innerHTML = html;
+        const select = document.getElementById('adjustReasonCode');
+        expect(select.hidden).toBe(false);
+        expect(select.closest('.adjust-note-line')).toBe(document.getElementById('adjustReason').closest('.adjust-note-line'));
+        expect([...select.options].map(o => o.value)).toEqual(['', 'count', 'damage', 'theft', 'opening', 'other']);
+        expect(select.options[0].textContent).toBe('Reason');
+        expect(document.querySelector('[data-reason]')).toBeNull();
+        StockManager.startOpeningStock();
+        expect(select.value).toBe('opening');
+    });
+
     test('stock the server has not confirmed yet (#59): "set to" and a capped remove wait; add and remove do not', async () => {
         startFreshness();
         try {

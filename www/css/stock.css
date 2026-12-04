@@ -301,9 +301,29 @@
   display: none;
 }
 
-/* Adjustment reasons as one-tap chips (U-77) */
-.adjust-reasons {
+/* Reason select and note on one row (owner, 2026-12-04); stacked only on the narrowest phones */
+.adjust-note-line {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--sp-2);
+}
+
+.adjust-note-line > select {
+  flex: none;
+  width: auto;
+  max-width: 45%;
+}
+
+.adjust-note-line > .input:not(select) {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 319.98px) {
+  .adjust-note-line {
+    flex-direction: column;
+  }
+
+  .adjust-note-line > select {
+    max-width: none;
+  }
 }
