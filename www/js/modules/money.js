@@ -1286,12 +1286,14 @@ export const MoneyManager = {
         page.addEventListener('keydown', handler);
     },
 
-    /** A day of the Money in and out chart: Today › Cash, with that day's drawer open. */
+    /** A day of the Money in and out chart: Today › Cash, with that day's drawer open when it has one. */
     openCashDay(key) {
         const nav = window.app?.nav;
         if (!nav) return Promise.resolve();
+        // A role without Today › Cash gets the page's own refusal, and no sheet over the fallback page
+        const allowed = canOpenSection('day', 'cash', AppState.userRole, AppState.settings?.roleAccess);
         return Promise.resolve(nav.showTab('cash-management'))
-            .then(() => window.app?.cashManagement?.showDetails?.(key))
+            .then(() => (allowed ? window.app?.cashManagement?.showDetails?.(key, { quietIfMissing: true }) : null))
             .catch(e => console.warn('Money: opening the cash day failed:', e));
     },
 

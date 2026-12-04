@@ -1257,7 +1257,11 @@ export class CashManagementManager {
         }).join('') + loadOlder;
     }
 
-    static async showSessionDetails(sessionDate) {
+    /**
+     * @param {string} sessionDate YYYY-MM-DD
+     * @param {{quietIfMissing?: boolean}} [opts] quietIfMissing: no toast for a day without a session (Money's day tap)
+     */
+    static async showSessionDetails(sessionDate, { quietIfMissing = false } = {}) {
         try {
             let session = sessionForDate(this.cachedSessions || [], sessionDate);
             if (!session) {
@@ -1266,7 +1270,7 @@ export class CashManagementManager {
             }
             
             if (!session) {
-                UIManager.showToast(t('msg.cash.session_not_found'));
+                if (!quietIfMissing) UIManager.showToast(t('msg.cash.session_not_found'));
                 return;
             }
             if (session.date !== todayLocalISO() && !isNotCounted(session)

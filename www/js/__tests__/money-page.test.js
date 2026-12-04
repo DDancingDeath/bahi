@@ -496,7 +496,7 @@ describe('taps, caveats and checks', () => {
             await Promise.resolve();
             await Promise.resolve();
             expect(window.app.nav.showTab).toHaveBeenCalledWith('cash-management');
-            expect(showDetails).toHaveBeenCalledWith('2026-10-05');
+            expect(showDetails).toHaveBeenCalledWith('2026-10-05', { quietIfMissing: true });
         } finally {
             delete window.app;
         }
