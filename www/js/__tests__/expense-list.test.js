@@ -1,5 +1,5 @@
 /**
- * @fileoverview Expenses list (#90): search, template chips and the section
+ * @fileoverview Expenses list (#90): search, the Quick fill dropdown and the section
  * totals (docs/calculations.md EXP-LIST). The totals are also checked against
  * an independent oracle in tests/oracle/expense-list.test.js.
  */
@@ -121,16 +121,82 @@ describe('Expenses page: search, templates and totals (#90)', () => {
         expect(cards()).toBe(2);
     });
 
-    test('a template chip fills type, name and amount; nothing is saved', () => {
+    test('Quick fill is one dropdown: picking an entry fills type, name and amount, then shows Quick fill again; nothing is saved', () => {
         const save = jest.spyOn(FirebaseService, 'startSaveExpense');
-        const chips = document.querySelectorAll('#businessExpenseTemplates .exp-template');
-        expect([...chips].map(c => c.textContent)).toEqual(['Tea · Ramu · ₹20', 'Labour · Shyam · ₹300', 'Rent · ₹5,000']);
-        chips[1].click();
+        const picker = document.getElementById('businessExpenseTemplates');
+        expect(picker.tagName).toBe('SELECT');
+        expect(picker.hidden).toBe(false);
+        expect([...picker.options].map(o => o.textContent)).toEqual(['Quick fill', 'Tea · Ramu · ₹20', 'Labour · Shyam · ₹300', 'Rent · ₹5,000']);
+        picker.value = '1';
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
         expect(['Type', 'Person', 'Amount'].map(n => document.getElementById(`businessExpense${n}`).value)).toEqual(['Labour', 'Shyam', '300']);
+        expect(picker.value).toBe('');
         expect(save).not.toHaveBeenCalled();
     });
 
-    test('names are escaped in chips and the type filter', () => {
+    test('Quick fill is hidden when there is nothing to fill', () => {
+        AppState.expensesHistory = [];
+        ExpensesManager.renderexpensesHistory();
+        const picker = document.getElementById('businessExpenseTemplates');
+        expect(picker.hidden).toBe(true);
+        expect(picker.options).toHaveLength(0);
+    });
+
+    test('Date, Paid by and Remarks are one closed row whose summary follows the fields', () => {
+        const toggle = document.getElementById('businessExpenseDetailsToggle');
+        const body = document.getElementById('businessExpenseDetailsBody');
+        const summary = () => document.getElementById('businessExpenseDetailsSummary').textContent;
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(body.hidden).toBe(true);
+        expect(summary()).toBe('Today · Cash');
+        document.getElementById('businessExpenseMode').value = 'online';
+        document.getElementById('businessExpenseMode').dispatchEvent(new Event('change', { bubbles: true }));
+        const remarks = document.getElementById('businessExpenseRemarks');
+        remarks.value = 'van';
+        remarks.dispatchEvent(new Event('input', { bubbles: true }));
+        const date = document.getElementById('businessExpenseDate');
+        date.value = '2026-10-03';
+        date.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(summary()).toBe('3 Oct · Online · van');
+        expect(body.hidden).toBe(true);
+        toggle.click();
+        expect([toggle.getAttribute('aria-expanded'), body.hidden]).toEqual(['true', false]);
+        toggle.click();
+        expect(body.hidden).toBe(true);
+        // A save or an abandoned edit closes it again, back to today and cash
+        ExpensesManager.setDetailsOpen('business', true);
+        remarks.value = '';
+        ExpensesManager.resetExpenseForm('business');
+        expect([body.hidden, summary()]).toEqual([true, 'Today · Cash']);
+    });
+
+    test('a day or mode problem opens the details row to show it', () => {
+        jest.spyOn(UIManager, 'showModal').mockImplementation(() => {});
+        document.getElementById('businessExpenseType').value = 'Tea';
+        document.getElementById('businessExpenseAmount').value = '20';
+        const date = document.getElementById('businessExpenseDate');
+        date.value = '2026-11-05';
+        date.dataset.picked = '1';
+        expect(ExpensesManager.expenseFromForm('business')).toBeNull();
+        expect(document.getElementById('businessExpenseDetailsBody').hidden).toBe(false);
+    });
+
+    test('re-entering an expense opens the details row only when they differ from today and cash, or have remarks', () => {
+        jest.spyOn(UIManager, 'showModal').mockImplementation(() => {});
+        const body = document.getElementById('businessExpenseDetailsBody');
+        const base = { id: 'r', type: 'Tea', amount: 20, day: '2026-10-31', paymentMode: 'cash' };
+        ExpensesManager.startReentry(base, 'business');
+        expect(body.hidden).toBe(true);
+        ExpensesManager.startReentry({ ...base, day: '2026-10-30' }, 'business');
+        expect(body.hidden).toBe(false);
+        ExpensesManager.startReentry({ ...base, paymentMode: 'online' }, 'business');
+        expect(body.hidden).toBe(false);
+        ExpensesManager.startReentry({ ...base, remarks: 'extra' }, 'business');
+        expect([body.hidden, document.getElementById('businessExpenseDetailsSummary').textContent]).toEqual([false, 'Today · Cash · extra']);
+        ExpensesManager.stopReplacing();
+    });
+
+    test('names are escaped in Quick fill and the type filter', () => {
         AppState.expensesHistory = [{ id: 'x', category: 'business', type: '<img src=x onerror=alert(1)>', amount: 5, date: '31/10/2026, 9:00:00 am', timestamp: 1 }];
         ExpensesManager.renderexpensesHistory();
         expect(document.querySelector('#businessExpenseTemplates img')).toBeNull();
