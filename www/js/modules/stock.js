@@ -31,7 +31,7 @@ import { can } from '../utils/role-access.js';
 import { awaitingServer } from '../utils/data-freshness.js';
 import { icon } from '../ui/icons.js';
 import { moneyHtml, moneyInText, emptyState } from '../ui/components.js';
-import { disclosureHtml } from '../ui/disclosure.js';
+import { disclosureHtml, warningHtml } from '../ui/disclosure.js';
 import { infoTipHtml } from '../ui/info-tip.js';
 
 /** Stock's kg at one decimal (WEIGHT-TEXT, Billing's weight formatter); a typed level and the count / reverse dialogs keep formatKg. */
@@ -73,7 +73,13 @@ const stockUpdatingHtml = () => `<p class="stock-updating empty">${Helpers.escap
 export function stockApproxNoteHtml(approx) {
     const note = approxStockNote(approx);
     if (!note) return '';
-    return `<p class="stock-approx notice warn">${Helpers.escapeHtml(t('ui.stock.approx_note', { note: pickLang(note) }))}</p>`;
+    return warningHtml({
+        key: 'stock-approx',
+        id: 'stockApprox',
+        cls: 'stock-approx',
+        summary: Helpers.escapeHtml(t('ui.stock.approx_short')),
+        body: `<p>${Helpers.escapeHtml(t('ui.stock.approx_note', { note: pickLang(note) }))}</p>`
+    });
 }
 
 /**
@@ -271,7 +277,7 @@ export class StockManager {
      * the doubtful-rate line (U-01, BF-USUAL; owner and managers: "⚠ N bills: doubtful rate", the details behind ⓘ,
      * Open ›) and the low / below-zero items (name, kg at one decimal: red below zero, amber low; the alert level
      * most of them share once behind ⓘ, a row with another level says its own). The approximate-stock note (#129)
-     * stays visible above it.
+     * is its own closed warning row above it.
      * @param {Array<{key: string, name: string, quantity: number, level: ?number}>} rows attentionRows()
      * @param {Array<{id: string, billNumber: ?string, kind: string, item: string, rate: number, todayRate: number}>} doubtful
      */

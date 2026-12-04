@@ -403,7 +403,8 @@ describe('taps, caveats and checks', () => {
         const text = (id) => document.getElementById(id).textContent;
         expect(text('moneyProfitLabel')).toBe('Profit (estimate)');
         expect(text('moneyProfitEqLabel')).toBe('= Profit (estimate)');
-        expect(text('moneyProfitCaveats')).toMatch(/^⚠ Cost not known for 12 kg sold before it was bought/);
+        expect(text('moneyProfitCaveats')).toMatch(/^1 note on these figures⚠ Cost not known for 12 kg sold before it was bought/);
+        expect(document.getElementById('moneyProfitWarnBody').hidden).toBe(true);
         expect(text('moneyProfitTakeaway')).not.toMatch(/kg|cost/i);
         setLang('hi');
         try {
