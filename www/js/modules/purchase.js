@@ -961,7 +961,7 @@ const PurchaseManager = {
         const totals = this.computeTotals();
         const customer = Helpers.getInputText('customerName');
         const message = buildDraftShareText({
-            kind: 'purchase', customer, items: billItems, total, labour: totals.laborCharges
+            kind: 'purchase', customer, items: billItems, total, labour: totals.laborCharges, catalogue: AppState.items
         });
         const working = document.getElementById('laborCalculation')?.dataset.working || null;
         const draft = {

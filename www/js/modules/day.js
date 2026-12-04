@@ -243,6 +243,7 @@ export const DayManager = {
             personalDay: personalReadable ? null : FirebaseService.personalExpenseDay?.(todayIso),
             sessions: this.sessionsOn(todayIso),
             settings: AppState.settings,
+            items: AppState.items,
             today: new Date()
         });
         const { labour } = s;

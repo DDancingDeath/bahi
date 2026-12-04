@@ -96,6 +96,10 @@ Share, the "Last saved" strip) sends the **receipt picture**, not text
   to the customer's chat (`wa.me/<number>`) when the bill has the number. Text format: dates
   "25 Nov 2026, 12:14 am", lines "₹55.00 × 20 kg = ₹1,100" (rate with paise, whole-rupee
   amounts, MONEY-TEXT).
+- **Item names (owner decision 2026-12-04):** the slip, the picture and the text name each line by
+  its item id in the catalogue (`lineItemIdentity`), so they show the item's current name: Hindi on
+  a Hindi receipt (the receipt language, else the app's) and in the Hindi text, else English. A
+  line that matches no item keeps the name it was saved with.
 
 ### Cordova or Capacitor for Bluetooth? (decision, #135)
 

@@ -935,7 +935,7 @@ export class WholesaleSalesManager {
         const comments = Helpers.getInputText('salesComments');
         
         const message = buildDraftShareText({
-            kind: 'wholesale', customer: customerName, note: comments, items: wholesaleSaleItems, total, expenses, profit
+            kind: 'wholesale', customer: customerName, note: comments, items: wholesaleSaleItems, total, expenses, profit, catalogue: AppState.items
         });
         const draft = {
             type: 'wholesale', isPurchase: false, isDraft: true, customerName, items: wholesaleSaleItems,

@@ -846,7 +846,8 @@ after it (D-3).
 
 **Expenses are voided too (#99).** No edit or delete in place: `FirebaseService.voidExpense`
 (reason required; a personal expense leaves `personalExpenseDays` in the same write), and
-"Void & re-enter" saves a new expense with `replacesId`. `isActiveExpense()` in
+**Edit** (D-032) voids it (reason "Edited") and saves the corrected one with `replacesId` in one
+transaction (`FirebaseService.replaceExpense`; nothing changes until Save). `isActiveExpense()` in
 `utils/money.js` keeps voided expenses out of `AppState.expensesHistory` and every total
 (`voidedExpenses()` lists them). Month snapshots need `clientVersion` 5 (CLIENT_VERSION),
 since they hold expense totals. Details: docs/role-permissions.md "Voided expenses".

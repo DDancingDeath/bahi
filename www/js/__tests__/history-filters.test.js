@@ -7,7 +7,8 @@
 import {
     billDateOf, billTimeMs, matchesHistoryType, resolveHistoryRange, isBillInRange,
     matchesHistorySearch, filterHistoryBills, normalizeHistoryFilter, formatHistoryRange,
-    validateCustomRange, olderMonthsToLoad, normalizeHistoryTab, historyListTotal, historyKindOf, historyFilterCount
+    validateCustomRange, olderMonthsToLoad, normalizeHistoryTab, historyListTotal, historyKindOf, historyFilterCount,
+    historyGrouper, historyGroupTotals
 } from '../utils/history-filters.js';
 
 const local = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -112,6 +113,43 @@ describe('filterHistoryBills', () => {
         expect(matchesHistorySearch(bills[1], 'wheat')).toBe(false);
         expect(matchesHistorySearch({ id: 12345, items: [{}] }, '123')).toBe(true);
     });
+
+    describe('item names in both languages, by itemId (2026-12-04)', () => {
+        const items = [
+            { id: 'ch', name: 'Chaval', hindiName: 'चावल' },
+            { id: 'mz', name: 'Mazdoori Bag', hindiName: 'मज़दूरी बोरी' },
+            { id: 'rn', name: 'Basmati', hindiName: 'बासमती' }
+        ];
+        const list = [
+            { id: 'x', type: 'purchase', timestamp: 1, items: [{ itemId: 'ch', name: 'Chaval' }] },
+            { id: 'y', type: 'purchase', timestamp: 2, items: [{ name: 'चावल' }] },
+            { id: 'z', type: 'purchase', timestamp: 3, items: [{ itemId: 'rn', name: 'Old Rice' }] },
+            { id: 'm', type: 'purchase', timestamp: 4, items: [{ itemId: 'mz', name: 'Mazdoori Bag' }] }
+        ];
+        const ids = (search) => filterHistoryBills(list, { search, items }).map(b => b.id).sort();
+
+        test('a Hindi search finds an English-stored line, an English one a Hindi-stored line', () => {
+            expect(ids('चावल')).toEqual(['x', 'y']);
+            expect(ids('chaval')).toEqual(['x', 'y']);
+            expect(ids('  CHAVAL ')).toEqual(['x', 'y']);
+        });
+
+        test('a renamed item is found by its new names and its stored old name', () => {
+            expect(ids('basmati')).toEqual(['z']);
+            expect(ids('बासमती')).toEqual(['z']);
+            expect(ids('old rice')).toEqual(['z']);
+        });
+
+        test('nukta-insensitive, NFC and spaces collapsed', () => {
+            expect(ids('मजदूरी')).toEqual(['m']);
+            expect(ids('म\u091C\u093Cदूरी   बोरी')).toEqual(['m']);
+        });
+
+        test('without the catalogue only the stored name matches; party search unchanged', () => {
+            expect(filterHistoryBills(list, { search: 'चावल' }).map(b => b.id)).toEqual(['y']);
+            expect(matchesHistorySearch({ customerName: 'Ram', items: [] }, 'ram')).toBe(true);
+        });
+    });
 });
 
 describe('normalizeHistoryFilter / formatHistoryRange', () => {
@@ -182,4 +220,50 @@ test('historyListTotal: the list total and its open dues (voided and cleared bil
     ];
     expect(historyListTotal(bills)).toMatchObject({ count: 4, due: 40 });
     expect(historyListTotal([])).toMatchObject({ count: 0, total: 0, due: 0 });
+});
+describe('historyGrouper (2026-12-04 date groups, IST, weeks from Monday)', () => {
+    const wed = new Date(2026, 11, 2, 10); // Wed 2 Dec 2026; the week began Mon 30 Nov
+    const keyOf = (now, ms) => historyGrouper(now)(ms).key;
+
+    test('today, yesterday, this week, this month, months of this year, then years', () => {
+        const g = historyGrouper(wed);
+        expect(g(local(2026, 12, 2, 0, 0))).toEqual({ key: 'today', label: 'Today' });
+        expect(g(local(2026, 12, 1, 23, 59)).label).toBe('Yesterday');
+        expect(g(local(2026, 12, 1, 0, 0)).key).toBe('yesterday');
+        expect(g(local(2026, 11, 30, 0, 0))).toEqual({ key: 'week', label: 'This week' });
+        expect(g(local(2026, 11, 29, 23, 59))).toEqual({ key: 'm10', label: 'Nov 2026' });
+        expect(g(local(2026, 1, 1))).toEqual({ key: 'm0', label: 'Jan 2026' });
+        expect(g(local(2025, 12, 31, 23, 59))).toEqual({ key: 'y2025', label: '2025' });
+        expect(g(local(2024, 6, 1)).label).toBe('2024');
+        expect(g(null).key).toBe('none');
+    });
+
+    test('IST midnight, not UTC: 00:01 IST is today although it is still yesterday in UTC', () => {
+        expect(keyOf(wed, Date.UTC(2026, 11, 1, 18, 31))).toBe('today');
+        expect(keyOf(wed, Date.UTC(2026, 11, 1, 18, 29))).toBe('yesterday');
+    });
+
+    test('This week excludes today and yesterday; This month excludes the week', () => {
+        const fri = new Date(2026, 11, 18, 9); // week from Mon 14 Dec
+        expect(keyOf(fri, local(2026, 12, 17, 8))).toBe('yesterday');
+        expect(keyOf(fri, local(2026, 12, 14, 0))).toBe('week');
+        expect(keyOf(fri, local(2026, 12, 13, 23, 59))).toBe('month');
+        expect(keyOf(fri, local(2026, 12, 1))).toBe('month');
+        expect(keyOf(fri, local(2026, 11, 30, 23))).toBe('m10');
+        const mon = new Date(2026, 11, 14, 10); // Sunday is yesterday, not this week
+        expect(keyOf(mon, local(2026, 12, 13, 12))).toBe('yesterday');
+        expect(keyOf(mon, local(2026, 12, 12, 12))).toBe('month');
+    });
+
+    test('historyGroupTotals: count, total and due per group, newest group first', () => {
+        const groupOf = (b) => historyGrouper(wed)(b.timestamp);
+        const totals = historyGroupTotals([
+            { timestamp: local(2026, 12, 2, 9), total: 100, payment: { due: 0 } },
+            { timestamp: local(2026, 12, 2, 8), total: 250, payment: { due: 50 } },
+            { timestamp: local(2025, 3, 1), total: 40, payment: { due: 0 } }
+        ], groupOf);
+        expect([...totals.keys()]).toEqual(['today', 'y2025']);
+        expect(totals.get('today')).toEqual({ label: 'Today', sum: { count: 2, total: 350, unknown: 0, due: 50 } });
+        expect(totals.get('y2025').sum).toEqual({ count: 1, total: 40, unknown: 0, due: 0 });
+    });
 });

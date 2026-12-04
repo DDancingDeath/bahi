@@ -58,6 +58,7 @@ this repo.
 | D-029 | Cash-gap investigator (#558): owner only, dev first, low limits, checks-only fallback | Accepted |
 | D-030 | Stock › Not selling: oldest sale first | Accepted |
 | D-031 | Billing payment rows: tick boxes instead of "Fill" | Accepted |
+| D-032 | Expenses: Edit, saved as a replacement (nothing lost on Cancel) | Accepted |
 
 ---
 
@@ -253,3 +254,9 @@ this repo.
 - **Context** 3.5 drew each payment row's tick box (`#cashCheckbox` …) as a "Fill" text button; the owner wants plain checkboxes.
 - **Decision** Purchase, Retail and Wholesale show a plain checkbox (44 px tap, named "Rest in cash" / "Rest by online" / "Rest as due", sentence case per the design system; Hindi बाकी नकद / ऑनलाइन / उधार) where Fill was. Ticking puts the rest in that row (BF-FILL `tickRest`: total − the other two rows, never below 0) and leaves the other rows, so Online ₹7,000 typed + tick Cash on ₹7,291 gives Cash ₹291; with nothing left (already fully paid) the box stays unticked and nothing changes. With the other rows empty that is the whole bill, as Fill was (Fill also put 0 in the others; voice "pura cash" still does). Unticking puts 0 in that row; each box is ticked whenever its row has an amount (typed, Rest → Due, a draft, an edited bill or voice). Saved bills, print and WhatsApp unchanged.
 - **Confirmation** `billing-calc.test.js` (tickRest), `bill-forms-characterisation.test.js` (split tick, tick when paid, untick), E2E `themes.spec.js` (name, tap, fill).
+
+### D-032 — Expenses: Edit, saved as a replacement (nothing lost on Cancel)
+- **Status** Accepted · **Date** 2026-12-04 · **Decider** Owner ("why can't we have edit as done in the bills?") · **Supersedes** "Void & re-enter" (#99), which voided first and then opened the form, so an abandoned form lost the expense · **Related** [pages/expenses.md](../pages/expenses.md), [calculations.md](../calculations.md) VOID-EXP, EXP-MODE, [security.md](../security.md) `validPersonalDay`
+- **Context** Expenses are never edited in place (#99, VOID-EXP); the only correction was Void & re-enter.
+- **Decision** The details show Close | **Edit** | Void. Edit opens the section's form filled with the expense (the date / paid by / remarks row open when they differ from today and cash) under "Editing expense" with Cancel. Nothing changes until Save, which in one transaction voids the old expense (`voidReason` "Edited", the usual void fields, so `expenseVoidOk` applies unchanged) and saves the corrected one with `replacesId`, plus its EDIT_EXPENSE audit entry. Same people as Void, needs the internet. Off (with the reason) for an expense that counts a recurring-bill payment or a worker's pay (changed on that page: their payment must move with it, which the rules don't allow in one write) and for a day older than the role may enter now. The old entry shows "Edited" behind Show voided; the new one an "Edited" mark linking to the old. A personal expense edited on the same day moves its `personalExpenseDays` key in one write: the rules gained `drop` (a second key removed, only when its expense is voided after the write); room made by moving four rules comments to security.md (125,896 of 126,000 bytes).
+- **Confirmation** `expense-date-mode.test.js` (Edit), `personal-expenses.test.js` (replaceExpense), rules test "expense Edit (2026-12-04)".

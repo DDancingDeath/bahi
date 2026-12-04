@@ -14,7 +14,7 @@ import { HealthManager } from '../modules/health.js';
 import { CashManagementManager } from '../modules/cash-management.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { AppState } from '../utils/state.js';
-import { TODAY_SPEC, todaySummary } from '../utils/calc/today.js';
+import { TODAY_SPEC, todaySummary, itemRows } from '../utils/calc/today.js';
 
 const FIXTURES = path.resolve(__dirname, '../../../tests/fixtures/calculations');
 const FIX = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'today-days.json'), 'utf8'));
@@ -113,5 +113,25 @@ describe('todaySummary() alone (utils/calc/today.js)', () => {
         const doc = fs.readFileSync(path.resolve(__dirname, '../../../docs/calculations.md'), 'utf8');
         const ids = new Set(Object.values(TODAY_SPEC).flatMap(v => v.split(', ')));
         ids.forEach(id => expect(doc).toMatch(new RegExp(`^\\| ${id} \\|`, 'm')));
+    });
+});
+
+describe('T17 item rows by itemId in the shown language (2026-12-04)', () => {
+    const items = [{ id: 'ch', name: 'Chaval', hindiName: 'चावल' }];
+    const bills = [
+        { items: [{ itemId: 'ch', name: 'Chaval', qty: 10, total: 400 }] },
+        { items: [{ name: 'चावल', qty: 5, total: 200 }, { name: 'Loose', qty: 1, total: 10 }] }
+    ];
+
+    test('Hindi and English lines of one item merge; named in Hindi when showHindi', () => {
+        const rows = itemRows(bills, items, true);
+        expect(rows.map(r => [r.name, r.bills, r.quantity, r.totalValue])).toEqual([['चावल', 2, 15, 600], ['Loose', 1, 1, 10]]);
+        expect(itemRows(bills, items, false)[0].name).toBe('Chaval');
+    });
+
+    test('todaySummary passes the catalogue and settings.showHindi', () => {
+        const now = new Date(2026, 10, 25, 12);
+        const s = todaySummary({ bills: { purchase: bills.map(b => ({ ...b, timestamp: now.getTime() })) }, items, settings: { showHindi: true }, today: now });
+        expect(s.purchaseItems[0]).toMatchObject({ name: 'चावल', bills: 2 });
     });
 });
