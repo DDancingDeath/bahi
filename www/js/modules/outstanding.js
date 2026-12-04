@@ -442,15 +442,14 @@ export class OutstandingManager {
         const chase = isPayable ? [] : chaseFirst(aging.parties);
         // A chase row receives straight away when it can, else opens the party's bills (U-20)
         const chaseTap = (p) => (canReceive && payType(p) ? `outstanding.receiveFromParty('${attr(p.key)}', '${attr(payType(p))}')` : `outstanding.openParty('${attr(p.key)}')`);
-        const totalOverdue = chase.reduce((s, p) => s + (Number(p.overdue) || 0), 0);
-        // Who to chase first: one closed row "Who to chase first (n)" with the top party and the overdue total (2026-12-04)
+        // Who to chase first: one closed row "Who to chase first (n)" with the top party and its overdue (2026-12-04)
         const chaseHtml = !chase.length ? '' : `
             <div class="aging-chase panel">${disclosureHtml({
                 key: 'dues-chase',
                 id: 'dueChase',
                 line: true,
                 title: tt('ui.outstanding.who_to_chase', { count: chase.length }),
-                summary: `<span>${partyName(chase[0])}</span><span>${withMoney(t('ui.outstanding.party_overdue', { amount: formatRupees(totalOverdue) }), totalOverdue)}</span>`,
+                summary: `<span>${partyName(chase[0])}</span><span>${withMoney(t('ui.outstanding.party_overdue', { amount: formatRupees(chase[0].overdue) }), chase[0].overdue)}</span>`,
                 body: `<ol>${chase.map(p => `
                     <li class="row aging-b${p.bucket}"><button type="button" class="aging-chase-tap" data-onclick="${esc(chaseTap(p))}"><span class="row-main"><strong>${partyName(p)}</strong> — ${moneyHtml(p.total)} · ${withMoney(t('ui.outstanding.party_overdue', { amount: formatRupees(p.overdue) }), p.overdue)}</span>
                         <span class="aging-age tag${esc(AGE_TONE[p.bucket])} aging-b${p.bucket}">${tt('ui.outstanding.oldest', { age: daysText(p.oldestDays) })}</span></button></li>`).join('')}</ol>`
