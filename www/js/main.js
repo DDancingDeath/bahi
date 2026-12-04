@@ -7,6 +7,7 @@ import { BottomNav } from './ui/bottom-nav.js';
 import { VoiceMic } from './ui/voice-mic.js';
 import { rememberPrintNote } from './utils/print-note.js';
 import { PhotoWeights } from './ui/photo-weights.js';
+import { CashGapAiSetting } from './ui/cash-gap-ai-setting.js';
 import { PrinterShortcut } from './ui/printer-shortcut.js';
 import { CrashReports } from './services/crash-reports.js';
 import { BusinessSwitcher } from './ui/business-switcher.js';
@@ -77,7 +78,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261204i-cash-gap-checks';
+const BUILD_ID = '20261204j-cash-gap-ai';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1156,6 +1157,10 @@ window.app = {
         pick: (mode) => PhotoWeights.pick(mode),
         picked: (input) => PhotoWeights.picked(input),
         setOn: (on) => SettingsManager.savePhotoWeights(on)
+    },
+    // #558 PR 2: the owner's per-phone AI cash check switch (dev builds only)
+    cashGapAi: {
+        setOn: (on) => CashGapAiSetting.setOn(on)
     },
     
     // Business switcher (#149) and Rentals (#170): rentals.* methods are added when the section loads

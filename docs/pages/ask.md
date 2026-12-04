@@ -47,5 +47,13 @@ still shows the due (open Dues to record it there). A difference under ₹50 is 
 unusual. It checks today, yesterday or the day before, from what is already on this phone (no internet
 needed, no data read); for an older day open Cash. These are the app's own checks, with no AI.
 
+**AI explanation (ASK-9, test builds only).** On the test app (`bahi-happa-dev`), the owner can switch on
+**AI cash check (test)** in Settings › Billing tools (off by default, this phone only). Then the same question
+also asks Google's Gemini to look through the day with the app's own read-only checks, and shows its
+explanation above the checks: each cause and question with its bill's button, and only what the app's
+data backs (anything else is left out and counted). At most 10 a day per phone. Offline, at the limit,
+or when it fails, the app's own checks are shown with one line saying why. Party names are replaced
+before anything is sent, and nothing is saved. Only test data is used.
+
 **Managers** with Statements on see the same reports in kg and bill counts only (no amounts or
 rates, no Excel), from the bills on their phone; a longer period needs the owner.

@@ -24,6 +24,7 @@ import { groupOf, settingsView, shownGroup } from '../utils/settings-sections.js
 import { NavigationManager, showShopName } from '../ui/navigation.js';
 import { BusinessSwitcher } from '../ui/business-switcher.js';
 import { PhotoWeights } from '../ui/photo-weights.js';
+import { CashGapAiSetting } from '../ui/cash-gap-ai-setting.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import { forgetPrinter, normalizePrinterSettings, normalizeReceiptOptions, PAPER_WIDTHS, setPaperWidth, usePrinter } from '../utils/printer-settings.js';
 import { AuthManager, authErrorMessage } from '../auth/authentication.js';
@@ -608,7 +609,10 @@ export class SettingsManager {
     /** Fills the open group from AppState (shared values were read at start-up). */
     static renderGroup(view = this.currentView()) {
         if (this.group === 'shop') this.renderShop(view.shop.editable);
-        if (this.group === 'billing') PhotoWeights.apply();
+        if (this.group === 'billing') {
+            PhotoWeights.apply();
+            CashGapAiSetting.apply();
+        }
         if (this.group === 'rentals') this.renderRentals(view.rentals.editable).catch(e => console.warn('Rentals settings not shown:', e));
         else {
             const body = document.getElementById('settingsRentalsBody');
