@@ -34,7 +34,7 @@ import { moneyHtml, moneyInText, emptyState } from '../ui/components.js';
 import { disclosureHtml } from '../ui/disclosure.js';
 import { infoTipHtml } from '../ui/info-tip.js';
 
-/** Stock's kg at one decimal (WEIGHT-TEXT, Billing's weight formatter); a level someone typed keeps formatKg. */
+/** Stock's kg at one decimal (WEIGHT-TEXT, Billing's weight formatter); a typed level and the count / reverse dialogs keep formatKg. */
 const stockKg = (q) => formatWeight(q, { maxDecimals: 1 });
 /** "−13,529.8 kg" on screen (the true minus). */
 const kgText = (q) => screenKgText(`${stockKg(q)} kg`);
@@ -396,8 +396,8 @@ export class StockManager {
         }
         const name = (AppState.settings?.showHindi && item.hindiName) ? item.hindiName : item.name;
         const full = Math.abs(adjustmentDelta(adj));
-        const message = [t('msg.stock.reverse_confirm', { item: name, from: stockKg(plan.previousStock), to: stockKg(plan.newStock) }),
-            plan.capped ? t('msg.stock.reverse_capped', { qty: stockKg(plan.quantity), full: stockKg(full) }) : ''].filter(Boolean).join(' ');
+        const message = [t('msg.stock.reverse_confirm', { item: name, from: formatKg(plan.previousStock), to: formatKg(plan.newStock) }),
+            plan.capped ? t('msg.stock.reverse_capped', { qty: formatKg(plan.quantity), full: formatKg(full) }) : ''].filter(Boolean).join(' ');
         const ok = await UIManager.showModal(message, t('ui.stock.reverse_title'), true, { confirmLabel: t('ui.confirm.reverse'), danger: true });
         if (!ok) return;
         // Kg put back keep a cost (S2), also after a mistaken "remove everything" left it at 0
@@ -440,7 +440,7 @@ export class StockManager {
         const items = [...AppState.items].filter(i => i && i.id && !i.archived).sort((a, b) => String(show(a)).localeCompare(String(show(b))));
         const rows = items.map(i => `<div class="row stock-count-line">
                 <label class="row-main" for="count_${Helpers.escapeHtml(i.id)}"><span class="row-title">${Helpers.escapeHtml(show(i))}</span>
-                    <span class="row-meta">${tx('ui.stock.count_now', { qty: stockKg(AppState.stock[i.id]?.quantity) })}</span></label>
+                    <span class="row-meta">${tx('ui.stock.count_now', { qty: formatKg(AppState.stock[i.id]?.quantity) })}</span></label>
                 <input type="number" inputmode="decimal" min="0" id="count_${Helpers.escapeHtml(i.id)}" class="input" data-count-item="${Helpers.escapeHtml(i.id)}" placeholder="${tx('ui.stock.counted_kg')}">
             </div>`).join('');
         const html = `<div class="stock-count"><p class="stock-note">${tx('ui.stock.count_explain')}</p>${rows}</div>`;

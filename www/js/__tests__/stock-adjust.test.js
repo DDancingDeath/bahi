@@ -327,6 +327,13 @@ describe('reverse an adjustment and stock count (#146)', () => {
         expect(lowStockCommonLevel([])).toBe(10);
     });
 
+    test('low stock counts an item\'s id and legacy-name buckets together, as the list merges them', () => {
+        const items = [{ id: 'r1', name: 'Rice' }];
+        const stocked = new Set(['r1']);
+        expect(lowStockItems({ r1: { quantity: 500 }, rice: { quantity: 2 } }, items, stocked)).toEqual([]);
+        expect(lowStockItems({ r1: { quantity: 5 }, rice: { quantity: -20 } }, items, stocked)).toEqual([{ key: 'r1', name: 'Rice', quantity: -15, level: 10 }]);
+    });
+
     test('Reverse on a row saves the opposite adjustment linked by reversesId; Count saves "set" adjustments', async () => {
         document.body.innerHTML = '<div id="adjustmentHistory"></div><input id="adjustQuantity"><input id="adjustRate"><input id="adjustReason"><select id="adjustReasonCode"></select>';
         AppState.userRole = 'manager';
