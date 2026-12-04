@@ -271,14 +271,9 @@ export const DayManager = {
         this.updateElement('todayTotalIn', moneyText(s.totalIn));
         this.updateElement('todayTotalOut', moneyText(s.totalOut));
         
-        // Nothing in or out yet: no caption, ₹0 and the in / out line say it (N-18)
-        const cashFlowLabel = document.getElementById('todayCashFlowLabel');
-        if (cashFlowLabel) {
-            const none = !s.totalIn && !s.totalOut;
-            cashFlowLabel.textContent = none ? '' : t(s.isOutflow ? 'ui.today.net_outflow' : 'ui.today.net_inflow');
-            cashFlowLabel.hidden = none;
-        }
-        
+        // No caption above the net figure (owner 2026-12-04): the in / out line and bar give the direction; the
+        // region's name carries the signed net for screen readers
+        document.getElementById('todayHero')?.setAttribute('aria-label', t('ui.today.net_today', { amount: moneyText(s.net) }));
         this.updateElement('todayNetCashFlow', moneyText(s.netAmount));
         this.renderMeter(s.totalIn, s.totalOut);
 

@@ -72,7 +72,7 @@ describe('live case (fake values): ₹2,50,000 opening due today + ₹10 sale pa
     test('Today: due to receive ₹6, sales ₹10 from 1 bill', async () => {
         const ids = ['todayTotalPurchases', 'todayPurchaseCount', 'todayTotalSales', 'todaySaleCount', 'todayLaborCost', 'todayBusinessExpenses',
             'todayBusinessExpenseCount', 'todayPersonalExpenses', 'todayPersonalExpenseCount', 'todayTotalIn', 'todayTotalOut', 'todayNetCashFlow',
-            'todayCashFlowLabel', 'todayCashReceived', 'todayOnlineReceived', 'todayCashPaid', 'todayOnlinePaid', 'todayTotalCashFlow',
+            'todayCashReceived', 'todayOnlineReceived', 'todayCashPaid', 'todayOnlinePaid', 'todayTotalCashFlow',
             'todayDueReceived', 'todayDuePaid', 'todayDueToReceive', 'todayDueToPay', 'todayPurchaseItems', 'todaySaleItems', 'todayTransactionsList'];
         document.body.innerHTML = ids.map(id => `<div id="${id}"></div>`).join('');
         const report = jest.spyOn(AnomaliesManager, 'renderDayReport').mockImplementation(() => {});

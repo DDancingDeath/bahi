@@ -258,6 +258,12 @@ a.row:active {
   color: var(--ink);
 }
 
+/* A hero without a caption (Today's net, owner 2026-12-04) starts with the figure: no gap above it */
+.hero > .hero-num:first-child,
+.hero > .hero-fig:first-child {
+  margin-top: 0;
+}
+
 /* ⋯ menu (ui/menus.js): <details class="menu"> with a ⋯ <summary> and a .panel.menu-list that floats over what is
    below, anchored to ⋯, so the row never moves; menus.js keeps it in the window and above the phone tab bar (data-up) */
 .menu {
