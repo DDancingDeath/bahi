@@ -2295,6 +2295,7 @@ export default {
     'ui.items.item_name': "आइटम का नाम",
     'ui.items.purchase_rates': "ख़रीद रेट",
     'ui.items.short_buy': "ख़रीद",
+    'ui.items.per_kg_caption': "₹/kg",
     'ui.items.short_retail': "फुटकर",
     'ui.items.short_wholesale': "थोक",
     'ui.items.retail_rates': "खुदरा रेट",

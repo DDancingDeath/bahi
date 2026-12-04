@@ -205,25 +205,75 @@
   display: none;
 }
 
-/* The rates table (2026-12-04): Item | Buy | Retail | Wholesale on every width, compact rows, the header row and
-   the Item column stay in view; it scrolls inside its panel, never the page */
+/* The rates table (2026-12-04): Item | Buy | Retail | Wholesale fits a 360 px phone. Fixed columns (34/22/22/22 %),
+   numbers only (₹/kg said once, under "Item"), one rate per line, names wrap to two lines; the header row stays in
+   view. Below ~340 px the table keeps 310 px and scrolls sideways inside its panel (touch, trackpad, Shift+wheel),
+   never the page. */
 .rates-scroll {
   max-height: 70vh;
   overflow: auto;
   overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
 }
 
 .rates-table {
-  min-width: 100%;
-  width: max-content;
+  width: 100%;
+  min-width: 310px;
+  table-layout: fixed;
+}
+
+.rates-table .rates-col-name { width: 34%; }
+
+.rates-table .rates-col-buy,
+.rates-table .rates-col-retail,
+.rates-table .rates-col-wholesale {
+  width: 22%;
+  text-align: right;
 }
 
 .rates-table th,
 .rates-table td {
   height: auto;
-  padding: var(--sp-2) var(--sp-3);
-  white-space: nowrap;
+  padding: var(--sp-2) var(--sp-1);
+  white-space: normal;
+  overflow-wrap: anywhere;
   vertical-align: top;
+}
+
+.rates-table .rates-col-name,
+.rates-table .rates-name {
+  padding-left: var(--sp-2);
+}
+
+/* Each rate header is tinted as its column (no dot: the label must fit 22 %) */
+.rates-table thead .rates-col-buy,
+.rates-table thead .rates-col-retail,
+.rates-table thead .rates-col-wholesale {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.rates-unit-cap {
+  display: block;
+  color: var(--ink-3);
+  font-size: var(--fs-caption);
+  font-weight: var(--w-regular);
+}
+
+/* One rate per line, tight */
+.rates-table .rate-line {
+  display: block;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* The name: at most two lines (the full name is its title) */
+.rates-name-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 /* The empty / no-match row wraps */
@@ -242,7 +292,6 @@
   position: sticky;
   left: 0;
   z-index: var(--z-base);
-  max-width: 40vw;
   background: var(--panel-bg);
   color: var(--ink);
   font-size: var(--fs-body);
@@ -259,9 +308,14 @@
   background: var(--surface-2);
 }
 
-.rates-table tbody .rates-col-buy { background: var(--mode-purchase-soft); }
-.rates-table tbody .rates-col-retail { background: var(--mode-sale-soft); }
-.rates-table tbody .rates-col-wholesale { background: var(--mode-wholesale-soft); }
+.rates-table .rates-col-buy { background: var(--mode-purchase-soft); }
+.rates-table .rates-col-retail { background: var(--mode-sale-soft); }
+.rates-table .rates-col-wholesale { background: var(--mode-wholesale-soft); }
+
+/* Header cells: the same tint over the panel colour (a dark theme's tint is see-through; the header is sticky) */
+.rates-table thead .rates-col-buy { background: linear-gradient(var(--mode-purchase-soft), var(--mode-purchase-soft)), var(--panel-bg); }
+.rates-table thead .rates-col-retail { background: linear-gradient(var(--mode-sale-soft), var(--mode-sale-soft)), var(--panel-bg); }
+.rates-table thead .rates-col-wholesale { background: linear-gradient(var(--mode-wholesale-soft), var(--mode-wholesale-soft)), var(--panel-bg); }
 
 .rates-table tr.is-archived > .rates-name,
 .rates-table tr.is-archived > .rates-figs {

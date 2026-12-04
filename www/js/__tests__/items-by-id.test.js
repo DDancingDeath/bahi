@@ -335,7 +335,7 @@ describe('most-used sort (#75)', () => {
         ItemsManager.renderItemsTable();
         const rows = [...document.querySelectorAll('#itemsViewTableBody tr')];
         expect(rows.map(r => r.cells[0].textContent.trim())).toEqual(['Moong', 'Gehu', 'Chana']);
-        expect(rows.every(r => r.cells[0].querySelector('span') === null)).toBe(true);
+        expect(rows.every(r => r.cells[0].querySelector('span:not(.rates-name-text)') === null)).toBe(true);
     });
 });
 describe('rate / name history on save (#82)', () => {
