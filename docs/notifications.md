@@ -108,7 +108,7 @@ text/rules in `js/utils/notification-format.js`, writes in
 | type | sent when | recipients | status |
 |---|---|---|---|
 | `rate_change` | an item rate is changed (edit dialog or inline rate box; old value = value when editing started) | everyone except the person who changed it; wholesale rates: owners and managers only | live |
-| `item_edit` (`action: added/updated`) | item added, or its name / Hindi name / contact changed | owners (except the person who changed it) | live |
+| `item_edit` (`action: added/updated`) | item added, or its name / Hindi name / notes changed | owners (except the person who changed it) | live |
 | `cash_open` (`date`, `amount` = opening) | the day's cash is opened (Today › Cash; not when a phone joins an already open day) | owners and managers (except the person who opened it); any member may send it (rules: `cashNoteOk`) | live |
 | `cash_close` (`date`, `amount` = counted, `difference`) | the day's cash is closed with a count; short / extra shown when not zero. Auto-closed past days don't notify | owners and managers (except the person who closed it) | live |
 | `test` (only `changedBy`) | Settings › Notifications › Test notifications (owner, managers): the push test or "Other phones" | the chosen team members, or the sender (push test); rules: `testNoteOk`. Needs only the master switch, no per-kind switch | live |

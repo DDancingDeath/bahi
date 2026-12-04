@@ -62,7 +62,7 @@ describe('notification text', () => {
 
     test('item edits, document edits and unknown types all get bilingual text', () => {
         expect(describeNotification(SAMPLES[2])).toMatchObject({ en: 'New item added: Moong', hi: 'नया आइटम जोड़ा गया: मूंग' });
-        expect(describeNotification(SAMPLES[3])).toMatchObject({ en: 'Item updated: Moong (name, contact)', hi: 'आइटम बदला गया: Moong (नाम, संपर्क)' });
+        expect(describeNotification(SAMPLES[3])).toMatchObject({ en: 'Item updated: Moong (name, notes)', hi: 'आइटम बदला गया: Moong (नाम, नोट)' });
         expect(describeNotification(SAMPLES[4])).toMatchObject({ en: 'Wholesale sale W-12 edited', hi: 'थोक बिक्री W-12 बदला गया', target: { tab: 'wholesale-sales', documentId: 's1' } });
         expect(describeNotification(SAMPLES[5]).en).toBe('Payment edited');
         expect(describeNotification(SAMPLES[6])).toMatchObject({ en: 'Cash count differs by ₹200', hi: 'नकद में ₹200 का अंतर' });

@@ -73,8 +73,10 @@
                            placeholder="Hindi name (optional)" data-i18n-placeholder="ui.items.hindi_name_optional">
                 </div>
 
+                <p class="rates-unit-head" data-i18n="ui.items.rates_unit_heading">Rates (₹/kg)</p>
+
                 <div class="field" data-perm="purchaseRates">
-                    <label data-i18n="ui.modals.purchase_rates_kg">Purchase rates</label>
+                    <label data-i18n="ui.modals.purchase_rates_kg">Purchase</label>
                     <div class="item-modal-rates">
                         <div id="itemModalPurchaseRates" class="rates-container"></div>
                         <button type="button" class="btn btn-tonal btn-icon" data-onclick="items.addModalRate('purchase')" aria-label="Add rate" data-i18n-aria-label="ui.items.add_item"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
@@ -82,7 +84,7 @@
                 </div>
 
                 <div class="field">
-                    <label data-i18n="ui.modals.wholesale_rates_kg">Wholesale rates</label>
+                    <label data-i18n="ui.modals.wholesale_rates_kg">Wholesale</label>
                     <div class="item-modal-rates">
                         <div id="itemModalWholesaleRates" class="rates-container"></div>
                         <button type="button" class="btn btn-tonal btn-icon" data-onclick="items.addModalRate('wholesale')" aria-label="Add rate" data-i18n-aria-label="ui.items.add_item"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
@@ -90,7 +92,7 @@
                 </div>
 
                 <div class="field">
-                    <label data-i18n="ui.modals.retail_sale_rates_kg">Retail rates</label>
+                    <label data-i18n="ui.modals.retail_sale_rates_kg">Retail</label>
                     <div class="item-modal-rates">
                         <div id="itemModalSaleRates" class="rates-container"></div>
                         <button type="button" class="btn btn-tonal btn-icon" data-onclick="items.addModalRate('sale')" aria-label="Add rate" data-i18n-aria-label="ui.items.add_item"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
@@ -104,9 +106,9 @@
                     <div id="itemModalHistoryList"></div>
                 </div>
                 <div class="field">
-                    <label for="itemModalContactPerson" data-i18n="ui.modals.contact_person">Usually bought from</label>
-                    <input type="text" id="itemModalContactPerson" class="input"
-                           placeholder="Who you usually buy it from (optional)" data-i18n-placeholder="ui.modals.enter_contact_person_name">
+                    <label for="itemModalContactPerson" data-i18n="ui.modals.item_notes">Notes</label>
+                    <textarea id="itemModalContactPerson" class="input" rows="2" maxlength="500"
+                              placeholder="Notes (optional)" data-i18n-placeholder="ui.modals.item_notes_placeholder"></textarea>
                 </div>
                 <div class="item-danger-zone">
                     <button type="button" class="btn btn-danger btn-sm" id="itemModalArchiveBtn" data-onclick="items.archiveFromModal()" hidden data-i18n="ui.items.archive_item">Archive item</button>

@@ -311,8 +311,9 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   with one gap); Language, Appearance (Light / Dark / System with the sun, moon and auto icons) and the Usage range are
   `.seg`s; the theme gallery's tiles show the preview flush on top and a check on the chosen theme ("Always dark" is a
   `.tag`). Units are `.adorn`s, never "(₹)" / "(kg)" in a field label (labour kg and ₹, the bill-check limits, the Rentals
-  rent, deposit, amount and electricity rate, Crew and Recurring bills amounts, the low-stock alert, voice Correct boxes); a rate
-  chip on Rates and in the Item dialog shows ₹ … /kg inside the chip (`.rate-unit`). `.settings-card` and `.danger-btn` are
+  rent, deposit, amount and electricity rate, Crew and Recurring bills amounts, the low-stock alert, voice Correct boxes); in the Item
+  dialog the rates' unit is said once, in a small "Rates (₹/kg)" line above the Purchase / Wholesale / Retail groups
+  (`.rates-unit-head`); a rate chip holds only the number (its accessible name says "₹ per kg"). `.settings-card` and `.danger-btn` are
   deleted (Admin no longer uses them). The card hooks `#notifSettingsCard`, `#installAppCard`, `#roleAccessCard`, the printer buttons and the
   native share button start `hidden`; their scripts set `hidden` with `style.display`. App health: sections are panels,
   tables `.table`, pass rates tinted cells, and Today's below-target banner a `.notice.neg`. Anomalies: filters are
