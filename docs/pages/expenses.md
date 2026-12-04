@@ -25,3 +25,9 @@ Recurring bills), a worker's pay (from Workers) and a day older than the role ma
 works). The old entry stays behind **Show voided** marked "Edited" (who and when, and **See new
 entry**); the new one shows a small "Edited" mark and **See earlier entry**. A cash expense edited on
 a day whose cash is closed: that day keeps its count (C3).
+
+Each history (business and personal) starts with today's and this month's totals, then one row:
+the search box and a **Filters** button. Filters opens a panel under the row with the expense
+**Type** (All types by default) and **Show voided (n)** (off by default); the button's badge counts
+the filters that are not at their default. Owner decision 2026-12-04: search and Filters on one row,
+as on History.

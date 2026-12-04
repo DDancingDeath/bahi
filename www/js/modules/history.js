@@ -21,7 +21,8 @@ import {
 import {
     filterHistoryBills, resolveHistoryRange, normalizeHistoryFilter, formatHistoryRange, billTimeMs,
     validateCustomRange, olderMonthsToLoad, normalizeHistoryTab, historyListTotal, historyKindOf, normalizeHistoryKind,
-    historyFilterCount, DEFAULT_HISTORY_FILTER, HISTORY_FILTER_KEY, HISTORY_TAB_KEY, HISTORY_KIND_KEY, WIDE_LOAD_MONTHS
+    historyFilterCount, historyGrouper, historyGroupTotals, DEFAULT_HISTORY_FILTER, HISTORY_FILTER_KEY, HISTORY_TAB_KEY, HISTORY_KIND_KEY,
+    HISTORY_VIEW_KEY, WIDE_LOAD_MONTHS
 } from '../utils/history-filters.js';
 import { buildBillRow, buildOpeningGroup, addOpeningToggle, billTableHtml, printStatusText, billRowDate, badDateBadgeHtml } from '../ui/bill-row.js';
 import { printStatusOf, recordPrint } from '../utils/print-status.js';
@@ -38,6 +39,7 @@ import { billTraceId } from '../utils/status-report.js';
 import { t, tn, loadAllCatalogues } from '../i18n/index.js';
 import { moneyHtml, moneyInText, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
+import { syncFilterCount, toggleFilterPanel } from '../ui/filter-panel.js';
 import { lineItemIdentity } from '../utils/item-catalog.js';
 import { billLabour, billLineTotal, billTotal, hasBillAmount, isActiveBill, isOpeningRecord, readPayment, UNKNOWN_AMOUNT, formatRupees, formatAmount, formatKg, formatWeight, toMoney } from '../utils/money.js';
 
@@ -102,6 +104,15 @@ export class HistoryManager {
      * @static
      */
     static viewMode = 'card';
+
+    /** True once the view remembered on the device was read. */
+    static viewModeRead = false;
+
+    /** Date group of a bill in the last render, and each group's label and H-TOTAL (2026-12-04). */
+    static groupOf = null;
+    static groupTotals = new Map();
+    /** Date group of the last card in the list (a group going on after Show more gets no second header). */
+    static lastGroupKey = null;
 
     /** Search term of the last render (infinite scroll is off while searching). */
     static activeSearch = '';
@@ -272,6 +283,7 @@ export class HistoryManager {
         const filter = this.getFilter();
         type = this.shownTab();
         const kind = this.shownKind();
+        this.readViewMode();
         this.syncFilterUi();
         syncAllDatesLabel(/** @type {?HTMLSelectElement} */ (document.getElementById('historyDatePreset')));
 
@@ -313,7 +325,7 @@ export class HistoryManager {
         
         // The Sale Type narrows Sale to retail or wholesale bills (the H-TOTAL line follows it)
         const listType = type === 'sale' && kind !== 'all' ? kind : type;
-        const matched = filterHistoryBills(allHistory, { type: listType, range, search: searchTerm });
+        const matched = filterHistoryBills(allHistory, { type: listType, range, search: searchTerm, items: AppState.items });
         // Voided bills (#75) and old-app carried dues are hidden unless their toggle is on.
         const voided = matched.filter(b => !isActiveBill(b));
         const live = matched.filter(isActiveBill);
@@ -339,6 +351,9 @@ export class HistoryManager {
         }
         this.pageBills = sortedBills;
         this.pageType = type;
+        const groupOfMs = historyGrouper(new Date());
+        this.groupOf = (bill) => groupOfMs(billTimeMs(bill));
+        this.groupTotals = historyGroupTotals(sortedBills, this.groupOf);
         if (this.viewMode === 'table') {
             this.renderHistoryTable(sortedBills.slice(0, this.visibleCount), type);
             this.renderShowMore(container);
@@ -358,7 +373,8 @@ export class HistoryManager {
         const fragment = document.createDocumentFragment();
         if (showOpenings) fragment.appendChild(buildOpeningGroup(openings, bill => this.buildHistoryCard(bill)));
         if (showVoided) fragment.appendChild(buildOpeningGroup(voided, bill => this.buildHistoryCard(bill), 'voided'));
-        sortedBills.slice(0, this.visibleCount).forEach(bill => fragment.appendChild(this.buildHistoryCard(bill)));
+        this.lastGroupKey = null;
+        this.appendGroupedCards(fragment, sortedBills.slice(0, this.visibleCount));
         container.appendChild(fragment);
         this.renderShowMore(container);
         this.updateOlderHistoryUi();
@@ -383,11 +399,60 @@ export class HistoryManager {
         } else {
             container.querySelector('.history-show-more')?.remove();
             const fragment = document.createDocumentFragment();
-            this.pageBills.slice(from, this.visibleCount).forEach(bill => fragment.appendChild(this.buildHistoryCard(bill)));
+            this.appendGroupedCards(fragment, this.pageBills.slice(from, this.visibleCount));
             container.appendChild(fragment);
         }
         this.renderShowMore(container);
         this.updateOlderHistoryUi();
+    }
+
+    /**
+     * "12 bills · ₹4,500 · Due ₹300" (H-TOTAL): the count, the ₹ total (with the bills that have no amount) and the due when > 0.
+     * @param {{count: number, total: number, unknown: number, due: number}} sum
+     * @returns {string}
+     */
+    static sumText(sum) {
+        const parts = [t(sum.count === 1 ? 'ui.outstanding.bills_one' : 'ui.outstanding.bills_many', { count: sum.count })];
+        parts.push(sum.unknown > 0 ? t('ui.history.list_total_unknown', { total: formatRupees(sum.total), n: sum.unknown }) : formatRupees(sum.total));
+        if (sum.due > 0) parts.push(t('ui.history.list_due', { amount: formatRupees(sum.due) }));
+        return parts.join(' · ');
+    }
+
+    /**
+     * A bill's date group with its header text, for both views.
+     * @param {Object} bill
+     * @returns {{key: string, label: string, meta: string}}
+     */
+    static groupHead(bill) {
+        const g = this.groupOf(bill);
+        const total = this.groupTotals.get(g.key);
+        return { key: g.key, label: g.label, meta: total ? this.sumText(total.sum) : '' };
+    }
+
+    /**
+     * Cards for `bills` (the next part of the newest-first list), each date group led by its header; a group
+     * already started above (before Show more) goes on without a second header.
+     * @param {DocumentFragment} fragment
+     * @param {Array<Object>} bills
+     */
+    static appendGroupedCards(fragment, bills) {
+        for (const bill of bills) {
+            const g = this.groupHead(bill);
+            if (g.key !== this.lastGroupKey) {
+                this.lastGroupKey = g.key;
+                const head = document.createElement('h3');
+                head.className = 'history-group';
+                head.dataset.group = g.key;
+                const label = document.createElement('span');
+                label.textContent = g.label;
+                const meta = document.createElement('span');
+                meta.className = 'history-group__meta';
+                meta.textContent = g.meta;
+                head.append(label, meta);
+                fragment.appendChild(head);
+            }
+            fragment.appendChild(this.buildHistoryCard(bill));
+        }
     }
 
     /** "Show more" row at the end of the list while loaded bills are hidden. */
@@ -444,10 +509,7 @@ export class HistoryManager {
 
     /** The filter button opens or closes the Filters panel under the search row. */
     static toggleFilters() {
-        const panel = document.getElementById('historyFilters');
-        if (!panel) return;
-        panel.hidden = !panel.hidden;
-        document.getElementById('historyFilterBtn')?.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
+        toggleFilterPanel('historyFilters', 'historyFilterBtn');
     }
 
     /** Sale Type in Filters (All / Retail / Wholesale), remembered per device like the tab. */
@@ -463,12 +525,7 @@ export class HistoryManager {
      */
     static syncFilterBadge() {
         const n = historyFilterCount({ preset: this.getFilter().preset, kind: this.shownKind() }, { voidedOn: this.pageVoided.length > 0 });
-        const count = document.getElementById('historyFilterCount');
-        if (count) {
-            count.textContent = n ? String(n) : '';
-            count.hidden = !n;
-        }
-        document.getElementById('historyFilterBtn')?.setAttribute('aria-label', t(n ? 'ui.history.filters_n' : 'ui.history.filters', { n }));
+        syncFilterCount('historyFilterBtn', 'historyFilterCount', n);
         const field = document.getElementById('historyVoidedField');
         if (field) field.hidden = !this.voidedCount;
         const text = document.getElementById('historyVoidedText');
@@ -1262,17 +1319,33 @@ export class HistoryManager {
             return undefined;
         }
         return shareBill(buildReprintPayload(current.bill, current.type), {
-            type: current.type, text: buildBillShareText(current.bill, current.type), asText
+            type: current.type, text: buildBillShareText(current.bill, current.type, { catalogue: AppState.items }), asText
         });
     }
 
+    /** Cards ⇄ Table (2026-12-04: an icon button in the search row on every screen), remembered on the device. */
     static toggleView() {
+        this.readViewMode();
         this.viewMode = this.viewMode === 'card' ? 'table' : 'card';
-        const toggleBtn = document.getElementById('historyViewToggle');
-        if (toggleBtn) {
-            toggleBtn.textContent = t(this.viewMode === 'card' ? 'ui.history.table_view' : 'ui.history.card_view');
-        }
+        try { localStorage.setItem(HISTORY_VIEW_KEY, this.viewMode); } catch { /* storage blocked */ }
         this.refreshHistory();
+    }
+
+    /** The view remembered on this device, read once. */
+    static readViewMode() {
+        if (!this.viewModeRead) {
+            this.viewModeRead = true;
+            let saved = null;
+            try { saved = localStorage.getItem(HISTORY_VIEW_KEY); } catch { /* storage blocked */ }
+            if (saved === 'card' || saved === 'table') this.viewMode = saved;
+        }
+        this.syncViewButton();
+    }
+
+    /** The view button: pressed while the table is shown. */
+    static syncViewButton() {
+        const btn = document.getElementById('historyViewToggle');
+        if (btn) btn.setAttribute('aria-pressed', this.viewMode === 'table' ? 'true' : 'false');
     }
 
     static renderHistoryTable(bills, type) {
@@ -1290,6 +1363,7 @@ export class HistoryManager {
             openings: this.pageOpenings,
             voided: this.pageVoided,
             typeTags: type === 'sale' && this.pageKind === 'all',
+            groupOf: (bill) => this.groupHead(bill),
             onclickFor: (bill) => `history.viewBill('${billRef(bill)}', '${Helpers.escapeJsAttr(bill.type)}')`
         });
     }

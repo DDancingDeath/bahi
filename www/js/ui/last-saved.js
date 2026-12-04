@@ -6,6 +6,7 @@
  */
 
 import { FirebaseService } from '../firebase/firestore-service.js';
+import { AppState } from '../utils/state.js';
 import { PrinterService } from '../services/printer.js';
 import { buildBillShareText, buildReprintPayload } from '../utils/bill-share.js';
 import { shareBill } from '../services/bill-image-share.js';
@@ -123,6 +124,6 @@ export function shareLastSaved(kind, asText = false) {
     const bill = last[kind];
     if (!bill) return undefined;
     return shareBill({ ...buildReprintPayload(bill, kind), isCopy: false }, {
-        type: kind, text: buildBillShareText(bill, kind, { copy: false }), asText
+        type: kind, text: buildBillShareText(bill, kind, { copy: false, catalogue: AppState.items }), asText
     });
 }

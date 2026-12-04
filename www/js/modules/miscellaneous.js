@@ -22,6 +22,7 @@ import { saveFailedText, EXPENSE_UNCONFIRMED_KEY } from '../utils/storage-full.j
 import { refusedForClock } from '../utils/clock-skew.js';
 import { moneyHtml, moneyInText, emptyState, skeleton } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
+import { syncFilterCount, toggleFilterPanel } from '../ui/filter-panel.js';
 
 const tx = (key, params) => Helpers.escapeHtml(t(key, params));
 import { can, canOpenTab, canVoidExpenseWith } from '../utils/role-access.js';
@@ -557,6 +558,10 @@ export class ExpensesManager {
             filter.innerHTML = `<option value="">${tx('ui.expenses.all_types')}</option>`
                 + types.map(type => `<option value="${Helpers.escapeHtml(type)}"${type === selected ? ' selected' : ''}>${Helpers.escapeHtml(type)}</option>`).join('');
         }
+        const voidedCount = (FirebaseService.voidedExpenses?.() || []).filter(e => e && (category === 'personal') === isPersonalExpense(e)).length;
+        const voidedText = document.querySelector(`#${category}ExpenseFilters [data-expense-voided-text]`);
+        if (voidedText) voidedText.textContent = t('ui.expenses.show_voided_n', { count: voidedCount });
+        syncFilterCount(`${category}ExpenseFilterBtn`, `${category}ExpenseFilterCount`, (this.search[category].type ? 1 : 0) + (this.showVoided ? 1 : 0));
         const picker = formField(category, 'Templates');
         if (picker) {
             const templates = expenseTemplates(counted);
@@ -628,6 +633,11 @@ export class ExpensesManager {
         this.showVoided = !!show;
         document.querySelectorAll('[data-expense-voided-toggle]').forEach(box => { box.checked = this.showVoided; });
         this.renderexpensesHistory();
+    }
+
+    /** @param {'business'|'personal'} category */
+    static toggleFilters(category) {
+        toggleFilterPanel(`${category}ExpenseFilters`, `${category}ExpenseFilterBtn`);
     }
 
     /**
