@@ -301,3 +301,38 @@ export function lowStockItems(stock, items, stocked, { lang = 'en', threshold = 
     });
     return out.sort((a, b) => a.quantity - b.quantity || a.name.localeCompare(b.name));
 }
+
+/**
+ * The alert level most low-stock rows share (shown once behind ⓘ; a row with another level says its own). A tie
+ * goes to the default level when it is one of them, else the lower level.
+ * @param {Array<{level: number}>} rows from lowStockItems()
+ * @param {number} [fallback]
+ * @returns {number}
+ */
+export function lowStockCommonLevel(rows, fallback = DEFAULT_LOW_STOCK_KG) {
+    /** @type {Map<number, number>} */
+    const seen = new Map();
+    (rows || []).forEach(r => seen.set(r.level, (seen.get(r.level) || 0) + 1));
+    let best = fallback;
+    let most = 0;
+    [...seen.keys()].sort((a, b) => (a === fallback ? -1 : b === fallback ? 1 : a - b)).forEach(level => {
+        const n = seen.get(level) || 0;
+        if (n > most) { best = level; most = n; }
+    });
+    return best;
+}
+
+/**
+ * Needs attention on Stock (S-LOW, U-12): the low-stock rows plus every item below zero not among them (no level),
+ * most negative first.
+ * @param {Array<{key: string, name: string, quantity: number, level: number}>} low from lowStockItems()
+ * @param {Array<{key: string, name: string, quantity: number}>} belowZero
+ * @returns {Array<{key: string, name: string, quantity: number, level: ?number}>}
+ */
+export function attentionStockRows(low, belowZero) {
+    /** @type {Array<{key: string, name: string, quantity: number, level: ?number}>} */
+    const rows = [...(low || [])];
+    const seen = new Set(rows.map(r => r.key));
+    (belowZero || []).forEach(r => { if (!seen.has(r.key)) { seen.add(r.key); rows.push({ ...r, level: null }); } });
+    return rows.sort((a, b) => a.quantity - b.quantity || String(a.name).localeCompare(String(b.name)));
+}

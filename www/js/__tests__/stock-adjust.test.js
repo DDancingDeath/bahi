@@ -25,7 +25,7 @@ import { UIManager } from '../ui/ui-manager.js';
 import { AppState } from '../utils/state.js';
 import { StockManager } from '../modules/stock.js';
 import { planStockAdjustment, adjustReasonText, reversalPlan, canReverseAdjustment, stockCountPlan, restockCost, lastPurchaseRate } from '../utils/stock-adjust.js';
-import { lowStockItems, lowStockLevel } from '../utils/stock-check.js';
+import { lowStockItems, lowStockLevel, lowStockCommonLevel, attentionStockRows } from '../utils/stock-check.js';
 import { computeStock } from '../utils/stock-replay.js';
 import { startFreshness, resetFreshness } from '../utils/data-freshness.js';
 
@@ -317,6 +317,16 @@ describe('reverse an adjustment and stock count (#146)', () => {
         ]);
     });
 
+    test('Needs attention: low rows plus items below zero without a level, most negative first; the common level', () => {
+        const low = [{ key: 'a', name: 'Chana', quantity: -5, level: 10 }, { key: 'b', name: 'Gehu', quantity: 40, level: 50 }, { key: 'd', name: 'Dal', quantity: 3, level: 10 }];
+        expect(attentionStockRows(low, [{ key: 'c', name: 'Moong', quantity: -20 }, { key: 'a', name: 'Chana', quantity: -5 }]).map(r => [r.key, r.level]))
+            .toEqual([['c', null], ['a', 10], ['d', 10], ['b', 50]]);
+        expect(lowStockCommonLevel(low)).toBe(10);
+        expect(lowStockCommonLevel([{ level: 50 }, { level: 20 }])).toBe(20);
+        expect(lowStockCommonLevel([{ level: 50 }, { level: 10 }])).toBe(10);
+        expect(lowStockCommonLevel([])).toBe(10);
+    });
+
     test('Reverse on a row saves the opposite adjustment linked by reversesId; Count saves "set" adjustments', async () => {
         document.body.innerHTML = '<div id="adjustmentHistory"></div><input id="adjustQuantity"><input id="adjustRate"><input id="adjustReason"><select id="adjustReasonCode"></select>';
         AppState.userRole = 'manager';
@@ -371,7 +381,7 @@ describe('reverse an adjustment and stock count (#146)', () => {
 
 describe('low-stock card and alert level on Current stock (#146)', () => {
     test('items below their level are listed; owner/manager set a level per item', async () => {
-        document.body.innerHTML = '<div id="currentStockSection"></div><input id="stockSearchInput"><div id="stockList"></div>';
+        document.body.innerHTML = '<div id="currentStockSection"></div><div id="stockAttention" hidden></div><input id="stockSearchInput"><div id="stockList"></div>';
         AppState.userRole = 'owner';
         AppState.settings = { showHindi: false };
         AppState.stockReady = true;
@@ -381,10 +391,21 @@ describe('low-stock card and alert level on Current stock (#146)', () => {
         FirebaseService.getStock.mockResolvedValue({ a: { quantity: 8, rate: 50 }, b: { quantity: 2, rate: 20 } });
         await StockManager.renderStock();
         const card = document.querySelector('[data-stock-low]');
-        expect(card.textContent).toContain('Low stock (1)');
-        expect(card.textContent).toContain('Chana');
-        expect(card.textContent).toContain('8 kg (alert below 10 kg)');
-        expect([...document.querySelectorAll('.stock-alert-link')].map(b => b.textContent.trim())).toEqual(['Alert below 10 kg', 'No low-stock alert']);
+        const toggle = card.querySelector('.disclosure-toggle');
+        expect(toggle.textContent).toContain('Needs attention');
+        expect(toggle.textContent).toContain('1');
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(card.querySelector('.disclosure-body').hidden).toBe(true);
+        const low = [...card.querySelectorAll('[data-stock-low-item]')];
+        expect(low.map(r => r.querySelector('.stock-attn-name').textContent)).toEqual(['Chana']);
+        expect(low[0].querySelector('.stock-attn-qty').textContent).toContain('8.0 kg');
+        expect(low[0].querySelector('.stock-attn-qty').classList.contains('tone-warn')).toBe(true);
+        expect(card.querySelector('.info-pop').textContent).toContain('Alert below 10 kg');
+        // The row's kg: one decimal, amber when low
+        const row = document.querySelector('[data-stock-item] .row-amt');
+        expect(row.textContent).toContain('8.0 kg');
+        expect(row.classList.contains('tone-warn')).toBe(true);
+        expect([...document.querySelectorAll('.stock-alert-link')].map(b => b.getAttribute('aria-label'))).toEqual(['Alert below 10 kg', 'No low-stock alert']);
 
         UIManager.showModalWithHtml = jest.fn(async (html) => {
             document.body.insertAdjacentHTML('beforeend', html);
@@ -394,5 +415,33 @@ describe('low-stock card and alert level on Current stock (#146)', () => {
         await StockManager.editLowStock('a');
         expect(FirebaseService.setItemLowStock).toHaveBeenCalledWith('a', 5);
         expect(AppState.items[0].lowStockKg).toBe(5);
+    });
+
+    test('Needs attention holds the doubtful-rate line (details behind ⓘ, Open ›) and items below zero; hidden when nothing', async () => {
+        document.body.innerHTML = '<div id="currentStockSection"></div><div id="stockAttention" hidden></div><input id="stockSearchInput"><div id="stockList"></div>';
+        AppState.userRole = 'owner';
+        AppState.settings = { showHindi: false };
+        AppState.stockReady = true;
+        AppState.stockAdjustments = [];
+        AppState.items = [{ id: 'w', name: 'Wheat', rates: [24], lowStockKg: 0 }, { id: 'r', name: 'Rice', lowStockKg: 0 }];
+        AppState.purchaseHistory = [{ id: 'p1', billNumber: 'P20261114-001', items: [{ itemId: 'w', name: 'Wheat', rate: 2400, qty: 1 }] }];
+        FirebaseService.getStock.mockResolvedValue({ w: { quantity: 177340.733, rate: 30 }, r: { quantity: -13529.75, rate: 20 } });
+        await StockManager.renderStock();
+        const box = document.getElementById('stockAttention');
+        expect(box.hidden).toBe(false);
+        expect(box.querySelector('.disclosure-toggle').textContent).toContain('2');
+        const bill = box.querySelector('[data-stock-doubtful]');
+        expect(bill.textContent).toContain('1 bill: doubtful rate');
+        expect(bill.querySelector('.info-pop').textContent).toContain('Wheat: ₹2,400/kg');
+        expect(bill.querySelector('button').getAttribute('data-onclick')).toContain("history.viewBill('id:p1', 'purchase')");
+        const below = box.querySelector('[data-stock-low-item] .stock-attn-qty');
+        expect(below.textContent).toContain('−13,529.8 kg');
+        expect(below.classList.contains('tone-neg')).toBe(true);
+
+        AppState.purchaseHistory = [];
+        FirebaseService.getStock.mockResolvedValue({ w: { quantity: 50, rate: 30 } });
+        await StockManager.renderStock();
+        expect(box.hidden).toBe(true);
+        expect(box.innerHTML).toBe('');
     });
 });

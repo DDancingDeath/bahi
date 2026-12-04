@@ -8,6 +8,8 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [stock.
 | Average rate (S2) | The average cost after all of that, shown to at most one decimal ("Avg cost ₹19.3/kg"). |
 | Value per item, total value (S3, S4) | Quantity × average rate; the total is their sum. |
 | Adjustment value (S5) | Quantity of a correction × its rate (or today's average rate). |
-| "A bill has a doubtful rate" notice (BF-USUAL; owner and managers) | A loaded purchase with a line at least 5× (or at most ⅕ of) the item's rate on Items & rates, e.g. ₹2,400/kg against ₹24/kg. Such a bill moves the average rate and the value; **Open bill** shows it to correct (Edit) or keep. |
+| "A bill has a doubtful rate" (BF-USUAL; owner and managers) | A loaded purchase with a line at least 5× (or at most ⅕ of) the item's rate on Items & rates, e.g. ₹2,400/kg against ₹24/kg. Such a bill moves the average rate and the value. One line in **Needs attention** ("⚠ 4 bills: doubtful rate"); ⓘ shows the item and both rates, **Open ›** shows the newest such bill to correct (Edit) or keep. |
 | Dead stock value (S6) | Value of items with stock and no sale in the chosen days. |
-| Summary card (S7, S4) | Above the list: items in stock, their total kg and the stock value (S4). Members see the item count only. |
+| Summary line (S7, S4) | One line under the tabs: items in stock, their total kg (one decimal) and ≈ the stock value (S4; ⓘ says how it is worked out). Members see the value only with Stock value on. |
+| Needs attention (S-LOW) | One closed row above the search, shown only when something needs it, with the count: the doubtful-rate line and the items below their low-stock level or below zero, most negative first, kg at one decimal (red below zero, amber low). The alert level is said once behind ⓘ; owners and managers change an item's level with the bell on its row. |
+| The list | Each item: name and average cost per kg on the left; kg (one decimal: green, amber when low, red below zero) and ≈ value on the right. Tabs: Stock, Adjust, Not selling. |

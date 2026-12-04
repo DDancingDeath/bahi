@@ -8524,14 +8524,89 @@ tr.bill-check-line .bill-check-msg {
   display: none;
 }
 
-.stock-metrics {
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  margin-bottom: var(--sp-4);
+/* Short tab names on one line, also at 320 px and in Hindi */
+.stock-seg > button {
+  padding-inline: var(--sp-2);
+  white-space: nowrap;
 }
 
-.stock-metrics[hidden],
-.stock-metrics > .metric[hidden] {
+/* One summary line: "37 items · 1,77,340.7 kg · ≈₹86,54,892 ⓘ" */
+.stock-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-line[hidden],
+.stock-line > [hidden],
+.stock-attention[hidden] {
   display: none;
+}
+
+.stock-line > span:not([id$="Tip"]) {
+  white-space: nowrap;
+}
+
+.stock-line > span + span:not([id$="Tip"])::before {
+  content: '·';
+  margin-right: var(--sp-2);
+  color: var(--ink-3);
+}
+
+/* Needs attention: Today's one-line disclosure; inside, compact rows with the kg right-aligned */
+.stock-attn {
+  margin-bottom: var(--sp-3);
+}
+
+.stock-attn-list {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-4) var(--sp-2);
+  list-style: none;
+}
+
+.stock-attn-line,
+.stock-attn-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--sp-8);
+  font-size: var(--fs-sm);
+}
+
+.stock-attn-head {
+  margin-top: var(--sp-1);
+  color: var(--ink-3);
+}
+
+.stock-attn-name {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stock-attn-level {
+  color: var(--ink-3);
+  font-size: var(--fs-caption);
+  white-space: nowrap;
+}
+
+.stock-attn-qty {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--w-strong);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.stock-doubtful > .btn {
+  flex: none;
 }
 
 .stock-search {
@@ -8573,13 +8648,23 @@ tr.bill-check-line .bill-check-msg {
   padding: 0;
 }
 
-[data-stock-low] {
-  margin-bottom: var(--sp-4);
+/* Item row: name (and the owner's 32 px alert bell) over ₹/kg; kg and ≈₹ on the right */
+.stock-name {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
 }
 
-.stock-low-list {
-  margin: var(--sp-1) 0 0;
-  padding-left: var(--sp-4);
+.stock-act {
+  flex: none;
+  width: var(--sp-8);
+  min-height: var(--sp-8);
+  color: var(--ink-3);
+}
+
+.stock-rows .row-trail .row-meta {
+  white-space: nowrap;
 }
 
 .stock-note {
