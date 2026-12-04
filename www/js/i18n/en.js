@@ -1151,7 +1151,6 @@ export default {
     'ui.ask.gap_expense': "Expense",
     'ui.ask.gap_bill': "Bill",
     'ui.ask.gap_checks_only': "Found by the app's own checks, with no AI. Ask before changing any bill.",
-    'ui.ask.open_cash': "Open Cash",
     'ui.ask.ai_running': "Asking the AI to look into it (test)…",
     'ui.ask.ai_head': "AI explanation (test; check before acting):",
     'ui.ask.ai_cause_no_note': "Possible cause",

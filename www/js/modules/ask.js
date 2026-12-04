@@ -526,7 +526,7 @@ export const AskManager = {
         const lang = getLang();
         const day = a.date ? formatDay(a.date, { lang }) : '';
         const signed = (n) => `${n > 0 ? '+' : ''}${moneyText(n)}`;
-        const openCash = `<button type="button" class="btn btn-sm ask-open" data-onclick="ask.openCash()">${esc(t('ui.ask.open_cash'))}</button>`;
+        const openCash = `<button type="button" class="btn btn-sm ask-open" data-onclick="ask.openCash()">${esc(t('ui.ask.open_today'))}</button>`;
         const billLabel = (c) => (c.billNumber ? `#${c.billNumber}` : t('ui.ask.gap_bill'));
         if (a.notAllowed) return line(t('ui.ask.gap_owner_only'));
         if (a.otherDay) return line(t('ui.ask.gap_other_day')) + openCash;

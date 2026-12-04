@@ -47,7 +47,7 @@
     {"metric":"emoji","file":"www/js/i18n/en.js#ui.rent","count":3,"list":"visible-fix","reason":"ui.rent.elec_tag_* show ⚡ in the electricity tag on rental rows; swapping it for a sprite icon is a visible change"},
     {"metric":"emoji","file":"www/js/i18n/hi.js#ui.remind","count":2,"list":"share-text","reason":"ui.remind.greeting / greeting_name open the WhatsApp due reminder with 🙏"},
     {"metric":"emoji","file":"www/js/i18n/hi.js#ui.rent","count":3,"list":"visible-fix","reason":"ui.rent.elec_tag_* show ⚡ in the electricity tag on rental rows; swapping it for a sprite icon is a visible change"},
-    {"metric":"titleCase","file":"www/js/i18n/en.js#ui.ask","count":4,"list":"proper-noun","reason":"Open Today / Open Dues / Open Stock / Open Cash name the page they open"},
+    {"metric":"titleCase","file":"www/js/i18n/en.js#ui.ask","count":3,"list":"proper-noun","reason":"Open Today / Open Dues / Open Stock name the page they open"},
     {"metric":"titleCase","file":"www/js/i18n/en.js#ui.billing","count":1,"list":"proper-noun","reason":"Open in Dues names the Dues page"},
     {"metric":"titleCase","file":"www/js/i18n/en.js#ui.insights","count":4,"list":"proper-noun","reason":"Open Dues (twice) / Stock and Profit → Money name pages"},
     {"metric":"titleCase","file":"www/js/i18n/en.js#ui.settings","count":1,"list":"proper-noun","reason":"Modern Minimal is the name of a theme"},
