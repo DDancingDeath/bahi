@@ -21,6 +21,9 @@ export const addBillItem = (item) => docs().create({ ...item, active: true, endM
 /** Name, due day, expected amount, note, cadence / first month (no entries yet) or stopped. */
 export const updateBillItem = (id, patch) => docs().update(id, patch);
 
+/** Owner: a bill item added by mistake, with nothing recorded on it. */
+export const deleteBillItem = (id) => docs().deleteDoc(id);
+
 /** Adds one bill amount or payment (arrayUnion). */
 export const addEntry = (id, entry) => docs().addEntry(id, entry);
 

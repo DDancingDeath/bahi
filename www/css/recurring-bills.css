@@ -20,8 +20,16 @@
 .rb-exp-list { max-height: 18rem; overflow-y: auto; }
 .rb-exp-list .row { cursor: pointer; }
 .rb-hint { display: flex; align-items: center; gap: var(--sp-1); margin: 0; }
+/* A label with its ⓘ on one line */
+.rb-label { display: flex; align-items: center; gap: var(--sp-1); }
+/* Bill by bill: the due date, "(usual)" and a credit under the cell's main figure */
+.rb-sub { display: block; font-size: var(--fs-caption); white-space: normal; }
+.rb-detail-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+/* A payment's buttons go under its text on a phone, never squeezing the text to nothing */
+.rb-entries .row { flex-wrap: wrap; }
+.rb-entries .row-main { flex: 1 1 12rem; }
 
 @media (min-width: 1024px) {
     .rb-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .rb-form h3, .rb-form .rb-actions, .rb-form p, .rb-form .notice { grid-column: 1 / -1; }
+    .rb-form h3, .rb-form .rb-actions, .rb-form p, .rb-form .rb-hint, .rb-form .notice { grid-column: 1 / -1; }
 }

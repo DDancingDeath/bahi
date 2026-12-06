@@ -155,6 +155,7 @@ www/js/modules/rate-trends.js: w (markup via cells)
 www/js/modules/rate-trends.js: weeklyItemRows(weekBuckets(docs), weeksBackStart(now, this.trafficWeeks), istWeekStart(now)) (markup via map(r => `<tr><td>${esc(t('ui.trends.week_of', { date: label(r.week) }))}</td><td>${r.kg > 0 ? `<strong>${kgText(r.kg)}</strong>` : '—'}</td> ${))
 www/js/modules/rate-trends.js: x (markup via cells)
 www/js/modules/rate-trends.js: y
+www/js/modules/recurring-bills.js: disclosureHtml({ key: 'rb-stopped', id: 'rbStopped', line: true, title: et('ui.rbills.stopped_list'), summary: `<strong>${esc(done.length)}<
 www/js/modules/retail-sale.js: i
 www/js/modules/retail-sale.js: index
 www/js/modules/retail-sale.js: index

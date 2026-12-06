@@ -8,6 +8,7 @@ jest.mock('../firebase/repos/recurring-bills.js', () => ({
     loadBillItems: jest.fn(),
     addBillItem: jest.fn(),
     updateBillItem: jest.fn(),
+    deleteBillItem: jest.fn(),
     addEntry: jest.fn(),
     removeEntry: jest.fn(),
     payWrite: jest.fn((id, entry) => ({ payWrite: id, entry })),
@@ -102,7 +103,10 @@ test('the owner reads once per open; the period is overdue (past the 1st) with i
     expect(repo.loadBillItems).toHaveBeenCalledTimes(2);
     const day1 = TODAY.endsWith('-01');
     expect(tag().textContent).toBe(day1 ? 'Part-paid, ₹200 of ₹450' : 'Overdue, ₹250');
-    expect([card('RB-8'), card('RB-9'), card('RB-5')]).toEqual(['₹250', '₹200', '₹0']);
+    expect([card('RB-8'), card('RB-9')]).toEqual(['₹250', '₹200']);
+    // No credit: no Credit carried card; the counts name only the states there are
+    expect(body().querySelector('[data-rb="RB-5"]')).toBeNull();
+    expect(body().querySelector('.rb-counts').textContent).toBe(day1 ? '1 part-paid' : '1 overdue');
 });
 
 test('paying the rest saves one expense with the payment in one batch, and the bill shows paid; nothing is saved without cash / online or with a bad amount', async () => {
@@ -342,4 +346,95 @@ test('F63/F39: a skeleton while loading; then Add bill sits on the right of the 
     expect(head.querySelector('.rb-counts')).not.toBeNull();
     expect(head.lastElementChild.matches('button.rb-add[data-onclick="recurring.showForm(\'add\')"]')).toBe(true);
     expect(head.nextElementSibling.classList.contains('rb-list')).toBe(true);
+});
+
+describe('audit 2026-12-07', () => {
+    const NEXT = addMonthKey(NOW, 1);
+    // Internet ₹999 a month from last month, both paid, and next month paid ahead
+    const net = (extra = []) => ({ id: 'n1', name: 'Internet', cadence: 1, dueDay: 1, startMonth: PREV, expected: 999, active: true, endMonth: '', note: '', entries: [
+        { id: 'y1', kind: 'pay', period: PREV, date: `${PREV}-01`, amount: 999, mode: 'online', expenseId: 'q1' },
+        { id: 'y2', kind: 'pay', period: NOW, date: TODAY, amount: 999, mode: 'online', expenseId: 'q2' },
+        ...extra
+    ] });
+    const row = (id) => body().querySelector(`[data-rbill="${id}"]`);
+
+    test('a payment for next month shows as a credit on the row and the card; the row has no repeated balance line', async () => {
+        repo.loadBillItems.mockResolvedValue([water(), net([{ id: 'y3', kind: 'pay', period: NEXT, date: TODAY, amount: 999, mode: 'online', expenseId: 'q3' }])]);
+        await R.init();
+        expect(row('n1').querySelector('[data-rb-state]').textContent).toBe('Paid');
+        expect(row('n1').querySelector('.row-trail').textContent).toContain('Credit ₹999 carried to the next bill');
+        expect(card('RB-5')).toBe('₹999');
+        expect(row('b1').querySelector('.row-trail').textContent).not.toMatch(/still to pay/);
+    });
+
+    test('once the current bill is paid, Record payment is for the next bill, with the usual amount', async () => {
+        repo.loadBillItems.mockResolvedValue([net()]);
+        await R.init();
+        R.open('n1');
+        R.showForm('pay');
+        expect(document.getElementById('rbPeriod').value).toBe(NEXT);
+        expect(document.getElementById('rbAmount').value).toBe('999');
+    });
+
+    test('a new usual amount from a chosen bill keeps the old amount on the bills before it, then saves the item', async () => {
+        const rent = { id: 'r1', name: 'Rent', cadence: 1, dueDay: 1, startMonth: addMonthKey(NOW, -2), expected: 15000, active: true, endMonth: '', note: '', entries: [] };
+        repo.loadBillItems.mockResolvedValue([rent]);
+        const order = [];
+        repo.addEntry.mockImplementation(async (id, e) => { order.push(['entry', e.period, e.amount]); });
+        repo.updateBillItem.mockImplementation(async (id, patch) => { order.push(['item', patch.expected]); });
+        await R.init();
+        R.open('r1');
+        R.showForm('edit');
+        expect(document.getElementById('rbExpFrom').value).toBe(TODAY.endsWith('-01') ? NOW : NEXT);
+        document.getElementById('rbExpFrom').value = NOW;
+        document.getElementById('rbExpected').value = '18000';
+        await R.saveEdit();
+        expect(order).toEqual([['entry', addMonthKey(NOW, -2), 15000], ['entry', PREV, 15000], ['item', 18000]]);
+        const cells = (p) => body().querySelector(`tr[data-period="${p}"]`).textContent;
+        expect(cells(PREV)).toContain('₹15,000');
+        expect(cells(NOW)).toContain('₹18,000');
+        // The same amount again: nothing kept, nothing extra written
+        repo.addEntry.mockClear();
+        R.showForm('edit');
+        await R.saveEdit();
+        expect(repo.addEntry).not.toHaveBeenCalled();
+    });
+
+    test('a stopped bill starts again (owner, managers); a bill with nothing recorded is deleted by the owner only', async () => {
+        const modal = jest.spyOn(UIManager, 'showModal').mockResolvedValue(true);
+        const stopped = { ...water(), active: false, endMonth: PREV };
+        const empty = { id: 'e1', name: 'Phone', cadence: 1, dueDay: 5, startMonth: NOW, expected: 0, active: true, endMonth: '', note: '', entries: [] };
+        repo.loadBillItems.mockResolvedValue([stopped, empty]);
+        AppState.userRole = 'manager';
+        await R.init();
+        R.open('b1');
+        expect(body().querySelector('[data-onclick="recurring.restart()"]')).not.toBeNull();
+        await R.restart();
+        expect(repo.updateBillItem).toHaveBeenCalledWith('b1', { active: true, endMonth: '' });
+        R.open('e1');
+        expect(body().querySelector('[data-onclick="recurring.deleteItem()"]')).toBeNull();
+        await R.deleteItem();
+        expect(repo.deleteBillItem).not.toHaveBeenCalled();
+        AppState.userRole = 'owner';
+        R.render();
+        expect(body().querySelector('[data-onclick="recurring.deleteItem()"]')).not.toBeNull();
+        await R.deleteItem();
+        expect(repo.deleteBillItem).toHaveBeenCalledWith('e1');
+        expect(row('e1')).toBeNull();
+        // Something recorded: no delete
+        R.open('b1');
+        expect(body().querySelector('[data-onclick="recurring.deleteItem()"]')).toBeNull();
+        expect(modal).toHaveBeenCalledTimes(2);
+    });
+
+    test('the open bill\'s details sit under its row; stopped bills with nothing left fold into one closed row', async () => {
+        const ended = { ...net(), id: 'n2', name: 'Old phone', active: false, endMonth: NOW };
+        repo.loadBillItems.mockResolvedValue([water(), net(), ended]);
+        await R.init();
+        expect(body().querySelector('[data-disclosure="rb-stopped"] .disclosure-body').hidden).toBe(true);
+        expect(body().querySelector('[data-disclosure="rb-stopped"] [data-rbill="n2"]')).not.toBeNull();
+        R.open('b1');
+        expect(row('b1').closest('.rb-list').nextElementSibling.id).toBe('rbDetail');
+        expect(body().querySelector('#rbDetail').nextElementSibling.querySelector('[data-rbill="n1"]')).not.toBeNull();
+    });
 });
