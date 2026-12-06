@@ -18,7 +18,7 @@ import { formatMonth, formatDay, todayLocalISO } from '../utils/dates.js';
 import * as repo from '../firebase/repos/recurring-bills.js';
 import {
     MAX_NAME, MAX_NOTE, MAX_DUE_DAY, CADENCES, balanceParts, billsSummary, billsDueDays, checkItem, checkEntry,
-    entryPeriods, unusualBill, isMonthKey, periodOf, monthKeyOf, billsAfter, periodsUpTo, usualAmountFrom, usualAmountKeeps, cadenceOf
+    entryPeriods, unusualBill, isMonthKey, periodOf, monthKeyOf, billsAfter, periodsUpTo, usualAmountFrom, usualAmountKeeps, cadenceOf, creditOf
 } from '../utils/recurring-bills.js';
 import { saveBillsDue } from '../utils/pay-reminder.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
@@ -81,8 +81,8 @@ const SHORT_KEYS = { paid: 'ui.rbills.state_paid', part: 'ui.rbills.short_part',
 const shortTag = (row) => `<span class="tag ${esc(STATE_TAGS[row.state])}" data-rb-state="${esc(row.state)}">${et(SHORT_KEYS[row.state])}</span>`;
 
 /** The list row's second line: only a credit (paid more, or ahead) adds to the state tag. */
-function creditLine(balance) {
-    const { advance } = balanceParts(balance);
+function creditLine(v) {
+    const advance = creditOf(v);
     return advance > 0 ? `<span class="row-meta"><span class="tone-info">${et('ui.rbills.credit', { amount: formatRupees(advance) })}</span></span>` : '';
 }
 
@@ -122,7 +122,7 @@ function renderRow(v) {
     const open = state.open === v.item.id;
     return `<button type="button" class="row${open ? ' selected' : ''}" data-rbill="${esc(v.item.id)}" aria-expanded="${open}" data-onclick="recurring.open('${js(v.item.id)}')">
             <span class="row-main"><span class="row-title">${esc(v.item.name)}</span><span class="row-meta">${esc(rowMeta(v))}</span></span>
-            <span class="row-trail">${stateTag(v.current)}${creditLine(v.balance)}</span>
+            <span class="row-trail">${stateTag(v.current)}${creditLine(v)}</span>
         </button>`;
 }
 
@@ -150,7 +150,7 @@ function renderItemForm(item) {
             <div class="field">${label('rbDueDay', 'ui.rbills.due_day')}<input class="input" id="rbDueDay" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" max="${esc(MAX_DUE_DAY)}" step="1" value="${esc(item?.dueDay || 10)}"></div>
             <div class="field">${label('rbStart', 'ui.rbills.start_month')}<input class="input" id="rbStart" type="month" value="${esc(item?.startMonth || monthKeyOf(new Date()))}"${lock}></div>
             <div class="field">${label('rbExpected', 'ui.rbills.expected')}<input class="input" id="rbExpected" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="0" step="1" value="${esc(item?.expected || '')}"></div>
-            ${editing && periodsUpTo(item, today().slice(0, 7)).length ? `<div class="field">${label('rbExpFrom', 'ui.rbills.expected_from')}<select class="input" id="rbExpFrom">${options(entryPeriods(item, today()).slice(-24).reverse().map(p => [p, monthName(p)]), usualAmountFrom(item, today()))}</select></div>` : ''}
+            ${editing && Number(item.expected) > 0 && periodsUpTo(item, today().slice(0, 7)).length ? `<div class="field">${label('rbExpFrom', 'ui.rbills.expected_from')}<select class="input" id="rbExpFrom">${options(entryPeriods(item, today()).slice(-24).reverse().map(p => [p, monthName(p)]), usualAmountFrom(item, today()))}</select></div>` : ''}
             <div class="field">${label('rbNote', 'ui.rbills.note')}<input class="input" id="rbNote" maxlength="${esc(MAX_NOTE)}" autocomplete="off" value="${esc(item?.note || '')}"></div>
             ${formActions(editing ? 'saveEdit' : 'saveItem')}
         </div>`;
@@ -296,7 +296,7 @@ function renderDetail(v) {
     return `<section class="panel panel-pad rb-detail" id="rbDetail">
             <div class="rb-detail-head"><h3>${esc(it.name)}</h3>${menu}</div>
             ${it.note ? `<p class="tone-muted">${esc(it.note)}</p>` : ''}
-            <p>${balanceLine(v.balance)}${v.nextDue ? ` · ${et('ui.rbills.next_due', { date: dayName(v.nextDue) })}` : ''}</p>
+            <p>${balanceLine(v.balance)}${v.balance > 0 && v.ahead > 0 ? ` · <span class="tone-info">${et('ui.rbills.credit', { amount: formatRupees(v.ahead) })}</span>` : ''}${v.nextDue ? ` · ${et('ui.rbills.next_due', { date: dayName(v.nextDue) })}` : ''}</p>
             <div class="rb-actions">
                 <button type="button" class="btn btn-primary btn-sm" data-onclick="recurring.showForm('pay')">${et('ui.rbills.record_btn')}</button>
                 ${keep}

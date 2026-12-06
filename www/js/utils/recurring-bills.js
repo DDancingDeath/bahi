@@ -121,8 +121,9 @@ export const billsAfter = (item, last) => [...new Set(entriesOf(item).filter(e =
  * @param {BillItem} item
  * @param {string} upto 'YYYY-MM'
  * @param {string} today 'YYYY-MM-DD'
- * @returns {{periods: PeriodRow[], balance: number, ahead: number}} balance: the last period's RB-5 less
- *   `ahead`, what was paid for periods not counted yet (paid ahead: a credit)
+ * @returns {{periods: PeriodRow[], balance: number, ahead: number}} balance: the last period's RB-5, less
+ *   `ahead` (what was paid for periods not counted yet) when nothing is owed; while something is owed, `ahead`
+ *   stays a separate credit (creditOf)
  */
 export function billLedger(item, upto, today) {
     const list = periodsUpTo(item, upto);
@@ -154,7 +155,8 @@ export function billLedger(item, upto, today) {
         periods.push({ period, due, bill, source: entered ? 'entered' : bill === null ? null : 'expected', paid, opening, closing, owed, covered, overdue, state });
         opening = closing;
     }
-    return { periods, balance: opening - ahead, ahead };
+    // Paid ahead nets a settled balance; with a bill still unpaid it stays a separate credit (RB-5)
+    return { periods, balance: opening > 0 ? opening : opening - ahead, ahead };
 }
 
 /**
@@ -177,8 +179,15 @@ export function itemView(item, today) {
 }
 
 /**
+ * RB-5 credit of an item: what was paid more (balance below 0, paid ahead included), or, while a bill is still
+ * owed, what was paid ahead for a later one.
+ * @param {{balance: number, ahead?: number}} v itemView
+ */
+export const creditOf = (v) => (v.balance < 0 ? -v.balance : v.balance > 0 ? Number(v.ahead) || 0 : 0);
+
+/**
  * The page on `today` (RB-8, RB-9 and the counts): RB-8 Due now = Σ balances above 0 (RB-5 at the end
- * of this month: every bill due this month or earlier, still unpaid), credit = Σ balances below 0,
+ * of this month: every bill due this month or earlier, still unpaid), credit = Σ creditOf,
  * RB-9 Paid this month = Σ payments whose date is in this month, whatever period they pay.
  * @param {BillItem[]} items
  * @param {string} today 'YYYY-MM-DD'
@@ -192,7 +201,7 @@ export function billsSummary(items, today) {
     const rows = (items || []).map((item) => {
         const v = itemView(item, today);
         if (v.balance > 0) dueNow += v.balance;
-        else credit -= v.balance;
+        credit += creditOf(v);
         for (const e of entriesOf(item)) if (e.kind === 'pay' && String(e.date || '').slice(0, 7) === month) paidMonth += Number(e.amount);
         if (v.current) counts[/** @type {'paid'|'part'|'due'|'overdue'|'nobill'} */ (v.current.state)]++;
         return v;

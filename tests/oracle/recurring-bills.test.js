@@ -45,7 +45,9 @@ function oAhead(item, upto) {
     const last = list.length ? list[list.length - 1] : '';
     return item.entries.filter(e => e.kind === 'pay' && oSlot(item, e.period) > last).reduce((s, e) => s + e.amount, 0);
 }
-const oHeld = (item, upto) => oBalance(item, upto) - oAhead(item, upto);
+// While a bill is owed, paid ahead stays a separate credit; else it nets the balance
+const oHeld = (item, upto) => (oBalance(item, upto) > 0 ? oBalance(item, upto) : oBalance(item, upto) - oAhead(item, upto));
+const oCredit = (item, upto) => (oHeld(item, upto) < 0 ? -oHeld(item, upto) : oHeld(item, upto) > 0 ? oAhead(item, upto) : 0);
 function oRow(item, p, today) {
     const list = oPeriods(item, p);
     const before = list.length > 1 ? oBalance(item, list[list.length - 2]) : 0;
@@ -145,7 +147,7 @@ describe('RB-8, RB-9: the page cards', () => {
             const s = billsSummary(list, today);
             const balances = list.map(i => oHeld(i, today.slice(0, 7)));
             expect(s.dueNow).toBe(balances.filter(b => b > 0).reduce((t, b) => t + b, 0));
-            expect(s.credit).toBe(balances.filter(b => b < 0).reduce((t, b) => t - b, 0));
+            expect(s.credit).toBe(list.map(i => oCredit(i, today.slice(0, 7))).reduce((t, b) => t + b, 0));
             expect(s.paidMonth).toBe(list.flatMap(i => i.entries).filter(e => e.kind === 'pay' && e.date.startsWith(today.slice(0, 7))).reduce((t, e) => t + e.amount, 0));
             const states = list.map(i => oPeriods(i, today.slice(0, 7))).map((ps, n) => (ps.length ? oRow(list[n], ps[ps.length - 1], today).state : null));
             for (const k of ['paid', 'part', 'due', 'overdue', 'nobill']) expect(s.counts[k]).toBe(states.filter(x => x === k).length);
@@ -329,9 +331,11 @@ describe('audit 2026-12-07: paid ahead, a new usual amount, month ends', () => {
         // In January the payment pays January's bill
         const jan = itemView(item, '2027-01-21');
         expect([jan.current.period, jan.current.state, jan.balance, jan.ahead]).toEqual(['2027-01', 'paid', 0, 0]);
-        // Paid ahead while December is still owed: what is owed is netted (one running balance)
+        // Paid ahead while December is still owed: December stays due (as on Today, RB-11); the payment is a credit beside it
         const owing = { ...net, entries: [pay('2026-10', 999, '2026-10-18'), pay('2026-11', 999, '2026-11-18'), pay('2027-01', 400, '2026-12-06')] };
-        expect(billsSummary([owing], '2026-12-21').dueNow).toBe(599);
+        const o = billsSummary([owing], '2026-12-21');
+        expect([o.dueNow, o.credit, o.rows[0].current.state, o.rows[0].balance]).toEqual([999, 400, 'overdue', 999]);
+        expect(billsDue([owing], '2026-12-21').due).toBe(999);
     });
 
     test('an unpaid earlier bill stays overdue while the current amount is not entered', () => {
