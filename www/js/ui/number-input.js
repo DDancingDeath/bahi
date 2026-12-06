@@ -64,6 +64,7 @@ export function installNumberInputs() {
     }, true);
     // A type="number" box would take "e" / "+" (1e3) and step its value on a mouse wheel
     document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
         const el = e.target;
         if (el instanceof HTMLInputElement && el.type === 'number' && (e.key === 'e' || e.key === 'E' || e.key === '+')) e.preventDefault();
     }, true);
