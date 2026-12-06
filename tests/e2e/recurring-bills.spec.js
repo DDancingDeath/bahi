@@ -40,7 +40,8 @@ test('the owner adds bimonthly electricity, enters a bill, part-pays, then pays 
     await clickAfterTyping(page, '#rbSave');
     await expect(page.locator('#toast')).toHaveText(`₹500 paid for ${name}`, { timeout: 30000 });
     await expect(state(page, name)).toHaveText(dayOne ? 'Part-paid, ₹500 of ₹1,240' : 'Overdue, ₹740');
-    await expect(row(page, name)).toContainText('₹740 still to pay');
+    // The row shows the state only; the open bill's details say what is left
+    await expect(page.locator('#rbDetail')).toContainText('₹740 still to pay');
 
     // RB-11: Today shows the bills due, and its button opens the page
     await showTab(page, 'day');
@@ -58,7 +59,7 @@ test('the owner adds bimonthly electricity, enters a bill, part-pays, then pays 
     await page.click(`#rbPayForm [data-onclick="recurring.pick('mode', 'online')"]`);
     await clickAfterTyping(page, '#rbSave');
     await expect(state(page, name)).toHaveText('Paid', { timeout: 30000 });
-    await expect(row(page, name)).toContainText('Nothing to pay');
+    await expect(page.locator('#rbDetail')).toContainText('Nothing to pay');
 
     const doc = (await listDocs('dev_recurringBills')).find(b => b.name === name);
     expect(doc).toMatchObject({ cadence: 2, dueDay: 1, expected: 0, active: true });
