@@ -38,17 +38,17 @@ export async function mount(el, { editable }) {
             <p class="setting-description">${esc(t('ui.rentset.defaults_hint'))}</p>
             <div class="field">
                 <label for="rentSetDueDay">${esc(t('ui.rentset.due_day'))}</label>
-                <input type="number" class="input" id="rentSetDueDay" min="1" max="28" step="1" value="${esc(s.dueDay)}"${off}>
+                <input type="number" class="input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" id="rentSetDueDay" min="1" max="28" step="1" value="${esc(s.dueDay)}"${off}>
             </div>
             <div class="field">
                 <label for="rentSetIncrease">${esc(t('ui.rentset.increase_pct'))}</label>
-                <input type="number" class="input" id="rentSetIncrease" min="0" max="100" step="0.5" value="${esc(s.increasePct)}"${off}>
+                <input type="number" class="input" inputmode="decimal" autocomplete="off" id="rentSetIncrease" min="0" max="100" step="0.5" value="${esc(s.increasePct)}"${off}>
             </div>
             <div class="field">
                 <label for="rentSetMeterRate">${esc(t('ui.rentset.meter_rate'))}</label>
                 <div class="adorn">
                     <span class="adorn-pre" aria-hidden="true">₹</span>
-                    <input type="number" class="input" inputmode="decimal" id="rentSetMeterRate" min="0" step="0.01" value="${esc(s.meterRate ?? '')}" placeholder="${esc(t('ui.rentset.meter_rate_none'))}"${off}>
+                    <input type="number" class="input" inputmode="decimal" autocomplete="off" id="rentSetMeterRate" min="0" step="0.01" value="${esc(s.meterRate ?? '')}" placeholder="${esc(t('ui.rentset.meter_rate_none'))}"${off}>
                 </div>
             </div>
             <label class="set-toggle">

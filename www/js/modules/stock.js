@@ -363,7 +363,7 @@ export class StockManager {
         const html = `<div class="field">
             <label for="lowStockInput">${tx('ui.stock.set_alert_label', { def: DEFAULT_LOW_STOCK_KG })}</label>
             <div class="adorn">
-                <input type="number" inputmode="decimal" min="0" id="lowStockInput" class="input" value="${Helpers.escapeHtml(own)}">
+                <input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" id="lowStockInput" class="input" value="${Helpers.escapeHtml(own)}">
                 <span class="adorn-post" aria-hidden="true">kg</span>
             </div>
         </div>`;
@@ -468,7 +468,7 @@ export class StockManager {
         const rows = items.map(i => `<div class="row stock-count-line">
                 <label class="row-main" for="count_${Helpers.escapeHtml(i.id)}"><span class="row-title">${Helpers.escapeHtml(show(i))}</span>
                     <span class="row-meta">${tx('ui.stock.count_now', { qty: formatKg(AppState.stock[i.id]?.quantity) })}</span></label>
-                <input type="number" inputmode="decimal" min="0" id="count_${Helpers.escapeHtml(i.id)}" class="input" data-count-item="${Helpers.escapeHtml(i.id)}" placeholder="${tx('ui.stock.counted_kg')}">
+                <input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="count_${Helpers.escapeHtml(i.id)}" class="input" data-count-item="${Helpers.escapeHtml(i.id)}" placeholder="${tx('ui.stock.counted_kg')}">
             </div>`).join('');
         const html = `<div class="stock-count"><p class="stock-note">${tx('ui.stock.count_explain')}</p>${rows}</div>`;
         const ok = await UIManager.showModalWithHtml(html, t('ui.stock.count_title'), true, { confirmLabel: t('ui.confirm.continue') });

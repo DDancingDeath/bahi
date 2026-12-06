@@ -1317,7 +1317,7 @@ export class CashManagementManager {
                     <strong>${L('ui.cash.closed_without_count')}</strong>
                     <div>${L('ui.cash.record_if_known')}</div>
                     <div class="cash-late-form">
-                        <input type="number" inputmode="decimal" min="0" id="lateCountAmount" class="input" placeholder="${L('ui.cash.cash_counted')}" />
+                        <input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" id="lateCountAmount" class="input" placeholder="${L('ui.cash.cash_counted')}" />
                         <button type="button" class="btn btn-primary" data-onclick="cashManagement.recordLateCount('${Helpers.escapeJsAttr(session.id)}')" data-cash-save="count">${L('ui.cash.save_count')}</button>
                     </div>
                     </div>

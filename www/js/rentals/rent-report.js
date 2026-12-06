@@ -42,7 +42,7 @@ export async function editAgreement(c, leaseId) {
     const ok = await c.dialog(`<h3>${c.esc(t('ui.rent.agr_title'))}</h3>
         <p class="rent-help">${c.esc(t('ui.rent.agr_start', { month: monthLabel(lease.startMonth, lang) }))} · ${c.esc(t('ui.rent.agr_increase', { pct: Number.isFinite(lease.increasePct) ? lease.increasePct : 5 }))}</p>
         ${lbl(c, 'ui.rent.agr_end', `<input class="input" id="rentAgrEnd" type="month" min="${c.esc(lease.startMonth)}" value="${c.esc(lease.agreementEnd || '')}">`)}
-        ${lbl(c, 'ui.rent.agr_notice', `<input class="input" id="rentAgrNotice" type="number" inputmode="numeric" min="0" max="${MAX_NOTICE_MONTHS}" step="1" value="${c.esc(lease.noticeMonths ?? 0)}">`)}
+        ${lbl(c, 'ui.rent.agr_notice', `<input class="input" id="rentAgrNotice" type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="0" max="${MAX_NOTICE_MONTHS}" step="1" value="${c.esc(lease.noticeMonths ?? 0)}">`)}
         <p class="rent-help">${c.esc(t('ui.rent.agr_help'))}</p>`);
     if (!ok) return;
     const terms = { agreementEnd: c.val('rentAgrEnd'), noticeMonths: Number(c.val('rentAgrNotice') || 0) };

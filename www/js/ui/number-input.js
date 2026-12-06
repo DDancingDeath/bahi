@@ -4,6 +4,8 @@
  * - amount boxes (`data-money`, text boxes with the number keypad) show Indian grouping
  *   (1,25,000) when left, and plain digits again while typed in.
  * Values are read with Helpers.getInputNumber (utils/number-text.js), which reads both.
+ * - a type="number" box ignores "e" / "+" keys, and a mouse wheel over it while typed in leaves it
+ *   (blur) instead of stepping the number (docs/design-system.md, "Number fields").
  * - a rate box with a list of rates (`data-pick-list`) opens that list when tapped anywhere: its chevron
  *   is drawn at the right edge like a select's, not the browser's own list button.
  * @module ui/number-input
@@ -60,6 +62,16 @@ export function installNumberInputs() {
         if (!isNumberBox(el) || el.type === 'number' || !hasDevanagariDigit(el.value)) return;
         el.value = el.value.replace(/[\u0966-\u096F]/g, (d) => normalizeNumberText(d));
     }, true);
+    // A type="number" box would take "e" / "+" (1e3) and step its value on a mouse wheel
+    document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+        const el = e.target;
+        if (el instanceof HTMLInputElement && el.type === 'number' && (e.key === 'e' || e.key === 'E' || e.key === '+')) e.preventDefault();
+    }, true);
+    document.addEventListener('wheel', (e) => {
+        const el = e.target;
+        if (el instanceof HTMLInputElement && el.type === 'number' && document.activeElement === el) el.blur();
+    }, { passive: true });
     document.addEventListener('focusin', (e) => {
         const el = /** @type {HTMLInputElement} */ (e.target);
         if (isMoneyBox(el) && el.value.includes(',')) el.value = normalizeNumberText(el.value);

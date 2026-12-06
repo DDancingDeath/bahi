@@ -37,7 +37,7 @@ export function fillPicker(c, boxId, id) {
 }
 
 const splitHtml = (c, mgr) => {
-    const input = (id) => `<input class="input" id="${id}" type="number" inputmode="decimal" min="0" step="1"${mgr ? '' : ' readonly'}>`;
+    const input = (id) => `<input class="input" id="${id}" type="number" inputmode="decimal" autocomplete="off" min="0" step="1"${mgr ? '' : ' readonly'}>`;
     return `<div class="rent-tenant-section">
         <label class="rent-check"><input id="rentSplitOn" type="checkbox" checked> ${c.esc(t('ui.rent.prorate_move'))}</label>
         <div id="rentSplitBox">

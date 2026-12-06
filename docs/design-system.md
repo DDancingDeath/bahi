@@ -146,6 +146,19 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   (`role="alert"`), `aria-invalid` and `aria-describedby` on the input, cleared on its next edit (Billing and
   Wholesale's "Please enter a valid rate"). A required field has no `*`: it takes `aria-required="true"`, and optional
   fields say "(optional)".
+- **Number fields** open the phone's number keypad, never the letter keyboard: an amount, rate, weight, meter
+  reading, cash count or percentage takes `inputmode="decimal"`; a whole number (days, months, counts, whole-rupee
+  pay, a PIN) `inputmode="numeric" pattern="[0-9]*"` (the pattern is what gives iOS the keypad); a phone number
+  `type="tel" inputmode="tel" autocomplete="tel"`. Every number field also has `autocomplete="off"` (no suggestion
+  bar), no `autocapitalize`, and `enterkeyhint="next"` / `"done"` where a form goes on to the next field. Prefer
+  `type="text"` with the inputmode where the reader already refuses bad text (`parseCashAmount()`, `Number()` checked
+  before use: Cash, Expenses, Money withdrawals, Dues payments, Stock count and low-stock alert). A field whose reader
+  would take "1,5" or "12abc" as a number (`parseFloat`, `toMoney`, `Helpers.getInputNumber`, or `Number()` saved
+  unchecked: Billing and Wholesale rate and weight, Stock adjust, labour settings, item rates, voice, rentals) stays
+  `type="number"`, where the browser hands it an empty value instead.
+  `ui/number-input.js` makes `type="number"` ignore `e` / `+` and a mouse wheel. Text that may hold numbers (search,
+  bill number, meter number, floor) stays a text field. `tests/ci/number-keyboard.test.js` checks every `<input>` in
+  `www/templates/` and `www/js/`, and a list of the known number fields.
 - **Floating-label field** `.field-float > label[for] + control` (the control is an `.input`, an `.adorn`, or a wrapper
   holding one, like Billing's `.bill-party` with its contact button): a compact field whose label sits on the
   control's top border and **stays there**, with or without a value, so no extra row is spent on labels. It is a real

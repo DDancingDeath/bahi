@@ -422,6 +422,8 @@ html[lang="hi"] body {
 /* Money and weight columns line up digit under digit */
 table,
 input[type="number"],
+input[inputmode="decimal"],
+input[inputmode="numeric"],
 .total-line strong,
 .pay-line strong {
   font-variant-numeric: tabular-nums;

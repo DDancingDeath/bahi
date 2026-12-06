@@ -702,7 +702,7 @@ export class SettingsManager {
         const e = Helpers.escapeHtml;
         const vals = normalizeThresholds(AppState.settings?.checkThresholds);
         box.innerHTML = CHECK_THRESHOLD_FIELDS.map(([key, label, unit]) => {
-            const input = `<input type="number" class="input" inputmode="decimal" min="0" step="any" id="settingCheck_${key}"
+            const input = `<input type="number" class="input" inputmode="decimal" autocomplete="off" min="0" step="any" id="settingCheck_${key}"
                        placeholder="${e(DEFAULT_THRESHOLDS[key])}" value="${e(vals[key])}"${editable ? '' : ' disabled'}
                        data-onchange="settings.saveCheckThresholds()" />`;
             const field = unit === '₹' ? `<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span>${input}</div>`

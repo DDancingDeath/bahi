@@ -280,7 +280,7 @@
             <div class="field">
                 <label for="settingHeavyWeight" data-i18n="ui.settings.heavy_packet_weight_kg">Heavy packet weight</label>
                 <div class="adorn">
-                    <input type="number" class="input" inputmode="decimal" id="settingHeavyWeight" placeholder="30" value="30" data-onchange="settings.save()" />
+                    <input type="number" class="input" inputmode="decimal" autocomplete="off" id="settingHeavyWeight" placeholder="30" value="30" data-onchange="settings.save()" />
                     <span class="adorn-post" aria-hidden="true">kg</span>
                 </div>
             </div>
@@ -290,14 +290,14 @@
                 <label for="settingLaborRate" data-i18n="ui.settings.labour_per_heavy_packet">Labour per heavy packet</label>
                 <div class="adorn">
                     <span class="adorn-pre" aria-hidden="true">₹</span>
-                    <input type="number" class="input" inputmode="decimal" id="settingLaborRate" placeholder="6" value="6" data-onchange="settings.save()" />
+                    <input type="number" class="input" inputmode="decimal" autocomplete="off" id="settingLaborRate" placeholder="6" value="6" data-onchange="settings.save()" />
                 </div>
             </div>
 
             <div class="field">
                 <label for="settingLabourPackageKg" data-i18n="ui.settings.labour_package_kg">Package weight for labour</label>
                 <div class="adorn">
-                    <input type="number" class="input" inputmode="decimal" id="settingLabourPackageKg" min="1" max="200" placeholder="35" value="35" data-onchange="settings.save()" />
+                    <input type="number" class="input" inputmode="decimal" autocomplete="off" id="settingLabourPackageKg" min="1" max="200" placeholder="35" value="35" data-onchange="settings.save()" />
                     <span class="adorn-post" aria-hidden="true">kg</span>
                 </div>
             </div>

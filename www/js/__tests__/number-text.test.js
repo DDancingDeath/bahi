@@ -71,4 +71,21 @@ describe('Indian grouping', () => {
         expect(cash.value).toBe('125');
         expect(onInput).toHaveBeenCalled();
     });
+
+    test('a number box ignores "e" / "+" typed, not Ctrl shortcuts, and a wheel while typed in leaves it', () => {
+        document.body.innerHTML = '<input id="w" type="number"><input id="t" type="text" inputmode="decimal">';
+        const w = document.getElementById('w');
+        const key = (el, k, extra = {}) => {
+            const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra });
+            el.dispatchEvent(e);
+            return e.defaultPrevented;
+        };
+        expect(['e', 'E', '+'].map(k => key(w, k))).toEqual([true, true, true]);
+        expect(key(w, '5')).toBe(false);
+        expect(key(w, '+', { ctrlKey: true })).toBe(false);
+        expect(key(document.getElementById('t'), 'e')).toBe(false);
+        w.focus();
+        w.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true }));
+        expect(document.activeElement).not.toBe(w);
+    });
 });

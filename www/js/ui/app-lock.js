@@ -178,7 +178,7 @@ export const AppLock = {
                 <p>${e(t('ui.applock.locked_hint', { name: AppState.userName || '' }))}</p>
                 <div class="field">
                     <label for="appLockPin">${e(t('ui.applock.pin'))}</label>
-                    <input class="input" type="password" id="appLockPin" inputmode="numeric" maxlength="6" autocomplete="off" data-onenter="appLock.unlock()">
+                    <input class="input" type="password" id="appLockPin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" data-onenter="appLock.unlock()">
                 </div>
                 <p class="notice neg" id="appLockMessage" role="alert" hidden></p>
                 <button type="button" class="btn btn-primary btn-block" data-onclick="appLock.unlock()">${e(t('ui.applock.unlock'))}</button>
@@ -257,9 +257,9 @@ export const AppLock = {
             <h3 class="dialog-title">${e(t('ui.applock.title'))}</h3>
             <p>${e(t('ui.applock.setup_hint'))}</p>
             <div class="field"><label for="appLockNewPin">${e(t('ui.applock.new_pin'))}</label>
-                <input class="input" type="password" id="appLockNewPin" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+                <input class="input" type="password" id="appLockNewPin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></div>
             <div class="field"><label for="appLockNewPin2">${e(t('ui.applock.repeat_pin'))}</label>
-                <input class="input" type="password" id="appLockNewPin2" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+                <input class="input" type="password" id="appLockNewPin2" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></div>
             <div class="field"><label for="appLockMinutes">${e(t('ui.applock.after'))}</label>
                 <select class="input" id="appLockMinutes">${options}</select></div>`,
         [{ text: t('ui.modals.cancel'), value: null, class: 'btn btn-ghost' }, { text: t('ui.common.save'), value: 'save', class: 'btn btn-primary' }]);
@@ -288,7 +288,7 @@ export const AppLock = {
         const choice = await UIManager.showCustomModal(`
             <h3 class="dialog-title">${e(t('ui.applock.turn_off'))}</h3>
             <div class="field"><label for="appLockOffPin">${e(t('ui.applock.pin'))}</label>
-                <input class="input" type="password" id="appLockOffPin" inputmode="numeric" maxlength="6" autocomplete="off"></div>`,
+                <input class="input" type="password" id="appLockOffPin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></div>`,
         [{ text: t('ui.modals.cancel'), value: null, class: 'btn btn-ghost' }, { text: t('ui.applock.turn_off'), value: 'off', class: 'btn btn-primary' }]);
         if (choice !== 'off') return false;
         const pin = /** @type {?HTMLInputElement} */ (document.getElementById('appLockOffPin'))?.value || '';

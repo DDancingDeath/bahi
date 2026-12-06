@@ -129,7 +129,7 @@
                 <button type="button" class="btn btn-tonal btn-block" data-onclick="money.toggleWithdrawalForm()"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span data-i18n="ui.money.record_withdrawal">Record withdrawal</span></button>
                 <div class="ins-form" id="moneyWithdrawalForm" hidden>
                     <div class="field"><label for="moneyWdAmount" data-i18n="ui.money.amount">Amount</label>
-                    <input type="number" inputmode="decimal" id="moneyWdAmount" class="form-control input"></div>
+                    <input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="moneyWdAmount" class="form-control input"></div>
                     <div class="field"><label for="moneyWdPerson" data-i18n="ui.money.who">Who took it?</label>
                     <input type="text" id="moneyWdPerson" class="form-control input" list="moneyWdPeople"></div>
                     <datalist id="moneyWdPeople"></datalist>
@@ -175,7 +175,7 @@
                 </div>
                 <div class="ins-form ins-inline" id="moneyAccForm" hidden>
                     <input type="text" id="moneyAccName" class="form-control input" maxlength="40" placeholder="Name" aria-label="Name" data-i18n-placeholder="ui.money.acc_name" data-i18n-aria-label="ui.money.acc_name">
-                    <input type="number" inputmode="numeric" min="0" step="1" id="moneyAccBalance" class="form-control input" placeholder="Balance" aria-label="Balance" data-i18n-placeholder="ui.money.acc_balance" data-i18n-aria-label="ui.money.acc_balance">
+                    <input type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" min="0" step="1" id="moneyAccBalance" class="form-control input" placeholder="Balance" aria-label="Balance" data-i18n-placeholder="ui.money.acc_balance" data-i18n-aria-label="ui.money.acc_balance">
                     <select id="moneyAccType" class="form-control" aria-label="Type" data-i18n-aria-label="ui.money.acc_type">
                         <option value="asset" data-i18n="ui.money.acc_have">I have this</option>
                         <option value="liability" data-i18n="ui.money.acc_owe">I owe this</option>

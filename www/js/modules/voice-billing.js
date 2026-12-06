@@ -930,7 +930,7 @@ export const VoiceBilling = {
         if (lines.length) html += this.linesHtml(lines, simple);
         if (acc.rate !== null) {
             html += `<p class="voice-part"><label><input type="checkbox" id="voiceRateTick" checked> ${esc(t('ui.voice.rate_current'))}</label> `
-                + `<span class="adorn voice-part-input"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" type="number" inputmode="decimal" min="0" step="any" id="voiceRate" value="${esc(acc.rate)}" aria-label="${esc(t('ui.voice.rate_current'))}"></span></p>`;
+                + `<span class="adorn voice-part-input"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" type="number" inputmode="decimal" autocomplete="off" min="0" step="any" id="voiceRate" value="${esc(acc.rate)}" aria-label="${esc(t('ui.voice.rate_current'))}"></span></p>`;
         }
         html += this.labourHtml(f, acc.labour);
         html += this.paymentHtml(acc.payment);
@@ -1026,7 +1026,7 @@ export const VoiceBilling = {
         const perBag = labour.perBag !== null;
         const label = perBag ? t('ui.voice.labour_per_bag') : head('ui.billing.labour_label');
         return `<p class="voice-part"><label><input type="checkbox" id="voiceLabourTick" checked> ${esc(label)}</label> `
-            + `<span class="adorn voice-part-input"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" type="number" inputmode="decimal" min="0" step="any" id="voiceLabour" `
+            + `<span class="adorn voice-part-input"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" type="number" inputmode="decimal" autocomplete="off" min="0" step="any" id="voiceLabour" `
             + `value="${esc(perBag ? labour.perBag : labour.amount)}" aria-label="${esc(label)}"></span></p>`;
     },
 
@@ -1036,7 +1036,7 @@ export const VoiceBilling = {
         let html = `<div class="voice-part voice-pay"><p class="voice-part-title">${esc(t('ui.billing.payment'))}</p>`;
         legs.forEach(k => {
             html += `<p class="voice-pay-leg"><label for="voicePay-${esc(k)}">${esc(head(PAY_LABEL[k]))}</label> <span class="adorn voice-part-input"><span class="adorn-pre" aria-hidden="true">₹</span>`
-                + `<input class="input" type="number" inputmode="decimal" min="0" step="any" id="voicePay-${esc(k)}" data-voice-pay="${esc(k)}" value="${esc(pay[k])}"></span></p>`;
+                + `<input class="input" type="number" inputmode="decimal" autocomplete="off" min="0" step="any" id="voicePay-${esc(k)}" data-voice-pay="${esc(k)}" value="${esc(pay[k])}"></span></p>`;
         });
         if (pay.rest) html += `<p><label><input type="checkbox" id="voicePayRest" checked> ${esc(t(`ui.voice.rest_${pay.rest}`))}</label></p>`;
         if (pay.full) html += `<p><label><input type="checkbox" id="voicePayFull" checked> ${esc(t(`ui.voice.full_${pay.full}`))}</label></p>`;
@@ -1326,7 +1326,7 @@ export const VoiceBilling = {
         });
         const num = (field, label, v, pre, post) => `<label class="field voice-edit-field"><span>${esc(label)}</span><span class="adorn">`
             + (pre ? `<span class="adorn-pre" aria-hidden="true">${esc(pre)}</span>` : '')
-            + `<input class="input" type="number" inputmode="decimal" min="0" step="any" data-voice-field="${esc(field)}" value="${v !== null && v !== undefined ? esc(v) : ''}" data-oninput="voice.lineChanged(${esc(i)})">`
+            + `<input class="input" type="number" inputmode="decimal" autocomplete="off" min="0" step="any" data-voice-field="${esc(field)}" value="${v !== null && v !== undefined ? esc(v) : ''}" data-oninput="voice.lineChanged(${esc(i)})">`
             + `<span class="adorn-post" aria-hidden="true">${esc(post)}</span></span></label>`;
         return `<div class="voice-edit" id="voiceEdit${esc(i)}" data-voice-edit="${esc(i)}" hidden>`
             + `<label class="field voice-edit-field"><span>${esc(head('ui.common.item'))}</span>`

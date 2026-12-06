@@ -208,8 +208,8 @@ function remindTenant(id) {
 async function addTenant() {
     const open = c.dialog(`<h3>${et('ui.rent.add_tenant')}</h3>
         ${lbl('ui.rent.tenant_name', '<input class="input" id="rentTenantName" type="text" maxlength="80">')}
-        ${lbl('ui.rent.phone_required', '<input class="input" id="rentTenantPhone" type="tel" maxlength="20" inputmode="tel">')}
-        ${lbl('ui.rent.phone2', '<input class="input" id="rentTenantPhone2" type="tel" maxlength="20" inputmode="tel">')}
+        ${lbl('ui.rent.phone_required', '<input class="input" id="rentTenantPhone" type="tel" maxlength="20" inputmode="tel" autocomplete="tel">')}
+        ${lbl('ui.rent.phone2', '<input class="input" id="rentTenantPhone2" type="tel" maxlength="20" inputmode="tel" autocomplete="tel">')}
         ${lbl('ui.rent.notes', '<input class="input" id="rentTenantNotes" type="text" maxlength="500">')}
         <div id="rentTenantUnitBox"></div>`);
     void c.unitUi('fillPicker', 'rentTenantUnitBox', 'rentTenantUnit');
@@ -229,8 +229,8 @@ async function editTenant(id) {
     if (!tn) return;
     const ok = await c.dialog(`<h3>${et('ui.rent.edit')}</h3>
         ${lbl('ui.rent.tenant_name', `<input class="input" id="rentEditName" type="text" maxlength="80" value="${esc(tn.name)}">`)}
-        ${lbl('ui.rent.phone_required', `<input class="input" id="rentEditPhone" type="tel" maxlength="20" value="${esc(tn.phone || '')}">`)}
-        ${lbl('ui.rent.phone2', `<input class="input" id="rentEditPhone2" type="tel" maxlength="20" value="${esc(tn.phone2 || '')}">`)}
+        ${lbl('ui.rent.phone_required', `<input class="input" id="rentEditPhone" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" value="${esc(tn.phone || '')}">`)}
+        ${lbl('ui.rent.phone2', `<input class="input" id="rentEditPhone2" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" value="${esc(tn.phone2 || '')}">`)}
         ${lbl('ui.rent.notes', `<input class="input" id="rentEditNotes" type="text" maxlength="500" value="${esc(tn.notes || '')}">`)}`);
     if (!ok) return;
     const raw = { name: val('rentEditName'), phone: val('rentEditPhone'), phone2: val('rentEditPhone2'), notes: val('rentEditNotes') };
@@ -275,9 +275,9 @@ async function meter(leaseId) {
     const defaultRate = e?.rate ?? unit?.meterRate ?? (await c.defaults()).meterRate ?? '';
     const rateLocked = !c.isManager && unit?.meterRate != null;
     const ok = await c.dialog(`<h3>${et('ui.rent.meter_reading')}: ${esc(monthLabel(c.state.month, getLang()))}</h3>
-        ${lbl('ui.rent.meter_prev', `<input class="input" id="rentMeterPrev" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(prev)}"${prevLocked ? ' readonly' : ''}>`)}
-        ${lbl('ui.rent.meter_curr', `<input class="input" id="rentMeterCurr" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(e?.curr ?? '')}">`)}
-        ${lbl('ui.rent.meter_rate', `<input class="input" id="rentMeterRate" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(defaultRate)}"${rateLocked ? ' readonly' : ''}>`, true)}
+        ${lbl('ui.rent.meter_prev', `<input class="input" id="rentMeterPrev" type="number" inputmode="decimal" autocomplete="off" min="0" step="0.01" value="${esc(prev)}"${prevLocked ? ' readonly' : ''}>`)}
+        ${lbl('ui.rent.meter_curr', `<input class="input" id="rentMeterCurr" type="number" inputmode="decimal" autocomplete="off" min="0" step="0.01" value="${esc(e?.curr ?? '')}">`)}
+        ${lbl('ui.rent.meter_rate', `<input class="input" id="rentMeterRate" type="number" inputmode="decimal" autocomplete="off" min="0" step="0.01" value="${esc(defaultRate)}"${rateLocked ? ' readonly' : ''}>`, true)}
         <p class="rent-help">${et('ui.rent.meter_help')}</p>`);
     if (!ok) return;
     let bill;
@@ -306,9 +306,9 @@ async function editLease(leaseId) {
     const inc = increaseDue(lease, c.state.month);
     const ok = await c.dialog(`<h3>${et('ui.rent.update_rent')}</h3>
         ${inc.due ? `<p class="notice info rent-increase">${icon('trend', 'i-sm')}<span class="grow">${moneyInText(t('ui.rent.increase_due', { pct: inc.pct, amount: formatRupees(inc.newRent) }), inc.newRent)}</span></p>` : ''}
-        ${lbl('ui.rent.monthly_rent', `<input class="input" id="rentEditRent" type="number" inputmode="decimal" min="0" step="1" value="${esc(inc.due ? inc.newRent : lease.rent)}">`, true)}
-        ${lbl('ui.rent.due_day', `<input class="input" id="rentEditDay" type="number" min="1" max="28" step="1" value="${esc(lease.dueDay)}">`)}
-        ${lbl('ui.rent.increase_pct', `<input class="input" id="rentEditPct" type="number" min="0" max="100" step="0.5" value="${esc(inc.pct)}">`)}
+        ${lbl('ui.rent.monthly_rent', `<input class="input" id="rentEditRent" type="number" inputmode="decimal" autocomplete="off" min="0" step="1" value="${esc(inc.due ? inc.newRent : lease.rent)}">`, true)}
+        ${lbl('ui.rent.due_day', `<input class="input" id="rentEditDay" type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="1" max="28" step="1" value="${esc(lease.dueDay)}">`)}
+        ${lbl('ui.rent.increase_pct', `<input class="input" id="rentEditPct" type="number" inputmode="decimal" autocomplete="off" min="0" max="100" step="0.5" value="${esc(inc.pct)}">`)}
         ${c.elecFieldsHtml(elecMode(lease), lease.meterNo || '')}
         <p class="rent-help">${et('ui.rent.rent_change_note')}</p>`);
     if (!ok) return;
