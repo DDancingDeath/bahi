@@ -130,9 +130,9 @@ function renderItemForm(item) {
             <h3>${et(editing ? 'ui.rbills.edit' : 'ui.rbills.add')}</h3>
             <div class="field">${label('rbName', 'ui.rbills.name')}<input class="input" id="rbName" list="rbNames" maxlength="${esc(MAX_NAME)}" autocomplete="off" value="${esc(item?.name || '')}"><datalist id="rbNames">${names}</datalist></div>
             <div class="field">${label('rbCadence', 'ui.rbills.cadence')}<select class="input" id="rbCadence"${lock}>${options(CADENCES.map(c => [c, t(CADENCE_KEYS[c])]), item?.cadence || 1)}</select></div>
-            <div class="field">${label('rbDueDay', 'ui.rbills.due_day')}<input class="input" id="rbDueDay" inputmode="numeric" type="number" min="1" max="${esc(MAX_DUE_DAY)}" step="1" value="${esc(item?.dueDay || 10)}"></div>
+            <div class="field">${label('rbDueDay', 'ui.rbills.due_day')}<input class="input" id="rbDueDay" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" max="${esc(MAX_DUE_DAY)}" step="1" value="${esc(item?.dueDay || 10)}"></div>
             <div class="field">${label('rbStart', 'ui.rbills.start_month')}<input class="input" id="rbStart" type="month" value="${esc(item?.startMonth || monthKeyOf(new Date()))}"${lock}></div>
-            <div class="field">${label('rbExpected', 'ui.rbills.expected')}<input class="input" id="rbExpected" inputmode="numeric" type="number" min="0" step="1" value="${esc(item?.expected || '')}"></div>
+            <div class="field">${label('rbExpected', 'ui.rbills.expected')}<input class="input" id="rbExpected" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="0" step="1" value="${esc(item?.expected || '')}"></div>
             <div class="field">${label('rbNote', 'ui.rbills.note')}<input class="input" id="rbNote" maxlength="${esc(MAX_NOTE)}" autocomplete="off" value="${esc(item?.note || '')}"></div>
             <p class="tone-muted">${et(fixed ? 'ui.rbills.fixed_help' : 'ui.rbills.cadence_help')}</p>
             ${formActions(editing ? 'saveEdit' : 'saveItem')}
@@ -159,7 +159,7 @@ function renderBillForm(v) {
     return `<div class="panel panel-pad rb-form" id="rbBillForm">
             <h3>${et('ui.rbills.enter_bill', { name: v.item.name })}</h3>
             <div class="field">${label('rbPeriod', 'ui.rbills.period')}<select class="input" id="rbPeriod">${periodOptions(v, state.unusual?.period || defaultPeriod(v, 'bill'))}</select></div>
-            <div class="field">${label('rbAmount', 'ui.rbills.bill_amount')}<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="rbAmount" inputmode="numeric" type="number" min="0" step="1" value="${esc(state.unusual?.amount ?? '')}"></div></div>
+            <div class="field">${label('rbAmount', 'ui.rbills.bill_amount')}<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="rbAmount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="0" step="1" value="${esc(state.unusual?.amount ?? '')}"></div></div>
             <p class="tone-muted">${et('ui.rbills.bill_help')}</p>
             ${warn}
             ${formActions('saveBill')}
@@ -185,7 +185,7 @@ function renderPayForm(v) {
     const amount = p.amount !== '' ? p.amount : (Math.max(0, v.balance) || '');
     return `<div class="panel panel-pad rb-form" id="rbPayForm">
             <h3>${et('ui.rbills.record', { name: v.item.name })}</h3>
-            <div class="field">${label('rbAmount', 'ui.rbills.amount')}<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="rbAmount" inputmode="numeric" type="number" min="1" step="1" value="${esc(amount)}" data-onchange="recurring.keep()"></div></div>
+            <div class="field">${label('rbAmount', 'ui.rbills.amount')}<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="rbAmount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" step="1" value="${esc(amount)}" data-onchange="recurring.keep()"></div></div>
             <div class="field">${label('rbPeriod', 'ui.rbills.period')}<select class="input" id="rbPeriod">${periodOptions(v, p.period || defaultPeriod(v, 'pay'))}</select></div>
             <div class="field">${label('rbDate', 'ui.rbills.date')}<input class="input" id="rbDate" type="date" value="${esc(p.date || today())}" max="${esc(today())}" data-onchange="recurring.keep()"></div>
             ${seg('ui.rbills.in_expenses', 'inExp', [['new', 'ui.rbills.add_to_expenses'], ['have', 'ui.rbills.already_in_expenses']], p.inExp)}

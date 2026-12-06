@@ -35,7 +35,7 @@ function pendingRows(c, d, defs) {
 }
 
 const num = (c, id, value, locked, label, rupee = false) => {
-    const input = `<input class="input" id="${id}" type="number" inputmode="decimal" min="0" step="0.01" value="${c.esc(value)}"${locked ? ' readonly' : ''} data-oninput="rentals.meterPreview()">`;
+    const input = `<input class="input" id="${id}" type="number" inputmode="decimal" autocomplete="off" min="0" step="0.01" value="${c.esc(value)}"${locked ? ' readonly' : ''} data-oninput="rentals.meterPreview()">`;
     return `<label class="field rent-label">${c.esc(t(label))}${rupee ? `<span class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span>${input}</span>` : input}</label>`;
 };
 

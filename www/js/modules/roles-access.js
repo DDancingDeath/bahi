@@ -85,7 +85,7 @@ export class RolesAccessManager {
         const toggle = (r, p) => `<label class="set-toggle role-toggle"><span>${name(p)}</span>
             <input type="checkbox" class="switch" id="${fieldId(r, p)}" aria-label="${aria(r, p)}"${access[r][p] ? ' checked' : ''}></label>`;
         const days = (r, p) => `<div class="field role-days"><label for="${fieldId(r, p)}">${name(p)}</label>
-            <input type="number" class="input" inputmode="numeric" min="0" max="${DAY_LIMITS[p]}" step="1" id="${fieldId(r, p)}" value="${e(access[r][p])}"></div>`;
+            <input type="number" class="input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="0" max="${DAY_LIMITS[p]}" step="1" id="${fieldId(r, p)}" value="${e(access[r][p])}"></div>`;
         const group = (key) => `<h4 class="set-subtitle role-access-group">${e(t(key))}</h4>`;
         const list = (r) => `<div class="role-list" data-role-list="${r}"${r === shown ? '' : ' hidden'}>
                 ${group('ui.roles.group_pages')}${PAGE_PERMISSIONS.map(p => toggle(r, p)).join('')}

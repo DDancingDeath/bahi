@@ -330,8 +330,8 @@ export class OutstandingManager {
                     </div>
                     <div class="due-bill-pay">
                         <label for="${Helpers.escapeHtml(inputIds.cash)}">${tt(isPurchase ? 'ui.outstanding.pay_label' : 'ui.outstanding.received_label')}</label>
-                        <input type="number" class="input" inputmode="decimal" min="0" id="${Helpers.escapeHtml(inputIds.cash)}" placeholder="${tt('ui.outstanding.cash_placeholder')}" aria-label="${tt('ui.outstanding.cash_amount')}" />
-                        <input type="number" class="input" inputmode="decimal" min="0" id="${Helpers.escapeHtml(inputIds.online)}" placeholder="${tt('ui.outstanding.online_placeholder')}" aria-label="${tt('ui.outstanding.online_amount')}" />
+                        <input type="text" class="input" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="${Helpers.escapeHtml(inputIds.cash)}" placeholder="${tt('ui.outstanding.cash_placeholder')}" aria-label="${tt('ui.outstanding.cash_amount')}" />
+                        <input type="text" class="input" inputmode="decimal" autocomplete="off" enterkeyhint="done" id="${Helpers.escapeHtml(inputIds.online)}" placeholder="${tt('ui.outstanding.online_placeholder')}" aria-label="${tt('ui.outstanding.online_amount')}" />
                         <button type="button" class="btn btn-tonal" data-record-payment data-onclick="outstanding.recordPayment('${id}', '${type}')">${tt('ui.outstanding.record')}</button>
                     </div>
                     <div class="due-bill-actions">
@@ -1322,7 +1322,7 @@ export class OutstandingManager {
         const rows = chosen.map((x, i) => `<tr>
                 <td>${esc(Helpers.formatDate(billDateOf(x.bill) || x.bill.date))}<br><small class="due-pp-billno">${esc(x.bill.billNumber || String(x.bill.id))}</small></td>
                 <td class="num">${moneyHtml(x.due, { decimals: hasPaise(x.due) ? 2 : 0 })}</td>
-                <td class="num"><input type="number" class="input due-pp-part" inputmode="decimal" min="0" step="0.01" id="ppPart-${i}" data-party-part
+                <td class="num"><input type="text" class="input due-pp-part" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="ppPart-${i}" data-party-part
                     data-oninput="outstanding.partyPaySum()" aria-label="${esc(t('ui.outstanding.party_pay_part', { bill: x.bill.billNumber || '' }))}"></td></tr>`).join('');
         const isPay = billType === 'purchase';
         const full = sumMoney(chosen, x => x.due);
@@ -1333,7 +1333,7 @@ export class OutstandingManager {
                 ${chosen.length < all ? `<div>${esc(tn('ui.outstanding.party_pay_oldest', chosen.length, { all }))}</div>` : ''}
                 <div class="field">
                     <label for="ppAmount">${esc(t(isPay ? 'ui.outstanding.party_pay_amount_paid' : 'ui.outstanding.party_pay_amount_received'))}</label>
-                    <input type="number" class="input" inputmode="decimal" min="0" step="1" id="ppAmount" required aria-describedby="ppAmountError" data-oninput="outstanding.partyPayFill()">
+                    <input type="text" class="input" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="ppAmount" required aria-describedby="ppAmountError" data-oninput="outstanding.partyPayFill()">
                     <div class="field-error" id="ppAmountError" role="alert" hidden></div>
                 </div>
                 <div class="chips due-pp-chips">${quick('full', 'ui.outstanding.party_pay_full', full)}${chosen.length > 1 ? quick('oldest', 'ui.outstanding.party_pay_oldest_bill', dues[0]) : ''}</div>
@@ -1345,7 +1345,7 @@ export class OutstandingManager {
                 </div>
                 <div class="field" id="ppCashField" hidden>
                     <label for="ppCash">${esc(t('ui.outstanding.party_pay_cash_part'))}</label>
-                    <input type="number" class="input" inputmode="decimal" min="0" step="1" id="ppCash" aria-describedby="ppOnlineRest" data-oninput="outstanding.partyPaySum()">
+                    <input type="text" class="input" inputmode="decimal" autocomplete="off" enterkeyhint="done" id="ppCash" aria-describedby="ppOnlineRest" data-oninput="outstanding.partyPaySum()">
                     <div class="row-meta" id="ppOnlineRest" role="status"></div>
                 </div>
                 <div class="field-error" id="ppMethodError" role="alert" hidden></div>

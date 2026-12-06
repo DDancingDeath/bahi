@@ -34,7 +34,7 @@
                         <label for="sellRate" data-i18n="ui.common.rate">Rate</label>
                         <div class="adorn">
                             <span class="adorn-pre" aria-hidden="true">₹</span>
-                            <input type="number" class="input" inputmode="decimal" id="sellRate" placeholder="0"/>
+                            <input type="number" class="input" inputmode="decimal" id="sellRate" enterkeyhint="next" autocomplete="off" placeholder="0"/>
                         </div>
                     </div>
                 </div>
@@ -57,7 +57,7 @@
                     <div class="field-float bill-entry-weight">
                         <label for="sellQuantity" data-i18n="ui.billing.weight_label">Weight</label>
                         <div class="adorn">
-                            <input type="number" class="input" inputmode="decimal" id="sellQuantity" enterkeyhint="enter" placeholder="0" data-onenter="event.preventDefault(); wholesaleSales.addToWholesaleBill()"/>
+                            <input type="number" class="input" inputmode="decimal" id="sellQuantity" enterkeyhint="enter" autocomplete="off" placeholder="0" data-onenter="event.preventDefault(); wholesaleSales.addToWholesaleBill()"/>
                             <span class="adorn-post" aria-hidden="true">kg</span>
                         </div>
                     </div>
@@ -135,7 +135,7 @@
                     <label for="salesExpensesAmount" data-i18n="ui.wholesale.expenses">Expenses</label>
                     <div class="adorn bill-money">
                         <span class="adorn-pre" aria-hidden="true">₹</span>
-                        <input type="number" class="input" inputmode="decimal" id="salesExpensesAmount" enterkeyhint="next" data-oninput="wholesaleSales.updateProfitCalculation()" placeholder="0" value="0" />
+                        <input type="number" class="input" inputmode="decimal" id="salesExpensesAmount" enterkeyhint="next" autocomplete="off" data-oninput="wholesaleSales.updateProfitCalculation()" placeholder="0" value="0" />
                     </div>
                 </div>
                 <div class="pay-line" data-perm="profit">

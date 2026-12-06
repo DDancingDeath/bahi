@@ -362,7 +362,7 @@ describe('#125 wholesale dues on Outstanding (All / Retail / Wholesale)', () => 
         AppState.purchaseHistory = [];
         AppState.currentDueFilter = 'purchase';
     });
-    const ids = () => [...document.querySelectorAll('#dueList [data-history-item]')].map(el => el.querySelector('input[type="number"]').id.replace(/^(due)?[pP]ayment_/, '')).sort();
+    const ids = () => [...document.querySelectorAll('#dueList [data-history-item]')].map(el => el.querySelector('input[inputmode="decimal"]').id.replace(/^(due)?[pP]ayment_/, '')).sort();
     const total = () => document.querySelector('#dueAging .aging-total').textContent;
     const active = () => [...document.querySelectorAll('#due .due-seg > .active, #dueSaleKinds > .active')].map(b => b.dataset.dueKind || b.className.match(/filter-(purchase|sale)/)[1]);
 

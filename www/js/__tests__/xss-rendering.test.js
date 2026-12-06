@@ -219,7 +219,7 @@ describe('outstanding (Due) list escapes record values', () => {
         expect(handlers).toEqual([
             [[QUOTE_ID, 'purchase']], [[QUOTE_ID, 'purchase']], [[QUOTE_ID, 'purchase']]
         ]);
-        expect(list.querySelector('input[type="number"]').id).toBe(`payment_${QUOTE_ID}`);
+        expect(list.querySelector('input[inputmode="decimal"]').id).toBe(`payment_${QUOTE_ID}`);
     });
 });
 

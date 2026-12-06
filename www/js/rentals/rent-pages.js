@@ -84,25 +84,25 @@ function tenantSectionHtml({ toggle = false, rent = 0, fixedTenant = null, newUn
                 <option value="">${et('ui.rent.tenant_new')}</option>${free.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>`)}
             <div id="rentTNewBox">
                 ${lbl('ui.rent.tenant_name', `<input class="input" id="rentTName" type="text" maxlength="80">`)}
-                ${lbl('ui.rent.phone_required', `<input class="input" id="rentTPhone" type="tel" maxlength="20" inputmode="tel">`)}
+                ${lbl('ui.rent.phone_required', `<input class="input" id="rentTPhone" type="tel" maxlength="20" inputmode="tel" autocomplete="tel">`)}
             </div>`;
-    const phone2 = fixedTenant ? '' : `<div id="rentTNewBox2">${lbl('ui.rent.phone2', `<input class="input" id="rentTPhone2" type="tel" maxlength="20" inputmode="tel">`)}</div>`;
+    const phone2 = fixedTenant ? '' : `<div id="rentTNewBox2">${lbl('ui.rent.phone2', `<input class="input" id="rentTPhone2" type="tel" maxlength="20" inputmode="tel" autocomplete="tel">`)}</div>`;
     const box = `<div id="rentTBox" class="rent-tenant-section"${toggle ? ' hidden' : ''}>
         <h4 class="rent-group-title">${et('ui.rent.tenant_if_occupied')}</h4>
         ${who}
-        ${lbl('ui.rent.monthly_rent', `<input class="input" id="rentTRent" type="number" inputmode="decimal" min="0" step="1" value="${esc(rent || 0)}">`, true)}
+        ${lbl('ui.rent.monthly_rent', `<input class="input" id="rentTRent" type="number" inputmode="decimal" autocomplete="off" min="0" step="1" value="${esc(rent || 0)}">`, true)}
         ${lbl('ui.rent.start_date', `<input class="input" id="rentTDate" type="date" value="${esc(todayLocalISO())}">`)}
-        ${lbl('ui.rent.deposit', `<input class="input" id="rentTDeposit" type="number" inputmode="decimal" min="0" step="1" value="${esc(deposit)}">`, true)}
+        ${lbl('ui.rent.deposit', `<input class="input" id="rentTDeposit" type="number" inputmode="decimal" autocomplete="off" min="0" step="1" value="${esc(deposit)}">`, true)}
         <p class="rent-help">${et('ui.rent.deposit_note')}</p>
         <details class="rent-more" id="rentTMore"><summary>${et('ui.rent.more_tenancy')}</summary>
         ${phone2}
         <label class="rent-check"><input id="rentTProRate" type="checkbox"> ${et('ui.rent.pro_rate_first')}</label>
-        ${lbl('ui.rent.due_day', `<input class="input" id="rentTDay" type="number" min="1" max="28" step="1" value="${esc(defs.dueDay)}">`)}
-        ${lbl('ui.rent.increase_pct', `<input class="input" id="rentTPct" type="number" min="0" max="100" step="0.5" value="${esc(defs.increasePct)}">`)}
+        ${lbl('ui.rent.due_day', `<input class="input" id="rentTDay" type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="1" max="28" step="1" value="${esc(defs.dueDay)}">`)}
+        ${lbl('ui.rent.increase_pct', `<input class="input" id="rentTPct" type="number" inputmode="decimal" autocomplete="off" min="0" max="100" step="0.5" value="${esc(defs.increasePct)}">`)}
         ${elecFieldsHtml(mode)}
         ${newUnit ? `<div id="rentTMeterBox"${mode === 'meter' ? '' : ' hidden'}>
-            ${lbl('ui.rent.opening_reading', `<input class="input" id="rentTOpen" type="number" inputmode="decimal" min="0" step="0.01">`)}
-            ${lbl('ui.rent.meter_rate', `<input class="input" id="rentTRate" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(rate)}">`, true)}
+            ${lbl('ui.rent.opening_reading', `<input class="input" id="rentTOpen" type="number" inputmode="decimal" autocomplete="off" min="0" step="0.01">`)}
+            ${lbl('ui.rent.meter_rate', `<input class="input" id="rentTRate" type="number" inputmode="decimal" autocomplete="off" min="0" step="0.01" value="${esc(rate)}">`, true)}
         </div>` : ''}
         </details>
         <p id="rentTError" class="rent-field-error" role="alert" hidden></p>
@@ -346,9 +346,9 @@ async function unitDialog(title, unit, { withTenant = false, defs = null } = {})
     const ok = await c.dialog(`<h3>${esc(title)}</h3>
         ${lbl('ui.rent.unit_label', `<input class="input" id="rentUnitLabel" type="text" maxlength="60" value="${esc(unit?.label || '')}">`)}
         ${lbl('ui.rent.unit_type', `<select class="input" id="rentUnitType">${UNIT_TYPES.map(k => `<option value="${k}"${k === unitType(unit) ? ' selected' : ''}>${esc(c.typeLabel(k))}</option>`).join('')}</select>`)}
-        ${lbl('ui.rent.monthly_rent', `<input class="input" id="rentUnitRent" type="number" inputmode="decimal" min="0" step="1" value="${esc(unit?.rent ?? 0)}">`, true)}
+        ${lbl('ui.rent.monthly_rent', `<input class="input" id="rentUnitRent" type="number" inputmode="decimal" autocomplete="off" min="0" step="1" value="${esc(unit?.rent ?? 0)}">`, true)}
         <details class="rent-more"${unit?.floor || Number.isFinite(unit?.area) ? ' open' : ''}><summary>${et('ui.rent.more_unit')}</summary>
-        ${lbl('ui.rent.unit_area', `<input class="input" id="rentUnitArea" type="number" inputmode="decimal" min="0" step="1" value="${esc(unit?.area ?? '')}">`)}
+        ${lbl('ui.rent.unit_area', `<input class="input" id="rentUnitArea" type="number" inputmode="decimal" autocomplete="off" min="0" step="1" value="${esc(unit?.area ?? '')}">`)}
         ${lbl('ui.rent.unit_floor', `<input class="input" id="rentUnitFloor" type="text" maxlength="20" value="${esc(unit?.floor || '')}">`)}</details>
         ${withTenant ? tenantSectionHtml({ toggle: true, rent: unit?.rent ?? 0, newUnit: true, defs: defs || undefined }) : ''}`, withTenant ? { check: tenantCheck } : {});
     if (!ok) return null;

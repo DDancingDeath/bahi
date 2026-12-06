@@ -274,6 +274,7 @@ export const PhotoWeightsFlow = {
         const input = /** @type {HTMLInputElement} */ (el('input', 'input'));
         input.type = 'text';
         input.inputMode = 'decimal';
+        input.autocomplete = 'off';
         input.id = `pwWeight${i}`;
         input.value = row.text;
         input.setAttribute('aria-label', t('ui.photo_weights.weight_n', { n }));
