@@ -5,7 +5,8 @@
  */
 import fc from 'fast-check';
 import {
-    periodsUpTo, billLedger, itemView, billsSummary, billsDue, billsDueDays, checkEntry, checkItem, unusualBill, entryPeriods, dueDateOf, billsAfter
+    periodsUpTo, billLedger, itemView, billsSummary, billsDue, billsDueDays, checkEntry, checkItem, unusualBill, entryPeriods, dueDateOf, billsAfter,
+    usualAmountKeeps, usualAmountFrom
 } from '../../www/js/utils/recurring-bills.js';
 
 const MONTHS = [];
@@ -38,6 +39,15 @@ const oPaid = (item, p) => item.entries.filter(e => e.kind === 'pay' && oSlot(it
 function oBalance(item, upto) {
     return oPeriods(item, upto).reduce((s, p) => s + (oBill(item, p) ?? 0) - oPaid(item, p), 0);
 }
+// Paid ahead: payments for a period not counted yet (after upto's last period) are a credit on the item
+function oAhead(item, upto) {
+    const list = oPeriods(item, upto);
+    const last = list.length ? list[list.length - 1] : '';
+    return item.entries.filter(e => e.kind === 'pay' && oSlot(item, e.period) > last).reduce((s, e) => s + e.amount, 0);
+}
+// While a bill is owed, paid ahead stays a separate credit; else it nets the balance
+const oHeld = (item, upto) => (oBalance(item, upto) > 0 ? oBalance(item, upto) : oBalance(item, upto) - oAhead(item, upto));
+const oCredit = (item, upto) => (oHeld(item, upto) < 0 ? -oHeld(item, upto) : oHeld(item, upto) > 0 ? oAhead(item, upto) : 0);
 function oRow(item, p, today) {
     const list = oPeriods(item, p);
     const before = list.length > 1 ? oBalance(item, list[list.length - 2]) : 0;
@@ -52,9 +62,10 @@ function oRow(item, p, today) {
     // Overdue: still owed after this bill, and either its due date has passed or what was owed from before is not paid off
     const overdue = after > 0 && (today > due || paid < arrears);
     let state;
-    if (bill === null) state = 'nobill';
+    // An unpaid earlier bill is overdue even while this one's amount is not entered
+    if (overdue) state = 'overdue';
+    else if (bill === null) state = 'nobill';
     else if (after <= 0) state = 'paid';
-    else if (overdue) state = 'overdue';
     else if (x > 0) state = 'part';
     else state = 'due';
     return { period: p, due, bill, paid, opening: before, closing: after, owed: y, covered: Math.min(x, y), overdue, state };
@@ -119,7 +130,7 @@ describe('RB-1 … RB-7: each bill item, period by period', () => {
                 const o = oRow(item, r.period, today);
                 expect({ period: r.period, due: r.due, bill: r.bill, paid: r.paid, opening: r.opening, closing: r.closing, owed: r.owed, covered: r.covered, overdue: r.overdue, state: r.state }).toEqual(o);
             }
-            expect(balance).toBe(oBalance(item, upto));
+            expect(balance).toBe(oHeld(item, upto));
         }), { numRuns: 300 });
     });
 
@@ -134,9 +145,9 @@ describe('RB-8, RB-9: the page cards', () => {
     test('Due now, credit carried, Paid this month (by date) and the counts', () => {
         fc.assert(fc.property(fc.array(itemArb, { maxLength: 5 }), dayArb, (list, today) => {
             const s = billsSummary(list, today);
-            const balances = list.map(i => oBalance(i, today.slice(0, 7)));
+            const balances = list.map(i => oHeld(i, today.slice(0, 7)));
             expect(s.dueNow).toBe(balances.filter(b => b > 0).reduce((t, b) => t + b, 0));
-            expect(s.credit).toBe(balances.filter(b => b < 0).reduce((t, b) => t - b, 0));
+            expect(s.credit).toBe(list.map(i => oCredit(i, today.slice(0, 7))).reduce((t, b) => t + b, 0));
             expect(s.paidMonth).toBe(list.flatMap(i => i.entries).filter(e => e.kind === 'pay' && e.date.startsWith(today.slice(0, 7))).reduce((t, e) => t + e.amount, 0));
             const states = list.map(i => oPeriods(i, today.slice(0, 7))).map((ps, n) => (ps.length ? oRow(list[n], ps[ps.length - 1], today).state : null));
             for (const k of ['paid', 'part', 'due', 'overdue', 'nobill']) expect(s.counts[k]).toBe(states.filter(x => x === k).length);
@@ -262,12 +273,12 @@ describe('hand-computed examples (RB-6, RB-7, RB-11, stop)', () => {
     const water = { name: 'Water', cadence: 1, dueDay: 10, startMonth: '2026-01', expected: 0, active: true, endMonth: '',
         entries: [b('2026-01', 400), p('2026-01', 400, '2026-01-08'), b('2026-02', 500), p('2026-02', 200, '2026-02-12'), b('2026-03', 450)] };
 
-    test('RB-6 / RB-7 state by state on 5 Apr: paid, overdue (past due), overdue (carried in), amount not entered', () => {
+    test('RB-6 / RB-7 state by state on 5 Apr: paid, overdue (past due), overdue (carried in), and still overdue while the next amount is not entered', () => {
         expect(billLedger(water, '2026-04', '2026-04-05').periods.map(pick)).toEqual([
             ['2026-01', 400, 400, 0, 0, 400, 400, false, 'paid'],
             ['2026-02', 500, 200, 0, 300, 500, 200, true, 'overdue'],
             ['2026-03', 450, 0, 300, 750, 750, 0, true, 'overdue'],
-            ['2026-04', null, 0, 750, 750, 750, 0, true, 'nobill']
+            ['2026-04', null, 0, 750, 750, 750, 0, true, 'overdue']
         ]);
     });
 
@@ -305,5 +316,70 @@ describe('hand-computed examples (RB-6, RB-7, RB-11, stop)', () => {
         expect(itemView(paidAfter, '2027-01-05')).toMatchObject({ balance: -200, nextDue: null, current: { period: '2026-11', bill: 1000, paid: 1200, state: 'paid' } });
         // Not stopped, the same December bill is December's own
         expect(billLedger({ ...base, active: true, endMonth: '' }, '2026-12', '2026-12-05').periods.map(r => [r.period, r.bill])).toEqual([['2026-10', null], ['2026-11', 1000], ['2026-12', 1500]]);
+    });
+});
+describe('audit 2026-12-07: paid ahead, a new usual amount, month ends', () => {
+    const pay = (period, amount, date) => ({ id: `p${period}${amount}${date}`, kind: 'pay', period, date, amount, mode: 'online' });
+    const net = { name: 'Internet', cadence: 1, dueDay: 20, startMonth: '2026-10', expected: 999, active: true, endMonth: '', entries: [] };
+
+    test('a payment for next month is a credit now (RB-5, RB-8), not lost until its month', () => {
+        const item = { ...net, entries: [pay('2026-10', 999, '2026-10-18'), pay('2026-11', 999, '2026-11-18'), pay('2026-12', 999, '2026-12-06'), pay('2027-01', 999, '2026-12-06')] };
+        const v = itemView(item, '2026-12-07');
+        expect([v.current.state, v.balance, v.ahead]).toEqual(['paid', -999, 999]);
+        const s = billsSummary([item], '2026-12-07');
+        expect([s.dueNow, s.credit, s.paidMonth]).toEqual([0, 999, 1998]);
+        // In January the payment pays January's bill
+        const jan = itemView(item, '2027-01-21');
+        expect([jan.current.period, jan.current.state, jan.balance, jan.ahead]).toEqual(['2027-01', 'paid', 0, 0]);
+        // Paid ahead while December is still owed: December stays due (as on Today, RB-11); the payment is a credit beside it
+        const owing = { ...net, entries: [pay('2026-10', 999, '2026-10-18'), pay('2026-11', 999, '2026-11-18'), pay('2027-01', 400, '2026-12-06')] };
+        const o = billsSummary([owing], '2026-12-21');
+        expect([o.dueNow, o.credit, o.rows[0].current.state, o.rows[0].balance]).toEqual([999, 400, 'overdue', 999]);
+        expect(billsDue([owing], '2026-12-21').due).toBe(999);
+    });
+
+    test('an unpaid earlier bill stays overdue while the current amount is not entered', () => {
+        const elec = { name: 'Electricity', cadence: 1, dueDay: 15, startMonth: '2026-11', expected: 0, active: true, endMonth: '',
+            entries: [{ id: 'b1', kind: 'bill', period: '2026-11', date: '2026-11-10', amount: 3100 }, pay('2026-11', 2000, '2026-11-14')] };
+        const v = itemView(elec, '2026-12-07');
+        expect([v.current.period, v.current.bill, v.current.state, v.balance]).toEqual(['2026-12', null, 'overdue', 1100]);
+        expect(billsSummary([elec], '2026-12-07').counts).toMatchObject({ overdue: 1, nobill: 0 });
+        // Paid off: back to "amount not entered" (and RB-11 still counts it as missing once due)
+        const paid = { ...elec, entries: [...elec.entries, pay('2026-12', 1100, '2026-12-07')] };
+        expect(itemView(paid, '2026-12-07').current.state).toBe('nobill');
+        expect(billsDue([paid], '2026-12-13')).toEqual({ count: 1, due: 0, nobill: 1 });
+    });
+
+    test('a new usual amount from a chosen bill: earlier bills keep the old one', () => {
+        const rent = { name: 'Rent', cadence: 1, dueDay: 5, startMonth: '2026-09', expected: 15000, active: true, endMonth: '',
+            entries: [pay('2026-09', 15000, '2026-09-05'), pay('2026-10', 15000, '2026-10-05'), pay('2026-11', 15000, '2026-11-05'),
+                { id: 'bo', kind: 'bill', period: '2026-10', date: '2026-10-01', amount: 15500 }] };
+        // On 7 Dec, December's rent (due 5 Dec) has passed: the default is January's
+        expect(usualAmountFrom(rent, '2026-12-07')).toBe('2027-01');
+        expect(usualAmountFrom(rent, '2026-12-04')).toBe('2026-12');
+        const keeps = usualAmountKeeps(rent, '2027-01', '2026-12-07');
+        // October has its own bill; Sep, Nov and Dec took the usual amount
+        expect(keeps).toEqual([{ period: '2026-09', amount: 15000 }, { period: '2026-11', amount: 15000 }, { period: '2026-12', amount: 15000 }]);
+        const before = billLedger(rent, '2026-12', '2026-12-07').periods.map(r => [r.period, r.bill, r.closing, r.state]);
+        const after = { ...rent, expected: 18000, entries: [...rent.entries, ...keeps.map((k, i) => ({ id: `k${i}`, kind: 'bill', period: k.period, date: '2026-12-07', amount: k.amount }))] };
+        expect(billLedger(after, '2026-12', '2026-12-07').periods.map(r => [r.period, r.bill, r.closing, r.state])).toEqual(before);
+        expect(itemView(after, '2027-01-07').current).toMatchObject({ period: '2027-01', bill: 18000 });
+        // From December: December takes the new amount too
+        expect(usualAmountKeeps(rent, '2026-12', '2026-12-07').map(k => k.period)).toEqual(['2026-09', '2026-11']);
+        // No usual amount before: nothing to keep
+        expect(usualAmountKeeps({ ...rent, expected: 0 }, '2027-01', '2026-12-07')).toEqual([]);
+    });
+
+    test('month ends: due on the 28th in February; a quarter across a year end; a yearly bill', () => {
+        const feb = { name: 'Water', cadence: 1, dueDay: 28, startMonth: '2027-02', expected: 300, active: true, endMonth: '', entries: [] };
+        expect(dueDateOf(feb, '2027-02')).toBe('2027-02-28');
+        expect(itemView(feb, '2027-02-28').current.state).toBe('due');
+        expect(itemView(feb, '2027-03-01').current).toMatchObject({ period: '2027-03', state: 'overdue', opening: 300 });
+        expect(checkItem({ name: 'Rent', cadence: 1, dueDay: '31', startMonth: '2026-12', expected: '' }, '2026-12')).toEqual({ error: 'msg.rbills.bad_due_day' });
+        const q = { name: 'Water', cadence: 3, dueDay: 10, startMonth: '2026-03', expected: 1200, active: true, endMonth: '', entries: [] };
+        expect(periodsUpTo(q, '2027-04')).toEqual(['2026-03', '2026-06', '2026-09', '2026-12', '2027-03']);
+        expect(itemView({ ...q, entries: ['2026-03', '2026-06', '2026-09', '2026-12'].map(m => pay(m, 1200, `${m}-07`)) }, '2027-01-15').nextDue).toBe('2027-03-10');
+        const lic = { name: 'Licence', cadence: 12, dueDay: 28, startMonth: '2026-04', expected: 5000, active: true, endMonth: '', entries: [pay('2026-04', 5000, '2026-04-20')] };
+        expect(itemView(lic, '2026-12-07')).toMatchObject({ balance: 0, nextDue: '2027-04-28' });
     });
 });

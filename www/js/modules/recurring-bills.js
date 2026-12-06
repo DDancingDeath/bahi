@@ -18,12 +18,13 @@ import { formatMonth, formatDay, todayLocalISO } from '../utils/dates.js';
 import * as repo from '../firebase/repos/recurring-bills.js';
 import {
     MAX_NAME, MAX_NOTE, MAX_DUE_DAY, CADENCES, balanceParts, billsSummary, billsDueDays, checkItem, checkEntry,
-    entryPeriods, unusualBill, isMonthKey, periodOf, monthKeyOf, billsAfter
+    entryPeriods, unusualBill, isMonthKey, periodOf, monthKeyOf, billsAfter, periodsUpTo, usualAmountFrom, usualAmountKeeps, cadenceOf, creditOf
 } from '../utils/recurring-bills.js';
 import { saveBillsDue } from '../utils/pay-reminder.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { askReason } from '../ui/bill-status.js';
 import { infoTipHtml } from '../ui/info-tip.js';
+import { disclosureHtml } from '../ui/disclosure.js';
 import { canOpenTab, canVoidExpenseWith } from '../utils/role-access.js';
 import { validateExpenseEntry } from '../utils/expense-entry.js';
 import { backdatedCash } from '../utils/bill-date.js';
@@ -36,7 +37,8 @@ const et = (key, p) => esc(t(key, p));
 const byId = (id) => document.getElementById(id);
 const val = (id) => (byId(id)?.value ?? '').trim();
 const monthName = (key) => formatMonth(`${key}-01`, { lang: getLang() });
-const dayName = (day) => formatDay(day, { lang: getLang() });
+/** "5 Dec" (the year only when it is not this year). */
+const dayName = (day) => formatDay(day, { lang: getLang(), year: String(day).slice(0, 4) !== todayLocalISO().slice(0, 4) });
 const today = () => todayLocalISO();
 const role = () => AppState.userRole;
 const isOwner = () => role() === 'owner';
@@ -74,6 +76,15 @@ function stateText(row) {
 }
 
 const stateTag = (row) => (row ? `<span class="tag ${esc(STATE_TAGS[row.state])}" data-rb-state="${esc(row.state)}">${esc(stateText(row))}</span>` : '');
+/** Bill by bill: the state in a word (the Bill and Paid columns hold the amounts). */
+const SHORT_KEYS = { paid: 'ui.rbills.state_paid', part: 'ui.rbills.short_part', due: 'ui.rbills.short_due', overdue: 'ui.rbills.short_overdue', nobill: 'ui.rbills.short_nobill' };
+const shortTag = (row) => `<span class="tag ${esc(STATE_TAGS[row.state])}" data-rb-state="${esc(row.state)}">${et(SHORT_KEYS[row.state])}</span>`;
+
+/** The list row's second line: only a credit (paid more, or ahead) adds to the state tag. */
+function creditLine(v) {
+    const advance = creditOf(v);
+    return advance > 0 ? `<span class="row-meta"><span class="tone-info">${et('ui.rbills.credit', { amount: formatRupees(advance) })}</span></span>` : '';
+}
 
 function balanceLine(balance) {
     const { left, advance } = balanceParts(balance);
@@ -82,16 +93,20 @@ function balanceLine(balance) {
     return `<span class="tone-muted">${et('ui.rbills.nothing_left')}</span>`;
 }
 
-const metric = (id, key, amount) => `<div class="metric"><div class="metric-label">${et(key)}</div><div class="metric-value" data-rb="${esc(id)}">${moneyText(amount)}</div></div>`;
+const metric = (id, key, amount, span = false) => `<div class="metric${span ? ' metric-span' : ''}"><div class="metric-label">${et(key)}</div><div class="metric-value" data-rb="${esc(id)}">${moneyText(amount)}</div></div>`;
+
+const COUNT_KEYS = [['overdue', 'ui.rbills.n_overdue'], ['due', 'ui.rbills.n_due'], ['part', 'ui.rbills.n_part'], ['nobill', 'ui.rbills.n_nobill'], ['paid', 'ui.rbills.n_paid']];
 
 function renderSummary(sum) {
+    const counts = COUNT_KEYS.filter(([k]) => sum.counts[k] > 0)
+        .map(([k, key]) => `<span class="tone-${esc(STATE_TAGS[k])}" data-rb-count="${esc(k)}">${et(key, { n: sum.counts[k] })}</span>`).join(' · ');
     return `<div class="panel metrics rb-metrics">
             ${metric('RB-8', 'ui.rbills.due_now', sum.dueNow)}
             ${metric('RB-9', 'ui.rbills.paid_month', sum.paidMonth)}
-            ${metric('RB-5', 'ui.rbills.credit_total', sum.credit)}
+            ${sum.credit > 0 ? metric('RB-5', 'ui.rbills.credit_total', sum.credit, true) : ''}
         </div>
         <div class="rb-actions rb-list-head">
-            <p class="tone-muted rb-counts">${et('ui.rbills.counts', sum.counts)}</p>
+            <p class="rb-counts">${counts}</p>
             ${canManage() ? `<button type="button" class="btn btn-tonal rb-add" data-onclick="recurring.showForm('add')">${icon('plus', 'i-sm')} ${et('ui.rbills.add')}</button>` : ''}
         </div>`;
 }
@@ -107,11 +122,13 @@ function renderRow(v) {
     const open = state.open === v.item.id;
     return `<button type="button" class="row${open ? ' selected' : ''}" data-rbill="${esc(v.item.id)}" aria-expanded="${open}" data-onclick="recurring.open('${js(v.item.id)}')">
             <span class="row-main"><span class="row-title">${esc(v.item.name)}</span><span class="row-meta">${esc(rowMeta(v))}</span></span>
-            <span class="row-trail">${stateTag(v.current)}<span class="row-meta">${balanceLine(v.balance)}</span></span>
+            <span class="row-trail">${stateTag(v.current)}${creditLine(v)}</span>
         </button>`;
 }
 
 const label = (id, key) => `<label for="${esc(id)}">${et(key)}</label>`;
+/** A label with its explanation behind ⓘ (docs/design-system.md, Info tip). */
+const labelTip = (id, key, tipKey) => `<span class="rb-label">${label(id, key)}${infoTipHtml(t(tipKey))}</span>`;
 const options = (pairs, chosen) => pairs.map(([v, text]) => `<option value="${esc(v)}"${String(v) === String(chosen) ? ' selected' : ''}>${esc(text)}</option>`).join('');
 
 function formActions(save) {
@@ -129,12 +146,12 @@ function renderItemForm(item) {
     return `<div class="panel panel-pad rb-form" id="${editing ? 'rbEditForm' : 'rbAddForm'}">
             <h3>${et(editing ? 'ui.rbills.edit' : 'ui.rbills.add')}</h3>
             <div class="field">${label('rbName', 'ui.rbills.name')}<input class="input" id="rbName" list="rbNames" maxlength="${esc(MAX_NAME)}" autocomplete="off" value="${esc(item?.name || '')}"><datalist id="rbNames">${names}</datalist></div>
-            <div class="field">${label('rbCadence', 'ui.rbills.cadence')}<select class="input" id="rbCadence"${lock}>${options(CADENCES.map(c => [c, t(CADENCE_KEYS[c])]), item?.cadence || 1)}</select></div>
+            <div class="field">${labelTip('rbCadence', 'ui.rbills.cadence', fixed ? 'ui.rbills.fixed_help' : 'ui.rbills.cadence_help')}<select class="input" id="rbCadence"${lock}>${options(CADENCES.map(c => [c, t(CADENCE_KEYS[c])]), item?.cadence || 1)}</select></div>
             <div class="field">${label('rbDueDay', 'ui.rbills.due_day')}<input class="input" id="rbDueDay" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" max="${esc(MAX_DUE_DAY)}" step="1" value="${esc(item?.dueDay || 10)}"></div>
             <div class="field">${label('rbStart', 'ui.rbills.start_month')}<input class="input" id="rbStart" type="month" value="${esc(item?.startMonth || monthKeyOf(new Date()))}"${lock}></div>
             <div class="field">${label('rbExpected', 'ui.rbills.expected')}<input class="input" id="rbExpected" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="0" step="1" value="${esc(item?.expected || '')}"></div>
+            ${editing && Number(item.expected) > 0 && periodsUpTo(item, today().slice(0, 7)).length ? `<div class="field">${label('rbExpFrom', 'ui.rbills.expected_from')}<select class="input" id="rbExpFrom">${options(entryPeriods(item, today()).slice(-24).reverse().map(p => [p, monthName(p)]), usualAmountFrom(item, today()))}</select></div>` : ''}
             <div class="field">${label('rbNote', 'ui.rbills.note')}<input class="input" id="rbNote" maxlength="${esc(MAX_NOTE)}" autocomplete="off" value="${esc(item?.note || '')}"></div>
-            <p class="tone-muted">${et(fixed ? 'ui.rbills.fixed_help' : 'ui.rbills.cadence_help')}</p>
             ${formActions(editing ? 'saveEdit' : 'saveItem')}
         </div>`;
 }
@@ -143,11 +160,16 @@ function periodOptions(v, chosen) {
     return options(entryPeriods(v.item, today()).slice(-24).reverse().map(p => [p, t('ui.rbills.period_option', { month: monthName(p), date: dayName(`${p}-${String(v.item.dueDay).padStart(2, '0')}`) })]), chosen);
 }
 
-/** The period a new entry is for: the current one; a bill already entered for it moves a new bill to the next. */
+/**
+ * The period a new entry is for: the current one; a bill already entered for it moves a new bill to the next,
+ * and a payment once the current one is paid (paying ahead).
+ */
 function defaultPeriod(v, kind) {
     const periods = entryPeriods(v.item, today());
     const current = v.current?.period || periods[0];
-    if (kind === 'bill' && v.current?.source === 'entered') return periods[periods.indexOf(current) + 1] || current;
+    const next = periods[periods.indexOf(current) + 1] || current;
+    if (kind === 'bill' && v.current?.source === 'entered') return next;
+    if (kind === 'pay' && v.current?.state === 'paid' && v.balance <= 0) return next;
     return current;
 }
 
@@ -159,8 +181,7 @@ function renderBillForm(v) {
     return `<div class="panel panel-pad rb-form" id="rbBillForm">
             <h3>${et('ui.rbills.enter_bill', { name: v.item.name })}</h3>
             <div class="field">${label('rbPeriod', 'ui.rbills.period')}<select class="input" id="rbPeriod">${periodOptions(v, state.unusual?.period || defaultPeriod(v, 'bill'))}</select></div>
-            <div class="field">${label('rbAmount', 'ui.rbills.bill_amount')}<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="rbAmount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="0" step="1" value="${esc(state.unusual?.amount ?? '')}"></div></div>
-            <p class="tone-muted">${et('ui.rbills.bill_help')}</p>
+            <div class="field">${labelTip('rbAmount', 'ui.rbills.bill_amount', 'ui.rbills.bill_help')}<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="rbAmount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="0" step="1" value="${esc(state.unusual?.amount ?? '')}"></div></div>
             ${warn}
             ${formActions('saveBill')}
         </div>`;
@@ -182,7 +203,8 @@ function expenseChoices(p) {
 function renderPayForm(v) {
     const p = state.pay;
     const have = p.inExp === 'have';
-    const amount = p.amount !== '' ? p.amount : (Math.max(0, v.balance) || '');
+    const ahead = !p.period && defaultPeriod(v, 'pay') !== (v.current?.period || '');
+    const amount = p.amount !== '' ? p.amount : (Math.max(0, v.balance) || (ahead && v.item.expected) || '');
     return `<div class="panel panel-pad rb-form" id="rbPayForm">
             <h3>${et('ui.rbills.record', { name: v.item.name })}</h3>
             <div class="field">${label('rbAmount', 'ui.rbills.amount')}<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="rbAmount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" step="1" value="${esc(amount)}" data-onchange="recurring.keep()"></div></div>
@@ -191,7 +213,7 @@ function renderPayForm(v) {
             ${seg('ui.rbills.in_expenses', 'inExp', [['new', 'ui.rbills.add_to_expenses'], ['have', 'ui.rbills.already_in_expenses']], p.inExp)}
             ${have ? expenseChoices(p) : seg('ui.rbills.mode', 'mode', Object.entries(MODE_KEYS), p.mode)}
             <div class="field">${label('rbPayNote', 'ui.rbills.pay_note')}<input class="input" id="rbPayNote" maxlength="${esc(MAX_NOTE)}" autocomplete="off" value="${esc(p.note)}"></div>
-            <p class="tone-muted rb-hint">${et('ui.rbills.counts_once')} ${infoTipHtml(t(have ? 'ui.rbills.counts_once_have' : 'ui.rbills.counts_once_new'))}</p>
+            <div class="tone-muted rb-hint">${et('ui.rbills.counts_once')} ${infoTipHtml(t(have ? 'ui.rbills.counts_once_have' : 'ui.rbills.counts_once_new'))}</div>
             ${formActions('savePay')}
         </div>`;
 }
@@ -199,8 +221,7 @@ function renderPayForm(v) {
 function renderStopForm(v) {
     return `<div class="panel panel-pad rb-form" id="rbStopForm">
             <h3>${et('ui.rbills.stop')}</h3>
-            <div class="field">${label('rbLastMonth', 'ui.rbills.last_month')}<input class="input" id="rbLastMonth" type="month" min="${esc(v.item.startMonth)}" value="${esc(v.current?.period || v.item.startMonth)}"></div>
-            <p class="tone-muted">${et('ui.rbills.stop_help')}</p>
+            <div class="field">${labelTip('rbLastMonth', 'ui.rbills.last_month', 'ui.rbills.stop_help')}<input class="input" id="rbLastMonth" type="month" min="${esc(v.item.startMonth)}" value="${esc(v.current?.period || v.item.startMonth)}"></div>
             ${formActions('saveStop')}
         </div>`;
 }
@@ -209,16 +230,13 @@ function renderPeriods(v) {
     const shown = v.periods.slice(-24).reverse();
     if (!shown.length) return emptyState({ icon: 'calendar', title: t('ui.rbills.no_periods') });
     const rows = shown.map(r => `<tr data-period="${esc(r.period)}">
-            <td>${esc(monthName(r.period))}</td>
-            <td>${esc(dayName(r.due))}</td>
-            <td class="num">${r.bill === null ? '—' : moneyText(r.bill)}${r.source === 'expected' ? ` <span class="tone-muted">${et('ui.rbills.expected_mark')}</span>` : ''}</td>
+            <td>${esc(monthName(r.period))}<span class="rb-sub tone-muted">${esc(dayName(r.due))}</span></td>
+            <td class="num">${r.bill === null ? '—' : moneyText(r.bill)}${r.source === 'expected' ? `<span class="rb-sub tone-muted">${et('ui.rbills.expected_mark')}</span>` : ''}</td>
             <td class="num">${moneyText(r.paid)}</td>
-            <td class="num">${r.opening ? moneyText(r.opening) : ''}</td>
-            <td>${stateTag(r)}</td>
-            <td>${balanceLine(r.closing)}</td>
+            <td>${shortTag(r)}${r.closing < 0 ? `<span class="rb-sub tone-info">${et('ui.rbills.credit_short', { amount: formatRupees(-r.closing) })}</span>` : ''}</td>
         </tr>`).join('');
-    return `<div class="scroll-cue"><div class="scroll-cue-inner"><table class="table">
-            <thead><tr><th>${et('ui.rbills.period')}</th><th>${et('ui.rbills.col_due')}</th><th>${et('ui.rbills.col_bill')}</th><th>${et('ui.rbills.col_paid')}</th><th>${et('ui.rbills.col_carried_in')}</th><th>${et('ui.rbills.col_state')}</th><th>${et('ui.rbills.col_balance')}</th></tr></thead>
+    return `<div class="scroll-cue"><div class="scroll-cue-inner"><table class="table rb-periods">
+            <thead><tr><th>${et('ui.rbills.period')}</th><th class="num">${et('ui.rbills.col_bill')}</th><th class="num">${et('ui.rbills.col_paid')}</th><th>${et('ui.rbills.col_state')}</th></tr></thead>
             <tbody>${rows}</tbody></table></div></div>`;
 }
 
@@ -258,27 +276,36 @@ function renderEntries(item) {
 function renderDetail(v) {
     const it = v.item;
     const manage = canManage();
+    const stopped = it.active === false;
     const form = state.form === 'bill' && manage ? renderBillForm(v) : state.form === 'pay' ? renderPayForm(v)
         : state.form === 'edit' && manage ? renderItemForm(it) : state.form === 'stop' && manage ? renderStopForm(v) : '';
-    const stop = it.active === false || !manage ? '' : `<button type="button" class="btn btn-tonal btn-sm" data-onclick="recurring.showForm('stop')">${et('ui.rbills.stop')}</button>`;
     const keep = manage
         ? `<button type="button" class="btn btn-tonal btn-sm" data-onclick="recurring.showForm('bill')">${et('ui.rbills.enter_bill_btn')}</button>` : '';
-    const edit = manage ? `<button type="button" class="btn btn-tonal btn-sm" data-onclick="recurring.showForm('edit')">${et('ui.rbills.edit')}</button>` : '';
+    const more = !manage ? [] : [
+        `<button type="button" class="btn btn-sm btn-ghost" data-onclick="recurring.showForm('edit')">${icon('sliders', 'i-sm')}${et('ui.rbills.edit')}</button>`,
+        stopped
+            ? `<button type="button" class="btn btn-sm btn-ghost" data-onclick="recurring.restart()">${icon('refresh', 'i-sm')}${et('ui.rbills.restart')}</button>`
+            : `<button type="button" class="btn btn-sm btn-ghost" data-onclick="recurring.showForm('stop')">${icon('x', 'i-sm')}${et('ui.rbills.stop')}</button>`,
+        isOwner() && !(it.entries || []).length && !Object.keys(it.linked || {}).length
+            ? `<button type="button" class="btn btn-sm btn-ghost" data-onclick="recurring.deleteItem()">${icon('trash', 'i-sm')}${et('ui.rbills.delete')}</button>` : ''
+    ].filter(Boolean);
+    const menu = more.length ? `<details class="menu rb-more">
+                    <summary class="btn btn-sm btn-ghost btn-icon" aria-label="${et('ui.rbills.more_actions')}" title="${et('ui.rbills.more_actions')}">${icon('dots', 'i-sm')}</summary>
+                    <div class="panel menu-list">${more.join('')}</div>
+                </details>` : '';
     return `<section class="panel panel-pad rb-detail" id="rbDetail">
-            <h3>${esc(it.name)}</h3>
+            <div class="rb-detail-head"><h3>${esc(it.name)}</h3>${menu}</div>
             ${it.note ? `<p class="tone-muted">${esc(it.note)}</p>` : ''}
-            <p>${balanceLine(v.balance)}${v.nextDue ? ` · ${et('ui.rbills.next_due', { date: dayName(v.nextDue) })}` : ''}</p>
+            <p>${balanceLine(v.balance)}${v.balance > 0 && v.ahead > 0 ? ` · <span class="tone-info">${et('ui.rbills.credit', { amount: formatRupees(v.ahead) })}</span>` : ''}${v.nextDue ? ` · ${et('ui.rbills.next_due', { date: dayName(v.nextDue) })}` : ''}</p>
             <div class="rb-actions">
+                <button type="button" class="btn btn-primary btn-sm" data-onclick="recurring.showForm('pay')">${et('ui.rbills.record_btn')}</button>
                 ${keep}
-                <button type="button" class="btn btn-tonal btn-sm" data-onclick="recurring.showForm('pay')">${et('ui.rbills.record_btn')}</button>
-                ${edit}
-                ${stop}
             </div>
             ${form}
             <h4>${et('ui.rbills.by_period')}</h4>
             ${renderPeriods(v)}
             <h4>${et('ui.rbills.entries')}</h4>
-            <div class="panel">${renderEntries(it)}</div>
+            <div class="panel rb-entries">${renderEntries(it)}</div>
         </section>`;
 }
 
@@ -298,16 +325,26 @@ export function render() {
     const sum = billsSummary(state.items, today());
     const rows = [...sum.rows].sort((a, b) => (a.item.active === false) - (b.item.active === false)
         || String(a.nextDue || '9999').localeCompare(String(b.nextDue || '9999')) || a.item.name.localeCompare(b.item.name));
+    // Stopped bills with nothing left either way fold into one closed row
+    const ended = (v) => v.item.active === false && v.balance === 0;
+    const live = rows.filter(v => !ended(v));
+    const done = rows.filter(ended);
     const open = rows.find(v => v.item.id === state.open);
-    const list = rows.length
-        ? `<div class="panel rb-list">${rows.map(renderRow).join('')}</div>`
-        : emptyState({ icon: 'receipt', title: t('ui.rbills.none') });
+    const detail = open ? renderDetail(open) : '';
+    // The open bill's details sit right under its row
+    const panel = (list) => (list.length ? `<div class="panel rb-list">${list.map(renderRow).join('')}</div>` : '');
+    const at = open && !ended(open) ? live.indexOf(open) + 1 : 0;
+    const liveHtml = at ? `${panel(live.slice(0, at))}${detail}${panel(live.slice(at))}` : panel(live);
+    const doneHtml = done.length ? `<div class="panel rb-ended">${disclosureHtml({
+        key: 'rb-stopped', id: 'rbStopped', line: true, title: et('ui.rbills.stopped_list'), summary: `<strong>${esc(done.length)}</strong>`,
+        body: `<div class="rb-list">${done.map(renderRow).join('')}</div>`
+    })}</div>${open && ended(open) ? detail : ''}` : '';
+    const list = rows.length ? `${liveHtml}${doneHtml}` : emptyState({ icon: 'receipt', title: t('ui.rbills.none') });
     const linking = expenseOf(state.linkExp);
     const pickNote = linking ? `<p class="notice info" id="rbLinkPick">${et('ui.rbills.link_pick', { amount: formatRupees(linking.amount), date: dayName(expenseDayOf(linking)) })}</p>` : '';
     root.innerHTML = `${pickNote}${renderSummary(sum)}
         ${state.form === 'add' ? renderItemForm(null) : ''}
-        ${list}
-        ${open ? renderDetail(open) : ''}`;
+        ${list}`;
 }
 
 function ensureCss() {
@@ -438,10 +475,45 @@ export async function saveEdit() {
     if (error) return warn(error);
     if (it.endMonth && item.startMonth > it.endMonth) return warn('msg.rbills.bad_month');
     const patch = fixed ? { name: item.name, dueDay: item.dueDay, expected: item.expected, note: item.note } : item;
+    // A new usual amount counts from the chosen bill on: earlier bills that took the old one keep it (RB-2)
+    const from = val('rbExpFrom');
+    const sameSchedule = item.cadence === cadenceOf(it) && item.startMonth === it.startMonth;
+    const keeps = sameSchedule && item.expected !== (Number(it.expected) || 0) && isMonthKey(from) ? usualAmountKeeps(it, from, today()) : [];
     await save('rbills.edit', async () => {
+        for (const k of keeps) {
+            const entry = { id: newId(), kind: 'bill', period: k.period, date: today(), amount: k.amount };
+            await repo.addEntry(it.id, entry);
+            it.entries = [...(it.entries || []), entry];
+        }
         await repo.updateBillItem(it.id, patch);
         Object.assign(it, patch);
     }, 'msg.rbills.saved');
+}
+
+/** Owner and managers: a stopped bill comes back; bills between are due again (a skipped one is entered as 0). */
+export async function restart() {
+    const it = openItem();
+    if (!it || it.active !== false || !canManage() || Helpers.isBusy('rbills.restart')) return;
+    const ok = await UIManager.showModal(t('msg.rbills.restart_confirm', { name: it.name }), t('ui.rbills.restart'), true, { confirmLabel: t('ui.rbills.restart') });
+    if (!ok) return;
+    const patch = { active: true, endMonth: '' };
+    await save('rbills.restart', async () => {
+        await repo.updateBillItem(it.id, patch);
+        Object.assign(it, patch);
+    }, 'msg.rbills.restarted', { name: it.name });
+}
+
+/** Owner: removes a bill added by mistake (nothing recorded on it). */
+export async function deleteItem() {
+    const it = openItem();
+    if (!it || !isOwner() || (it.entries || []).length || Object.keys(it.linked || {}).length || Helpers.isBusy('rbills.delete')) return;
+    const ok = await UIManager.showModal(t('msg.rbills.delete_confirm', { name: it.name }), t('ui.rbills.delete'), true, { confirmLabel: t('ui.rbills.delete'), danger: true });
+    if (!ok) return;
+    await save('rbills.delete', async () => {
+        await repo.deleteBillItem(it.id);
+        state.items = state.items.filter(x => x.id !== it.id);
+        state.open = '';
+    }, 'msg.rbills.deleted', { name: it.name });
 }
 
 /** Enters (or corrects) a period's bill amount; a bill over 3× the last one asks once ("Yes, it's right"). */
@@ -602,4 +674,4 @@ export function reset() {
     Object.assign(state, { items: [], loaded: false, error: false, open: '', form: '', seq: state.seq + 1, unusual: null, linkExp: '' });
 }
 
-export const RecurringBillsManager = { init, render, reset, open, showForm, cancel, saveItem, saveEdit, saveBill, savePay, saveStop, removeEntry, refreshBillsDue, keep, pick, addToMoney, linkFrom };
+export const RecurringBillsManager = { init, render, reset, open, showForm, cancel, saveItem, saveEdit, saveBill, savePay, saveStop, removeEntry, refreshBillsDue, keep, pick, addToMoney, linkFrom, restart, deleteItem };

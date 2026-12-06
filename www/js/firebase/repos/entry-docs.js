@@ -27,6 +27,10 @@ export function entryDocs(name) {
         async update(id, patch) {
             await coll().doc(id).update({ ...patch, ...stamp() });
         },
+        /** Deletes a document (firestore.rules: owner only). */
+        async deleteDoc(id) {
+            await coll().doc(String(id)).delete();
+        },
         async addEntry(id, entry) {
             await coll().doc(id).update({ entries: fv().arrayUnion(entry), ...stamp() });
         },

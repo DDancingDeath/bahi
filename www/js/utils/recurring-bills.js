@@ -121,16 +121,21 @@ export const billsAfter = (item, last) => [...new Set(entriesOf(item).filter(e =
  * @param {BillItem} item
  * @param {string} upto 'YYYY-MM'
  * @param {string} today 'YYYY-MM-DD'
- * @returns {{periods: PeriodRow[], balance: number}}
+ * @returns {{periods: PeriodRow[], balance: number, ahead: number}} balance: the last period's RB-5, less
+ *   `ahead` (what was paid for periods not counted yet) when nothing is owed; while something is owed, `ahead`
+ *   stays a separate credit (creditOf)
  */
 export function billLedger(item, upto, today) {
     const list = periodsUpTo(item, upto);
     const bills = billsByPeriod(item);
     const paidBy = new Map();
+    const last = list.length ? list[list.length - 1] : '';
+    let ahead = 0;
     for (const e of entriesOf(item)) {
         if (e.kind !== 'pay') continue;
         const p = periodOf(item, e.period);
-        paidBy.set(p, (paidBy.get(p) || 0) + Number(e.amount));
+        if (p > last) ahead += Number(e.amount);
+        else paidBy.set(p, (paidBy.get(p) || 0) + Number(e.amount));
     }
     const expected = Number(item?.expected) > 0 ? Number(item.expected) : 0;
     /** @type {PeriodRow[]} */
@@ -145,11 +150,13 @@ export function billLedger(item, upto, today) {
         const owed = (bill ?? 0) + Math.max(0, opening);
         const covered = closing <= 0 ? owed : owed - closing;
         const overdue = closing > 0 && (today > due || paid < opening);
-        const state = bill === null ? 'nobill' : closing <= 0 ? 'paid' : overdue ? 'overdue' : covered > 0 ? 'part' : 'due';
+        // An unpaid earlier bill stays overdue while this one's amount is not entered yet
+        const state = overdue ? 'overdue' : bill === null ? 'nobill' : closing <= 0 ? 'paid' : covered > 0 ? 'part' : 'due';
         periods.push({ period, due, bill, source: entered ? 'entered' : bill === null ? null : 'expected', paid, opening, closing, owed, covered, overdue, state });
         opening = closing;
     }
-    return { periods, balance: opening };
+    // Paid ahead nets a settled balance; with a bill still unpaid it stays a separate credit (RB-5)
+    return { periods, balance: opening > 0 ? opening : opening - ahead, ahead };
 }
 
 /**
@@ -160,7 +167,7 @@ export function billLedger(item, upto, today) {
  * @param {string} today 'YYYY-MM-DD'
  */
 export function itemView(item, today) {
-    const { periods, balance } = billLedger(item, today.slice(0, 7), today);
+    const { periods, balance, ahead } = billLedger(item, today.slice(0, 7), today);
     const current = periods.length ? periods[periods.length - 1] : null;
     let nextDue = null;
     if (current && current.state !== 'paid') nextDue = current.due;
@@ -168,12 +175,19 @@ export function itemView(item, today) {
         const p = nextPeriod(item, current ? current.period : null);
         nextDue = p ? dueDateOf(item, p) : null;
     }
-    return { item, periods, balance, current, nextDue };
+    return { item, periods, balance, ahead, current, nextDue };
 }
 
 /**
+ * RB-5 credit of an item: what was paid more (balance below 0, paid ahead included), or, while a bill is still
+ * owed, what was paid ahead for a later one.
+ * @param {{balance: number, ahead?: number}} v itemView
+ */
+export const creditOf = (v) => (v.balance < 0 ? -v.balance : v.balance > 0 ? Number(v.ahead) || 0 : 0);
+
+/**
  * The page on `today` (RB-8, RB-9 and the counts): RB-8 Due now = Σ balances above 0 (RB-5 at the end
- * of this month: every bill due this month or earlier, still unpaid), credit = Σ balances below 0,
+ * of this month: every bill due this month or earlier, still unpaid), credit = Σ creditOf,
  * RB-9 Paid this month = Σ payments whose date is in this month, whatever period they pay.
  * @param {BillItem[]} items
  * @param {string} today 'YYYY-MM-DD'
@@ -187,7 +201,7 @@ export function billsSummary(items, today) {
     const rows = (items || []).map((item) => {
         const v = itemView(item, today);
         if (v.balance > 0) dueNow += v.balance;
-        else credit -= v.balance;
+        credit += creditOf(v);
         for (const e of entriesOf(item)) if (e.kind === 'pay' && String(e.date || '').slice(0, 7) === month) paidMonth += Number(e.amount);
         if (v.current) counts[/** @type {'paid'|'part'|'due'|'overdue'|'nobill'} */ (v.current.state)]++;
         return v;
@@ -300,4 +314,26 @@ export function unusualBill(item, period, amount) {
     const earlier = [...billsByPeriod(item)].filter(([p]) => p < period).sort((a, b) => a[0].localeCompare(b[0]));
     const last = earlier.length ? earlier[earlier.length - 1][1] : Number(item?.expected) || 0;
     return last > 0 && amount > UNUSUAL_FACTOR * last ? last : null;
+}
+
+/**
+ * A new usual amount counts from `from` on (RB-2): the earlier periods that took the old usual amount (no
+ * amount entered) keep it as an entered bill, so their balances and states stay as they were.
+ * @param {BillItem} item the item before the change
+ * @param {string} from 'YYYY-MM': the first period the new amount is for
+ * @param {string} today 'YYYY-MM-DD'
+ * @returns {{period: string, amount: number}[]} oldest first
+ */
+export function usualAmountKeeps(item, from, today) {
+    const expected = Number(item?.expected) > 0 ? Number(item.expected) : 0;
+    if (!expected) return [];
+    return billLedger(item, today.slice(0, 7), today).periods
+        .filter(r => r.period < from && r.source === 'expected')
+        .map(r => ({ period: r.period, amount: expected }));
+}
+
+/** The first bill a new usual amount is for by default: the first one not due yet (else the next period). */
+export function usualAmountFrom(/** @type {BillItem} */ item, /** @type {string} */ today) {
+    const list = entryPeriods(item, today);
+    return list.find(p => dueDateOf(item, p) >= today) || list[list.length - 1] || item.startMonth;
 }

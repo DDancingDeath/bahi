@@ -60,6 +60,7 @@ this repo.
 | D-031 | Billing payment rows: tick boxes instead of "Fill" | Accepted |
 | D-032 | Expenses: Edit, saved as a replacement (nothing lost on Cancel) | Accepted |
 | D-033 | AI answers in Ask: AI first, shop data may go to Gemini, contact info never | Accepted |
+| D-034 | Recurring bills audit: paid ahead is a credit, a new usual amount keeps the past | Accepted |
 
 ---
 
@@ -268,3 +269,10 @@ this repo.
 - **Decision** With the owner's per-phone switch on (off by default; owner only; live and test builds) and the phone online, every Ask question goes to Gemini (`gemini-3.5-flash-lite`, Firebase AI Logic, App Check) first; it answers through read-only tools that reuse the pages' functions, the word parser and the owner guide. Gemini may receive shop data (bill lines, items, rates, amounts, party names, notes, dates) but **never contact info**: one sanitizer strips phones, e-mails, UPI IDs and contact links from the question and every tool result and drops contact / account / token fields. Guardrails: allow-list, schema checks, size caps, 8 calls, 50 a day and 5 a minute per phone, numeric grounding, no links or "I changed it" claims, a kill switch for all phones in `settings/app`, fallback to the word parser.
 - **Consequences** No rules change; ≤ 1 read a minute while asking. Cost on the free tier $0 within Google's quota (ai.md "Cost").
 - **Confirmation** `www/js/__tests__/ask-ai.test.js` (scrubber, allow-list, caps, grounding, red team, fallbacks, roles), `tests/ci/ask-ai-evals.test.js` (golden set), `tests/ci/help-index.test.js`.
+
+### D-034 — Recurring bills audit: paid ahead is a credit, a new usual amount keeps the past
+- **Status** Accepted · **Date** 2026-12-07 · **Decider** Owner ("check the Recurring Bills page and make sure everything needed is there and correct") · **Related** #437, D-025, [calculations.md](../calculations.md) RB-2, RB-5, RB-6, RB-8, [pages/recurring.md](../pages/recurring.md), [research/recurring-bills.md](../research/recurring-bills.md)
+- **Context** An audit found: a payment for next month counted nowhere until that month (the page said "Nothing to pay"); changing the usual amount re-priced every earlier bill that took it (a rent rise made every past month overdue); an unpaid earlier bill showed as "Amount not entered yet" (blue) once the new month began; a stopped bill could not be started again, nor a mistaken one deleted.
+- **Decision** A payment for a period not counted yet is a credit now (RB-5; Due now and Credit carried net it). Edit asks **New usual amount from** (default: the first bill not due yet) and first writes the old amount as an entered bill on each earlier bill that took it (one entry per write: the rules add one entry at a time), so the past never changes; no new field, no rules change. Overdue outranks "Amount not entered yet" (RB-6). **Start again** clears a stop (owner, managers); the owner deletes a bill only while nothing is recorded on it (the rules already allowed it). The page shows less text: the state tag alone on a row (a credit added only when there is one), counts only for the states there are, Credit carried only above 0, four Bill-by-bill columns, help behind ⓘ, Record payment first with Edit / Stop / Start again / Delete under ⋯, the open bill's details under its row, stopped bills with nothing left in one closed row.
+- **Not done (owner)** A due date at the month's last day (rules allow 1–28), a photo of the bill (no stored-photo pattern yet), and phone push for bills due (Today's line only): for the owner to decide.
+- **Confirmation** `tests/oracle/recurring-bills.test.js` ("audit 2026-12-07"), `recurring-bills-page.test.js` ("audit 2026-12-07").
