@@ -17,9 +17,9 @@ import { formatRupees, moneyText } from '../utils/money.js';
 import { formatMonth, formatDay, todayLocalISO, daysInMonth } from '../utils/dates.js';
 import * as repo from '../firebase/repos/workers.js';
 import {
-    MAX_NAME, MAX_NOTE, MAX_PAY_STEPS, leftFrom, monthKeyOf, addMonthKey, payFor, withPay,
+    MAX_NAME, MAX_NOTE, MAX_PAY_STEPS, leftFrom, monthKeyOf, addMonthKey, payFor,
     paySummary, balanceParts, checkEntry, checkWorker, isMonthKey, isDayKey, payDueMonths, joinPays, leavePays,
-    payBeforeLeaving, owedSince, monthlyPay, partStartPay, withStartMonth
+    payBeforeLeaving, owedSince, monthlyPay, partStart, withStartMonth, withNewPay
 } from '../utils/worker-pay.js';
 import { savePayDue, payDueKept } from '../utils/pay-reminder.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
@@ -193,7 +193,7 @@ function renderEditForm(worker) {
     const rejoining = state.rejoining && worker.active === false;
     const hidePay = worker.active === false && !rejoining;
     // In a first month paid only for its days, a new pay counts from the next month (WP-13)
-    const from = !rejoining && thisMonth() === worker.startMonth && partStartPay(worker) !== null ? addMonthKey(thisMonth(), 1) : thisMonth();
+    const from = !rejoining && thisMonth() === worker.startMonth && partStart(worker) !== null ? addMonthKey(thisMonth(), 1) : thisMonth();
     const pay = rejoining ? payBeforeLeaving(worker.pays) : payFor(worker, from);
     const stop = hidePay ? leftFrom(worker.pays) : null;
     const startMax = stop ? ` max="${esc(addMonthKey(stop, -1))}"` : '';
@@ -546,7 +546,8 @@ export async function saveEdit() {
     const from = left ? worker.startMonth : val('wpPayFrom');
     if (!isMonthKey(from)) return warn('msg.workers.bad_month');
     const started = withStartMonth(w, worker.startMonth);
-    const pays = left || (!rejoining && payFor({ ...w, startMonth: worker.startMonth, pays: started }, from) === worker.pay) ? started : withPay(started, worker.startMonth, from, worker.pay);
+    const edited = { ...w, startMonth: worker.startMonth, pays: started };
+    const pays = left || (!rejoining && payFor(edited, from) === worker.pay) ? started : withNewPay(edited, from, worker.pay);
     if (pays.length > MAX_PAY_STEPS) return warn('msg.workers.too_many_pays');
     const patch = { name: worker.name, startMonth: worker.startMonth, pays, ...(rejoining ? { active: true } : {}) };
     await save('workers.edit', async () => {

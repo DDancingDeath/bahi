@@ -307,6 +307,10 @@ describe('audit 2026-12-08', () => {
         expect([document.getElementById('wpPay').value, document.getElementById('wpPayFrom').value]).toEqual(['9000', addMonthKey(NOW, 1)]);
         await W.saveEdit();
         expect(repo.updateWorker).toHaveBeenLastCalledWith('w5', { name: 'Sunil', startMonth: NOW, pays });
+        W.showForm('edit');
+        document.getElementById('wpPay').value = '10000';
+        await W.saveEdit();
+        expect(repo.updateWorker).toHaveBeenLastCalledWith('w5', { name: 'Sunil', startMonth: NOW, pays: [{ from: NOW, amount: Math.round(10000 * (days - 15) / days) }, { from: addMonthKey(NOW, 1), amount: 10000 }] });
     });
 
     test('Share sends the month on WhatsApp as text: pay, each payment, what is left', async () => {        const open = jest.fn(() => ({}));

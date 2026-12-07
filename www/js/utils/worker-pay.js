@@ -170,17 +170,33 @@ export function leavePays(worker, lastDay) {
 }
 
 /**
- * WP-13: the full monthly pay when the first month was paid only for its days (`joinPays`: a first
- * step that is that pay's part for some start day, followed by the pay from the next month), else null.
+ * WP-13: a first month paid only for its days (`joinPays`: a first step that is the next step's pay for
+ * some days of the start month): that full pay and the days, else null.
  * @param {Worker} worker
- * @returns {?number}
+ * @returns {?{pay: number, days: number}}
  */
-export function partStartPay(worker) {
+export function partStart(worker) {
     const [first, next] = steps(worker?.pays);
     if (!first || !next || first.from !== worker.startMonth || next.from !== addMonthKey(first.from, 1) || !(first.amount < next.amount)) return null;
     const dim = daysInMonth(`${first.from}-01`);
-    for (let day = 2; day <= dim; day++) if (partMonthPay(next.amount, first.from, dim - day + 1) === first.amount) return next.amount;
+    for (let days = dim - 1; days >= 1; days--) if (partMonthPay(next.amount, first.from, days) === first.amount) return { pay: next.amount, days };
     return null;
+}
+
+/**
+ * Edit's new pay `pay` from `from`: as `withPay`, but for a member whose first month is paid only for
+ * its days (WP-13), a new pay from the month after the start also redoes that first month's part with
+ * it (a new pay from the start month itself pays that month in full).
+ * @param {Worker} worker
+ * @param {string} from
+ * @param {number} pay
+ * @returns {PayStep[]}
+ */
+export function withNewPay(worker, from, pay) {
+    const part = partStart(worker);
+    const next = addMonthKey(worker.startMonth, 1);
+    if (part && from === next) return [{ from: worker.startMonth, amount: partMonthPay(pay, worker.startMonth, part.days) }, { from: next, amount: pay }];
+    return withPay(worker.pays, worker.startMonth, from, pay);
 }
 
 /**
@@ -191,7 +207,7 @@ export function partStartPay(worker) {
  * @returns {PayStep[]}
  */
 export function withStartMonth(worker, startMonth) {
-    const part = startMonth !== worker.startMonth && partStartPay(worker) !== null;
+    const part = startMonth !== worker.startMonth && partStart(worker) !== null;
     return withStart(part ? steps(worker.pays).slice(1) : worker.pays, startMonth);
 }
 
@@ -204,7 +220,7 @@ export function withStartMonth(worker, startMonth) {
 export function monthlyPay(worker, month) {
     const pay = payFor(worker, month);
     if (!worker || month !== worker.startMonth) return pay;
-    return partStartPay(worker) ?? pay;
+    return partStart(worker)?.pay ?? pay;
 }
 
 /**
