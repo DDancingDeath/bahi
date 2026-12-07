@@ -1,7 +1,7 @@
 /** Phone bottom bar (#142): active item, swipe targets, the swipe setting. */
 import fs from 'fs';
 import path from 'path';
-import { BAR_TABS, BottomNav, opensKeyboard, pageTitleKey, swipeTarget, trackTyping } from '../ui/bottom-nav.js';
+import { BAR_TABS, BottomNav, coarsePointer, keyboardUp, opensKeyboard, pageTitleKey, swipeTarget, trackTyping } from '../ui/bottom-nav.js';
 import { setLang, resetLangForTests, t } from '../i18n/index.js';
 
 const NAV = fs.readFileSync(path.resolve(__dirname, '../../templates/navigation.html'), 'utf8');
@@ -58,10 +58,12 @@ test('only text fields count as typing (the bar stays for checkboxes, selects an
 
 test('the bar hides while typing and comes back a task after the field loses focus, not when focus moves to another field', () => {
     jest.useFakeTimers();
+    let stop;
     try {
         document.body.innerHTML = '<input id="a"><input id="b"><button id="save">Save</button>';
         document.body.classList.remove('typing');
-        trackTyping(document);
+        // No visualViewport: a touch screen counts a focused text field as the keyboard being up
+        stop = trackTyping(document, { innerWidth: 400, innerHeight: 800, matchMedia: () => ({ matches: true }), addEventListener() {}, removeEventListener() {} });
         const $ = (id) => document.getElementById(id);
         $('a').focus();
         expect(document.body.classList.contains('typing')).toBe(true);
@@ -75,8 +77,149 @@ test('the bar hides while typing and comes back a task after the field loses foc
         jest.runOnlyPendingTimers();
         expect(document.body.classList.contains('typing')).toBe(true);
     } finally {
+        stop?.();
         jest.useRealTimers();
     }
+});
+
+test('the keyboard counts as up only when it takes more than a browser\'s own bars (150 px, a fifth of the page)', () => {
+    expect(keyboardUp(800, 480)).toBe(true);
+    expect(keyboardUp(800, 700)).toBe(false);
+    expect(keyboardUp(800, 645)).toBe(false);
+    expect(keyboardUp(1200, 1020)).toBe(false);
+    expect(keyboardUp(1200, 900)).toBe(true);
+    expect(keyboardUp(0, 0)).toBe(false);
+});
+
+test('coarsePointer follows (pointer: coarse); no matchMedia is not a touch screen', () => {
+    expect(coarsePointer({ matchMedia: (q) => ({ matches: q === '(pointer: coarse)' }) })).toBe(true);
+    expect(coarsePointer({ matchMedia: () => ({ matches: false }) })).toBe(false);
+    expect(coarsePointer({})).toBe(false);
+});
+
+/** A window whose visual viewport (the part above the keyboard) can be resized. */
+function fakeWindow({ width = 400, height = 800, coarse = false } = {}) {
+    const on = { vv: [], win: [] };
+    const vv = { height, scale: 1, addEventListener: (_t, f) => on.vv.push(f), removeEventListener() {} };
+    const win = {
+        innerWidth: width, innerHeight: height, visualViewport: vv,
+        matchMedia: () => ({ matches: coarse }),
+        addEventListener: (_t, f) => on.win.push(f), removeEventListener() {}
+    };
+    /** The keyboard opens or closes: the visual viewport (and, in the Android app, the page) changes height. */
+    const resize = ({ visible, page = win.innerHeight }) => {
+        vv.height = visible;
+        win.innerHeight = page;
+        on.vv.forEach(f => f());
+        on.win.forEach(f => f());
+    };
+    return { win, vv, resize };
+}
+
+describe('the bar hides only while an on-screen keyboard is up', () => {
+    let stop;
+    const typing = () => document.body.classList.contains('typing');
+    beforeEach(() => {
+        jest.useFakeTimers();
+        document.body.innerHTML = '<input id="a"><input type="checkbox" id="c"><button id="save">Save</button>';
+        document.body.classList.remove('typing');
+    });
+    afterEach(() => { stop?.(); stop = null; document.activeElement?.blur?.(); jest.runOnlyPendingTimers(); jest.useRealTimers(); });
+    const $ = (id) => document.getElementById(id);
+
+    test('a desktop browser (no keyboard comes up) keeps the bar while a field has focus', () => {
+        const { win } = fakeWindow();
+        stop = trackTyping(document, win);
+        $('a').focus();
+        jest.runOnlyPendingTimers();
+        expect(typing()).toBe(false);
+    });
+
+    test('a phone browser: the bar hides when the visual viewport shrinks for the keyboard, and comes back when it closes', () => {
+        const { win, resize } = fakeWindow({ coarse: true });
+        stop = trackTyping(document, win);
+        $('a').focus();
+        expect(typing()).toBe(false);
+        resize({ visible: 450 });
+        expect(typing()).toBe(true);
+        // Android Back closes the keyboard; the field keeps focus
+        resize({ visible: 800 });
+        expect(typing()).toBe(false);
+        resize({ visible: 450 });
+        expect(typing()).toBe(true);
+    });
+
+    test('the Android app (adjustResize) shrinks the whole page: measured against its height before the keyboard', () => {
+        const { win, resize } = fakeWindow({ coarse: true });
+        stop = trackTyping(document, win);
+        $('a').focus();
+        resize({ visible: 450, page: 450 });
+        expect(typing()).toBe(true);
+        $('save').focus();
+        expect(typing()).toBe(true);
+        jest.runOnlyPendingTimers();
+        expect(typing()).toBe(false);
+        resize({ visible: 800, page: 800 });
+        expect(typing()).toBe(false);
+    });
+
+    test('a window made shorter with no field focused is the new page height, not a keyboard', () => {
+        const { win, resize } = fakeWindow({ coarse: true });
+        stop = trackTyping(document, win);
+        resize({ visible: 500, page: 500 });
+        $('a').focus();
+        jest.runOnlyPendingTimers();
+        expect(typing()).toBe(false);
+    });
+
+    test('a desktop window made shorter while a field has focus keeps the bar', () => {
+        const { win, resize } = fakeWindow();
+        stop = trackTyping(document, win);
+        $('a').focus();
+        resize({ visible: 450, page: 450 });
+        expect(typing()).toBe(false);
+    });
+
+    test('the app turned while typing (its page already short at the new width) keeps the bar hidden until the keyboard closes', () => {
+        const { win, resize } = fakeWindow({ coarse: true });
+        stop = trackTyping(document, win);
+        $('a').focus();
+        resize({ visible: 450, page: 450 });
+        expect(typing()).toBe(true);
+        win.innerWidth = 800;
+        resize({ visible: 200, page: 200 });
+        expect(typing()).toBe(true);
+        $('save').focus();
+        jest.runOnlyPendingTimers();
+        resize({ visible: 400, page: 400 });
+        expect(typing()).toBe(false);
+        // Now the landscape height is known: the next keyboard there is seen
+        $('a').focus();
+        resize({ visible: 200, page: 200 });
+        expect(typing()).toBe(true);
+    });
+
+    test('a pinch zoom (visual viewport scaled) is not a keyboard; a checkbox never hides the bar', () => {
+        const { win, vv, resize } = fakeWindow({ coarse: true });
+        stop = trackTyping(document, win);
+        $('a').focus();
+        vv.scale = 2;
+        resize({ visible: 400 });
+        expect(typing()).toBe(false);
+        vv.scale = 1;
+        resize({ visible: 450 });
+        expect(typing()).toBe(true);
+        $('c').focus();
+        jest.runOnlyPendingTimers();
+        expect(typing()).toBe(false);
+    });
+
+    test('no visualViewport and a mouse: the bar never hides', () => {
+        stop = trackTyping(document, { innerWidth: 400, innerHeight: 800, matchMedia: () => ({ matches: false }), addEventListener() {}, removeEventListener() {} });
+        $('a').focus();
+        jest.runOnlyPendingTimers();
+        expect(typing()).toBe(false);
+    });
 });
 
 test('pull-to-refresh runs only the page\'s own data reload; pages without one do nothing', async () => {
