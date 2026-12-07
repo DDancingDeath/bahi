@@ -134,7 +134,7 @@ function renderRow({ worker, row, balance, months }) {
 const label = (id, key) => `<label for="${esc(id)}">${et(key)}</label>`;
 /** A label with its explanation behind ⓘ (docs/design-system.md, Info tip). */
 const labelTip = (id, key, tipKey) => `<span class="wp-label">${label(id, key)}${infoTipHtml(t(tipKey))}</span>`;
-const moneyInput = (id, value = '') => `<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="${esc(id)}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" step="1" value="${esc(value)}"${id === 'wpAmount' ? ' data-onchange="workers.keep()"' : ''}></div>`;
+const payInput = (value = '') => `<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="wpPay" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" step="1" value="${esc(value)}"></div>`;
 
 const KIND_KEYS = { pay: 'ui.workers.kind_pay', advance: 'ui.workers.kind_advance' };
 const MODE_KEYS = { cash: 'ui.workers.mode_cash', online: 'ui.workers.mode_online' };
@@ -151,7 +151,7 @@ function renderAddForm() {
     return `<div class="panel panel-pad wp-form" id="wpAddForm">
             <h3>${et('ui.workers.add')}</h3>
             <div class="field">${label('wpName', 'ui.workers.name')}<input class="input" id="wpName" maxlength="${esc(MAX_NAME)}" autocomplete="off"></div>
-            <div class="field">${label('wpPay', 'ui.workers.monthly_pay')}${moneyInput('wpPay')}</div>
+            <div class="field">${label('wpPay', 'ui.workers.monthly_pay')}${payInput()}</div>
             <div class="field">${labelTip('wpStart', 'ui.workers.started_on', 'ui.workers.started_help')}<input class="input" id="wpStart" type="date" value="${esc(`${thisMonth()}-01`)}" max="${esc(lastDayOf(addMonthKey(thisMonth(), 1)))}"></div>
             ${formActions('saveWorker')}
         </div>`;
@@ -177,7 +177,7 @@ function renderPayForm(item) {
     const amount = p.amount !== '' ? p.amount : (balanceParts(item.balance).left || '');
     return `<div class="panel panel-pad wp-form" id="wpPayForm">
             <h3>${et('ui.workers.record', { name: item.worker.name })}</h3>
-            <div class="field">${label('wpAmount', 'ui.workers.amount')}${moneyInput('wpAmount', amount)}</div>
+            <div class="field">${label('wpAmount', 'ui.workers.amount')}<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="wpAmount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" step="1" value="${esc(amount)}" data-onchange="workers.keep()"></div></div>
             <div class="field">${label('wpKind', 'ui.workers.kind')}<select class="input" id="wpKind">${options(KIND_KEYS, p.kind)}</select></div>
             <div class="field">${label('wpForMonth', 'ui.workers.for_month')}<input class="input" id="wpForMonth" type="month" value="${esc(p.month || state.month)}" max="${esc(thisMonth())}"></div>
             <div class="field">${label('wpDate', 'ui.workers.date')}<input class="input" id="wpDate" type="date" value="${esc(p.date || todayLocalISO())}" max="${esc(todayLocalISO())}" data-onchange="workers.keep()"></div>
@@ -199,7 +199,7 @@ function renderEditForm(worker) {
     const pay = rejoining ? payBeforeLeaving(worker.pays) : payFor(worker, from);
     const stop = hidePay ? leftFrom(worker.pays) : null;
     const startMax = stop ? ` max="${esc(addMonthKey(stop, -1))}"` : '';
-    const payFields = hidePay ? '' : `<div class="field">${label('wpPay', 'ui.workers.monthly_pay')}${moneyInput('wpPay', pay || '')}</div>
+    const payFields = hidePay ? '' : `<div class="field">${label('wpPay', 'ui.workers.monthly_pay')}${payInput(pay || '')}</div>
             <div class="field">${labelTip('wpPayFrom', 'ui.workers.pay_from', 'ui.workers.pay_from_help')}<input class="input" id="wpPayFrom" type="month" value="${esc(from)}" min="${esc(worker.startMonth)}"></div>`;
     return `<div class="panel panel-pad wp-form" id="wpEditForm">
             <h3>${et(rejoining ? 'ui.workers.rejoin' : 'ui.workers.edit')}</h3>
