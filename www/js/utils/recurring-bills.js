@@ -10,13 +10,17 @@
 import {
     isMonthKey, isDayKey, monthKeyOf, addMonthKey, wholeRupees, balanceParts, ENTRY_MODES, MAX_NAME, MAX_NOTE
 } from './worker-pay.js';
-import { addLocalDays, toLocalISODate } from './dates.js';
+import { addLocalDays, toLocalISODate, daysInMonth } from './dates.js';
 
 export { isMonthKey, monthKeyOf, addMonthKey, balanceParts, MAX_NAME, MAX_NOTE };
 
 /** Months between bills: monthly, every 2 months, quarterly, half-yearly, yearly. */
 export const CADENCES = Object.freeze([1, 2, 3, 6, 12]);
 export const MAX_DUE_DAY = 28;
+/** `dueDay` 0: due on the month's last day (28–31; RB-1). */
+export const LAST_DAY = 0;
+/** @param {*} dueDay */
+export const isLastDay = (dueDay) => dueDay === LAST_DAY;
 export const MAX_ENTRIES = 3000;
 /** Today's line counts a bill due within this many days (RB-11). */
 export const SOON_DAYS = 3;
@@ -38,8 +42,9 @@ export const cadenceOf = (item) => (CADENCES.includes(Number(item?.cadence)) ? N
 /** 'YYYY-MM-DD' `n` days after `day`. */
 export const addDayKey = (/** @type {string} */ day, /** @type {number} */ n) => toLocalISODate(/** @type {Date} */ (addLocalDays(day, n)));
 
-/** RB-1: the due date of the period that starts in `period` (its due day, 1–28, in that month). */
+/** RB-1: the due date of the period that starts in `period`: its due day (1–28) in that month, or its last day for LAST_DAY. */
 export function dueDateOf(/** @type {BillItem} */ item, /** @type {string} */ period) {
+    if (isLastDay(item?.dueDay)) return `${period}-${pad2(daysInMonth(`${period}-01`))}`;
     const day = Math.min(MAX_DUE_DAY, Math.max(1, Math.trunc(Number(item?.dueDay)) || 1));
     return `${period}-${pad2(day)}`;
 }
@@ -227,7 +232,8 @@ export function billsDue(items, day) {
         const cur = periods[periods.length - 1];
         if (!cur) continue;
         const amount = cur.due <= soon ? Math.max(0, cur.closing) : Math.max(0, Math.min(cur.closing, cur.opening - cur.paid));
-        const missing = cur.bill === null && cur.due <= soon;
+        // A month's last days: next month's period is the newest, this month's (due within the 3 days) may have no amount
+        const missing = (cur.bill === null && cur.due <= soon) || periods.some(r => r !== cur && r.bill === null && r.due >= day && r.due <= soon);
         if (amount <= 0 && !missing) continue;
         count++;
         due += amount;
@@ -262,8 +268,8 @@ function wholeOrZero(/** @type {*} */ v) {
 }
 
 /**
- * A bill item from the form, or the i18n key of what is wrong.
- * @param {{name: string, cadence: *, dueDay: *, startMonth: string, expected: *, note?: string}} f
+ * A bill item from the form, or the i18n key of what is wrong. `lastDay`: due on the month's last day (dueDay LAST_DAY).
+ * @param {{name: string, cadence: *, dueDay: *, lastDay?: boolean, startMonth: string, expected: *, note?: string}} f
  * @param {string} thisMonth
  */
 export function checkItem(f, thisMonth) {
@@ -271,8 +277,8 @@ export function checkItem(f, thisMonth) {
     if (!name) return { error: 'msg.rbills.need_name' };
     const cadence = Number(f.cadence);
     if (!CADENCES.includes(cadence)) return { error: 'msg.rbills.bad_cadence' };
-    const dueDay = String(f.dueDay ?? '').trim();
-    if (!/^\d+$/.test(dueDay) || Number(dueDay) < 1 || Number(dueDay) > MAX_DUE_DAY) return { error: 'msg.rbills.bad_due_day' };
+    const dueDay = f.lastDay ? String(LAST_DAY) : String(f.dueDay ?? '').trim();
+    if (!f.lastDay && (!/^\d+$/.test(dueDay) || Number(dueDay) < 1 || Number(dueDay) > MAX_DUE_DAY)) return { error: 'msg.rbills.bad_due_day' };
     if (!isMonthKey(f.startMonth) || f.startMonth > addMonthKey(thisMonth, 12)) return { error: 'msg.rbills.bad_month' };
     const blank = String(f.expected ?? '').trim() === '';
     const expected = blank ? 0 : wholeOrZero(f.expected);

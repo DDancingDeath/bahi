@@ -5938,13 +5938,17 @@ function defineRecurringBillSuite(prefix) {
 
     t('create: the shape is checked', async () => {
         const bad = [
-            { name: '' }, { name: 'x'.repeat(61) }, { cadence: 4 }, { cadence: 2.5 }, { cadence: '2' }, { dueDay: 0 }, { dueDay: 29 },
-            { dueDay: 1.5 }, { startMonth: '2026-13' }, { expected: -1 }, { expected: 10.5 }, { expected: 10000001 },
+            { name: '' }, { name: 'x'.repeat(61) }, { cadence: 4 }, { cadence: 2.5 }, { cadence: '2' }, { dueDay: -1 }, { dueDay: 29 },
+            { dueDay: 1.5 }, { dueDay: 'last' }, { dueDay: '0' }, { dueDay: null }, { dueDay: 0.5 }, { startMonth: '2026-13' }, { expected: -1 }, { expected: 10.5 }, { expected: 10000001 },
             { active: 'yes' }, { endMonth: '2026' }, { note: 'x'.repeat(121) }, { entries: [pay()] }, { phone: '99' },
             { updatedAt: Timestamp.fromMillis(Date.now() - MIN) }
         ];
         for (const [i, extra] of bad.entries()) await assertFails(doc('legacyOwner', `b${i}`).set(item(extra)));
         await assertSucceeds(doc('legacyOwner', 'ok').set(item({ cadence: 12, dueDay: 28, expected: 1200 })));
+        // dueDay 0 = the month's last day (2026-12-08); create and edit
+        await assertSucceeds(doc('legacyOwner', 'last').set(item({ cadence: 3, dueDay: 0 })));
+        await assertSucceeds(doc('legacyOwner', 'ok').update({ dueDay: 0, ...stamp() }));
+        await assertFails(doc('legacyOwner', 'ok').update({ dueDay: -1, ...stamp() }));
         const { note, endMonth, ...bare } = item();
         await assertSucceeds(doc('legacyOwner', 'bare').set(bare));
     });

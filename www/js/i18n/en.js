@@ -4264,6 +4264,7 @@ export default {
     'ui.rbills.cadence_6': "Every 6 months",
     'ui.rbills.cadence_12': "Yearly",
     'ui.rbills.due_day': "Due on day of the month (1–28)",
+    'ui.rbills.last_day': "Last day of the month",
     'ui.rbills.start_month': "First bill due in",
     'ui.rbills.expected': "Usual amount (₹, optional)",
     'ui.rbills.note': "Note or account / consumer number (optional)",
