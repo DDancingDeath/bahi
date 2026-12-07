@@ -63,6 +63,7 @@ export const InsightsManager = {
     /** To do waits for its inputs (stock, month snapshots, season calendar) before its first draw. */
     todoReady: false,
     todoLoading: null,
+    seasonRetry: null,
 
     init(route) {
         const [section, view] = ROUTE_SECTION[route] || [route];
@@ -373,9 +374,12 @@ export const InsightsManager = {
 
     /** I9 needs the season calendar (rateStats, loaded before To do draws) and stock that is not still updating. */
     renderStockUp() {
-        if (!this.seasonDocs && this.maySeasons() && !this.seasonLoading) {
-            // The first load failed (offline): try again, and draw the cards when it arrives.
-            this.loadSeasons().then(() => { if (this.isOpen() && this.section === 'actions') this.render(); }).catch(() => {});
+        if (!this.seasonDocs && this.maySeasons() && !this.seasonRetry) {
+            // The first load failed (offline): try again (or wait for a load already running), then draw the cards.
+            this.seasonRetry = Promise.resolve(this.seasonLoading || this.loadSeasons())
+                .then(() => { if (this.isOpen() && this.section === 'actions') this.render(); })
+                .catch(() => {})
+                .finally(() => { this.seasonRetry = null; });
         }
         if (!this.seasonDocs || AppState.stockReady === false) {
             this.html('insightsActionsStock', '');
