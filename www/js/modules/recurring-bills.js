@@ -149,7 +149,7 @@ function renderItemForm(item) {
             <h3>${et(editing ? 'ui.rbills.edit' : 'ui.rbills.add')}</h3>
             <div class="field">${label('rbName', 'ui.rbills.name')}<input class="input" id="rbName" list="rbNames" maxlength="${esc(MAX_NAME)}" autocomplete="off" value="${esc(item?.name || '')}"><datalist id="rbNames">${names}</datalist></div>
             <div class="field">${labelTip('rbCadence', 'ui.rbills.cadence', fixed ? 'ui.rbills.fixed_help' : 'ui.rbills.cadence_help')}<select class="input" id="rbCadence"${lock}>${options(CADENCES.map(c => [c, t(CADENCE_KEYS[c])]), item?.cadence || 1)}</select></div>
-            <div class="field">${label('rbDueDay', 'ui.rbills.due_day')}<input class="input" id="rbDueDay" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" max="${esc(MAX_DUE_DAY)}" step="1" value="${esc(item?.dueDay || 10)}"${lastDay ? ' disabled' : ''}>
+            <div class="field">${label('rbDueDay', 'ui.rbills.due_day')}<input class="input" id="rbDueDay" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" max="${esc(MAX_DUE_DAY)}" step="1" value="${esc(lastDay ? '' : item?.dueDay || 10)}"${lastDay ? ' disabled' : ''}>
                 <label class="rb-last-day"><input type="checkbox" id="rbLastDay"${lastDay ? ' checked' : ''} data-onchange="recurring.lastDay(this.checked)"> ${et('ui.rbills.last_day')}</label></div>
             <div class="field">${label('rbStart', 'ui.rbills.start_month')}<input class="input" id="rbStart" type="month" value="${esc(item?.startMonth || monthKeyOf(new Date()))}"${lock}></div>
             <div class="field">${label('rbExpected', 'ui.rbills.expected')}<input class="input" id="rbExpected" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="0" step="1" value="${esc(item?.expected || '')}"></div>
@@ -430,7 +430,9 @@ export function showForm(kind) {
 /** "Last day of the month": the day box is not used while it is ticked. */
 export function lastDay(on) {
     const box = byId('rbDueDay');
-    if (box) box.disabled = !!on;
+    if (!box) return;
+    box.disabled = !!on;
+    if (!on && !box.value) box.value = '10';
 }
 
 export function cancel() {

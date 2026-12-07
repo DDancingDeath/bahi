@@ -471,8 +471,10 @@ test('last day of the month (2026-12-08): ticked, the day box is off and dueDay 
     R.showForm('edit');
     expect(document.getElementById('rbLastDay').checked).toBe(true);
     expect(document.getElementById('rbDueDay').disabled).toBe(true);
+    expect(document.getElementById('rbDueDay').value).toBe('');
     document.getElementById('rbLastDay').checked = false;
     R.lastDay(false);
+    expect(document.getElementById('rbDueDay').value).toBe('10');
     document.getElementById('rbDueDay').value = '5';
     await R.saveEdit();
     expect(repo.updateBillItem).toHaveBeenLastCalledWith('n2', expect.objectContaining({ dueDay: 5 }));
