@@ -32,6 +32,7 @@ import { getInsightsContext, setInsightsContext } from '../utils/insights-contex
 import { figuresFromSnapshot, rangeFigures, monthBounds, monthKeysBetween, lastMonthKeys, monthKeyOf } from '../utils/month-snapshots.js';
 import { profitTakeaways, noSalesTakeaway, cashTakeaways, spendingTakeaways, caveatKey } from '../utils/takeaways.js';
 import { can, canOpenSection } from '../utils/role-access.js';
+import { Exporter } from '../services/exporter.js';
 import { dataSignature } from '../utils/render-memo.js';
 import { runNumberChecks, failedChecks, overAllowance } from '../utils/number-checks.js';
 import { openExternal } from '../utils/open-external.js';
@@ -520,9 +521,12 @@ export const MoneyManager = {
     },
 
     async printSummary() {
-        // A financial year prints as Statements' FY statement (one year document for the CA), unless a period B is compared
+        // A financial year prints as Statements' FY statement (one year document for the CA) for whoever can print it there
+        // (the owner, with Statements open to them), unless a period B is compared
         const r = this.range();
-        if (r.fy && !compareTarget(this.cfg(), new Date()) && window.app?.statements && window.app?.nav) {
+        const fyDoc = r.fy && !compareTarget(this.cfg(), new Date()) && Exporter.allowed()
+            && canOpenSection('statements', 'fy', AppState.userRole, AppState.settings?.roleAccess);
+        if (fyDoc && window.app?.statements && window.app?.nav) {
             await window.app.statements.selectFy(r.fy);
             window.app.nav.showTab('statements-fy');
             return true;

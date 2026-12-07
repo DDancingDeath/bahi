@@ -694,6 +694,15 @@ describe('FY statement (ST7), the accountant CSV with expenses, and the month st
         expect(await MoneyManager.printSummary()).toBe(true);
         expect(selectFy).toHaveBeenCalledWith(2025);
         expect(showTab).toHaveBeenCalledWith('statements-fy');
+        // A manager can't print or export Statements: Money prints its own summary
+        const own = jest.spyOn(MoneyManager, 'summaryNow').mockReturnValue(null);
+        jest.spyOn(UIManager, 'showToast').mockImplementation(() => {});
+        AppState.userRole = 'manager';
+        AppState.settings = { roleAccess: { manager: { finance: true, reports: true } } };
+        showTab.mockClear();
+        await MoneyManager.printSummary();
+        expect(showTab).not.toHaveBeenCalled();
+        expect(own).toHaveBeenCalled();
         delete window.app;
         setInsightsContext({ preset: 'this-month' });
     });
