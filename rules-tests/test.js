@@ -1162,6 +1162,11 @@ function defineSuite(prefix) {
         await assertSucceeds(doc('manager1').set({ accounts: { a3: { name: 'Savings', balance: 100, type: 'asset' } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertSucceeds(doc('manager1').set({ accounts: { a3: { name: 'Savings', balance: 150, type: 'asset' } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertSucceeds(doc('manager1').set({ accounts: { a3: FieldValue.delete() }, ...stamp('manager1', 'a3') }, { merge: true }));
+        // F1: a balance carries the day it was true (YYYY-MM-DD)
+        await assertSucceeds(doc('manager1').set({ accounts: { a3: { name: 'Savings', balance: 150, type: 'asset', asOf: '2026-12-08' } }, ...stamp('manager1', 'a3') }, { merge: true }));
+        await assertFails(doc('manager1').set({ accounts: { a3: { name: 'Savings', balance: 150, type: 'asset', asOf: '8/12/2026' } }, ...stamp('manager1', 'a3') }, { merge: true }));
+        await assertFails(doc('manager1').set({ accounts: { a3: { name: 'Savings', balance: 150, type: 'asset', asOf: 20261208 } }, ...stamp('manager1', 'a3') }, { merge: true }));
+        await assertSucceeds(doc('manager1').set({ accounts: { a3: FieldValue.delete() }, ...stamp('manager1', 'a3') }, { merge: true }));
         // one account per write, whole rupees, known fields, own uid, server time
         await assertFails(doc('manager1').set({ accounts: { a4: bank, a5: bank }, ...stamp('manager1') }, { merge: true }));
         await assertFails(doc('manager1').set({ accounts: { a4: { ...bank, balance: 10.5 } }, ...stamp('manager1') }, { merge: true }));

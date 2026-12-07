@@ -628,7 +628,7 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
         cmp('S1_quantity', 'Stock (phone)', P('item'), v.qty, a.quantity, null, at + 1, 'kg');
     });
 
-    // M15 net worth and its drawer term (C9: last counted cash, from the last 30 days of sessions), as shown on Money › Worth.
+    // M15 net worth and its drawer term (C7 while today's session is open, else C9: last counted cash of the last 30 days), as shown on Money › Worth.
     resetInsightsContextForTests();
     setInsightsContext({ preset: 'this-month' });
     MoneyManager.init('worth');
@@ -640,14 +640,20 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
     const drawerState = document.querySelector('#moneyWorthTerms [data-drawer]')?.dataset.drawer;
     // Bank balances (#74) are for the owner and managers with Money; a member's M15 leaves them out.
     const accountsTotal = pass.role === 'staff' ? 0 : O.otherAccounts(sharedAccounts(accounts));
-    if (!(counted && recent)) {
+    // While today's session is open, the term is today's expected cash (C7, F1/F3), as Today › Cash shows it
+    const openToday = pass.role === 'staff' ? null : now.sessions.find(x => x && x.date === isoDay(at) && x.signedOut !== true);
+    const drawerOpen = openToday && drawerState === 'open' ? O.drawer(now, openToday).C7_expected : null;
+    if (openToday && drawerState !== 'open') unknown('C7_drawer_now', 'Worth (phone)', P('now'), 'today\'s personal total not loaded: last count shown', 0);
+    if (drawerOpen !== null) {
+        cmp('C7_drawer_now', 'Worth (phone)', P('now'), Math.round(drawerOpen), ref('C7'), null, at + 1);
+    } else if (!(counted && recent)) {
         // No count in the last 30 days (#92): "—" with "not counted in the last 30 days", left out of M15
         if (drawerState === 'old') unknown('C9_drawer', 'Worth (phone)', P('now'), counted ? 'last count older than 30 days: "—" shown' : 'never counted: "—" shown', counted ? counted.amount : 0);
         else cmp('C9_drawer_old_hidden', 'Worth (phone)', P('now'), 1, 0, null, at + 1, 'count');
     } else {
         cmp('C9_drawer', 'Worth (phone)', P('now'), Math.round(counted.amount), ref('C9'), null, at + 1);
     }
-    const drawerShown = counted && recent ? counted.amount : 0;
+    const drawerShown = drawerOpen !== null ? drawerOpen : counted && recent ? counted.amount : 0;
     const worthWant = O.netWorth(now, { accounts: accountsTotal, drawer: drawerShown });
     const worthFull = stockFull === null ? null : O.r2(stockFull + fullDues.receivable.total + accountsTotal + drawerShown - fullDues.payable.total);
     if (mNow.stockNow === null) {
