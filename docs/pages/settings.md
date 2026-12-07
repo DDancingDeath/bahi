@@ -42,7 +42,7 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   everyone; members don't see profit, stock value, purchase rates or past cash days unless the owner turns them on)
   and **Rentals roles**.
 - **Settings › Help & about** (everyone): install the app, App updates (version, What's new, share, download page),
-  About, Usage on this phone, **Notifications** (this phone only: **Phone notifications** on or off, then Bell updates, To do reminders,
+  About, Usage on this phone, **Notifications** (this phone only: **Phone notifications** on or off, then Bell updates, Bills due (owner, managers: a recurring bill due in 3 days or overdue, RB-13), To do reminders,
   Udhaar summary (owner, managers), Rent due (Rentals) and Backup check (owner) one by one, the daily summary time
   (9:30 am) and **Send test notification** (owner and managers: the **Test notifications** panel instead: this phone now / in 15 s / by push in ~30 s, other phones, and this phone's status; docs/notifications.md "How to test"). The phone asks to allow notifications only when you switch them on or send a
   test; if it was refused, the card says where to allow them in the phone's settings. In the Android app reminders come at

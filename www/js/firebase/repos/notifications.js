@@ -8,7 +8,8 @@
 
 import { AppState } from '../../utils/state.js';
 import { getDb, col } from '../db.js';
-import { planNotificationDocs, newEventId, cashEventId, testNotificationDocs } from '../../utils/notification-format.js';
+import { planNotificationDocs, newEventId, cashEventId, testNotificationDocs, billDueDocs } from '../../utils/notification-format.js';
+import { isPermissionDenied } from '../../utils/record-permissions.js';
 import { getUsersForNotifications } from './user-profiles.js';
 import { triggerPush } from '../push-trigger.js';
 
@@ -153,6 +154,47 @@ export const notificationMethods = {
         } catch (error) {
             console.error('Error notifying cash change:', error);
         }
+    },
+
+    /**
+     * A recurring bill reminder (RB-13) to each recipient, the writer included. The doc ids are per event and
+     * person, so a second phone's write is refused by the rules (an update): that counts as sent. The writer's own
+     * doc is looked up first (one read), so their phone never shows an old reminder again.
+     * @param {{eventId: string, billId: string, name: string, due: string, stage: string, amount: number, days: number}} r
+     * @param {string[]} recipientIds
+     * @returns {Promise<boolean>} true when every doc is there (written now or before)
+     */
+    async notifyBillDue(r, recipientIds) {
+        const uid = AppState.currentUser?.uid || '';
+        const docs = billDueDocs(r, recipientIds, { uid, name: AppState.userName || '' },
+            { read: false, timestamp: firebase.firestore.FieldValue.serverTimestamp() });
+        if (!uid || !docs.length) return false;
+        const ref = getDb().collection(col('notifications'));
+        const mine = docs.find(d => d.data.userId === uid);
+        if (mine && (await ref.doc(mine.id).get({ source: 'server' })).exists) return true;
+        const results = await Promise.allSettled(docs.map(({ id, data }) => ref.doc(id).set(data)));
+        if (results.some(x => x.status === 'fulfilled')) triggerPush(r.eventId);
+        return results.every(x => x.status === 'fulfilled' || isPermissionDenied(x.reason));
+    },
+
+    /**
+     * RB-13 reminders to the owners and (when they see Recurring bills) the managers, one event after another.
+     * @param {Array<{eventId: string, billId: string, name: string, due: string, stage: string, amount: number, days: number}>} reminders
+     * @param {{managers?: boolean}} [opts]
+     * @returns {Promise<string[]>} the event ids now on the server (written now or before)
+     */
+    async notifyBillsDue(reminders, { managers = true } = {}) {
+        const users = await getUsersForNotifications();
+        const ids = users.filter(u => u.role === 'owner' || (managers && u.role === 'manager')).map(u => u.id);
+        const done = [];
+        for (const r of reminders || []) {
+            try {
+                if (await this.notifyBillDue(r, ids)) done.push(r.eventId);
+            } catch (e) {
+                console.warn('Bill reminder not sent:', e?.code || e?.message || e);
+            }
+        }
+        return done;
     },
 
     /**

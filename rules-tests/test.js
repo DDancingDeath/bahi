@@ -3720,6 +3720,33 @@ function defineSuite(prefix) {
         await assertFails(sendAs('pending1', cashNote('pending1', 'owner2')));
     });
 
+    t('notifications: bill reminders (RB-13, 2026-12-08): anyone to owners and managers, the writer too; written once', async () => {
+        const billNote = (actor, recipient, extra = {}) => ({
+            type: 'bills_due', billId: 'b1', itemName: 'Electricity (shop)', stage: 'soon', days: 3, date: '2026-12-11', amount: 3700,
+            changedBy: 'Ramesh', changedByUserId: actor, read: false, timestamp: serverTimestamp(), userId: recipient,
+            eventKey: `rb-b1-2026-12-soon-${actor}`, ...extra });
+        for (const actor of ['staff1', 'manager1', 'legacyOwner']) {
+            await assertSucceeds(sendAs(actor, billNote(actor, 'owner2')));
+            await assertSucceeds(sendAs(actor, billNote(actor, 'manager1', { stage: 'overdue', days: 0, eventKey: `rb-o-${actor}` })));
+            // never to a member, nor with other fields, a bad stage / days or a forged writer
+            await assertFails(sendAs(actor, billNote(actor, 'staff1', { eventKey: `s-${actor}` })));
+            await assertFails(sendAs(actor, billNote(actor, 'owner2', { eventKey: `m-${actor}`, message: 'Pay me' })));
+            await assertFails(sendAs(actor, billNote(actor, 'owner2', { eventKey: `g-${actor}`, stage: 'late' })));
+            await assertFails(sendAs(actor, billNote(actor, 'owner2', { eventKey: `d-${actor}`, days: 1.5 })));
+            await assertFails(sendAs(actor, billNote(actor, 'owner2', { eventKey: `a-${actor}`, amount: 'lots' })));
+            await assertFails(sendAs(actor, billNote('owner2', 'owner2', { eventKey: `f-${actor}` })));
+            await assertFails(sendAs(actor, billNote(actor, 'owner2', { eventKey: `p-${actor}`, pushed: true })));
+            // the bill fields stay on bill reminders
+            await assertFails(sendAs(actor, billNote(actor, 'owner2', { type: 'cash_open', eventKey: `c-${actor}` })));
+        }
+        // an owner or manager may be a recipient of their own write; a member never gets one
+        await assertSucceeds(sendAs('manager1', billNote('manager1', 'manager1', { eventKey: 'rb-self-m' })));
+        await assertFails(sendAs('staff1', billNote('staff1', 'staff1', { eventKey: 'rb-self-s' })));
+        // a second phone writing the same reminder is refused (an update): it was sent once
+        await assertFails(sendAs('legacyOwner', billNote('staff1', 'owner2', { changedByUserId: 'legacyOwner' })));
+        await assertFails(sendAs('pending1', billNote('pending1', 'owner2', { eventKey: 'rb-pending' })));
+    });
+
     t('notifications: owner and manager send test notifications to team members and themselves only', async () => {
         const testNote = (actor, recipient, extra = {}) => ({
             type: 'test', changedBy: 'Boss', changedByUserId: actor,

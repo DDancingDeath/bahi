@@ -32,7 +32,7 @@ import { toLocalISODate } from '../utils/dates.js';
 import {
     describeNotification, notificationText, formatWhen, badgeText, idsToMarkRead,
     prepareList, newArrivals, planNotificationDocs, createRateEditTracker,
-    diffItemRates, diffItemFields, UNREAD_LIMIT, UPDATE_KINDS, notificationKind, wantsUpdate, cashEventId
+    diffItemRates, diffItemFields, UNREAD_LIMIT, UPDATE_KINDS, notificationKind, wantsUpdate, cashEventId, updateKindsFor
 } from '../utils/notification-format.js';
 
 const NOW = Date.UTC(2026, 9, 22, 6, 30); // 22 Oct 2026, 12:00 IST
@@ -84,7 +84,7 @@ describe('notification text', () => {
     });
 
     test('per-kind switches: unset = on, role changes always on, other types always shown', () => {
-        expect(UPDATE_KINDS).toEqual(['rate', 'item', 'cashOpen', 'cashClose', 'role']);
+        expect(UPDATE_KINDS).toEqual(['rate', 'item', 'cashOpen', 'cashClose', 'billsDue', 'role']);
         expect(notificationKind({ type: 'cash_close' })).toBe('cashClose');
         expect(notificationKind({ type: 'edit' })).toBeNull();
         const off = { rate: false, cashOpen: false, role: false };
@@ -94,6 +94,22 @@ describe('notification text', () => {
         expect(wantsUpdate({ type: 'role_change' }, off)).toBe(true);
         expect(wantsUpdate({ type: 'something_new' }, off)).toBe(true);
         expect(wantsUpdate({ type: 'rate_change' }, null)).toBe(true);
+    });
+
+    test('bills due (RB-13, 2026-12-08): name, days left or overdue, the amount; opens that bill; its own switch, owners and managers', () => {
+        const soon = { type: 'bills_due', billId: 'b1', itemName: 'Electricity (shop)', stage: 'soon', days: 3, amount: 3700, changedBy: 'Ramesh' };
+        expect(describeNotification(soon)).toEqual({
+            icon: '📅', en: 'Electricity (shop) due in 3 days · ₹3,700', hi: 'Electricity (shop): 3 दिन में देना है · ₹3,700', who: '',
+            target: { tab: 'recurring', billId: 'b1' }
+        });
+        expect(describeNotification({ ...soon, days: 1 }).en).toBe('Electricity (shop) due tomorrow · ₹3,700');
+        expect(describeNotification({ ...soon, days: 0, itemName: 'बिजली' }).hi).toBe('बिजली: आज देना है · ₹3,700');
+        expect(describeNotification({ ...soon, stage: 'overdue' })).toMatchObject({ en: 'Electricity (shop) overdue · ₹3,700', hi: 'Electricity (shop): समय निकला · ₹3,700' });
+        expect(describeNotification({ ...soon, amount: 0 }).en).toBe('Electricity (shop) due in 3 days');
+        expect(notificationKind(soon)).toBe('billsDue');
+        expect(wantsUpdate(soon, { billsDue: false })).toBe(false);
+        expect(wantsUpdate(soon, { cashOpen: false })).toBe(true);
+        expect(['owner', 'manager', 'staff'].map(r => updateKindsFor(r).billsDue)).toEqual([true, true, false]);
     });
 
     test('one event id per cash transition', () => {
@@ -290,6 +306,24 @@ describe('Firestore paths (fake Firestore)', () => {
         expect(open).toMatchObject({ type: 'cash_open', date: '2026-11-23', amount: 5000, changedBy: 'Owner', changedByUserId: 'owner1', read: false });
         expect(open).not.toHaveProperty('difference');
         expect(docs.find(([id]) => id.startsWith('cash-close'))[1]).toMatchObject({ type: 'cash_close', amount: 12300, difference: -200 });
+    });
+
+    test('bill reminders (RB-13) go to owners and managers, the writer too, once: a reminder already there is not written again', async () => {
+        const r = { eventId: 'rb-b1-2026-12-soon', billId: 'b1', name: 'Electricity (shop)', due: '2026-12-11', stage: 'soon', amount: 3700, days: 3 };
+        expect(await FirebaseService.notifyBillsDue([r])).toEqual(['rb-b1-2026-12-soon']);
+        const docs = [...fake.raw('notifications').entries()];
+        expect(docs.map(([id]) => id).sort()).toEqual(['rb-b1-2026-12-soon_mgr', 'rb-b1-2026-12-soon_owner1', 'rb-b1-2026-12-soon_owner2']);
+        const { timestamp, ...mine } = docs.find(([id]) => id.endsWith('_owner1'))[1];
+        expect(mine).toEqual({ type: 'bills_due', billId: 'b1', itemName: 'Electricity (shop)', stage: 'soon', days: 3, date: '2026-12-11', amount: 3700,
+            changedBy: 'Owner', changedByUserId: 'owner1', userId: 'owner1', eventKey: 'rb-b1-2026-12-soon', read: false });
+        expect(timestamp).toBeDefined();
+        // Read meanwhile: never written again (the own doc is looked up first)
+        fake.raw('notifications').set('rb-b1-2026-12-soon_owner1', { ...mine, read: true });
+        expect(await FirebaseService.notifyBillsDue([r])).toEqual(['rb-b1-2026-12-soon']);
+        expect(fake.raw('notifications').get('rb-b1-2026-12-soon_owner1').read).toBe(true);
+        // Managers who don't see Recurring bills get none
+        await FirebaseService.notifyBillsDue([{ ...r, eventId: 'rb-b2-2026-12-overdue', stage: 'overdue' }], { managers: false });
+        expect([...fake.raw('notifications').keys()].filter(id => id.startsWith('rb-b2')).sort()).toEqual(['rb-b2-2026-12-overdue_owner1', 'rb-b2-2026-12-overdue_owner2']);
     });
 
     test('inbox pages newest first with "show more", and marks read in a batch', async () => {

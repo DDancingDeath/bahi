@@ -18,9 +18,9 @@ import { formatMonth, formatDay, todayLocalISO } from '../utils/dates.js';
 import * as repo from '../firebase/repos/recurring-bills.js';
 import {
     MAX_NAME, MAX_NOTE, MAX_DUE_DAY, CADENCES, balanceParts, billsSummary, billsDueDays, checkItem, checkEntry,
-    entryPeriods, unusualBill, isMonthKey, periodOf, monthKeyOf, billsAfter, periodsUpTo, usualAmountFrom, usualAmountKeeps, cadenceOf, creditOf, dueDateOf, isLastDay
+    entryPeriods, unusualBill, billReminders, isMonthKey, periodOf, monthKeyOf, billsAfter, periodsUpTo, usualAmountFrom, usualAmountKeeps, cadenceOf, creditOf, dueDateOf, isLastDay
 } from '../utils/recurring-bills.js';
-import { saveBillsDue } from '../utils/pay-reminder.js';
+import { saveBillsDue, billsNotified, markBillsNotified } from '../utils/pay-reminder.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { askReason } from '../ui/bill-status.js';
 import { infoTipHtml } from '../ui/info-tip.js';
@@ -359,10 +359,33 @@ function ensureCss() {
     document.head.appendChild(link);
 }
 
-/** Keeps RB-11 for Today from the loaded items (no reads). */
+/** Keeps RB-11 for Today from the loaded items (no reads), and sends the RB-13 reminders not sent yet. */
 function noteDue(list = state.items, uid = AppState.currentUser?.uid) {
     if (!uid) return;
     try { saveBillsDue(localStorage, { uid, days: billsDueDays(list, today()) }); } catch (_) { /* never break the page */ }
+    sendReminders(list, uid);
+}
+
+let reminding = false;
+/**
+ * RB-13: a bill due in 3 days or overdue goes to the bell (and so to phones) of the owners and managers, once per
+ * bill, period and stage: this phone remembers what it sent, and the doc ids are the same on every phone.
+ */
+async function sendReminders(list, uid) {
+    if (reminding || !canSee() || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+    let sent;
+    try { sent = billsNotified(localStorage, uid); } catch (_) { return; }
+    const todo = billReminders(list, today()).filter(r => !sent.has(r.eventId));
+    if (!todo.length) return;
+    reminding = true;
+    try {
+        const done = await FirebaseService.notifyBillsDue(todo, { managers: canOpenTab('recurring', 'manager', AppState.settings?.roleAccess) });
+        if (AppState.currentUser?.uid === uid && done.length) markBillsNotified(localStorage, uid, done);
+    } catch (e) {
+        console.warn('Bill reminders not sent:', e?.code || e?.message || e);
+    } finally {
+        reminding = false;
+    }
 }
 
 /**
@@ -425,6 +448,13 @@ export function showForm(kind) {
     render();
     // On a phone the keyboard waits for a tap in the field (it would cover the form)
     if (!coarsePointer()) byId(focusFirst[kind])?.focus?.();
+}
+
+/** A bill reminder's tap (RB-13): this bill open on the page. */
+export function focus(id) {
+    state.open = String(id || '');
+    state.form = '';
+    render();
 }
 
 /** "Last day of the month": the day box is not used while it is ticked. */
@@ -686,4 +716,4 @@ export function reset() {
     Object.assign(state, { items: [], loaded: false, error: false, open: '', form: '', seq: state.seq + 1, unusual: null, linkExp: '' });
 }
 
-export const RecurringBillsManager = { init, render, reset, open, showForm, cancel, lastDay, saveItem, saveEdit, saveBill, savePay, saveStop, removeEntry, refreshBillsDue, keep, pick, addToMoney, linkFrom, restart, deleteItem };
+export const RecurringBillsManager = { init, render, reset, open, focus, showForm, cancel, lastDay, saveItem, saveEdit, saveBill, savePay, saveStop, removeEntry, refreshBillsDue, keep, pick, addToMoney, linkFrom, restart, deleteItem };

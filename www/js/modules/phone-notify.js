@@ -376,7 +376,8 @@ export const PhoneNotify = {
         const name = APP_IDENTITY.appName || 'Bahi';
         const title = list.length > 1 ? t('ui.notify.bell_many', { app: name, count: list.length }) : name;
         const body = `${pickLang(d)}${d.who ? ` — ${d.who}` : ''}`;
-        const route = list.length === 1 && d.target?.tab === 'day-cash' ? 'cash' : 'bell';
+        const one = list.length === 1 ? d.target : null;
+        const route = one?.tab === 'day-cash' ? 'cash' : one?.tab === 'recurring' && one.billId ? `recurring:${one.billId}` : 'bell';
         this.show({ id: NOTIFY_IDS.bell, title, body, route, tag: 'happa-bell' })
             .catch(e => console.warn('Bell notification failed:', e?.message || e));
         return true;
@@ -384,7 +385,8 @@ export const PhoneNotify = {
 
     /** A tap on a notification (or the browser's message about one): the page it is about. */
     route(r) {
-        const page = ROUTES.has(r) ? r : null;
+        const bill = /^recurring:([\w-]{1,60})$/.exec(String(r || ''));
+        const page = ROUTES.has(r) || bill ? r : null;
         if (!page) return;
         if (!this.uid || !window.app?.nav) {
             this.pendingRoute = page;
@@ -399,6 +401,7 @@ export const PhoneNotify = {
         } else if (page === 'udhaar') app.day?.openDues?.('retail');
         else if (page === 'rent') app.rentals?.open?.('rent');
         else if (page === 'backup') app.day?.openBackupCheck?.();
+        else if (bill) Promise.resolve(app.nav.showTab('recurring')).then(() => app.recurring?.focus?.(bill[1]));
     },
 
     // ---------- Settings › Help & about › Notifications ----------

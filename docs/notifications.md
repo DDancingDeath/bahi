@@ -15,7 +15,7 @@ below, adds bell updates pushed to a closed app, also free):
 
 | | Android app: closed (swiped away, phone restarted) | Android app: in the background / screen off | Android app: on screen | Browser (phone or computer) |
 |---|---|---|---|---|
-| Bell update (rate / item changed, cash drawer opened / closed by someone else) | ✔ pushed (stage 2, once the owner set up the sender and the APK has the plugin; ≤ 5 min when the writer was offline) | ✔ (pushed; before stage 2: the app's own notification while Android keeps it running) | toast + bell badge only | system notification while the tab is hidden; toast + badge while it is visible; with a VAPID key also when no tab is open (the browser itself must be running on a computer) |
+| Bell update (rate / item changed, cash drawer opened / closed by someone else, a recurring bill due in 3 days or overdue) | ✔ pushed (stage 2, once the owner set up the sender and the APK has the plugin; ≤ 5 min when the writer was offline) | ✔ (pushed; before stage 2: the app's own notification while Android keeps it running) | toast + bell badge only | system notification while the tab is hidden; toast + badge while it is visible; with a VAPID key also when no tab is open (the browser itself must be running on a computer) |
 | To do reminder at its date and time (9:00 am without a time) | ✔ | ✔ | ✔ (status bar) | only while the app is open (a toast when it is on screen) |
 | Udhaar summary (owner, managers) at the summary time | ✔ (amounts as of the last time the app was open) | ✔ | ✔ | only while open |
 | Rent due on each rent due day (Rentals roles) | ✔ (needs the Rent page opened this month on this phone, like the rent reminder at the top of the Rent page; rent is not on Aadhat's Today) | ✔ | ✔ | only while open |
@@ -23,14 +23,14 @@ below, adds bell updates pushed to a closed app, also free):
 | Send test notification (Members) | one now + one 10 s later (close the app or lock the phone to try it) | ✔ | ✔ | one now |
 | Test notifications panel (owner, managers): see [How to test](#how-to-test) | push test ✔ (~30 s) | ✔ | ✔ | ✔ (push test needs a VAPID key) |
 
-Tapping a notification opens the app on the bell (bell updates; Today › Cash for a single cash opened / closed), Today's Reminders (To do),
+Tapping a notification opens the app on the bell (bell updates; Today › Cash for a single cash opened / closed; Recurring bills at that bill for a single bill due), Today's Reminders (To do),
 Outstanding (Udhaar), Rentals › Rent, or Admin › Data (backup check). In the browser the service
 worker focuses the open tab and tells it where to go, or opens `/?notify=<page>`.
 
 **Never for your own changes:** a bell notification document is never written for the person who made
 the change (`planNotificationDocs` leaves the actor out), so their other phones get nothing either; the
 app also drops any arrival marked with their own uid. The one exception is a `test` from the test panel
-to the sender's own phones. Notification text is what the bell already shows;
+to the sender's own phones, and `bills_due` (a reminder, not a change: it goes to its writer too). Notification text is what the bell already shows;
 amounts appear only in the Udhaar summary (owner, managers) and Rent due (Rentals roles).
 
 ## Settings › Help & about › Notifications (every platform)
@@ -43,8 +43,8 @@ amounts appear only in the Udhaar summary (owner, managers) and Rent due (Rental
   browser's site settings). Unset, the switch is on in the Android app once the phone allows
   notifications, and in the browser only for those who had the old "Desktop notifications" on.
 - **Updates from others** (per kind, on by default, work even with phone notifications off):
-  **Rate changes** (everyone), **Item edits** (owner), **Cash opened** and **Cash closed** (owner and
-  managers). Each switch decides the bell's toast and badge **and** the phone notification for that
+  **Rate changes** (everyone), **Item edits** (owner), **Cash opened**, **Cash closed** and **Bills due**
+  (owner and managers; RB-13). Each switch decides the bell's toast and badge **and** the phone notification for that
   kind; a switched-off kind is still written and still listed in the inbox (marked read when the
   inbox opens), it just doesn't pop up, count or reach the status bar. Filtering happens on the
   recipient's phone, so no extra reads or writes. **Role changes always come** (they are about the
@@ -54,7 +54,7 @@ amounts appear only in the Udhaar summary (owner, managers) and Rent due (Rental
   **Udhaar summary** (owner and managers, on), **Rent due** (Rentals roles, on), **Backup check**
   (owner, on). A kind someone can't see in the app is not offered.
 - **Daily summary time** (default 9:30 am): Udhaar summary, Rent due and Backup check.
-- Stored per phone in localStorage `happa.notify` (`{on, todo, udhaar, rent, backup, time, rate, item, cashOpen, cashClose}`;
+- Stored per phone in localStorage `happa.notify` (`{on, todo, udhaar, rent, backup, time, rate, item, cashOpen, cashClose, billsDue}`;
   unset = on). The update kind keys are `UPDATE_KINDS` in `js/utils/notification-format.js`
   (`role` is listed there but always on).
 
@@ -111,6 +111,7 @@ text/rules in `js/utils/notification-format.js`, writes in
 | `item_edit` (`action: added/updated`) | item added, or its name / Hindi name / notes changed | owners (except the person who changed it) | live |
 | `cash_open` (`date`, `amount` = opening) | the day's cash is opened (Today › Cash; not when a phone joins an already open day) | owners and managers (except the person who opened it); any member may send it (rules: `cashNoteOk`) | live |
 | `cash_close` (`date`, `amount` = counted, `difference`) | the day's cash is closed with a count; short / extra shown when not zero. Auto-closed past days don't notify | owners and managers (except the person who closed it) | live |
+| `bills_due` (`billId`, `itemName`, `stage` soon / overdue, `days`, `date` = due date, `amount`) | a recurring bill is due in 3 days or less, or overdue (RB-13), once per bill, period and stage (event `rb-<bill>-<period>-<stage>`); written by the first phone of anyone who sees Recurring bills that loads the bills (page open / save, the daily Today refresh) | owners, and managers whose Recurring bills page is on; the writer too. Rules: `cashNoteOk` (2026-12-08) | live |
 | `test` (only `changedBy`) | Settings › Notifications › Test notifications (owner, managers): the push test or "Other phones" | the chosen team members, or the sender (push test); rules: `testNoteOk`. Needs only the master switch, no per-kind switch | live |
 | `edit` (`documentType`) | a bill / sale / payment was edited | owners | text supported; no sender wired yet |
 | `review_flag` | an open review-queue flag | owners/managers | planned |
@@ -152,10 +153,11 @@ Bahi tab open. Still ₹0: no card, no Cloud Functions (they need the Blaze plan
   - **Who gets what:** the doc's `userId` (the writer is never a recipient). For each of that person's
     devices (`users/{uid}/devices`): only with Phone notifications on and that kind's own switch under
     "Updates from others" not off (`kinds`, a copy of `happa.notify`; `rate_change` → `rate`, `item_edit` → `item`,
-    `role_change` → `role` (always on), `cash_open` → `cashOpen`, `cash_close` → `cashClose`; any
+    `role_change` → `role` (always on), `cash_open` → `cashOpen`, `cash_close` → `cashClose`, `bills_due` → `billsDue`; any
     other type always goes; `test` needs only Phone notifications on). Several new ones for a phone go as one ("Bahi: 3 new").
   - **Text:** the bell's own words in the phone's language (`push-sender/Core.js` `describe`, checked
-    against `describeNotification` by `tests/push-sender/core.test.js`), then "— who".
+    against `describeNotification` by `tests/push-sender/core.test.js`), then "— who". A tap goes to the bell, or for
+    a single `bills_due` to Recurring bills at that bill (`route` `recurring:<bill id>`, `routeOf`).
   - **Stale tokens:** FCM 404 / `UNREGISTERED` / `SENDER_ID_MISMATCH` / an invalid token → the device doc
     is deleted. A 429 / 5xx is tried once more.
 - **Android:** `@capacitor-firebase/messaging` 7.5.0 (the other `@capacitor-firebase` plugins are 7.5.0

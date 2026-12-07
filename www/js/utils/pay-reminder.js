@@ -98,3 +98,34 @@ export function billsDueReminder(store, uid, day) {
 
 /** As payDueStale, for the bills (Recurring bills not opened on this phone = false: no reads). @param {Storage} store @param {string} uid @param {Date} [now] */
 export const billsDueStale = (store, uid, now = new Date()) => stale(store, BILLS_KEY, uid, now);
+
+const SENT_KEY = 'happa.billsNotified';
+/** Reminder events are remembered this long (a bill overdue longer is reminded again once). */
+const SENT_KEEP_MS = 60 * 24 * 60 * 60 * 1000;
+
+/**
+ * RB-13: the bill reminder events this phone already sent (or found sent) for this person.
+ * @param {Storage} store
+ * @param {string} uid
+ * @returns {Set<string>}
+ */
+export function billsNotified(store, uid) {
+    const s = kept(store, SENT_KEY, uid);
+    return new Set(s && s.sent && typeof s.sent === 'object' ? Object.keys(s.sent) : []);
+}
+
+/**
+ * Remembers sent reminder events; forgets those older than 60 days.
+ * @param {Storage} store
+ * @param {string} uid
+ * @param {string[]} ids
+ * @param {number} [now]
+ */
+export function markBillsNotified(store, uid, ids, now = Date.now()) {
+    const s = kept(store, SENT_KEY, uid);
+    /** @type {Record<string, number>} */
+    const sent = {};
+    Object.entries((s && s.sent) || {}).forEach(([k, at]) => { if (now - Number(at) < SENT_KEEP_MS) sent[k] = Number(at); });
+    (ids || []).forEach(id => { sent[id] = now; });
+    try { store.setItem(SENT_KEY, JSON.stringify({ uid, sent })); } catch (_) { /* storage full: a reminder may be tried again */ }
+}

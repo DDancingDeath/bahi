@@ -15,5 +15,5 @@ amount; a reminder a few days before the due date; overdue marked; part payments
 (consumer / account number). Bahi has all of these (Today's line 3 days before, RB-11), plus what the payment
 apps lack: each payment is one expense counted once in Money, Today and the cash drawer (RB-12).
 
-**Not in Bahi** (for the owner): a phone notification for bills due (the payment apps send one; Bahi shows it
-on Today only) and a photo of the bill. A due date on the month's last day was added on 8 Dec 2026 (D-035).
+**Not in Bahi** (for the owner): a photo of the bill. A due date on the month's last day and a phone notification
+for bills due (3 days before and when overdue) were added on 8 Dec 2026 (D-035, D-036).
