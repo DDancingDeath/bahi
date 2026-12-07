@@ -94,7 +94,9 @@ function oDue(items, day) {
         if (!list.length) continue;
         const r = oRow(item, list[list.length - 1], day);
         const amount = r.due <= soon ? Math.max(0, r.closing) : Math.max(0, Math.min(r.closing, r.opening - r.paid));
-        const missing = r.bill === null && r.due <= soon;
+        // A month's last days: this month's bill, due within the 3 days, has no amount while next month's is the newest
+        const missing = (r.bill === null && r.due <= soon)
+            || list.some(p => p !== r.period && oBill(item, p) === null && oDueDate(item, p) >= day && oDueDate(item, p) <= soon);
         if (amount > 0 || missing) {
             out.count++;
             out.due += amount;
@@ -423,6 +425,14 @@ describe('last day of the month (2026-12-08): dueDay 0', () => {
         const jan = shop({ startMonth: '2028-01' });
         expect(billsDue([jan], '2027-12-31')).toEqual({ count: 0, due: 0, nobill: 0 });
         expect(billsDue([jan], '2028-01-28')).toEqual({ count: 1, due: 3700, nobill: 0 });
+    });
+
+    test('Today\'s line (RB-11) in a month\'s last days: this month\'s bill without an amount still counts', () => {
+        const none = shop({ expected: 0 });
+        expect(billsDue([none], '2027-11-27')).toEqual({ count: 1, due: 0, nobill: 1 });
+        expect(billsDue([none], '2027-11-28')).toEqual({ count: 1, due: 0, nobill: 1 });
+        expect(billsDue([none], '2027-11-26')).toEqual({ count: 0, due: 0, nobill: 0 });
+        expect(billsDue([none], '2027-12-01')).toEqual({ count: 0, due: 0, nobill: 0 });
     });
 
     test('the form: "Last day of the month" saves dueDay 0 whatever the day box holds', () => {

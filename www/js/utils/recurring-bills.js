@@ -232,7 +232,8 @@ export function billsDue(items, day) {
         const cur = periods[periods.length - 1];
         if (!cur) continue;
         const amount = cur.due <= soon ? Math.max(0, cur.closing) : Math.max(0, Math.min(cur.closing, cur.opening - cur.paid));
-        const missing = cur.bill === null && cur.due <= soon;
+        // A month's last days: next month's period is the newest, this month's (due within the 3 days) may have no amount
+        const missing = (cur.bill === null && cur.due <= soon) || periods.some(r => r !== cur && r.bill === null && r.due >= day && r.due <= soon);
         if (amount <= 0 && !missing) continue;
         count++;
         due += amount;
