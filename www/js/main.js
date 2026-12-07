@@ -79,7 +79,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261208a-bar-keyboard';
+const BUILD_ID = '20261208b-bills-last-day';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1574,7 +1574,7 @@ window.app = {
 
     // Recurring bills (#437): Roles & access page, recurring-bills.js is imported on first use
     recurring: {
-        ...Object.fromEntries(['init', 'render', 'open', 'showForm', 'cancel', 'saveItem', 'saveEdit', 'saveBill', 'savePay', 'saveStop', 'removeEntry', 'keep', 'pick', 'addToMoney', 'linkFrom', 'restart', 'deleteItem']
+        ...Object.fromEntries(['init', 'render', 'open', 'showForm', 'cancel', 'lastDay', 'saveItem', 'saveEdit', 'saveBill', 'savePay', 'saveStop', 'removeEntry', 'keep', 'pick', 'addToMoney', 'linkFrom', 'restart', 'deleteItem']
             .map(name => [name, (...args) => loadRecurring().then(m => m[name](...args))]))
     },
 

@@ -456,3 +456,30 @@ describe('audit 2026-12-07', () => {
         expect(body().querySelector('#rbDetail').nextElementSibling.querySelector('[data-rbill="n1"]')).not.toBeNull();
     });
 });
+
+test('last day of the month (2026-12-08): ticked, the day box is off and dueDay 0 is saved; edit shows it ticked', async () => {
+    repo.loadBillItems.mockResolvedValue([]);
+    repo.addBillItem.mockResolvedValue('n2');
+    await R.init();
+    R.showForm('add');
+    document.getElementById('rbName').value = 'Rent';
+    document.getElementById('rbLastDay').checked = true;
+    R.lastDay(true);
+    expect(document.getElementById('rbDueDay').disabled).toBe(true);
+    await R.saveItem();
+    expect(repo.addBillItem).toHaveBeenCalledWith({ name: 'Rent', cadence: 1, dueDay: 0, startMonth: NOW, expected: 0, note: '' });
+    R.showForm('edit');
+    expect(document.getElementById('rbLastDay').checked).toBe(true);
+    expect(document.getElementById('rbDueDay').disabled).toBe(true);
+    document.getElementById('rbLastDay').checked = false;
+    R.lastDay(false);
+    document.getElementById('rbDueDay').value = '5';
+    await R.saveEdit();
+    expect(repo.updateBillItem).toHaveBeenLastCalledWith('n2', expect.objectContaining({ dueDay: 5 }));
+    // The row's next due date is the month's last day
+    repo.loadBillItems.mockResolvedValue([{ ...water(), id: 'b9', dueDay: 0, startMonth: addMonthKey(NOW, 1), entries: [] }]);
+    await R.init();
+    const next = addMonthKey(NOW, 1);
+    const last = new Date(Number(next.slice(0, 4)), Number(next.slice(5, 7)), 0).getDate();
+    expect(body().querySelector('[data-rbill="b9"]').textContent).toContain(String(last));
+});

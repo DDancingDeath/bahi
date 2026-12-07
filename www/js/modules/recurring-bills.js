@@ -18,7 +18,7 @@ import { formatMonth, formatDay, todayLocalISO } from '../utils/dates.js';
 import * as repo from '../firebase/repos/recurring-bills.js';
 import {
     MAX_NAME, MAX_NOTE, MAX_DUE_DAY, CADENCES, balanceParts, billsSummary, billsDueDays, checkItem, checkEntry,
-    entryPeriods, unusualBill, isMonthKey, periodOf, monthKeyOf, billsAfter, periodsUpTo, usualAmountFrom, usualAmountKeeps, cadenceOf, creditOf
+    entryPeriods, unusualBill, isMonthKey, periodOf, monthKeyOf, billsAfter, periodsUpTo, usualAmountFrom, usualAmountKeeps, cadenceOf, creditOf, dueDateOf, isLastDay
 } from '../utils/recurring-bills.js';
 import { saveBillsDue } from '../utils/pay-reminder.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
@@ -143,12 +143,14 @@ function renderItemForm(item) {
     const editing = Boolean(item);
     const fixed = editing && (item.entries || []).length > 0;
     const lock = fixed ? ' disabled' : '';
+    const lastDay = editing && isLastDay(item.dueDay);
     const names = NAME_KEYS.map(k => `<option value="${et(k)}"></option>`).join('');
     return `<div class="panel panel-pad rb-form" id="${editing ? 'rbEditForm' : 'rbAddForm'}">
             <h3>${et(editing ? 'ui.rbills.edit' : 'ui.rbills.add')}</h3>
             <div class="field">${label('rbName', 'ui.rbills.name')}<input class="input" id="rbName" list="rbNames" maxlength="${esc(MAX_NAME)}" autocomplete="off" value="${esc(item?.name || '')}"><datalist id="rbNames">${names}</datalist></div>
             <div class="field">${labelTip('rbCadence', 'ui.rbills.cadence', fixed ? 'ui.rbills.fixed_help' : 'ui.rbills.cadence_help')}<select class="input" id="rbCadence"${lock}>${options(CADENCES.map(c => [c, t(CADENCE_KEYS[c])]), item?.cadence || 1)}</select></div>
-            <div class="field">${label('rbDueDay', 'ui.rbills.due_day')}<input class="input" id="rbDueDay" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" max="${esc(MAX_DUE_DAY)}" step="1" value="${esc(item?.dueDay || 10)}"></div>
+            <div class="field">${label('rbDueDay', 'ui.rbills.due_day')}<input class="input" id="rbDueDay" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" max="${esc(MAX_DUE_DAY)}" step="1" value="${esc(item?.dueDay || 10)}"${lastDay ? ' disabled' : ''}>
+                <label class="rb-last-day"><input type="checkbox" id="rbLastDay"${lastDay ? ' checked' : ''} data-onchange="recurring.lastDay(this.checked)"> ${et('ui.rbills.last_day')}</label></div>
             <div class="field">${label('rbStart', 'ui.rbills.start_month')}<input class="input" id="rbStart" type="month" value="${esc(item?.startMonth || monthKeyOf(new Date()))}"${lock}></div>
             <div class="field">${label('rbExpected', 'ui.rbills.expected')}<input class="input" id="rbExpected" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="0" step="1" value="${esc(item?.expected || '')}"></div>
             ${editing && Number(item.expected) > 0 && periodsUpTo(item, today().slice(0, 7)).length ? `<div class="field">${label('rbExpFrom', 'ui.rbills.expected_from')}<select class="input" id="rbExpFrom">${options(entryPeriods(item, today()).slice(-24).reverse().map(p => [p, monthName(p)]), usualAmountFrom(item, today()))}</select></div>` : ''}
@@ -158,7 +160,7 @@ function renderItemForm(item) {
 }
 
 function periodOptions(v, chosen) {
-    return options(entryPeriods(v.item, today()).slice(-24).reverse().map(p => [p, t('ui.rbills.period_option', { month: monthName(p), date: dayName(`${p}-${String(v.item.dueDay).padStart(2, '0')}`) })]), chosen);
+    return options(entryPeriods(v.item, today()).slice(-24).reverse().map(p => [p, t('ui.rbills.period_option', { month: monthName(p), date: dayName(dueDateOf(v.item, p)) })]), chosen);
 }
 
 /**
@@ -425,6 +427,12 @@ export function showForm(kind) {
     if (!coarsePointer()) byId(focusFirst[kind])?.focus?.();
 }
 
+/** "Last day of the month": the day box is not used while it is ticked. */
+export function lastDay(on) {
+    const box = byId('rbDueDay');
+    if (box) box.disabled = !!on;
+}
+
 export function cancel() {
     state.form = '';
     state.unusual = null;
@@ -456,7 +464,7 @@ async function save(key, fn, doneKey, params) {
     }
 }
 
-const itemForm = () => ({ name: val('rbName'), cadence: val('rbCadence'), dueDay: val('rbDueDay'), startMonth: val('rbStart'), expected: val('rbExpected'), note: val('rbNote') });
+const itemForm = () => ({ name: val('rbName'), cadence: val('rbCadence'), dueDay: val('rbDueDay'), lastDay: !!byId('rbLastDay')?.checked, startMonth: val('rbStart'), expected: val('rbExpected'), note: val('rbNote') });
 
 export async function saveItem() {
     const { item, error } = checkItem(itemForm(), monthKeyOf(new Date()));
@@ -676,4 +684,4 @@ export function reset() {
     Object.assign(state, { items: [], loaded: false, error: false, open: '', form: '', seq: state.seq + 1, unusual: null, linkExp: '' });
 }
 
-export const RecurringBillsManager = { init, render, reset, open, showForm, cancel, saveItem, saveEdit, saveBill, savePay, saveStop, removeEntry, refreshBillsDue, keep, pick, addToMoney, linkFrom, restart, deleteItem };
+export const RecurringBillsManager = { init, render, reset, open, showForm, cancel, lastDay, saveItem, saveEdit, saveBill, savePay, saveStop, removeEntry, refreshBillsDue, keep, pick, addToMoney, linkFrom, restart, deleteItem };

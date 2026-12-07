@@ -48,6 +48,11 @@ function oAhead(item, upto) {
 // While a bill is owed, paid ahead stays a separate credit; else it nets the balance
 const oHeld = (item, upto) => (oBalance(item, upto) > 0 ? oBalance(item, upto) : oBalance(item, upto) - oAhead(item, upto));
 const oCredit = (item, upto) => (oHeld(item, upto) < 0 ? -oHeld(item, upto) : oHeld(item, upto) > 0 ? oAhead(item, upto) : 0);
+// Due date: the due day of the period's month; dueDay 0 = that month's last day (day 0 of the next month)
+function oDueDate(item, p) {
+    const day = item.dueDay === 0 ? new Date(Number(p.slice(0, 4)), Number(p.slice(5, 7)), 0).getDate() : item.dueDay;
+    return `${p}-${String(day).padStart(2, '0')}`;
+}
 function oRow(item, p, today) {
     const list = oPeriods(item, p);
     const before = list.length > 1 ? oBalance(item, list[list.length - 2]) : 0;
@@ -58,7 +63,7 @@ function oRow(item, p, today) {
     const credit = Math.max(0, -before);
     const y = (bill ?? 0) + arrears;
     const x = paid + Math.min(credit, bill ?? 0);
-    const due = `${p}-${String(item.dueDay).padStart(2, '0')}`;
+    const due = oDueDate(item, p);
     // Overdue: still owed after this bill, and either its due date has passed or what was owed from before is not paid off
     const overdue = after > 0 && (today > due || paid < arrears);
     let state;
@@ -73,9 +78,9 @@ function oRow(item, p, today) {
 function oNextDue(item, today) {
     const list = oPeriods(item, today.slice(0, 7));
     const cur = list[list.length - 1];
-    if (cur && oRow(item, cur, today).state !== 'paid') return `${cur}-${String(item.dueDay).padStart(2, '0')}`;
+    if (cur && oRow(item, cur, today).state !== 'paid') return oDueDate(item, cur);
     const later = oPeriods(item, '2099-12').find(p => p > (cur || '0000'));
-    return later ? `${later}-${String(item.dueDay).padStart(2, '0')}` : null;
+    return later ? oDueDate(item, later) : null;
 }
 function oPlusDays(day, n) {
     const d = new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8)) + n);
@@ -105,7 +110,7 @@ const dayArb = fc.record({ m: month, d: fc.integer({ min: 1, max: 28 }) }).map((
 const itemArb = fc.record({
     startMonth: month,
     cadence: fc.constantFrom(1, 2, 3, 6, 12),
-    dueDay: fc.integer({ min: 1, max: 28 }),
+    dueDay: fc.integer({ min: 0, max: 28 }),
     expected: fc.oneof(fc.constant(0), fc.integer({ min: 100, max: 5000 })),
     end: fc.option(month, { nil: '' }),
     entries: fc.array(fc.record({
@@ -381,5 +386,49 @@ describe('audit 2026-12-07: paid ahead, a new usual amount, month ends', () => {
         expect(itemView({ ...q, entries: ['2026-03', '2026-06', '2026-09', '2026-12'].map(m => pay(m, 1200, `${m}-07`)) }, '2027-01-15').nextDue).toBe('2027-03-10');
         const lic = { name: 'Licence', cadence: 12, dueDay: 28, startMonth: '2026-04', expected: 5000, active: true, endMonth: '', entries: [pay('2026-04', 5000, '2026-04-20')] };
         expect(itemView(lic, '2026-12-07')).toMatchObject({ balance: 0, nextDue: '2027-04-28' });
+    });
+});
+
+describe('last day of the month (2026-12-08): dueDay 0', () => {
+    const b = (period, amount) => ({ id: `b${period}${amount}`, kind: 'bill', period, date: `${period}-02`, amount });
+    const p = (period, amount, date) => ({ id: `p${period}${amount}${date}`, kind: 'pay', period, date, amount, mode: 'cash' });
+    const shop = (extra = {}) => ({ name: 'Electricity (shop)', cadence: 1, dueDay: 0, startMonth: '2027-11', expected: 3700, active: true, endMonth: '', entries: [], ...extra });
+
+    test('each month its own last day: 30, 31, 28 and 29 in leap year 2028', () => {
+        const item = shop();
+        expect(['2027-11', '2027-12', '2028-01', '2028-02', '2028-03', '2028-04'].map(m => dueDateOf(item, m)))
+            .toEqual(['2027-11-30', '2027-12-31', '2028-01-31', '2028-02-29', '2028-03-31', '2028-04-30']);
+        expect(dueDateOf(item, '2027-02')).toBe('2027-02-28');
+        expect(dueDateOf({ ...item, dueDay: 28 }, '2028-02')).toBe('2028-02-28');
+    });
+
+    test('quarterly and yearly bills fall on their month\'s last day', () => {
+        expect(periodsUpTo(shop({ cadence: 3 }), '2028-08').map(m => dueDateOf(shop(), m))).toEqual(['2027-11-30', '2028-02-29', '2028-05-31', '2028-08-31']);
+        expect(itemView(shop({ cadence: 12, startMonth: '2028-02', entries: [p('2028-02', 3700, '2028-02-20')] }), '2028-03-01').nextDue).toBe('2029-02-28');
+    });
+
+    test('due on the last day, overdue the day after, across Dec → Jan', () => {
+        const item = shop();
+        expect(itemView(item, '2027-12-31').current).toMatchObject({ period: '2027-12', due: '2027-12-31', state: 'overdue' });
+        const paidNov = shop({ entries: [b('2027-11', 3700), p('2027-11', 3700, '2027-11-29')] });
+        expect(itemView(paidNov, '2027-12-31').current).toMatchObject({ period: '2027-12', state: 'due', overdue: false });
+        expect(itemView(paidNov, '2028-01-01').current).toMatchObject({ period: '2028-01', due: '2028-01-31', state: 'overdue', closing: 7400 });
+        expect(itemView(paidNov, '2027-12-05').nextDue).toBe('2027-12-31');
+    });
+
+    test('Today\'s line (RB-11): 3 days before the last day, Feb 2028 and Dec → Jan', () => {
+        const feb = shop({ startMonth: '2028-02' });
+        expect(billsDue([feb], '2028-02-25')).toEqual({ count: 0, due: 0, nobill: 0 });
+        expect(billsDue([feb], '2028-02-26')).toEqual({ count: 1, due: 3700, nobill: 0 });
+        const jan = shop({ startMonth: '2028-01' });
+        expect(billsDue([jan], '2027-12-31')).toEqual({ count: 0, due: 0, nobill: 0 });
+        expect(billsDue([jan], '2028-01-28')).toEqual({ count: 1, due: 3700, nobill: 0 });
+    });
+
+    test('the form: "Last day of the month" saves dueDay 0 whatever the day box holds', () => {
+        const f = { name: 'Rent', cadence: '1', dueDay: '', lastDay: true, startMonth: '2026-12', expected: '', note: '' };
+        expect(checkItem(f, '2026-12').item).toMatchObject({ dueDay: 0 });
+        expect(checkItem({ ...f, dueDay: '45' }, '2026-12').item).toMatchObject({ dueDay: 0 });
+        expect(checkItem({ ...f, lastDay: false, dueDay: '0' }, '2026-12').error).toBe('msg.rbills.bad_due_day');
     });
 });
