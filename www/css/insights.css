@@ -145,6 +145,8 @@ div.ins-wide,
 
 .ins-checks { margin-top: var(--sp-2); }
 .ins-checkline { width: 100%; min-height: 44px; border: 0; font-weight: var(--w-strong); text-align: left; cursor: pointer; }
+/* Checks that pass: a small ✓ link, not a banner (owner review 8 Dec); a failing check keeps the full-width warning */
+.ins-checkline.ok { width: auto; font-weight: var(--w-regular); color: var(--positive); }
 
 .ins-page .table td { height: auto; padding-top: var(--sp-3); padding-bottom: var(--sp-3); vertical-align: top; }
 .ins-page .table .num { white-space: nowrap; }
@@ -206,13 +208,18 @@ div.ins-wide,
 .st-bar { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-3) 0; color: var(--ink); font-size: var(--fs-lead); }
 .st-controls label { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-2); color: var(--ink-2); font-size: var(--fs-sm); font-weight: var(--w-label); }
 .st-controls .form-control { min-height: 44px; }
-.tab .st-title { margin: 0 0 var(--sp-3); font-size: var(--fs-lead); }
-.st-totals { margin-top: var(--sp-3); }
+/* The bar already names the statement and the controls its period: the document's title is for screen readers and print */
+.tab .st-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Day book totals: one short line above the entries; a ₹0 total is hidden */
+.st-totals { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-3); }
+.st-doc .st-totals .ins-line { min-height: 0; padding: 0; border: 0; gap: var(--sp-1); color: var(--ink-2); font-size: var(--fs-sm); }
+.st-doc .ins-line[hidden] { display: none; }
 .st-flag td { background: var(--warning-soft); }
 .st-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); margin-top: var(--sp-2); }
 .st-balance { margin: 0 0 var(--sp-4); }
 .st-balance > .hero-fig { margin-bottom: var(--sp-2); }
 .st-match { margin-top: var(--sp-2); }
+.st-csv-dates > input { flex: 1 1 0; min-width: 0; }
 
 /* Period A vs period B, saved ranges, summary (#140) */
 .ins-abbar { width: 100%; }
@@ -256,20 +263,35 @@ div.ins-wide,
   .st-ledger .st-paid:not(:empty)::before { content: attr(data-label) " "; color: var(--ink-3); }
   .st-ledger .st-bal { grid-area: bal; align-self: center; font-weight: var(--w-strong); white-space: nowrap; }
 
-  /* Day book (N-20): time and kind, then bill · party · note and any due; the amount always on the right */
+  /* Day book (owner review 8 Dec): one line per entry, time · kind · bill, party or note · amount, in fixed columns so they
+     line up; a due on a bill goes under its amount */
   .st-daybook-wrap { overflow-x: visible; }
   .st-daybook { width: 100%; }
   .st-daybook thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .st-daybook tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "when what amt" "detail detail amt" "due due amt"; column-gap: var(--sp-2); align-items: baseline; padding: var(--sp-2) 0; border-bottom: 1px var(--rule-style) var(--line); }
+  .st-daybook tr { display: grid; grid-template-columns: 3.9rem 5.2rem minmax(0, 1fr) auto; grid-template-areas: "when what detail amt" "due due due due"; column-gap: var(--sp-2); align-items: baseline; padding: var(--sp-2) 0; border-bottom: 1px var(--rule-style) var(--line); }
   .st-daybook td { display: block; height: auto; padding: 0; border: none; }
   .st-daybook td:empty { display: none; }
-  .st-daybook .st-when { grid-area: when; color: var(--ink-3); white-space: nowrap; }
-  .st-daybook .st-what { grid-area: what; overflow-wrap: anywhere; }
-  .st-daybook .st-detail { grid-area: detail; color: var(--ink-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-  .st-daybook .st-due { grid-area: due; text-align: left; color: var(--ink-2); font-size: var(--fs-sm); }
+  .st-daybook .st-when { grid-area: when; color: var(--ink-3); font-size: var(--fs-sm); white-space: nowrap; }
+  .st-daybook .st-what { grid-area: what; overflow: hidden; font-size: var(--fs-sm); white-space: nowrap; text-overflow: ellipsis; }
+  .st-daybook .st-detail { grid-area: detail; overflow: hidden; color: var(--ink-2); font-size: var(--fs-sm); white-space: nowrap; text-overflow: ellipsis; }
+  .st-daybook .st-due { grid-area: due; text-align: right; color: var(--ink-2); font-size: var(--fs-sm); }
   .st-daybook .st-due::before { content: attr(data-label) " "; color: var(--ink-3); }
-  .st-daybook .st-amt { grid-area: amt; align-self: center; font-weight: var(--w-strong); white-space: nowrap; }
+  .st-daybook .st-amt { grid-area: amt; font-weight: var(--w-strong); white-space: nowrap; }
+
+  /* Item ledger: a fixed table that fits 360 px, every column in view; the entry's text ends in "…" */
+  .st-items-wrap { overflow-x: visible; }
+  .st-items { width: 100%; table-layout: fixed; font-size: var(--fs-sm); }
+  .st-items th, .st-items td { padding-inline: var(--sp-1); }
+  .st-items th:nth-child(1) { width: 3.6rem; }
+  .st-items th:nth-child(3) { width: 3.6rem; }
+  .st-items th:nth-child(4) { width: 4.2rem; }
+  .st-items th:nth-child(5) { width: 4rem; }
+  .st-items .st-what { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
+
+/* A statement row that opens its bill in History */
+.st-tap { cursor: pointer; }
+.st-tap:focus-visible { outline: none; box-shadow: var(--focus-inset); }
 
 /* Day book: ‹ day › and a preset chip (U-61); "Choose day…" shows the date box on its own row */
 .st-day-step { flex-wrap: wrap; }

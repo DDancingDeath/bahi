@@ -27,7 +27,8 @@ import { OVERDUE_DAYS } from '../utils/aging.js';
 import { getInsightsContext, setInsightsContext, contextMonth } from '../utils/insights-context.js';
 import { figuresFromSnapshot, monthKeyOf, monthKeysBetween, snapshotCustomers as customersOfSnapshot, snapshotItemSales } from '../utils/month-snapshots.js';
 import { MoneyManager } from './money.js';
-import { moneyHtml, emptyState } from '../ui/components.js';
+import { moneyHtml, emptyState, checkLineHtml } from '../ui/components.js';
+import { infoTipHtml } from '../ui/info-tip.js';
 import { icon } from '../ui/icons.js';
 import { warningNotesHtml } from '../ui/disclosure.js';
 import { attachScrollCue } from '../ui/scroll-cue.js';
@@ -246,7 +247,7 @@ export const InsightsManager = {
 
     actionCard(icon, text, go, button, extra = '') {
         return `<div class="row ins-action"><span class="lead-icon">${icon}</span><div class="row-main"><div class="row-title">${esc(text)}</div>`
-            + `${extra}${go ? `<button type="button" class="btn btn-sm" data-go="${esc(go)}">${esc(button)} ›</button>` : ''}</div></div>`;
+            + `${extra}${go ? `<button type="button" class="btn btn-ghost btn-sm" data-go="${esc(go)}">${esc(button)} ›</button>` : ''}</div></div>`;
     },
 
     renderActions(m) {
@@ -269,7 +270,7 @@ export const InsightsManager = {
             const below = check.sure.slice(0, 3);
             this.html('insightsActionsBelow', below.map(b => this.actionCard(icon('alert'),
                 tn('ui.insights.act_below_cost', b.times, { item: nameOf(b), times: b.times, kg: formatKg(b.qty), amount: formatRupees(b.lost) }), null, '',
-                `<button type="button" class="btn btn-sm" data-item="${esc(b.itemKey)}">${esc(t('ui.insights.see_trend'))} ›</button>`)).join('')
+                `<button type="button" class="btn btn-ghost btn-sm" data-item="${esc(b.itemKey)}">${esc(t('ui.insights.see_trend'))} ›</button>`)).join('')
                 + this.costUncertainCard(check.uncertain));
             const low = showProfit ? lowProfitItems(itemSummary(m), cfg).slice(0, 3) : [];
             this.html('insightsActionsLow', low.map(x => this.actionCard(icon('coins'),
@@ -280,8 +281,7 @@ export const InsightsManager = {
         }
         const deadCount = this.deadStockCount(now);
         this.html('insightsActionsLinks',
-            (deadCount > 0 ? this.actionCard(icon('box'), tn('ui.insights.act_dead_stock', deadCount), 'stock', t('ui.insights.open_stock')) : '')
-            + this.actionCard(icon('flag'), t('ui.insights.act_anomalies'), 'anomalies', t('ui.insights.open_anomalies')));
+            deadCount > 0 ? this.actionCard(icon('box'), tn('ui.insights.act_dead_stock', deadCount), 'stock', t('ui.insights.open_stock')) : '');
         const any = ['insightsActionsDues', 'insightsActionsBelow', 'insightsActionsLow', 'insightsActionsStock']
             .some(id => (document.getElementById(id)?.innerHTML || '').trim());
         if (!any) this.html('insightsActionsDues', `<div class="notice pos">${icon('check', 'i-sm')}<span class="grow"><span class="sr-only">✓ </span>${esc(t('ui.insights.nothing_urgent'))}</span></div>`);
@@ -301,7 +301,7 @@ export const InsightsManager = {
         if (bills.length === 1 && list.every(x => x.billId)) {
             const label = t('ui.doubtful.open', { no: list[0].billNo || '' }).trim();
             return this.actionCard(icon('alert'), text, null, '',
-                `<button type="button" class="btn btn-sm" data-onclick="history.viewBill('id:${Helpers.escapeJsAttr(bills[0])}', 'purchase')">${esc(label)} ›</button>`);
+                `<button type="button" class="btn btn-ghost btn-sm" data-onclick="history.viewBill('id:${Helpers.escapeJsAttr(bills[0])}', 'purchase')">${esc(label)} ›</button>`);
         }
         return this.actionCard(icon('alert'), text, 'stock', t('ui.insights.open_stock'));
     },
@@ -340,7 +340,7 @@ export const InsightsManager = {
         const basis = weekly.weeks < 8 ? ` ${t('ui.insights.act_stock_up_basis', { weeks: roundTo(weekly.weeks) })}` : '';
         this.html('insightsActionsStock', list.map(x => this.actionCard(icon('wheat'), t('ui.insights.act_stock_up', {
             item: x.name, month: formatMonth(new Date(now.getFullYear(), x.busyMonth, 1), { lang, year: false }), weeks: x.weeksToBusy, cover: roundTo(x.coverWeeks, 1)
-        }) + basis, null, '', `<button type="button" class="btn btn-sm" data-item="${esc(x.itemKey)}">${esc(t('ui.insights.see_trend'))} ›</button>`)).join(''));
+        }) + basis, null, '', `<button type="button" class="btn btn-ghost btn-sm" data-item="${esc(x.itemKey)}">${esc(t('ui.insights.see_trend'))} ›</button>`)).join(''));
     },
 
     /**
@@ -389,13 +389,22 @@ export const InsightsManager = {
         if (best) tk += `<p data-perm="profit">${esc(t('ui.insights.tk_best_item', { item: nameOf(best), amount: moneyText(best.profit) }))}</p>`;
         if (weak && weak !== best) tk += `<p data-perm="profit">${esc(screenMinus(t('ui.insights.tk_weak_item', { item: nameOf(weak), value: formatAmount(roundTo(weak.per100, 1), 'per100') })))}</p>`;
         if (!profitKnown) tk += `<p>${esc(t('ui.tk.profit_unknown'))}</p>`;
-        this.html('insightsItemsTakeaway', tk);
+        // How to use the table sits behind ⓘ at the end of the takeaway, not as a line under it
+        this.html('insightsItemsTakeaway', tk.replace(/<\/p>$/, `${infoTipHtml(t('ui.insights.items_hint'))}</p>`));
         const unc = m.caveats.find(c => c.key === 'uncosted');
         this.html('insightsItemsCaveats', warningNotesHtml('insights-items', 'insightsItemsWarn', [unc ? `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(screenMinus(t(`ui.money.caveat_${caveatKey({ key: 'uncosted', estimate: unc.estimate })}`, { qty: unc.qty, amount: formatAmount(unc.estimate) })))}</span></div>` : '']));
         const total = m.M1.total || 0;
         const pct = (v) => sharePct(v, total);
         this.html('insightsSplit', `<div class="row ins-line"><span class="row-main">${esc(t('ui.insights.retail'))}</span><span class="row-amt">${esc(formatRupees(m.M1.retail.total, TM))} · ${pct(m.M1.retail.total)}%</span></div>`
             + `<div class="row ins-line"><span class="row-main">${esc(t('ui.insights.wholesale'))}</span><span class="row-amt">${esc(formatRupees(m.M1.wholesale.total, TM))} · ${pct(m.M1.wholesale.total)}%</span></div>`);
+    },
+
+    /** Purchases by item (I11), under the suppliers on Parties › Purchase: purchases have one place on Insights. */
+    renderBought(r) {
+        const card = document.getElementById('insightsBoughtCard');
+        const on = this.partyKind === 'purchases' && this.covered(r.from);
+        if (card) card.hidden = !on;
+        if (!on) { this.html('insightsBoughtTable', ''); return; }
         const bought = purchaseItems(AppState.purchaseHistory || [], AppState.items || [], r);
         const paid = this.may('purchaseRates');
         this.html('insightsBoughtTable', bought.length
@@ -429,6 +438,7 @@ export const InsightsManager = {
 
     renderParties(r) {
         const src = { purchases: AppState.purchaseHistory || [], wholesaleSales: AppState.salesHistory || [], retailSales: AppState.retailSalesHistory || [] };
+        this.renderBought(r);
         if (!this.covered(r.from)) {
             this.html('insightsPartiesTakeaway', `<p>${esc(t('ui.money.older_not_loaded', { period: this.periodLabel(r) }))}</p>`);
             ['insightsCustomersTable', 'insightsSuppliersTable', 'insightsStopped'].forEach(id => this.html(id, ''));
@@ -568,9 +578,10 @@ export const InsightsManager = {
         const next = [1, 2].map(k => monthStart(now, k).getMonth());
         const busy = rows.map(x => ({ x, v: Math.max(...next.map(m => x.index[m] ?? 0)), m: next.find(m => (x.index[m] ?? 0) === Math.max(...next.map(mm => x.index[mm] ?? 0))) }))
             .filter(b => b.v >= this.cfg().seasonBusy).sort((a, b) => b.v - a.v)[0];
+        const hint = infoTipHtml(t('ui.insights.calendar_hint'));
         this.html('insightsSeasonTakeaway', busy
-            ? `<p>${esc(t('ui.insights.tk_season', { item: busy.x.name, times: roundTo(busy.v, 1), month: months[busy.m] }))}</p>`
-            : `<p>${esc(t('ui.insights.tk_no_season'))}</p>`);
+            ? `<p>${esc(t('ui.insights.tk_season', { item: busy.x.name, times: roundTo(busy.v, 1), month: months[busy.m] }))}${hint}</p>`
+            : `<p>${esc(t('ui.insights.tk_no_season'))}${hint}</p>`);
     },
 
     renderChecks(m) {
@@ -578,7 +589,7 @@ export const InsightsManager = {
         const items = itemSummary(m);
         const parties = partySummary({ purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory }, 'sales', m.range);
         const ok = addsUp(items, 'sales', m.M1.total) && addsUp(parties, 'total', m.M1.total);
-        this.html('insightsChecks', `<button type="button" class="notice ins-checkline ${ok ? 'pos ok' : 'warn'}" data-go="diagnostics">${ok ? icon('check', 'i-sm') : icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">${ok ? '✓' : '⚠'} </span>${esc(t(ok ? 'ui.insights.checks_ok' : 'ui.money.checks_warn'))}</span></button>`);
+        this.html('insightsChecks', checkLineHtml({ ok, okText: t('ui.insights.checks_ok'), okShort: t('ui.money.checks_ok_short'), warnText: t('ui.money.checks_warn') }));
     },
 
     setupTaps() {

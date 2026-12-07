@@ -99,16 +99,16 @@ describe('history carried from the old app (#15)', () => {
     const carried = { backfillDone: true, backfillAt: Date.UTC(2026, 9, 26, 9, 30), bills: 1200, reads: 0, months: 30, by: 'migration', byUserId: '' };
 
     beforeEach(() => {
-        document.body.innerHTML = '<div id="rtStatus"></div>';
+        document.body.innerHTML = '<div id="rtStatus"></div><span id="rtSourceNote"></span><div id="rtMenuActions"></div>';
         FirebaseService.loadRateStatsMeta.mockResolvedValue(carried);
     });
 
-    test('shows a note instead of Rebuild', async () => {
+    test('shows a note behind ⓘ instead of Rebuild, and no status card', async () => {
         await RateTrendsManager.loadMeta(true);
         RateTrendsManager.renderStatus();
-        const html = document.getElementById('rtStatus').innerHTML;
-        expect(html).not.toContain('startBackfill');
-        expect(html).toMatch(/carried from the old app|पुराने ऐप से/);
+        expect(document.body.innerHTML).not.toContain('startBackfill');
+        expect(document.getElementById('rtStatus').hidden).toBe(true);
+        expect(document.querySelector('#rtSourceNote .info-pop').textContent).toMatch(/carried from the old app|पुराने ऐप से/);
     });
 
     test('Rebuild never runs: _meta.by and backfillAt stay, nothing is written', async () => {
@@ -122,7 +122,8 @@ describe('history carried from the old app (#15)', () => {
         FirebaseService.loadRateStatsMeta.mockResolvedValue({ ...carried, by: 'Owner' });
         await RateTrendsManager.loadMeta(true);
         RateTrendsManager.renderStatus();
-        expect(document.getElementById('rtStatus').innerHTML).toContain('startBackfill');
+        expect(document.getElementById('rtMenuActions').innerHTML).toContain('startBackfill');
+        expect(document.getElementById('rtStatus').hidden).toBe(true);
     });
 });
 

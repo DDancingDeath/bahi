@@ -37,7 +37,7 @@ import { runNumberChecks, failedChecks, overAllowance } from '../utils/number-ch
 import { openExternal } from '../utils/open-external.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import { PrinterService } from '../services/printer.js';
-import { moneyHtml, emptyState } from '../ui/components.js';
+import { moneyHtml, emptyState, checkLineHtml } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { warningHtml, warningNotesHtml } from '../ui/disclosure.js';
 import { expenseTypeLabelKey } from '../utils/linked-expense.js';
@@ -718,7 +718,7 @@ export const MoneyManager = {
     renderChecks({ m }) {
         const okItems = addsUp(itemSummary(m), 'sales', m.M1.total);
         const ok = okItems && !failedChecks(this.numberChecks()).length;
-        this.html('moneyChecks', `<button type="button" class="notice ins-checkline ${ok ? 'pos ok' : 'warn'}" data-go="diagnostics">${ok ? icon('check', 'i-sm') : icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">${ok ? '✓' : '⚠'} </span>${esc(t(ok ? 'ui.money.checks_ok' : 'ui.money.checks_warn'))}</span></button>`);
+        this.html('moneyChecks', checkLineHtml({ ok, okText: t('ui.money.checks_ok'), okShort: t('ui.money.checks_ok_short'), warnText: t('ui.money.checks_warn') }));
     },
 
     /** runNumberChecks on the loaded data, once per data change (no drawer session: AC6 is Today › Cash's). */

@@ -76,8 +76,11 @@ describe('items and parties == oracle (I1, I3, I4) and add up', () => {
         expect(vals).toEqual([Math.round(w.M1_retail), Math.round(w.M1_wholesale)]);
     });
 
-    test('Bought table shares labour, so items add up to purchases after labour (#47)', () => {
-        InsightsManager.init('items');
+    test('Purchases by item (Parties › Purchase) shares labour, so items add up to purchases after labour (#47)', () => {
+        InsightsManager.init('parties');
+        expect(document.getElementById('insightsBoughtCard').hidden).toBe(true);
+        InsightsManager.setPartyKind('purchases');
+        expect(document.getElementById('insightsBoughtCard').hidden).toBe(false);
         const w = O.metrics(data, OCT);
         const vals = [...document.querySelectorAll('#insightsBoughtTable tbody tr')].map(tr => num(tr.children[2].textContent));
         expect(Math.abs(vals.reduce((a, b) => a + b, 0) - w.M16_purchases)).toBeLessThanOrEqual(vals.length);
@@ -108,7 +111,9 @@ describe('to-do list (I7, I8, overdue)', () => {
         const owed = [...(AppState.retailSalesHistory), ...(AppState.salesHistory)];
         const expected = owed.some(b => O.openDue(b) > 0 && (NOW - O.timeOf(b.date)) / 86400000 > 31);
         expect(/owes? you/.test(dues.textContent)).toBe(expected);
-        expect(document.getElementById('insightsActionsLinks').textContent).toMatch(/anomalies/);
+        // Anomalies is a link under the list, not a card that is always there (owner review 8 Dec)
+        expect(document.getElementById('insightsActionsLinks').textContent).not.toMatch(/anomalies/);
+        expect(document.querySelector('#insights [data-go="anomalies"]')).not.toBeNull();
     });
 
     test('one party: "1 party owes you", "You owe 1 party"', () => {
@@ -362,10 +367,11 @@ describe('round-2 review fixes', () => {
         expect(card()).not.toMatch(/weeks of bills loaded/);
     });
 
-    test('"What you bought" shows what was paid only with the purchase rates permission', () => {
+    test('"Purchases by item" shows what was paid only with the purchase rates permission', () => {
         AppState.userRole = 'staff';
         AppState.settings = { roleAccess: { staff: { analytics: true, purchaseRates: false } } };
-        InsightsManager.init('items');
+        InsightsManager.init('parties');
+        InsightsManager.setPartyKind('purchases');
         const rows = [...document.querySelectorAll('#insightsBoughtTable tbody tr')];
         expect(rows.length).toBeGreaterThan(0);
         rows.forEach(tr => expect(tr.children.length).toBe(2));

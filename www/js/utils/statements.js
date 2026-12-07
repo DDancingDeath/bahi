@@ -24,26 +24,28 @@ const timeOf = (/** @type {Rec} */ bill) => {
 };
 const recTime = (/** @type {?Rec|undefined} */ rec) => parseAnyBillDate(rec?.date)?.getTime() ?? null;
 const billNo = (/** @type {?Rec|undefined} */ b) => String(b?.billNumber || b?.billNo || '');
+const idOf = (/** @type {?Rec|undefined} */ b) => (b?.id != null ? String(b.id) : '');
 const partyOf = (/** @type {?Rec|undefined} */ b) => String(b?.customerName ?? b?.supplierName ?? '').trim();
 
 /**
  * Day book (ST1): every bill, expense, withdrawal and due payment of [from, to), in time order.
  * Due payments come from the bills and the range's cash-session legs (de-duplicated by id, as M12).
+ * billId / billType name the bill a row opens (a bill, or the bill a due payment was for); '' for expenses and withdrawals.
  * @param {Rec} src {purchases, wholesaleSales, retailSales, expenses, withdrawals}
  * @param {{from: number, to: number}} range
  * @param {{personal?: boolean, sessions?: Array<Rec>}} [opts] personal: false leaves personal expenses out (no personalExpenses permission)
- * @returns {{rows: Array<{t: ?number, kind: string, billNo: string, party: string, amount: number, cash: number, online: number, due: number, note: string}>,
+ * @returns {{rows: Array<{t: ?number, kind: string, billId: string, billType: string, billNo: string, party: string, amount: number, cash: number, online: number, due: number, note: string}>,
  *   totals: {sales: number, purchases: number, expenses: number, withdrawals: number, dueReceived: number, duePaid: number, salesCount: number, purchaseCount: number}}}
  */
 export function dayBook(src, { from, to }, { personal = true, sessions = [] } = {}) {
-    /** @type {Array<{t: ?number, kind: string, billNo: string, party: string, amount: number, cash: number, online: number, due: number, note: string}>} */
+    /** @type {Array<{t: ?number, kind: string, billId: string, billType: string, billNo: string, party: string, amount: number, cash: number, online: number, due: number, note: string}>} */
     const rows = [];
     /** @type {Object<string, number>} */
     const totals = { sales: 0, purchases: 0, expenses: 0, withdrawals: 0, dueReceived: 0, duePaid: 0, salesCount: 0, purchaseCount: 0 };
     const addBills = (/** @type {?Array<Rec>|undefined} */ list, /** @type {string} */ kind) => billsInRange(list || [], from, to).forEach(b => {
         const p = saleTimePayment(b);
         const total = billTotal(b);
-        rows.push({ t: timeOf(b), kind, billNo: billNo(b), party: partyOf(b), amount: total, cash: p.cash, online: p.online, due: round2(Math.max(0, total - p.cash - p.online)), note: '' });
+        rows.push({ t: timeOf(b), kind, billId: idOf(b), billType: kind, billNo: billNo(b), party: partyOf(b), amount: total, cash: p.cash, online: p.online, due: round2(Math.max(0, total - p.cash - p.online)), note: '' });
         if (kind === 'purchase') { totals.purchases += total; totals.purchaseCount++; } else { totals.sales += total; totals.salesCount++; }
     });
     addBills(src.purchases, 'purchase');
@@ -55,21 +57,27 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
         if (!personal && isPersonalExpense(e)) return;
         const amount = num(e.amount);
         const online = isOnlineExpense(e);
-        rows.push({ t, kind: isPersonalExpense(e) ? 'personal' : 'expense', billNo: '', party: String(e.personName || '').trim(), amount, cash: online ? 0 : amount, online: online ? amount : 0, due: 0, note: [e.type, e.remarks].filter(Boolean).join(' · ') });
+        rows.push({ t, kind: isPersonalExpense(e) ? 'personal' : 'expense', billId: '', billType: '', billNo: '', party: String(e.personName || '').trim(), amount, cash: online ? 0 : amount, online: online ? amount : 0, due: 0, note: [e.type, e.remarks].filter(Boolean).join(' · ') });
         totals.expenses += amount;
     });
     (src.withdrawals || []).forEach((/** @type {Rec} */ w) => {
         const t = recTime(w);
         if (t === null || t < from || t >= to) return;
-        rows.push({ t, kind: 'withdrawal', billNo: '', party: String(w.person || '').trim(), amount: num(w.amount), cash: num(w.amount), online: 0, due: 0, note: String(w.purpose || '') });
+        rows.push({ t, kind: 'withdrawal', billId: '', billType: '', billNo: '', party: String(w.person || '').trim(), amount: num(w.amount), cash: num(w.amount), online: 0, due: 0, note: String(w.purpose || '') });
         totals.withdrawals += num(w.amount);
     });
     const bills = { purchase: src.purchases || [], retail: src.retailSales || [], wholesale: src.wholesaleSales || [] };
+    // The bill a due payment belongs to, for the row's tap (History opens a bill by id and kind)
+    const billTypeOf = (/** @type {?string} */ id, /** @type {string} */ direction) => {
+        if (!id) return '';
+        if (direction === 'paid') return 'purchase';
+        return bills.wholesale.some((/** @type {Rec} */ b) => String(b.id) === id) ? 'wholesale' : 'retail';
+    };
     dueEvents({ bills, sessions, from, to }).forEach(e => {
         const amount = round2(e.cash + e.online);
         if (amount === 0) return;
         const kind = e.direction === 'paid' ? 'duePaid' : 'dueReceived';
-        rows.push({ t: Number.isFinite(e.at) ? e.at : null, kind, billNo: e.billNo || '', party: String(e.party || '').trim(), amount, cash: e.cash, online: e.online, due: 0, note: '' });
+        rows.push({ t: Number.isFinite(e.at) ? e.at : null, kind, billId: e.billId || '', billType: billTypeOf(e.billId, e.direction), billNo: e.billNo || '', party: String(e.party || '').trim(), amount, cash: e.cash, online: e.online, due: 0, note: '' });
         totals[kind] += amount;
     });
     rows.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
@@ -231,6 +239,7 @@ export function itemLedger(src, items, itemKey, { from = -Infinity, to = Infinit
         const row = {
             t: Number.isFinite(ev.t) && ev.t !== Number.MAX_SAFE_INTEGER ? ev.t : null,
             kind: ev.kind === 'purchase' ? 'purchase' : ev.kind === 'sale' ? ev.source : 'adjustment',
+            billId: ev.bill ? idOf(ev.bill) : '',
             billNo: ev.bill ? billNo(ev.bill) : '', party: ev.bill ? partyOf(ev.bill) : String(ev.adj?.adjustType || ''),
             qty: round2(s.quantity - num(prevQty)),
             rate: line ? line.rate : num(ev.adj?.rate),

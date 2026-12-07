@@ -316,6 +316,33 @@ describe('Statements page', () => {
         expect(StatementsManager.current.share).toMatch(new RegExp(t('ui.statements.t_sales')));
     });
 
+    test('owner review 8 Dec: day book totals sit above the entries, ₹0 totals are hidden, bill rows open their bill, a day-only expense has no time', () => {
+        AppState.expensesHistory = [...AppState.expensesHistory, { id: 'eDay', type: 'Daylong note', amount: 40, category: 'business', date: '2026-10-20' }];
+        StatementsManager.open('day');
+        StatementsManager.set('day', '2026-10-20');
+        const doc = document.getElementById('statementsDoc');
+        const totals = doc.querySelector('.st-totals');
+        expect(totals.compareDocumentPosition(doc.querySelector('table')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        totals.querySelectorAll('.ins-line').forEach(line => expect(line.hidden).toBe(num(line.lastElementChild.textContent) === 0));
+        const rows = [...doc.querySelectorAll('tbody tr')];
+        const billRows = rows.filter(tr => tr.dataset.onclick);
+        expect(billRows.length).toBeGreaterThan(0);
+        billRows.forEach(tr => expect(tr.dataset.onclick).toMatch(/^history\.viewBill\('id:[^']+', '(purchase|retail|wholesale)'\)$/));
+        const tea = rows.find(tr => /Daylong note/.test(tr.textContent));
+        expect(tea.dataset.onclick).toBeUndefined();
+        expect(tea.querySelector('.st-when').textContent).toBe('');
+    });
+
+    test('owner review 8 Dec: CSV pages offer only the file, From – To on one row', () => {
+        StatementsManager.open('accountant');
+        const docButtons = [...document.querySelectorAll('#statementsActions [data-st-doc]')];
+        expect(docButtons.length).toBe(2);
+        docButtons.forEach(b => expect(b.hidden).toBe(true));
+        expect(document.querySelectorAll('#statementsControls .ins-ab-dates input[type="date"]').length).toBe(2);
+        StatementsManager.open('day');
+        docButtons.forEach(b => expect(b.hidden).toBe(false));
+    });
+
     test('month statement shows Money\'s figures (export totals)', () => {
         StatementsManager.open('month');
         const m = moneySummary({ ...data, base: { state: {}, from: -Infinity } }, { from: new Date(2026, 9, 1).getTime(), to: NOW + 1 });

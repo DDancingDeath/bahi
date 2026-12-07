@@ -15,6 +15,7 @@ import { Helpers } from '../utils/helpers.js';
 import { formatRupees, moneyText } from '../utils/money.js';
 import { t, getLang, tn } from '../i18n/index.js';
 import { emptyState } from '../ui/components.js';
+import { infoTipHtml } from '../ui/info-tip.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { setInsightsContext } from '../utils/insights-context.js';
 import { isQuotaExhaustedError } from '../utils/quota-guard.js';
@@ -266,41 +267,44 @@ export const RateTrendsManager = {
     renderStatus() {
         const el = document.getElementById('rtStatus');
         if (!el) return;
+        const menu = document.getElementById('rtMenuActions');
+        if (menu) menu.innerHTML = '';
+        const show = (html) => { el.innerHTML = html; el.hidden = !html; };
         if (this.metaError === 'denied') {
-            el.innerHTML = `<div class="rt-note">${esc(t('ui.trends.rules_not_published'))}</div>`;
+            show(`<div class="rt-note">${esc(t('ui.trends.rules_not_published'))}</div>`);
             return;
         }
         const cursor = loadCursor();
         const budget = readBudget();
-        const budgetSelect = `<label class="rt-budget">${esc(t('ui.trends.reads_per_day'))}
-            <select data-onchange="rateTrends.setBudget(this.value)">${READ_BUDGET_OPTIONS.map(v =>
-        `<option value="${v}"${v === budget ? ' selected' : ''}>${v.toLocaleString('en-IN')}</option>`).join('')}</select></label>`;
+        const budgetSelect = `<div class="rt-budget">${esc(t('ui.trends.reads_per_day'))}
+            <select aria-label="${esc(t('ui.trends.reads_per_day'))}" data-onchange="rateTrends.setBudget(this.value)">${READ_BUDGET_OPTIONS.map(v =>
+        `<option value="${v}"${v === budget ? ' selected' : ''}>${v.toLocaleString('en-IN')}</option>`).join('')}</select>${infoTipHtml(t('ui.trends.free_limit'))}</div>`;
         let html = '';
+        const stop = this.lastStop ? `<div class="rt-warn">${esc(t(STOP_KEYS[this.lastStop]))}</div>` : '';
         if (this.running) {
             html = `<div class="rt-note">${esc(t('ui.trends.building'))}<br><span class="rt-muted" id="rtProgress">${esc(this.progressText())}</span></div>`;
         } else if (cursor) {
-            const stop = this.lastStop ? `<div class="rt-warn">${esc(t(STOP_KEYS[this.lastStop]))}</div>` : '';
             html = `${stop}<div class="rt-note">${esc(t('ui.trends.paused', { bills: num(cursor.bills), reads: num(cursor.reads) }))}</div>
                 ${isOwner() ? `<div class="rt-actions"><button class="btn btn-primary" data-onclick="rateTrends.continueBackfill()">${esc(t('ui.trends.continue'))}</button></div>${budgetSelect}` : ''}`;
         } else if (this.meta?.backfillDone) {
-            const stop = this.lastStop ? `<div class="rt-warn">${esc(t(STOP_KEYS[this.lastStop]))}</div>` : '';
+            // Built: nothing to do here. Its date is in ⓘ and Rebuild in ⋯; only a stop message stays on screen.
             // A history carried from the old app can't be rebuilt from this project's bills (#15).
-            html = isCarriedHistory(this.meta)
-                ? `${stop}<div class="rt-ok">${esc(t('ui.trends.carried', { bills: num(this.meta.bills), date: dateText(this.meta.backfillAt) }))}</div>`
-                : `${stop}<div class="rt-ok">${esc(t('ui.trends.built', { bills: num(this.meta.bills), date: dateText(this.meta.backfillAt) }))}</div>
-                ${isOwner() ? `<div class="rt-actions"><button class="btn btn-secondary" data-onclick="rateTrends.startBackfill()">${esc(t('ui.trends.rebuild'))}</button></div>` : ''}`;
+            html = stop;
+            if (menu && isOwner() && !isCarriedHistory(this.meta)) {
+                menu.innerHTML = `<button type="button" class="btn btn-ghost btn-sm" data-onclick="rateTrends.startBackfill()">${esc(t('ui.trends.rebuild'))}</button>`;
+            }
         } else if (isOwner()) {
             const est = this.estimate;
             const estText = est ? t('ui.trends.est_reads', { reads: num(est.reads) }) : t('ui.trends.est_unknown');
             html = `<div class="rt-note">${esc(t('ui.trends.need_history'))}</div>
                 <div class="rt-actions"><button class="btn btn-primary" data-onclick="rateTrends.startBackfill()">${esc(t('ui.trends.build_btn', { est: estText }))}</button></div>
-                ${budgetSelect}
-                <div class="rt-muted">${esc(t('ui.trends.free_limit'))}</div>`;
+                ${budgetSelect}`;
             if (!est && this.metaError !== 'quota') this.loadEstimate().then(() => { if (this.estimate) this.renderStatus(); }).catch(() => {});
         } else {
             html = `<div class="rt-note">${esc(t('ui.trends.ask_owner'))}</div>`;
         }
-        el.innerHTML = html;
+        show(html);
+        this.renderSourceNote();
     },
 
     progressText() {
@@ -722,18 +726,22 @@ export const RateTrendsManager = {
         }
     },
 
+    /** ⓘ beside the item: how the history was built and what the dotted / solid lines are. A rate list that can't be read stays on screen. */
     renderSourceNote() {
         const el = document.getElementById('rtSourceNote');
-        if (!el) return;
-        const cutoff = this.cutoffMs();
-        if (!cutoff) {
-            el.innerHTML = '';
-            return;
+        if (el) {
+            const cutoff = this.cutoffMs();
+            const built = this.meta?.backfillDone
+                ? t(isCarriedHistory(this.meta) ? 'ui.trends.carried' : 'ui.trends.built', { bills: num(this.meta.bills), date: dateText(this.meta.backfillAt) })
+                : '';
+            el.innerHTML = infoTipHtml([built, cutoff ? t('ui.trends.source_note', { date: dateText(cutoff) }) : ''].filter(Boolean).join(' '));
         }
-        const parts = [esc(t('ui.trends.source_note', { date: dateText(cutoff) }))];
-        if (this.seriesNote === 'denied') parts.push(`<span class="rt-warn-inline">${esc(t('ui.trends.items_history_off'))}</span>`);
-        if (this.seriesNote === 'offline') parts.push(`<span class="rt-warn-inline">${esc(t('ui.trends.items_history_offline'))}</span>`);
-        el.innerHTML = parts.join('<br>');
+        const warn = document.getElementById('rtSeriesWarn');
+        if (warn) {
+            const key = this.cutoffMs() && { denied: 'ui.trends.items_history_off', offline: 'ui.trends.items_history_offline' }[this.seriesNote];
+            warn.innerHTML = key ? `<span class="rt-warn-inline">${esc(t(key))}</span>` : '';
+            warn.hidden = !key;
+        }
     },
 
     outlookFor(kind) {

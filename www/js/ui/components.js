@@ -79,3 +79,19 @@ export function skeleton({ rows = 3, label, panel = true }) {
     for (let i = 0; i < n; i++) bars += i % 3 === 2 ? '<div class="skel skel-short"></div>' : '<div class="skel"></div>';
     return `<div class="${panel ? 'panel ' : ''}panel-pad skel-list" role="status" aria-busy="true"><span class="sr-only">${esc(label ?? '')}</span>${bars}</div>`;
 }
+
+/**
+ * The page's number-check line (Money, Insights; both open Diagnostics). Passing checks are one small ghost link
+ * "✓ Numbers match" with the full sentence for screen readers and as its tooltip; a failing check stays a one-line warning.
+ * @param {{ok: boolean, okText: *, okShort: *, warnText: *}} o plain text, escaped here
+ * @returns {string}
+ */
+export function checkLineHtml({ ok, okText, okShort, warnText }) {
+    const svg = (/** @type {string} */ name) => `<svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-${name}"/></svg>`;
+    if (ok) {
+        return `<button type="button" class="btn btn-ghost btn-sm ins-checkline ok" data-go="diagnostics" title="${esc(okText ?? '')}">${svg('check')}`
+            + `<span>${esc(okShort ?? '')}</span><span class="sr-only"> · ${esc(okText ?? '')}</span></button>`;
+    }
+    return `<button type="button" class="notice ins-checkline warn" data-go="diagnostics">${svg('triangle')}`
+        + `<span class="grow"><span class="sr-only">⚠ </span>${esc(warnText ?? '')}</span></button>`;
+}

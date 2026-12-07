@@ -17,6 +17,12 @@
 .rt-budget { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; font-size: var(--fs-caption); color: var(--ink-2); margin-top: 6px; }
 .rt-budget select { width: auto; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
 
+.rt-bar { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.rt-item-pick { flex: 1 1 auto; min-width: 0; }
+.rt-menu { display: grid; gap: var(--sp-2); min-width: 14rem; }
+.rt-menu label { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-caption); color: var(--ink-2); }
+.rt-menu .btn { justify-content: flex-start; }
+
 .rt-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
 .rt-controls label { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-caption); color: var(--ink-2); min-width: 0; }
 .rt-controls select { padding: var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); font-size: var(--fs-input); width: 100%; min-width: 0; box-sizing: border-box; }

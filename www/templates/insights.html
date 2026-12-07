@@ -40,6 +40,7 @@
                 <div id="insightsActionsLinks"></div>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" data-go="money" data-metric-ref="M6"><span data-i18n="ui.insights.profit_link">Profit → Money</span> ›</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-go="anomalies"><span data-i18n="ui.nav.anomalies">Anomalies</span> ›</button>
         </div>
     </section>
 
@@ -53,15 +54,10 @@
             <div class="ins-takeaway ins-takeaway-dark" data-takeaway id="insightsItemsTakeaway"></div>
             <div class="ins-caveats" id="insightsItemsCaveats"></div>
             <div class="scroll-cue"><div class="ins-scroll scroll-cue-inner" tabindex="0" role="region" aria-label="Items" data-i18n-aria-label="ui.insights.tab_items"><table class="table ins-items-table" id="insightsItemsTable" data-metric="I1"></table></div></div>
-            <p class="ins-hint" data-i18n="ui.insights.items_hint">Tap an item to see its rate trend. Kg moved is in Product traffic.</p>
         </div>
         <div class="panel panel-pad">
             <h3 class="section-title" data-i18n="ui.insights.retail_vs_wholesale">Retail and wholesale</h3>
             <div id="insightsSplit" data-metric="I2"></div>
-        </div>
-        <div class="panel panel-pad">
-            <h3 class="section-title" data-i18n="ui.insights.bought">What you bought</h3>
-            <div class="ins-scroll" tabindex="0" role="region" aria-label="What you bought" data-i18n-aria-label="ui.insights.bought"><table class="table" id="insightsBoughtTable" data-metric="I11"></table></div>
         </div>
     </section>
 
@@ -75,6 +71,11 @@
             <div class="ins-scroll"><table class="table" id="insightsCustomersTable" data-metric="I3"></table></div>
             <div class="ins-scroll"><table class="table" id="insightsSuppliersTable" data-metric="I4" hidden></table></div>
             <button type="button" class="btn btn-ghost btn-sm" data-go="due" data-metric-ref="O4"><span data-i18n="ui.insights.dues_link">Open Dues</span> ›</button>
+        </div>
+        <!-- Purchases live in one place (owner review 8 Dec): by supplier above, by item here -->
+        <div class="panel panel-pad ins-wide" id="insightsBoughtCard" hidden>
+            <h3 class="section-title" data-i18n="ui.insights.bought">Purchases by item</h3>
+            <div class="ins-scroll" tabindex="0" role="region" aria-label="Purchases by item" data-i18n-aria-label="ui.insights.bought"><table class="table" id="insightsBoughtTable" data-metric="I11"></table></div>
         </div>
         <div class="panel panel-pad ins-wide" id="insightsStoppedCard">
             <h3 class="section-title" data-i18n="ui.insights.stopped_title">Regular buyers who stopped coming</h3>
@@ -93,7 +94,6 @@
         <div class="panel panel-pad ins-wide" id="insightsCalendarCard">
             <div class="ins-takeaway ins-takeaway-dark" data-takeaway id="insightsSeasonTakeaway"></div>
             <div class="ins-scroll" id="insightsCalendar" data-metric="I5"></div>
-            <p class="ins-hint" data-i18n="ui.insights.calendar_hint">Darker = busier month for that item (kg sold, last 2 years). Tap a cell to see that month's traffic.</p>
         </div>
         <div class="ins-host ins-wide" id="insightsTrendsHost"></div>
     </section>
