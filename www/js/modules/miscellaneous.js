@@ -862,8 +862,9 @@ export class ExpensesManager {
         });
         if (!reason) return false;
         this.closeExpenseDetails();
+        let voided;
         try {
-            await UIManager.withLoading(() => FirebaseService.voidExpense(expense.id, reason));
+            voided = await UIManager.withLoading(() => FirebaseService.voidExpense(expense.id, reason));
         } catch (error) {
             console.error('Error voiding expense:', error);
             UIManager.showToast(isPermissionDenied(error) ? t(EXPENSE_LOCKED_KEY)
@@ -881,6 +882,10 @@ export class ExpensesManager {
         }).catch(e => console.warn('Audit log failed:', e));
         UIManager.hapticFeedback('medium');
         this.refreshExpenseViews();
+        // A crew member's pay went with it (VOID-EXP): Crew and Today's salaries line follow
+        if (voided?.unlinked?.coll === 'workers') {
+            Promise.resolve(window.app?.workers?.payVoided?.(voided.unlinked)).catch(e => console.warn('Salaries due refresh failed:', e?.code || e));
+        }
         if (window.app.cashManagement) {
             window.app.cashManagement.calculateTodayTransactions()
                 .catch(e => console.error('Cash refresh after void failed:', e));

@@ -7,6 +7,7 @@ jest.mock('../firebase/repos/workers.js', () => ({
     loadWorkers: jest.fn(),
     addWorker: jest.fn(),
     updateWorker: jest.fn(),
+    deleteWorker: jest.fn(),
     addEntry: jest.fn(),
     removeEntry: jest.fn(),
     payWrite: jest.fn((id, entry) => ({ payWrite: id, entry })),
@@ -19,7 +20,7 @@ import { AppState } from '../utils/state.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import * as billStatus from '../ui/bill-status.js';
-import { todayLocalISO } from '../utils/dates.js';
+import { todayLocalISO, daysInMonth } from '../utils/dates.js';
 import { monthKeyOf, addMonthKey } from '../utils/worker-pay.js';
 import { payDueReminder } from '../utils/pay-reminder.js';
 
@@ -67,7 +68,8 @@ test('the owner reads once per open; the month shows part-paid and the cards', a
     expect(body().querySelector('[data-worker="w1"] [data-wp-state]').className).toBe('tag');
     expect(body().querySelector('[data-worker="w1"] .tone-neg')).toBeNull();
     const card = (id) => body().querySelector(`[data-wp="${id}"]`).textContent;
-    expect([card('WP-7'), card('WP-8'), card('WP-9'), card('WP-10')]).toEqual(['₹9,000', '₹3,000', '₹6,000', '₹0']);
+    expect([card('WP-7'), card('WP-8'), card('WP-9')]).toEqual(['₹9,000', '₹3,000', '₹6,000']);
+    expect(body().querySelector('[data-wp="WP-10"]')).toBeNull();
     W.step(-1);
     expect(card('WP-8')).toBe('₹9,000');
     expect(body().querySelector('[data-worker="w1"] [data-wp-state]').textContent).toBe('Paid');
@@ -146,15 +148,18 @@ test('a worker who left: the start month cannot move to or past the month pay st
     await W.saveEdit();
     expect(repo.updateWorker).not.toHaveBeenCalled();
     expect(UIManager.showToast).toHaveBeenLastCalledWith(expect.stringMatching(/before the month they stopped/), 'warning');
-    await W.rejoin();
-    expect(repo.updateWorker).toHaveBeenLastCalledWith('w1', { active: true, pays: [{ from: PREV, amount: 9000 }, { from: NOW, amount: 9000 }] });
+    W.rejoin();
+    expect(document.getElementById('wpPay').value).toBe('9000');
+    expect(document.getElementById('wpPayFrom').value).toBe(NOW);
+    await W.saveEdit();
+    expect(repo.updateWorker).toHaveBeenLastCalledWith('w1', { name: 'Ramu', startMonth: PREV, active: true, pays: [{ from: PREV, amount: 9000 }, { from: NOW, amount: 9000 }] });
 });
 
 test('working again with no earlier pay asks for the pay instead of a dead end', async () => {
     repo.loadWorkers.mockResolvedValue([{ ...ramu(), active: false, pays: [{ from: PREV, amount: 0 }] }]);
     await W.init();
     W.open('w1');
-    await W.rejoin();
+    W.rejoin();
     expect(repo.updateWorker).not.toHaveBeenCalled();
     document.getElementById('wpPay').value = '8000';
     await W.saveEdit();
@@ -220,4 +225,111 @@ test('F63/F39: a skeleton while loading; then Add member sits on the right of th
     expect(head.querySelector('.wp-counts')).not.toBeNull();
     expect(head.lastElementChild.matches('button.wp-add[data-onclick="workers.showForm(\'add\')"]')).toBe(true);
     expect(head.nextElementSibling.classList.contains('wp-list')).toBe(true);
+});
+
+describe('audit 2026-12-08', () => {
+    const later = () => ({ id: 'w2', name: 'Sunil', startMonth: NOW, active: true, pays: [{ from: NOW, amount: 6000 }], entries: [] });
+    const gone = () => ({ id: 'w3', name: 'Mohan', startMonth: PREV, active: false, pays: [{ from: PREV, amount: 5000 }, { from: NOW, amount: 0 }], entries: [
+        { id: 'm1', month: PREV, date: `${PREV}-28`, amount: 5000, kind: 'pay', mode: 'cash', expenseId: 'xm' }] });
+
+    test('a raise from this month keeps last month paid at the old pay (no re-pricing)', async () => {
+        await W.init();
+        W.open('w1');
+        W.showForm('edit');
+        document.getElementById('wpPay').value = '12000';
+        await W.saveEdit();
+        expect(body().querySelector(`#wpDetail tr[data-month="${PREV}"] [data-wp-state]`).dataset.wpState).toBe('paid');
+        expect(body().querySelector(`#wpDetail tr[data-month="${NOW}"]`).textContent).toContain('₹12,000');
+        W.step(-1);
+        expect(body().querySelector('[data-worker="w1"] [data-wp-state]').textContent).toBe('Paid');
+    });
+
+    test('the open member\'s details sit under their row; counts show only the states there are; who left with nothing owed folds away', async () => {
+        repo.loadWorkers.mockResolvedValue([ramu(), later(), gone()]);
+        await W.init();
+        expect([...body().querySelectorAll('[data-wp-count]')].map(x => [x.dataset.wpCount, x.textContent])).toEqual([['due', '1 due'], ['part', '1 part-paid']]);
+        expect(body().querySelector('.wp-ended [data-worker="w3"]')).not.toBeNull();
+        expect(body().querySelector('#wpLeftListToggle').getAttribute('aria-expanded')).toBe('false');
+        W.open('w1');
+        expect(body().querySelector('[data-worker="w1"]').closest('.wp-list').nextElementSibling.id).toBe('wpDetail');
+        expect(body().querySelector('#wpDetail').nextElementSibling.querySelector('[data-worker="w2"]')).not.toBeNull();
+        expect([...body().querySelectorAll('#wpDetail .wp-more .menu-list button')].map(b => b.textContent.trim())).toEqual(['Edit', 'Mark as left']);
+        W.open('w2');
+        expect([...body().querySelectorAll('#wpDetail .wp-more .menu-list button')].map(b => b.textContent.trim())).toEqual(['Edit', 'Mark as left', 'Delete member']);
+        jest.spyOn(UIManager, 'showModal').mockResolvedValue(true);
+        repo.deleteWorker.mockResolvedValue();
+        await W.deleteMember();
+        expect(repo.deleteWorker).toHaveBeenCalledWith('w2');
+        expect(body().querySelector('[data-worker="w2"]')).toBeNull();
+    });
+
+    test('the row shows the state once (no repeated "still to pay"); the pay form starts at what is left and its ⓘ stays on the line', async () => {
+        await W.init();
+        const trail = body().querySelector('[data-worker="w1"] .row-trail');
+        expect(trail.textContent.trim()).toBe('Part-paid, ₹3,000 of ₹9,000');
+        W.open('w1');
+        W.showForm('pay');
+        expect(document.getElementById('wpAmount').value).toBe('6000');
+        expect(body().querySelector('#wpPayForm .wp-hint .info-tip')).not.toBeNull();
+        expect(body().querySelector('#wpPayForm p details')).toBeNull();
+    });
+
+    test('a member who starts after the 1st is paid that month for the days from then; leaving mid-month pays up to the last day', async () => {
+        repo.addWorker.mockResolvedValue('w9');
+        await W.init();
+        W.showForm('add');
+        document.getElementById('wpName').value = 'Sunil';
+        document.getElementById('wpPay').value = '9000';
+        document.getElementById('wpStart').value = `${NOW}-16`;
+        await W.saveWorker();
+        const days = daysInMonth(`${NOW}-01`);
+        const first = Math.round(9000 * (days - 15) / days);
+        expect(repo.addWorker).toHaveBeenCalledWith({ name: 'Sunil', startMonth: NOW, pays: [{ from: NOW, amount: first }, { from: addMonthKey(NOW, 1), amount: 9000 }] });
+        expect(body().querySelector('[data-worker="w9"] .row-meta').textContent).toBe('₹9,000 a month');
+
+        W.open('w1');
+        W.showForm('left');
+        document.getElementById('wpLastDay').value = `${NOW}-10`;
+        await W.saveLeft();
+        expect(repo.updateWorker).toHaveBeenLastCalledWith('w1', { active: false, pays: [{ from: PREV, amount: 9000 }, { from: NOW, amount: Math.round(9000 * 10 / days) }, { from: addMonthKey(NOW, 1), amount: 0 }] });
+        W.rejoin();
+        expect(document.getElementById('wpPay').value).toBe('9000');
+    });
+
+    test('Share sends the month on WhatsApp as text: pay, each payment, what is left', async () => {
+        const open = jest.fn(() => ({}));
+        window.open = open;
+        await W.init();
+        W.open('w1');
+        const text = W.statementText();
+        expect(text.split('\n')).toEqual([expect.stringMatching(/^Ramu · /), 'Pay: ₹9,000', expect.stringMatching(/ · ₹3,000 · Advance · Cash$/), '₹6,000 still to pay']);
+        W.share();
+        expect(open.mock.calls[0][0]).toBe(`https://wa.me/?text=${encodeURIComponent(text)}`);
+    });
+
+    test('a salary expense voided in Expenses takes the pay off the page and Today\'s line at once; not loaded: one read, only when the line is kept', async () => {
+        localStorage.clear();
+        AppState.currentUser = { uid: 'o1' };
+        await W.init();
+        expect(payDueReminder(localStorage, 'o1', NOW)).toMatchObject({ due: 6000 });
+        expect(await W.payVoided({ coll: 'workers', docId: 'w1', payId: 'b' })).toBe(true);
+        expect(payDueReminder(localStorage, 'o1', NOW)).toMatchObject({ due: 9000 });
+        expect(body().querySelector('[data-worker="w1"] [data-wp-state]').textContent).toBe('₹9,000 due');
+
+        W.reset();
+        expect(await W.payVoided({ coll: 'workers', docId: 'w1', payId: 'b' })).toBe(true);
+        expect(repo.loadWorkers).toHaveBeenCalledTimes(2);
+        localStorage.clear();
+        expect(await W.payVoided({ coll: 'workers', docId: 'w1', payId: 'b' })).toBe(false);
+        expect(await W.payVoided({ coll: 'recurringBills', docId: 'b1', payId: 'p' })).toBe(false);
+        expect(repo.loadWorkers).toHaveBeenCalledTimes(2);
+        AppState.currentUser = null;
+    });
+
+    test('what is owed from months ago is coloured by its oldest unpaid month', async () => {
+        const old = addMonthKey(NOW, -6);
+        repo.loadWorkers.mockResolvedValue([{ id: 'w4', name: 'Raju', startMonth: old, active: true, pays: [{ from: old, amount: 5000 }], entries: [] }]);
+        await W.init();
+        expect(body().querySelector('[data-worker="w4"] [data-wp-state]').classList.contains('neg')).toBe(true);
+    });
 });

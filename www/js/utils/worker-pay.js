@@ -1,10 +1,12 @@
 // @ts-check
 /**
- * @fileoverview Worker pay (#373 phase 1, docs/calculations.md WP-1 … WP-10): monthly pay per
+ * @fileoverview Worker pay (#373 phase 1, docs/calculations.md WP-1 … WP-13): monthly pay per
  * worker, what was paid for each month, and the balance carried from month to month (arrears
  * and advances). Pure; whole rupees. Each pay or advance counts in Money through its expense (WP-12).
  * @module utils/worker-pay
  */
+
+import { daysInMonth } from './dates.js';
 
 export const ENTRY_KINDS = Object.freeze(['pay', 'advance']);
 export const ENTRY_MODES = Object.freeze(['cash', 'online']);
@@ -108,6 +110,89 @@ export function leftFrom(pays) {
 
 /** The newest pay above 0, or 0. @param {PayStep[]} pays */
 export const lastPay = (pays) => steps(pays).filter(p => p.amount > 0).map(p => p.amount).pop() || 0;
+
+/**
+ * The monthly pay before the member left: the newest pay above 0, passing over a last month paid
+ * only in part (a one-month step lower than the pay before it, right before the step of 0; WP-13).
+ * @param {PayStep[]} pays
+ */
+export function payBeforeLeaving(pays) {
+    const all = steps(pays).filter(p => p.amount > 0);
+    const last = all[all.length - 1];
+    const before = all[all.length - 2];
+    const stop = leftFrom(pays);
+    if (last && before && stop && addMonthKey(last.from, 1) === stop && last.amount < before.amount) return before.amount;
+    return last ? last.amount : 0;
+}
+
+/**
+ * WP-13: the pay for `days` days of `month`: pay × days ÷ the days in that month, whole rupees
+ * (half up); the full pay for the whole month or more.
+ * @param {number} pay
+ * @param {string} month
+ * @param {number} days
+ */
+export function partMonthPay(pay, month, days) {
+    const dim = daysInMonth(`${month}-01`);
+    if (!(dim > 0) || !(days > 0)) return 0;
+    return days >= dim ? pay : Math.round((pay * days) / dim);
+}
+
+/** 'YYYY-MM-DD' → [month, day of the month], or null. @param {*} day */
+const splitDay = (day) => (isDayKey(day) ? /** @type {[string, number]} */ ([day.slice(0, 7), Number(day.slice(8, 10))]) : null);
+
+/**
+ * WP-13: the first pay steps of a member who started on `startDay`: from the 1st, the monthly pay;
+ * later in the month, that month's days (WP-13) and the full pay from the next month.
+ * @param {string} startDay 'YYYY-MM-DD'
+ * @param {number} pay
+ * @returns {PayStep[]}
+ */
+export function joinPays(startDay, pay) {
+    const [month, day] = splitDay(startDay) || [String(startDay).slice(0, 7), 1];
+    if (day <= 1) return [{ from: month, amount: pay }];
+    return [{ from: month, amount: partMonthPay(pay, month, daysInMonth(`${month}-01`) - day + 1) }, { from: addMonthKey(month, 1), amount: pay }];
+}
+
+/**
+ * WP-13: pay steps of a member whose last day worked is `lastDay`: the month's days up to it
+ * (the whole month on its last day), then 0. Later steps are replaced.
+ * @param {Worker} worker
+ * @param {string} lastDay 'YYYY-MM-DD'
+ * @returns {PayStep[]}
+ */
+export function leavePays(worker, lastDay) {
+    const [month, day] = splitDay(lastDay) || [String(lastDay).slice(0, 7), 31];
+    const next = addMonthKey(month, 1);
+    if (day >= daysInMonth(`${month}-01`)) return withPay(worker.pays, worker.startMonth, next, 0);
+    const full = monthlyPay(worker, month);
+    return withPay(withPay(worker.pays, worker.startMonth, month, partMonthPay(full, month, day)), worker.startMonth, next, 0);
+}
+
+/**
+ * The "₹X a month" of a member's row: WP-1, but in a first month paid only for its days (WP-13) the
+ * full pay that follows it.
+ * @param {Worker} worker
+ * @param {string} month
+ */
+export function monthlyPay(worker, month) {
+    const pay = payFor(worker, month);
+    if (!worker || month !== worker.startMonth) return pay;
+    const next = steps(worker.pays).find(p => p.from === addMonthKey(month, 1));
+    return next && next.amount > pay ? next.amount : pay;
+}
+
+/**
+ * The oldest month whose pay is still owed: the first month of the run of months, ending with the
+ * last one, whose balance (WP-5) stays above 0; null when nothing is owed. Its age colours "due".
+ * @param {MonthRow[]} months
+ * @returns {?string}
+ */
+export function owedSince(months) {
+    let since = null;
+    for (const r of months || []) since = r.closing > 0 ? (since || r.month) : null;
+    return since;
+}
 
 /** @param {Worker} worker @returns {PayEntry[]} */
 const entriesOf = (worker) => (Array.isArray(worker?.entries) ? worker.entries : [])
@@ -230,13 +315,14 @@ export function payDueMonths(workers, month, n = 3) {
  * A new entry from the form, or the i18n key of what is wrong.
  * @param {{amount: *, month: string, date: string, kind: string, mode: string, note?: string}} f
  * @param {string} thisMonth
+ * @param {string} [today] 'YYYY-MM-DD': no later date
  * @returns {{entry?: Omit<PayEntry, 'id'>, error?: string}}
  */
-export function checkEntry(f, thisMonth) {
+export function checkEntry(f, thisMonth, today = '') {
     const amount = wholeRupees(f.amount);
     if (amount === null) return { error: 'msg.workers.bad_amount' };
     if (!isMonthKey(f.month) || f.month > thisMonth) return { error: 'msg.workers.bad_month' };
-    if (!isDayKey(f.date) || f.date.slice(0, 7) > thisMonth) return { error: 'msg.workers.bad_date' };
+    if (!isDayKey(f.date) || f.date.slice(0, 7) > thisMonth || (today && f.date > today)) return { error: 'msg.workers.bad_date' };
     const kind = ENTRY_KINDS.includes(f.kind) ? f.kind : 'pay';
     // Cash or online is always picked: only cash moves the drawer (WP-12)
     if (!ENTRY_MODES.includes(f.mode)) return { error: 'msg.workers.choose_mode' };

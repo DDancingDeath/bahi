@@ -1,7 +1,7 @@
 /**
- * @fileoverview Workers / Salaries (#373 phase 1): the owner's monthly pay tracker. Each worker's
+ * @fileoverview Crew (formerly Workers) / Salaries (#373): the owner's monthly pay tracker. Each member's
  * month is paid, part-paid or due, with payments and advances and the balance carried to the next
- * month (docs/calculations.md WP-1 … WP-12). Imported on first open; one read per worker per open.
+ * month (docs/calculations.md WP-1 … WP-13). Imported on first open; one read per member per open.
  * Each pay or advance counts in Money and Today through its one expense, saved with it (WP-12).
  * @module modules/workers
  */
@@ -12,14 +12,16 @@ import { AppState } from '../utils/state.js';
 import { t, getLang } from '../i18n/index.js';
 import { emptyState, skeleton } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
+import { disclosureHtml } from '../ui/disclosure.js';
 import { formatRupees, moneyText } from '../utils/money.js';
-import { formatMonth, formatDay, todayLocalISO } from '../utils/dates.js';
+import { formatMonth, formatDay, todayLocalISO, daysInMonth } from '../utils/dates.js';
 import * as repo from '../firebase/repos/workers.js';
 import {
-    MAX_NAME, MAX_NOTE, MAX_PAY_STEPS, leftFrom, lastPay, monthKeyOf, addMonthKey, payFor, withPay, withStart,
-    paySummary, balanceParts, checkEntry, checkWorker, isMonthKey, payDueMonths
+    MAX_NAME, MAX_NOTE, MAX_PAY_STEPS, leftFrom, monthKeyOf, addMonthKey, payFor, withPay, withStart,
+    paySummary, balanceParts, checkEntry, checkWorker, isMonthKey, isDayKey, payDueMonths, joinPays, leavePays,
+    payBeforeLeaving, owedSince, monthlyPay
 } from '../utils/worker-pay.js';
-import { savePayDue } from '../utils/pay-reminder.js';
+import { savePayDue, payDueKept } from '../utils/pay-reminder.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { askReason } from '../ui/bill-status.js';
 import { infoTipHtml } from '../ui/info-tip.js';
@@ -27,17 +29,24 @@ import { validateExpenseEntry } from '../utils/expense-entry.js';
 import { salaryExpense, linkCandidates, payExpenseId, payFromExpense, expenseDayOf } from '../utils/linked-expense.js';
 import { isPermissionDenied } from '../utils/record-permissions.js';
 import { ageInDays, dueTone } from '../utils/aging.js';
+import { openExternal } from '../utils/open-external.js';
 
 const esc = (v) => Helpers.escapeHtml(v == null ? '' : String(v));
 const js = (v) => Helpers.escapeJsAttr(v);
 const et = (key, p) => esc(t(key, p));
 const byId = (id) => document.getElementById(id);
 const val = (id) => (byId(id)?.value ?? '').trim();
-const monthText = (key) => esc(formatMonth(`${key}-01`, { lang: getLang() }));
+const monthName = (key) => formatMonth(`${key}-01`, { lang: getLang() });
+const monthText = (key) => esc(monthName(key));
+/** "Nov" (the year only when it is not this year). */
+const monthShort = (key) => formatMonth(`${key}-01`, { lang: getLang(), year: String(key).slice(0, 4) !== todayLocalISO().slice(0, 4) });
+/** "5 Dec" (the year only when it is not this year). */
+const dayName = (day) => formatDay(day, { lang: getLang(), year: String(day).slice(0, 4) !== todayLocalISO().slice(0, 4) });
 const thisMonth = () => monthKeyOf(new Date());
 const isOwner = () => AppState.userRole === 'owner';
 const isShown = () => byId('workers')?.classList.contains('active');
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+const lastDayOf = (month) => `${month}-${String(daysInMonth(`${month}-01`)).padStart(2, '0')}`;
 
 const state = {
     workers: [],
@@ -52,22 +61,29 @@ const state = {
     pay: { mode: '', inExp: 'new', expenseId: '', amount: '', kind: 'pay', month: '', date: '', note: '' }
 };
 
-const STATE_TAGS = { paid: 'pos' };
-
 /** Days since a month's pay fell due (the 1st of the next month); 0 until then. */
 function monthAgeDays(month) {
     if (!isMonthKey(month)) return null;
     return ageInDays(new Date(`${addMonthKey(month, 1)}-01T00:00:00`));
 }
 
-function stateTag(row) {
+/** Paid is green; what is owed takes the colour of its oldest unpaid month's age (as Outstanding's aging). */
+const toneOf = (row, since) => (row.state === 'paid' ? 'pos' : since ? dueTone(monthAgeDays(since), 1) : '');
+
+function stateTag(row, since) {
     if (!row?.state) return '';
     const text = row.state === 'part'
         ? t('ui.workers.state_part', { paid: formatRupees(row.covered), of: formatRupees(row.owed) })
         : row.state === 'due' ? t('ui.workers.state_due', { amount: formatRupees(row.owed) }) : t('ui.workers.state_paid');
-    const left = row.state === 'part' ? Number(row.owed) - Number(row.covered) : Number(row.owed);
-    const tone = STATE_TAGS[row.state] || dueTone(monthAgeDays(row.month || state.month), left);
+    const tone = toneOf(row, since);
     return `<span class="tag${tone ? ` ${esc(tone)}` : ''}" data-wp-state="${esc(row.state)}">${esc(text)}</span>`;
+}
+
+/** Month by month: the state in a word (the Pay and Paid columns hold the amounts). */
+const SHORT_KEYS = { paid: 'ui.workers.state_paid', part: 'ui.workers.short_part', due: 'ui.workers.short_due' };
+function shortTag(row, since) {
+    const tone = toneOf(row, since);
+    return `<span class="tag${tone ? ` ${esc(tone)}` : ''}" data-wp-state="${esc(row.state)}">${et(SHORT_KEYS[row.state])}</span>`;
 }
 
 function balanceLine(balance) {
@@ -77,12 +93,14 @@ function balanceLine(balance) {
     return `<span class="tone-muted">${et('ui.workers.nothing_left')}</span>`;
 }
 
-function metric(id, key, amount) {
-    return `<div class="metric"><div class="metric-label">${et(key)}</div><div class="metric-value" data-wp="${esc(id)}">${moneyText(amount)}</div></div>`;
-}
+const metric = (id, key, amount, span = false) => `<div class="metric${span ? ' metric-span' : ''}"><div class="metric-label">${et(key)}</div><div class="metric-value" data-wp="${esc(id)}">${moneyText(amount)}</div></div>`;
+
+const COUNT_KEYS = [['due', 'ui.workers.n_due', 'warn'], ['part', 'ui.workers.n_part', 'info'], ['paid', 'ui.workers.n_paid', 'pos']];
 
 function renderSummary(sum) {
     const latest = state.month >= thisMonth();
+    const counts = COUNT_KEYS.filter(([k]) => sum.counts[k] > 0)
+        .map(([k, key, tone]) => `<span class="tone-${esc(tone)}" data-wp-count="${esc(k)}">${et(key, { n: sum.counts[k] })}</span>`).join(' · ');
     return `<div class="wp-month">
             <button type="button" class="btn btn-icon" data-onclick="workers.step(-1)" aria-label="${et('ui.workers.prev_month')}">${icon('chevL')}</button>
             <b id="workersMonth">${monthText(state.month)}</b>
@@ -91,26 +109,32 @@ function renderSummary(sum) {
         <div class="panel metrics wp-metrics">
             ${metric('WP-7', 'ui.workers.pay_month', sum.pay)}
             ${metric('WP-8', 'ui.workers.paid_out_month', sum.paidOut)}
-            ${metric('WP-9', 'ui.workers.to_pay', sum.toPay)}
-            ${metric('WP-10', 'ui.workers.advances', sum.advances)}
+            ${metric('WP-9', 'ui.workers.to_pay', sum.toPay, !(sum.advances > 0))}
+            ${sum.advances > 0 ? metric('WP-10', 'ui.workers.advances', sum.advances) : ''}
         </div>
         <div class="wp-actions wp-list-head">
-            <p class="tone-muted wp-counts">${et('ui.workers.counts', sum.counts)}</p>
+            <p class="wp-counts">${counts}</p>
             <button type="button" class="btn btn-tonal wp-add" data-onclick="workers.showForm('add')">${icon('plus', 'i-sm')} ${et('ui.workers.add')}</button>
         </div>`;
 }
 
-function renderRow({ worker, row, balance }) {
-    const pay = payFor(worker, state.month);
-    const meta = worker.active === false ? t('ui.workers.left') : t('ui.workers.pay_a_month', { amount: formatRupees(pay) });
+/** The list row: the month's state; a second line only for an advance carried (the tag holds what is owed). */
+function renderRow({ worker, row, balance, months }) {
+    const meta = worker.active === false ? t('ui.workers.left') : t('ui.workers.pay_a_month', { amount: formatRupees(monthlyPay(worker, state.month)) });
     const open = state.open === worker.id;
+    const { advance } = balanceParts(balance);
+    const credit = advance > 0 ? `<span class="row-meta"><span class="tone-info">${et('ui.workers.advance_short', { amount: formatRupees(advance) })}</span></span>` : '';
+    const ended = !row?.state && !credit ? `<span class="row-meta tone-muted">${et('ui.workers.nothing_left')}</span>` : '';
     return `<button type="button" class="row${open ? ' selected' : ''}" data-worker="${esc(worker.id)}" aria-expanded="${open}" data-onclick="workers.open('${js(worker.id)}')">
             <span class="row-main"><span class="row-title">${esc(worker.name)}</span><span class="row-meta">${esc(meta)}</span></span>
-            <span class="row-trail">${stateTag(row)}<span class="row-meta">${balanceLine(balance)}</span></span>
+            <span class="row-trail">${stateTag(row, owedSince(months))}${credit}${ended}</span>
         </button>`;
 }
 
 const label = (id, key) => `<label for="${esc(id)}">${et(key)}</label>`;
+/** A label with its explanation behind ⓘ (docs/design-system.md, Info tip). */
+const labelTip = (id, key, tipKey) => `<span class="wp-label">${label(id, key)}${infoTipHtml(t(tipKey))}</span>`;
+const moneyInput = (id, value = '') => `<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="${esc(id)}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" step="1" value="${esc(value)}"${id === 'wpAmount' ? ' data-onchange="workers.keep()"' : ''}></div>`;
 
 const KIND_KEYS = { pay: 'ui.workers.kind_pay', advance: 'ui.workers.kind_advance' };
 const MODE_KEYS = { cash: 'ui.workers.mode_cash', online: 'ui.workers.mode_online' };
@@ -127,8 +151,8 @@ function renderAddForm() {
     return `<div class="panel panel-pad wp-form" id="wpAddForm">
             <h3>${et('ui.workers.add')}</h3>
             <div class="field">${label('wpName', 'ui.workers.name')}<input class="input" id="wpName" maxlength="${esc(MAX_NAME)}" autocomplete="off"></div>
-            <div class="field">${label('wpPay', 'ui.workers.monthly_pay')}<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="wpPay" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" step="1"></div></div>
-            <div class="field">${label('wpStart', 'ui.workers.start_month')}<input class="input" id="wpStart" type="month" value="${esc(thisMonth())}"></div>
+            <div class="field">${label('wpPay', 'ui.workers.monthly_pay')}${moneyInput('wpPay')}</div>
+            <div class="field">${labelTip('wpStart', 'ui.workers.started_on', 'ui.workers.started_help')}<input class="input" id="wpStart" type="date" value="${esc(`${thisMonth()}-01`)}" max="${esc(lastDayOf(addMonthKey(thisMonth(), 1)))}"></div>
             ${formActions('saveWorker')}
         </div>`;
 }
@@ -143,65 +167,70 @@ function expenseChoices(p) {
     return `<div class="panel wp-exp-list" role="radiogroup" aria-label="${et('ui.workers.pick_expense')}">${list.map(x => `<label class="row">
             <input type="radio" name="wpExpense" value="${esc(x.id)}"${String(x.id) === p.expenseId ? ' checked' : ''} data-onchange="workers.pick('expenseId', '${js(x.id)}')">
             <span class="row-main"><span class="row-title">${esc(formatRupees(x.amount))} · ${esc(x.personName || x.type || '')}</span>
-            <span class="row-meta">${esc(formatDay(expenseDayOf(x), { lang: getLang() }))} · ${et(MODE_KEYS[x.paymentMode === 'online' ? 'online' : 'cash'])}${x.remarks ? ` · ${esc(x.remarks)}` : ''}</span></span></label>`).join('')}</div>`;
+            <span class="row-meta">${esc(dayName(expenseDayOf(x)))} · ${et(MODE_KEYS[x.paymentMode === 'online' ? 'online' : 'cash'])}${x.remarks ? ` · ${esc(x.remarks)}` : ''}</span></span></label>`).join('')}</div>`;
 }
 
-function renderPayForm(worker) {
+/** The pay form; the amount starts at what is still to pay (WP-5), if anything. */
+function renderPayForm(item) {
     const p = state.pay;
     const have = p.inExp === 'have';
+    const amount = p.amount !== '' ? p.amount : (balanceParts(item.balance).left || '');
     return `<div class="panel panel-pad wp-form" id="wpPayForm">
-            <h3>${et('ui.workers.record', { name: worker.name })}</h3>
-            <div class="field">${label('wpAmount', 'ui.workers.amount')}<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="wpAmount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" step="1" value="${esc(p.amount)}" data-onchange="workers.keep()"></div></div>
+            <h3>${et('ui.workers.record', { name: item.worker.name })}</h3>
+            <div class="field">${label('wpAmount', 'ui.workers.amount')}${moneyInput('wpAmount', amount)}</div>
             <div class="field">${label('wpKind', 'ui.workers.kind')}<select class="input" id="wpKind">${options(KIND_KEYS, p.kind)}</select></div>
             <div class="field">${label('wpForMonth', 'ui.workers.for_month')}<input class="input" id="wpForMonth" type="month" value="${esc(p.month || state.month)}" max="${esc(thisMonth())}"></div>
             <div class="field">${label('wpDate', 'ui.workers.date')}<input class="input" id="wpDate" type="date" value="${esc(p.date || todayLocalISO())}" max="${esc(todayLocalISO())}" data-onchange="workers.keep()"></div>
             ${seg('ui.workers.in_expenses', 'inExp', [['new', 'ui.workers.add_to_expenses'], ['have', 'ui.workers.already_in_expenses']], p.inExp)}
             ${have ? expenseChoices(p) : seg('ui.workers.mode', 'mode', Object.entries(MODE_KEYS), p.mode)}
             <div class="field">${label('wpNote', 'ui.workers.note')}<input class="input" id="wpNote" maxlength="${esc(MAX_NOTE)}" autocomplete="off" value="${esc(p.note)}"></div>
-            <p class="tone-muted wp-hint">${et('ui.workers.counts_once')} ${infoTipHtml(t(have ? 'ui.workers.counts_once_have' : 'ui.workers.counts_once_new'))}</p>
+            <div class="tone-muted wp-hint">${et('ui.workers.counts_once')} ${infoTipHtml(t(have ? 'ui.workers.counts_once_have' : 'ui.workers.counts_once_new'))}</div>
             ${formActions('savePay')}
         </div>`;
 }
 
 function renderEditForm(worker) {
-    const pay = payFor(worker, thisMonth());
-    const hidePay = worker.active === false && !state.rejoining;
+    const rejoining = state.rejoining && worker.active === false;
+    const hidePay = worker.active === false && !rejoining;
+    const pay = rejoining ? payBeforeLeaving(worker.pays) : payFor(worker, thisMonth());
     const stop = hidePay ? leftFrom(worker.pays) : null;
-    const startMax = stop ? `max="${esc(addMonthKey(stop, -1))}"` : '';
-    const payFields = hidePay ? '' : `<div class="field">${label('wpPay', 'ui.workers.monthly_pay')}<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="wpPay" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" step="1" value="${esc(pay || '')}"></div></div>
-            <div class="field">${label('wpPayFrom', 'ui.workers.pay_from')}<input class="input" id="wpPayFrom" type="month" value="${esc(thisMonth())}"></div>
-            <p class="tone-muted">${et('ui.workers.pay_from_help')}</p>`;
+    const startMax = stop ? ` max="${esc(addMonthKey(stop, -1))}"` : '';
+    const payFields = hidePay ? '' : `<div class="field">${label('wpPay', 'ui.workers.monthly_pay')}${moneyInput('wpPay', pay || '')}</div>
+            <div class="field">${labelTip('wpPayFrom', 'ui.workers.pay_from', 'ui.workers.pay_from_help')}<input class="input" id="wpPayFrom" type="month" value="${esc(thisMonth())}" min="${esc(worker.startMonth)}"></div>`;
     return `<div class="panel panel-pad wp-form" id="wpEditForm">
-            <h3>${et('ui.workers.edit')}</h3>
+            <h3>${et(rejoining ? 'ui.workers.rejoin' : 'ui.workers.edit')}</h3>
             <div class="field">${label('wpName', 'ui.workers.name')}<input class="input" id="wpName" maxlength="${esc(MAX_NAME)}" value="${esc(worker.name)}" autocomplete="off"></div>
-            <div class="field">${label('wpStart', 'ui.workers.start_month')}<input class="input" id="wpStart" type="month" value="${esc(worker.startMonth)}" ${startMax}></div>
+            <div class="field">${label('wpStart', 'ui.workers.start_month')}<input class="input" id="wpStart" type="month" value="${esc(worker.startMonth)}"${startMax}></div>
             ${payFields}
             ${formActions('saveEdit')}
         </div>`;
 }
 
-function renderLeftForm() {
+function renderLeftForm(worker) {
     return `<div class="panel panel-pad wp-form" id="wpLeftForm">
             <h3>${et('ui.workers.mark_left')}</h3>
-            <div class="field">${label('wpLastMonth', 'ui.workers.last_month')}<input class="input" id="wpLastMonth" type="month" value="${esc(thisMonth())}"></div>
-            <p class="tone-muted">${et('ui.workers.left_help')}</p>
+            <div class="field">${labelTip('wpLastDay', 'ui.workers.last_day', 'ui.workers.left_help')}<input class="input" id="wpLastDay" type="date" value="${esc(lastDayOf(thisMonth()))}" min="${esc(`${worker.startMonth}-01`)}"></div>
             ${formActions('saveLeft')}
         </div>`;
 }
 
 function renderMonths(months) {
-    const shown = months.filter(r => r.state || r.paid > 0).slice(-24).reverse();
+    const shown = months.map((r, i) => ({ r, since: owedSince(months.slice(0, i + 1)) }))
+        .filter(({ r }) => r.state || r.paid > 0).slice(-24).reverse();
     if (!shown.length) return '';
-    const rows = shown.map(r => `<tr data-month="${esc(r.month)}">
-            <td>${monthText(r.month)}</td>
+    const sub = (cls, key, amount) => `<span class="wp-sub ${esc(cls)}">${et(key, { amount: formatRupees(amount) })}</span>`;
+    const carried = (r) => {
+        const { left, advance } = balanceParts(r.closing);
+        return left > 0 && (r.state === 'part' || r.opening > 0) ? sub('tone-muted', 'ui.workers.left_short', left) : advance > 0 ? sub('tone-info', 'ui.workers.advance_short', advance) : '';
+    };
+    const rows = shown.map(({ r, since }) => `<tr data-month="${esc(r.month)}">
+            <td>${esc(monthShort(r.month))}</td>
             <td class="num">${moneyText(r.pay)}</td>
-            <td class="num">${moneyText(r.paid)}</td>
-            <td class="num">${r.recovered > 0 ? et('ui.workers.from_advance', { amount: formatRupees(r.recovered) }) : ''}</td>
-            <td>${stateTag(r)}</td>
-            <td>${balanceLine(r.closing)}</td>
+            <td class="num">${moneyText(r.paid)}${r.recovered > 0 ? sub('tone-info', 'ui.workers.from_advance', r.recovered) : ''}</td>
+            <td>${r.state ? shortTag(r, since) : ''}${carried(r)}</td>
         </tr>`).join('');
-    return `<div class="scroll-cue"><div class="scroll-cue-inner"><table class="table">
-            <thead><tr><th>${et('ui.workers.month')}</th><th>${et('ui.workers.col_pay')}</th><th>${et('ui.workers.col_paid')}</th><th>${et('ui.workers.col_advance')}</th><th>${et('ui.workers.col_state')}</th><th>${et('ui.workers.col_balance')}</th></tr></thead>
+    return `<div class="scroll-cue"><div class="scroll-cue-inner"><table class="table wp-months">
+            <thead><tr><th>${et('ui.workers.month')}</th><th class="num">${et('ui.workers.col_pay')}</th><th class="num">${et('ui.workers.col_paid')}</th><th>${et('ui.workers.col_state')}</th></tr></thead>
             <tbody>${rows}</tbody></table></div></div>`;
 }
 
@@ -214,31 +243,40 @@ function renderEntries(worker) {
         const add = inMoney ? '' : `<button type="button" class="btn btn-tonal btn-sm" data-onclick="workers.addToMoney('${js(worker.id)}', '${js(e.id)}')">${et('ui.workers.add_to_money')}</button>`;
         return `<div class="row" data-entry="${esc(e.id)}">
             <span class="row-main"><span class="row-title">${moneyText(e.amount)} · ${et(KIND_KEYS[e.kind] || KIND_KEYS.pay)}${mark}</span>
-            <span class="row-meta">${et('ui.workers.entry_meta', { month: formatMonth(`${e.month}-01`, { lang: getLang() }), date: formatDay(e.date, { lang: getLang() }), mode: t(MODE_KEYS[e.mode] || MODE_KEYS.cash) })}${e.note ? ` · ${esc(e.note)}` : ''}</span></span>
+            <span class="row-meta">${et('ui.workers.entry_meta', { month: monthShort(e.month), date: dayName(e.date), mode: t(MODE_KEYS[e.mode] || MODE_KEYS.cash) })}${e.note ? ` · ${esc(e.note)}` : ''}</span></span>
             ${add}<button type="button" class="btn btn-ghost btn-sm" data-onclick="workers.removeEntry('${js(worker.id)}', '${js(e.id)}')">${et(inMoney ? 'ui.workers.void' : 'ui.workers.remove')}</button>
         </div>`;
     }).join('');
 }
 
+const nothingRecorded = (w) => !(w.entries || []).length && !Object.keys(w.linked || {}).length;
+
 function renderDetail(item) {
     const w = item.worker;
-    const form = state.form === 'pay' ? renderPayForm(w) : state.form === 'edit' ? renderEditForm(w) : state.form === 'left' ? renderLeftForm() : '';
-    const leave = w.active === false
-        ? `<button type="button" class="btn btn-tonal btn-sm" data-onclick="workers.rejoin()">${et('ui.workers.rejoin')}</button>`
-        : `<button type="button" class="btn btn-tonal btn-sm" data-onclick="workers.showForm('left')">${et('ui.workers.mark_left')}</button>`;
+    const form = state.form === 'pay' ? renderPayForm(item) : state.form === 'edit' ? renderEditForm(w) : state.form === 'left' ? renderLeftForm(w) : '';
+    const more = [
+        `<button type="button" class="btn btn-sm btn-ghost" data-onclick="workers.showForm('edit')">${icon('sliders', 'i-sm')}${et('ui.workers.edit')}</button>`,
+        w.active === false
+            ? `<button type="button" class="btn btn-sm btn-ghost" data-onclick="workers.rejoin()">${icon('refresh', 'i-sm')}${et('ui.workers.rejoin')}</button>`
+            : `<button type="button" class="btn btn-sm btn-ghost" data-onclick="workers.showForm('left')">${icon('x', 'i-sm')}${et('ui.workers.mark_left')}</button>`,
+        nothingRecorded(w) ? `<button type="button" class="btn btn-sm btn-ghost" data-onclick="workers.deleteMember()">${icon('trash', 'i-sm')}${et('ui.workers.delete')}</button>` : ''
+    ].filter(Boolean);
+    const share = item.row ? `<button type="button" class="btn btn-tonal btn-sm" data-onclick="workers.share()">${icon('wa', 'i-sm')} ${et('ui.workers.share')}</button>` : '';
     return `<section class="panel panel-pad wp-detail" id="wpDetail">
-            <h3>${esc(w.name)}</h3>
+            <div class="wp-detail-head"><h3>${esc(w.name)}</h3><details class="menu wp-more">
+                <summary class="btn btn-sm btn-ghost btn-icon" aria-label="${et('ui.workers.more_actions')}" title="${et('ui.workers.more_actions')}">${icon('dots', 'i-sm')}</summary>
+                <div class="panel menu-list">${more.join('')}</div>
+            </details></div>
             <p>${balanceLine(item.balance)}</p>
             <div class="wp-actions">
-                <button type="button" class="btn btn-tonal btn-sm" data-onclick="workers.showForm('pay')">${et('ui.workers.record_btn')}</button>
-                <button type="button" class="btn btn-tonal btn-sm" data-onclick="workers.showForm('edit')">${et('ui.workers.edit')}</button>
-                ${leave}
+                <button type="button" class="btn btn-primary btn-sm" data-onclick="workers.showForm('pay')">${et('ui.workers.record_btn')}</button>
+                ${share}
             </div>
             ${form}
             <h4>${et('ui.workers.by_month')}</h4>
             ${renderMonths(item.months)}
             <h4>${et('ui.workers.entries')}</h4>
-            <div class="panel">${renderEntries(w)}</div>
+            <div class="panel wp-entries">${renderEntries(w)}</div>
         </section>`;
 }
 
@@ -257,14 +295,24 @@ export function render() {
     }
     const sum = paySummary(state.workers, state.month);
     const items = [...sum.rows].sort((a, b) => (a.worker.active === false) - (b.worker.active === false) || a.worker.name.localeCompare(b.worker.name));
+    // Members who left with nothing owed either way fold into one closed row
+    const ended = (i) => i.worker.active === false && i.balance === 0;
+    const live = items.filter(i => !ended(i));
+    const done = items.filter(ended);
     const open = items.find(i => i.worker.id === state.open);
-    const list = items.length
-        ? `<div class="panel wp-list">${items.map(renderRow).join('')}</div>`
-        : emptyState({ icon: 'users', title: t('ui.workers.none') });
+    const detail = open ? renderDetail(open) : '';
+    // The open member's details sit right under their row
+    const panel = (list) => (list.length ? `<div class="panel wp-list">${list.map(renderRow).join('')}</div>` : '');
+    const at = open && !ended(open) ? live.indexOf(open) + 1 : 0;
+    const liveHtml = at ? `${panel(live.slice(0, at))}${detail}${panel(live.slice(at))}` : panel(live);
+    const doneHtml = done.length ? `<div class="panel wp-ended">${disclosureHtml({
+        key: 'wp-left', id: 'wpLeftList', line: true, title: et('ui.workers.left_list'), summary: `<strong>${esc(done.length)}</strong>`,
+        body: `<div class="wp-list">${done.map(renderRow).join('')}</div>`
+    })}</div>${open && ended(open) ? detail : ''}` : '';
+    const list = items.length ? `${liveHtml}${doneHtml}` : emptyState({ icon: 'users', title: t('ui.workers.none') });
     root.innerHTML = `${renderSummary(sum)}
         ${state.form === 'add' ? renderAddForm() : ''}
-        ${list}
-        ${open ? renderDetail(open) : ''}`;
+        ${list}`;
 }
 
 function ensureCss() {
@@ -276,7 +324,7 @@ function ensureCss() {
     document.head.appendChild(link);
 }
 
-/** Keeps WP-11 for Today from the loaded workers (no reads). */
+/** Keeps WP-11 for Today from the loaded members (no reads). */
 function noteDue(list = state.workers, uid = AppState.currentUser?.uid) {
     if (!uid) return;
     try { savePayDue(localStorage, { uid, months: payDueMonths(list, thisMonth()) }); } catch (_) { /* never break the page */ }
@@ -284,7 +332,7 @@ function noteDue(list = state.workers, uid = AppState.currentUser?.uid) {
 
 /**
  * Today's salaries line (WP-11), once a day on the owner's phone (main.js, after the first screen):
- * one read per worker. Nothing on the page changes.
+ * one read per member. Nothing on the page changes.
  */
 export async function refreshPayDue() {
     const uid = AppState.currentUser?.uid;
@@ -298,7 +346,30 @@ export async function refreshPayDue() {
     return true;
 }
 
-/** Opens the page: reads every worker once (one read each). */
+/**
+ * A salary expense voided in Expenses took its entry off the member (VOID-EXP): the page and Today's
+ * salaries line (WP-11) follow at once; with the page not loaded, one read per member, only when this
+ * phone keeps that line.
+ * @param {{coll: string, docId: string, payId: string}} unlinked
+ */
+export async function payVoided(unlinked) {
+    if (!unlinked || unlinked.coll !== 'workers' || !isOwner()) return false;
+    if (state.loaded) {
+        const w = state.workers.find(x => x.id === unlinked.docId);
+        if (w) {
+            w.entries = (w.entries || []).filter(e => e.id !== unlinked.payId);
+            if (w.linked?.[unlinked.payId]) w.linked = Object.fromEntries(Object.entries(w.linked).filter(([k]) => k !== unlinked.payId));
+        }
+        noteDue();
+        if (isShown()) render();
+        return true;
+    }
+    const uid = AppState.currentUser?.uid;
+    if (!uid || !payDueKept(localStorage, uid)) return false;
+    return refreshPayDue();
+}
+
+/** Opens the page: reads every member once (one read each). */
 export async function init() {
     ensureCss();
     if (!state.month) state.month = thisMonth();
@@ -314,7 +385,7 @@ export async function init() {
         state.loaded = true;
         noteDue();
     } catch (e) {
-        console.warn('Workers not loaded:', e?.code || e);
+        console.warn('Crew not loaded:', e?.code || e);
         if (seq === state.seq) state.error = true;
     }
     if (isShown()) render();
@@ -340,7 +411,7 @@ export function showForm(kind, rejoining = false) {
     state.rejoining = rejoining;
     if (kind === 'pay') state.pay = { mode: '', inExp: 'new', expenseId: '', amount: '', kind: 'pay', month: '', date: '', note: '' };
     render();
-    byId(kind === 'pay' ? 'wpAmount' : kind === 'left' ? 'wpLastMonth' : 'wpName')?.focus?.();
+    byId(kind === 'pay' ? 'wpAmount' : kind === 'left' ? 'wpLastDay' : rejoining ? 'wpPay' : 'wpName')?.focus?.();
 }
 
 export function cancel() {
@@ -367,7 +438,7 @@ async function save(key, fn, doneKey, params) {
         UIManager.showToast(t(doneKey, params), 'success');
         return true;
     } catch (e) {
-        console.warn('Worker pay not saved:', e?.code || e);
+        console.warn('Crew pay not saved:', e?.code || e);
         UIManager.showToast(t('msg.workers.not_saved'), 'error');
         return false;
     }
@@ -393,18 +464,22 @@ export function pick(field, value) {
 function refreshCash() {
     const cm = window.app?.cashManagement;
     if (!cm) return;
-    cm.calculateTodayTransactions?.().catch?.(e => console.warn('Cash refresh after worker pay failed:', e?.code || e));
+    cm.calculateTodayTransactions?.().catch?.(e => console.warn('Cash refresh after crew pay failed:', e?.code || e));
     cm.updateUI?.();
 }
 
 const expenseFor = (w, e) => salaryExpense(w, e, { uid: AppState.currentUser?.uid, name: AppState.userName || '', kindText: e.kind === 'advance' ? t(KIND_KEYS.advance) : '' });
 
+/** Adds a member; started after the 1st, the first month counts only the days from then (WP-13). */
 export async function saveWorker() {
-    const { worker, error } = checkWorker({ name: val('wpName'), pay: val('wpPay'), startMonth: val('wpStart') }, thisMonth());
+    const start = val('wpStart');
+    if (!isDayKey(start)) return warn('msg.workers.bad_month');
+    const { worker, error } = checkWorker({ name: val('wpName'), pay: val('wpPay'), startMonth: start.slice(0, 7) }, thisMonth());
     if (error) return warn(error);
+    const pays = joinPays(start, worker.pay);
     await save('workers.add', async () => {
-        const id = await repo.addWorker(worker);
-        state.workers.push({ id, name: worker.name, startMonth: worker.startMonth, active: true, pays: [{ from: worker.startMonth, amount: worker.pay }], entries: [] });
+        const id = await repo.addWorker({ name: worker.name, startMonth: worker.startMonth, pays });
+        state.workers.push({ id, name: worker.name, startMonth: worker.startMonth, active: true, pays, entries: [] });
         state.open = id;
     }, 'msg.workers.added', { name: worker.name });
 }
@@ -421,8 +496,8 @@ export async function savePay() {
     const picked = p.inExp === 'have' ? linkCandidates(AppState.expensesHistory || [], { day: p.date || todayLocalISO(), amount: Number(p.amount) || 0 }).find(x => String(x.id) === p.expenseId) : null;
     if (p.inExp === 'have' && !picked) return warn('msg.workers.pick_expense');
     if (p.inExp !== 'have' && !p.mode) return warn('msg.workers.choose_mode');
-    const from = picked ? payFromExpense(picked) : { amount: p.amount, date: p.date, mode: p.mode };
-    const { entry, error } = checkEntry({ amount: from.amount, month: p.month, date: from.date, kind: p.kind, mode: from.mode, note: p.note }, thisMonth());
+    const from = picked ? payFromExpense(picked) : { amount: p.amount, date: p.date || todayLocalISO(), mode: p.mode };
+    const { entry, error } = checkEntry({ amount: from.amount, month: p.month || state.month, date: from.date, kind: p.kind, mode: from.mode, note: p.note }, thisMonth(), picked ? '' : todayLocalISO());
     if (error) return warn(error);
     if (!picked) {
         const problem = validateExpenseEntry({ day: entry.date, mode: entry.mode }, { role: AppState.userRole, roleAccess: AppState.settings?.roleAccess, now: new Date() });
@@ -456,6 +531,7 @@ export async function addToMoney(workerId, entryId) {
     if (ok) refreshCash();
 }
 
+/** Name, start month or pay; "Working again" saves the pay from the month chosen (WP-1). */
 export async function saveEdit() {
     const w = openWorker();
     if (!w) return;
@@ -474,15 +550,16 @@ export async function saveEdit() {
     await save('workers.edit', async () => {
         await repo.updateWorker(w.id, patch);
         Object.assign(w, patch);
-    }, 'msg.workers.saved');
+    }, rejoining ? 'msg.workers.rejoined' : 'msg.workers.saved', { name: worker.name, amount: formatRupees(worker.pay) });
 }
 
+/** Stops the pay after the last day worked; that month counts only its days up to then (WP-13). */
 export async function saveLeft() {
     const w = openWorker();
-    const last = val('wpLastMonth');
+    const last = val('wpLastDay');
     if (!w) return;
-    if (!isMonthKey(last) || last < w.startMonth) return warn('msg.workers.bad_month');
-    const patch = { active: false, pays: withPay(w.pays, w.startMonth, addMonthKey(last, 1), 0) };
+    if (!isDayKey(last) || last.slice(0, 7) < w.startMonth) return warn('msg.workers.bad_last_day');
+    const patch = { active: false, pays: leavePays(w, last) };
     if (patch.pays.length > MAX_PAY_STEPS) return warn('msg.workers.too_many_pays');
     await save('workers.left', async () => {
         await repo.updateWorker(w.id, patch);
@@ -490,21 +567,53 @@ export async function saveLeft() {
     }, 'msg.workers.marked_left', { name: w.name });
 }
 
-/** Working again at the newest pay from this month; with no earlier pay, the edit form asks for one. */
-export async function rejoin() {
+/** Working again: the edit form, with the pay before leaving and this month filled in. */
+export function rejoin() {
     const w = openWorker();
-    if (!w) return;
-    const amount = lastPay(w.pays);
-    if (!amount) {
-        state.rejoining = true;
-        return showForm('edit', true);
-    }
-    const patch = { active: true, pays: withPay(w.pays, w.startMonth, thisMonth(), amount) };
-    if (patch.pays.length > MAX_PAY_STEPS) return warn('msg.workers.too_many_pays');
-    await save('workers.rejoin', async () => {
-        await repo.updateWorker(w.id, patch);
-        Object.assign(w, patch);
-    }, 'msg.workers.rejoined', { name: w.name, amount: formatRupees(amount) });
+    if (!w || w.active !== false) return;
+    showForm('edit', true);
+}
+
+/** Owner: removes a member added by mistake (nothing recorded). */
+export async function deleteMember() {
+    const w = openWorker();
+    if (!w || !isOwner() || !nothingRecorded(w) || Helpers.isBusy('workers.delete')) return;
+    const ok = await UIManager.showModal(t('msg.workers.delete_confirm', { name: w.name }), t('ui.workers.delete'), true, { confirmLabel: t('ui.workers.delete'), danger: true });
+    if (!ok) return;
+    await save('workers.delete', async () => {
+        await repo.deleteWorker(w.id);
+        state.workers = state.workers.filter(x => x.id !== w.id);
+        state.open = '';
+    }, 'msg.workers.deleted', { name: w.name });
+}
+
+/**
+ * The month shown for the open member as WhatsApp text, in the app's language: the pay, anything
+ * owed from before or taken from an advance, each payment, and what carries on (WP-1 … WP-5).
+ * @returns {string}
+ */
+export function statementText() {
+    const item = paySummary(state.workers, state.month).rows.find(i => i.worker.id === state.open);
+    const r = item?.row;
+    if (!r) return '';
+    const w = item.worker;
+    const { left, advance } = balanceParts(r.closing);
+    const paid = (w.entries || []).filter(e => e.month === state.month).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    return [
+        t('ui.workers.st_title', { name: w.name, month: monthName(state.month) }),
+        t('ui.workers.st_pay', { amount: formatRupees(r.pay) }),
+        r.opening > 0 ? t('ui.workers.st_before', { amount: formatRupees(r.opening) }) : '',
+        r.recovered > 0 ? t('ui.workers.from_advance', { amount: formatRupees(r.recovered) }) : '',
+        ...paid.map(e => `${dayName(e.date)} · ${formatRupees(e.amount)} · ${t(KIND_KEYS[e.kind] || KIND_KEYS.pay)} · ${t(MODE_KEYS[e.mode] || MODE_KEYS.cash)}`),
+        left > 0 ? t('ui.workers.balance_left', { amount: formatRupees(left) })
+            : advance > 0 ? t('ui.workers.advance_carried', { amount: formatRupees(advance) }) : t('ui.workers.nothing_left')
+    ].filter(Boolean).join('\n');
+}
+
+/** Shares the month's statement on WhatsApp (text; the owner picks the chat). */
+export function share() {
+    const text = statementText();
+    if (text) openExternal(`https://wa.me/?text=${encodeURIComponent(text)}`);
 }
 
 /** Takes an entry off: one in Money by voiding its expense (the entry goes with it, VOID-EXP); an older one as before. */
@@ -520,7 +629,7 @@ export async function removeEntry(workerId, entryId) {
         try {
             await Helpers.runExclusive('workers.remove', '#workers .btn', () => FirebaseService.voidExpense(expenseId, reason));
         } catch (e) {
-            console.warn('Worker pay not voided:', e?.code || e);
+            console.warn('Crew pay not voided:', e?.code || e);
             UIManager.showToast(t(isPermissionDenied(e) ? 'msg.expenses.void_failed' : 'msg.workers.not_saved'), 'error');
             return;
         }
@@ -545,4 +654,7 @@ export function reset() {
     Object.assign(state, { workers: [], loaded: false, error: false, month: null, open: '', form: '', seq: state.seq + 1, rejoining: false });
 }
 
-export const WorkersManager = { init, render, reset, step, open, showForm, cancel, saveWorker, savePay, saveEdit, saveLeft, rejoin, removeEntry, refreshPayDue, keep, pick, addToMoney };
+export const WorkersManager = {
+    init, render, reset, step, open, showForm, cancel, saveWorker, savePay, saveEdit, saveLeft, rejoin, removeEntry,
+    refreshPayDue, keep, pick, addToMoney, deleteMember, share, statementText, payVoided
+};

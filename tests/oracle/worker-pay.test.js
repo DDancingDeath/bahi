@@ -5,7 +5,8 @@
  */
 import fc from 'fast-check';
 import {
-    payFor, workerLedger, paySummary, withPay, withStart, monthState, checkEntry, wholeRupees, payDue, payDueMonths
+    payFor, workerLedger, paySummary, withPay, withStart, monthState, checkEntry, wholeRupees, payDue, payDueMonths,
+    partMonthPay, joinPays, leavePays, payBeforeLeaving, owedSince, monthlyPay
 } from '../../www/js/utils/worker-pay.js';
 
 const MONTHS = ['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'];
@@ -163,5 +164,59 @@ describe('worked examples', () => {
         expect(checkEntry(base, '2026-06').entry).toEqual({ month: '2026-06', date: '2026-06-01', amount: 500, kind: 'advance', mode: 'online' });
         expect(checkEntry({ ...base, month: '2026-07' }, '2026-06').error).toBe('msg.workers.bad_month');
         expect(checkEntry({ ...base, date: '2026-07-01' }, '2026-06').error).toBe('msg.workers.bad_date');
+    });
+});
+
+describe('audit 2026-12-08', () => {
+    const e = (id, month, amount, date = `${month}-28`, kind = 'pay') => ({ id, month, date, amount, kind, mode: 'cash' });
+    const row = (worker, m) => workerLedger(worker, m).months.find(r => r.month === m);
+
+    test('a raise never re-prices the months before it: paid months stay paid, only the new month owes more', () => {
+        const before = { name: 'Ramu', startMonth: '2026-01', active: true, pays: [{ from: '2026-01', amount: 9000 }], entries: [e('a', '2026-01', 9000), e('b', '2026-02', 9000)] };
+        const raised = { ...before, pays: withPay(withStart(before.pays, '2026-01'), '2026-01', '2026-03', 10000) };
+        for (const m of ['2026-01', '2026-02']) expect(row(raised, m)).toEqual(row(before, m));
+        expect(row(raised, '2026-03')).toMatchObject({ pay: 10000, state: 'due', owed: 10000 });
+        // Edit again later with the same pay: no new step, nothing moves
+        expect(withPay(raised.pays, '2026-01', '2026-05', 10000)).toEqual([...raised.pays, { from: '2026-05', amount: 10000 }]);
+        expect(['2026-03', '2026-04', '2026-05'].map(m => payFor(raised, m))).toEqual([10000, 10000, 10000]);
+    });
+
+    test('WP-13: a member who starts after the 1st is paid that month only for the days from then; the full pay after', () => {
+        expect(partMonthPay(9000, '2026-11', 15)).toBe(4500);
+        expect(partMonthPay(9000, '2026-02', 28)).toBe(9000);
+        expect(partMonthPay(10000, '2026-12', 10)).toBe(3226);
+        expect(joinPays('2026-11-01', 9000)).toEqual([{ from: '2026-11', amount: 9000 }]);
+        expect(joinPays('2026-11-16', 9000)).toEqual([{ from: '2026-11', amount: 4500 }, { from: '2026-12', amount: 9000 }]);
+        const w = { name: 'S', startMonth: '2026-11', active: true, pays: joinPays('2026-11-16', 9000), entries: [] };
+        expect(row(w, '2026-11')).toMatchObject({ pay: 4500, owed: 4500 });
+        expect(monthlyPay(w, '2026-11')).toBe(9000);
+        expect(monthlyPay(w, '2026-12')).toBe(9000);
+    });
+
+    test('WP-13: leaving mid-month pays that month up to the last day worked, then nothing; working again takes the full pay', () => {
+        const w = { name: 'M', startMonth: '2026-09', active: true, pays: [{ from: '2026-09', amount: 10000 }], entries: [e('a', '2026-09', 10000)] };
+        expect(leavePays(w, '2026-10-31')).toEqual([{ from: '2026-09', amount: 10000 }, { from: '2026-11', amount: 0 }]);
+        const pays = leavePays(w, '2026-10-12');
+        expect(pays).toEqual([{ from: '2026-09', amount: 10000 }, { from: '2026-10', amount: 3871 }, { from: '2026-11', amount: 0 }]);
+        const left = { ...w, active: false, pays };
+        expect(workerLedger(left, '2026-12').balance).toBe(3871);
+        expect(payBeforeLeaving(pays)).toBe(10000);
+        expect(payBeforeLeaving([{ from: '2026-09', amount: 10000 }, { from: '2026-11', amount: 0 }])).toBe(10000);
+        // Joined and left in the same month: the days up to the last one, of the full pay
+        const joined = { ...w, startMonth: '2026-11', pays: joinPays('2026-11-16', 9000) };
+        expect(leavePays(joined, '2026-11-20')).toEqual([{ from: '2026-11', amount: 6000 }, { from: '2026-12', amount: 0 }]);
+    });
+
+    test('owed since: the oldest month of the run still unpaid colours the tag; a paid month ends the run', () => {
+        const w = { name: 'R', startMonth: '2026-08', active: true, pays: [{ from: '2026-08', amount: 8000 }], entries: [e('a', '2026-08', 8000)] };
+        expect(owedSince(workerLedger(w, '2026-11').months)).toBe('2026-09');
+        expect(owedSince(workerLedger(w, '2026-08').months)).toBeNull();
+        expect(owedSince([])).toBeNull();
+    });
+
+    test('a pay given on a later day than today is refused', () => {
+        const f = { amount: '500', month: '2026-06', date: '2026-06-20', kind: 'pay', mode: 'cash' };
+        expect(checkEntry(f, '2026-06', '2026-06-10').error).toBe('msg.workers.bad_date');
+        expect(checkEntry(f, '2026-06', '2026-06-20').entry).toMatchObject({ date: '2026-06-20' });
     });
 });

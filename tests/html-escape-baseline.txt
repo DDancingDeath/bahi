@@ -240,6 +240,7 @@ www/js/modules/wholesale-sales.js: index
 www/js/modules/wholesale-sales.js: index
 www/js/modules/wholesale-sales.js: lineNameHtml(lineItemIdentity(item, AppState.items, AppState.settings.showHindi).label)
 www/js/modules/wholesale-sales.js: voidedBannerHtml(sale)
+www/js/modules/workers.js: disclosureHtml({ key: 'wp-left', id: 'wpLeftList', line: true, title: et('ui.workers.left_list'), summary: `<strong>${esc(done.length)}</str
 www/js/rentals/rent-advanced.js: actions ← c.payBtns(lease.id) | c.receiptsBtn(lease.tenantId)
 www/js/rentals/rent-advanced.js: args
 www/js/rentals/rent-advanced.js: attrs

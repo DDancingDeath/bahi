@@ -79,7 +79,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261207a-recurring-audit';
+const BUILD_ID = '20261208a-crew-audit';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1568,7 +1568,7 @@ window.app = {
 
     // Workers / Salaries (#373): owner page, workers.js is imported on first use
     workers: {
-        ...Object.fromEntries(['init', 'render', 'step', 'open', 'showForm', 'cancel', 'saveWorker', 'savePay', 'saveEdit', 'saveLeft', 'rejoin', 'removeEntry', 'keep', 'pick', 'addToMoney']
+        ...Object.fromEntries(['init', 'render', 'step', 'open', 'showForm', 'cancel', 'saveWorker', 'savePay', 'saveEdit', 'saveLeft', 'rejoin', 'removeEntry', 'keep', 'pick', 'addToMoney', 'deleteMember', 'share', 'payVoided']
             .map(name => [name, (...args) => loadWorkers().then(m => m[name](...args))]))
     },
 
