@@ -1166,6 +1166,14 @@ function defineSuite(prefix) {
         await assertSucceeds(doc('manager1').set({ accounts: { a3: { name: 'Savings', balance: 150, type: 'asset', asOf: '2026-12-08' } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertFails(doc('manager1').set({ accounts: { a3: { name: 'Savings', balance: 150, type: 'asset', asOf: '8/12/2026' } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertFails(doc('manager1').set({ accounts: { a3: { name: 'Savings', balance: 150, type: 'asset', asOf: 20261208 } }, ...stamp('manager1', 'a3') }, { merge: true }));
+        // BANK-1…BANK-4: a bank book (book, at, adj ≤ 24); adjust entries added one at a time
+        const book = { name: 'SBI', balance: 150, type: 'asset', asOf: '2026-12-08', book: true, at: 1796700000000 };
+        await assertSucceeds(doc('manager1').set({ accounts: { a3: book }, ...stamp('manager1', 'a3') }, { merge: true }));
+        await assertSucceeds(doc('manager1').set({ accounts: { a3: { adj: FieldValue.arrayUnion({ d: '2026-12-09', b: -20 }) } }, ...stamp('manager1', 'a3') }, { merge: true }));
+        await assertFails(doc('manager1').set({ accounts: { a3: { ...book, book: false } }, ...stamp('manager1', 'a3') }, { merge: true }));
+        await assertFails(doc('manager1').set({ accounts: { a3: { ...book, at: 'now' } }, ...stamp('manager1', 'a3') }, { merge: true }));
+        await assertFails(doc('manager1').set({ accounts: { a3: { ...book, adj: Array.from({ length: 25 }, () => ({ d: '2026-12-09', b: 1 })) } }, ...stamp('manager1', 'a3') }, { merge: true }));
+        await assertFails(doc('manager1').set({ accounts: { a3: { ...book, adj: { d: '2026-12-09' } } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertSucceeds(doc('manager1').set({ accounts: { a3: FieldValue.delete() }, ...stamp('manager1', 'a3') }, { merge: true }));
         // one account per write, whole rupees, known fields, own uid, server time
         await assertFails(doc('manager1').set({ accounts: { a4: bank, a5: bank }, ...stamp('manager1') }, { merge: true }));

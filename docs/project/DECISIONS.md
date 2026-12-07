@@ -68,6 +68,7 @@ this repo.
 | D-039 | Party ledger: a period with an opening balance; the customer's copy is a PDF to their number | Accepted |
 | D-040 | Statements: a year statement (FY) for the CA; printouts and CSVs a CA can read | Accepted |
 | D-041 | Insights owner review: To do waits for its inputs, like-for-like comparisons, period only where it works | Accepted |
+| D-042 | Money › Worth: a running bank/UPI book; withdrawals come from the bank | Accepted |
 
 ---
 
@@ -329,3 +330,9 @@ this repo.
 - **Context** To do drew before stock had loaded ("stock lasts about 0 weeks") and its loss cards appeared a moment later; the season calendar counted the running part month as a full month and read 3 calendar years while saying "last 2 years"; Product traffic compared 7 days with a whole month ("−74% vs Nov"); the period picker showed on Seasons views it does not drive, and its row differed from Money's.
 - **Decision** To do shows grey rows until stock (ready, not updating), month snapshots and the season calendar are loaded, then draws once; a stock change refreshes it. I5 uses the last 24 whole months. A running month in Product traffic is compared on days 1…today of the month before and of last year (from loaded bills; "—" when not loaded). The period row is Money's (‹ 1–8 Dec 2026 › 📅 + compare icon); hidden on Seasons › Calendar and Rate trends; Compare only on Items.
 - **Confirmation** `insights-page.test.js` ("owner review (8 Dec)"), `product-traffic.test.js` (INS-3).
+### D-042 — Money › Worth: a running bank/UPI book; withdrawals come from the bank
+- **Status** Accepted · **Date** 2026-12-08 · **Decider** Owner (owner review of Money, 8 Dec: "withdrawals come from the bank, not the drawer"; F1 step B, F10 approved for build) · **Related** [calculations.md](../calculations.md) ACC-ASOF, BANK-1…BANK-4, M15, M15-SINCE, [pages/money.md](../pages/money.md), [security.md](../security.md)
+- **Context** Net worth used a hand-typed bank balance with no date, so every online sale, purchase or due payment moved stock and dues but not the bank (paying a supplier ₹50,000 online raised net worth by ₹50,000). The owner does not take cash from the drawer: drawer cash goes to staff; withdrawals come from the bank.
+- **Decision** Every account balance has an "as of" day (a closed nudge after 7 days). An account marked **Bank, with UPI** is a running book: the opening balance on a day, plus online sales and dues received, minus online purchases, dues paid, online expenses and every withdrawal since then. A balance saved for today is the balance at that moment; for an earlier day, that day's closing balance. A correction is an **Adjust balance** entry with a day, never an overwrite. Withdrawals stay out of the cash drawer. Net worth while today's drawer is open uses the expected cash now (owner and managers). Month snapshots keep net worth (`m.W`), shown as "▲ ₹x since 1 <month>".
+- **Consequences** Data lives in the existing `settings/accounts` doc (`asOf`, `book`, `at`, `adj`) and `monthStats.m` (no new collection). firestore.rules: `worthAccountOk` accepts those fields. Rentals are not in the book.
+- **Confirmation** `business-metrics-units.test.js` ("bank book"), `money-page.test.js` ("bank book", "F1"), rules tests "settings/accounts".

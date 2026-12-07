@@ -5,7 +5,7 @@
  * (#160: these cases kill the mutants the oracle suites let through).
  */
 import {
-    accountEntry, accountAgeDays, oldAccounts, drawerTerm, accountId, accountsFromPhone, accountsList, accountsTotal, addsUp, belowCostSales, biggestChange,
+    bankBook, bankMovements, bookBoundary, bookAdjustment, accountEntry, accountAgeDays, oldAccounts, drawerTerm, accountId, accountsFromPhone, accountsList, accountsTotal, addsUp, belowCostSales, biggestChange,
     billCount, billTime, change, comparisonRanges, customRangePreset, expenseCategories, itemSummary, lowProfitItems,
     MAX_WORTH_ACCOUNTS, moneySummary, netMoneyByDay, netWorth, outstandingTotals, overdueParties, partySummary,
     periodRange, profitPerDay, purchaseItems, recordTime, seasonIndex, seasonKgTotal, sharePct, soldKgByMonth,
@@ -713,5 +713,76 @@ describe('I6: biggestChange', () => {
         expect(biggestChange([{ key: 'a', v: 10 }, { key: 'b', v: 10 }], [], v).key).toBe('a');
         expect(biggestChange([{ key: 'a', v: 3 }], [{ key: 'a', v: 3 }], v)).toBeNull();
         expect(biggestChange(undefined, undefined, v)).toBeNull();
+    });
+});
+
+describe('bank book (BANK-1…BANK-4, F1)', () => {
+    const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime();
+    const sale = (id, t, online, cash = 0) => ({ id, timestamp: t, date: '', total: online + cash, items: [], customerName: 'Customer A', payment: { cash, online, due: 0 } });
+    const src = () => ({
+        retailSales: [sale('r1', at(1, 10), 500), sale('r2', at(2, 11), 0, 300), sale('r0', at(30 - 30, 9), 999)],
+        wholesaleSales: [{
+            id: 'w1', timestamp: at(1, 9), total: 1000, items: [], customerName: 'Trader One',
+            payment: { cash: 0, online: 400, due: 600 }, payments: [{ id: 'p1', online: 400, at: at(3, 12) }]
+        }],
+        purchases: [{ id: 'pu1', timestamp: at(2, 8), total: 900, items: [], supplierName: 'Supplier North', payment: { cash: 100, online: 800, due: 0 } }],
+        expenses: [
+            { id: 'e1', date: '2026-12-02', timestamp: at(2, 18), amount: 150, category: 'business', type: 'Bills', paymentMode: 'online' },
+            { id: 'e2', date: '2026-12-02', timestamp: at(2, 19), amount: 70, category: 'business', type: 'Tea' },
+            { id: 'e3', date: '2026-12-03', timestamp: at(3, 9), amount: 99, category: 'business', paymentMode: 'online', voided: true }
+        ],
+        withdrawals: [{ id: 'wd1', date: '2026-12-03', timestamp: at(3, 20), amount: 2000, person: 'Owner' }]
+    });
+
+    test('BANK-2: online in (sales, dues received) and out (purchases, online expenses, withdrawals); cash never counts', () => {
+        const rows = bankMovements(src(), at(1, 0) - 1, at(4, 0));
+        expect(rows.map(r => [r.kind, r.amount])).toEqual([
+            ['sale', 500], ['purchase', -800], ['expense', -150], ['dueReceived', 400], ['withdrawal', -2000]
+        ]);
+    });
+
+    test('BANK-4: opening + in − out since the opening day; the opening day\'s own money is in its closing balance', () => {
+        const book = bankBook({ balance: 10000, asOf: '2026-12-01' }, src(), at(4, 0));
+        // 1 Dec's sale (₹500) is in the 1 Dec closing balance: from 2 Dec, −800 −150 +400 −2000
+        expect(book.balance).toBe(10000 - 800 - 150 + 400 - 2000);
+        expect(book.rows.map(r => r.balance)).toEqual([9200, 9050, 9450, 7450]);
+        expect(bankBook({ balance: 10000, asOf: '2026-11-30' }, src(), at(4, 0)).balance).toBe(10000 + 500 - 800 - 150 + 400 - 2000);
+    });
+
+    test('BANK-1: a balance saved on its own day is true at that moment (later money that day counts, earlier not)', () => {
+        expect(bookBoundary('2026-12-01', at(1, 9, 30))).toBe(at(1, 9, 30));
+        expect(bookBoundary('2026-12-01', at(2, 9))).toBe(at(2, 0) - 1);
+        expect(bookBoundary('2026-12-01')).toBe(at(2, 0) - 1);
+        expect(bookBoundary('bad')).toBeNull();
+        // saved at 9:30 on 1 Dec: the 9:00 wholesale bill is in it, the 10:00 retail sale is after it
+        expect(bankBook({ balance: 10000, asOf: '2026-12-01', at: at(1, 9, 30) }, src(), at(4, 0)).balance).toBe(10000 + 500 - 800 - 150 + 400 - 2000);
+    });
+
+    test('BANK-3: "adjust balance" sets the balance at its instant (a row with the difference); later money moves from it', () => {
+        const book = bankBook({ balance: 10000, asOf: '2026-12-01', adj: [{ d: '2026-12-02', b: 8000 }, { d: '2026-12-09', b: 1 }] }, src(), at(4, 0));
+        const adj = book.rows.find(r => r.kind === 'adjust');
+        // 2 Dec close was 8,000 (−800 −150 already in it): the adjustment row is the difference from 9,050
+        expect(adj).toMatchObject({ amount: 8000 - 9050, balance: 8000 });
+        expect(book.balance).toBe(8000 + 400 - 2000);
+        expect(book.rows.filter(r => r.kind === 'adjust')).toHaveLength(1);
+    });
+
+    test('BANK-3: bookAdjustment: whole rupees (an overdraft may be below 0), not after today, after the opening', () => {
+        const acc = { asOf: '2026-12-01' };
+        const when = { today: '2026-12-08', now: at(8, 12) };
+        expect(bookAdjustment(acc, '-250.4', '2026-12-05', when)).toEqual({ adj: { d: '2026-12-05', b: -250 } });
+        expect(bookAdjustment(acc, '900', '2026-12-08', when)).toEqual({ adj: { d: '2026-12-08', b: 900, t: at(8, 12) } });
+        expect(bookAdjustment(acc, '900', '2026-12-01', when)).toEqual({ error: 'before' });
+        ['', 'x'].forEach(v => expect(bookAdjustment(acc, v, '2026-12-05', when)).toEqual({ error: 'invalid' }));
+        expect(bookAdjustment(acc, '1', '2026-12-09', when)).toEqual({ error: 'invalid' });
+    });
+
+    test('accountEntry keeps a bank book\'s day, save time on that day and the last 24 adjustments', () => {
+        const adj = Array.from({ length: 30 }, (_, i) => ({ d: '2026-12-0' + (1 + (i % 8)), b: i }));
+        const e = accountEntry({ name: 'SBI', balance: 100, asOf: '2026-12-01', book: true, at: at(1, 9), adj }, '2026-12-08').entry;
+        expect(e).toMatchObject({ book: true, at: at(1, 9), asOf: '2026-12-01' });
+        expect(e.adj).toHaveLength(24);
+        expect(accountEntry({ name: 'SBI', balance: 100, asOf: '2026-12-01', book: true, at: at(2, 9) }, '2026-12-08').entry).not.toHaveProperty('at');
+        expect(accountEntry({ name: 'Loan', balance: 100, type: 'liability', asOf: '2026-12-01', book: true }, '2026-12-08').entry).not.toHaveProperty('book');
     });
 });

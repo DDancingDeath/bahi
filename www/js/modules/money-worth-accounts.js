@@ -10,12 +10,14 @@ import { saveFailedText, safeSetItem } from '../utils/storage-full.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { t, tn, getLang } from '../i18n/index.js';
-import { formatMonth, formatDay, monthStart, parseLocalDate, toLocalISODate } from '../utils/dates.js';
+import { formatMonth, formatDay, monthStart, parseLocalDate, toLocalISODate, rangeChunks } from '../utils/dates.js';
 import {
     outstandingTotals, netWorth, accountsTotal, accountsList, accountEntry, accountsFromPhone, MAX_WORTH_ACCOUNTS,
-    DRAWER_MAX_AGE_DAYS, oldAccounts, accountAgeDays
+    DRAWER_MAX_AGE_DAYS, oldAccounts, accountAgeDays, bankBook, bookBoundary, bookAdjustment, MAX_BANK_ADJUSTMENTS
 } from '../utils/business-metrics.js';
-import { figuresFromSnapshot, monthKeyOf } from '../utils/month-snapshots.js';
+import { ensureHistoryFrom } from '../utils/history-window.js';
+import { moneyText } from '../utils/money.js';
+import { figuresFromSnapshot, monthKeyOf, worthSince } from '../utils/month-snapshots.js';
 import { worthTakeaways } from '../utils/takeaways.js';
 import { canEditWorthAccounts, canReadWorthAccounts } from '../utils/role-access.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
@@ -62,9 +64,51 @@ export const MoneyWorthAccounts = {
         } catch { return []; }
     },
 
-    accountsTotal() {
+    accountsTotal(now = new Date()) {
+        return this.accountsNow(now)?.total ?? null;
+    },
+
+    /**
+     * BANK-4: the running bank book of a "Bank, with UPI" account; { state: 'loading' } while the bills since
+     * its opening are being loaded; null for other accounts.
+     */
+    bookOf(a, now = new Date()) {
+        if (!a?.book) return null;
+        const from = bookBoundary(a.asOf, a.at);
+        if (from === null) return null;
+        if (!this.covered(from)) {
+            this.bookHistoryAsked = this.bookHistoryAsked || {};
+            if (!this.bookHistoryAsked[from]) {
+                this.bookHistoryAsked[from] = true;
+                ensureHistoryFrom(new Date(from)).then(() => { if (this.isOpen()) this.render(); })
+                    .catch(e => console.error('Money: loading bills for the bank book failed:', e));
+            }
+            return { state: 'loading' };
+        }
+        const end = now.getTime();
+        // Dues paid on bills from before the opening are only in the cash sessions' legs: all of them, in pieces
+        const parts = rangeChunks(from, end + 1).map(r => this.sessions(r));
+        if (parts.some(p => p.complete === false)) return { state: 'loading' };
+        const src = {
+            wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory, purchases: AppState.purchaseHistory,
+            expenses: AppState.expensesHistory, withdrawals: AppState.withdrawalsHistory, sessions: parts.flatMap(p => p.list)
+        };
+        const book = bankBook(a, src, end);
+        return book ? { state: 'ready', ...book } : null;
+    },
+
+    /** The accounts with each bank book at its running balance; total null while one is not known yet. */
+    accountsNow(now = new Date()) {
         const list = this.accounts();
-        return list ? accountsTotal(list) : null;
+        if (!list) return null;
+        let loading = false;
+        const out = list.map(a => {
+            const b = this.bookOf(a, now);
+            if (!b) return a;
+            if (b.state !== 'ready') { loading = true; return { ...a, ledger: null }; }
+            return { ...a, balance: b.balance, ledger: b };
+        });
+        return { list: out, total: loading ? null : accountsTotal(out) };
     },
 
     canEditAccounts() {
@@ -110,17 +154,21 @@ export const MoneyWorthAccounts = {
         document.getElementById('moneyAccBalance')?.focus?.();
     },
 
-    fillAccountForm(a) {
+    fillAccountForm(a, { adjust = null } = {}) {
         this.editingAccount = a ? a.id : null;
+        this.adjustingAccount = adjust !== null && a ? a.id : null;
         const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
         set('moneyAccName', a ? a.name : '');
-        set('moneyAccBalance', a ? String(a.balance) : '');
-        set('moneyAccType', a?.type === 'liability' ? 'liability' : 'asset');
+        set('moneyAccBalance', adjust !== null ? String(adjust) : a ? String(a.balance) : '');
+        set('moneyAccType', a?.book ? 'book' : a?.type === 'liability' ? 'liability' : 'asset');
+        // "Adjust balance" (BANK-3) asks only the balance and its day
+        ['moneyAccName', 'moneyAccType'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = this.adjustingAccount !== null; });
         const today = toLocalISODate(new Date());
         const d = document.getElementById('moneyAccDate');
-        if (d) { d.max = today; d.value = today; }
+        // A bank book keeps its opening day (BANK-1); other balances are renewed for today (ACC-ASOF)
+        if (d) { d.max = today; d.value = a?.book && adjust === null && a.asOf ? a.asOf : today; }
         const rm = document.getElementById('moneyAccRemove');
-        if (rm) rm.hidden = !a;
+        if (rm) rm.hidden = !a || this.adjustingAccount !== null;
     },
 
     closeAccountForm() {
@@ -131,15 +179,22 @@ export const MoneyWorthAccounts = {
 
     saveAccount() {
         if (!this.canEditAccounts() || this.sharedAccounts.state !== 'ready') return;
-        const e = accountEntry({
-            name: document.getElementById('moneyAccName')?.value,
-            balance: document.getElementById('moneyAccBalance')?.value,
-            type: document.getElementById('moneyAccType')?.value,
-            asOf: document.getElementById('moneyAccDate')?.value || toLocalISODate(new Date())
-        });
-        if (!e) { UIManager.showToast(t('msg.common.enter_valid_amount'), 'error'); return; }
-        const was = this.sharedAccounts.map?.[e.id];
+        if (this.adjustingAccount) return this.saveAdjustment();
+        const today = toLocalISODate(new Date());
+        const type = document.getElementById('moneyAccType')?.value;
+        const asOf = document.getElementById('moneyAccDate')?.value || today;
         const editing = this.editingAccount && this.sharedAccounts.map?.[this.editingAccount] ? this.editingAccount : null;
+        const before = editing ? this.sharedAccounts.map[editing] : null;
+        const e = accountEntry({
+            name: document.getElementById('moneyAccName')?.value, balance: document.getElementById('moneyAccBalance')?.value, asOf,
+            type: type === 'liability' ? 'liability' : 'asset', book: type === 'book', adj: before?.adj
+        }, today);
+        if (!e) { UIManager.showToast(t('msg.common.enter_valid_amount'), 'error'); return; }
+        // BANK-1: the opening keeps its save time while its day and balance are unchanged; a new one for today is now
+        const kept = before && before.asOf === asOf && before.balance === e.entry.balance && typeof before.at === 'number' ? before.at : null;
+        if (e.entry.book && kept !== null) e.entry.at = kept;
+        else if (e.entry.book && asOf === today) e.entry.at = Date.now();
+        const was = this.sharedAccounts.map?.[e.id];
         const renamed = editing && editing !== e.id ? editing : null;
         if (renamed && was) { UIManager.showToast(t('msg.money.account_exists'), 'error'); return; }
         if (!was && !renamed && (this.sharedAccounts.list || []).length >= MAX_WORTH_ACCOUNTS) {
@@ -147,7 +202,7 @@ export const MoneyWorthAccounts = {
             return;
         }
         this.closeAccountForm();
-        if (was && was.name === e.entry.name && Number(was.balance) === e.entry.balance && was.type === e.entry.type && was.asOf === e.entry.asOf) return;
+        if (was && JSON.stringify(was) === JSON.stringify(e.entry)) return;
         this.setLocalAccount(e.id, e.entry);
         Promise.resolve(FirebaseService.saveWorthAccount(e.id, e.entry)).catch(err => this.accountWriteFailed(err));
         // A new name is a new account (its id is the name's): the old one goes, so nothing counts twice.
@@ -156,6 +211,77 @@ export const MoneyWorthAccounts = {
             Promise.resolve(FirebaseService.removeWorthAccount(renamed)).catch(err => this.accountWriteFailed(err));
         }
         this.render();
+    },
+
+    /** BANK-3: "Adjust balance" adds a dated entry to the book; the opening and earlier entries stay. */
+    saveAdjustment() {
+        const id = this.adjustingAccount;
+        const a = this.sharedAccounts.map?.[id];
+        const today = toLocalISODate(new Date());
+        const r = a ? bookAdjustment(a, document.getElementById('moneyAccBalance')?.value, document.getElementById('moneyAccDate')?.value || today, { today, now: Date.now() }) : { error: 'invalid' };
+        if (r.error) {
+            UIManager.showToast(t(r.error === 'before' ? 'msg.money.book_adjust_before_opening' : 'msg.common.enter_valid_amount'), 'error');
+            return;
+        }
+        const adj = /** @type {{d: string, b: number, t?: number}} */ (r.adj);
+        const list = [...(Array.isArray(a.adj) ? a.adj : []), adj];
+        const entry = { ...a, adj: list.slice(-MAX_BANK_ADJUSTMENTS) };
+        this.closeAccountForm();
+        this.setLocalAccount(id, entry);
+        const write = list.length > MAX_BANK_ADJUSTMENTS ? FirebaseService.saveWorthAccount(id, entry) : FirebaseService.addWorthAdjustment(id, adj);
+        Promise.resolve(write).catch(err => this.accountWriteFailed(err));
+        this.render();
+    },
+
+    /** BANK-4: a bank book's money in and out since its opening, newest first, each with the balance after it. */
+    openBook(id, now = new Date()) {
+        const a = (this.sharedAccounts.list || []).find(x => x.id === id);
+        const book = a ? this.bookOf(a, now) : null;
+        if (!book || book.state !== 'ready') return Promise.resolve(false);
+        const lang = getLang();
+        const day = (ms) => formatDay(ms, { lang, year: false });
+        // Per entry: who (or what), then "8 Dec · Sale"; ± and the balance after it (a bill row opens the bill)
+        const cell = (title, meta) => `<td><span class="lh-cust">${esc(title)}</span><span class="row-meta">${esc(meta)}</span></td>`;
+        const rows = book.rows.slice().reverse().map(r => {
+            const label = t(`ui.money.book_${r.kind}`);
+            const meta = [day(r.t), r.party || r.note ? label : ''].filter(Boolean).join(' · ');
+            const tap = r.billId ? ` role="button" tabindex="0" data-onclick="money.openBookBill('${Helpers.escapeJsAttr(String(r.billId))}')"` : '';
+            return `<tr${tap}>${cell(r.party || r.note || label, meta)}`
+                + `<td class="num">${esc(moneyText(r.amount, 'signed'))}</td><td class="num">${moneyHtml(r.balance, TM)}</td></tr>`;
+        }).join('')
+            + `<tr>${cell(t('ui.money.book_opening'), formatDay(parseLocalDate(book.opening.day), { lang, year: false }))}<td></td><td class="num">${moneyHtml(book.opening.balance, TM)}</td></tr>`;
+        const edit = this.canEditAccounts();
+        const actions = edit ? `<div class="row-actions"><button type="button" class="btn btn-tonal btn-sm" data-onclick="money.adjustBook('${Helpers.escapeJsAttr(id)}')">${esc(t('ui.money.book_adjust_btn'))}</button>`
+            + `<button type="button" class="btn btn-ghost btn-sm" data-onclick="money.editBook('${Helpers.escapeJsAttr(id)}')">${esc(t('ui.money.book_edit'))}</button></div>` : '';
+        const html = `<div class="hero-num" data-metric="BANK-4">${moneyHtml(book.balance, TM)}</div>${actions}`
+            + `<table class="table bank-book" data-book="${esc(id)}"><thead><tr><th scope="col">${esc(t('ui.money.book_col_what'))}</th>`
+            + `<th scope="col" class="num">±</th><th scope="col" class="num">${esc(t('ui.money.book_col_balance'))}</th></tr></thead><tbody>${rows}</tbody></table>`;
+        return UIManager.showModalWithHtml(html, a.name);
+    },
+
+    adjustBook(id, now = new Date()) {
+        const a = (this.sharedAccounts.list || []).find(x => x.id === id);
+        const book = a ? this.bookOf(a, now) : null;
+        const f = document.getElementById('moneyAccForm');
+        if (!book || book.state !== 'ready' || !f || !this.canEditAccounts()) return;
+        UIManager.closeModal?.();
+        this.fillAccountForm(a, { adjust: book.balance });
+        f.hidden = false;
+        document.getElementById('moneyAccBalance')?.focus?.();
+    },
+
+    editBook(id) {
+        UIManager.closeModal?.();
+        this.editAccount(id);
+    },
+
+    /** A bill row of the bank book opens that bill. */
+    openBookBill(billId) {
+        const type = [['salesHistory', 'wholesale'], ['retailSalesHistory', 'retail'], ['purchaseHistory', 'purchase']]
+            .find(([k]) => (AppState[k] || []).some(b => String(b?.id) === String(billId)))?.[1];
+        if (!type) return;
+        UIManager.closeModal?.();
+        window.app?.history?.viewBill?.(`id:${billId}`, type);
     },
 
     removeAccount(id = this.editingAccount) {
@@ -200,7 +326,8 @@ export const MoneyWorthAccounts = {
         const drawerKnown = drawer.state === 'counted' || drawer.state === 'open';
         const seeAccounts = this.canSeeAccounts();
         const cfg = seeAccounts ? this.cfg() : { ...this.cfg(), netWorthTerms: this.cfg().netWorthTerms.filter(x => x !== 'accounts') };
-        const accounts = seeAccounts ? this.accountsTotal() : 0;
+        const now2 = this.accountsNow(now);
+        const accounts = seeAccounts ? (now2?.total ?? null) : 0;
         const worth = netWorth({ stock, receivable: dues.receivable.total, payable: dues.payable.total, accounts, drawer: drawer.amount }, cfg);
         const seeStock = this.can('stockValue');
         this.html('moneyWorthValue', seeStock ? moneyHtml(worth, TM) : '—');
@@ -209,7 +336,11 @@ export const MoneyWorthAccounts = {
         const sinceLabel = formatMonth(lyMonth, { lang: getLang() });
         // Compared on the stock + dues part only (old dues and accounts are not kept per month).
         const cmp = vsItem(stock, lyClose, t('ui.money.stock_vs', { when: sinceLabel }));
-        this.html('moneyWorthCompare', seeStock && Number.isFinite(stock) ? compareHtml([cmp]) : '');
+        // F10: net worth now against the one saved with last month's snapshot (owner and managers who see the accounts)
+        const since = seeStock && seeAccounts ? worthSince(this.snapshots[monthKeyOf(monthStart(now, -1).getTime())], worth) : null;
+        const sinceHtml = since ? `<span class="ins-cmp ins-cmp-${since.diff > 0 ? 'up' : since.diff < 0 ? 'down' : 'same'}" data-metric="M15-SINCE">${since.diff > 0 ? '▲' : since.diff < 0 ? '▼' : '＝'} `
+            + `${esc(t('ui.money.worth_since', { amount: moneyText(since.amount), day: formatDay(since.from, { lang: getLang(), year: false }) }))}</span>` : '';
+        this.html('moneyWorthCompare', seeStock && Number.isFinite(stock) ? [sinceHtml, compareHtml([cmp])].filter(Boolean).join('<span class="ins-dot"> · </span>') : '');
         this.html('moneyWorthTakeaway', seeStock ? takeawayHtml(worthTakeaways({ worth, change: null, receivable: dues.receivable.total, sinceLabel, accountsKnown: accounts !== null || !cfg.netWorthTerms.includes('accounts') })) : '');
         const drawerWhy = drawerKnown ? '' : t(`ui.money.drawer_${drawer.state}`, { days: DRAWER_MAX_AGE_DAYS });
         this.html('moneyWorthCaveats', warningNotesHtml('money-worth', 'moneyWorthWarn', [(seeStock && worth !== null && cfg.netWorthTerms.includes('drawer') && !drawerKnown
@@ -233,14 +364,21 @@ export const MoneyWorthAccounts = {
             + (cfg.netWorthTerms.includes('accounts') ? `<div class="row ins-line"><span class="row-main">${esc(t('ui.money.other_accounts'))}</span><span class="row-amt" data-input>${moneyHtml(accounts, TM)}</span></div>` : accountsNote)
             + term('ui.money.to_pay', -dues.payable.total, 'due', 'O3')
             + (seeStock ? `<div class="row ins-line ins-total"><span class="row-main">${esc(t('ui.money.net_worth'))}</span><span class="row-amt" data-metric-ref="M15">${moneyHtml(worth, TM)}</span></div>` : ''));
-        const list = this.accounts();
+        const list = now2 ? now2.list : null;
         const state = this.sharedAccounts.state;
         const edit = this.canEditAccounts();
         const lang = getLang();
         const accIcon = (a) => (a.type === 'liability' ? icon('coins', 'i-sm') : icon('building', 'i-sm'));
-        const old = list ? oldAccounts(list, now) : [];
+        const old = list ? oldAccounts(list.filter(a => !a.book), now) : [];
         const asOfText = (a) => (a.asOf ? t('ui.money.acc_as_of', { day: formatDay(parseLocalDate(a.asOf), { lang, year: false }) }) : t('ui.money.acc_no_date'));
         const accRow = (a) => {
+            if (a.book) {
+                // BANK-4: the running balance; tap for its money in and out
+                const meta = t('ui.money.book_from', { day: formatDay(parseLocalDate(a.asOf), { lang, year: false }) });
+                return `<button type="button" class="row" data-acc-id="${esc(a.id)}" data-book-row data-onclick="money.openBook('${Helpers.escapeJsAttr(a.id)}')" aria-label="${esc(a.name)}">`
+                    + `<span class="lead-icon">${icon('wallet', 'i-sm')}</span><span class="row-main"><span class="row-title">${esc(a.name)}</span><span class="row-meta" data-acc-asof>${esc(meta)}</span></span>`
+                    + `<span class="row-trail"><span class="row-amt" data-metric-ref="BANK-4">${a.ledger ? moneyHtml(a.balance, TM) : '—'}</span> ${icon('chevR', 'i-sm')}</span></button>`;
+            }
             const main = `<span class="lead-icon">${accIcon(a)}</span><span class="row-main"><span class="row-title">${esc(a.name)}</span>`
                 + `<span class="row-meta" data-acc-asof>${esc(asOfText(a))}</span></span>`
                 + `<span class="row-trail"><span class="row-amt">${a.type === 'liability' ? '−' : ''}${moneyHtml(a.balance, TM)}</span>${edit ? ` ${icon('chevR', 'i-sm')}` : ''}</span>`;

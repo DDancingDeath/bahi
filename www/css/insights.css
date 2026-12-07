@@ -294,3 +294,8 @@ div.ins-wide,
 .lh-foot { display: flex; align-items: center; gap: var(--sp-1); }
 .lh-foot > .lh-balance { flex: 1; }
 .lh-tip-line { display: block; margin-bottom: var(--sp-1); }
+/* Money › Worth bank book (BANK-4): entry | ± | balance, figures on one line */
+.bank-book td { padding-inline: var(--sp-2); vertical-align: top; }
+.bank-book .num { white-space: nowrap; }
+.bank-book .row-meta { display: block; }
+.bank-book tbody tr[role="button"] { cursor: pointer; }
