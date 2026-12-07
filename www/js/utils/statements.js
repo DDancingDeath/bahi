@@ -12,7 +12,7 @@ import { activeBills, activeExpenses, activityBills, billLabour, billTotal, isOp
 import { saleTimePayment, entryParts, entryTime, dueEvents } from './due-payments.js';
 import { collectEvents, createItemKeyResolver, replayWithValues, eventTime } from './stock-replay.js';
 import { partyNameKey } from './parties.js';
-import { parseAnyBillDate } from './dates.js';
+import { parseAnyBillDate, startOfLocalDay, toLocalISODate } from './dates.js';
 
 const num = (/** @type {*} */ v) => {
     const x = typeof v === 'number' ? v : parseFloat(v);
@@ -83,6 +83,27 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
     rows.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
     Object.keys(totals).forEach(k => { if (!/Count$/.test(k)) totals[k] = round2(totals[k]); });
     return { rows, totals: /** @type {*} */ (totals) };
+}
+
+/**
+ * True when a time is the very start of its day: an expense or withdrawal saved with a day only, which has no time to show.
+ * @param {?number} t
+ * @returns {boolean}
+ */
+export function isDayOnlyTime(t) {
+    return Number.isFinite(t) && startOfLocalDay(new Date(/** @type {number} */ (t)))?.getTime() === t;
+}
+
+/**
+ * True when the first and last of these times fall in different years (a ledger's dates then show the year).
+ * @param {Array<?number>} times in time order
+ * @returns {boolean}
+ */
+export function crossesYear(times) {
+    const list = (times || []).filter(t => Number.isFinite(t));
+    if (list.length < 2) return false;
+    const year = (/** @type {number} */ t) => toLocalISODate(new Date(t)).slice(0, 4);
+    return year(/** @type {number} */ (list[0])) !== year(/** @type {number} */ (list[list.length - 1]));
 }
 
 /** English column keys of the accountant CSV (ST6); the headers are always English. */

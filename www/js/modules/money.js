@@ -34,9 +34,6 @@ import { profitTakeaways, noSalesTakeaway, cashTakeaways, spendingTakeaways, cav
 import { can, canOpenSection } from '../utils/role-access.js';
 import { dataSignature } from '../utils/render-memo.js';
 import { runNumberChecks, failedChecks, overAllowance } from '../utils/number-checks.js';
-import { openExternal } from '../utils/open-external.js';
-import { APP_IDENTITY } from '../config/app-identity.js';
-import { PrinterService } from '../services/printer.js';
 import { moneyHtml, emptyState, checkLineHtml } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { warningHtml, warningNotesHtml } from '../ui/disclosure.js';
@@ -44,10 +41,9 @@ import { expenseTypeLabelKey } from '../utils/linked-expense.js';
 import { doubtfulRatesNoticeHtml } from '../ui/doubtful-rates.js';
 import {
     compareBarHtml, writeBar, compareTableHtml, compareTarget, choosePreset, chooseCompare, applyDates, applySaved,
-    saveCurrentRange, removeCurrentRange, periodText, presetSelectValue, summaryLines, summaryText, summaryCanvas,
-    toggleCompareBar
+    saveCurrentRange, removeCurrentRange, periodText, presetSelectValue, toggleCompareBar, dropTodayPreset, todayRangePreset
 } from '../ui/period-compare.js';
-import { esc, TM, SESSION_TTL_MS, routeAvailable, takeawayHtml, compareHtml, vsItem, vsB, barsSvg } from './money-view.js';
+import { esc, TM, SESSION_TTL_MS, routeAvailable, takeawayHtml, takeawayText, compareHtml, vsItem, vsB, barsSvg } from './money-view.js';
 import { MoneyLabour } from './money-labour.js';
 import { MoneyWithdrawals } from './money-withdrawals.js';
 import { MoneyWorthAccounts } from './money-worth-accounts.js';
@@ -92,6 +88,7 @@ export const MoneyManager = {
         if (this.section === 'labour' && !this.labourAllowed()) this.section = 'profit';
         this.setupTaps();
         this.sharedAccounts = { ...this.sharedAccounts, stale: true };
+        dropTodayPreset();
         const sel = document.getElementById('moneyPreset');
         const { preset } = getInsightsContext();
         if (sel) sel.value = /^month:/.test(preset) ? 'this-month' : presetSelectValue(preset);
@@ -116,10 +113,10 @@ export const MoneyManager = {
 
     showSection(section) {
         document.querySelectorAll('#money [data-money-pane]').forEach(el => { el.hidden = el.dataset.moneyPane !== section; });
-        const labourTab = document.querySelector('#money [data-money-section="labour"]');
-        if (labourTab) labourTab.hidden = !this.labourAllowed();
+        // Labour has no tab (owner review 8 Dec: Today › Labour is its home): it opens from Today and Spending, under Spending
+        const tab = section === 'labour' ? 'spending' : section;
         document.querySelectorAll('#money [data-money-section]').forEach(b => {
-            const on = b.dataset.moneySection === section;
+            const on = b.dataset.moneySection === tab;
             b.classList.toggle('active', on);
             b.setAttribute('aria-selected', String(on));
         });
@@ -182,7 +179,7 @@ export const MoneyManager = {
         const { preset } = getInsightsContext();
         const dayOrWeek = stepDayOrWeek(preset, dir, now);
         if (dayOrWeek) {
-            setInsightsContext({ preset: dayOrWeek });
+            setInsightsContext({ preset: dayOrWeek === 'today' ? todayRangePreset(now) : dayOrWeek });
         } else if (/year$/.test(preset)) {
             setInsightsContext({ preset: preset === 'this-year' ? (dir < 0 ? 'last-year' : 'this-year') : (dir > 0 ? 'this-year' : 'last-year') });
         } else if (/-fy$/.test(preset)) {
@@ -405,7 +402,7 @@ export const MoneyManager = {
         const r = this.range();
         const label = document.getElementById('moneyPeriodLabel');
         if (label) label.textContent = this.periodLabel(r);
-        writeBar('moneyCmpBar', compareBarHtml('money', { share: true, compare: this.section !== 'labour' }));
+        writeBar('moneyCmpBar', compareBarHtml('money', { statement: !!r.month, compare: this.section !== 'labour' }));
         if (!this.covered(r.from)) {
             this.renderNotLoaded(r);
             return;
@@ -502,27 +499,18 @@ export const MoneyManager = {
         this.html('moneyCmpTable', compareTableHtml(this.compareRows(m, b), { a, b: labels.b }));
     },
 
-    /** Period summary (A, and B when chosen) as lines for WhatsApp / the printer; null when A is not loaded. */
-    summaryNow() {
+    /**
+     * Share and print (owner review 8 Dec): one document, Statements' month statement, instead of a summary of
+     * Money's own. A period that is not a month has no statement button.
+     */
+    openStatement() {
         const r = this.range();
-        if (!this.covered(r.from)) return null;
-        const now = new Date();
-        const m = this.summary(r, { sessions: this.sessions(r) });
-        const target = compareTarget(this.cfg(), now);
-        const b = target ? this.figuresFor(target.range, now) : null;
-        return summaryLines(this.compareRows(m, b), { a: this.periodLabel(r), b: target?.label || null, shop: AppState.settings?.shopName || APP_IDENTITY.appName });
-    },
-
-    shareSummary() {
-        const lines = this.summaryNow();
-        if (!lines) { UIManager.showToast(t('msg.cmp.not_loaded')); return; }
-        openExternal(`https://wa.me/?text=${encodeURIComponent(summaryText(lines))}`);
-    },
-
-    async printSummary() {
-        const lines = this.summaryNow();
-        if (!lines) { UIManager.showToast(t('msg.cmp.not_loaded')); return false; }
-        return PrinterService.printCanvas(summaryCanvas(lines), 'summary.png', t('ui.cmp.summary'));
+        const statements = window.app?.statements;
+        if (!statements || !r.month) return Promise.resolve(false);
+        return Promise.resolve(statements.selectMonth(monthKeyOf(r.from))).then(() => {
+            window.app?.nav?.showTab('statements-month');
+            return true;
+        });
     },
 
     async loadOlder() {
@@ -598,7 +586,8 @@ export const MoneyManager = {
             ? ` <button type="button" class="btn btn-ghost btn-sm" data-go="insights-items" data-metric-ref="I2">${esc(t('ui.money.split_link'))} ›</button>` : '';
         this.html('moneySalesSplit', `<span data-metric-ref="M1">${esc(tn('ui.money.bills', m.M1.count))}</span>${splitLink}`);
         this.html('moneyCogs', moneyHtml(m.M2, TM));
-        this.html('moneyGross', m.M3.total === null ? '—' : `${moneyHtml(m.M3.total, TM)}${m.M3.per100 !== null ? esc(` · ${screenMinus(t('ui.money.per100', { value: formatAmount(roundTo(m.M3.per100, 1), 'per100') }))}`) : ''}`);
+        this.html('moneyGross', m.M3.total === null ? '—' : moneyHtml(m.M3.total, TM));
+        this.text('moneyGrossPer100', m.M3.total === null || m.M3.per100 === null ? '' : screenMinus(t('ui.money.per100', { value: formatAmount(roundTo(m.M3.per100, 1), 'per100') })));
         this.html('moneyBusinessTerm', moneyHtml(m.M4.total, TM));
         this.html('moneyBadDebts', moneyHtml(m.M5, TM));
         this.html('moneyProfitTerm', moneyHtml(m.M6.total, TM));
@@ -693,7 +682,7 @@ export const MoneyManager = {
         this.html('moneySpendCompare', compareHtml([vsItem(m.M4.total, prev?.M4, labels.prev), vsItem(m.M4.total, ly?.M4, labels.ly), vsB(m.M4.total, b?.M4, labels)]));
         const cats = m.M4.byCategory || [];
         const catName = (k) => (k === 'untagged' ? t('ui.money.untagged') : k === 'other' ? t('ui.money.other') : expenseTypeLabelKey(k) ? t(expenseTypeLabelKey(k)) : k);
-        this.html('moneySpendTakeaway', takeawayHtml(spendingTakeaways({
+        this.tipText('moneySpendTakeaway', takeawayText(spendingTakeaways({
             business: m.M4.total, vsLastYear: vsLy, topCategory: cats[0] ? catName(cats[0].category) : null,
             withdrawn: m.M9, kept: m.M10, personal: m.M8.total,
             show: { profit: this.can('profit'), personal: this.can('personalExpenses') },
@@ -782,6 +771,15 @@ export const MoneyManager = {
             getSummary: () => this.summary(r, { sessions: this.sessions(r), detail: true }).finance,
             periodLabel: this.periodLabel(r)
         });
+    },
+
+    /** An ⓘ's text (the info-pop `id`); the ⓘ is hidden when there is nothing to say. */
+    tipText(id, value) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = value || '';
+        const tip = el.closest('details');
+        if (tip) tip.hidden = !value;
     },
 
     text(id, value) {

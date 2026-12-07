@@ -58,6 +58,7 @@ www/js/modules/insights.js: p.count
 www/js/modules/insights.js: partySummary(src, kind, r) (markup via table)
 www/js/modules/insights.js: pct(m.M1.retail.total) ← sharePct(v, total)
 www/js/modules/insights.js: pct(m.M1.wholesale.total) ← sharePct(v, total)
+www/js/modules/insights.js: tk.replace(/<\/p>$/, `${infoTipHtml(t('ui.insights.items_hint'))}</p>`) (sink via this.html)
 www/js/modules/insights.js: value (sink)
 www/js/modules/insights.js: warningNotesHtml('insights-items', 'insightsItemsWarn', [unc ? `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class=" (sink via this.html)
 www/js/modules/insights.js: warningNotesHtml('insights-stopped', 'insightsStoppedWarn', [`<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="gr (concatenated)
@@ -105,7 +106,6 @@ www/js/modules/money.js: compareTableHtml(this.compareRows(m, b), { a, b: labels
 www/js/modules/money.js: sharePct(c.total, max)
 www/js/modules/money.js: takeawayHtml(cashTakeaways({ net: m.M14, out: m.M13 })) (sink via this.html)
 www/js/modules/money.js: takeawayHtml(profitTakeaways({ profit: m.M6.total, vsLastYear: vsLy, vsPrevious: vsPrev, lastYearLabel: labels.ly, previousLabel: labels.pre (sink via this.html)
-www/js/modules/money.js: takeawayHtml(spendingTakeaways({ business: m.M4.total, vsLastYear: vsLy, topCategory: cats[0] ? catName(cats[0].category) : null, withdrawn: (sink via this.html)
 www/js/modules/money.js: value (sink)
 www/js/modules/money.js: warningHtml({ key: 'money-cost-unknown', id: 'moneyCostWarn', summary: esc(items ? tn('ui.money.cost_unknown_n', items) : t('ui.money.cost_u (sink via this.html)
 www/js/modules/money.js: warningNotesHtml('money-cash', 'moneyCashWarn', this.caveatsHtml(m, ['M12', 'M14'])) (sink via this.html)
@@ -132,6 +132,7 @@ www/js/modules/rate-trends.js: d.days ← d = dailyTraffic(loadedBills(), AppSta
 www/js/modules/rate-trends.js: d.total ← d = dailyTraffic(loadedBills(), AppState.items || [], itemId, month) (markup via cells)
 www/js/modules/rate-trends.js: d.weeks ← d = dailyTraffic(loadedBills(), AppState.items || [], itemId, month) (markup via map(w => `<tr class="rt-week"><td>${esc(t('ui.trends.week_n', { n: w.week, from: w.from, to: w.to }))}</td>${cells(w)}</tr>`))
 www/js/modules/rate-trends.js: d[k].bills
+www/js/modules/rate-trends.js: html (sink)
 www/js/modules/rate-trends.js: kgText(d[k].kg) ← Math.round(Number(n) || 0).toLocaleString('en-IN')
 www/js/modules/rate-trends.js: kgText(r.kg) ← Math.round(Number(n) || 0).toLocaleString('en-IN')
 www/js/modules/rate-trends.js: kgText(r.kg) ← Math.round(Number(n) || 0).toLocaleString('en-IN')
@@ -225,14 +226,14 @@ www/js/modules/statements.js: n.html ← n = this.notLoaded(name, null)
 www/js/modules/statements.js: perm ? ` data-perm="${perm}"` : '' ← perm
 www/js/modules/statements.js: this.current.html (sink)
 www/js/modules/statements.js: this.current.html (sink)
-www/js/modules/statements.js: totals.duePaid ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
-www/js/modules/statements.js: totals.dueReceived ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
-www/js/modules/statements.js: totals.expenses ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
-www/js/modules/statements.js: totals.purchaseCount ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
-www/js/modules/statements.js: totals.purchases ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
-www/js/modules/statements.js: totals.sales ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
-www/js/modules/statements.js: totals.salesCount ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
-www/js/modules/statements.js: totals.withdrawals ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
+www/js/modules/statements.js: totals.duePaid ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"${Number(v) ? '' : ' hidden'}><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-me))
+www/js/modules/statements.js: totals.dueReceived ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"${Number(v) ? '' : ' hidden'}><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-me))
+www/js/modules/statements.js: totals.expenses ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"${Number(v) ? '' : ' hidden'}><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-me))
+www/js/modules/statements.js: totals.purchaseCount ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"${Number(v) ? '' : ' hidden'}><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-me))
+www/js/modules/statements.js: totals.purchases ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"${Number(v) ? '' : ' hidden'}><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-me))
+www/js/modules/statements.js: totals.sales ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"${Number(v) ? '' : ' hidden'}><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-me))
+www/js/modules/statements.js: totals.salesCount ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"${Number(v) ? '' : ' hidden'}><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-me))
+www/js/modules/statements.js: totals.withdrawals ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"${Number(v) ? '' : ' hidden'}><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-me))
 www/js/modules/stock.js: warningHtml({ key: 'stock-approx', id: 'stockApprox', cls: 'stock-approx', summary: Helpers.escapeHtml(t('ui.stock.approx_short')), body: `< (sink)
 www/js/modules/voice-billing.js: value
 www/js/modules/wholesale-sales.js: editsRowHtml(sale, 'history.showEdits()')
@@ -393,7 +394,6 @@ www/js/ui/period-compare.js: html (sink)
 www/js/ui/period-compare.js: id ← page | which
 www/js/ui/period-compare.js: id ← page | which
 www/js/ui/period-compare.js: p (markup via map(([v, label]) => `<option value="${v}"${v === bValue ? ' selected' : ''}>${esc(label)}</option>`))
-www/js/ui/period-compare.js: page
 www/js/ui/period-compare.js: page
 www/js/ui/period-compare.js: page
 www/js/ui/period-compare.js: page

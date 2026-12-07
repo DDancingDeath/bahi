@@ -109,7 +109,7 @@ describe('figures on screen == oracle (this month)', () => {
         expect(document.querySelectorAll('#moneyCashChart rect.ins-bar').length).toBe(21);
     });
 
-    test('one Cash home (F62): no Cash tab; Profit shows money in and out with a link to Today › Cash; money-cash opens it there', () => {
+    test('one Cash home (F62): no Cash tab; Profit shows money in and out first, the profit ladder behind a tap; money-cash opens it there', () => {
         expect(document.querySelector('#money [data-money-section="cash"]')).toBeNull();
         expect(document.querySelector('#money [data-money-pane="cash"]')).toBeNull();
         MoneyManager.init('profit');
@@ -118,7 +118,13 @@ describe('figures on screen == oracle (this month)', () => {
         expect(block.closest('[data-money-pane]').dataset.moneyPane).toBe('profit');
         expect(shown('moneyNetCash')).toBe(rupee(w.M14_net));
         expect(shown('moneyIn')).toBe(rupee(w.M12_inCash + w.M12_inOnline));
-        expect(block.querySelector('[data-go="day-cash"]')).not.toBeNull();
+        // Owner review 8 Dec: net, in and out first; the day-by-day chart and How we got here are closed until tapped
+        const ladder = document.getElementById('moneyLadder');
+        expect(block.compareDocumentPosition(ladder) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(ladder.open).toBe(false);
+        expect(document.getElementById('moneyCashMore').open).toBe(false);
+        expect(ladder.contains(document.getElementById('moneySales'))).toBe(true);
+        expect(ladder.contains(document.getElementById('moneyPurchases'))).toBe(true);
         // The drawer form is only in Today › Cash
         expect(document.querySelector('#money #cashSignInAmount, #money #cashSignOutAmount')).toBeNull();
         const scroll = jest.fn();
@@ -289,14 +295,12 @@ describe('comparisons and takeaways', () => {
         expect(text('moneyWorthCompare')).toBe('');
     });
 
-    test('Today compares with yesterday and the same day last year', () => {
+    test('no "Today" period (owner review 8 Dec: Today owns today): a remembered Today opens this month', () => {
         setInsightsContext({ preset: 'today' });
         MoneyManager.init('profit');
-        const r = MoneyManager.range();
-        jest.spyOn(MoneyManager, 'figuresFor').mockReturnValue({ M1: 1, M4: 1, M6: 1, M14: 1, M16: 1 });
-        MoneyManager.render();
-        expect(r.day).toBeTruthy();
-        expect(document.getElementById('moneyProfitCompare').textContent).toMatch(/vs yesterday.*vs same day last year/);
+        expect(getInsightsContext().preset).toBe('this-month');
+        expect(document.querySelector('#moneyPreset option[value="today"]')).toBeNull();
+        expect(document.getElementById('moneyPreset').value).toBe('this-month');
     });
 });
 
@@ -588,13 +592,8 @@ describe('#92 sign-off fixes', () => {
         expect(document.getElementById('moneyWorthCaveats').textContent).toBe('');
     });
 
-    test('Today and This week: figures == oracle, labels, yesterday / last week, ‹ › by day and week', () => {
+    test('This week: figures == oracle, labels, last week, ‹ › by week; one chosen day steps by day', () => {
         MoneyManager.init('profit');
-        MoneyManager.setPreset('today');
-        expect(document.getElementById('moneyPeriodLabel').textContent).toBe('Today, 21 Oct');
-        expect(shown('moneySales')).toBe(rupee(O.metrics(data, DAYS(21, 22)).M1_sales));
-        expect(shown('moneyProfitValue')).toBe(rupee(O.metrics(data, DAYS(21, 22)).M6_profit));
-        expect(document.getElementById('moneyProfitCompare').textContent).toMatch(/yesterday/);
         MoneyManager.setPreset('this-week');
         // 21 Oct 2026 is a Wednesday: Monday 19 Oct to today
         expect(document.getElementById('moneyPeriodLabel').textContent).toBe('This week, 19 Oct – 21 Oct');
@@ -604,29 +603,26 @@ describe('#92 sign-off fixes', () => {
         expect(shown('moneySales')).toBe(rupee(O.metrics(data, DAYS(12, 19)).M1_sales));
         MoneyManager.step(1);
         expect(getInsightsContext().preset).toBe('this-week');
-        MoneyManager.setPreset('today');
-        MoneyManager.step(-1);
-        expect(getInsightsContext().preset).toBe('range:2026-10-20:2026-10-20');
+        setInsightsContext({ preset: 'range:2026-10-19:2026-10-19' });
+        MoneyManager.render();
         MoneyManager.step(1);
-        expect(getInsightsContext().preset).toBe('today');
-        // Today / This week are not kept as saved ranges (the rules list the saved presets)
+        expect(getInsightsContext().preset).toBe('range:2026-10-20:2026-10-20');
+        expect(shown('moneySales')).toBe(rupee(O.metrics(data, DAYS(20, 21)).M1_sales));
+        // Stepping onto today stays a chosen day: Money has no "Today" period
+        MoneyManager.step(1);
+        expect(getInsightsContext().preset).toBe('range:2026-10-21:2026-10-21');
+        MoneyManager.setPreset('this-week');
+        // This week is not kept as a saved range (the rules list the saved presets)
         expect(document.querySelector('#moneyCmpBar [data-onclick="money.saveRange()"]')).toBeNull();
-        setLang('hi');
-        try {
-            MoneyManager.render();
-            expect(document.getElementById('moneyPeriodLabel').textContent).toMatch(/^आज, 21 \S+$/);
-        } finally {
-            setLang('en');
-        }
     });
 
-    test('"Compare & share" opens and closes the compare controls (aria-expanded), closed at first', () => {
+    test('"Compare" opens and closes the compare controls (aria-expanded), closed at first', () => {
         MoneyManager.init('profit');
         const btn = document.getElementById('moneyCmpToggle');
         const head = btn.closest('.ins-head');
         expect(btn.getAttribute('aria-expanded')).toBe('false');
         expect(head.classList.contains('ins-cmp-open')).toBe(false);
-        expect(document.querySelector('#moneyCmpBar .ins-cmp-more [data-onclick="money.shareSummary()"]')).not.toBeNull();
+        expect(document.querySelector('#moneyCmpBar .ins-cmp-more [data-onclick="money.openStatement()"]')).not.toBeNull();
         MoneyManager.toggleCompare();
         expect(btn.getAttribute('aria-expanded')).toBe('true');
         expect(head.classList.contains('ins-cmp-open')).toBe(true);
@@ -637,21 +633,32 @@ describe('#92 sign-off fixes', () => {
         expect(head.classList.contains('ins-cmp-open')).toBe(false);
     });
 
-    test('Save range, WhatsApp and Print are icon buttons in one row, named in the app language', () => {
+    test('Save range and the statement are icon buttons in one row, named in the app language; a month opens its statement', async () => {
         MoneyManager.init('profit');
         const row = document.querySelector('#moneyCmpBar .ins-ab-actions');
         const names = () => [...row.children].map(b => [b.className, b.getAttribute('aria-label'), b.title, b.textContent.trim(), b.querySelector('use').getAttribute('href')]);
         expect(names()).toEqual([
             ['btn btn-icon', 'Save range', 'Save range', '', '#i-plus'],
-            ['btn btn-icon', 'WhatsApp summary', 'WhatsApp summary', '', '#i-wa'],
-            ['btn btn-icon', 'Print summary', 'Print summary', '', '#i-printer']
+            ['btn btn-icon', 'Open the statement', 'Open the statement', '', '#i-file']
         ]);
+        // Share and print are the Statements month statement (owner review 8 Dec), not a summary of Money's own
+        const selectMonth = jest.fn();
+        const showTab = jest.fn();
+        const prevApp = window.app;
+        window.app = { ...(window.app || {}), statements: { selectMonth }, nav: { showTab } };
+        await MoneyManager.openStatement();
+        window.app = prevApp;
+        expect(selectMonth).toHaveBeenCalledWith('2026-10');
+        expect(showTab).toHaveBeenCalledWith('statements-month');
+        MoneyManager.setPreset('this-week');
+        expect(document.querySelector('#moneyCmpBar [data-onclick="money.openStatement()"]')).toBeNull();
+        MoneyManager.setPreset('this-month');
         expect(row.children[0].dataset.onclick).toBe('money.saveRange()');
         setLang('hi');
         try {
             MoneyManager.render();
             const hi = document.querySelector('#moneyCmpBar .ins-ab-actions');
-            expect([...hi.children].map(b => b.getAttribute('aria-label'))).toEqual(['अवधि सेव करें', 'WhatsApp पर सार', 'सार प्रिंट करें']);
+            expect([...hi.children].map(b => b.getAttribute('aria-label'))).toEqual(['अवधि सेव करें', 'बही-खाते में खोलें']);
         } finally {
             setLang('en');
         }
@@ -1014,10 +1021,9 @@ describe('what each role sees (Roles & access)', () => {
     test('without either: only the business expenses sentences', () => {
         asMember({ profit: false, personalExpenses: false });
         MoneyManager.init('spending');
-        // M19 above the nudge (Q7, #111) and the category sentence
-        const lines = [...document.querySelectorAll('#moneySpendTakeaway p')].map(p => p.textContent);
-        expect(lines.length).toBe(2);
-        expect(lines[0]).toMatch(/for every ₹100 of sales/);
+        // M19 above the nudge (Q7, #111) and the category sentence, behind the By category ⓘ
+        expect(spendText()).toMatch(/^Business expenses were .* for every ₹100 of sales/);
+        expect(document.getElementById('moneySpendTakeaway').closest('details.info-tip')).not.toBeNull();
         expect(spendText()).not.toMatch(/personal|profit/i);
     });
     test('the cash takeaway never compares with the profit (O-3), for the owner or without profit', () => {

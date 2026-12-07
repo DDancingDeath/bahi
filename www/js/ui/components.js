@@ -87,7 +87,7 @@ export function skeleton({ rows = 3, label, panel = true }) {
  * @returns {string}
  */
 export function checkLineHtml({ ok, okText, okShort, warnText }) {
-    const svg = (/** @type {string} */ name) => `<svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-${name}"/></svg>`;
+    const svg = (/** @type {string} */ name) => `<svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-${esc(name)}"/></svg>`;
     if (ok) {
         return `<button type="button" class="btn btn-ghost btn-sm ins-checkline ok" data-go="diagnostics" title="${esc(okText ?? '')}">${svg('check')}`
             + `<span>${esc(okShort ?? '')}</span><span class="sr-only"> · ${esc(okText ?? '')}</span></button>`;

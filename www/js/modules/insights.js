@@ -35,7 +35,8 @@ import { attachScrollCue } from '../ui/scroll-cue.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { STORAGE_FULL_KEY } from '../utils/storage-full.js';
 import {
-    compareBarHtml, writeBar, compareTarget, choosePreset, chooseCompare, applyDates, applySaved, saveCurrentRange,     removeCurrentRange, periodText, presetSelectValue, toggleCompareBar
+    compareBarHtml, writeBar, compareTarget, choosePreset, chooseCompare, applyDates, applySaved, saveCurrentRange,     removeCurrentRange, periodText, presetSelectValue, toggleCompareBar,
+    dropTodayPreset, todayRangePreset
 } from '../ui/period-compare.js';
 
 const esc = (s) => Helpers.escapeHtml(String(s ?? ''));
@@ -68,6 +69,7 @@ export const InsightsManager = {
         if (view) this.seasonView = view;
         if (!this.mayOpen(this.section)) this.section = SECTIONS.find(s => this.mayOpen(s)) || 'actions';
         this.setupTaps();
+        dropTodayPreset();
         const sel = document.getElementById('insightsPreset');
         const { preset } = getInsightsContext();
         if (sel) sel.value = presetSelectValue(preset);
@@ -147,7 +149,7 @@ export const InsightsManager = {
         const { preset } = getInsightsContext();
         const dayOrWeek = stepDayOrWeek(preset, dir, now);
         if (dayOrWeek) {
-            setInsightsContext({ preset: dayOrWeek });
+            setInsightsContext({ preset: dayOrWeek === 'today' ? todayRangePreset(now) : dayOrWeek });
         } else if (/year$/.test(preset)) {
             setInsightsContext({ preset: dir < 0 ? 'last-year' : 'this-year' });
         } else if (/-fy$/.test(preset)) {

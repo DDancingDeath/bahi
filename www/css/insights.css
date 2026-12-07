@@ -88,7 +88,9 @@ div.ins-wide,
 .ins-section > div,
 .st-view > .panel { margin-bottom: var(--sp-4); }
 
-.ins-section > .hero { margin: var(--sp-1) 0 var(--sp-4); }
+.ins-section > .hero { position: relative; margin: var(--sp-1) 0 var(--sp-4); }
+/* A takeaway that is only an ⓘ sits at the hero's top right, not alone on a line (owner review 8 Dec) */
+.ins-takeaway > .ins-tip-only { position: absolute; top: 0; right: 0; margin: 0; }
 
 .ins-page .section-title {
     display: block;
@@ -111,7 +113,10 @@ div.ins-wide,
 .row.ins-sub { min-height: 0; padding-top: 0; }
 .row.ins-sub::before, .row.ins-sub + .row::before { content: none; }
 .ins-stock-note { margin: 0 var(--sp-4) var(--sp-3); }
-.ins-details > summary { color: var(--ink-2); font-weight: var(--w-label); cursor: pointer; }
+.ins-details > summary { color: var(--ink-2); font-weight: var(--w-label); list-style: none; cursor: pointer; }
+.ins-details > summary::-webkit-details-marker { display: none; }
+.ins-chev { flex: none; margin-left: auto; color: var(--ink-3); transition: transform var(--dur-1) var(--ease); }
+.ins-details[open] > summary > .ins-chev { transform: rotate(180deg); }
 .metric.ins-tap { cursor: pointer; }
 
 /* Charts: the same bars, drawn in tokens */

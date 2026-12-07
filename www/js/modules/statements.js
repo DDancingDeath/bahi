@@ -13,7 +13,7 @@ import { UIManager } from '../ui/ui-manager.js';
 import { t, tn, getLang } from '../i18n/index.js';
 import { formatRupees, formatAmount, formatKg, withdrawalNoteText } from '../utils/money.js';
 import { caveatKey } from '../utils/takeaways.js';
-import { formatDay, formatMonth, formatDayTime, toLocalISODate, parseLocalDate, todayLocalISO, monthStart, startOfLocalDay, endOfLocalDayExclusive, addLocalDays } from '../utils/dates.js';
+import { formatDay, formatMonth, formatDayTime, toLocalISODate, parseLocalDate, todayLocalISO, monthStart, endOfLocalDayExclusive, addLocalDays } from '../utils/dates.js';
 import { pickReplayBase } from '../utils/finance-calc.js';
 import { historyLoadedFrom, isFullHistoryLoaded, ensureHistoryFrom } from '../utils/history-window.js';
 import { openExternal } from '../utils/open-external.js';
@@ -23,7 +23,7 @@ import { moneyHtml, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { infoTipHtml } from '../ui/info-tip.js';
 import {
-    dayBook, partyLedger, partyChoices, itemLedger, exportLines, accountantLines, ACCOUNTANT_COLUMNS, csvLanguage, readCsvEnglish, writeCsvEnglish, plainLabel, isoMinute
+    dayBook, partyLedger, partyChoices, itemLedger, isDayOnlyTime, crossesYear, exportLines, accountantLines, ACCOUNTANT_COLUMNS, csvLanguage, readCsvEnglish, writeCsvEnglish, plainLabel, isoMinute
 } from '../utils/statements.js';
 import { can } from '../utils/role-access.js';
 import { getInsightsContext, setInsightsContext } from '../utils/insights-context.js';
@@ -137,6 +137,11 @@ export const StatementsManager = {
     selectParty(partyKey, kind = 'customer') {
         this.partyKey = partyKey || null;
         this.partyKind = kind === 'supplier' ? 'supplier' : 'customer';
+    },
+
+    /** Chooses the month the month statement opens on next (Money's statement button). */
+    selectMonth(key) {
+        if (/^\d{4}-\d{2}$/.test(String(key || ''))) this.month = key;
     },
 
     /** Party ledger for a party (from Insights › Parties or Outstanding). */
@@ -301,9 +306,9 @@ export const StatementsManager = {
      */
     billTap(r, cls = '') {
         const type = r?.billType;
-        if (!r?.billId || !['purchase', 'retail', 'wholesale'].includes(String(type))) return cls ? ` class="${cls}"` : '';
+        if (!r?.billId || !['purchase', 'retail', 'wholesale'].includes(String(type))) return cls ? ` class="${esc(cls)}"` : '';
         const call = esc(`history.viewBill('id:${Helpers.escapeJsAttr(r.billId)}', '${Helpers.escapeJsAttr(type)}')`);
-        return ` class="${cls ? `${cls} ` : ''}st-tap" tabindex="0" data-onclick="${call}" data-onenter="${call}" title="${esc(t('ui.statements.open_bill'))}"`;
+        return ` class="${cls ? `${esc(cls)} ` : ''}st-tap" tabindex="0" data-onclick="${call}" data-onenter="${call}" title="${esc(t('ui.statements.open_bill'))}"`;
     },
 
     kindLabel(kind, lang) {
@@ -324,7 +329,7 @@ export const StatementsManager = {
         const { rows, totals } = dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions: sessions.list });
         const isToday = this.day === todayLocalISO();
         // Expenses and withdrawals saved with a day only have no time: no "12:00 am"
-        const dateOnly = (r) => !r.billId && Number.isFinite(r.t) && startOfLocalDay(new Date(r.t)).getTime() === r.t;
+        const dateOnly = (r) => !r.billId && isDayOnlyTime(r.t);
         const timeOf = (r) => (r.t && !dateOnly(r) ? formatDayTime(r.t, { lang }).split(', ').pop() : '');
         const noteOf = (r, l) => (r.kind === 'withdrawal' ? withdrawalNoteText(r.note, l) : r.note);
         // One line per entry on a phone (owner review 8 Dec): time, kind, details, amount; a due goes under the amount. A bill row opens the bill.
@@ -424,8 +429,7 @@ export const StatementsManager = {
         const showCost = perms.purchaseRates;
         const rateOf = (r) => (r.kind === 'purchase' && !perms.purchaseRates ? '' : r.rate);
         // Short dates on a phone; the year only when the ledger crosses a year
-        const dated = l.rows.filter(r => r.t);
-        const year = dated.length > 1 && toLocalISODate(new Date(dated[0].t)).slice(0, 4) !== toLocalISODate(new Date(dated[dated.length - 1].t)).slice(0, 4);
+        const year = crossesYear(l.rows.map(r => r.t));
         const body = l.rows.map(r => {
             const below = r.belowCost && perms.profit;
             return `<tr${this.billTap({ ...r, billType: r.kind }, below || r.beforeBought ? 'st-flag' : '')}><td class="st-when">${esc(r.t ? formatDay(r.t, { lang, year }) : '')}</td><td class="st-what">${esc([this.kindLabel(r.kind), r.billNo, r.party].filter(Boolean).join(' · '))}${below ? ` <span class="tone-warn" data-perm="profit">${icon('triangle', 'i-sm')}<span class="sr-only">⚠ </span>${esc(t('ui.statements.below_cost'))}</span>` : ''}${r.beforeBought ? ` <span class="tone-warn">${icon('triangle', 'i-sm')}<span class="sr-only">⚠ </span>${esc(t('ui.statements.before_bought'))}</span>` : ''}</td><td class="num">${r.qty > 0 ? '+' : ''}${formatKg(r.qty)}</td><td class="num">${formatKg(r.balanceQty)}</td>${showCost ? `<td class="num" data-perm="purchaseRates">${esc(formatAmount(r.avgCost, 'avgRate'))}</td>` : ''}</tr>`;

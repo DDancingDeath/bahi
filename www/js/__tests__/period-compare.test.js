@@ -1,6 +1,6 @@
 /**
  * Period A vs period B (#140): chosen days, the shared context's period B,
- * saved ranges on this phone, the compare bar and Money's period summary.
+ * saved ranges on this phone, the compare bar and Money's statement button.
  */
 import { periodRange, customRangePreset } from '../utils/business-metrics.js';
 import { getInsightsContext, setInsightsContext, resetInsightsContextForTests } from '../utils/insights-context.js';
@@ -9,8 +9,8 @@ import {
     userRangesStore, encodeSavedRanges, decodeSavedRanges, syncSavedRangesOnSignIn
 } from '../utils/saved-ranges.js';
 import {
-    compareBarHtml, compareTableHtml, choosePreset, chooseCompare, presetSelectValue, summaryLines, summaryText,
-    periodText, resetPeriodCompareForTests, saveCurrentRange, removeCurrentRange
+    compareBarHtml, compareTableHtml, choosePreset, chooseCompare, presetSelectValue,
+    periodText, resetPeriodCompareForTests, saveCurrentRange, removeCurrentRange, dropTodayPreset, todayRangePreset
 } from '../ui/period-compare.js';
 import { AppState } from '../utils/state.js';
 import { runAction } from '../ui/actions.js';
@@ -212,7 +212,7 @@ describe('saved ranges (this phone\'s copy)', () => {
     });
 });
 
-describe('CMP-AB card and summary', () => {
+describe('CMP-AB card', () => {
     const rows = periodCompare({ M1: 1500, M16: 900, M4: 100, M6: 300, M14: 200 }, { M1: 1000, M16: 900, M4: 0, M6: null, M14: 250 });
     test('table: A, B, ₹ change and %; "—" when not known', () => {
         document.body.innerHTML = compareTableHtml(rows, { a: 'Oct 2026', b: 'Sep 2026' });
@@ -222,8 +222,18 @@ describe('CMP-AB card and summary', () => {
         expect(row('M6')).toEqual(['Profit', '₹300', '—', '—', '—']);
         expect(row('M14')[3]).toBe('−₹50');
     });
-    test('WhatsApp text: A, then B and % per figure', () => {
-        const text = summaryText(summaryLines(rows.slice(0, 1), { a: 'Oct 2026', b: 'Sep 2026', shop: 'Shop' }));
-        expect(text).toBe('*Shop*\n*Summary: Oct 2026*\n*vs Sep 2026*\nSales: ₹1,500\n  Sep 2026: ₹1,000  ▲ 50%');
+});
+
+describe('no "Today" period on Money and Insights (owner review 8 Dec)', () => {
+    test('a remembered Today becomes this month; other periods stay', () => {
+        setInsightsContext({ preset: 'today' });
+        expect(dropTodayPreset()).toBe(true);
+        expect(getInsightsContext().preset).toBe('this-month');
+        setInsightsContext({ preset: 'last-month' });
+        expect(dropTodayPreset()).toBe(false);
+        expect(getInsightsContext().preset).toBe('last-month');
+    });
+    test('stepping onto today gives that one day as chosen days', () => {
+        expect(todayRangePreset(new Date(2026, 9, 21, 15))).toBe('range:2026-10-21:2026-10-21');
     });
 });

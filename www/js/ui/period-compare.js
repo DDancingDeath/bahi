@@ -1,9 +1,9 @@
 /**
  * @fileoverview Period A vs period B (#140) for Money and Insights: the
  * "Compare with" bar (any preset or two chosen days), saved ranges on this
- * phone, and Money's short summary for WhatsApp and the thermal printer
- * (raster, like every receipt). Figures come from business-metrics
- * (periodRange, periodCompare: CMP-AB); this module only renders.
+ * phone, and Money's button to the period's statement (Statements, owner
+ * review 8 Dec). Figures come from business-metrics (periodRange,
+ * periodCompare: CMP-AB); this module only renders.
  * @module ui/period-compare
  */
 
@@ -11,6 +11,7 @@ import { t, getLang } from '../i18n/index.js';
 import { Helpers } from '../utils/helpers.js';
 import { formatDay, formatMonth, toLocalISODate } from '../utils/dates.js';
 import { fiscalYearLabel, customRangePreset, periodRange } from '../utils/business-metrics.js';
+
 import { getInsightsContext, setInsightsContext, isPeriodPreset } from '../utils/insights-context.js';
 import {
     readSavedRanges, addSavedRange, removeSavedRange, savedRangeId, userRangesStore, encodeSavedRanges, decodeSavedRanges,
@@ -126,9 +127,10 @@ function datesHtml(page, which, preset) {
  * The bar under the period: chosen days for A, "Compare with" B, saved ranges and (Money) Share / Print.
  * Save / Remove, WhatsApp and Print are 44 px icon buttons in one row, named by aria-label and title.
  * @param {'money'|'insights'} page
- * @param {{share?: boolean, compare?: boolean}} [opts] compare: false draws only the chosen days for A (Money › Labour)
+ * @param {{statement?: boolean, compare?: boolean}} [opts] statement: a button to the period's statement (Money, a month);
+ *   compare: false draws only the chosen days for A (Money › Labour)
  */
-export function compareBarHtml(page, { share = false, compare: withCompare = true } = {}) {
+export function compareBarHtml(page, { statement = false, compare: withCompare = true } = {}) {
     const { preset, compare } = getInsightsContext();
     const datesA = isEditing('a') || /^range:/.test(preset) ? datesHtml(page, 'a', preset) : '';
     if (!withCompare) return datesA;
@@ -147,8 +149,7 @@ export function compareBarHtml(page, { share = false, compare: withCompare = tru
     const actions = (isSaved
         ? `<button type="button" class="btn btn-icon" data-onclick="${page}.removeRange()" ${named('ui.cmp.remove')}>${icon('x')}</button>`
         : savable ? `<button type="button" class="btn btn-icon" data-onclick="${page}.saveRange()" ${named('ui.cmp.save')}>${icon('plus')}</button>` : '')
-        + (share ? `<button type="button" class="btn btn-icon" data-onclick="${page}.shareSummary()" ${named('ui.cmp.share')}>${icon('wa')}</button>`
-            + `<button type="button" class="btn btn-icon" data-onclick="${page}.printSummary()" ${named('ui.cmp.print')}>${icon('printer')}</button>` : '');
+        + (statement ? `<button type="button" class="btn btn-icon" data-onclick="${page}.openStatement()" ${named('ui.cmp.statement')}>${icon('file')}</button>` : '');
     return datesA
         + `<div class="ins-cmp-more" id="${esc(page)}CmpMore">`
         + `<div class="ins-ab-bar">`
@@ -177,6 +178,23 @@ export function toggleCompareBar(page) {
     btn.setAttribute('aria-expanded', String(open));
     head.classList.toggle('ins-cmp-open', open);
     return open;
+}
+
+/**
+ * Money and Insights have no "Today" period (owner review 8 Dec: Today owns today): a remembered "today" becomes
+ * this month.
+ * @returns {boolean} true when it was changed
+ */
+export function dropTodayPreset() {
+    if (getInsightsContext().preset !== 'today') return false;
+    setInsightsContext({ preset: 'this-month' });
+    return true;
+}
+
+/** Stepping a day forward onto today: that one day as chosen days, not the "Today" period. */
+export function todayRangePreset(now = new Date()) {
+    const day = toLocalISODate(now);
+    return customRangePreset(day, day);
 }
 
 /** Period select changed: 'custom' opens the two date boxes; anything else is the new period. */
@@ -259,58 +277,4 @@ export function compareTableHtml(rows, labels) {
         + `<td class="num">${moneyText(r.a, 'signed')}</td><td class="num">${moneyText(r.b, 'signed')}</td><td class="num">${signed(r.diff)}</td>`
         + `<td class="num ins-cmp-${r.c?.dir || 'none'}">${esc(pctText(r.c) || '—')}</td></tr>`).join('');
     return `<table class="table ins-cmp-table">${head}<tbody>${body}</tbody></table>`;
-}
-
-/**
- * Money's period summary as lines (WhatsApp text and the printed slip): A's figures,
- * and with B each figure's B value and % change.
- * @param {Array<Object>} rows periodCompare() (rows a role may not see already left out)
- * @param {{a: string, b: ?string, shop?: string}} labels
- * @returns {Array<{text?: string, left?: string, right?: string}>}
- */
-export function summaryLines(rows, labels) {
-    const lines = [];
-    if (labels.shop) lines.push({ text: labels.shop });
-    lines.push({ text: t('ui.cmp.summary_title', { period: labels.a }) });
-    if (labels.b) lines.push({ text: t('ui.cmp.vs', { period: labels.b }) });
-    rows.forEach(r => {
-        lines.push({ left: t(ROW_KEYS[r.id]), right: moneyText(r.a, 'plain') });
-        if (labels.b) lines.push({ left: `  ${labels.b}`, right: r.c ? `${moneyText(r.b, 'plain')}  ${pctText(r.c)}` : moneyText(r.b, 'plain') });
-    });
-    return lines;
-}
-
-/** The lines as WhatsApp text. */
-export function summaryText(lines) {
-    return lines.map(l => (l.text !== undefined ? `*${l.text}*` : `${l.left}: ${l.right}`)).join('\n');
-}
-
-/**
- * The lines on a 58 mm (384 dot) receipt canvas for PrinterService.printCanvas.
- * @returns {HTMLCanvasElement}
- */
-export function summaryCanvas(lines, width = 384) {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = 40 + lines.length * 34;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, width, canvas.height);
-    ctx.fillStyle = '#000000';
-    let y = 30;
-    lines.forEach(l => {
-        if (l.text !== undefined) {
-            ctx.font = 'bold 22px Arial';
-            ctx.textAlign = 'center';
-            ctx.fillText(l.text, width / 2, y, width - 8);
-        } else {
-            ctx.font = '19px Arial';
-            ctx.textAlign = 'left';
-            ctx.fillText(l.left, 4, y, width / 2);
-            ctx.textAlign = 'right';
-            ctx.fillText(l.right, width - 4, y, width / 2 - 8);
-        }
-        y += 34;
-    });
-    return canvas;
 }

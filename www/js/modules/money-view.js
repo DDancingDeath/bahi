@@ -34,6 +34,15 @@ export function takeawayParams(params) {
 }
 
 /**
+ * Takeaways as one plain text for an ⓘ (Spending, owner review 8 Dec: the categories come right under the figure).
+ * @param {Array<{key: string, params?: Object}>} list
+ * @returns {string}
+ */
+export function takeawayText(list) {
+    return (list || []).map(x => screenMinus(t(x.key, takeawayParams(x.params)))).join(' ');
+}
+
+/**
  * Renders takeaways as escaped sentences; a link becomes a small button. A sentence that only says the headline
  * again (`restates`) goes behind an ⓘ at the end of the first one.
  */
@@ -46,7 +55,8 @@ export function takeawayHtml(list) {
         return [esc(sentence(x)), link];
     });
     if (!tip) return paras.map(([text, link]) => `<p>${text}${link}</p>`).join('');
-    if (!paras.length) return `<p>${tip}</p>`;
+    // Only the ⓘ: it sits at the hero's top right (insights.css), not alone on a line of its own
+    if (!paras.length) return `<p class="ins-tip-only">${tip}</p>`;
     return paras.map(([text, link], i) => `<p>${text}${link}${i === 0 ? ` ${tip}` : ''}</p>`).join('');
 }
 

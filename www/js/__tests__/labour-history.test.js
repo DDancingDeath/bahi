@@ -120,7 +120,8 @@ describe('Money › Labour', () => {
     test('Spending, Money › Labour and Today show the same labour for a day (one source, Today\'s day rule)', () => {
         // timestamp 0 is not a time: Today (and so Money) takes the bill's date, the 25th
         AppState.purchaseHistory = [...AppState.purchaseHistory, purchase('p5', 25, [line(70, 2)], 12, { timestamp: 0 })];
-        openMoney('today');
+        // Money has no "Today" period (owner review 8 Dec): the day as chosen days
+        openMoney('range:2026-11-25:2026-11-25');
         const labourTab = ['lhDeducted', 'lhEst', 'lhPaid'].map(text);
         MoneyManager.setSection('spending');
         const today = todaySummary({ bills: { purchase: AppState.purchaseHistory }, expenses: AppState.expensesHistory, settings: SETTINGS, today: NOW }).labour;
@@ -172,7 +173,7 @@ describe('Money › Labour', () => {
         expect(link.textContent).toBe('History');
         expect(link.dataset.onclick).toBe("nav.showTab('money-labour')");
         expect(link.closest('button.today-labour-open')).toBeNull();
-        openMoney('today');
+        openMoney('range:2026-11-25:2026-11-25');
         expect(cells()).toEqual([['25 Nov', ...today, '+₹74']]);
     });
 
@@ -186,7 +187,7 @@ describe('Money › Labour', () => {
         MoneyManager.render();
         expect(cells().map(r => r[0])).toEqual(['23 Nov', '2 Nov']);
         expect(document.querySelector('#moneyCmpBar #moneyCmpAFrom')).not.toBeNull();
-        expect(document.querySelector('#moneyCmpBar [data-onclick="money.shareSummary()"]')).toBeNull();
+        expect(document.querySelector('#moneyCmpBar [data-onclick="money.openStatement()"]')).toBeNull();
         setInsightsContext({ preset: 'range:2026-11-10:2026-11-20' });
         MoneyManager.render();
         expect(document.getElementById('lhDays').textContent).toContain('No purchases or labour payments in this period');
@@ -216,13 +217,15 @@ describe('Money › Labour', () => {
         expect(canOpenSection('money', 'labour', 'staff', { staff: { finance: true } })).toBe(false);
         AppState.userRole = 'manager';
         openMoney();
-        expect(document.querySelector('[data-money-section="labour"]').hidden).toBe(false);
+        // No Labour tab (owner review 8 Dec): it opens from Today and Spending, with Spending marked as its tab
+        expect(document.querySelector('[data-money-section="labour"]')).toBeNull();
         expect(MoneyManager.section).toBe('labour');
+        expect(document.querySelector('[data-money-section="spending"]').getAttribute('aria-selected')).toBe('true');
+        expect(document.getElementById('moneyLabourHistory').hidden).toBe(false);
         AppState.userRole = 'staff';
         AppState.settings = { ...SETTINGS, roleAccess: { staff: { finance: true } } };
         MoneyManager.section = 'profit';
         openMoney();
-        expect(document.querySelector('[data-money-section="labour"]').hidden).toBe(true);
         expect(MoneyManager.section).toBe('profit');
         MoneyManager.setSection('labour');
         expect(MoneyManager.section).toBe('profit');
@@ -250,7 +253,6 @@ describe('Money › Labour', () => {
 
     test('Hindi: the same figures, Hindi words', () => {
         openMoney('this-week', 'hi');
-        expect(document.querySelector('[data-money-section="labour"]').textContent).toBe('मज़दूरी');
         expect([...document.querySelectorAll('#lhDays thead th')].slice(0, 4).map(th => th.textContent)).toEqual(['तारीख', 'काटी गई', 'अनुमान', 'दिया']);
         expect(text('lhBalance')).toBe('बाकी +₹50');
     });
