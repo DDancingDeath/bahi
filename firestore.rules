@@ -559,7 +559,8 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/$(u)/$(d.userId)).data.get('role', '') in ['owner', 'manager']
         && d.keys().hasOnly(['type', 'date', 'amount', 'difference', 'changedBy', 'changedByUserId', 'userId', 'eventKey', 'read', 'timestamp']
           .concat(d.type == 'bills_due' ? ['billId', 'itemName', 'stage', 'days'] : []))
-        && d.date is string && d.amount is number && d.get('difference', 0) is number && d.get('stage', 'soon') in ['soon', 'overdue'] && d.get('days', 0) is int;
+        && d.date is string && d.amount is number && d.get('difference', 0) is number && d.get('stage', 'soon') in ['soon', 'overdue'] && d.get('days', 0) is int
+        && (d.type != 'bills_due' || rbOn(u) && get(/databases/$(database)/documents/$((u == 'users' ? '' : 'dev_') + 'recurringBills')/$(d.billId)).data.name == d.itemName);
     }
 
     function testNoteOk(u, d) {
@@ -725,7 +726,6 @@ service cloud.firestore {
         || request.resource.data.get('clientVersion', 0) >= 3;
     }
 
-    // Shared business data (tools/backup/backup-lib.js reads this list).
     function businessCollections() {
       return [
         'purchases', 'retailSales', 'wholesaleSales', 'items', 'expenses',
@@ -875,7 +875,6 @@ service cloud.firestore {
                   && after is list && !(userId in after)));
     }
 
-    // Owner list and first owner (docs/security.md, "Owners").
     function teamOwnersOk(collection, docId) {
       let d = request.resource.data;
       let r = resource == null ? {} : resource.data;

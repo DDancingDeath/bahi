@@ -3725,6 +3725,7 @@ function defineSuite(prefix) {
             type: 'bills_due', billId: 'b1', itemName: 'Electricity (shop)', stage: 'soon', days: 3, date: '2026-12-11', amount: 3700,
             changedBy: 'Ramesh', changedByUserId: actor, read: false, timestamp: serverTimestamp(), userId: recipient,
             eventKey: `rb-b1-2026-12-soon-${actor}`, ...extra });
+        await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection(`${prefix}recurringBills`).doc('b1').set({ name: 'Electricity (shop)' }));
         for (const actor of ['staff1', 'manager1', 'legacyOwner']) {
             await assertSucceeds(sendAs(actor, billNote(actor, 'owner2')));
             await assertSucceeds(sendAs(actor, billNote(actor, 'manager1', { stage: 'overdue', days: 0, eventKey: `rb-o-${actor}` })));
@@ -3736,6 +3737,9 @@ function defineSuite(prefix) {
             await assertFails(sendAs(actor, billNote(actor, 'owner2', { eventKey: `a-${actor}`, amount: 'lots' })));
             await assertFails(sendAs(actor, billNote('owner2', 'owner2', { eventKey: `f-${actor}` })));
             await assertFails(sendAs(actor, billNote(actor, 'owner2', { eventKey: `p-${actor}`, pushed: true })));
+            // only a real bill, by its own name
+            await assertFails(sendAs(actor, billNote(actor, 'owner2', { eventKey: `n-${actor}`, itemName: 'Bank KYC expired, call 98000' })));
+            await assertFails(sendAs(actor, billNote(actor, 'owner2', { eventKey: `b-${actor}`, billId: 'nope' })));
             // the bill fields stay on bill reminders
             await assertFails(sendAs(actor, billNote(actor, 'owner2', { type: 'cash_open', eventKey: `c-${actor}` })));
         }
@@ -3745,6 +3749,11 @@ function defineSuite(prefix) {
         // a second phone writing the same reminder is refused (an update): it was sent once
         await assertFails(sendAs('legacyOwner', billNote('staff1', 'owner2', { changedByUserId: 'legacyOwner' })));
         await assertFails(sendAs('pending1', billNote('pending1', 'owner2', { eventKey: 'rb-pending' })));
+        // a member whose Recurring bills page is off sends none
+        await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection(`${prefix}settings`).doc('app')
+            .set({ roleAccess: { staff: { recurringBills: false } } }, { merge: true }));
+        await assertFails(sendAs('staff1', billNote('staff1', 'owner2', { eventKey: 'rb-off' })));
+        await assertSucceeds(sendAs('manager1', billNote('manager1', 'owner2', { eventKey: 'rb-on' })));
     });
 
     t('notifications: owner and manager send test notifications to team members and themselves only', async () => {

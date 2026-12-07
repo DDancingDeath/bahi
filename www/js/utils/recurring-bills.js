@@ -248,7 +248,7 @@ export const REMINDER_STAGES = Object.freeze(['soon', 'overdue']);
 /**
  * RB-13: the bell / phone reminders of `day`, at most one per item: **overdue** when its newest period due this
  * month or earlier is overdue (RB-7; amount: the whole RB-5 once its due date has passed, else what was carried in
- * and not yet paid); else **soon** when its newest period by `day` + 3 days is due today or within 3 days and owes
+ * and not yet paid); else **soon** for its newest period due today or within 3 days that owes
  * something (RB-5) or has no amount yet (amount 0). `days`: days left to the due date (soon). The event id is one
  * per item, period and stage, so each is sent once.
  * @param {BillItem[]} items
@@ -265,17 +265,18 @@ export function billReminders(items, day) {
         if (!/^[\w-]{1,60}$/.test(billId)) continue;
         const { periods } = billLedger(item, soon.slice(0, 7), day);
         const now = periods.filter(r => r.period <= month).pop();
-        const next = periods[periods.length - 1];
         const base = { billId, name: String(item.name || '') };
         if (now?.overdue) {
             const amount = Math.max(0, day > now.due ? now.closing : Math.min(now.closing, now.opening - now.paid));
             out.push({ ...base, eventId: `rb-${billId}-${now.period}-overdue`, period: now.period, due: now.due, stage: 'overdue', amount, days: 0 });
             continue;
         }
-        if (!next || next.due < day || next.due > soon || (next.closing <= 0 && next.bill !== null)) continue;
+        // The newest period due today or within 3 days that owes something (a month's last days: this month's, not the next)
+        const soonRow = periods.filter(r => r.due >= day && r.due <= soon && (r.closing > 0 || r.bill === null)).pop();
+        if (!soonRow) continue;
         let days = 0;
-        while (days < SOON_DAYS && addDayKey(day, days) < next.due) days++;
-        out.push({ ...base, eventId: `rb-${billId}-${next.period}-soon`, period: next.period, due: next.due, stage: 'soon', amount: Math.max(0, next.closing), days });
+        while (days < SOON_DAYS && addDayKey(day, days) < soonRow.due) days++;
+        out.push({ ...base, eventId: `rb-${billId}-${soonRow.period}-soon`, period: soonRow.period, due: soonRow.due, stage: 'soon', amount: Math.max(0, soonRow.closing), days });
     }
     return out;
 }

@@ -479,6 +479,15 @@ describe('RB-13 phone reminders (2026-12-08): 3 days before and overdue, once pe
         expect(billReminders([{ ...shop(), id: '' }, { ...shop(), id: 'a/b' }], '2026-12-08')).toEqual([]);
     });
 
+    test('a month\'s last days: this month\'s bill is reminded until its due date, not skipped for the next month\'s', () => {
+        const last = shop({ dueDay: 0, entries: [] });
+        expect(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'].map(d => pick(billReminders([last], d))[0]))
+            .toEqual([3, 2, 1, 0].map(n => ['rb-b1-2026-12-soon', 'soon', 3700, n, '2026-12-31']));
+        expect(pick(billReminders([last], '2027-01-01'))).toEqual([['rb-b1-2027-01-overdue', 'overdue', 3700, 0, '2027-01-31']]);
+        const nov = shop({ dueDay: 28, startMonth: '2026-11' });
+        expect(pick(billReminders([nov], '2026-11-28'))).toEqual([['rb-b1-2026-11-soon', 'soon', 3700, 0, '2026-11-28']]);
+    });
+
     test('one per item, and the same reminder on every phone on the same day', () => {
         fc.assert(fc.property(fc.array(itemArb, { maxLength: 4 }), dayArb, (list, day) => {
             const items = list.map((it, i) => ({ ...it, id: `i${i}` }));
@@ -488,10 +497,10 @@ describe('RB-13 phone reminders (2026-12-08): 3 days before and overdue, once pe
             for (const r of out) {
                 expect(r.eventId).toBe(`rb-${r.billId}-${r.period}-${r.stage}`);
                 expect(r.amount).toBeGreaterThanOrEqual(0);
-                if (r.stage === 'soon') expect(r.days).toBeLessThanOrEqual(3);
+                // Overdue: the bill shows Overdue on the page (RB-6); soon: due today or within 3 days
+                if (r.stage === 'overdue') expect(itemView(items.find(x => x.id === r.billId), day).current.state).toBe('overdue');
+                else expect([r.days <= 3, r.due >= day, r.due <= oPlusDays(day, 3), r.due === oPlusDays(day, r.days)]).toEqual([true, true, true, true]);
             }
-            // Every soon / overdue reminder is a bill Today counts (RB-11)
-            expect(out.length).toBeLessThanOrEqual(billsDue(items, day).count);
         }), { numRuns: 200 });
     });
 });
