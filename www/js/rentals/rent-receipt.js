@@ -24,6 +24,7 @@ import { typedPlace, UNIT_TYPES } from './rent-views.js';
 import * as store from './rent-store.js';
 import * as rs from './rent-receipt-store.js';
 import { formatDate } from '../utils/dates.js';
+import { pdfFromJpegs } from '../utils/pdf.js';
 
 const esc = (v) => Helpers.escapeHtml(v);
 const js = (v) => Helpers.escapeJsAttr(v);
@@ -178,27 +179,7 @@ export function drawReceipt(r, lang = getLang(), doc = document) {
  * @returns {Uint8Array}
  */
 export function pdfFromJpeg(jpeg, w, h) {
-    const parts = [];
-    const offsets = [];
-    let len = 0;
-    const push = (x) => { const b = typeof x === 'string' ? Uint8Array.from(x, ch => ch.charCodeAt(0)) : x; parts.push(b); len += b.length; };
-    const obj = (n, ...body) => { offsets[n] = len; push(`${n} 0 obj\n`); body.forEach(push); push('\nendobj\n'); };
-    const pw = Math.round(w * 0.75);
-    const ph = Math.round(h * 0.75);
-    const draw = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
-    push('%PDF-1.4\n');
-    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
-    obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-    obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
-    obj(4, `<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, '\nendstream');
-    obj(5, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
-    const xref = len;
-    push(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map(n => `${String(offsets[n]).padStart(10, '0')} 00000 n \n`).join('')}`);
-    push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
-    const out = new Uint8Array(len);
-    let at = 0;
-    parts.forEach(p => { out.set(p, at); at += p.length; });
-    return out;
+    return pdfFromJpegs([{ jpeg, w, h }]);
 }
 
 /** Share sheet / download on the web; Android's share sheet in the app, whose WebView drops downloads. */

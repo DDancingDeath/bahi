@@ -156,6 +156,24 @@ public class AppShellPlugin extends Plugin {
      */
     @PluginMethod
     public void shareToWhatsApp(PluginCall call) {
+        sendToWhatsApp(call, "image/png");
+    }
+
+    /**
+     * A file from the app's cache to WhatsApp, as shareToWhatsApp: `type` is "application/pdf" (a party statement) or
+     * "image/png". Older APKs lack this method; the web app then uses the share sheet.
+     */
+    @PluginMethod
+    public void shareFileToWhatsApp(PluginCall call) {
+        String type = call.getString("type", "image/png");
+        if (!"application/pdf".equals(type) && !"image/png".equals(type)) {
+            call.reject("Unsupported type");
+            return;
+        }
+        sendToWhatsApp(call, type);
+    }
+
+    private void sendToWhatsApp(PluginCall call, String type) {
         JSObject ret = new JSObject();
         ret.put("opened", false);
         Uri content = cacheFileUri(call.getString("uri", ""));
@@ -171,7 +189,7 @@ public class AppShellPlugin extends Plugin {
             if (pm.getLaunchIntentForPackage(pkg) == null) continue;
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setPackage(pkg);
-            send.setType("image/png");
+            send.setType(type);
             send.putExtra(Intent.EXTRA_STREAM, content);
             if (text != null && !text.isEmpty()) send.putExtra(Intent.EXTRA_TEXT, text);
             if (phone != null && phone.matches("\\d{8,15}")) send.putExtra("jid", phone + "@s.whatsapp.net");

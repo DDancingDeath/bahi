@@ -22,8 +22,11 @@ import { MoneyManager } from './money.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import {
-    dayBook, partyLedger, partyChoices, itemLedger, exportLines, accountantLines, ACCOUNTANT_COLUMNS, csvLanguage, readCsvEnglish, writeCsvEnglish, plainLabel, isoMinute
+    dayBook, partyLedger, partyChoices, ledgerRange, itemLedger, exportLines, accountantLines, ACCOUNTANT_COLUMNS, csvLanguage, readCsvEnglish, writeCsvEnglish, plainLabel, isoMinute
 } from '../utils/statements.js';
+import { infoTipHtml } from '../ui/info-tip.js';
+import { statementPdf, shareStatementPdf } from '../services/statement-share.js';
+import { whatsAppReminderUrl } from '../utils/due-reminder.js';
 import { can } from '../utils/role-access.js';
 import { getInsightsContext, setInsightsContext } from '../utils/insights-context.js';
 import { monthBounds, monthKeyOf } from '../utils/month-snapshots.js';
@@ -43,6 +46,10 @@ export const StatementsManager = {
     month: null,
     partyKind: 'customer',
     partyKey: null,
+    /** Party ledger period (ST3-RANGE): a LEDGER_PRESETS key, and the chosen days for 'custom'. */
+    partyPreset: 'this-month',
+    partyFrom: null,
+    partyTo: null,
     itemKey: null,
     csvFrom: null,
     csvTo: null,
@@ -225,9 +232,19 @@ export const StatementsManager = {
         } else if (this.kind === 'party') {
             const parties = partyChoices(this.src(), this.partyKind);
             if (!this.partyKey || !parties.some(p => p.key === this.partyKey)) this.partyKey = parties[0]?.key || null;
+            const r = ledgerRange(this.partyPreset, { from: this.partyFrom, to: this.partyTo });
+            const today = todayLocalISO();
+            const popt = (v, key) => `<option value="${esc(v)}"${v === this.partyPreset ? ' selected' : ''}>${esc(t(key))}</option>`;
+            // One control row (ST-1): the party, then the period; "Choose dates…" adds the two days on a second row
             html = `<div class="ins-subtabs seg"><button type="button" aria-pressed="${this.partyKind === 'customer'}" data-onclick="statements.set('partyKind', 'customer')">${esc(t('ui.insights.customers'))}</button>`
                 + `<button type="button" aria-pressed="${this.partyKind === 'supplier'}" data-onclick="statements.set('partyKind', 'supplier')">${esc(t('ui.insights.suppliers'))}</button></div>`
-                + `<label>${esc(t('ui.insights.party'))} <select class="form-control" data-onchange="statements.set('partyKey', this.value)">${parties.map(p => `<option value="${esc(p.key)}"${p.key === this.partyKey ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>`;
+                + `<div class="st-picks"><select class="form-control st-party-pick" aria-label="${esc(t('ui.insights.party'))}" data-onchange="statements.set('partyKey', this.value)">${parties.map(p => `<option value="${esc(p.key)}"${p.key === this.partyKey ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`
+                + `<select class="form-control st-range-pick" aria-label="${esc(t('ui.money.period'))}" data-onchange="statements.set('partyPreset', this.value)">`
+                + `${popt('this-month', 'ui.money.p_this_month')}${popt('last-month', 'ui.money.p_last_month')}${popt('this-fy', 'ui.statements.p_this_fy')}${popt('custom', 'ui.cmp.choose_dates')}</select></div>`
+                + (this.partyPreset === 'custom'
+                    ? `<div class="st-picks st-range-days"><input type="date" class="form-control" value="${esc(r.first)}" max="${esc(today)}" aria-label="${esc(t('ui.statements.from'))}" data-onchange="statements.set('partyFrom', this.value)">`
+                    + `<input type="date" class="form-control" value="${esc(r.last)}" max="${esc(today)}" aria-label="${esc(t('ui.statements.to'))}" data-onchange="statements.set('partyTo', this.value)"></div>`
+                    : '');
         } else if (this.kind === 'item') {
             const items = (AppState.items || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
             if (!this.itemKey || !items.some(i => i.id === this.itemKey)) this.itemKey = items[0]?.id || null;
@@ -241,7 +258,13 @@ export const StatementsManager = {
     },
 
     set(field, value) {
-        if (!['day', 'month', 'partyKind', 'partyKey', 'itemKey', 'csvFrom', 'csvTo'].includes(field)) return;
+        if (!['day', 'month', 'partyKind', 'partyKey', 'partyPreset', 'partyFrom', 'partyTo', 'itemKey', 'csvFrom', 'csvTo'].includes(field)) return;
+        if (field === 'partyPreset' && value === 'custom' && this.partyPreset !== 'custom') {
+            // Choose dates… starts on the days of the period shown
+            const r = ledgerRange(this.partyPreset, { from: this.partyFrom, to: this.partyTo });
+            this.partyFrom = r.first;
+            this.partyTo = r.last;
+        }
         this[field] = value;
         if (field === 'partyKind') this.partyKey = null;
         if (field === 'itemKey') setInsightsContext({ itemId: value });
@@ -266,6 +289,10 @@ export const StatementsManager = {
             return { from: toLocalISODate(new Date(b.from)), to: toLocalISODate(addLocalDays(new Date(b.to), -1)) };
         }
         if (this.kind === 'csv' || this.kind === 'accountant') return { from: this.csvFrom, to: this.csvTo };
+        if (this.kind === 'party') {
+            const r = ledgerRange(this.partyPreset, { from: this.partyFrom, to: this.partyTo });
+            return { from: r.first, to: r.last };
+        }
         return { from: loadedFrom, to: todayLocalISO() };
     },
 
@@ -361,26 +388,55 @@ export const StatementsManager = {
     renderParty() {
         const lang = getLang();
         if (!this.partyKey) return { title: t('ui.statements.party'), html: emptyState({ icon: 'users', title: t('ui.insights.no_parties') }), share: '', csvHeader: [], csvRows: [] };
-        const l = partyLedger(this.src(), this.partyKey, this.partyKind);
+        const r = ledgerRange(this.partyPreset, { from: this.partyFrom, to: this.partyTo });
+        const firstDay = /** @type {Date} */ (parseLocalDate(r.first));
+        const lastDay = /** @type {Date} */ (parseLocalDate(r.last));
+        const period = `${formatDay(firstDay, { lang })} – ${formatDay(lastDay, { lang })}`;
+        if (!this.covered(r.from)) return this.notLoaded(period, r.from);
+        const l = partyLedger(this.src(), this.partyKey, this.partyKind, { from: r.from, to: r.to });
         const title = `${t('ui.statements.party')} · ${l.name}`;
-        const matches = Math.abs(l.closing - l.due) <= 1;
-        const word = (v) => t(this.partyKind === 'supplier' ? 'ui.statements.to_pay' : 'ui.statements.to_receive', { amount: formatRupees(Math.abs(v)) });
-        const soldLabel = esc(t(this.partyKind === 'supplier' ? 'ui.statements.bought_col' : 'ui.statements.sold_col'));
+        // The year on each date only when the period spans two years (ST-12)
+        const year = r.first.slice(0, 4) !== r.last.slice(0, 4);
+        const word = (v, wl) => t(this.partyKind === 'supplier' ? 'ui.statements.to_pay' : 'ui.statements.to_receive', { amount: formatRupees(Math.abs(v)) }, wl);
+        const soldKey = this.partyKind === 'supplier' ? 'ui.statements.bought_col' : 'ui.statements.sold_col';
+        const soldLabel = esc(t(soldKey));
         const paidLabel = esc(t('ui.statements.paid_col'));
+        // ST3-OPEN: the opening balance first (everything before the period), the closing balance last
+        const rows = [
+            { t: firstDay.getTime(), kind: 'openingBalance', billNo: '', debit: 0, credit: 0, balance: l.opening, sum: true },
+            ...l.rows,
+            { t: lastDay.getTime(), kind: 'closingBalance', billNo: '', debit: 0, credit: 0, balance: l.closing, sum: true }
+        ];
         // Phones stack each row (U-21): date and bill, then sold / paid, with the balance always on the right
-        const body = l.rows.map(r => `<tr><td class="st-when">${esc(formatDay(r.t, { lang, year: false }))}</td><td class="st-what">${esc([this.kindLabel(r.kind), r.billNo].filter(Boolean).join(' · '))}</td><td class="num st-sold" data-label="${soldLabel}">${r.debit ? moneyHtml(r.debit) : ''}</td><td class="num st-paid" data-label="${paidLabel}">${r.credit ? moneyHtml(r.credit) : ''}</td><td class="num st-bal">${moneyHtml(r.balance)}</td></tr>`).join('');
-        const loadedNote = isFullHistoryLoaded() ? '' : `<p class="ins-hint">${esc(t('ui.statements.loaded_only'))} <button type="button" class="btn btn-ghost btn-sm" data-onclick="statements.loadOlder(null)">${esc(t('ui.money.load_older'))}</button></p>`;
-        const html = `<h3 class="st-title">${esc(title)}</h3>`
-            + `<div class="hero st-balance"><div class="hero-cap">${esc(t('ui.statements.balance'))}</div><div class="hero-fig display-num" data-metric-export="O4">${esc(word(l.closing))}</div>`
-            + `<div class="notice ${matches ? 'pos' : 'warn'} st-match">${matches ? `${icon('check', 'i-sm')}<span class="grow"><span class="sr-only">✓ </span>${esc(t('ui.statements.matches_outstanding'))}</span>` : `${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(t('ui.statements.differs_outstanding', { amount: formatRupees(l.due) }))}</span>`}</div></div>`
-            + loadedNote
-            + `<div class="ins-scroll st-ledger-wrap" tabindex="0" role="region" aria-label="${esc(title)}"><table class="table st-ledger"><thead><tr><th>${esc(t('ui.statements.date'))}</th><th>${esc(t('ui.statements.what'))}</th><th class="num">${soldLabel}</th><th class="num">${paidLabel}</th><th class="num">${esc(t('ui.statements.balance'))}</th></tr></thead><tbody>${body || `<tr><td colspan="5">${esc(t('ui.statements.nothing'))}</td></tr>`}</tbody></table></div>`;
-        const share = [title, word(l.closing), ...l.rows.slice(-10).map(r => `${formatDay(r.t, { lang })} ${this.kindLabel(r.kind)} ${r.billNo} ${r.debit ? `+${formatRupees(r.debit)}` : `−${formatRupees(r.credit)}`} = ${formatRupees(r.balance)}`)].join('\n');
+        const body = rows.map(e => `<tr${e.sum ? ' class="st-sum"' : ''}><td class="st-when">${esc(formatDay(e.t, { lang, year }))}</td><td class="st-what">${esc([this.kindLabel(e.kind), e.billNo].filter(Boolean).join(' · '))}</td><td class="num st-sold" data-label="${soldLabel}">${e.debit ? moneyHtml(e.debit) : ''}</td><td class="num st-paid" data-label="${paidLabel}">${e.credit ? moneyHtml(e.credit) : ''}</td><td class="num st-bal">${moneyHtml(e.balance)}</td></tr>`).join('');
+        const table = `<div class="ins-scroll st-ledger-wrap" tabindex="0" role="region" aria-label="${esc(title)}"><table class="table st-ledger"><thead><tr><th>${esc(t('ui.statements.date'))}</th><th>${esc(t('ui.statements.what'))}</th><th class="num">${soldLabel}</th><th class="num">${paidLabel}</th><th class="num">${esc(t('ui.statements.balance'))}</th></tr></thead><tbody>${body}</tbody></table></div>`;
+        const hero = (extra, mark = '') => `<div class="hero st-balance"><div class="hero-cap">${esc(t('ui.statements.k_closing_balance'))} · ${esc(period)}${mark}</div><div class="hero-fig display-num" data-metric-export="O4">${esc(word(l.closing))}</div>${extra}</div>`;
+        // Internal checks stay on this screen, never on the customer's copy (ST-3): the Dues check only when the period reaches today
+        const toToday = r.to >= Date.now();
+        const matches = Math.abs(l.closing - l.due) <= 1;
+        // Matching: a small ✓ on the caption; only a difference gets a warning line
+        const tick = toToday && matches ? ` <span class="tone-pos st-match" title="${esc(t('ui.statements.matches_outstanding'))}">${icon('check', 'i-sm')}<span class="sr-only">${esc(t('ui.statements.matches_outstanding'))}</span></span>` : '';
+        const check = toToday && !matches ? `<div class="notice warn st-match">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(t('ui.statements.differs_outstanding', { amount: formatRupees(l.due) }))}</span></div>` : '';
+        const loadedNote = isFullHistoryLoaded() ? '' : `<p class="ins-hint st-loaded">${infoTipHtml(t('ui.statements.opening_loaded_tip'))}<button type="button" class="btn btn-ghost btn-sm" data-onclick="statements.loadOlder(null)">${esc(t('ui.money.load_older'))}</button></p>`;
+        const html = `<h3 class="st-title">${esc(l.name)}</h3>${hero(check, tick)}${loadedNote}${table}`;
+        const shop = String(AppState.settings?.shopName || '').trim();
+        const printHtml = `${shop ? `<h2>${esc(shop)}</h2>` : ''}<h3>${esc(title)}</h3>${hero('')}${table}`;
+        const share = [title, period, `${this.kindLabel('openingBalance')}: ${formatRupees(l.opening)}`, `${this.kindLabel('closingBalance')}: ${formatRupees(l.closing)}`, word(l.closing)].join('\n');
+        const caption = [shop, title, period, `${t('ui.statements.k_closing_balance')}: ${word(l.closing)}`].filter(Boolean).join('\n');
+        const statement = {
+            shop, title, period, balance: `${t('ui.statements.k_closing_balance')}: ${word(l.closing)}`,
+            columns: [t('ui.statements.date'), t('ui.statements.what'), t(soldKey), t('ui.statements.paid_col'), t('ui.statements.balance')],
+            rows: rows.map(e => ({
+                cells: [formatDay(e.t, { lang, year }), [this.kindLabel(e.kind), e.billNo].filter(Boolean).join(' · '), e.debit ? formatRupees(e.debit) : '', e.credit ? formatRupees(e.credit) : '', formatRupees(e.balance)],
+                strong: !!e.sum
+            })),
+            pageLabel: (n, of) => t('ui.statements.page_of', { n, of })
+        };
         const cl = this.csvLang();
         const tc = (k) => t(k, null, cl);
-        const csvHeader = [tc('ui.statements.date'), tc('ui.statements.what'), tc('ui.statements.bill_no'), tc(this.partyKind === 'supplier' ? 'ui.statements.bought_col' : 'ui.statements.sold_col'), tc('ui.statements.paid_col'), tc('ui.statements.balance')];
-        const csvRows = l.rows.map(r => [toLocalISODate(new Date(r.t)), this.kindLabel(r.kind, cl), r.billNo, r.debit || '', r.credit || '', r.balance]);
-        return { title, html, share, csvHeader, csvRows };
+        const csvHeader = [tc('ui.statements.date'), tc('ui.statements.what'), tc('ui.statements.bill_no'), tc(soldKey), tc('ui.statements.paid_col'), tc('ui.statements.balance')];
+        const csvRows = rows.map(e => [toLocalISODate(new Date(e.t)), this.kindLabel(e.kind, cl), e.billNo, e.debit || '', e.credit || '', e.balance]);
+        return { title, html, printHtml, share, caption, statement, phone: l.phone, csvHeader, csvRows };
     },
 
     renderItem() {
@@ -472,9 +528,40 @@ export const StatementsManager = {
     },
 
     shareWhatsApp() {
+        if (this.kind === 'party' && this.current?.statement) return this.shareParty();
         if (!this.current || !this.current.share) return Promise.resolve(false);
         return this.exportJob('whatsapp', (stamp) => {
             openExternal(`https://wa.me/?text=${encodeURIComponent(`${stamp.shop}\n${this.current.share}\n${stampLine(stamp)}`)}`);
+        });
+    },
+
+    /**
+     * The customer's copy needs every bill for an exact opening balance (ST3-OPEN): loads them first
+     * (once a session; the export's confirm comes after, so the share or print still follows a tap).
+     * @returns {Promise<boolean>} false when they could not be loaded
+     */
+    async completeParty() {
+        if (isFullHistoryLoaded()) return true;
+        await this.loadOlder(null);
+        return isFullHistoryLoaded();
+    },
+
+    /** Party ledger on WhatsApp (ST3-SHARE): the whole statement as a PDF, to the party's own number when saved. */
+    async shareParty() {
+        if (!Exporter.allowed()) return this.exportJob('whatsapp', () => false);
+        if (!(await this.completeParty()) || !this.current?.statement) return false;
+        const cur = this.current;
+        return this.exportJob('whatsapp', (stamp) => {
+            let blob;
+            try {
+                blob = statementPdf(cur.statement);
+            } catch (e) {
+                console.warn('Statements: PDF not made:', e?.message || e);
+                UIManager.showToast(t('msg.statements.pdf_failed'), 'warning');
+                openExternal(whatsAppReminderUrl(cur.caption ? `${cur.caption}\n${cur.share}` : cur.share, cur.phone));
+                return true;
+            }
+            return shareStatementPdf({ blob, filename: exportFilename(stamp, 'party', 'pdf'), phone: cur.phone, caption: cur.caption });
         });
     },
 
@@ -487,10 +574,13 @@ export const StatementsManager = {
         });
     },
 
-    print() {
-        if (!this.current) return Promise.resolve(false);
+    /** Print / PDF. The party ledger prints the customer's copy: shop name on top, no stamp or internal checks (ST-3). */
+    async print() {
+        if (!this.current) return false;
+        if (this.kind === 'party' && this.current.printHtml && Exporter.allowed() && !(await this.completeParty())) return false;
+        const cur = this.current;
         return this.exportJob('print', (stamp) => Exporter.printPage({
-            title: this.current.title, html: this.current.html, stampText: stampLine(stamp), lang: getLang()
+            title: cur.title, html: cur.printHtml || cur.html, stampText: cur.printHtml ? '' : stampLine(stamp), lang: getLang()
         }));
     }
 };

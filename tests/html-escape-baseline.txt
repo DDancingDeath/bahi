@@ -202,7 +202,10 @@ www/js/modules/statements.js: Array.from({ length: 24 }, (_, i) => monthKeyOf(mo
 www/js/modules/statements.js: Number.isFinite(from) ? from : 'null' ← from
 www/js/modules/statements.js: b.from ← b = monthBounds(this.month) (markup via this.notLoaded)
 www/js/modules/statements.js: c !== undefined ? ` (${c})` : '' ← c
+www/js/modules/statements.js: cur.html ← cur = this.current (sink)
+www/js/modules/statements.js: cur.printHtml ← cur = this.current (sink)
 www/js/modules/statements.js: d.getTime() (markup via this.notLoaded)
+www/js/modules/statements.js: extra
 www/js/modules/statements.js: id ? ` data-metric-export="${id}"` : '' ← id
 www/js/modules/statements.js: k
 www/js/modules/statements.js: m.M1.total ← m = moneySummary({ ...this.src(), items: AppState.items || [], base, sessions: sessi (markup via map(([k, v, id, perm]) => `<div class="ins-line${/eq$|kept|net_money/.test(k) ? ' ins-total' : ''}${id ? '' : ' ins-sub'}"${perm ? ` data-perm="))
@@ -221,9 +224,10 @@ www/js/modules/statements.js: m.M6.total ← m = moneySummary({ ...this.src(), i
 www/js/modules/statements.js: m.M7 ← m = moneySummary({ ...this.src(), items: AppState.items || [], base, sessions: sessi (markup via map(([k, v, id, perm]) => `<div class="ins-line${/eq$|kept|net_money/.test(k) ? ' ins-total' : ''}${id ? '' : ' ins-sub'}"${perm ? ` data-perm="))
 www/js/modules/statements.js: m.M8.total ← m = moneySummary({ ...this.src(), items: AppState.items || [], base, sessions: sessi (markup via map(([k, v, id, perm]) => `<div class="ins-line${/eq$|kept|net_money/.test(k) ? ' ins-total' : ''}${id ? '' : ' ins-sub'}"${perm ? ` data-perm="))
 www/js/modules/statements.js: m.M9 ← m = moneySummary({ ...this.src(), items: AppState.items || [], base, sessions: sessi (markup via map(([k, v, id, perm]) => `<div class="ins-line${/eq$|kept|net_money/.test(k) ? ' ins-total' : ''}${id ? '' : ' ins-sub'}"${perm ? ` data-perm="))
+www/js/modules/statements.js: mark
 www/js/modules/statements.js: n.html ← n = this.notLoaded(name, null)
 www/js/modules/statements.js: perm ? ` data-perm="${perm}"` : '' ← perm
-www/js/modules/statements.js: this.current.html (sink)
+www/js/modules/statements.js: r.from ← r = ledgerRange(this.partyPreset, { from: this.partyFrom, to: this.partyTo }) (markup via this.notLoaded)
 www/js/modules/statements.js: this.current.html (sink)
 www/js/modules/statements.js: totals.duePaid ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
 www/js/modules/statements.js: totals.dueReceived ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))

@@ -43,7 +43,7 @@ import {
     AGING_BUCKETS, DUE_FILTERS, ageInDays, bucketIndex, buildAging, chaseFirst, dueRows, filterBillsByBucket, sortParties
 } from '../utils/aging.js';
 import { partyNameKey } from '../utils/parties.js';
-import { can } from '../utils/role-access.js';
+import { can, canOpenTab } from '../utils/role-access.js';
 import {
     buildReminderText, buildStatement, normalizePhone, whatsAppReminderUrl
 } from '../utils/due-reminder.js';
@@ -378,6 +378,14 @@ export class OutstandingManager {
         document.getElementById('dueList')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
     }
 
+    /** Statement in a party's ⋯ menu: the Party ledger of that party (ST-5), customers or suppliers as the list shown. */
+    static openLedger(partyKey) {
+        const kind = this.dueFilter() === 'purchase' ? 'supplier' : 'customer';
+        return Promise.resolve(window.app?.statements?.selectParty(partyKey, kind))
+            .then(() => window.app?.nav?.showTab('statements-party'))
+            .catch(err => console.warn('Dues: party ledger not opened:', err?.message || err));
+    }
+
     /** Call a party whose bills carry a phone (U-20). */
     static callParty(partyKey) {
         const { party } = this.findParty(partyKey);
@@ -457,10 +465,12 @@ export class OutstandingManager {
 
         const parties = sortParties(aging.parties, this.agingSort)
             .filter(p => !this.agingBucket || p.bills.some(b => AGING_BUCKETS[b.bucket].key === this.agingBucket));
+        // One statement per party (ST-5): Statement opens the Party ledger when this role may open Statements
+        const ledger = canOpenTab('statements', AppState.userRole, AppState.settings?.roleAccess);
         const rows = parties.map(p => {
             const phone = normalizePhone(p.phone);
             const more = `${isPayable ? '' : `<button type="button" class="btn btn-sm btn-ghost aging-remind" data-onclick="outstanding.sendReminder('${attr(p.key)}')">${icon('wa', 'i-sm i-fill')}${tt('ui.outstanding.remind')}</button>`}
-                        <button type="button" class="btn btn-sm btn-ghost" data-onclick="outstanding.printStatement('${attr(p.key)}')">${icon('file', 'i-sm')}${tt('ui.outstanding.statement')}</button>`;
+                        <button type="button" class="btn btn-sm btn-ghost" data-onclick="outstanding.${ledger ? 'openLedger' : 'printStatement'}('${attr(p.key)}')">${icon('file', 'i-sm')}${tt('ui.outstanding.statement')}</button>`;
             return `
             <div class="aging-party row aging-b${p.bucket}">
                 <span class="lead-icon aging-avatar" data-initials="${esc(initials(p.name))}" aria-hidden="true">${p.name ? '' : icon('user')}</span>

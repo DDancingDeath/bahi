@@ -11759,6 +11759,12 @@ div.ins-wide,
 .st-balance { margin: 0 0 var(--sp-4); }
 .st-balance > .hero-fig { margin-bottom: var(--sp-2); }
 .st-match { margin-top: var(--sp-2); }
+/* Party ledger (ST-1): the party and the period in one row; the chosen days on one more row */
+.st-picks { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
+.st-picks > .form-control { flex: 1 1 0; min-width: 0; min-height: 44px; }
+.st-picks > .st-range-pick { flex: 0 0 auto; width: auto; max-width: 45%; }
+.st-ledger .st-sum td { font-weight: var(--w-strong); }
+.st-loaded { display: flex; align-items: center; gap: var(--sp-1); margin: 0 0 var(--sp-2); }
 
 /* Period A vs period B, saved ranges, summary (#140) */
 .ins-abbar { width: 100%; }
@@ -11800,6 +11806,7 @@ div.ins-wide,
   .st-ledger .st-paid { grid-area: paid; text-align: left; color: var(--ink-2); font-size: var(--fs-sm); }
   .st-ledger .st-sold:not(:empty)::before,
   .st-ledger .st-paid:not(:empty)::before { content: attr(data-label) " "; color: var(--ink-3); }
+  .st-ledger .st-sum td:empty { display: none; }
   .st-ledger .st-bal { grid-area: bal; align-self: center; font-weight: var(--w-strong); white-space: nowrap; }
 
   /* Day book (N-20): time and kind, then bill · party · note and any due; the amount always on the right */

@@ -13,7 +13,7 @@ import { StatementsManager } from '../modules/statements.js';
 import { MoneyManager } from '../modules/money.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { AppState } from '../utils/state.js';
-import { dayBook, partyLedger, partyChoices, itemLedger, exportLines, accountantLines, toCsv, csvCell, plainLabel, isoMinute, CSV_ENGLISH_KEY } from '../utils/statements.js';
+import { dayBook, partyLedger, partyChoices, ledgerRange, itemLedger, exportLines, accountantLines, toCsv, csvCell, plainLabel, isoMinute, CSV_ENGLISH_KEY } from '../utils/statements.js';
 import { t } from '../i18n/index.js';
 import { moneySummary } from '../utils/business-metrics.js';
 import { normalizePartyName } from '../utils/aging.js';
@@ -22,6 +22,8 @@ import * as openExternalMod from '../utils/open-external.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { AuditService } from '../services/audit.js';
 import { Exporter } from '../services/exporter.js';
+import * as statementShare from '../services/statement-share.js';
+import { pageSlices } from '../services/statement-share.js';
 
 const ROOT = path.resolve(__dirname, '../../..');
 const FIX = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/calculations/shop-month.json'), 'utf8'));
@@ -50,7 +52,7 @@ beforeEach(() => {
     document.body.innerHTML = TEMPLATE;
     MoneyManager.sessionCache = new Map();
     jest.spyOn(FirebaseService, 'loadCashSessionsBetween').mockResolvedValue([]);
-    Object.assign(StatementsManager, { kind: null, day: null, month: null, partyKind: 'customer', partyKey: null, itemKey: null, csvFrom: null, csvTo: null, current: null });
+    Object.assign(StatementsManager, { kind: null, day: null, month: null, partyKind: 'customer', partyKey: null, partyPreset: 'this-month', partyFrom: null, partyTo: null, itemKey: null, csvFrom: null, csvTo: null, current: null });
 });
 afterEach(() => {
     jest.useRealTimers();
@@ -483,4 +485,104 @@ test('CSV labour of an old bill with only `labour` adds up to M7 (round-3 review
     const m = moneySummary({ ...src, base: { state: {}, from: -Infinity } }, r);
     expect(m.M7).toBe(6);
     expect(lines.reduce((a, l) => a + l.labour, 0)).toBe(m.M7);
+});
+
+describe('party ledger for a period (ST-1, ST-3)', () => {
+    const at = (y, m, d, h = 10) => new Date(y, m - 1, d, h).getTime();
+    const iso = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    // Bill A on 1 Sep: ₹1,000, ₹200 paid with it, ₹300 on 10 Sep, ₹100 on 5 Oct; bill B on 3 Oct: ₹500 unpaid
+    const SRC = {
+        purchases: [],
+        wholesaleSales: [
+            { id: 'a', billNumber: 'W-A', customerName: 'Sample Buyer', customerPhone: '9876500011', timestamp: at(2026, 9, 1), total: 1000,
+                payment: { cash: 600, online: 0, due: 400 },
+                payments: [{ id: 'p1', amount: 300, cash: 300, online: 0, at: at(2026, 9, 10) }, { id: 'p2', amount: 100, cash: 100, online: 0, at: at(2026, 10, 5) }] },
+            { id: 'b', billNumber: 'W-B', customerName: 'Sample Buyer', timestamp: at(2026, 10, 3), total: 500, payment: { cash: 0, online: 0, due: 500 } }
+        ],
+        retailSales: []
+    };
+    const KEY = normalizePartyName('Sample Buyer');
+
+    test('ST3-RANGE: This month, Last month, This FY and chosen days', () => {
+        const now = new Date(2026, 9, 21, 15);
+        expect(ledgerRange('this-month', {}, now)).toMatchObject({ preset: 'this-month', from: new Date(2026, 9, 1).getTime(), to: new Date(2026, 9, 22).getTime(), first: '2026-10-01', last: '2026-10-21' });
+        expect(ledgerRange('last-month', {}, now)).toMatchObject({ from: new Date(2026, 8, 1).getTime(), to: new Date(2026, 9, 1).getTime(), first: '2026-09-01', last: '2026-09-30' });
+        expect(ledgerRange('this-fy', {}, now)).toMatchObject({ from: new Date(2026, 3, 1).getTime(), first: '2026-04-01', last: '2026-10-21' });
+        // January is still in the FY that began the April before
+        expect(ledgerRange('this-fy', {}, new Date(2027, 0, 5))).toMatchObject({ first: '2026-04-01', last: '2027-01-05' });
+        expect(ledgerRange('last-month', {}, new Date(2027, 0, 5))).toMatchObject({ first: '2026-12-01', last: '2026-12-31' });
+        // Chosen days: either order, both included, never past today
+        expect(ledgerRange('custom', { from: '2026-10-10', to: '2026-09-15' }, now)).toMatchObject({ preset: 'custom', first: '2026-09-15', last: '2026-10-10', to: new Date(2026, 9, 11).getTime() });
+        expect(ledgerRange('custom', { from: '2026-10-01', to: '2026-12-31' }, now)).toMatchObject({ last: '2026-10-21', to: new Date(2026, 9, 22).getTime() });
+        // Not two dates, or starting after today: This month
+        expect(ledgerRange('custom', { from: '2026-11-01', to: '2026-11-05' }, now).preset).toBe('this-month');
+        expect(ledgerRange('custom', { from: '', to: '2026-10-05' }, now).preset).toBe('this-month');
+        expect(ledgerRange('nonsense', {}, now).preset).toBe('this-month');
+    });
+
+    test('ST3-OPEN: the opening balance is everything before the start; opening + rows = closing = Dues', () => {
+        const oct = ledgerRange('this-month', {}, new Date(2026, 9, 21, 15));
+        const l = partyLedger(SRC, KEY, 'customer', { from: oct.from, to: oct.to });
+        expect(l.opening).toBe(500);
+        expect(l.rows.map(r => [r.kind, r.debit, r.credit, r.balance])).toEqual([['bill', 500, 0, 1000], ['payment', 0, 100, 900]]);
+        expect(l.closing).toBe(900);
+        expect(l.closing).toBe(l.due);
+        const sep = ledgerRange('last-month', {}, new Date(2026, 9, 21, 15));
+        const s = partyLedger(SRC, KEY, 'customer', { from: sep.from, to: sep.to });
+        expect(s.opening).toBe(0);
+        expect(s.closing).toBe(500);
+        // The next period opens where this one closed
+        expect(partyLedger(SRC, KEY, 'customer', { from: sep.to, to: oct.to }).opening).toBe(s.closing);
+        expect(l.phone).toBe('919876500011');
+    });
+
+    test('the page: opening and closing rows; the customer copy has no internal check or stamp; past periods skip the Dues check', async () => {
+        AppState.salesHistory = copy(SRC.wholesaleSales);
+        AppState.retailSalesHistory = [];
+        AppState.settings = { shopName: 'Sample Shop' };
+        StatementsManager.openParty(KEY, 'customer');
+        const doc = document.getElementById('statementsDoc');
+        const rows = [...doc.querySelectorAll('tbody tr')].map(tr => tr.querySelector('.st-what').textContent);
+        expect(rows[0]).toBe('Opening balance');
+        expect(rows[rows.length - 1]).toBe('Closing balance');
+        expect(doc.textContent).toMatch(/Matches Dues/);
+        expect(StatementsManager.current.printHtml).not.toMatch(/Matches Dues|st-match/);
+        expect(StatementsManager.current.printHtml).toMatch(/Sample Shop/);
+        expect(StatementsManager.current.csvRows[0]).toEqual([iso(new Date(2026, 9, 1).getTime()), 'Opening balance', '', '', '', 500]);
+        jest.spyOn(AuditService, 'note').mockImplementation(() => {});
+        jest.spyOn(UIManager, 'showModal').mockResolvedValue(true);
+        const w = { write: jest.fn(), close: jest.fn() };
+        jest.spyOn(window, 'open').mockReturnValue({ document: w, print: jest.fn() });
+        await StatementsManager.print();
+        expect(w.write.mock.calls[0][0]).not.toMatch(/Exported|By:|Matches Dues/);
+        StatementsManager.set('partyPreset', 'last-month');
+        expect(doc.textContent).not.toMatch(/Matches Dues/);
+        StatementsManager.set('partyPreset', 'custom');
+        expect([StatementsManager.partyFrom, StatementsManager.partyTo]).toEqual(['2026-09-01', '2026-09-30']);
+        expect(document.querySelectorAll('#statementsControls .st-range-days input[type="date"]').length).toBe(2);
+    });
+
+    test('WhatsApp sends the whole statement as a PDF to the party\'s own number, without the export stamp', async () => {
+        AppState.salesHistory = copy(SRC.wholesaleSales);
+        AppState.retailSalesHistory = [];
+        AppState.settings = { shopName: 'Sample Shop' };
+        jest.spyOn(AuditService, 'note').mockImplementation(() => {});
+        jest.spyOn(UIManager, 'showModal').mockResolvedValue(true);
+        jest.spyOn(statementShare, 'statementPdf').mockReturnValue(new Blob(['%PDF']));
+        const saved = jest.spyOn(Exporter, 'saveBlob').mockResolvedValue(true);
+        const open = jest.spyOn(openExternalMod, 'openExternal').mockImplementation(() => 'tab');
+        StatementsManager.openParty(KEY, 'customer');
+        expect(await StatementsManager.shareWhatsApp()).toBe(true);
+        expect(statementShare.statementPdf.mock.calls[0][0].rows.length).toBe(4);
+        expect(saved.mock.calls[0][1]).toMatch(/_party_.*\.pdf$/);
+        const url = open.mock.calls[0][0];
+        expect(url.startsWith('https://wa.me/919876500011?text=')).toBe(true);
+        expect(decodeURIComponent(url)).not.toMatch(/Exported|By:|9876500011\n|Matches/);
+    });
+
+    test('PDF pages: the first holds fewer rows (header), the rest follow', () => {
+        expect(pageSlices(0)).toEqual([[0, 0]]);
+        expect(pageSlices(5, { first: 3, rest: 4 })).toEqual([[0, 3], [3, 5]]);
+        expect(pageSlices(11, { first: 3, rest: 4 })).toEqual([[0, 3], [3, 7], [7, 11]]);
+    });
 });
