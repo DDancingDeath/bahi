@@ -29,7 +29,7 @@ test('the owner records an advance and the rest; the month goes part-paid, then 
     await clickAfterTyping(page, '#wpSave');
     await expect(page.locator('#toast')).toHaveText(`₹3,000 recorded for ${name}`, { timeout: 30000 });
     await expect(row(page, name).locator('[data-wp-state]')).toHaveText('Part-paid, ₹3,000 of ₹9,000');
-    await expect(row(page, name)).toContainText('₹6,000 still to pay');
+    await expect(page.locator('#wpDetail')).toContainText('₹6,000 still to pay');
 
     // WP-11: Today shows the salaries still to pay (the page's "Still to pay"), and its button opens the page
     const toPay = (await page.locator('#workersBody [data-wp="WP-9"]').textContent()).trim();
@@ -48,7 +48,8 @@ test('the owner records an advance and the rest; the month goes part-paid, then 
     await page.fill('#wpAmount', '8000');
     await clickAfterTyping(page, '#wpSave');
     await expect(row(page, name).locator('[data-wp-state]')).toHaveText('Paid', { timeout: 30000 });
-    await expect(row(page, name)).toContainText('Advance ₹2,000 carried to next month');
+    await expect(row(page, name)).toContainText('Advance ₹2,000');
+    await expect(page.locator('#wpDetail')).toContainText('Advance ₹2,000 carried to next month');
 
     const doc = (await listDocs('dev_workers')).find(w => w.name === name);
     expect(doc).toMatchObject({ active: true, pays: [{ amount: 9000 }] });
@@ -68,7 +69,7 @@ test('the owner records an advance and the rest; the month goes part-paid, then 
     await page.evaluate(() => window.app.i18n.setLang('hi'));
     await expect(page.locator('#workers h2')).toHaveText('दल');
     await expect(row(page, name).locator('[data-wp-state]')).toHaveText('चुकाया');
-    await expect(row(page, name)).toContainText('एडवांस ₹2,000 अगले महीने में गया');
+    await expect(row(page, name)).toContainText('एडवांस ₹2,000');
     await page.evaluate(() => window.app.i18n.setLang('en'));
     expect(problems.pageErrors).toEqual([]);
     expect(problems.consoleErrors).toEqual([]);

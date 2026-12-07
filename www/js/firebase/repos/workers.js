@@ -13,10 +13,13 @@ const docs = () => entryDocs('workers');
 export const loadWorkers = () => docs().load();
 
 /**
- * @param {{name: string, startMonth: string, pay: number}} w
+ * @param {{name: string, startMonth: string, pays: Array<{from: string, amount: number}>}} w
  * @returns {Promise<string>} the new id
  */
-export const addWorker = ({ name, startMonth, pay }) => docs().create({ name, startMonth, active: true, pays: [{ from: startMonth, amount: pay }] });
+export const addWorker = ({ name, startMonth, pays }) => docs().create({ name, startMonth, active: true, pays });
+
+/** A member added by mistake, with nothing recorded (firestore.rules: owner only). */
+export const deleteWorker = (id) => docs().deleteDoc(id);
 
 /**
  * Name, start month, pay steps or active flag.

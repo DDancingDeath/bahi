@@ -14,13 +14,16 @@ words changed: the route stays `#workers` and the stored names (`workers`, `work
 Salaries expense type) are unchanged. Labour on Today and Money (मज़दूरी, paid to labourers) is a different
 thing and keeps its name.
 
-**Members.** Tap **Add member** for each person on monthly pay with a name, the monthly pay in whole rupees and the month
-the pay starts from. **Edit** changes the name, the start month or the pay: a new pay counts from the
-month you choose, and earlier months keep the old pay (WP-1). **Mark as left** stops the pay after the
-last month you choose; what is still owed, or an advance, stays. **Working again** restarts the last
-pay from this month.
+**Members.** Tap **Add member** for each person on monthly pay with a name, the monthly pay in whole rupees and the day
+they **started on**: started after the 1st, the first month pays only its days from then (WP-13; a wrong day or pay: delete the member and add them again
+while nothing is recorded). Open a member
+and tap **⋯** for **Edit** (name, start month or pay: a new pay counts from the month you choose, and earlier months
+keep the old pay, WP-1), **Mark as left** (the **last day worked**: that month pays its days up to it, then no pay;
+what is still owed, or an advance, stays), **Working again** (the pay before leaving, from the month you choose) and
+**Delete member** (only while nothing is recorded, for someone added by mistake). Members who left with nothing owed
+either way fold into one closed **Members who left** row. The open member's details sit right under their row.
 
-**Recording pay.** Open a member and tap **Record pay or advance**: the amount, Pay or Advance, the
+**Recording pay.** Open a member and tap **Record pay or advance**: the amount (what is still to pay, to start with), Pay or Advance, the
 month's pay it counts towards (this month by default), the date it was given, **Cash** or **Online** (always pick one; nothing is chosen for you) and an optional note. A month can
 have several entries (an advance mid-month, a part, the rest); each counts towards its month (WP-2).
 
@@ -33,18 +36,23 @@ the cash drawer (Expected cash goes down by it). Online pay never changes the dr
 **Void** takes a wrong entry off together with its expense (voiding the expense in Expenses does the
 same; only the owner can void a salary expense). Entries recorded before this have a **Not counted in
 Money** mark: they are in no Money figure until you tap **Add to Money figures** on each one. Salary
-expenses are listed in Expenses like any other business expense.
+expenses are listed in Expenses like any other business expense; voiding one there updates this page and
+Today at once. Crew pay is never Labour (मज़दूरी): it is the Salaries row of Money, not Labour paid.
 
 **Each month** a member is **Paid**, **Part-paid, ₹X of ₹Y** or **₹Y due** (WP-6). Y is the month's
 pay plus anything still owed from earlier months (WP-3), and X what is covered: paid this month plus
 any advance carried in (WP-4). What is left carries to the next month (WP-5): "₹X still to pay" when
 less was paid, "Advance ₹X carried to next month" when more was paid; that advance pays the next
 month's pay first. **Month by month** lists each month's pay, what was paid, the advance used, the
-state and the balance carried on; **Payments and advances** lists every entry.
+state in a word, with what is left or carried under it; **Payments and advances** lists every entry. The
+state's colour: green paid; amber or red when the oldest unpaid month is over 30 or 90 days old (WP-6).
+
+**Share** sends the month shown as WhatsApp text: the pay, anything owed from before or taken from an advance,
+each payment with its date, and what is left or carried on.
 
 **The cards** for the month shown (‹ › change the month): pay for the month (WP-7), paid out in the month,
-the money given in the month whatever month it was for (WP-8), still to pay (WP-9) and advances
-carried (WP-10), and how many members are paid, part-paid and due.
+the money given in the month whatever month it was for (WP-8), still to pay (WP-9) and, when there are any,
+advances carried (WP-10), and how many members are due, part-paid and paid (only the states there are).
 
 **On Today.** A month's pay counts as due from the 1st of that month: from then on, while someone is
 still to be paid, Today shows **Salaries due** with the total and how many crew members (WP-11), and

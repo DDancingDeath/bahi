@@ -1,13 +1,13 @@
-/* Workers / Salaries (#373). Loaded on demand by js/modules/workers.js, not linked from index.html. */
+/* Crew / Salaries (#373). Loaded on demand by js/modules/workers.js, not linked from index.html. */
 .workers-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); max-width: 900px; }
 .workers-page h2, .workers-page h3, .workers-page h4 { margin: 0; }
 .workers-page .row-title, .workers-page .row-meta { display: block; }
-/* The open worker is marked with a bar: on the soft accent fill some themes' meta text loses contrast */
+/* The open member is marked with a bar: on the soft accent fill some themes' meta text loses contrast */
 .wp-list .row.selected { background: none; box-shadow: var(--stripe-sm) var(--accent); }
 .wp-month { display: flex; align-items: center; gap: var(--sp-2); }
 .wp-counts { margin: 0; font-size: var(--fs-sm); }
 .wp-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-/* Counts on the left, Add worker on the right above the list (as Rentals' toolbars) */
+/* Counts on the left, Add member on the right above the list (as Rentals' toolbars) */
 .wp-list-head { align-items: center; justify-content: space-between; }
 .wp-list-head .wp-add { margin-left: auto; }
 .wp-list .row-trail { display: grid; justify-items: end; gap: var(--sp-1); }
@@ -20,9 +20,19 @@
 
 @media (min-width: 1024px) {
     .wp-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .wp-form h3, .wp-form .wp-actions, .wp-form p { grid-column: 1 / -1; }
+    .wp-form h3, .wp-form .wp-actions, .wp-form p, .wp-form .wp-hint { grid-column: 1 / -1; }
 }
 .wp-pick-label { color: var(--ink-2); font-size: var(--fs-sm); font-weight: var(--w-label); }
 .wp-exp-list { max-height: 18rem; overflow-y: auto; }
 .wp-exp-list .row { cursor: pointer; }
 .wp-hint { display: flex; align-items: center; gap: var(--sp-1); margin: 0; }
+/* A label with its ⓘ on one line */
+.wp-label { display: flex; align-items: center; gap: var(--sp-1); }
+/* Month by month: what is left or carried, and the advance used, under the cell's main figure */
+.wp-sub { display: block; font-size: var(--fs-caption); white-space: normal; }
+.workers-page .wp-months td:last-child { white-space: normal; }
+.wp-months .tag { white-space: nowrap; }
+.wp-detail-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+/* An entry's buttons go under its text on a phone, never squeezing the text to nothing */
+.wp-entries .row { flex-wrap: wrap; }
+.wp-entries .row-main { flex: 1 1 12rem; }

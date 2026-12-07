@@ -9,6 +9,8 @@ import { expenseDateFields } from '../../www/js/utils/expense-entry.js';
 import { moneySummary } from '../../www/js/utils/business-metrics.js';
 import { todaySummary } from '../../www/js/utils/calc/today.js';
 import { drawerDay, expectedCash } from '../../www/js/utils/calc/cash.js';
+import { labourPaidIn } from '../../www/js/utils/business-metrics.js';
+import { paySummary } from '../../www/js/utils/worker-pay.js';
 
 const DAY = '2026-11-20';
 const NOW = new Date(2026, 10, 20, 11, 0, 0);
@@ -125,5 +127,30 @@ describe('worker pay (WP-12): the same rule, type "Salaries"', () => {
             expect([linked.C3, linked.T8]).toEqual(mode === 'cash' ? [base.C3 + 6000, base.T8 + 6000] : [base.C3, base.T8]);
         }
         expect(linkCandidates([{ ...byHand('cash'), workerId: 'w1', workerPayId: 'p' }], { day: DAY, amount: 1240 })).toEqual([]);
+    });
+});
+
+describe('crew pay against Money, Today and Labour (audit 2026-12-08)', () => {
+    const worker = { id: 'w1', name: 'Ramu', startMonth: '2026-10', active: true, pays: [{ from: '2026-10', amount: 9000 }] };
+    const entries = [
+        { id: 'a', month: '2026-10', date: '2026-11-02', amount: 9000, kind: 'pay', mode: 'cash' },
+        { id: 'b', month: '2026-11', date: DAY, amount: 3000, kind: 'advance', mode: 'online' },
+        { id: 'c', month: '2026-11', date: '2026-11-30', amount: 6000, kind: 'pay', mode: 'cash' }
+    ];
+    const expenses = entries.map(e => salaryExpense(worker, e, { now: NOW }));
+    const mazdoori = { id: 'l1', type: 'Labour', amount: 400, category: 'business', paymentMode: 'cash', ...expenseDateFields(DAY, NOW), timestamp: NOW.getTime() };
+
+    test('paid out in the month (WP-8) = Money\'s Salaries row for that month, every entry saved with its expense', () => {
+        const wp8 = paySummary([{ ...worker, entries }], '2026-11').paidOut;
+        const m = moneySummary({ expenses: [tea, mazdoori, ...expenses] }, MONTH);
+        expect(wp8).toBe(18000);
+        expect(m.M4.byCategory.find(x => x.category === SALARIES_TYPE).total).toBe(wp8);
+    });
+
+    test('crew pay is never labour (मज़दूरी): Labour paid (M20, T-LAB-4) counts only the Labour expense; Today counts each once', () => {
+        expect(labourPaidIn([tea, mazdoori, ...expenses], MONTH.from, MONTH.to).amount).toBe(400);
+        const t = todaySummary({ expenses: [tea, mazdoori, expenses[1]], today: NOW });
+        expect(t.labour.paid.amount).toBe(400);
+        expect(t.businessExpenses).toBe(60 + 400 + 3000);
     });
 });

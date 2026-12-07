@@ -74,6 +74,9 @@ export function payDueReminder(store, uid, month) {
  */
 export const payDueStale = (store, uid, now = new Date()) => stale(store, PAY_KEY, uid, now);
 
+/** True when this phone keeps salaries due for this owner (Crew was opened here). @param {Storage} store @param {string} uid */
+export const payDueKept = (store, uid) => !!kept(store, PAY_KEY, uid);
+
 /**
  * @param {Storage} store
  * @param {{uid: string, days: Record<string, {count: number, due: number, nobill: number}>, at?: number}} s
