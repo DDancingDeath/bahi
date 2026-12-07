@@ -15,7 +15,8 @@ Salaries expense type) are unchanged. Labour on Today and Money (मज़दू
 thing and keeps its name.
 
 **Members.** Tap **Add member** for each person on monthly pay with a name, the monthly pay in whole rupees and the day
-they **started on**: started after the 1st, the first month pays only its days from then (WP-13). Open a member
+they **started on**: started after the 1st, the first month pays only its days from then (WP-13; a wrong day or pay: delete the member and add them again
+while nothing is recorded). Open a member
 and tap **⋯** for **Edit** (name, start month or pay: a new pay counts from the month you choose, and earlier months
 keep the old pay, WP-1), **Mark as left** (the **last day worked**: that month pays its days up to it, then no pay;
 what is still owed, or an advance, stays), **Working again** (the pay before leaving, from the month you choose) and
