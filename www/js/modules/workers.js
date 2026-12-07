@@ -192,8 +192,10 @@ function renderPayForm(item) {
 function renderEditForm(worker) {
     const rejoining = state.rejoining && worker.active === false;
     const hidePay = worker.active === false && !rejoining;
-    // In the start month with a pay already set from the next month (a part first month, WP-13), a new pay counts from then
-    const from = !rejoining && thisMonth() === worker.startMonth && hasPayFrom(worker, addMonthKey(thisMonth(), 1)) ? addMonthKey(thisMonth(), 1) : thisMonth();
+    // From this month, or the start month when it is later; with a pay already set from the month after the start
+    // (a part first month, WP-13), a new pay counts from then, so saving unchanged keeps the steps as saved
+    const base = rejoining || thisMonth() >= worker.startMonth ? thisMonth() : worker.startMonth;
+    const from = !rejoining && base === worker.startMonth && hasPayFrom(worker, addMonthKey(base, 1)) ? addMonthKey(base, 1) : base;
     const pay = rejoining ? payBeforeLeaving(worker.pays) : payFor(worker, from);
     const stop = hidePay ? leftFrom(worker.pays) : null;
     const startMax = stop ? ` max="${esc(addMonthKey(stop, -1))}"` : '';
