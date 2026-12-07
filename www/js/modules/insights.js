@@ -373,6 +373,10 @@ export const InsightsManager = {
 
     /** I9 needs the season calendar (rateStats, loaded before To do draws) and stock that is not still updating. */
     renderStockUp() {
+        if (!this.seasonDocs && this.maySeasons() && !this.seasonLoading) {
+            // The first load failed (offline): try again, and draw the cards when it arrives.
+            this.loadSeasons().then(() => { if (this.isOpen() && this.section === 'actions') this.render(); }).catch(() => {});
+        }
         if (!this.seasonDocs || AppState.stockReady === false) {
             this.html('insightsActionsStock', '');
             return;

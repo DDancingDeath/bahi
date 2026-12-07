@@ -19,4 +19,4 @@ where it does nothing. "Compare with…" and saved ranges sit behind the ⚙ but
 | What you bought (I11) | Per item: kg and **Bought for**, the purchase value after labour, paid or not. The Purchase customers table uses the same "Bought for". |
 | Overdue parties (I10) | Parties with bills **more than 30 days old** still owing, and the ₹ on those bills only (OVERDUE, owner decision, 8 Nov 2026); the same ₹ as "Overdue (> 30 days)" on Dues. |
 | Top-5 share (I12) | The five biggest parties' share of the period's total. |
-| Trends, Product traffic (RT, PT) | Rates and kg per week or month from bills and Items & rates. The running month is compared on the same days ("vs 1–8 Nov"), as on Money. |
+| Trends, Product traffic (RT, PT) | Rates and kg per week or month from bills and Items & rates. The running month is compared on the same days ("vs 1–8 Nov"), as on Money; a column is left out when that month's bills are not on the phone. |

@@ -1194,19 +1194,22 @@ export const RateTrendsManager = {
                 if (!tr.same) return t('ui.trends.vs_month', { month: label });
                 return t('ui.trends.vs_month', { month: days === 1 ? `1 ${label}` : t('ui.money.cmp_days', { month: label, day: days }) });
             };
+            // Same days of a month whose bills are not on the phone: no column rather than a column of dashes
+            const showPrev = !tr.same || tr.rows.some(r => r.vsPrev !== null);
+            const showLy = !tr.same || tr.rows.some(r => r.vsLastYear !== null);
             const cell = (s) => `${kgText(s.kg)}<div class="rt-muted">${esc(tn('ui.trends.n_bills', s.bills))}</div>`;
             const rows = tr.rows.map(r => `<tr class="rt-click${r.itemId === this.trafficItemId ? ' rt-selected' : ''}" data-item="${esc(r.itemId)}"
                 data-onclick="rateTrends.setTrafficItem('${Helpers.escapeJsAttr(r.itemId)}')">
                 <td>${esc(itemName(r.itemId))}</td><td><strong>${kgText(r.kg)}</strong></td>
                 ${TRAFFIC_KINDS.map(k => `<td>${cell(r[k])}</td>`).join('')}
                 <td>${r.bills}</td><td>${esc(moneyText(r.amount))}</td>
-                <td class="${r.vsPrev < 0 ? 'rt-neg' : ''}">${pctText(r.vsPrev)}</td>
-                <td class="${r.vsLastYear < 0 ? 'rt-neg' : ''}">${pctText(r.vsLastYear)}</td></tr>`).join('');
+                ${showPrev ? `<td class="${r.vsPrev < 0 ? 'rt-neg' : ''}">${pctText(r.vsPrev)}</td>` : ''}
+                ${showLy ? `<td class="${r.vsLastYear < 0 ? 'rt-neg' : ''}">${pctText(r.vsLastYear)}</td>` : ''}</tr>`).join('');
             el.innerHTML = `<table class="table" data-rt-table><thead><tr><th>${esc(t('ui.trends.th_item'))}</th><th>${esc(t('ui.trends.th_total_kg'))}</th>
                 ${TRAFFIC_KINDS.map(k => `<th>${esc(t(KIND_KEYS[k]))}</th>`).join('')}
                 <th>${esc(t('ui.trends.bills'))}</th><th>${esc(t('ui.trends.th_amount'))}</th>
-                <th>${esc(vsLabel(prev, tr.same?.prevDays))}</th>
-                <th>${esc(vsLabel(lastYear, tr.same?.lastYearDays))}</th></tr></thead>
+                ${showPrev ? `<th>${esc(vsLabel(prev, tr.same?.prevDays))}</th>` : ''}
+                ${showLy ? `<th>${esc(vsLabel(lastYear, tr.same?.lastYearDays))}</th>` : ''}</tr></thead>
                 <tbody>${rows}</tbody></table>
                 ${tr.more ? `<div class="rt-muted">${esc(t('ui.trends.traffic_more', { n: YEAR_MAX }))}</div>` : ''}`;
         }
