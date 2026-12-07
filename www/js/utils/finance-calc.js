@@ -24,10 +24,9 @@ import {
     eventTime, purchaseLineValue
 } from './stock-replay.js';
 import { stockValue } from './calc/stock.js';
-import { billDayTime } from './calc/cash.js';
 import { activeExpenses, activityBills, billLabour, billTotal, isOnlineExpense, isPersonalExpense, outstandingDue, readLineItem, round2 } from './money.js';
 import { saleTimePayment, dueEvents, sumDueEvents } from './due-payments.js';
-import { parseAnyBillDate } from './dates.js';
+import { billDayTime, parseAnyBillDate } from './dates.js';
 import { doubtfulRateLine, extremeRate, todaysRates } from './calc/billing.js';
 
 /** Check-line gap (₹) above which the dashboard warns "numbers don't match". */
@@ -483,7 +482,7 @@ export function computeFinanceSummary({
     const labourOf = billLabour;
     const labour = round2(purchases.reduce((a, b) => a + labourOf(b), 0));
     // M7 / profit's labour term: T-LAB-1's day rule (as Today and Money › Labour), so every screen shows one figure.
-    const labourBills = /** @type {Bill[]} */ (activityBills(sources.purchases || [])).filter(b => (from === -Infinity && to === Infinity) || inRange(billDayTime(b), from, to));
+    const labourBills = /** @type {Bill[]} */ (activityBills(sources.purchases || [])).filter(b => inRange(billDayTime(b), from, to));
     const labourCut = round2(labourBills.reduce((a, b) => a + labourOf(b), 0));
 
     let businessExp = 0;
