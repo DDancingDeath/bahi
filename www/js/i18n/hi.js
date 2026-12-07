@@ -4280,6 +4280,7 @@ export default {
     'ui.rbills.cadence_6': "हर 6 महीने",
     'ui.rbills.cadence_12': "हर साल",
     'ui.rbills.due_day': "महीने की किस तारीख को देना है (1–28)",
+    'ui.rbills.last_day': "महीने का आखिरी दिन",
     'ui.rbills.start_month': "पहला बिल किस महीने",
     'ui.rbills.expected': "आम तौर पर रकम (₹, ज़रूरी नहीं)",
     'ui.rbills.note': "नोट या खाता / उपभोक्ता नंबर (ज़रूरी नहीं)",

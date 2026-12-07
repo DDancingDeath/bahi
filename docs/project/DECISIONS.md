@@ -61,7 +61,8 @@ this repo.
 | D-032 | Expenses: Edit, saved as a replacement (nothing lost on Cancel) | Accepted |
 | D-033 | AI answers in Ask: AI first, shop data may go to Gemini, contact info never | Accepted |
 | D-034 | Recurring bills audit: paid ahead is a credit, a new usual amount keeps the past | Accepted |
-| D-035 | Crew audit: part months by days, Share on WhatsApp, oldest unpaid month colours | Accepted |
+| D-035 | Recurring bills: due on the last day of the month | Accepted |
+| D-036 | Crew audit: part months by days, Share on WhatsApp, oldest unpaid month colours | Accepted |
 
 ---
 
@@ -278,7 +279,13 @@ this repo.
 - **Not done (owner)** A due date at the month's last day (rules allow 1–28), a photo of the bill (no stored-photo pattern yet), and phone push for bills due (Today's line only): for the owner to decide.
 - **Confirmation** `tests/oracle/recurring-bills.test.js` ("audit 2026-12-07"), `recurring-bills-page.test.js` ("audit 2026-12-07").
 
-### D-035 — Crew audit: part months by days, Share on WhatsApp, oldest unpaid month colours
+### D-035 — Recurring bills: due on the last day of the month
+- **Status** Accepted · **Date** 2026-12-08 · **Decider** Owner (follow-up to D-034's "Not done": a due date at the month's last day) · **Related** #437, D-034, [calculations.md](../calculations.md) RB-1, RB-7, RB-10, RB-11, [pages/recurring.md](../pages/recurring.md), [security.md](../security.md) `rbOk`
+- **Context** The due day was 1–28 so every month has it; a bill due at the month's end had to take the 28th.
+- **Decision** A **Last day of the month** tick box under the due day (the number box keeps its number keypad and is off while ticked) stores `dueDay` 0. Each bill is then due on its month's last day in local (IST) dates (30 Nov, 31 Dec, 28 Feb, 29 Feb 2028), for every cadence; state, overdue, next due and Today's 3-day line use that date. 0 was chosen over `'last'` so the rules change is one character (`dueDay >= 0`, still an int ≤ 28; the file stays 125,896 of 126,000 bytes); the rules refuse any other value.
+- **Confirmation** `tests/oracle/recurring-bills.test.js` ("last day of the month"), `recurring-bills-page.test.js` ("last day of the month"), rules test "recurring bills: create: the shape is checked".
+
+### D-036 — Crew audit: part months by days, Share on WhatsApp, oldest unpaid month colours
 - **Status** Accepted · **Date** 2026-12-08 · **Decider** Owner ("do the same full review for the Crew page") · **Related** #373, #598, D-034, [calculations.md](../calculations.md) WP-1, WP-6, WP-12, WP-13, [pages/workers.md](../pages/workers.md), [research/crew.md](../research/crew.md)
 - **Context** An audit found: an older entry's row on a phone was a blank box (its buttons squeezed the text to nothing); the ⓘ in the pay form sat on its own line; a member's details opened below the whole list; the row said the same amount twice ("₹9,000 due" and "₹9,000 still to pay"); a member owed for months was as grey as one due today; a member who joined or left mid-month was owed the whole month; voiding a salary expense in Expenses left Today's salaries line stale until the next day; "Working again" restarted silently at the last pay; a member added by mistake could not be deleted; there was no way to send a member their month. A raise already kept the past (pay steps from a month, WP-1); a test now pins it.
 - **Decision** Part months by days (WP-13): **Started on** (Add member) and **Last day worked** (Mark as left) store that month's pay as pay × days ÷ days in the month, whole rupees, as ordinary pay steps (no new field, no rules change). Owed tags take the colour of the oldest unpaid month (Outstanding's 30 / 90 days). **Share** sends the month as WhatsApp text. Voiding a salary expense in Expenses updates the page and Today at once. **Working again** opens the edit form with the pay before leaving. **Delete member** while nothing is recorded (the rules already allowed the owner). The page shows less: one state tag per row (an advance added only when there is one), counts only for the states there are, Advances carried only above 0, four Month-by-month columns, help behind ⓘ, Record pay first with Share, Edit / Mark as left / Working again / Delete under ⋯, details under the row, members who left with nothing owed in one closed row; the pay form starts at what is still to pay.

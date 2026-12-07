@@ -1,6 +1,6 @@
 # Crew / staff pay: what other shop apps do
 
-Checked on 8 Dec 2026 for the Crew audit (D-035). Only public pages; no account was opened.
+Checked on 8 Dec 2026 for the Crew audit (D-036). Only public pages; no account was opened.
 
 | App | Staff and pay | Source |
 |---|---|---|
@@ -11,7 +11,7 @@ Checked on 8 Dec 2026 for the Crew audit (D-035). Only public pages; no account 
 
 **What a shop owner expects** (from the above): each person with their pay; paid / part-paid / due each month;
 advances that come off the next pay; the history per person; a month's statement sent on WhatsApp; a joining
-and a leaving date that count only the days worked. Bahi has all of these after D-035 (part months by days,
+and a leaving date that count only the days worked. Bahi has all of these after D-036 (part months by days,
 WP-13; Share), plus what the staff apps lack: each payment is one expense counted once in Money, Today and the
 cash drawer (WP-12), never mixed with labour (मज़दूरी).
 
