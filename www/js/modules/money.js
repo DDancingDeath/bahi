@@ -520,6 +520,13 @@ export const MoneyManager = {
     },
 
     async printSummary() {
+        // A financial year prints as Statements' FY statement (one year document for the CA), unless a period B is compared
+        const r = this.range();
+        if (r.fy && !compareTarget(this.cfg(), new Date()) && window.app?.statements && window.app?.nav) {
+            await window.app.statements.selectFy(r.fy);
+            window.app.nav.showTab('statements-fy');
+            return true;
+        }
         const lines = this.summaryNow();
         if (!lines) { UIManager.showToast(t('msg.cmp.not_loaded')); return false; }
         return PrinterService.printCanvas(summaryCanvas(lines), 'summary.png', t('ui.cmp.summary'));

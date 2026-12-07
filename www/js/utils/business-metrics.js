@@ -450,13 +450,22 @@ export function expenseCategories(expenses, from, to) {
     /** @type {Map<string, {category: string, total: number, count: number}>} */
     const out = new Map();
     businessExpensesIn(expenses, from, to).forEach(e => {
-        const key = String(e.type || '').trim() || (e.category === 'business' ? 'other' : 'untagged');
+        const key = expenseCategoryKey(e);
         const row = out.get(key) || { category: key, total: 0, count: 0 };
         row.total = round2(row.total + num(e.amount));
         row.count++;
         out.set(key, row);
     });
     return [...out.values()].sort((a, b) => b.total - a.total);
+}
+
+/**
+ * M4 category of a business expense: its `type`, else 'other' (tagged business) or 'untagged'.
+ * @param {?Expense|undefined} e
+ * @returns {string}
+ */
+export function expenseCategoryKey(e) {
+    return String(e?.type || '').trim() || (e?.category === 'business' ? 'other' : 'untagged');
 }
 
 /**

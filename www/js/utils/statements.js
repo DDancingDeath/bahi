@@ -13,8 +13,14 @@ import { saleTimePayment, entryParts, entryTime, dueEvents } from './due-payment
 import { collectEvents, createItemKeyResolver, replayWithValues, eventTime } from './stock-replay.js';
 import { partyNameKey } from './parties.js';
 import { parseAnyBillDate, toLocalISODate } from './dates.js';
-import { periodRange, customRangePreset } from './business-metrics.js';
+import { periodRange, customRangePreset, expenseCategoryKey } from './business-metrics.js';
 import { billPhone } from './bill-share.js';
+import { isLabourExpense } from './labour.js';
+
+/**
+ * @typedef {{t: ?number, kind: string, billNo: string, party: string, amount: number, cash: number, online: number, due: number, note: string,
+ *   category?: string, memo?: string}} DayRow
+ */
 
 const num = (/** @type {*} */ v) => {
     const x = typeof v === 'number' ? v : parseFloat(v);
@@ -34,11 +40,12 @@ const partyOf = (/** @type {?Rec|undefined} */ b) => String(b?.customerName ?? b
  * @param {Rec} src {purchases, wholesaleSales, retailSales, expenses, withdrawals}
  * @param {{from: number, to: number}} range
  * @param {{personal?: boolean, sessions?: Array<Rec>}} [opts] personal: false leaves personal expenses out (no personalExpenses permission)
- * @returns {{rows: Array<{t: ?number, kind: string, billNo: string, party: string, amount: number, cash: number, online: number, due: number, note: string}>,
+ * @returns {{rows: Array<DayRow>,
  *   totals: {sales: number, purchases: number, expenses: number, withdrawals: number, dueReceived: number, duePaid: number, salesCount: number, purchaseCount: number}}}
+ *   Expense and withdrawal rows also carry `category` (the expense type; 'personal'; '' for a withdrawal) and `memo` (remarks / purpose).
  */
 export function dayBook(src, { from, to }, { personal = true, sessions = [] } = {}) {
-    /** @type {Array<{t: ?number, kind: string, billNo: string, party: string, amount: number, cash: number, online: number, due: number, note: string}>} */
+    /** @type {Array<DayRow>} */
     const rows = [];
     /** @type {Object<string, number>} */
     const totals = { sales: 0, purchases: 0, expenses: 0, withdrawals: 0, dueReceived: 0, duePaid: 0, salesCount: 0, purchaseCount: 0 };
@@ -57,13 +64,18 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
         if (!personal && isPersonalExpense(e)) return;
         const amount = num(e.amount);
         const online = isOnlineExpense(e);
-        rows.push({ t, kind: isPersonalExpense(e) ? 'personal' : 'expense', billNo: '', party: String(e.personName || '').trim(), amount, cash: online ? 0 : amount, online: online ? amount : 0, due: 0, note: [e.type, e.remarks].filter(Boolean).join(' · ') });
+        const personalOne = isPersonalExpense(e);
+        rows.push({
+            t, kind: personalOne ? 'personal' : 'expense', billNo: '', party: String(e.personName || '').trim(), amount, cash: online ? 0 : amount, online: online ? amount : 0, due: 0,
+            note: [e.type, e.remarks].filter(Boolean).join(' · '),
+            category: personalOne ? 'personal' : expenseCategoryKey(e), memo: String(e.remarks || '').trim()
+        });
         totals.expenses += amount;
     });
     (src.withdrawals || []).forEach((/** @type {Rec} */ w) => {
         const t = recTime(w);
         if (t === null || t < from || t >= to) return;
-        rows.push({ t, kind: 'withdrawal', billNo: '', party: String(w.person || '').trim(), amount: num(w.amount), cash: num(w.amount), online: 0, due: 0, note: String(w.purpose || '') });
+        rows.push({ t, kind: 'withdrawal', billNo: '', party: String(w.person || '').trim(), amount: num(w.amount), cash: num(w.amount), online: 0, due: 0, note: String(w.purpose || ''), category: '', memo: String(w.purpose || '') });
         totals.withdrawals += num(w.amount);
     });
     const bills = { purchase: src.purchases || [], retail: src.retailSales || [], wholesale: src.wholesaleSales || [] };
@@ -80,33 +92,154 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
 }
 
 /** English column keys of the accountant CSV (ST6); the headers are always English. */
-export const ACCOUNTANT_COLUMNS = Object.freeze(['date', 'entry', 'bill_type', 'bill_no', 'party', 'bill_total', 'cash', 'online', 'due', 'payment_amount']);
+export const ACCOUNTANT_COLUMNS = Object.freeze(['date', 'entry', 'bill_type', 'bill_no', 'party', 'bill_total', 'cash', 'online', 'due', 'payment_amount', 'category', 'note']);
 
-/** @type {Object<string, 'bill'|'payment_received'|'payment_made'>} */
-const ACCOUNTANT_KINDS = { purchase: 'bill', retail: 'bill', wholesale: 'bill', dueReceived: 'payment_received', duePaid: 'payment_made' };
+/** @typedef {'bill'|'payment_received'|'payment_made'|'expense'|'personal_expense'|'withdrawal'} AccountantEntry */
+
+/** @type {Object<string, AccountantEntry>} */
+const ACCOUNTANT_KINDS = {
+    purchase: 'bill', retail: 'bill', wholesale: 'bill', dueReceived: 'payment_received', duePaid: 'payment_made',
+    expense: 'expense', personal: 'personal_expense', withdrawal: 'withdrawal'
+};
 
 /**
- * Accountant CSV (ST6): one row per bill of [from, to) (BILL-TOTAL, paid with the bill
- * BILL-AT-SAVE, due at the bill) and one row per due payment made in it (DUE-PAY), the
- * same rows as the day book (ST1) without expenses and withdrawals.
- * @param {Rec} src {purchases, wholesaleSales, retailSales}
+ * Accountant CSV (ST6): the day book's rows (ST1) of [from, to) for the accountant: one per bill
+ * (BILL-TOTAL, paid with the bill BILL-AT-SAVE, due at the bill), one per due payment made in it
+ * (DUE-PAY), one per expense (business by its M4 category, personal) and one per withdrawal (out of
+ * the business, not an expense). Money out of an expense or withdrawal is in `payment`.
+ * @param {Rec} src {purchases, wholesaleSales, retailSales, expenses, withdrawals}
  * @param {{from: number, to: number}} range
- * @param {{sessions?: Array<Rec>}} [opts]
- * @returns {Array<{t: ?number, entry: 'bill'|'payment_received'|'payment_made', billType: string, billNo: string, party: string,
- *   total: ?number, cash: number, online: number, due: ?number, payment: ?number}>}
+ * @param {{sessions?: Array<Rec>, personal?: boolean}} [opts] personal: false leaves personal expenses out
+ * @returns {Array<{t: ?number, entry: AccountantEntry, billType: string, billNo: string, party: string,
+ *   total: ?number, cash: number, online: number, due: ?number, payment: ?number, category: string, note: string}>}
  */
-export function accountantLines(src, range, { sessions = [] } = {}) {
-    return dayBook({ purchases: src.purchases, retailSales: src.retailSales, wholesaleSales: src.wholesaleSales }, range, { sessions }).rows
+export function accountantLines(src, range, { sessions = [], personal = true } = {}) {
+    return dayBook(src, range, { sessions, personal }).rows
         .filter(r => ACCOUNTANT_KINDS[r.kind])
         .map(r => {
             const bill = ACCOUNTANT_KINDS[r.kind] === 'bill';
             return {
                 t: r.t, entry: ACCOUNTANT_KINDS[r.kind], billType: bill ? r.kind : '', billNo: r.billNo, party: r.party,
-                total: bill ? r.amount : null, cash: r.cash, online: r.online, due: bill ? r.due : null, payment: bill ? null : r.amount
+                total: bill ? r.amount : null, cash: r.cash, online: r.online, due: bill ? r.due : null, payment: bill ? null : r.amount,
+                category: r.category || '', note: r.memo || ''
             };
         });
 }
 
+/**
+ * FY: start year of the Indian financial year (1 April – 31 March, local time) that holds `t`.
+ * @param {number|Date} t
+ * @returns {number}
+ */
+export function fyStartYear(t) {
+    const d = new Date(t);
+    return d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+}
+
+/**
+ * FY: [1 April startYear, 1 April startYear + 1) in local time, so 31 March 23:59 is the year before 1 April 00:00.
+ * @param {number} startYear
+ * @returns {{from: number, to: number}}
+ */
+export function fyRange(startYear) {
+    return { from: new Date(startYear, 3, 1).getTime(), to: new Date(startYear + 1, 3, 1).getTime() };
+}
+
+/**
+ * One bill's ledger lines (ST3): the bill or old-app balance (+), paid with the bill, later payments and
+ * write-offs (−), and "marked cleared" for the rest (at its last payment).
+ * @param {Rec} b
+ * @returns {Array<{t: number, kind: string, billNo: string, debit: number, credit: number}>}
+ */
+function billEntries(b) {
+    /** @type {Array<{t: number, kind: string, billNo: string, debit: number, credit: number}>} */
+    const entries = [];
+    const t = timeOf(b) ?? 0;
+    /** @type {number} */
+    let balance;
+    if (isOpeningRecord(b)) {
+        balance = openingAmount(b);
+        entries.push({ t, kind: 'opening', billNo: billNo(b), debit: balance, credit: 0 });
+    } else {
+        const total = billTotal(b);
+        const p = saleTimePayment(b);
+        entries.push({ t, kind: 'bill', billNo: billNo(b), debit: total, credit: 0 });
+        if (p.cash + p.online > 0) entries.push({ t, kind: 'paidAtBill', billNo: billNo(b), debit: 0, credit: round2(p.cash + p.online) });
+        balance = total - p.cash - p.online;
+    }
+    let last = t;
+    (Array.isArray(b.payments) ? b.payments : []).forEach(e => {
+        const et = entryTime(e);
+        const at = Number.isFinite(et) ? et : t;
+        const parts = entryParts(e);
+        const amount = round2(parts.cash + parts.online + parts.writeOff);
+        if (!amount) return;
+        entries.push({ t: at, kind: parts.writeOff ? 'writeOff' : 'payment', billNo: billNo(b), debit: 0, credit: amount });
+        balance -= amount;
+        last = Math.max(last, at);
+    });
+    if (b.cleared && balance > 0.5) {
+        const marked = parseAnyBillDate(b.clearedAt)?.getTime();
+        entries.push({ t: Number.isFinite(marked) ? Math.max(last, /** @type {number} */ (marked)) : last, kind: 'cleared', billNo: billNo(b), debit: 0, credit: round2(balance) });
+    }
+    return entries;
+}
+
+/**
+ * Dues at a moment (FY statement's year end): Σ over the bills dated before `at` of what was still
+ * open then, from the same ledger lines as ST3 (payments, write-offs and "marked cleared" after `at`
+ * don't count). With `at` after every payment it is O3 / O4.
+ * @param {Rec} src {purchases, wholesaleSales, retailSales}
+ * @param {number} at
+ * @returns {{receivable: number, payable: number}}
+ */
+export function duesAt(src, at) {
+    const open = (/** @type {?Array<Rec>|undefined} */ list) => round2(activeBills(list || []).reduce((sum, b) => {
+        const bal = billEntries(b).reduce((a, e) => (e.t < at ? a + e.debit - e.credit : a), 0);
+        return bal > 0.005 ? sum + bal : sum;
+    }, 0));
+    return { receivable: open([...(src.retailSales || []), ...(src.wholesaleSales || [])]), payable: open(src.purchases) };
+}
+
+/**
+ * Nothing happened in a period's moneySummary: no bill, expense, withdrawal, write-off or money in / out.
+ * @param {Rec} m moneySummary()
+ * @returns {boolean}
+ */
+export function periodIsEmpty(m) {
+    return !m.M1.count && !m.M16.count && !m.M4.count && !m.M8.count && !num(m.M9) && !num(m.M5)
+        && !num(m.M12?.total) && !num(m.M13?.total);
+}
+
+/**
+ * FY statement (ST7): a year's P&L for the accountant from Money's figures (M1–M17) of that year.
+ * Business expenses by category (M4) with labour on its own line as the profit counts it; withdrawals
+ * and personal expenses are money taken out, never expenses. gross − expenses = profit (M6).
+ * @param {Rec} m moneySummary() of the year
+ * @param {{dues?: ?{receivable: number, payable: number}}} [opts] dues at the year end (duesAt / O3, O4)
+ * @returns {{sales: number, purchases: number, openingStock: ?number, closingStock: ?number, cogs: ?number, gross: ?number,
+ *   categories: Array<{category: string, total: number, count: number}>, labour: {paid: number, cut: number, net: number},
+ *   badDebts: number, expenses: number, profit: ?number, estimate: boolean, personal: number, withdrawals: number,
+ *   dues: ?{receivable: number, payable: number}, empty: boolean}}
+ */
+export function yearStatement(m, { dues = null } = {}) {
+    /** @type {Array<{category: string, total: number, count: number}>} */
+    const all = m.M4.byCategory || [];
+    const labourCats = all.filter(c => isLabourExpense({ type: c.category }));
+    const categories = all.filter(c => !labourCats.includes(c));
+    const paid = round2(labourCats.reduce((a, c) => a + num(c.total), 0));
+    // Wages paid are a business expense in M6 (finance-calc); labour cut from the bills (M7) is shown beside it.
+    const labour = { paid, cut: round2(num(m.M7)), net: paid };
+    const expenses = round2(categories.reduce((a, c) => a + num(c.total), 0) + labour.net + num(m.M5));
+    return {
+        sales: m.M1.total, purchases: m.M16.total,
+        openingStock: m.M17 ? m.M17.opening : null, closingStock: m.M17 ? m.M17.closing : null,
+        cogs: m.M2 ?? null, gross: m.M3.total ?? null,
+        categories, labour, badDebts: num(m.M5), expenses,
+        profit: m.M6.total ?? null, estimate: (m.caveats || []).some((/** @type {Rec} */ c) => c.key === 'uncosted'),
+        personal: num(m.M8.total), withdrawals: num(m.M9), dues, empty: periodIsEmpty(m)
+    };
+}
 /**
  * Party ledger (ST3): the running balance of one party. Customers: retail +
  * wholesale bills, balance = what they owe the shop; suppliers: purchases,
@@ -133,34 +266,7 @@ export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infini
         const t = timeOf(b) ?? 0;
         const p = billPhone(b);
         if (p && t >= phoneAt) { phone = p; phoneAt = t; }
-        /** @type {number} */
-        let balance;
-        if (isOpeningRecord(b)) {
-            balance = openingAmount(b);
-            entries.push({ t, kind: 'opening', billNo: billNo(b), debit: balance, credit: 0 });
-        } else {
-            const total = billTotal(b);
-            const p = saleTimePayment(b);
-            entries.push({ t, kind: 'bill', billNo: billNo(b), debit: total, credit: 0 });
-            if (p.cash + p.online > 0) entries.push({ t, kind: 'paidAtBill', billNo: billNo(b), debit: 0, credit: round2(p.cash + p.online) });
-            balance = total - p.cash - p.online;
-        }
-        let last = t;
-        (Array.isArray(b.payments) ? b.payments : []).forEach(e => {
-            const et = entryTime(e);
-            const at = Number.isFinite(et) ? et : t;
-            const parts = entryParts(e);
-            const amount = round2(parts.cash + parts.online + parts.writeOff);
-            if (!amount) return;
-            entries.push({ t: at, kind: parts.writeOff ? 'writeOff' : 'payment', billNo: billNo(b), debit: 0, credit: amount });
-            balance -= amount;
-            last = Math.max(last, at);
-        });
-        if (b.cleared && balance > 0.5) {
-            // Dated when it was marked cleared, so a period cut before that still owes it
-            const marked = parseAnyBillDate(b.clearedAt)?.getTime();
-            entries.push({ t: Number.isFinite(marked) ? Math.max(last, /** @type {number} */ (marked)) : last, kind: 'cleared', billNo: billNo(b), debit: 0, credit: round2(balance) });
-        }
+        entries.push(...billEntries(b));
     });
     entries.sort((a, b) => a.t - b.t || (a.kind === 'bill' || a.kind === 'opening' ? -1 : 1));
     let running = 0;

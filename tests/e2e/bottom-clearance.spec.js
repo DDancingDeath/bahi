@@ -42,6 +42,7 @@ const PAGES = [
     { name: 'Statements', route: 'statements', page: 'statements' },
     { name: 'Statements › Day', route: 'statements-day', page: 'statements' },
     { name: 'Statements › Month', route: 'statements-month', page: 'statements' },
+    { name: 'Statements › FY', route: 'statements-fy', page: 'statements' },
     { name: 'Statements › Party', route: 'statements-party', page: 'statements' },
     { name: 'Statements › Item', route: 'statements-item', page: 'statements' },
     { name: 'Statements › CSV', route: 'statements-csv', page: 'statements' },

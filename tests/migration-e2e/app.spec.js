@@ -226,11 +226,11 @@ test('migrated owner: original password, carried dues, periods, rates, seasons, 
         await expect(pane).toContainText('No bills in this period.');
     });
 
-    await test.step('Statements: the month has no sales; the party ledger opens with the old app balance carried in its opening balance', async () => {
+    await test.step('Statements: the month has no sales ("No activity"); the party ledger opens with the old app balance carried in its opening balance', async () => {
         await showTab(page, 'statements-month');
         const list = page.locator('#statements');
         await expect(list).toContainText('Month statement');
-        await expect(list.locator('[data-metric-export="M1"]')).toHaveText(/^₹\s?0$/);
+        await expect(list.locator('#statementsDoc')).toContainText('No activity');
         const parties = {};
         expected.dues.bills.forEach(b => { if (b.partyKey) parties[b.partyKey] = r2((parties[b.partyKey] || 0) + b.due); });
         const [key, total] = Object.entries(parties).sort((a, b) => b[1] - a[1])[0];

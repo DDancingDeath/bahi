@@ -84,6 +84,7 @@ const STEPS = [
     { name: 'Statements', route: 'statements', page: 'statements', roles: OM, expect: '#statementsList' },
     { name: 'Statements › Day', route: 'statements-day', page: 'statements', roles: OM, expect: `#statementsControls [data-onchange*="dayPreset("]` },
     { name: 'Statements › Month', route: 'statements-month', page: 'statements', roles: OM, expect: `#statementsControls [data-onchange*="set('month'"]` },
+    { name: 'Statements › FY', route: 'statements-fy', page: 'statements', roles: OM, expect: `#statementsControls [data-onchange*="set('fy'"]` },
     { name: 'Statements › Party', route: 'statements-party', page: 'statements', roles: OM, expect: `#statementsControls [data-onchange*="set('partyKey'"]` },
     { name: 'Statements › Item', route: 'statements-item', page: 'statements', roles: OM, expect: `#statementsControls [data-onchange*="set('itemKey'"]` },
     { name: 'Statements › CSV', route: 'statements-csv', page: 'statements', roles: O, expect: `#statementsControls [data-onchange*="set('csvFrom'"]` },

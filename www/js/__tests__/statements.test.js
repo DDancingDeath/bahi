@@ -13,9 +13,9 @@ import { StatementsManager } from '../modules/statements.js';
 import { MoneyManager } from '../modules/money.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { AppState } from '../utils/state.js';
-import { dayBook, partyLedger, partyChoices, ledgerRange, itemLedger, exportLines, accountantLines, toCsv, csvCell, plainLabel, isoMinute, CSV_ENGLISH_KEY } from '../utils/statements.js';
+import { dayBook, partyLedger, partyChoices, ledgerRange, itemLedger, exportLines, accountantLines, toCsv, csvCell, plainLabel, isoMinute, CSV_ENGLISH_KEY, fyStartYear, fyRange, duesAt, yearStatement } from '../utils/statements.js';
 import { t } from '../i18n/index.js';
-import { moneySummary } from '../utils/business-metrics.js';
+import { moneySummary, outstandingTotals } from '../utils/business-metrics.js';
 import { normalizePartyName } from '../utils/aging.js';
 import { computeStock } from '../utils/stock-replay.js';
 import * as openExternalMod from '../utils/open-external.js';
@@ -403,7 +403,7 @@ describe('Statements page', () => {
         const lines = saved[0].blob.text.split('\r\n');
         expect(lines.slice(0, 2)).toEqual(['\uFEFFShop,Gupta Traders', `Period,2026-10-01 – ${StatementsManager.csvTo}`]);
         expect(lines[3]).toBe('By,Asha');
-        expect(lines[5]).toBe('date,entry,bill_type,bill_no,party,bill_total,cash,online,due,payment_amount');
+        expect(lines[5]).toBe('date,entry,bill_type,bill_no,party,bill_total,cash,online,due,payment_amount,category,note');
         expect(saved[0].name).toMatch(new RegExp(`^Gupta-Traders_accountant_2026-10-01_${StatementsManager.csvTo}_\\d{8}-\\d{4}\\.csv$`));
         expect(modal).toHaveBeenCalledTimes(3);
     });
@@ -591,5 +591,129 @@ describe('party ledger for a period (ST-1, ST-3)', () => {
         expect(pageSlices(0)).toEqual([[0, 0]]);
         expect(pageSlices(5, { first: 3, rest: 4 })).toEqual([[0, 3], [3, 5]]);
         expect(pageSlices(11, { first: 3, rest: 4 })).toEqual([[0, 3], [3, 7], [7, 11]]);
+    });
+});
+
+describe('FY statement (ST7), the accountant CSV with expenses, and the month statement (ST-2, ST-4)', () => {
+    const num = (s) => Number(String(s).replace(/−/g, '-').replace(/[^\d.-]/g, ''));
+    const at = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
+    const iso = (ms) => new Date(ms).toISOString();
+    const sale = (id, t, total, paid) => ({ id, billNumber: id, date: iso(t), timestamp: t, customerName: 'Buyer A', total, grandTotal: total, paymentMode: 'cash', cashAmount: paid, payment: { cash: paid, online: 0, due: total - paid }, items: [] });
+    // A sale, an expense and a withdrawal on each side of the year end (31 Mar 23:30 / 1 Apr 00:00)
+    const edge = () => ({
+        purchases: [], wholesaleSales: [], stockAdjustments: [],
+        retailSales: [sale('R-MAR', at(2026, 3, 31, 23, 30), 1000, 600), sale('R-APR', at(2026, 4, 1), 300, 300)],
+        expenses: [
+            { id: 'e-mar', date: '2026-03-31', amount: 200, type: 'Rent', category: 'business' },
+            { id: 'e-apr', date: '2026-04-01', amount: 70, type: 'Transport', category: 'business', remarks: 'auto' },
+            { id: 'e-own', date: '2026-04-01', amount: 40, category: 'personal' }
+        ],
+        withdrawals: [{ id: 'w-mar', date: '2026-03-31', amount: 500, purpose: 'personal' }, { id: 'w-apr', date: '2026-04-01', amount: 900, purpose: 'Home' }]
+    });
+
+    test('FY boundaries: 31 Mar belongs to the year before, 1 Apr 00:00 starts the new one', () => {
+        expect(fyStartYear(at(2026, 3, 31, 23, 59))).toBe(2025);
+        expect(fyStartYear(at(2026, 4, 1))).toBe(2026);
+        expect(fyStartYear(at(2027, 1, 15))).toBe(2026);
+        expect(fyRange(2025)).toEqual({ from: at(2025, 4, 1), to: at(2026, 4, 1) });
+        const src = edge();
+        const year = (y) => yearStatement(moneySummary({ ...src, base: { state: {}, from: -Infinity } }, fyRange(y)));
+        expect(year(2025)).toMatchObject({ sales: 1000, withdrawals: 500, expenses: 200 });
+        expect(year(2026)).toMatchObject({ sales: 300, withdrawals: 900, expenses: 70, personal: 40 });
+        const acc = (y) => accountantLines(src, fyRange(y)).map(r => `${r.entry}:${r.billNo || r.category}`);
+        expect(acc(2025)).toEqual(['expense:Rent', 'withdrawal:', 'bill:R-MAR']);
+        expect(acc(2026).sort()).toEqual(['bill:R-APR', 'expense:Transport', 'personal_expense:personal', 'withdrawal:']);
+    });
+
+    test('dues at the year end count what was open on 31 Mar, not payments made after it', () => {
+        const src = edge();
+        src.retailSales[0].payments = [{ id: 'p1', cash: 400, online: 0, at: at(2026, 4, 2, 10) }];
+        src.retailSales[0].payment = { cash: 1000, online: 0, due: 0 };
+        expect(duesAt(src, fyRange(2025).to).receivable).toBe(400);
+        expect(duesAt(src, Infinity).receivable).toBe(outstandingTotals(src).receivable.total);
+    });
+
+    test('the year adds up: gross profit − expenses (by category, labour, written off) = net profit; withdrawals are not expenses', () => {
+        const r = { from: fyRange(2026).from, to: NOW + 1 };
+        const m = moneySummary({ ...data, base: { state: {}, from: -Infinity } }, r);
+        const y = yearStatement(m);
+        expect(m.M9).toBeGreaterThan(0);
+        expect(y.withdrawals).toBe(m.M9);
+        expect(y.expenses).toBeCloseTo(m.M4.total + m.M5, 2);
+        expect(y.gross - y.expenses).toBeCloseTo(y.profit, 2);
+        expect(y.categories.reduce((a, c) => a + c.total, 0) + y.labour.net).toBeCloseTo(m.M4.total, 2);
+    });
+
+    test('accountant CSV has every expense and withdrawal of the range (category, note), adding up to Money', () => {
+        const r = { from: new Date(2026, 9, 1).getTime(), to: NOW + 1 };
+        const lines = accountantLines(data, r);
+        const m = moneySummary({ ...data, base: { state: {}, from: -Infinity } }, r);
+        const sum = (entries) => lines.filter(x => entries.includes(x.entry)).reduce((a, x) => a + x.payment, 0);
+        expect(sum(['expense'])).toBeCloseTo(m.M4.total, 2);
+        expect(sum(['personal_expense'])).toBeCloseTo(m.M8.total, 2);
+        expect(sum(['withdrawal'])).toBeCloseTo(m.M9, 2);
+        lines.filter(x => x.entry === 'expense').forEach(x => expect(x.category).not.toBe(''));
+        expect(accountantLines(data, r, { personal: false }).some(x => x.entry === 'personal_expense')).toBe(false);
+        StatementsManager.set('csvFrom', '2026-10-01');
+        StatementsManager.open('accountant');
+        const cur = StatementsManager.current;
+        expect(cur.csvHeader.slice(-2)).toEqual(['category', 'note']);
+        expect(cur.csvRows.filter(row => row[1] === 'withdrawal').length).toBe(lines.filter(x => x.entry === 'withdrawal').length);
+        expect(document.querySelector('#statementsDoc .ins-hint')).toBeNull();
+        expect(document.querySelector('#statementsDoc .info-tip')).not.toBeNull();
+    });
+
+    test('FY statement page: Money\'s figures of the year, withdrawals apart, printable with its dates', async () => {
+        StatementsManager.open('fy');
+        expect(StatementsManager.fy).toBe(2026);
+        const m = moneySummary({ ...data, base: { state: {}, from: -Infinity } }, { from: fyRange(2026).from, to: NOW + 1 });
+        const val = (id) => num(document.querySelector(`#statementsDoc [data-metric-export="${id}"]`).textContent);
+        expect(val('M1')).toBe(Math.round(m.M1.total));
+        expect(val('M6')).toBe(Math.round(m.M6.total));
+        expect(val('M9')).toBe(Math.round(m.M9));
+        expect(document.getElementById('statementsDoc').textContent).toMatch(/Dues today/);
+        StatementsManager.stepFy(-1);
+        expect(StatementsManager.fy).toBe(2025);
+        StatementsManager.stepFy(1);
+        StatementsManager.stepFy(1);
+        expect(StatementsManager.fy).toBe(2026);
+        jest.spyOn(AuditService, 'note').mockImplementation(() => {});
+        const doc = { write: jest.fn(), close: jest.fn() };
+        jest.spyOn(window, 'open').mockReturnValue({ document: doc, print: jest.fn() });
+        await StatementsManager.print();
+        expect(doc.write.mock.calls[0][0]).toMatch(/Year statement \(FY\) · FY 2026-27/);
+        expect(doc.write.mock.calls[0][0]).toMatch(/1 Apr 2026/);
+    });
+
+    test('Money › Print on a financial year opens this FY statement', async () => {
+        const { setInsightsContext } = await import('../utils/insights-context.js');
+        setInsightsContext({ preset: 'last-fy' });
+        const selectFy = jest.fn();
+        const showTab = jest.fn();
+        window.app = { statements: { selectFy }, nav: { showTab } };
+        expect(await MoneyManager.printSummary()).toBe(true);
+        expect(selectFy).toHaveBeenCalledWith(2025);
+        expect(showTab).toHaveBeenCalledWith('statements-fy');
+        delete window.app;
+        setInsightsContext({ preset: 'this-month' });
+    });
+
+    test('month statement: "(estimate)" while a cost is unknown, its warnings in one closed row, an empty month in one line', () => {
+        AppState.items = [{ id: 'i', name: 'Rice' }];
+        AppState.purchaseHistory = [];
+        AppState.salesHistory = [];
+        AppState.stockAdjustments = [];
+        AppState.expensesHistory = [];
+        AppState.withdrawalsHistory = [];
+        AppState.retailSalesHistory = [{ id: 'r', billNumber: 'R-1', date: '2026-10-05', timestamp: at(2026, 10, 5, 10), total: 50, grandTotal: 50, cashAmount: 50, items: [{ itemId: 'i', name: 'Rice', qty: 2, rate: 25, total: 50 }] }];
+        StatementsManager.open('month');
+        const doc = document.getElementById('statementsDoc');
+        expect(doc.textContent).toContain(t('ui.money.profit_eq_estimate'));
+        const warn = doc.querySelectorAll('.page-warning');
+        expect(warn.length).toBe(1);
+        expect(warn[0].querySelector('.disclosure-body').hidden).toBe(true);
+        StatementsManager.set('month', '2026-08');
+        expect(doc.querySelectorAll('.ins-line').length).toBe(0);
+        expect(doc.querySelector('.st-empty').textContent).toBe('No activity in Aug 2026');
     });
 });
