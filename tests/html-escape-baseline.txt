@@ -58,7 +58,6 @@ www/js/modules/insights.js: p.count
 www/js/modules/insights.js: partySummary(src, kind, r) (markup via table)
 www/js/modules/insights.js: pct(m.M1.retail.total) ← sharePct(v, total)
 www/js/modules/insights.js: pct(m.M1.wholesale.total) ← sharePct(v, total)
-www/js/modules/insights.js: tk.replace(/<\/p>$/, `${infoTipHtml(t('ui.insights.items_hint'))}</p>`) (sink via this.html)
 www/js/modules/insights.js: value (sink)
 www/js/modules/insights.js: warningNotesHtml('insights-items', 'insightsItemsWarn', [unc ? `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class=" (sink via this.html)
 www/js/modules/insights.js: warningNotesHtml('insights-stopped', 'insightsStoppedWarn', [`<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="gr (concatenated)
@@ -91,7 +90,9 @@ www/js/modules/money-view.js: height
 www/js/modules/money-view.js: items (markup via map(({ c, label }) => { const arrow = c.dir === 'up' ? '▲' : c.dir === 'down' ? '▼' : '＝'; const text = c.dir === 'same' ? t('ui.money.same_as',) .dir)
 www/js/modules/money-view.js: link
 www/js/modules/money-view.js: link
+www/js/modules/money-view.js: link
 www/js/modules/money-view.js: tag ← onTap
+www/js/modules/money-view.js: text
 www/js/modules/money-view.js: text
 www/js/modules/money-view.js: text
 www/js/modules/money-withdrawals.js: SyncStatus.chipHtml(w.id)

@@ -370,7 +370,8 @@ export const InsightsManager = {
         const bByKey = new Map((bItems || []).map(x => [x.key, x]));
         const arrow = (c) => (c ? `${c.dir === 'up' ? '▲' : c.dir === 'down' ? '▼' : '＝'} ${Math.abs(c.pct)}%` : '—');
         const profitKnown = m.M2 !== null;
-        const head = `<thead><tr><th>${esc(t('ui.insights.item'))}</th><th class="num">${esc(t('ui.money.sales'))}</th>`
+        // How to use the table is behind ⓘ in its first header (owner review 8 Dec), for every role
+        const head = `<thead><tr><th>${esc(t('ui.insights.item'))} ${infoTipHtml(t('ui.insights.items_hint'))}</th><th class="num">${esc(t('ui.money.sales'))}</th>`
             + `${profitKnown ? `<th class="num" data-perm="profit">${esc(t('ui.money.profit'))}</th><th class="num" data-perm="profit">${esc(t('ui.insights.per100'))}</th>` : ''}`
             + `<th class="num ins-ly">${esc(t('ui.insights.vs_last_year'))}</th>`
             + (target ? `<th class="num">${esc(t('ui.cmp.vs', { period: target.label }))}</th>` : '') + '</tr></thead>';
@@ -391,8 +392,7 @@ export const InsightsManager = {
         if (best) tk += `<p data-perm="profit">${esc(t('ui.insights.tk_best_item', { item: nameOf(best), amount: moneyText(best.profit) }))}</p>`;
         if (weak && weak !== best) tk += `<p data-perm="profit">${esc(screenMinus(t('ui.insights.tk_weak_item', { item: nameOf(weak), value: formatAmount(roundTo(weak.per100, 1), 'per100') })))}</p>`;
         if (!profitKnown) tk += `<p>${esc(t('ui.tk.profit_unknown'))}</p>`;
-        // How to use the table sits behind ⓘ at the end of the takeaway, not as a line under it
-        this.html('insightsItemsTakeaway', tk.replace(/<\/p>$/, `${infoTipHtml(t('ui.insights.items_hint'))}</p>`));
+        this.html('insightsItemsTakeaway', tk);
         const unc = m.caveats.find(c => c.key === 'uncosted');
         this.html('insightsItemsCaveats', warningNotesHtml('insights-items', 'insightsItemsWarn', [unc ? `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(screenMinus(t(`ui.money.caveat_${caveatKey({ key: 'uncosted', estimate: unc.estimate })}`, { qty: unc.qty, amount: formatAmount(unc.estimate) })))}</span></div>` : '']));
         const total = m.M1.total || 0;
@@ -582,8 +582,8 @@ export const InsightsManager = {
             .filter(b => b.v >= this.cfg().seasonBusy).sort((a, b) => b.v - a.v)[0];
         const hint = infoTipHtml(t('ui.insights.calendar_hint'));
         this.html('insightsSeasonTakeaway', busy
-            ? `<p>${esc(t('ui.insights.tk_season', { item: busy.x.name, times: roundTo(busy.v, 1), month: months[busy.m] }))}${hint}</p>`
-            : `<p>${esc(t('ui.insights.tk_no_season'))}${hint}</p>`);
+            ? `<div class="ins-tk-line">${esc(t('ui.insights.tk_season', { item: busy.x.name, times: roundTo(busy.v, 1), month: months[busy.m] }))}${hint}</div>`
+            : `<div class="ins-tk-line">${esc(t('ui.insights.tk_no_season'))}${hint}</div>`);
     },
 
     renderChecks(m) {

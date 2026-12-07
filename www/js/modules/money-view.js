@@ -56,8 +56,9 @@ export function takeawayHtml(list) {
     });
     if (!tip) return paras.map(([text, link]) => `<p>${text}${link}</p>`).join('');
     // Only the ⓘ: it sits at the hero's top right (insights.css), not alone on a line of its own
-    if (!paras.length) return `<p class="ins-tip-only">${tip}</p>`;
-    return paras.map(([text, link], i) => `<p>${text}${link}${i === 0 ? ` ${tip}` : ''}</p>`).join('');
+    if (!paras.length) return `<div class="ins-tip-only">${tip}</div>`;
+    // A <details> ends a <p> (HTML parsing): the line that carries the ⓘ is a div, so the ⓘ stays on its line
+    return paras.map(([text, link], i) => (i === 0 ? `<div class="ins-tk-line">${text}${link} ${tip}</div>` : `<p>${text}${link}</p>`)).join('');
 }
 
 /**

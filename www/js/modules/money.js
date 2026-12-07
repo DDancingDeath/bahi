@@ -31,7 +31,7 @@ import { insightsSettings } from '../utils/insights-config.js';
 import { getInsightsContext, setInsightsContext } from '../utils/insights-context.js';
 import { figuresFromSnapshot, rangeFigures, monthBounds, monthKeysBetween, lastMonthKeys, monthKeyOf } from '../utils/month-snapshots.js';
 import { profitTakeaways, noSalesTakeaway, cashTakeaways, spendingTakeaways, caveatKey } from '../utils/takeaways.js';
-import { can, canOpenSection } from '../utils/role-access.js';
+import { can, canOpenSection, canOpenPage } from '../utils/role-access.js';
 import { dataSignature } from '../utils/render-memo.js';
 import { runNumberChecks, failedChecks, overAllowance } from '../utils/number-checks.js';
 import { moneyHtml, emptyState, checkLineHtml } from '../ui/components.js';
@@ -203,6 +203,12 @@ export const MoneyManager = {
 
     can(permission) {
         return can(AppState.userRole, permission, AppState.settings?.roleAccess);
+    },
+
+    /** The statement button only for who may open Statements › Month statement. */
+    mayOpenStatements() {
+        const raw = AppState.settings?.roleAccess;
+        return canOpenPage('statements', AppState.userRole, raw) && canOpenSection('statements', 'month', AppState.userRole, raw);
     },
 
     /** Money › Labour: owner and managers who see Money (SECTION_TABS money:labour). */
@@ -402,7 +408,7 @@ export const MoneyManager = {
         const r = this.range();
         const label = document.getElementById('moneyPeriodLabel');
         if (label) label.textContent = this.periodLabel(r);
-        writeBar('moneyCmpBar', compareBarHtml('money', { statement: !!r.month, compare: this.section !== 'labour' }));
+        writeBar('moneyCmpBar', compareBarHtml('money', { statement: !!r.month && this.mayOpenStatements(), compare: this.section !== 'labour' }));
         if (!this.covered(r.from)) {
             this.renderNotLoaded(r);
             return;

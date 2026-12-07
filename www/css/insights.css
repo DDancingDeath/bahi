@@ -62,7 +62,7 @@
 .ins-cmp-none, .ins-dot { color: var(--ink-3); }
 
 .ins-takeaway { margin-top: var(--sp-2); color: var(--ink-2); font-size: var(--fs-body); line-height: var(--lh-body); }
-.ins-takeaway p { margin: 0 0 var(--sp-1); }
+.ins-takeaway p, .ins-takeaway > .ins-tk-line { margin: 0 0 var(--sp-1); }
 .ins-takeaway:empty, .ins-caveats:empty, .ins-build:empty, .ins-host:empty { display: none; }
 .ins-caveat { margin-top: var(--sp-2); }
 
@@ -287,6 +287,7 @@ div.ins-wide,
   .st-items-wrap { overflow-x: visible; }
   .st-items { width: 100%; table-layout: fixed; font-size: var(--fs-sm); }
   .st-items th, .st-items td { padding-inline: var(--sp-1); }
+  .st-items th { white-space: normal; vertical-align: bottom; }
   .st-items th:nth-child(1) { width: 3.6rem; }
   .st-items th:nth-child(3) { width: 3.6rem; }
   .st-items th:nth-child(4) { width: 4.2rem; }
