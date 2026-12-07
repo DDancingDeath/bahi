@@ -14,7 +14,7 @@
 import { computeFinanceSummary, billsInRange, profitByDay } from './finance-calc.js';
 import { activeExpenses, activityBills, billLabour, billTotal, isPersonalExpense, outstandingDue, readLineItem, round2, soldBelowCost } from './money.js';
 import { eventTime, createItemKeyResolver } from './stock-replay.js';
-import { parseAnyBillDate, toLocalISODate } from './dates.js';
+import { parseAnyBillDate, parseLocalDate, toLocalISODate } from './dates.js';
 import { saleTimePayment, dueEvents, sumDueEvents } from './due-payments.js';
 import { buildAging } from './aging.js';
 import { partyNameKey, partyNameSpelling, pickPartyName } from './parties.js';
@@ -1016,16 +1016,21 @@ export const DRAWER_MAX_AGE_DAYS = 30;
 /**
  * M15 drawer term (C9): the last counted cash of the sessions, when it is known. Not known (amount
  * null, left out of net worth): the sessions are still loading, could not be loaded, or no session
- * of the last DRAWER_MAX_AGE_DAYS days was counted.
+ * of the last DRAWER_MAX_AGE_DAYS days was counted. While today's session is open, the term is
+ * today's expected drawer instead (C7, as Today › Cash shows it; state 'open', `date` the last count's day or null).
  * @param {?Array<Rec>} sessions the loaded cash sessions (any days)
  * @param {'loading'|'error'|'ready'} load
  * @param {Date} [now]
- * @returns {{state: 'counted'|'loading'|'error'|'old', amount: ?number, date: ?string}}
+ * @param {?number} [openExpected] C7 of today's open session; null / undefined when no session is open
+ * @returns {{state: 'counted'|'open'|'loading'|'error'|'old', amount: ?number, date: ?string}}
  */
-export function drawerTerm(sessions, load, now = new Date()) {
-    if (load === 'loading' || load === 'error') return { state: load, amount: null, date: null };
+export function drawerTerm(sessions, load, now = new Date(), openExpected = null) {
     const oldest = toLocalISODate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - DRAWER_MAX_AGE_DAYS));
-    const last = lastCountedSession((sessions || []).filter(s => s && String(s.date) >= oldest));
+    const last = load === 'ready' ? lastCountedSession((sessions || []).filter(s => s && String(s.date) >= oldest)) : null;
+    if (typeof openExpected === 'number' && Number.isFinite(openExpected)) {
+        return { state: 'open', amount: round2(openExpected), date: last ? String(last.date) : null };
+    }
+    if (load === 'loading' || load === 'error') return { state: load, amount: null, date: null };
     if (!last) return { state: 'old', amount: null, date: null };
     return { state: 'counted', amount: round2(num(last.closingBalance)), date: String(last.date) };
 }
@@ -1061,30 +1066,78 @@ export function accountId(name) {
 }
 
 /**
+ * ACC-ASOF: a balance's "as of" day, 'YYYY-MM-DD' (a real local date), else null.
+ * @param {*} value
+ * @returns {?string}
+ */
+export function accountAsOf(value) {
+    return typeof value === 'string' && parseLocalDate(value) ? value.trim() : null;
+}
+
+/**
  * One account as stored in settings/accounts (#74), or null when the input is not
  * valid: a name (1–40 characters) and a balance of 0 or more, kept in whole rupees.
- * @param {{name?: *, balance?: *, type?: string}} [input]
- * @returns {?{id: string, entry: {name: string, balance: number, type: 'asset'|'liability'}}}
+ * `asOf` (ACC-ASOF, F1): the day the balance was true; kept only when it is a real date
+ * and not after `today`.
+ * @param {{name?: *, balance?: *, type?: string, asOf?: *}} [input]
+ * @param {string} [today] 'YYYY-MM-DD'
+ * @returns {?{id: string, entry: {name: string, balance: number, type: 'asset'|'liability', asOf?: string}}}
  */
-export function accountEntry({ name, balance, type } = {}) {
+export function accountEntry({ name, balance, type, asOf } = {}, today = toLocalISODate(new Date())) {
     const n = String(name ?? '').trim().replace(/\s+/g, ' ');
     const b = Math.round(Number(balance)) + 0; // + 0: no -0 (a decimal in Firestore)
     if (!n || n.length > ACCOUNT_NAME_MAX || balance === '' || balance === null || !Number.isFinite(b) || b < 0 || b > ACCOUNT_BALANCE_MAX) return null;
-    return { id: accountId(n), entry: { name: n, balance: b, type: type === 'liability' ? 'liability' : 'asset' } };
+    /** @type {{name: string, balance: number, type: 'asset'|'liability', asOf?: string}} */
+    const entry = { name: n, balance: b, type: type === 'liability' ? 'liability' : 'asset' };
+    const day = accountAsOf(asOf);
+    if (day && day <= today) entry.asOf = day;
+    return { id: accountId(n), entry };
 }
 
 /**
  * The shared accounts map as a list for the screen and accountsTotal, sorted by
- * name; balances in whole rupees (#74), unreadable entries dropped.
- * @param {?Object<string, {name: *, balance: *, type?: string}>} map
- * @returns {Array<{id: string, name: string, balance: number, type: string}>}
+ * name; balances in whole rupees (#74), unreadable entries dropped; `asOf` null when not known.
+ * @param {?Object<string, {name: *, balance: *, type?: string, asOf?: *}>} map
+ * @returns {Array<{id: string, name: string, balance: number, type: string, asOf: ?string}>}
  */
 export function accountsList(map) {
     if (!map || typeof map !== 'object') return [];
     return Object.entries(map)
         .filter(([, a]) => a && typeof a === 'object' && String(a.name ?? '').trim())
-        .map(([id, a]) => ({ id, name: String(a.name).trim(), balance: Math.round(Number(a.balance) || 0), type: a.type === 'liability' ? 'liability' : 'asset' }))
+        .map(([id, a]) => ({
+            id, name: String(a.name).trim(), balance: Math.round(Number(a.balance) || 0),
+            type: a.type === 'liability' ? 'liability' : 'asset', asOf: accountAsOf(a.asOf)
+        }))
         .sort((x, y) => x.name.localeCompare(y.name) || x.id.localeCompare(y.id));
+}
+
+/** ACC-ASOF: a balance older than this many days gets the "update it" nudge (F1). */
+export const ACCOUNT_OLD_DAYS = 7;
+
+/**
+ * ACC-ASOF: whole days from the balance's day to `now`'s day (0 = today), null when not known.
+ * @param {?string} asOf
+ * @param {Date} [now]
+ * @returns {?number}
+ */
+export function accountAgeDays(asOf, now = new Date()) {
+    const d = parseLocalDate(asOf);
+    if (!d) return null;
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((today.getTime() - d.getTime()) / DAY_MS);
+}
+
+/**
+ * ACC-ASOF: the accounts whose balance is older than ACCOUNT_OLD_DAYS, or has no date (saved before F1).
+ * @param {Array<{asOf?: ?string}>} list accountsList()
+ * @param {Date} [now]
+ * @returns {Array<Rec>}
+ */
+export function oldAccounts(list, now = new Date()) {
+    return (list || []).filter(a => {
+        const age = accountAgeDays(a.asOf ?? null, now);
+        return age === null || age > ACCOUNT_OLD_DAYS;
+    });
 }
 
 /**

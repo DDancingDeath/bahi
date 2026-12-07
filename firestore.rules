@@ -1,7 +1,5 @@
 rules_version = '2';
 // Why the rules are shaped this way, and the notes per rule: docs/security.md, "Firestore rules".
-// The Rules API compile has a time limit: keep helpers shallow and this file under its size budget
-// (npm run check:rules-size).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -773,7 +771,8 @@ service cloud.firestore {
 
     function worthAccountOk(a) {
       return a is map
-        && a.keys().hasOnly(['name', 'balance', 'type']) && a.keys().hasAll(['name', 'balance', 'type'])
+        && a.keys().hasOnly(['name', 'balance', 'type', 'asOf']) && a.keys().hasAll(['name', 'balance', 'type'])
+        && (!('asOf' in a) || dayKeyOk(a.asOf))
         && a.name is string && a.name.size() > 0 && a.name.size() <= 40
         && a.balance is int && a.balance >= 0 && a.balance <= 10000000000
         && a.type in ['asset', 'liability'];

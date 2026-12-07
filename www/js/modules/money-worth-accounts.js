@@ -10,17 +10,17 @@ import { saveFailedText, safeSetItem } from '../utils/storage-full.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { t, tn, getLang } from '../i18n/index.js';
-import { formatMonth, monthStart } from '../utils/dates.js';
+import { formatMonth, formatDay, monthStart, parseLocalDate, toLocalISODate } from '../utils/dates.js';
 import {
     outstandingTotals, netWorth, accountsTotal, accountsList, accountEntry, accountsFromPhone, MAX_WORTH_ACCOUNTS,
-    DRAWER_MAX_AGE_DAYS
+    DRAWER_MAX_AGE_DAYS, oldAccounts, accountAgeDays
 } from '../utils/business-metrics.js';
 import { figuresFromSnapshot, monthKeyOf } from '../utils/month-snapshots.js';
 import { worthTakeaways } from '../utils/takeaways.js';
 import { canEditWorthAccounts, canReadWorthAccounts } from '../utils/role-access.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
-import { warningNotesHtml } from '../ui/disclosure.js';
+import { warningHtml, warningNotesHtml } from '../ui/disclosure.js';
 import { doubtfulRatesNoticeHtml } from '../ui/doubtful-rates.js';
 import { esc, TM, SESSION_TTL_MS, takeawayHtml, compareHtml, vsItem } from './money-view.js';
 
@@ -90,28 +90,77 @@ export const MoneyWorthAccounts = {
         this.loadAccounts();
     },
 
+    /** F16: "＋ Add account" opens an empty form; a second tap closes it. */
+    toggleAccountForm() {
+        const f = document.getElementById('moneyAccForm');
+        if (!f) return;
+        const open = f.hidden || !!this.editingAccount;
+        this.fillAccountForm(null);
+        f.hidden = !open;
+        if (open) document.getElementById('moneyAccName')?.focus?.();
+    },
+
+    /** Tap an account: the form opens with its values and today's date, to update it (or remove it). */
+    editAccount(id) {
+        const a = (this.sharedAccounts.list || []).find(x => x.id === id);
+        const f = document.getElementById('moneyAccForm');
+        if (!a || !f || !this.canEditAccounts() || this.sharedAccounts.state !== 'ready') return;
+        this.fillAccountForm(a);
+        f.hidden = false;
+        document.getElementById('moneyAccBalance')?.focus?.();
+    },
+
+    fillAccountForm(a) {
+        this.editingAccount = a ? a.id : null;
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+        set('moneyAccName', a ? a.name : '');
+        set('moneyAccBalance', a ? String(a.balance) : '');
+        set('moneyAccType', a?.type === 'liability' ? 'liability' : 'asset');
+        const today = toLocalISODate(new Date());
+        const d = document.getElementById('moneyAccDate');
+        if (d) { d.max = today; d.value = today; }
+        const rm = document.getElementById('moneyAccRemove');
+        if (rm) rm.hidden = !a;
+    },
+
+    closeAccountForm() {
+        const f = document.getElementById('moneyAccForm');
+        if (f) f.hidden = true;
+        this.fillAccountForm(null);
+    },
+
     saveAccount() {
         if (!this.canEditAccounts() || this.sharedAccounts.state !== 'ready') return;
         const e = accountEntry({
             name: document.getElementById('moneyAccName')?.value,
             balance: document.getElementById('moneyAccBalance')?.value,
-            type: document.getElementById('moneyAccType')?.value
+            type: document.getElementById('moneyAccType')?.value,
+            asOf: document.getElementById('moneyAccDate')?.value || toLocalISODate(new Date())
         });
         if (!e) { UIManager.showToast(t('msg.common.enter_valid_amount'), 'error'); return; }
         const was = this.sharedAccounts.map?.[e.id];
-        if (!was && (this.sharedAccounts.list || []).length >= MAX_WORTH_ACCOUNTS) {
+        const editing = this.editingAccount && this.sharedAccounts.map?.[this.editingAccount] ? this.editingAccount : null;
+        const renamed = editing && editing !== e.id ? editing : null;
+        if (renamed && was) { UIManager.showToast(t('msg.money.account_exists'), 'error'); return; }
+        if (!was && !renamed && (this.sharedAccounts.list || []).length >= MAX_WORTH_ACCOUNTS) {
             UIManager.showToast(t('msg.money.accounts_full', { n: MAX_WORTH_ACCOUNTS }), 'error');
             return;
         }
-        ['moneyAccName', 'moneyAccBalance'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-        if (was && was.name === e.entry.name && Number(was.balance) === e.entry.balance && was.type === e.entry.type) return;
+        this.closeAccountForm();
+        if (was && was.name === e.entry.name && Number(was.balance) === e.entry.balance && was.type === e.entry.type && was.asOf === e.entry.asOf) return;
         this.setLocalAccount(e.id, e.entry);
         Promise.resolve(FirebaseService.saveWorthAccount(e.id, e.entry)).catch(err => this.accountWriteFailed(err));
+        // A new name is a new account (its id is the name's): the old one goes, so nothing counts twice.
+        if (renamed && this.sharedAccounts.map?.[renamed]) {
+            this.setLocalAccount(renamed, null);
+            Promise.resolve(FirebaseService.removeWorthAccount(renamed)).catch(err => this.accountWriteFailed(err));
+        }
         this.render();
     },
 
-    removeAccount(id) {
-        if (!this.canEditAccounts() || this.sharedAccounts.state !== 'ready' || !this.sharedAccounts.map?.[id]) return;
+    removeAccount(id = this.editingAccount) {
+        if (!id || !this.canEditAccounts() || this.sharedAccounts.state !== 'ready' || !this.sharedAccounts.map?.[id]) return;
+        if (this.editingAccount === id) this.closeAccountForm();
         this.setLocalAccount(id, null);
         Promise.resolve(FirebaseService.removeWorthAccount(id)).catch(err => this.accountWriteFailed(err));
         this.render();
@@ -148,7 +197,7 @@ export const MoneyWorthAccounts = {
         const dues = outstandingTotals({ purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory });
         const stock = m.stockNow;
         const drawer = this.drawerNow(now);
-        const drawerKnown = drawer.state === 'counted';
+        const drawerKnown = drawer.state === 'counted' || drawer.state === 'open';
         const seeAccounts = this.canSeeAccounts();
         const cfg = seeAccounts ? this.cfg() : { ...this.cfg(), netWorthTerms: this.cfg().netWorthTerms.filter(x => x !== 'accounts') };
         const accounts = seeAccounts ? this.accountsTotal() : 0;
@@ -168,10 +217,13 @@ export const MoneyWorthAccounts = {
             seeStock ? doubtfulRatesNoticeHtml(['purchase']) : '']));
         const go = (link) => `<button type="button" class="btn btn-ghost btn-sm" data-go="${esc(link)}">${esc(t(`ui.money.home_${link.replace(/-/g, '_')}`))} ›</button>`;
         const term = (label, value, link, ref) => `<div class="row ins-line"><span class="row-main">${esc(t(label))}</span><span class="row-trail"><span class="row-amt"${ref ? ` data-metric-ref="${ref}"` : ''}>${moneyHtml(value, TM)}</span> ${go(link)}</span></div>`;
-        // C9 not known (loading, not loaded, no count in 30 days): "—" and why, never ₹0 (#92)
-        const drawerRow = `<div class="row ins-line" data-drawer="${esc(drawer.state)}"><span class="row-main"><span class="row-title">${esc(t(drawerKnown ? 'ui.money.drawer_last' : 'ui.money.drawer_cash'))}</span>`
-            + `${drawerKnown ? '' : `<span class="row-meta">${esc(drawerWhy)}</span>`}</span>`
-            + `<span class="row-trail"><span class="row-amt" data-metric-ref="C9">${drawerKnown ? moneyHtml(drawer.amount, TM) : '—'}</span> ${go('cash-management')}</span></div>`;
+        // C9 not known (loading, not loaded, no count in 30 days): "—" and why, never ₹0 (#92).
+        // F1/F3: while today's drawer is open it is the expected cash now (C7), the last count under it.
+        const countedOn = drawer.date ? t('ui.money.drawer_counted_on', { day: formatDay(parseLocalDate(drawer.date), { lang: getLang(), year: false }) }) : t('ui.money.drawer_now');
+        const drawerMeta = drawer.state === 'open' ? countedOn : drawerKnown ? '' : drawerWhy;
+        const drawerRow = `<div class="row ins-line" data-drawer="${esc(drawer.state)}"><span class="row-main"><span class="row-title">${esc(t(drawer.state === 'open' ? 'ui.money.drawer_cash' : drawerKnown ? 'ui.money.drawer_last' : 'ui.money.drawer_cash'))}</span>`
+            + `${drawerMeta ? `<span class="row-meta">${esc(drawerMeta)}</span>` : ''}</span>`
+            + `<span class="row-trail"><span class="row-amt" data-metric-ref="${drawer.state === 'open' ? 'C7' : 'C9'}">${drawerKnown ? moneyHtml(drawer.amount, TM) : '—'}</span> ${go('cash-management')}</span></div>`;
         const accountsNote = !seeAccounts && this.cfg().netWorthTerms.includes('accounts')
             ? `<div class="row ins-line"><span class="row-main">${esc(t('ui.money.other_accounts'))}</span><span class="row-meta">${esc(t('ui.money.accounts_owner_manager'))}</span></div>` : '';
         this.html('moneyWorthTerms',
@@ -184,16 +236,37 @@ export const MoneyWorthAccounts = {
         const list = this.accounts();
         const state = this.sharedAccounts.state;
         const edit = this.canEditAccounts();
+        const lang = getLang();
         const accIcon = (a) => (a.type === 'liability' ? icon('coins', 'i-sm') : icon('building', 'i-sm'));
+        const old = list ? oldAccounts(list, now) : [];
+        const asOfText = (a) => (a.asOf ? t('ui.money.acc_as_of', { day: formatDay(parseLocalDate(a.asOf), { lang, year: false }) }) : t('ui.money.acc_no_date'));
+        const accRow = (a) => {
+            const main = `<span class="lead-icon">${accIcon(a)}</span><span class="row-main"><span class="row-title">${esc(a.name)}</span>`
+                + `<span class="row-meta" data-acc-asof>${esc(asOfText(a))}</span></span>`
+                + `<span class="row-trail"><span class="row-amt">${a.type === 'liability' ? '−' : ''}${moneyHtml(a.balance, TM)}</span>${edit ? ` ${icon('chevR', 'i-sm')}` : ''}</span>`;
+            return edit
+                ? `<button type="button" class="row" data-acc-id="${esc(a.id)}" data-onclick="money.editAccount('${Helpers.escapeJsAttr(a.id)}')" aria-label="${esc(t('ui.money.acc_update', { name: a.name }))}">${main}</button>`
+                : `<div class="row" data-acc-id="${esc(a.id)}">${main}</div>`;
+        };
         this.html('moneyAccounts', !seeAccounts
             ? `<p class="empty">${esc(t('ui.money.accounts_owner_manager'))}</p>`
             : !list
                 ? `<p class="empty">${esc(t(state === 'error' ? 'ui.money.accounts_not_loaded' : 'ui.money.accounts_loading'))}</p>`
                 : list.length
-                    ? list.map(a => `<div class="row"><span class="lead-icon">${accIcon(a)}</span><span class="row-main">${esc(a.name)}</span><span class="row-trail"><span class="row-amt">${a.type === 'liability' ? '−' : ''}${moneyHtml(a.balance, TM)}</span>${edit ? ` <button type="button" class="btn btn-ghost btn-sm btn-icon" data-onclick="money.removeAccount('${Helpers.escapeJsAttr(a.id)}')" aria-label="${esc(t('ui.money.acc_remove'))}">${icon('x', 'i-sm')}</button>` : ''}</span></div>`).join('')
+                    ? list.map(accRow).join('')
                     : emptyState({ icon: 'card', title: t('ui.money.no_accounts') }));
+        // F1: a gentle, closed nudge when a balance is over a week old (or has no date)
+        const oldest = old.reduce((a, x) => Math.max(a, accountAgeDays(x.asOf, now) ?? Infinity), 0);
+        this.html('moneyAccountsNudge', seeAccounts && old.length ? warningHtml({
+            key: 'money-accounts-old', id: 'moneyAccOld',
+            summary: esc(Number.isFinite(oldest) ? tn('ui.money.acc_old', old.length, { days: oldest }) : tn('ui.money.acc_old_undated', old.length)),
+            body: `<p class="ins-caveat">${esc(t(edit ? 'ui.money.acc_old_fix' : 'ui.money.acc_old_ask'))}</p>`
+        }) : '');
+        const canAdd = edit && state === 'ready';
+        const add = document.getElementById('moneyAccAdd');
+        if (add) add.hidden = !canAdd;
         const form = document.getElementById('moneyAccForm');
-        if (form) form.hidden = !edit || state !== 'ready';
+        if (form && !canAdd) { form.hidden = true; this.editingAccount = null; }
         const phone = AppState.userRole === 'owner' && state === 'ready' && list && !list.length
             ? Object.keys(accountsFromPhone(this.phoneAccounts()).map).length : 0;
         const move = document.getElementById('moneyAccountsMove');

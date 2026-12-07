@@ -167,12 +167,14 @@
                 <div class="panel" id="moneyWorthTerms"></div>
             </div>
             <div>
-                <h3 class="section-title"><span data-i18n="ui.money.other_accounts">Bank, savings and other accounts</span> <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note"><span data-i18n="ui.money.accounts_shared">The same on all your phones. Balances in whole rupees.</span></div></details></h3>
+                <h3 class="section-title"><span data-i18n="ui.money.other_accounts">Bank, savings and other accounts</span> <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note"><span data-i18n="ui.money.accounts_shared">The same on all your phones, in whole rupees. Tap an account to update its balance.</span></div></details></h3>
+                <div id="moneyAccountsNudge"></div>
                 <div class="panel ins-list" data-input id="moneyAccounts"></div>
                 <div class="notice info" id="moneyAccountsMove" hidden>
                     <span class="grow" id="moneyAccountsMoveText"></span>
                     <button type="button" class="btn btn-sm" data-onclick="money.useThisPhonesAccounts()" data-i18n="ui.money.accounts_use_phone">Use this phone's accounts for all phones</button>
                 </div>
+                <button type="button" class="btn btn-tonal btn-block" id="moneyAccAdd" data-onclick="money.toggleAccountForm()" hidden><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span data-i18n="ui.money.acc_add">Add account</span></button>
                 <div class="ins-form ins-inline" id="moneyAccForm" hidden>
                     <input type="text" id="moneyAccName" class="form-control input" maxlength="40" placeholder="Name" aria-label="Name" data-i18n-placeholder="ui.money.acc_name" data-i18n-aria-label="ui.money.acc_name">
                     <input type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" min="0" step="1" id="moneyAccBalance" class="form-control input" placeholder="Balance" aria-label="Balance" data-i18n-placeholder="ui.money.acc_balance" data-i18n-aria-label="ui.money.acc_balance">
@@ -180,7 +182,9 @@
                         <option value="asset" data-i18n="ui.money.acc_have">I have this</option>
                         <option value="liability" data-i18n="ui.money.acc_owe">I owe this</option>
                     </select>
+                    <input type="date" id="moneyAccDate" class="form-control input" aria-label="Balance as of" title="Balance as of" data-i18n-aria-label="ui.money.acc_date" data-i18n-title="ui.money.acc_date">
                     <button type="button" class="btn btn-primary" data-onclick="money.saveAccount()" data-i18n="ui.money.acc_save">Save</button>
+                    <button type="button" class="btn btn-ghost" id="moneyAccRemove" data-onclick="money.removeAccount()" data-i18n="ui.money.acc_remove" hidden>Remove</button>
                 </div>
             </div>
         </section>
