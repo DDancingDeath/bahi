@@ -5,7 +5,7 @@
  * (#160: these cases kill the mutants the oracle suites let through).
  */
 import {
-    accountEntry, accountId, accountsFromPhone, accountsList, accountsTotal, addsUp, belowCostSales, biggestChange,
+    accountEntry, accountAgeDays, oldAccounts, drawerTerm, accountId, accountsFromPhone, accountsList, accountsTotal, addsUp, belowCostSales, biggestChange,
     billCount, billTime, change, comparisonRanges, customRangePreset, expenseCategories, itemSummary, lowProfitItems,
     MAX_WORTH_ACCOUNTS, moneySummary, netMoneyByDay, netWorth, outstandingTotals, overdueParties, partySummary,
     periodRange, profitPerDay, purchaseItems, recordTime, seasonIndex, seasonKgTotal, sharePct, soldKgByMonth,
@@ -592,6 +592,25 @@ describe('M15: net worth and the shared accounts (#74)', () => {
         expect(accountId(undefined)).toBe('a811c9dc5');
     });
 
+    test('ACC-ASOF: accountEntry keeps a real, not-future "as of" day; age and the 7-day nudge', () => {
+        expect(accountEntry({ name: 'Bank', balance: 5, asOf: '2026-12-08' }, '2026-12-08').entry.asOf).toBe('2026-12-08');
+        ['2026-12-09', '2026-02-30', '08/12/2026', 20261208].forEach(asOf => expect(accountEntry({ name: 'Bank', balance: 5, asOf }, '2026-12-08').entry).not.toHaveProperty('asOf'));
+        const now = new Date(2026, 11, 8, 19, 30);
+        expect(accountAgeDays('2026-12-08', now)).toBe(0);
+        expect(accountAgeDays('2026-11-30', now)).toBe(8);
+        expect(accountAgeDays(null, now)).toBeNull();
+        const list = [{ id: 'a', asOf: '2026-12-01' }, { id: 'b', asOf: '2026-11-30' }, { id: 'c', asOf: null }];
+        expect(oldAccounts(list, now).map(a => a.id)).toEqual(['b', 'c']);
+    });
+
+    test('drawerTerm: an open session today is the expected cash now (state open), with the last count\'s day', () => {
+        const now = new Date(2026, 11, 8, 12);
+        const sessions = [{ date: '2026-12-07', signedOut: true, counted: true, closingBalance: 500 }];
+        expect(drawerTerm(sessions, 'ready', now, 1234.567)).toEqual({ state: 'open', amount: 1234.57, date: '2026-12-07' });
+        expect(drawerTerm(sessions, 'loading', now, 10)).toEqual({ state: 'open', amount: 10, date: null });
+        expect(drawerTerm(sessions, 'ready', now, null).state).toBe('counted');
+    });
+
     test('accountEntry: a name of 1–40 characters and a balance of 0 or more, in whole rupees', () => {
         expect(accountEntry({ name: ' SBI  Savings ', balance: '1234.6' }))
             .toEqual({ id: accountId('sbi savings'), entry: { name: 'SBI Savings', balance: 1235, type: 'asset' } });
@@ -613,9 +632,9 @@ describe('M15: net worth and the shared accounts (#74)', () => {
             a4: { name: '  ' }, a5: 'bad', a0: { name: 'abc', balance: 5 }
         };
         expect(accountsList(map)).toEqual([
-            { id: 'a0', name: 'abc', balance: 5, type: 'asset' },
-            { id: 'a2', name: 'abc', balance: 0, type: 'liability' },
-            { id: 'a1', name: 'Zed', balance: 11, type: 'asset' }
+            { id: 'a0', name: 'abc', balance: 5, type: 'asset', asOf: null },
+            { id: 'a2', name: 'abc', balance: 0, type: 'liability', asOf: null },
+            { id: 'a1', name: 'Zed', balance: 11, type: 'asset', asOf: null }
         ]);
         expect(accountsList(null)).toEqual([]);
         expect(accountsList('x')).toEqual([]);

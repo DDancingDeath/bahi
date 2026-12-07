@@ -52,6 +52,9 @@ import { MoneyLabour } from './money-labour.js';
 import { MoneyWithdrawals } from './money-withdrawals.js';
 import { MoneyWorthAccounts } from './money-worth-accounts.js';
 import { MoneyMonthSnapshots } from './money-month-snapshots.js';
+import { CashManagementManager } from './cash-management.js';
+import { sessionForDate } from '../utils/cash-session.js';
+import { expectedCash } from '../utils/calc/cash.js';
 export { routeAvailable, takeawayParams, takeawayHtml, compareHtml, vsItem, barsSvg } from './money-view.js';
 
 const SECTIONS = ['profit', 'spending', 'labour', 'worth'];
@@ -77,6 +80,7 @@ export const MoneyManager = {
     sessionCache: new Map(),
     sharedAccounts: { state: 'idle', list: null, map: null },
     accountEdits: 0,
+    editingAccount: null,
     building: false,
     lastSummary: null,
     summaryCache: { sig: null, map: new Map(), computed: 0 },
@@ -329,12 +333,35 @@ export const MoneyManager = {
         return this.drawerCache?.list || [];
     },
 
-    /** M15 drawer term (C9) and why it is not known (drawerTerm). */
+    /** M15 drawer term (C9, or C7 while today's session is open) and why it is not known (drawerTerm). */
     drawerNow(now = new Date()) {
         const list = this.drawerSessions(now);
         const c = this.drawerCache;
         const load = c?.loaded ? 'ready' : c?.failed ? 'error' : 'loading';
-        return drawerTerm(list, load, now);
+        return drawerTerm(list, load, now, this.openDrawerExpected(list, now));
+    },
+
+    /** Owner / manager: today's expected drawer (C7) as Today › Cash works it out, while today's session is open; else null. */
+    openDrawerExpected(list, now = new Date()) {
+        // Owner and managers run the drawer; other roles keep the last count (C9)
+        if (AppState.userRole !== 'owner' && AppState.userRole !== 'manager') return null;
+        const today = toLocalISODate(now);
+        const held = CashManagementManager.todaySession;
+        const listed = sessionForDate(list || [], today);
+        const session = held && held.date === today ? held : listed;
+        // Closed on any copy (another phone, auto close): the count is the figure, not C7
+        if (!session || session.signedOut || listed?.signedOut) return null;
+        if (!CashManagementManager.personalReadable() && FirebaseService.personalExpenseDay?.(today) == null) {
+            // Without today's personal total C7 would be too high: the last count until it is in
+            if (!this.personalDayLoading) {
+                this.personalDayLoading = true;
+                Promise.resolve(CashManagementManager.loadPersonalDays([today]))
+                    .catch(e => console.error('Money: personal day total failed:', e))
+                    .finally(() => { this.personalDayLoading = false; if (this.isOpen() && FirebaseService.personalExpenseDay?.(today) != null) this.render(); });
+            }
+            return null;
+        }
+        return expectedCash(session, CashManagementManager.calculateTransactionsForDate(today, session));
     },
 
     /**

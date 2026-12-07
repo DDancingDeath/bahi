@@ -203,7 +203,9 @@ describe('figures the phone path used to skip', () => {
     test('M15 net worth and its drawer term (last counted cash, accounts) on Money › Worth', () => {
         expect(compared('M15_netWorth', 'Worth (phone)')).toBe(6);
         expect(compared('M15_netWorth', 'Worth screen (phone)')).toBe(6);
-        expect(compared('C9_drawer', 'Worth (phone)')).toBe(6);
+        // 15 Oct's own session is open: owners see today's expected cash (C7, F1/F3), the member the last count
+        expect(compared('C7_drawer_now', 'Worth (phone)')).toBe(2);
+        expect(compared('C9_drawer', 'Worth (phone)')).toBe(4);
         const d = dataAt(data(), NOW);
         // The legacy session of 15 Oct is the last one counted (the day's own is still open).
         expect(O.lastCountedCash(d.sessions)).toEqual({ date: '2026-10-15', amount: 5600 });

@@ -688,6 +688,17 @@ export function drawerCash(sessions, now, load = 'ready') {
 }
 
 /**
+ * M15's drawer term (F1/F3): while today's session is open (not signed out), today's expected cash
+ * (C7, drawer()); otherwise drawerCash (C9 of the last 30 days, or null).
+ */
+export function drawerNow(data, sessions, now, load = 'ready') {
+    const today = localDay(now.getTime());
+    const open = (sessions || []).find(s => s && String(s.date) === today);
+    if (open && open.signedOut !== true) return drawer(data, open).C7_expected;
+    return drawerCash(sessions, now, load);
+}
+
+/**
  * M15 "other accounts" term (#74): the shared list in settings/accounts (the same on
  * every phone), each balance in whole rupees, liabilities negative.
  * @param {?Object<string, {balance: *, type?: string}>} map settings/accounts `accounts`
