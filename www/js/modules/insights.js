@@ -376,7 +376,8 @@ export const InsightsManager = {
     renderStockUp() {
         if (!this.seasonDocs && this.maySeasons() && !this.seasonRetry) {
             // The first load failed (offline): try again (or wait for a load already running), then draw the cards.
-            this.seasonRetry = Promise.resolve(this.seasonLoading || this.loadSeasons())
+            const pending = this.seasonLoading ? this.seasonLoading : this.loadSeasons();
+            this.seasonRetry = Promise.resolve(pending)
                 .then(() => { if (this.isOpen() && this.section === 'actions') this.render(); })
                 .catch(() => {})
                 .finally(() => { this.seasonRetry = null; });
