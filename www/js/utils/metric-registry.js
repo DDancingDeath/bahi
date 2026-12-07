@@ -16,7 +16,7 @@ export const METRICS = Object.freeze({
     M4: { home: 'money.html', section: 'money-spending' },
     M5: { home: 'money.html', section: 'money-profit' },
     M6: { home: 'money.html', section: 'money-profit' },
-    M7: { home: 'money.html', section: 'money-spending' },
+    M7: { home: 'money.html', section: 'money-labour' },
     M8: { home: 'money.html', section: 'money-spending' },
     M9: { home: 'money.html', section: 'money-spending' },
     M10: { home: 'money.html', section: 'money-spending' },

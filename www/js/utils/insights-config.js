@@ -19,7 +19,7 @@ export const INSIGHTS_DEFAULTS = Object.freeze({
     monthMode: 'calendar',
     /** "This year" starts in this month (0 = January: calendar year; 3 = April: financial year). */
     yearStartMonth: 0,
-    /** Labour on purchases in the cost of goods sold. false: shown as its own line under profit. */
+    /** Labour on purchases in the cost of goods sold. false: its own line, added back in profit (D-037). */
     labourInCost: false,
     /** #39: what net worth adds up (payables are always taken off). */
     netWorthTerms: Object.freeze(['stock', 'receivable', 'accounts', 'drawer']),

@@ -311,9 +311,10 @@ describe('computeFinanceSummary: one week of a shop (F1–F8, F11)', () => {
         expect(s.cogs).toBe(730);
         expect(s.grossProfit).toBe(140);
         expect(s.badDebts).toBe(40);
-        expect(s.profit).toBe(-250);
-        expect(s.afterPersonal).toBe(-450);
-        expect(s.afterWithdrawals).toBe(-1450);
+        // D-037: + the 30 labour cut from P1 (the labour paid would be in business)
+        expect(s.profit).toBe(-220);
+        expect(s.afterPersonal).toBe(-420);
+        expect(s.afterWithdrawals).toBe(-1420);
         expect(s.cash).toEqual({ receivedAtSale: 400, dueReceived: 180, moneyIn: 580, paidAtPurchase: 800, duePaid: 170, moneyOut: 1520, net: -940 });
         expect(s.stock).toMatchObject({ opening: 1320, purchases: 1360, cogs: 730, adjustments: 50, closing: 2000, now: 1800, gap: 0 });
         expect(s).toMatchObject({ stockMismatch: false, mismatchFromEarlierSales: false, uncostedWarning: false, duesApproximate: false });
@@ -366,7 +367,7 @@ describe('computeFinanceSummary: one week of a shop (F1–F8, F11)', () => {
         expect(sum(d.receivedAtSale) + sum(d.dueReceived)).toBe(s.cash.moneyIn);
         expect(sum(d.paidAtPurchase) + sum(d.duePaid) + sum(d.business) + sum(d.personal)).toBe(s.cash.moneyOut);
         const days = profitByDay(d, t => new Date(t).getDate());
-        expect(days).toEqual({ 6: -300, 7: 40, 8: 20, 9: -10 });
+        expect(days).toEqual({ 6: -270, 7: 40, 8: 20, 9: -10 });
         expect(Object.values(days).reduce((a, b) => a + b, 0)).toBe(s.profit);
     });
 

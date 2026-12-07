@@ -137,7 +137,6 @@ describe('figures on screen == oracle (this month)', () => {
         expect(shown('moneyPersonal')).toBe(rupee(w.M8_personalExpenses));
         expect(shown('moneyWithdrawn')).toBe(rupee(w.M9_withdrawals));
         expect(shown('moneyKept')).toBe(rupee(w.M10_kept));
-        expect(shown('moneyLabour')).toBe(rupee(w.M7_labour));
         const cats = [...document.querySelectorAll('#moneyCategories .ins-barval')].map(el => Number(el.textContent.replace(/[^\d.-]/g, '')));
         expect(cats.reduce((a, b) => a + b, 0)).toBe(rupee(w.M4_businessExpenses));
     });
@@ -1070,7 +1069,7 @@ describe('recurring bills (RB-12) and worker pay (WP-12) count in M4 through the
     });
 });
 
-describe('labour on Money › Labour, one line on Spending (T-LAB-1, T-LAB-2 for the period)', () => {
+describe('labour on Money › Labour, one line in the profit ladder (T-LAB-1, T-LAB-2 for the period)', () => {
     let unexplainedValuesOf;
     beforeAll(async () => {
         const { unexplainedValues } = await import('../utils/metric-registry.js');
@@ -1080,9 +1079,9 @@ describe('labour on Money › Labour, one line on Spending (T-LAB-1, T-LAB-2 for
         AppState.settings = { laborRate: 6, labourPackageKg: 35 };
         MoneyManager.init('spending');
         const w = O.metrics(data, OCT);
-        expect(shown('moneyLabour')).toBe(rupee(w.M7_labour));
-        // Spending: one line, a link to Money › Labour
-        expect(document.getElementById('moneyLabourLink').dataset.go).toBe('money-labour');
+        // M7 once, in the profit ladder (D-037); Spending has no labour row (owner review F5)
+        expect(shown('moneyLabourCut')).toBe(rupee(w.M7_labour));
+        expect(document.querySelector('#moneySpending [data-metric-ref="M7"]')).toBeNull();
         expect(document.querySelectorAll('#moneySpending [data-metric="M18"], #moneySpending [data-metric="M20"]')).toHaveLength(0);
         MoneyManager.setSection('labour');
         expect(shown('lhDeducted')).toBe(rupee(w.M7_labour));
@@ -1127,7 +1126,7 @@ describe('labour on Money › Labour, one line on Spending (T-LAB-1, T-LAB-2 for
         expect(text('moneyLabourPaidCount')).toBe('(1 expense)');
     });
 
-    test('an old bill with only `labour` gives the same M7 on Spending, its breakdown, the snapshot, items and parties', async () => {
+    test('an old bill with only `labour` gives the same M7 in the profit ladder, its breakdown, the snapshot, items and parties', async () => {
         const { purchaseItems, partySummary } = await import('../utils/business-metrics.js');
         AppState.purchaseHistory = AppState.purchaseHistory.map(b => {
             if (b.id !== 'p3') return b;
@@ -1136,7 +1135,7 @@ describe('labour on Money › Labour, one line on Spending (T-LAB-1, T-LAB-2 for
         });
         const open = jest.spyOn(FinanceBreakdownSheet, 'open').mockImplementation(() => {});
         MoneyManager.init('spending');
-        expect(shown('moneyLabour')).toBe(6);
+        expect(shown('moneyLabourCut')).toBe(6);
         MoneyManager.setSection('labour');
         document.querySelector('#moneyLabourHistory [data-breakdown="labour"]').click();
         const fin = open.mock.calls[0][1].getSummary();

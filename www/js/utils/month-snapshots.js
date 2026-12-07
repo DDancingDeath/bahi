@@ -9,8 +9,8 @@
 
 import { itemSummary, partySummary, profitPerDay } from './business-metrics.js';
 
-/** 3: stock and cost of goods sold at the saved line amounts (#129); older months are rebuilt once (outdatedOlderMonths). */
-export const SNAPSHOT_VERSION = 3;
+/** 4: profit adds back the labour cut from bills (D-037); 3: stock and cost of goods sold at the saved line amounts (#129). Older months are rebuilt once (outdatedOlderMonths). */
+export const SNAPSHOT_VERSION = 4;
 /** Current / previous month snapshots older than this are rebuilt from the loaded bills. */
 export const SNAPSHOT_ROLL_MS = 6 * 60 * 60 * 1000;
 export const TOP_PARTIES = 50;

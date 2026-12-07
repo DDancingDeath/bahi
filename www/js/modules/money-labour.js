@@ -1,5 +1,5 @@
 /**
- * @fileoverview Money › Labour (LH1–LH3) and Spending's one labour line (M7, M18, M20, M21): rendering only; the figures come from utils/calc/labour-days.js.
+ * @fileoverview Money › Labour (LH1–LH3) and its notes (M7, M18, M20, M21): rendering only; the figures come from utils/calc/labour-days.js.
  * Methods of MoneyManager: modules/money.js spreads them in, so `this` is MoneyManager.
  * @module modules/money-labour
  */
@@ -25,18 +25,9 @@ export const MoneyLabour = {
         });
     },
 
-    /** Spending's one labour line (M7, deducted): a link to Money › Labour where that tab may open, else its breakdown. */
-    renderLabour(r) {
-        this.html('moneyLabour', moneyHtml(this.labourFor(r).deducted.amount, TM));
-        const link = document.getElementById('moneyLabourLink');
-        if (!link) return;
-        if (this.labourAllowed()) link.dataset.go = 'money-labour';
-        else delete link.dataset.go;
-    },
-
     /**
      * The labour figures' notes behind the Labour tab's ⓘ: T-LAB-1 bills, T-LAB-2's working (M18), T-LAB-3, the
-     * labour expenses (M20) and paid − deducted (M21, display only: not in profit).
+     * labour expenses (M20) and paid − deducted (M21, the labour cost profit counts: D-037).
      */
     renderLabourNotes({ deducted, paid, toPay: days }) {
         const { laborRate: rate, labourPackageKg: packageKg } = normalizeLabourSettings(AppState.settings || {});

@@ -709,10 +709,10 @@ describe('Money profit and outstanding (fixed dataset, all time)', () => {
             expenses: AppState.expensesHistory, withdrawals: AppState.withdrawalsHistory, items: [], stockAdjustments: [],
             base: { state: {}, from: -Infinity }
         }, { from: -Infinity, to: Infinity });
-        // No item lines, so nothing to cost: 6000 − 0 − 150; unsold purchases are stock, not a loss
-        expect([m.M1.total, m.M2, m.M6.total, m.M8.total, m.M9]).toEqual([6000, 0, 5850, 80, 1000]);
-        // 5850 − 80 personal − 1000 withdrawn
-        expect(m.M10).toBe(4770);
+        // No item lines, so nothing to cost: 6000 − 0 − 150 + 12 labour cut from bills (D-037); unsold purchases are stock, not a loss
+        expect([m.M1.total, m.M2, m.M6.total, m.M7, m.M8.total, m.M9]).toEqual([6000, 0, 5862, 12, 80, 1000]);
+        // 5862 − 80 personal − 1000 withdrawn
+        expect(m.M10).toBe(4782);
     });
 
     test('outstanding: receivable from wholesale + retail (cleared excluded), payable from purchases', () => {

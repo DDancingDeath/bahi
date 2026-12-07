@@ -41,16 +41,16 @@ export const CARDS = {
     badDebts: { label: 'ui.finance.bad_debts', rows: d => d.badDebts, value: s => s.badDebts },
     profit: {
         label: 'ui.finance.profit_on_goods_sold',
-        // 'optional' terms are left out of the formula while they are 0.
-        terms: [['sales', 1], ['cogs', -1], ['business', -1], ['badDebts', -1, 'optional']],
+        // 'optional' terms are left out of the formula while they are 0. Labour cut from bills is added back (D-037).
+        terms: [['sales', 1], ['cogs', -1], ['business', -1], ['labour', 1, 'optional'], ['badDebts', -1, 'optional']],
         value: s => s.profit,
-        notes: ['uncosted', 'labour']
+        notes: ['uncosted']
     },
     // Shown next to profit, never part of it: units sold before their purchase was
-    // recorded (costed at ₹0, so profit may be overstated by about this much) and
-    // labour on purchases (not in cost; owner question on #215).
+    // recorded (costed at ₹0, so profit may be overstated by about this much). Labour cut
+    // from bills is not in the cost of goods sold (owner question on #215) but is in profit.
     uncosted: { label: 'ui.finance.uncosted', rows: stockRows('uncosted'), value: s => (s.stock ? s.stock.uncosted.estimate : null) },
-    labour: { label: 'ui.finance.labour', rows: d => d.labour, value: s => s.purchases.labour },
+    labour: { label: 'ui.finance.labour', rows: d => d.labour, value: s => s.labourCut },
     personal: { label: 'ui.finance.personal_expenses', rows: d => d.personal, value: s => s.expenses.personal },
     afterPersonal: { label: 'ui.finance.profit_after_personal', terms: [['profit', 1], ['personal', -1]], value: s => s.afterPersonal },
     withdrawn: { label: 'ui.finance.withdrawn', rows: d => d.withdrawn, value: s => s.withdrawn },

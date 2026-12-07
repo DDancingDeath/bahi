@@ -412,7 +412,7 @@ describe('Money page (all time) == oracle', () => {
         expect(shown('moneyPersonal')).toBe(rupee(w.M8_personalExpenses));
         expect(shown('moneyWithdrawn')).toBe(rupee(w.M9_withdrawals));
         expect(shown('moneyKept')).toBe(rupee(w.M10_kept));
-        expect(shown('moneyLabour')).toBe(rupee(w.M7_labour));
+        expect(shown('moneyLabourCut')).toBe(rupee(w.M7_labour));
     });
     test('Worth: stock, to receive and to pay terms equal Stock and Outstanding (S4, O3, O4)', () => {
         MoneyManager.init('worth');

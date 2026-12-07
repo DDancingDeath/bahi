@@ -173,11 +173,11 @@ describe('moneySummary: M1–M17 of a small week', () => {
         expect(m.M3).toEqual({ total: 600, per100: 40 });
         expect(m.M4).toMatchObject({ total: 230, count: 2, uncategorised: 30 });
         expect(m.M5).toBe(0);
-        expect(m.M6).toEqual({ total: 370, per100: 24.67 });
+        expect(m.M6).toEqual({ total: 390, per100: 26 });
         expect(m.M7).toBe(20);
         expect(m.M8).toEqual({ total: 100, count: 1 });
         expect(m.M9).toBe(0);
-        expect(m.M10).toBe(270);
+        expect(m.M10).toBe(290);
         expect(m.M12).toEqual({ cash: 675, online: 800, atSale: 1300, dueReceived: 175, total: 1475 });
         expect(m.M13).toEqual({ cash: 860, online: 550, atPurchase: 1000, duePaid: 80, expenses: 330, expensesCash: 130, expensesOnline: 200, total: 1410 });
         expect(m.M14).toBe(65);
@@ -185,6 +185,32 @@ describe('moneySummary: M1–M17 of a small week', () => {
         expect(m.M17).toEqual({ opening: 0, purchases: 1200, cogs: 900, adjustments: 0, closing: 300, now: 300, gap: 0 });
         expect(m.stockNow).toBe(300);
         expect(m.caveats).toEqual([{ key: 'untagged', ids: ['M4'], amount: 30 }]);
+    });
+
+    describe('D-037 (OD-03 step 2): labour counts once in profit, as paid − cut from bills', () => {
+        // 100 kg rice at ₹50 = ₹5,000 at the line rate, ₹180 labour cut from the bill (pay the supplier ₹4,820); all sold for ₹6,000
+        const shop = (labourPaid) => ({
+            items: ITEMS, base: FULL,
+            purchases: [{ id: 'p1', timestamp: at(5), items: [line('rice', 'Rice', 100, 50)], laborCharges: 180, grandTotal: 4820, payment: { cash: 4820, online: 0, due: 0 } }],
+            retailSales: [{ id: 'r1', timestamp: at(6), items: [line('rice', 'Rice', 100, 60)], total: 6000, payment: { cash: 6000, online: 0, due: 0 } }],
+            expenses: labourPaid ? [{ id: 'lab', date: iso(at(5, 18)), amount: labourPaid, category: 'business', type: 'Labour' }] : []
+        });
+
+        test('₹200 paid to the labourers: profit = 6,000 − 5,000 − (200 − 180) = 980', () => {
+            const m = moneySummary(shop(200), ALL, { detail: true });
+            expect(m.M2).toBe(5000);
+            expect(m.M3.total).toBe(1000);
+            expect(m.M4.total).toBe(200);
+            expect(m.M7).toBe(180);
+            expect(m.M16).toMatchObject({ total: 4820, lineValue: 5000, labour: 180 });
+            expect(m.M6.total).toBe(980);
+            expect(Object.values(profitPerDay(m)).reduce((a, v) => a + v, 0)).toBe(980);
+        });
+
+        test('no double count: paid = cut nets to 0 (profit = profit on goods), nothing paid adds the cut once', () => {
+            expect(moneySummary(shop(180), ALL).M6.total).toBe(1000);
+            expect(moneySummary(shop(0), ALL).M6.total).toBe(1180);
+        });
     });
 
     test('caveats: cost not known, dues may be missing', () => {

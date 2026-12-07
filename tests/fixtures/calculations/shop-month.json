@@ -101,16 +101,16 @@
       "opening": 0, "purchases": 5580, "cogs": 2710.96, "adjustments": -52, "closing": 2817.04
     },
     "financeAll": {
-      "F1_sales": 3290, "F1_saleCount": 5, "F2_cogs": 2710.96, "F3_businessExpenses": 670, "F4_badDebts": 0, "F4_profit": -90.96,
+      "F1_sales": 3290, "F1_saleCount": 5, "F2_cogs": 2710.96, "F3_businessExpenses": 670, "F4_badDebts": 0, "F4_profit": -72.96,
       "F5_personalExpenses": 1080, "F6_stockValue": 2817.04, "F7_cashFlow": -4902, "F7_moneyIn": 1810, "F7_moneyOut": 6712,
       "F9_dueToReceive": 253500, "F10_dueToPay": 5600, "F11_withdrawals": 2000
     },
     "reportsMonth": {
-      "R1_purchases": 2574, "R1_purchaseCount": 2, "R2_sales": 3210, "R2_saleCount": 4, "R3_profit": -110.96,
+      "R1_purchases": 2574, "R1_purchaseCount": 2, "R2_sales": 3210, "R2_saleCount": 4, "R3_profit": -104.96,
       "R4_cash": 2410, "R5_online": 1374, "R6_dueToPay": 5600, "R7_dueToReceive": 253500, "R8_labour": 6
     },
     "analyticsMonth": {
-      "A1_revenue": 3210, "A2_purchases": 2574, "A3_expenses": 670, "A3_expenseCount": 3, "A4_profit": -110.96,
+      "A1_revenue": 3210, "A2_purchases": 2574, "A3_expenses": 670, "A3_expenseCount": 3, "A4_profit": -104.96,
       "A5_payable": 5600, "A5_payableCount": 2, "A6_receivable": 253500, "A6_receivableCount": 6
     },
     "outstanding": {

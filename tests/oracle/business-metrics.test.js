@@ -39,17 +39,17 @@ describe('hand-worked example (docs/calculations.md, Worked example)', () => {
         expect(m.M2).toBeCloseTo(2710.96, 2);
         expect(m.M3.total).toBeCloseTo(579.04, 2);
         expect(m.M4.total).toBe(670);
-        expect(m.M6.total).toBeCloseTo(-90.96, 2);
+        expect(m.M6.total).toBeCloseTo(-72.96, 2);
         expect(m.M8.total).toBe(1080);
         expect(m.M9).toBe(2000);
-        expect(m.M10).toBeCloseTo(-3170.96, 2);
+        expect(m.M10).toBeCloseTo(-3152.96, 2);
         expect(m.M14).toBe(-4902);
         expect(m.M12.total).toBe(1810);
         expect(m.M13.total).toBe(6712);
         expect(m.M17.closing).toBeCloseTo(2817.04, 2);
     });
 
-    test('October to date: M1 = 3,210 over 4 bills, M16 = 2,574 over 2, labour M7 = 6, profit M6 = −110.96', () => {
+    test('October to date: M1 = 3,210 over 4 bills, M16 = 2,574 over 2, labour M7 = 6, profit M6 = −104.96 (D-037: + M7)', () => {
         const m = moneySummary(input, OCT);
         expect(m.M1.total).toBe(3210);
         expect(m.M1.count).toBe(4);
@@ -57,7 +57,7 @@ describe('hand-worked example (docs/calculations.md, Worked example)', () => {
         expect(m.M16.count).toBe(2);
         expect(m.M7).toBe(6);
         expect(m.M16.lineValue).toBe(2580);
-        expect(m.M6.total).toBeCloseTo(-110.96, 2);
+        expect(m.M6.total).toBeCloseTo(-104.96, 2);
     });
 
     test('labour for a period: M7 = T-LAB-1 summed, M18 = each day\'s ⌈kg ÷ package⌉ × rate summed (utils/labour.js)', async () => {

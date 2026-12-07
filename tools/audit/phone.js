@@ -492,7 +492,7 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
         MoneyManager.init('cash');
         scr.M14_net = shown('moneyNetCash');
         MoneyManager.init('spending');
-        Object.assign(scr, { M4_businessExpenses: shown('moneyBusiness'), M8_personalExpenses: shown('moneyPersonal'), M9_withdrawals: shown('moneyWithdrawn'), M7_labour: shown('moneyLabour') });
+        Object.assign(scr, { M4_businessExpenses: shown('moneyBusiness'), M8_personalExpenses: shown('moneyPersonal'), M9_withdrawals: shown('moneyWithdrawn'), M7_labour: shown('moneyLabourCut') });
         const fullOf = { M1_sales: f.M1.total, M2_cogs: f.M2, M6_profit: f.M6.total, M16_purchases: f.M16.total, M14_net: f.M14,
             M4_businessExpenses: f.M4.total, M8_personalExpenses: f.M8.total, M9_withdrawals: f.M9, M7_labour: f.M7 };
         Object.entries(scr).forEach(([k, v]) => {

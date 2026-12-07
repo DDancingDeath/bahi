@@ -600,6 +600,7 @@ export const MoneyManager = {
         this.html('moneyCogs', moneyHtml(m.M2, TM));
         this.html('moneyGross', m.M3.total === null ? '—' : `${moneyHtml(m.M3.total, TM)}${m.M3.per100 !== null ? esc(` · ${screenMinus(t('ui.money.per100', { value: formatAmount(roundTo(m.M3.per100, 1), 'per100') }))}`) : ''}`);
         this.html('moneyBusinessTerm', moneyHtml(m.M4.total, TM));
+        this.html('moneyLabourCut', moneyHtml(m.M7, TM));
         this.html('moneyBadDebts', moneyHtml(m.M5, TM));
         this.html('moneyProfitTerm', moneyHtml(m.M6.total, TM));
         this.html('moneyPurchases', `${moneyHtml(m.M16.total, TM)}${esc(` · ${tn('ui.money.bills', m.M16.count)}`)}`);
@@ -708,7 +709,6 @@ export const MoneyManager = {
         this.html('moneyWithdrawn', moneyHtml(m.M9, TM));
         this.html('moneyKept', moneyHtml(m.M10, TM));
         this.renderWithdrawals(m);
-        this.renderLabour(r);
     },
 
     /**

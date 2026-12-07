@@ -1,6 +1,6 @@
 # Decision log
 
-> **Status:** Living log · **Owner:** Hitesh (owner) · **Last reviewed:** 2026-12-04
+> **Status:** Living log · **Owner:** Hitesh (owner) · **Last reviewed:** 2026-12-08
 >
 > **What this file is:** a short record of decisions already made, and why, so nobody re-argues
 > them. It links to the authoritative home of each rule and never replaces it: the rules
@@ -64,6 +64,7 @@ this repo.
 | D-035 | Recurring bills: due on the last day of the month | Accepted |
 | D-036 | Recurring bills: a phone notification when a bill is due | Accepted |
 | D-037 | Crew audit: part months by days, Share on WhatsApp, oldest unpaid month colours | Accepted |
+| D-038 | Profit counts labour once: + labour cut from bills (OD-03 step 2) | Accepted |
 
 ---
 
@@ -299,3 +300,10 @@ this repo.
 - **Decision** Part months by days (WP-13): **Started on** (Add member) and **Last day worked** (Mark as left) store that month's pay as pay × days ÷ days in the month, whole rupees, as ordinary pay steps (no new field, no rules change). Owed tags take the colour of the oldest unpaid month (Outstanding's 30 / 90 days). **Share** sends the month as WhatsApp text. Voiding a salary expense in Expenses updates the page and Today at once. **Working again** opens the edit form with the pay before leaving. **Delete member** while nothing is recorded (the rules already allowed the owner). The page shows less: one state tag per row (an advance added only when there is one), counts only for the states there are, Advances carried only above 0, four Month-by-month columns, help behind ⓘ, Record pay first with Share, Edit / Mark as left / Working again / Delete under ⋯, details under the row, members who left with nothing owed in one closed row; the pay form starts at what is still to pay.
 - **Not done (owner)** Attendance (present / absent / half day), daily wage, overtime, loans recovered in instalments, a phone number or note per member, and a push reminder on pay day: each needs new stored fields, so a rules change (the rules are near their size budget); for the owner to decide (see the research note).
 - **Confirmation** `tests/oracle/worker-pay.test.js` and `workers-page.test.js` ("audit 2026-12-08"), `tests/oracle/recurring-in-money.test.js` ("crew pay against Money, Today and Labour").
+### D-038 — Profit counts labour once: + labour cut from bills (OD-03 step 2)
+- **Status** Accepted · **Date** 2026-12-08 · **Decider** Owner ("profit must not count labour twice"; purchase cost stays at the bill line rate) · **Closes** OD-03 step 2 (open since 8 Nov 2026; step 1 = T-LAB-4) · **Related** [calculations.md](../calculations.md) M6, M7, M21, T-LAB-5, F4, [pages/money.md](../pages/money.md), owner review F4 / F5 (8 Dec 2026)
+- **Context** Goods are costed at the line rate (before labour) and the labour paid to the labourers is a business expense (M4), while the labour cut from the purchase bills (M7, palledari deducted from suppliers / farmers) was never credited: profit was low by M7.
+- **Options** (a) cost goods at the price after labour; (b) keep the line rate and add the labour cut back in profit.
+- **Decision** (b). M6 = M3 − M4 + M7 − M5, so profit's labour cost is paid − cut (T-LAB-5). One rule, `profitOf()` in `utils/finance-calc.js`, used by Money (ladder, headline, compare, profit by month / day), month snapshots, Statements › Month statement, the period summary (WhatsApp / print) and Ask. Money's ladder shows "+ Labour cut from bills" (बिलों से कटी मज़दूरी); Spending's "Labour" row (the same M7 next to the Labour expense category, a different number) is removed, so no two "Labour" rows show different numbers. M7 and the profit term read the bills by T-LAB-1's day rule, as Today and Money › Labour. Item profits (Insights I1) stay per item before labour.
+- **Consequences** Profit rises by the period's labour cut. `SNAPSHOT_VERSION` 4: older month snapshots are rebuilt once (until then they show the old profit).
+- **Confirmation** `business-metrics-units.test.js` ("D-038"), oracle `F4_profit` (`tests/oracle/oracle.js`), `finance-calc.test.js`.
