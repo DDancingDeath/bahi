@@ -443,7 +443,7 @@ export const StatementsManager = {
     /** A period with no bill, expense, withdrawal or payment: one line instead of a page of ₹0. */
     noActivity(title, label) {
         const line = t('ui.statements.no_activity', { period: label });
-        return { title, html: `<h3 class="st-title">${esc(title)}</h3><p class="st-empty">${esc(line)}</p>`, share: `${title}\n${line}`, csvHeader: [], csvRows: [] };
+        return { title, html: `<h3 class="st-title">${esc(title)}</h3>${emptyState({ title: line })}`, share: `${title}\n${line}`, csvHeader: [], csvRows: [] };
     },
 
     /** The FY statement's [from, to): 1 April to 31 March, or to the end of today for this year. */

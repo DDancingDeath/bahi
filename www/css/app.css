@@ -11755,7 +11755,7 @@ div.ins-wide,
 .tab .st-title { margin: 0 0 var(--sp-3); font-size: var(--fs-lead); }
 .st-totals { margin-top: var(--sp-3); }
 .st-doc .st-sec { margin: var(--sp-3) 0 0; color: var(--ink-2); font-size: var(--fs-sm); font-weight: var(--w-label); }
-.st-empty, .st-ready { margin: 0; color: var(--ink-2); }
+.st-ready { margin: 0; color: var(--ink-2); }
 .st-ready { display: flex; align-items: center; gap: var(--sp-1); }
 .st-flag td { background: var(--warning-soft); }
 .st-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); margin-top: var(--sp-2); }

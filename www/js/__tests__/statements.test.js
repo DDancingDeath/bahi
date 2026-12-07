@@ -723,6 +723,6 @@ describe('FY statement (ST7), the accountant CSV with expenses, and the month st
         expect(warn[0].querySelector('.disclosure-body').hidden).toBe(true);
         StatementsManager.set('month', '2026-08');
         expect(doc.querySelectorAll('.ins-line').length).toBe(0);
-        expect(doc.querySelector('.st-empty').textContent).toBe('No activity in Aug 2026');
+        expect(doc.querySelector('.empty').textContent).toBe('No activity in Aug 2026');
     });
 });
