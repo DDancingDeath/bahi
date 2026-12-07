@@ -6,7 +6,7 @@
 import fc from 'fast-check';
 import {
     payFor, workerLedger, paySummary, withPay, withStart, monthState, checkEntry, wholeRupees, payDue, payDueMonths,
-    partMonthPay, joinPays, leavePays, payBeforeLeaving, owedSince, monthlyPay
+    partMonthPay, joinPays, leavePays, payBeforeLeaving, owedSince, monthlyPay, partStartPay, withStartMonth
 } from '../../www/js/utils/worker-pay.js';
 
 const MONTHS = ['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'];
@@ -207,8 +207,20 @@ describe('audit 2026-12-08', () => {
         expect(leavePays(joined, '2026-11-20')).toEqual([{ from: '2026-11', amount: 6000 }, { from: '2026-12', amount: 0 }]);
     });
 
-    test('owed since: the oldest month of the run still unpaid colours the tag; a paid month ends the run', () => {
-        const w = { name: 'R', startMonth: '2026-08', active: true, pays: [{ from: '2026-08', amount: 8000 }], entries: [e('a', '2026-08', 8000)] };
+    test('WP-13: moving the start of a member who joined mid-month gives the new first month the full pay; a planned raise is not a part month', () => {
+        const w = { name: 'S', startMonth: '2026-12', active: true, pays: joinPays('2026-12-20', 31000), entries: [] };
+        expect(w.pays).toEqual([{ from: '2026-12', amount: 12000 }, { from: '2027-01', amount: 31000 }]);
+        expect(partStartPay(w)).toBe(31000);
+        expect(['2026-11', '2026-12', '2027-01'].map(m => payFor({ ...w, startMonth: '2026-11', pays: withStartMonth(w, '2026-11') }, m))).toEqual([31000, 31000, 31000]);
+        expect(withStartMonth(w, '2026-12')).toEqual(w.pays);
+        const raise = { name: 'R', startMonth: '2026-11', active: true, pays: [{ from: '2026-11', amount: 5000 }, { from: '2026-12', amount: 6100 }], entries: [] };
+        expect(partStartPay(raise)).toBeNull();
+        expect(monthlyPay(raise, '2026-11')).toBe(5000);
+        expect(['2026-10', '2026-11', '2026-12'].map(m => payFor({ ...raise, startMonth: '2026-10', pays: withStartMonth(raise, '2026-10') }, m))).toEqual([5000, 5000, 6100]);
+        expect(leavePays(raise, '2026-11-15')).toEqual([{ from: '2026-11', amount: 2500 }, { from: '2026-12', amount: 0 }]);
+    });
+
+    test('owed since: the oldest month of the run still unpaid colours the tag; a paid month ends the run', () => {        const w = { name: 'R', startMonth: '2026-08', active: true, pays: [{ from: '2026-08', amount: 8000 }], entries: [e('a', '2026-08', 8000)] };
         expect(owedSince(workerLedger(w, '2026-11').months)).toBe('2026-09');
         expect(owedSince(workerLedger(w, '2026-08').months)).toBeNull();
         expect(owedSince([])).toBeNull();

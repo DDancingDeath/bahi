@@ -296,8 +296,20 @@ describe('audit 2026-12-08', () => {
         expect(document.getElementById('wpPay').value).toBe('9000');
     });
 
-    test('Share sends the month on WhatsApp as text: pay, each payment, what is left', async () => {
-        const open = jest.fn(() => ({}));
+    test('Edit in the first month of a member who joined mid-month: the full pay from next month is filled in, so saving unchanged keeps the part month', async () => {
+        const pays = [{ from: NOW, amount: 1 }, { from: addMonthKey(NOW, 1), amount: 9000 }];
+        const days = daysInMonth(`${NOW}-01`);
+        pays[0].amount = Math.round(9000 * (days - 15) / days);
+        repo.loadWorkers.mockResolvedValue([{ id: 'w5', name: 'Sunil', startMonth: NOW, active: true, pays, entries: [] }]);
+        await W.init();
+        W.open('w5');
+        W.showForm('edit');
+        expect([document.getElementById('wpPay').value, document.getElementById('wpPayFrom').value]).toEqual(['9000', addMonthKey(NOW, 1)]);
+        await W.saveEdit();
+        expect(repo.updateWorker).toHaveBeenLastCalledWith('w5', { name: 'Sunil', startMonth: NOW, pays });
+    });
+
+    test('Share sends the month on WhatsApp as text: pay, each payment, what is left', async () => {        const open = jest.fn(() => ({}));
         window.open = open;
         await W.init();
         W.open('w1');

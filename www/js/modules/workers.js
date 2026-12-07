@@ -17,9 +17,9 @@ import { formatRupees, moneyText } from '../utils/money.js';
 import { formatMonth, formatDay, todayLocalISO, daysInMonth } from '../utils/dates.js';
 import * as repo from '../firebase/repos/workers.js';
 import {
-    MAX_NAME, MAX_NOTE, MAX_PAY_STEPS, leftFrom, monthKeyOf, addMonthKey, payFor, withPay, withStart,
+    MAX_NAME, MAX_NOTE, MAX_PAY_STEPS, leftFrom, monthKeyOf, addMonthKey, payFor, withPay,
     paySummary, balanceParts, checkEntry, checkWorker, isMonthKey, isDayKey, payDueMonths, joinPays, leavePays,
-    payBeforeLeaving, owedSince, monthlyPay
+    payBeforeLeaving, owedSince, monthlyPay, partStartPay, withStartMonth
 } from '../utils/worker-pay.js';
 import { savePayDue, payDueKept } from '../utils/pay-reminder.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
@@ -192,11 +192,13 @@ function renderPayForm(item) {
 function renderEditForm(worker) {
     const rejoining = state.rejoining && worker.active === false;
     const hidePay = worker.active === false && !rejoining;
-    const pay = rejoining ? payBeforeLeaving(worker.pays) : payFor(worker, thisMonth());
+    // In a first month paid only for its days, a new pay counts from the next month (WP-13)
+    const from = !rejoining && thisMonth() === worker.startMonth && partStartPay(worker) !== null ? addMonthKey(thisMonth(), 1) : thisMonth();
+    const pay = rejoining ? payBeforeLeaving(worker.pays) : payFor(worker, from);
     const stop = hidePay ? leftFrom(worker.pays) : null;
     const startMax = stop ? ` max="${esc(addMonthKey(stop, -1))}"` : '';
     const payFields = hidePay ? '' : `<div class="field">${label('wpPay', 'ui.workers.monthly_pay')}${moneyInput('wpPay', pay || '')}</div>
-            <div class="field">${labelTip('wpPayFrom', 'ui.workers.pay_from', 'ui.workers.pay_from_help')}<input class="input" id="wpPayFrom" type="month" value="${esc(thisMonth())}" min="${esc(worker.startMonth)}"></div>`;
+            <div class="field">${labelTip('wpPayFrom', 'ui.workers.pay_from', 'ui.workers.pay_from_help')}<input class="input" id="wpPayFrom" type="month" value="${esc(from)}" min="${esc(worker.startMonth)}"></div>`;
     return `<div class="panel panel-pad wp-form" id="wpEditForm">
             <h3>${et(rejoining ? 'ui.workers.rejoin' : 'ui.workers.edit')}</h3>
             <div class="field">${label('wpName', 'ui.workers.name')}<input class="input" id="wpName" maxlength="${esc(MAX_NAME)}" value="${esc(worker.name)}" autocomplete="off"></div>
@@ -543,7 +545,7 @@ export async function saveEdit() {
     if (left && stop && worker.startMonth >= stop) return warn('msg.workers.start_after_left');
     const from = left ? worker.startMonth : val('wpPayFrom');
     if (!isMonthKey(from)) return warn('msg.workers.bad_month');
-    const started = withStart(w.pays, worker.startMonth);
+    const started = withStartMonth(w, worker.startMonth);
     const pays = left || (!rejoining && payFor({ ...w, startMonth: worker.startMonth, pays: started }, from) === worker.pay) ? started : withPay(started, worker.startMonth, from, worker.pay);
     if (pays.length > MAX_PAY_STEPS) return warn('msg.workers.too_many_pays');
     const patch = { name: worker.name, startMonth: worker.startMonth, pays, ...(rejoining ? { active: true } : {}) };

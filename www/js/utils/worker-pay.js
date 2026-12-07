@@ -170,6 +170,32 @@ export function leavePays(worker, lastDay) {
 }
 
 /**
+ * WP-13: the full monthly pay when the first month was paid only for its days (`joinPays`: a first
+ * step that is that pay's part for some start day, followed by the pay from the next month), else null.
+ * @param {Worker} worker
+ * @returns {?number}
+ */
+export function partStartPay(worker) {
+    const [first, next] = steps(worker?.pays);
+    if (!first || !next || first.from !== worker.startMonth || next.from !== addMonthKey(first.from, 1) || !(first.amount < next.amount)) return null;
+    const dim = daysInMonth(`${first.from}-01`);
+    for (let day = 2; day <= dim; day++) if (partMonthPay(next.amount, first.from, dim - day + 1) === first.amount) return next.amount;
+    return null;
+}
+
+/**
+ * Pay steps for a new start month (Edit): as `withStart`, but a first month paid only for its days
+ * (WP-13) is dropped, so the new first month gets the full pay instead of copying the part.
+ * @param {Worker} worker
+ * @param {string} startMonth
+ * @returns {PayStep[]}
+ */
+export function withStartMonth(worker, startMonth) {
+    const part = startMonth !== worker.startMonth && partStartPay(worker) !== null;
+    return withStart(part ? steps(worker.pays).slice(1) : worker.pays, startMonth);
+}
+
+/**
  * The "₹X a month" of a member's row: WP-1, but in a first month paid only for its days (WP-13) the
  * full pay that follows it.
  * @param {Worker} worker
@@ -178,8 +204,7 @@ export function leavePays(worker, lastDay) {
 export function monthlyPay(worker, month) {
     const pay = payFor(worker, month);
     if (!worker || month !== worker.startMonth) return pay;
-    const next = steps(worker.pays).find(p => p.from === addMonthKey(month, 1));
-    return next && next.amount > pay ? next.amount : pay;
+    return partStartPay(worker) ?? pay;
 }
 
 /**
