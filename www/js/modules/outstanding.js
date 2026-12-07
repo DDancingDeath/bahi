@@ -470,7 +470,7 @@ export class OutstandingManager {
         const rows = parties.map(p => {
             const phone = normalizePhone(p.phone);
             const more = `${isPayable ? '' : `<button type="button" class="btn btn-sm btn-ghost aging-remind" data-onclick="outstanding.sendReminder('${attr(p.key)}')">${icon('wa', 'i-sm i-fill')}${tt('ui.outstanding.remind')}</button>`}
-                        <button type="button" class="btn btn-sm btn-ghost" data-onclick="outstanding.${ledger ? 'openLedger' : 'printStatement'}('${attr(p.key)}')">${icon('file', 'i-sm')}${tt('ui.outstanding.statement')}</button>`;
+                        <button type="button" class="btn btn-sm btn-ghost" data-onclick="outstanding.${ledger && p.key ? 'openLedger' : 'printStatement'}('${attr(p.key)}')">${icon('file', 'i-sm')}${tt('ui.outstanding.statement')}</button>`;
             return `
             <div class="aging-party row aging-b${p.bucket}">
                 <span class="lead-icon aging-avatar" data-initials="${esc(initials(p.name))}" aria-hidden="true">${p.name ? '' : icon('user')}</span>

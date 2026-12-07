@@ -565,8 +565,10 @@ export const StatementsManager = {
         });
     },
 
-    downloadCsv() {
-        if (!this.current || !this.current.csvHeader.length) return Promise.resolve(false);
+    async downloadCsv() {
+        if (!this.current || !this.current.csvHeader.length) return false;
+        if (this.kind === 'party' && Exporter.allowed() && !(await this.completeParty())) return false;
+        if (!this.current?.csvHeader.length) return false;
         const lang = this.current.csvLang || this.csvLang();
         return this.exportJob('csv', (stamp) => {
             const csv = stampedCsv(this.current.csvHeader, this.current.csvRows, stamp, lang);

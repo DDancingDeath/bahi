@@ -3779,7 +3779,7 @@ export default {
     'ui.statements.k_opening_balance': "Opening balance",
     'ui.statements.k_closing_balance': "Closing balance",
     'ui.statements.p_this_fy': "This FY",
-    'ui.statements.opening_loaded_tip': "The opening balance counts the bills on this phone. WhatsApp and Print load every bill first, so the customer's copy is exact.",
+    'ui.statements.opening_loaded_tip': "The opening balance counts the bills on this phone. WhatsApp, Print and CSV load every bill first, so the customer's copy is exact.",
     'ui.statements.page_of': "Page {n} of {of}",
     'msg.statements.pdf_failed': "Could not make the PDF; sending the statement as text.",
     'ui.void.button': "Void",

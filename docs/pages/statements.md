@@ -12,5 +12,5 @@ and each export is written in the audit log.
 **Party ledger (ST3):** pick the party and the period in one row: This month, Last month, This FY or
 Choose dates…. The first row is the **opening balance** (everything before the period), the last the **closing balance**; when the period reaches today it shows whether it matches
 Dues. WhatsApp sends the whole statement as a PDF, straight to the party's chat when a number is saved
-on their bills; Print gives the same customer copy (shop name on top, no Dues check or export stamp). Both load every bill first so the opening balance is exact. Dues › a party's ⋯ › Statement
+on their bills; Print gives the same customer copy (shop name on top, no Dues check or export stamp). These and CSV load every bill first so the opening balance is exact. Dues › a party's ⋯ › Statement
 opens this ledger.

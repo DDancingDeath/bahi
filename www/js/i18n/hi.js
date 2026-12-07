@@ -3779,7 +3779,7 @@ export default {
     'ui.statements.k_opening_balance': "शुरुआती बाकी",
     'ui.statements.k_closing_balance': "आख़िरी बाकी",
     'ui.statements.p_this_fy': "यह वित्त वर्ष",
-    'ui.statements.opening_loaded_tip': "शुरुआती बाकी इस फ़ोन पर लोड बिलों से है। WhatsApp और प्रिंट पहले सारे बिल लोड करते हैं, ताकि ग्राहक की कॉपी सही रहे।",
+    'ui.statements.opening_loaded_tip': "शुरुआती बाकी इस फ़ोन पर लोड बिलों से है। WhatsApp, प्रिंट और CSV पहले सारे बिल लोड करते हैं, ताकि ग्राहक की कॉपी सही रहे।",
     'ui.statements.page_of': "पेज {n} / {of}",
     'msg.statements.pdf_failed': "PDF नहीं बन सका; हिसाब लिखकर भेज रहे हैं।",
     'ui.void.button': "रद्द करें",
