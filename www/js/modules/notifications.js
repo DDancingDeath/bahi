@@ -372,6 +372,7 @@ const NotificationsManager = {
         this.close();
         if (!target?.tab || !window.app?.nav) return;
         const shown = Promise.resolve(window.app.nav.showTab(target.tab));
+        if (target.tab === 'recurring' && target.billId) shown.then(() => window.app.recurring?.focus?.(target.billId));
         if (target.tab === 'items' && target.query) {
             shown.then(() => setTimeout(() => {
                 const input = document.getElementById('itemsSearchInput');

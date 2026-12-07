@@ -78,11 +78,12 @@ describe('plan (utils/phone-reminders.js)', () => {
 
     test('updates from others: per kind for whoever gets them, on by default, role changes always; independent of the master switch', () => {
         const staff = notifyPrefs({ on: false }, { role: 'staff', granted: true });
-        expect(staff.updatesAllowed).toEqual({ rate: true, item: false, cashOpen: false, cashClose: false, role: true });
-        expect(staff.updates).toEqual({ rate: true, item: false, cashOpen: false, cashClose: false, role: true });
+        expect(staff.updatesAllowed).toEqual({ rate: true, item: false, cashOpen: false, cashClose: false, billsDue: false, role: true });
+        expect(staff.updates).toEqual({ rate: true, item: false, cashOpen: false, cashClose: false, billsDue: false, role: true });
         const mgr = notifyPrefs({ cashOpen: false, rate: false, role: false }, { role: 'manager' });
-        expect(mgr.updates).toEqual({ rate: false, item: false, cashOpen: false, cashClose: true, role: true });
-        expect(notifyPrefs(null, { role: 'owner' }).updates).toEqual({ rate: true, item: true, cashOpen: true, cashClose: true, role: true });
+        expect(mgr.updates).toEqual({ rate: false, item: false, cashOpen: false, cashClose: true, billsDue: true, role: true });
+        expect(notifyPrefs({ billsDue: false }, { role: 'manager' }).updates.billsDue).toBe(false);
+        expect(notifyPrefs(null, { role: 'owner' }).updates).toEqual({ rate: true, item: true, cashOpen: true, cashClose: true, billsDue: true, role: true });
     });
 
     test('helpers: plan key, our ids among pending ones, udhaar total', () => {
@@ -316,6 +317,34 @@ describe('Android app (@capacitor/local-notifications, mocked)', () => {
         listeners.localNotificationActionPerformed({ notification: { extra: { route: 'cash' } } });
         expect(showTab).toHaveBeenCalledWith('day-cash');
         delete window.app;
+    });
+
+    test('bills due (RB-13): a status-bar notification that opens Recurring bills at that bill; its own switch, the master switch too', async () => {
+        const { ln, listeners } = nativePlugin();
+        await PhoneNotify.start('u1');
+        listeners['app:appStateChange']({ isActive: false });
+        const n = { id: 'r1', type: 'bills_due', billId: 'b1', itemName: 'Electricity (shop)', stage: 'soon', days: 3, amount: 3700, changedBy: 'Ramesh' };
+        expect(PhoneNotify.bell([n], 'u1')).toBe(true);
+        await Promise.resolve();
+        const sent = ln.schedule.mock.calls.map(c => c[0].notifications[0]).find(x => x.id === NOTIFY_IDS.bell);
+        expect(sent.extra.route).toBe('recurring:b1');
+        expect(sent.body).toBe('Electricity (shop) due in 3 days · ₹3,700');
+        const showTab = jest.fn();
+        const focus = jest.fn();
+        window.app = { nav: { showTab }, recurring: { focus } };
+        listeners.localNotificationActionPerformed({ notification: { extra: { route: 'recurring:b1' } } });
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(showTab).toHaveBeenCalledWith('recurring');
+        expect(focus).toHaveBeenCalledWith('b1');
+        listeners.localNotificationActionPerformed({ notification: { extra: { route: 'recurring:../x' } } });
+        expect(showTab).toHaveBeenCalledTimes(1);
+        delete window.app;
+        PhoneNotify.setUpdate('billsDue', false);
+        expect(PhoneNotify.bell([{ ...n, id: 'r2' }], 'u1')).toBe(false);
+        PhoneNotify.setUpdate('billsDue', true);
+        PhoneNotify.save({ on: false });
+        expect(PhoneNotify.bell([{ ...n, id: 'r3' }], 'u1')).toBe(false);
     });
 
     test('a tap opens the bell; a tap before sign-in waits for it', async () => {

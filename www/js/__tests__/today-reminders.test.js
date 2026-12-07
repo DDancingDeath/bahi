@@ -8,7 +8,7 @@ import { drillReminder, recordDrill } from '../utils/backup-verify.js';
 import { AppState } from '../utils/state.js';
 import { setLang } from '../i18n/index.js';
 import { toggleDisclosure, warningHtml, warningNotesHtml } from '../ui/disclosure.js';
-import { savePayDue, payDueReminder, payDueStale, saveBillsDue, billsDueReminder, billsDueStale } from '../utils/pay-reminder.js';
+import { savePayDue, payDueReminder, payDueStale, saveBillsDue, billsDueReminder, billsDueStale, billsNotified, markBillsNotified } from '../utils/pay-reminder.js';
 
 const TODAY = new Date(2026, 10, 15, 10, 0, 0);
 const daysAgo = (n) => `${String(new Date(2026, 10, 15 - n).getDate()).padStart(2, '0')}/${String(new Date(2026, 10, 15 - n).getMonth() + 1).padStart(2, '0')}/2026`;
@@ -422,4 +422,18 @@ describe('Warnings closed to one row (ui/disclosure.js warningHtml, 2026-12-04)'
         expect(document.getElementById('mToggle').textContent).toBe('2 notes on these figures');
         expect(document.querySelectorAll('#mBody .notice')).toHaveLength(2);
     });
+});
+
+test('RB-13: the bill reminders this phone sent, per person, forgotten after 60 days', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    localStorage.clear();
+    markBillsNotified(localStorage, 'o1', ['rb-b1-2026-12-soon'], 1000);
+    expect([...billsNotified(localStorage, 'o1')]).toEqual(['rb-b1-2026-12-soon']);
+    expect(billsNotified(localStorage, 'o2').size).toBe(0);
+    markBillsNotified(localStorage, 'o1', ['rb-b1-2026-12-overdue'], 1000 + 59 * DAY);
+    expect(billsNotified(localStorage, 'o1').size).toBe(2);
+    markBillsNotified(localStorage, 'o1', [], 1000 + 61 * DAY);
+    expect([...billsNotified(localStorage, 'o1')]).toEqual(['rb-b1-2026-12-overdue']);
+    localStorage.setItem('happa.billsNotified', '{bad');
+    expect(billsNotified(localStorage, 'o1').size).toBe(0);
 });

@@ -14,25 +14,27 @@ import { formatRate, formatRupees } from './money.js';
  * Per-kind switches for updates from others, stored in localStorage `happa.notify` under these
  * keys (true / false, unset = on). Stable names: stage-2 push reads them too.
  */
-export const UPDATE_KINDS = Object.freeze(['rate', 'item', 'cashOpen', 'cashClose', 'role']);
+export const UPDATE_KINDS = Object.freeze(['rate', 'item', 'cashOpen', 'cashClose', 'billsDue', 'role']);
 /** The notification type of a test from Settings › Notifications: no switch of its own, may go to its sender. */
 export const TEST_TYPE = 'test';
 /** Kinds that cannot be switched off (a role change is about the person's own access). */
 export const ALWAYS_ON_KINDS = Object.freeze(['role']);
 /** @type {Readonly<Object<string, string>>} notification `type` → update kind */
 export const TYPE_KINDS = Object.freeze({
-    rate_change: 'rate', item_edit: 'item', cash_open: 'cashOpen', cash_close: 'cashClose', role_change: 'role'
+    rate_change: 'rate', item_edit: 'item', cash_open: 'cashOpen', cash_close: 'cashClose', bills_due: 'billsDue', role_change: 'role'
 });
+/** A recurring bill due in 3 days or overdue (RB-13): written by a phone that loads the bills, may go to that person too. */
+export const BILLS_DUE_TYPE = 'bills_due';
 
 /**
  * Update kinds a role can receive (and so is offered a switch for): rates go to everyone,
- * item edits to owners, cash open / close to owners and managers.
+ * item edits to owners, cash open / close and bills due (RB-13) to owners and managers.
  * @param {?string|undefined} role
  * @returns {Object<string, boolean>}
  */
 export function updateKindsFor(role) {
     const manager = role === 'owner' || role === 'manager';
-    return { rate: true, item: role === 'owner', cashOpen: manager, cashClose: manager, role: true };
+    return { rate: true, item: role === 'owner', cashOpen: manager, cashClose: manager, billsDue: manager, role: true };
 }
 
 /**
@@ -245,6 +247,11 @@ export function describeNotification(n = {}) {
         };
     }
 
+    if (type === BILLS_DUE_TYPE) {
+        const text = billDueText(n);
+        return { icon: '📅', en: text.en, hi: text.hi, who: '', target: { tab: 'recurring', billId: clean(n.billId) || null } };
+    }
+
     if (type === TEST_TYPE) {
         return { icon: '🔔', en: 'Test notification: it reached this phone.', hi: 'जाँच की सूचना: इस फ़ोन तक पहुँच गई।', who, target: null };
     }
@@ -266,6 +273,41 @@ export function describeNotification(n = {}) {
     const en = clean(n.message) || clean(n.title) || 'New update';
     const hi = clean(n.messageHi) || clean(n.titleHi) || 'नई सूचना';
     return { icon: '🔔', en, hi, who, target: n.tab ? { tab: n.tab } : null };
+}
+
+/**
+ * RB-13 text: "Electricity (shop) due in 3 days · ₹3,700" / "… overdue · ₹3,700" (no amount when none is known).
+ * @param {Rec} n
+ * @returns {{en: string, hi: string}}
+ */
+export function billDueText(n) {
+    const name = clean(n.itemName) || 'Bill';
+    const hiName = clean(n.itemName) || 'बिल';
+    const amount = Number(n.amount) > 0 ? ` · ${formatRupees(Number(n.amount))}` : '';
+    if (n.stage === 'overdue') return { en: `${name} overdue${amount}`, hi: `${hiName}: समय निकला${amount}` };
+    const days = Math.max(0, Math.trunc(Number(n.days)) || 0);
+    if (days === 0) return { en: `${name} due today${amount}`, hi: `${hiName}: आज देना है${amount}` };
+    if (days === 1) return { en: `${name} due tomorrow${amount}`, hi: `${hiName}: कल देना है${amount}` };
+    return { en: `${name} due in ${days} days${amount}`, hi: `${hiName}: ${days} दिन में देना है${amount}` };
+}
+
+/**
+ * The docs of one bill reminder event (RB-13): to each recipient, the writer included when listed.
+ * @param {{eventId: string, billId: string, name: string, due: string, stage: string, amount: number, days: number}} r
+ * @param {?Array<string>|undefined} recipientIds
+ * @param {{uid: string, name: string}} actor
+ * @param {Rec} [stamps] - `read`, `timestamp`
+ * @returns {Array<{id: string, data: Rec}>}
+ */
+export function billDueDocs(r, recipientIds, actor, stamps = {}) {
+    const ids = [...new Set((recipientIds || []).filter(Boolean))];
+    return ids.map(userId => ({
+        id: notificationDocId(r.eventId, userId),
+        data: {
+            type: BILLS_DUE_TYPE, billId: r.billId, itemName: r.name, stage: r.stage, days: r.days, date: r.due, amount: r.amount,
+            changedBy: actor.name || '', changedByUserId: actor.uid, userId, eventKey: r.eventId, ...stamps
+        }
+    }));
 }
 
 /**

@@ -31,6 +31,10 @@ describe('push text matches the bell', () => {
         { type: 'cash_close', amount: 900, difference: 12, changedBy: '' },
         { type: 'cash_close', amount: 900, difference: 0, changedBy: 'Sita' },
         { type: 'test', changedBy: 'Ram' },
+        { type: 'bills_due', billId: 'b1', itemName: 'Electricity (shop)', stage: 'soon', days: 3, amount: 3700, changedBy: 'Ram' },
+        { type: 'bills_due', billId: 'b1', itemName: 'बिजली', stage: 'soon', days: 1, amount: 125000, changedBy: 'Ram' },
+        { type: 'bills_due', billId: 'b1', itemName: 'Water', stage: 'soon', days: 0, amount: 0, changedBy: 'Ram' },
+        { type: 'bills_due', billId: 'b1', itemName: '', stage: 'overdue', days: 0, amount: 3700, changedBy: 'Ram' },
         { type: 'stale_outbox', message: 'Writes not sent', messageHi: 'नहीं भेजा', byName: 'Ram' },
         { type: 'mystery' }
     ];
@@ -95,6 +99,22 @@ describe('who gets what', () => {
         expect(web.notification).toBeUndefined();
         expect(web.data).toEqual({ route: 'bell', title: 'Bahi', body: 'Wheat: Retail rate ₹24.50 → ₹2,400 — Ram', tag: 'happa-bell' });
         expect(PushCore.planSends(docs, devices, 'bahi-happa-dev')[1].body.message.data.title).toBe('Bahi Dev');
+    });
+
+    test('bills due (RB-13): its own switch; one opens Recurring bills at that bill, several the bell', () => {
+        expect(PushCore.wants({ ...on, kinds: { billsDue: false } }, 'bills_due')).toBe(false);
+        expect(PushCore.wants({ ...on, kinds: { cashClose: false } }, 'bills_due')).toBe(true);
+        expect(PushCore.wants({ ...on, on: false }, 'bills_due')).toBe(false);
+        const bill = { type: 'bills_due', userId: 'u1', billId: 'b1', itemName: 'Electricity (shop)', stage: 'overdue', days: 0, amount: 3700, changedBy: 'Ram', timestamp: '2026-12-11T04:00:00Z' };
+        const devices = { u1: [device('u1', 'h1', { token: 'A', platform: 'android', on: true, lang: 'en', kinds: {} }),
+            device('u1', 'h2', { token: 'W', platform: 'web', on: true, lang: 'hi', kinds: {} })] };
+        const [android, web] = PushCore.planSends([notif('rb_u1', bill)], devices, P);
+        expect(android.body.message.notification).toEqual({ title: 'Bahi', body: 'Electricity (shop) overdue · ₹3,700' });
+        expect(android.body.message.data).toEqual({ route: 'recurring:b1' });
+        expect(web.body.message.data).toMatchObject({ route: 'recurring:b1', body: 'Electricity (shop): समय निकला · ₹3,700' });
+        const both = PushCore.planSends([notif('rb_u1', bill), notif('a_u1', rate)], devices, P);
+        expect(both[0].body.message.data).toEqual({ route: 'bell' });
+        expect(PushCore.routeOf({ ...bill, billId: '../x' })).toBe('bell');
     });
 
     test('FCM answers', () => {

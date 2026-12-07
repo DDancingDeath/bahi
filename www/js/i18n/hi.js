@@ -1350,6 +1350,7 @@ export default {
     'ui.notify.update_item': "आइटम बदले",
     'ui.notify.update_cash_open': "नकद खुला",
     'ui.notify.update_cash_close': "नकद बंद हुआ",
+    'ui.notify.update_bills_due': "बिल देने हैं",
     'ui.notify.group_reminders': "रिमाइंडर",
     'ui.notify.type_todo': "करना है के रिमाइंडर",
     'ui.notify.type_udhaar': "बकाया का सार",

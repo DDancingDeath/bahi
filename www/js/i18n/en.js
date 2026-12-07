@@ -1350,6 +1350,7 @@ export default {
     'ui.notify.update_item': "Item edits",
     'ui.notify.update_cash_open': "Cash opened",
     'ui.notify.update_cash_close': "Cash closed",
+    'ui.notify.update_bills_due': "Bills due",
     'ui.notify.group_reminders': "Reminders",
     'ui.notify.type_todo': "To do reminders",
     'ui.notify.type_udhaar': "Dues summary",
