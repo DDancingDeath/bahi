@@ -39,7 +39,7 @@ describe('device doc (utils/push-device.js)', () => {
 
     test('copies the master switch and every kind switch, and the language', () => {
         const doc = pushDeviceDoc({ token: 't', platform: 'android', prefs: prefs({ on: true, cashClose: false }), lang: 'hi' });
-        expect(doc).toEqual({ token: 't', platform: 'android', on: true, kinds: { backup: true, cashClose: false, cashOpen: true, item: true, rate: true, rent: false, role: true, todo: true, udhaar: true }, lang: 'hi' });
+        expect(doc).toEqual({ token: 't', platform: 'android', on: true, kinds: { backup: true, billsDue: true, cashClose: false, cashOpen: true, item: true, rate: true, rent: false, role: true, todo: true, udhaar: true }, lang: 'hi' });
         expect(pushDeviceDoc({ token: 't', platform: 'web', prefs: prefs(), lang: 'xx' }).lang).toBe('en');
     });
 

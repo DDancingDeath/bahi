@@ -363,7 +363,7 @@ function ensureCss() {
 function noteDue(list = state.items, uid = AppState.currentUser?.uid) {
     if (!uid) return;
     try { saveBillsDue(localStorage, { uid, days: billsDueDays(list, today()) }); } catch (_) { /* never break the page */ }
-    sendReminders(list, uid);
+    sendReminders(list, uid).catch(e => console.warn('Bill reminders not sent:', e?.code || e?.message || e));
 }
 
 let reminding = false;
