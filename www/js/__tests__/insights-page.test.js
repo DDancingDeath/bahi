@@ -12,7 +12,8 @@ import { MoneyManager } from '../modules/money.js';
 import { RateTrendsManager } from '../modules/rate-trends.js';
 import { AppState } from '../utils/state.js';
 import { getInsightsContext, setInsightsContext, resetInsightsContextForTests } from '../utils/insights-context.js';
-import { seasonIndex, seasonKgTotal, weeklyKgWindow, weeklyKgByItem, sharePct, topShare, roundTo, addsUp } from '../utils/business-metrics.js';
+import { seasonIndex, seasonKgTotal, seasonWindow, weeklyKgWindow, weeklyKgByItem, sharePct, topShare, roundTo, addsUp } from '../utils/business-metrics.js';
+import { FirebaseService } from '../firebase/firestore-service.js';
 import { snapshotItemSales } from '../utils/month-snapshots.js';
 import { tn } from '../i18n/index.js';
 
@@ -50,7 +51,8 @@ beforeEach(() => {
     document.getElementById('insights').classList.add('active');
     MoneyManager.snapshots = {};
     jest.spyOn(MoneyManager, 'loadSnapshots').mockResolvedValue();
-    Object.assign(InsightsManager, { section: 'actions', seasonView: 'calendar', itemsType: 'both', partyKind: 'sales', seasonDocs: null, seasonLoading: null });
+    Object.assign(InsightsManager, { section: 'actions', seasonView: 'calendar', itemsType: 'both', partyKind: 'sales', seasonDocs: null, seasonLoading: null, todoReady: true, todoLoading: null });
+    AppState.stockReady = true;
 });
 afterEach(() => {
     jest.useRealTimers();
@@ -148,7 +150,7 @@ describe('to-do list (I7, I8, overdue)', () => {
     test('the To do heading names the chosen period, not "This week" (#92)', () => {
         InsightsManager.init('actions');
         const title = () => document.getElementById('insightsActionsTitle').textContent;
-        expect(title()).toBe('To do: Oct 2026');
+        expect(title()).toBe('To do: 1–21 Oct 2026');
         InsightsManager.setPreset('last-year');
         expect(title()).toBe('To do: 2025');
         InsightsManager.setPreset('this-week');
@@ -390,5 +392,68 @@ describe('round-3 review fixes', () => {
         ['insightsCustomersTable', 'insightsSuppliersTable', 'insightsStopped'].forEach(id => {
             expect(document.getElementById(id).innerHTML).toBe('');
         });
+    });
+});
+
+describe('owner review (8 Dec): To do waits, season window, period controls', () => {
+    const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+
+    test('To do shows a skeleton until stock is loaded: no "stock lasts about 0 weeks" flash (INS-1)', async () => {
+        const id = FIX.items[0].id;
+        const busy = new Date(new Date(NOW).getFullYear(), new Date(NOW).getMonth() + 1, 1).getMonth();
+        const months = {};
+        for (let m = 0; m < 12; m++) months[`m2025-${String(m + 1).padStart(2, '0')}`] = { retail: { kg: m === busy ? 800 : 100 }, wholesale: { kg: 0 } };
+        Object.assign(InsightsManager, { todoReady: false, todoLoading: null, seasonDocs: [{ itemId: id, months }] });
+        AppState.stock = {};
+        let arrive;
+        jest.spyOn(FirebaseService, 'getStock').mockImplementation(() => new Promise(r => { arrive = r; }));
+        const panel = () => document.querySelector('#insights [data-insights-pane="actions"] .panel');
+
+        InsightsManager.init('actions');
+        await flush();
+        expect(panel().querySelector('[aria-busy="true"]')).not.toBeNull();
+        expect(panel().textContent).not.toMatch(/Stock up|anomalies|owes/);
+
+        AppState.stock = { [id]: { quantity: 100000, rate: 30 } };
+        AppState.stockReady = false;
+        arrive(AppState.stock);
+        await flush();
+        expect(panel().querySelector('[aria-busy="true"]')).not.toBeNull();
+
+        AppState.stockReady = true;
+        InsightsManager.render();
+        expect(panel().querySelector('[aria-busy="true"]')).toBeNull();
+        expect(document.getElementById('insightsActionsLinks').textContent).toMatch(/anomalies/);
+        expect(document.getElementById('insightsActionsStock').textContent).toBe('');
+        expect(FirebaseService.getStock).toHaveBeenCalledTimes(1);
+    });
+
+    test('season calendar: the last 24 whole months, the running month left out (INS-2)', () => {
+        expect(seasonWindow(new Date(2026, 11, 8))).toEqual({ first: '2024-12', last: '2026-11', years: ['2024', '2025', '2026'] });
+        expect(seasonWindow(new Date(2027, 0, 5))).toEqual({ first: '2025-01', last: '2026-12', years: ['2025', '2026'] });
+        const months = {};
+        for (let y = 2023; y <= 2026; y++) for (let m = 1; m <= 12; m++) months[`m${y}-${String(m).padStart(2, '0')}`] = { retail: { kg: 100 }, wholesale: { kg: 0 } };
+        months['m2026-10'] = { retail: { kg: 5 }, wholesale: { kg: 0 } };   // 21 Oct: the running part month
+        months['m2023-10'] = { retail: { kg: 5000 }, wholesale: { kg: 0 } }; // older than 2 years
+        const kg = soldKgByMonth([{ itemId: 'a', months }], seasonWindow(new Date(NOW))).get('a');
+        expect(Object.keys(kg)).toHaveLength(24);
+        expect(Object.keys(kg).sort()[0]).toBe('2024-10');
+        expect(kg['2026-10']).toBeUndefined();
+        expect(seasonIndex(kg)[9]).toBe(1);
+        InsightsManager.seasonDocs = [{ itemId: FIX.items[0].id, months }];
+        expect(InsightsManager.seasonRows()[0].index[9]).toBe(1);
+    });
+
+    test('the period shows only where it does something; Compare only on Items (INS-6)', () => {
+        const hidden = (id) => document.getElementById(id).hidden;
+        InsightsManager.init('items');
+        expect([hidden('insightsPeriodBar'), hidden('insightsCmpToggle')]).toEqual([false, false]);
+        InsightsManager.setSection('parties');
+        expect([hidden('insightsPeriodBar'), hidden('insightsCmpToggle')]).toEqual([false, true]);
+        expect(document.getElementById('insightsCompare')).toBeNull();
+        InsightsManager.setSection('seasons');
+        expect(hidden('insightsPeriodBar')).toBe(true);
+        InsightsManager.setSeasonView('traffic');
+        expect(hidden('insightsPeriodBar')).toBe(false);
     });
 });

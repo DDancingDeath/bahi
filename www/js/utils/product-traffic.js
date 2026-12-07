@@ -79,6 +79,65 @@ export function comparisonMonths(month) {
 }
 
 /**
+ * kg moved (purchase + wholesale + retail) per item on days 1…`lastDay` of an IST month, from
+ * loaded bills; lines count like the monthly stats (kg > 0 and a rate > 0).
+ * @param {?Object<string, Array<Rec>|undefined>|undefined} sources purchase, retail, wholesale
+ * @param {?Array<{id: string, name?: string, hindiName?: string}>|undefined} items catalogue
+ * @param {string} month 'YYYY-MM'
+ * @param {number} lastDay
+ * @returns {Map<string, number>}
+ */
+export function kgByItemInDays(sources, items, month, lastDay) {
+    /** @type {Map<string, number>} */
+    const out = new Map();
+    const resolve = createCatalogueResolver(items);
+    RATE_KINDS.forEach((/** @type {string} */ kind) => (sources?.[kind] || []).forEach(bill => {
+        if (!bill || isDeleted(bill) || !Array.isArray(bill.items)) return;
+        const at = eventTime(bill);
+        if (!Number.isFinite(at) || at === Number.MAX_SAFE_INTEGER || istMonthKey(at) !== month) return;
+        if (Number(istDayKey(at).slice(8, 10)) > lastDay) return;
+        bill.items.forEach((/** @type {Rec} */ line) => {
+            if (!line) return;
+            const lkg = lineKg(line);
+            if (!(lkg > 0) || !(lineRate(line, lkg) > 0)) return;
+            const id = resolve(line);
+            if (id) out.set(id, round2((out.get(id) || 0) + lkg));
+        });
+    }));
+    return out;
+}
+
+/**
+ * INS-3: a month still running is compared like for like, as Money does: days 1…today against
+ * the same days of the month before and of the same month last year (clipped to a shorter month),
+ * all three from the bills loaded on the device. A % is null when a month's bills are not all loaded.
+ * @param {Array<Rec>} rows trafficRows() of `month`
+ * @param {?Object<string, Array<Rec>|undefined>|undefined} sources loaded bills
+ * @param {?Array<{id: string, name?: string, hindiName?: string}>|undefined} items catalogue
+ * @param {string} month 'YYYY-MM'
+ * @param {*} now
+ * @param {*} loadedFrom history window start (0 = all loaded)
+ * @returns {?{rows: Array<Rec>, days: number, prevDays: number, lastYearDays: number}} null when `month` is not the running month
+ */
+export function sameDaysChange(rows, sources, items, month, now, loadedFrom) {
+    if (istMonthKey(now) !== month) return null;
+    const days = Number(istDayKey(now).slice(8, 10));
+    const { prev, lastYear } = comparisonMonths(month);
+    if (!prev || !lastYear) return null;
+    const prevDays = Math.min(days, daysInMonth(prev));
+    const lastYearDays = Math.min(days, daysInMonth(lastYear));
+    const kg = (/** @type {string} */ m, /** @type {number} */ d) => (dailyDetailAvailable(m, loadedFrom) ? kgByItemInDays(sources, items, m, d) : null);
+    const cur = kg(month, days);
+    const before = cur && kg(prev, prevDays);
+    const ly = cur && kg(lastYear, lastYearDays);
+    const pct = (/** @type {?Map<string, number>} */ then, /** @type {string} */ id) => (cur && then ? pctChange(cur.get(id) || 0, then.get(id) || 0) : null);
+    return {
+        rows: (rows || []).map(r => ({ ...r, vsPrev: pct(before, r.itemId), vsLastYear: pct(ly, r.itemId) })),
+        days, prevDays, lastYearDays
+    };
+}
+
+/**
  * Last `n` IST months, newest first.
  * @param {*} now
  * @param {number} [n]

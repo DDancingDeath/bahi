@@ -171,8 +171,12 @@ const scheduleFlush = () => {
     }
 };
 
+/** Views that also show stock: a stock change refreshes them along with stockView (Insights › To do stock-up). */
+const STOCK_FOLLOWERS = ['insights'];
+
 export const markDirty = (views, affectsStock) => {
     views.forEach(v => pendingViews.add(v));
+    if (views.includes('stockView')) STOCK_FOLLOWERS.forEach(v => pendingViews.add(v));
     if (affectsStock) S.stockDirty = true;
     scheduleFlush();
 };

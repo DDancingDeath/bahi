@@ -259,7 +259,7 @@ function insightsPage(name, { loadedFrom = 0 } = {}) {
     const shop = shopFor(name);
     loadShop(shop, { loadedFrom });
     jest.spyOn(MoneyManager, 'loadSnapshots').mockResolvedValue();
-    Object.assign(InsightsManager, { section: 'actions', seasonView: 'calendar', itemsType: 'both', partyKind: 'sales', seasonDocs: seasonDocs(shop.items, now), seasonLoading: null });
+    Object.assign(InsightsManager, { section: 'actions', seasonView: 'calendar', itemsType: 'both', partyKind: 'sales', seasonDocs: seasonDocs(shop.items, now), seasonLoading: null, todoReady: true, todoLoading: null });
     return now;
 }
 
