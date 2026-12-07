@@ -24,6 +24,7 @@ import { saveBillsDue } from '../utils/pay-reminder.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { askReason } from '../ui/bill-status.js';
 import { infoTipHtml } from '../ui/info-tip.js';
+import { coarsePointer } from '../ui/bottom-nav.js';
 import { disclosureHtml } from '../ui/disclosure.js';
 import { canOpenTab, canVoidExpenseWith } from '../utils/role-access.js';
 import { validateExpenseEntry } from '../utils/expense-entry.js';
@@ -420,7 +421,8 @@ export function showForm(kind) {
     state.unusual = null;
     if (kind === 'pay') state.pay = { mode: '', inExp: 'new', expenseId: '', amount: '', date: '', period: '', note: '' };
     render();
-    byId(focusFirst[kind])?.focus?.();
+    // On a phone the keyboard waits for a tap in the field (it would cover the form)
+    if (!coarsePointer()) byId(focusFirst[kind])?.focus?.();
 }
 
 export function cancel() {

@@ -16,6 +16,7 @@ import { formatDay, formatTimeOfDay, todayLocalISO } from '../utils/dates.js';
 import { emit, TODOS_CHANGED } from '../utils/events.js';
 import { icon } from './icons.js';
 import { setDisclosureOpen } from './disclosure.js';
+import { coarsePointer } from './bottom-nav.js';
 import {
     checkReminder, groupReminders, nextDueDate, isReminderRepeat, reminderAt, REMINDER_TIME_RE, REMINDER_REPEATS, REMINDER_LISTEN_LIMIT, REMINDER_TITLE_MAX, REMINDER_PARTY_MAX
 } from '../utils/manual-reminders.js';
@@ -201,7 +202,8 @@ export const ManualReminders = {
         this.freshForm = true;
         if (this.formOpen) setDisclosureOpen(TODAY_REMINDERS_KEY, true);
         this.changed();
-        if (this.formOpen) setTimeout(() => document.getElementById('reminderTitle')?.focus(), 0);
+        // On a phone the keyboard waits for a tap in the field
+        if (this.formOpen && !coarsePointer()) setTimeout(() => document.getElementById('reminderTitle')?.focus(), 0);
     },
 
     /** Owner / manager: the form filled with an open reminder, to change it. */
@@ -213,7 +215,7 @@ export const ManualReminders = {
         this.draft = { title: r.title || '', dueDate: r.dueDate || '', dueTime: r.dueTime || '', party: r.party || '', repeat: isReminderRepeat(r.repeat) ? r.repeat : '' };
         this.freshForm = true;
         this.changed();
-        setTimeout(() => document.getElementById('reminderTitle')?.focus(), 0);
+        if (!coarsePointer()) setTimeout(() => document.getElementById('reminderTitle')?.focus(), 0);
         return true;
     },
 
