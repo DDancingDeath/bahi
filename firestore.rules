@@ -520,12 +520,12 @@ service cloud.firestore {
 
     function validNotificationCreate(u, docId) {
       let d = request.resource.data;
-      return (d.get('type', '') in ['cash_open', 'cash_close'] || (isManagerIn(u)
+      return (d.get('type', '') in ['cash_open', 'cash_close', 'bills_due'] || (isManagerIn(u)
         && d.keys().hasOnly(['type', 'action', 'fields', 'itemId', 'itemName', 'itemHindiName',
                              'rateType', 'rateTypeLabel', 'oldRate', 'newRate', 'newRole',
                              'changedBy', 'changedByUserId', 'userId', 'eventKey', 'read', 'timestamp'])))
         && d.get('changedByUserId', null) == request.auth.uid
-        && d.get('userId', null) is string && d.userId.size() > 0 && (d.userId != request.auth.uid || d.type == 'test')
+        && d.get('userId', null) is string && d.userId.size() > 0 && (d.userId != request.auth.uid || d.type in ['test', 'bills_due'])
         && d.get('eventKey', null) is string && docId == d.eventKey + '_' + d.userId
         && d.get('read', null) == false
         && d.get('timestamp', null) == request.time
@@ -539,7 +539,7 @@ service cloud.firestore {
               && rateValueOk(d, 'oldRate') && rateValueOk(d, 'newRate')
               && !d.keys().hasAny(['action', 'fields'])
             : d.get('type', null) == 'role_change' ? roleNoteOk(u, d)
-            : d.type in ['cash_open', 'cash_close'] ? cashNoteOk(u, d)
+            : d.type in ['cash_open', 'cash_close', 'bills_due'] ? cashNoteOk(u, d)
             : d.type == 'test' ? testNoteOk(u, d)
             : d.get('type', null) == 'item_edit'
               && d.get('action', null) in ['added', 'updated']
@@ -557,8 +557,10 @@ service cloud.firestore {
 
     function cashNoteOk(u, d) {
       return get(/databases/$(database)/documents/$(u)/$(d.userId)).data.get('role', '') in ['owner', 'manager']
-        && d.keys().hasOnly(['type', 'date', 'amount', 'difference', 'changedBy', 'changedByUserId', 'userId', 'eventKey', 'read', 'timestamp'])
-        && d.date is string && d.amount is number && d.get('difference', 0) is number;
+        && d.keys().hasOnly(['type', 'date', 'amount', 'difference', 'changedBy', 'changedByUserId', 'userId', 'eventKey', 'read', 'timestamp']
+          .concat(d.type == 'bills_due' ? ['billId', 'itemName', 'stage', 'days'] : []))
+        && d.date is string && d.amount is number && d.get('difference', 0) is number && d.get('stage', 'soon') in ['soon', 'overdue'] && d.get('days', 0) is int
+        && (d.type != 'bills_due' || rbOn(u) && get(/databases/$(database)/documents/$((u == 'users' ? '' : 'dev_') + 'recurringBills')/$(d.billId)).data.name == d.itemName);
     }
 
     function testNoteOk(u, d) {
@@ -724,7 +726,6 @@ service cloud.firestore {
         || request.resource.data.get('clientVersion', 0) >= 3;
     }
 
-    // Shared business data (tools/backup/backup-lib.js reads this list).
     function businessCollections() {
       return [
         'purchases', 'retailSales', 'wholesaleSales', 'items', 'expenses',
@@ -874,7 +875,6 @@ service cloud.firestore {
                   && after is list && !(userId in after)));
     }
 
-    // Owner list and first owner (docs/security.md, "Owners").
     function teamOwnersOk(collection, docId) {
       let d = request.resource.data;
       let r = resource == null ? {} : resource.data;
@@ -1716,7 +1716,6 @@ service cloud.firestore {
         && d.get('createdAt', null) is number && rentStr(d, 'createdBy', 1, 128);
     }
 
-    // Worker pay (#373), recurring bills (#437): docs/security.md.
     function wpEntryOk(e) {
       return e is map && e.keys().hasOnly(['id', 'month', 'date', 'amount', 'kind', 'mode', 'note', 'expenseId'])
         && rentStr(e, 'id', 1, 40) && rentMonth(e.get('month', '')) && dayKeyOk(e.get('date', ''))
@@ -1800,7 +1799,6 @@ service cloud.firestore {
       return l[l.size() - 1].get('expenseId', '') == docId && l[l.size() - 1].id == d.get('recurringPayId', '');
     }
 
-    // Shared business collections (prod and dev_): docs/security.md.
     match /{collection}/{docId} {
       allow get: if businessAccess(collection)
         && canReadRecord(baseName(collection), usersOf(collection), docId, true);
@@ -2102,7 +2100,6 @@ service cloud.firestore {
         && (!('createdAt' in d) || d.createdAt == request.time);
     }
 
-    // Explicit prod and dev_ blocks: docs/security.md.
     match /purchases/{billId}/edits/{editId} {
       allow read: if isApprovedIn('users');
       allow create: if validEditCreate('users', 'purchases', billId, editId);

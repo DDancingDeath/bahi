@@ -26,8 +26,11 @@ var PushCore = (function () {
         item_edit: 'item',
         role_change: 'role',
         cash_open: 'cashOpen',
-        cash_close: 'cashClose'
+        cash_close: 'cashClose',
+        bills_due: 'billsDue'
     };
+    var BILLS_DUE = 'bills_due';
+    var BILL_ID_RE = /^[\w-]{1,60}$/;
 
     var RATE_LABELS = {
         purchase: { en: 'Purchase', hi: 'खरीद' },
@@ -164,6 +167,17 @@ var PushCore = (function () {
                 who: ''
             };
         }
+        if (type === BILLS_DUE) {
+            var bill = clean(n.itemName);
+            var hiBill = bill || 'बिल';
+            bill = bill || 'Bill';
+            var due = Number(n.amount) > 0 ? ' · ' + rupees(Math.round(Number(n.amount))) : '';
+            if (n.stage === 'overdue') return { en: bill + ' overdue' + due, hi: hiBill + ': समय निकला' + due, who: '' };
+            var days = Math.max(0, Math.trunc(Number(n.days)) || 0);
+            if (days === 0) return { en: bill + ' due today' + due, hi: hiBill + ': आज देना है' + due, who: '' };
+            if (days === 1) return { en: bill + ' due tomorrow' + due, hi: hiBill + ': कल देना है' + due, who: '' };
+            return { en: bill + ' due in ' + days + ' days' + due, hi: hiBill + ': ' + days + ' दिन में देना है' + due, who: '' };
+        }
         if (type === TEST) {
             return { en: 'Test notification: it reached this phone.', hi: 'जाँच की सूचना: इस फ़ोन तक पहुँच गई।', who: who };
         }
@@ -216,11 +230,17 @@ var PushCore = (function () {
         });
     }
 
+    /** Where a tap goes: one bill reminder opens Recurring bills at that bill (RB-13), anything else the bell. */
+    function routeOf(n) {
+        return n && n.type === BILLS_DUE && BILL_ID_RE.test(String(n.billId || '')) ? 'recurring:' + n.billId : 'bell';
+    }
+
     /** FCM v1 message. Android: shown by the system on the "Bahi" channel, app closed or not. Web: data only; the service worker shows it. */
-    function buildMessage(device, title, body, test) {
-        var data = test ? { route: 'bell', test: '1' } : { route: 'bell' };
+    function buildMessage(device, title, body, test, route) {
+        var to = route || 'bell';
+        var data = test ? { route: to, test: '1' } : { route: to };
         if (device.platform === 'web') {
-            var web = { route: 'bell', title: title, body: body, tag: TAG };
+            var web = { route: to, title: title, body: body, tag: TAG };
             if (test) web.test = '1';
             return {
                 message: {
@@ -267,7 +287,8 @@ var PushCore = (function () {
                 out.push({
                     uid: uid,
                     device: dev,
-                    body: buildMessage({ token: data.token, platform: data.platform }, title, pushText(mine[0].data, lang), mine[0].data.type === TEST),
+                    body: buildMessage({ token: data.token, platform: data.platform }, title, pushText(mine[0].data, lang), mine[0].data.type === TEST,
+                        mine.length === 1 ? routeOf(mine[0].data) : 'bell'),
                     docNames: mine.map(function (d) { return d.name; })
                 });
             });
@@ -477,6 +498,7 @@ var PushCore = (function () {
         wants: wants,
         pending: pending,
         buildMessage: buildMessage,
+        routeOf: routeOf,
         planSends: planSends,
         sendResult: sendResult,
         eventQuery: eventQuery,

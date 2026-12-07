@@ -64,3 +64,9 @@ states there are).
 (and how many have no amount entered yet), as last worked out on this phone (RB-11); **Open Recurring
 bills** brings you here. It shows to everyone who sees this page, once it was opened on their phone; it
 reads nothing at start and is brought up to date once a day. Saving needs the internet.
+
+**On the phone.** The owner and the managers (when this page is on for them) also get a bell notification, and
+with Phone notifications on a phone notification, when a bill is due in 3 days ("Electricity (shop) due in 3 days ·
+₹3,700") and again when it is overdue ("… overdue · ₹3,700"), once each for every bill (RB-13). It is sent by the
+first phone that brings the bills up to date (this page or the once-a-day Today line), so someone has to open the app
+that day. Tapping it opens this page at that bill. Settings › Notifications › **Bills due** turns it off.

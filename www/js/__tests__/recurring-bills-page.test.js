@@ -59,6 +59,7 @@ beforeEach(() => {
     });
     jest.spyOn(FirebaseService, 'linkExpense').mockResolvedValue(undefined);
     jest.spyOn(FirebaseService, 'voidExpense').mockResolvedValue({});
+    jest.spyOn(FirebaseService, 'notifyBillsDue').mockImplementation(async (list) => list.map(r => r.eventId));
 });
 afterEach(() => jest.restoreAllMocks());
 afterAll(() => { AppState.currentUser = null; });
@@ -484,4 +485,47 @@ test('last day of the month (2026-12-08): ticked, the day box is off and dueDay 
     const next = addMonthKey(NOW, 1);
     const last = new Date(Number(next.slice(0, 4)), Number(next.slice(5, 7)), 0).getDate();
     expect(body().querySelector('[data-rbill="b9"]').textContent).toContain(String(last));
+});
+
+test('RB-13 (2026-12-08): the overdue bill goes to the bell once from this phone; owners and managers, managers only when they see the page', async () => {
+    const flush = () => new Promise(r => setTimeout(r, 0));
+    await R.init();
+    await flush();
+    expect(FirebaseService.notifyBillsDue).toHaveBeenCalledTimes(1);
+    const [list, opts] = FirebaseService.notifyBillsDue.mock.calls[0];
+    expect(list).toEqual([expect.objectContaining({ billId: 'b1', name: 'Water', period: NOW, eventId: expect.stringMatching(new RegExp(`^rb-b1-${NOW}-(soon|overdue)$`)) })]);
+    expect(opts).toEqual({ managers: true });
+    // Remembered on this phone: the next open, the daily refresh and a save send nothing
+    await R.init();
+    await R.refreshBillsDue();
+    await flush();
+    expect(FirebaseService.notifyBillsDue).toHaveBeenCalledTimes(1);
+
+    // Not sent (offline, refused): tried again next time; a member's phone sends it too
+    localStorage.clear();
+    FirebaseService.notifyBillsDue.mockResolvedValueOnce([]);
+    AppState.userRole = 'staff';
+    AppState.settings = { roleAccess: { manager: { recurringBills: false } } };
+    await R.init();
+    await flush();
+    await R.init();
+    await flush();
+    expect(FirebaseService.notifyBillsDue).toHaveBeenCalledTimes(3);
+    expect(FirebaseService.notifyBillsDue.mock.calls[2][1]).toEqual({ managers: false });
+
+    // Offline: nothing is tried
+    localStorage.clear();
+    const online = jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await R.init();
+    await flush();
+    expect(FirebaseService.notifyBillsDue).toHaveBeenCalledTimes(3);
+    online.mockRestore();
+});
+
+test('RB-13: a reminder\'s tap opens Recurring bills at that bill', async () => {
+    await R.init();
+    R.focus('b1');
+    expect(body().querySelector('[data-rbill="b1"]').getAttribute('aria-expanded')).toBe('true');
+    R.focus('b1');
+    expect(body().querySelector('[data-rbill="b1"]').getAttribute('aria-expanded')).toBe('true');
 });

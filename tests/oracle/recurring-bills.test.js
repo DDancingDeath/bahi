@@ -6,7 +6,7 @@
 import fc from 'fast-check';
 import {
     periodsUpTo, billLedger, itemView, billsSummary, billsDue, billsDueDays, checkEntry, checkItem, unusualBill, entryPeriods, dueDateOf, billsAfter,
-    usualAmountKeeps, usualAmountFrom
+    usualAmountKeeps, usualAmountFrom, billReminders
 } from '../../www/js/utils/recurring-bills.js';
 
 const MONTHS = [];
@@ -440,5 +440,67 @@ describe('last day of the month (2026-12-08): dueDay 0', () => {
         expect(checkItem(f, '2026-12').item).toMatchObject({ dueDay: 0 });
         expect(checkItem({ ...f, dueDay: '45' }, '2026-12').item).toMatchObject({ dueDay: 0 });
         expect(checkItem({ ...f, lastDay: false, dueDay: '0' }, '2026-12').error).toBe('msg.rbills.bad_due_day');
+    });
+});
+
+describe('RB-13 phone reminders (2026-12-08): 3 days before and overdue, once per bill, period and stage', () => {
+    const pay = (period, amount, date) => ({ id: `p${period}${amount}${date}`, kind: 'pay', period, date, amount, mode: 'online' });
+    const shop = (extra = {}) => ({ id: 'b1', name: 'Electricity (shop)', cadence: 1, dueDay: 10, startMonth: '2026-12', expected: 3700, active: true, endMonth: '', entries: [], ...extra });
+    const pick = (list) => list.map(r => [r.eventId, r.stage, r.amount, r.days, r.due]);
+
+    test('nothing before 3 days; then "due in 3 days" … "due today"; overdue the day after', () => {
+        expect(billReminders([shop()], '2026-12-06')).toEqual([]);
+        expect(pick(billReminders([shop()], '2026-12-07'))).toEqual([['rb-b1-2026-12-soon', 'soon', 3700, 3, '2026-12-10']]);
+        expect(billReminders([shop()], '2026-12-09')[0]).toMatchObject({ stage: 'soon', days: 1, name: 'Electricity (shop)', billId: 'b1', period: '2026-12' });
+        expect(billReminders([shop()], '2026-12-10')[0]).toMatchObject({ eventId: 'rb-b1-2026-12-soon', days: 0 });
+        expect(pick(billReminders([shop()], '2026-12-11'))).toEqual([['rb-b1-2026-12-overdue', 'overdue', 3700, 0, '2026-12-10']]);
+    });
+
+    test('paid: no reminder; part paid: what is left; no amount yet: a reminder without one', () => {
+        expect(billReminders([shop({ entries: [pay('2026-12', 3700, '2026-12-05')] })], '2026-12-08')).toEqual([]);
+        expect(billReminders([shop({ entries: [pay('2026-12', 3700, '2026-12-05')] })], '2026-12-20')).toEqual([]);
+        expect(billReminders([shop({ entries: [pay('2026-12', 1000, '2026-12-05')] })], '2026-12-12')[0]).toMatchObject({ stage: 'overdue', amount: 2700 });
+        expect(billReminders([shop({ expected: 0 })], '2026-12-08')[0]).toMatchObject({ stage: 'soon', amount: 0, days: 2 });
+        expect(billReminders([shop({ expected: 0 })], '2026-12-12')).toEqual([]);
+    });
+
+    test('across a month end: next month\'s bill, and an unpaid one stays overdue with what was carried in', () => {
+        const first = shop({ dueDay: 1, startMonth: '2027-01' });
+        expect(pick(billReminders([first], '2026-12-29'))).toEqual([['rb-b1-2027-01-soon', 'soon', 3700, 3, '2027-01-01']]);
+        // December unpaid: on 2 Jan January's period is overdue for December's ₹3,700 only (January's is not due till the 10th)
+        expect(pick(billReminders([shop()], '2027-01-02'))).toEqual([['rb-b1-2027-01-overdue', 'overdue', 3700, 0, '2027-01-10']]);
+        expect(billReminders([shop()], '2027-01-11')[0]).toMatchObject({ eventId: 'rb-b1-2027-01-overdue', amount: 7400 });
+    });
+
+    test('last day of the month: due in 3 days on 26 Feb 2028; a bill without an id or another kind of id is left out', () => {
+        const feb = shop({ dueDay: 0, startMonth: '2028-02' });
+        expect(billReminders([feb], '2028-02-25')).toEqual([]);
+        expect(pick(billReminders([feb], '2028-02-26'))).toEqual([['rb-b1-2028-02-soon', 'soon', 3700, 3, '2028-02-29']]);
+        expect(billReminders([{ ...shop(), id: '' }, { ...shop(), id: 'a/b' }], '2026-12-08')).toEqual([]);
+    });
+
+    test('a month\'s last days: this month\'s bill is reminded until its due date, not skipped for the next month\'s', () => {
+        const last = shop({ dueDay: 0, entries: [] });
+        expect(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'].map(d => pick(billReminders([last], d))[0]))
+            .toEqual([3, 2, 1, 0].map(n => ['rb-b1-2026-12-soon', 'soon', 3700, n, '2026-12-31']));
+        expect(pick(billReminders([last], '2027-01-01'))).toEqual([['rb-b1-2027-01-overdue', 'overdue', 3700, 0, '2027-01-31']]);
+        const nov = shop({ dueDay: 28, startMonth: '2026-11' });
+        expect(pick(billReminders([nov], '2026-11-28'))).toEqual([['rb-b1-2026-11-soon', 'soon', 3700, 0, '2026-11-28']]);
+    });
+
+    test('one per item, and the same reminder on every phone on the same day', () => {
+        fc.assert(fc.property(fc.array(itemArb, { maxLength: 4 }), dayArb, (list, day) => {
+            const items = list.map((it, i) => ({ ...it, id: `i${i}` }));
+            const out = billReminders(items, day);
+            expect(new Set(out.map(r => r.billId)).size).toBe(out.length);
+            expect(billReminders(items.map(x => ({ ...x })), day)).toEqual(out);
+            for (const r of out) {
+                expect(r.eventId).toBe(`rb-${r.billId}-${r.period}-${r.stage}`);
+                expect(r.amount).toBeGreaterThanOrEqual(0);
+                // Overdue: the bill shows Overdue on the page (RB-6); soon: due today or within 3 days
+                if (r.stage === 'overdue') expect(itemView(items.find(x => x.id === r.billId), day).current.state).toBe('overdue');
+                else expect([r.days <= 3, r.due >= day, r.due <= oPlusDays(day, 3), r.due === oPlusDays(day, r.days)]).toEqual([true, true, true, true]);
+            }
+        }), { numRuns: 200 });
     });
 });
