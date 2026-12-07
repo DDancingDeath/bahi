@@ -224,6 +224,24 @@ test('adding an item, editing it (schedule fixed once there are entries) and sto
     expect(repo.updateBillItem).toHaveBeenLastCalledWith('b1', { name: 'Jal', dueDay: 1, expected: 0, note: '' });
 });
 
+test('Add bill puts the cursor in Name with a mouse, but not on a touch screen (the keyboard waits for a tap)', async () => {
+    repo.loadBillItems.mockResolvedValue([]);
+    await R.init();
+    const had = window.matchMedia;
+    try {
+        window.matchMedia = (q) => ({ matches: q === '(pointer: coarse)' });
+        R.showForm('add');
+        expect(document.activeElement?.id).not.toBe('rbName');
+        R.cancel();
+        window.matchMedia = () => ({ matches: false });
+        R.showForm('add');
+        expect(document.activeElement?.id).toBe('rbName');
+    } finally {
+        window.matchMedia = had;
+        document.activeElement?.blur?.();
+    }
+});
+
 test('stopping before a month that already has a bill asks first; No writes nothing', async () => {
     const it = { ...water(), entries: [...water().entries, { id: 'x5', kind: 'bill', period: addMonthKey(NOW, 1), date: TODAY, amount: 500 }] };
     repo.loadBillItems.mockResolvedValue([it]);

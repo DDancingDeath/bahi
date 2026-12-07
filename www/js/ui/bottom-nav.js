@@ -54,19 +54,66 @@ const NO_KEYBOARD = /^(checkbox|radio|range|button|submit|reset|file|color|image
 export const opensKeyboard = (el) => !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable === true
     || (el.tagName === 'INPUT' && !NO_KEYBOARD.test(String(el.type || 'text').toLowerCase())));
 
+/** A touch screen (no mouse): a focused text field there brings up the on-screen keyboard. */
+export const coarsePointer = (win = window) => !!win?.matchMedia?.('(pointer: coarse)')?.matches;
+
 /**
- * body.typing while a field that opens the keyboard has focus (the bar hides). The bar comes back a
- * task after the field loses focus: a tap that blurs the field (on Save, near the bottom) then ends
- * on what it touched, not on the bar showing again under the finger.
- * @param {Document} doc
+ * True when the on-screen keyboard is up: more of the screen is gone than a browser's own bars take.
+ * @param {number} full - the page's height with no keyboard (px)
+ * @param {number} visible - the height still visible (px)
  */
-export function trackTyping(doc = document) {
-    const sync = () => doc.body.classList.toggle('typing', opensKeyboard(doc.activeElement));
-    doc.addEventListener('focusin', (e) => {
-        if (opensKeyboard(e.target)) doc.body.classList.add('typing');
+export const keyboardUp = (full, visible) => full > 0 && full - visible > Math.max(150, 0.2 * full);
+
+/**
+ * body.typing (the bar hides) while the on-screen keyboard is up for a focused text field, on a touch
+ * screen only: a mouse means a real keyboard (a desktop browser keeps the bar). The visible height comes from
+ * window.visualViewport, measured against the height seen at this width with no field focused:
+ * a browser keeps the page's height and shrinks only the visual viewport, the Android app
+ * (adjustResize) shrinks the whole WebView. Without visualViewport a touch screen hides the bar while
+ * a text field has focus. The bar comes back a task after the field loses focus: a tap that blurs the
+ * field (on Save, near the bottom) then ends on what it touched, not on the bar showing again under
+ * the finger.
+ * @param {Document} doc
+ * @param {any} [win]
+ * @returns {function(): void} stops tracking
+ */
+export function trackTyping(doc = document, win = doc.defaultView || window) {
+    const vv = win.visualViewport;
+    const visible = () => vv ? vv.height * (vv.scale || 1) : win.innerHeight;
+    const now = () => Math.max(win.innerHeight || 0, visible());
+    /** @type {Map<number, number>} page height with no keyboard, per width (turning the phone) */
+    const full = new Map([[win.innerWidth, now()]]);
+    const shown = () => {
+        // A mouse and a real keyboard (a desktop browser, also a window made shorter) never hide the bar
+        if (!coarsePointer(win)) return false;
+        if (!vv) return true;
+        const h = full.get(win.innerWidth);
+        // Turned while typing (the app's page is already short): as it was until the keyboard closes
+        return h ? keyboardUp(h, visible()) : doc.body.classList.contains('typing');
+    };
+    const sync = () => doc.body.classList.toggle('typing', opensKeyboard(doc.activeElement) && shown());
+    const resized = () => {
+        const w = win.innerWidth;
+        // With no field focused there is no keyboard: this is the page's height
+        if (!opensKeyboard(doc.activeElement)) full.set(w, now());
+        else if (full.has(w)) full.set(w, Math.max(full.get(w) || 0, now()));
+        sync();
+    };
+    vv?.addEventListener?.('resize', resized);
+    win.addEventListener?.('resize', resized);
+    const focusIn = (/** @type {Event} */ e) => {
+        if (opensKeyboard(e.target)) sync();
         else setTimeout(sync, 0);
-    });
-    doc.addEventListener('focusout', () => setTimeout(sync, 0));
+    };
+    const focusOut = () => setTimeout(sync, 0);
+    doc.addEventListener('focusin', focusIn);
+    doc.addEventListener('focusout', focusOut);
+    return () => {
+        vv?.removeEventListener?.('resize', resized);
+        win.removeEventListener?.('resize', resized);
+        doc.removeEventListener('focusin', focusIn);
+        doc.removeEventListener('focusout', focusOut);
+    };
 }
 
 const somethingOpen = () => !!document.querySelector('.side-nav.active, .app-scrim.active, #notifPanel:not([hidden])');
