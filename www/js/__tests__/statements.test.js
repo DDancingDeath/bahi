@@ -562,7 +562,7 @@ describe('party ledger for a period (ST-1, ST-3)', () => {
         expect(doc.textContent).toMatch(/Matches Dues/);
         expect(StatementsManager.current.printHtml).not.toMatch(/Matches Dues|st-match/);
         expect(StatementsManager.current.printHtml).toMatch(/Sample Shop/);
-        expect(StatementsManager.current.csvRows[0]).toEqual([iso(new Date(2026, 9, 1).getTime()), 'Opening balance', '', '', '', 500]);
+        expect(StatementsManager.current.csvRows[0]).toEqual([csvDay(new Date(2026, 9, 1).getTime()), 'Opening balance', '', '', '', 500]);
         jest.spyOn(AuditService, 'note').mockImplementation(() => {});
         jest.spyOn(UIManager, 'showModal').mockResolvedValue(true);
         const w = { write: jest.fn(), close: jest.fn() };

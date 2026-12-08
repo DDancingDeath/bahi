@@ -196,6 +196,7 @@ www/js/modules/settings.js: index
 www/js/modules/settings.js: key
 www/js/modules/settings.js: key
 www/js/modules/settings.js: mm
+www/js/modules/statements.js: (cur.printHtml || cur.html).replace(/<h3 class="st-title">[\s\S]*?<\/h3>/, '') (sink)
 www/js/modules/statements.js: (l) => this.categoryName(c.category, l) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: (parseLocalDate(this.csvFrom) || new Date()).getTime() (markup via this.notLoaded)
 www/js/modules/statements.js: (parseLocalDate(this.csvFrom) || new Date()).getTime() (markup via this.notLoaded)
@@ -208,7 +209,6 @@ www/js/modules/statements.js: b.from ← b = monthBounds(this.month) (markup via
 www/js/modules/statements.js: c !== undefined ? ` (${c})` : '' ← c
 www/js/modules/statements.js: c.total (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: cls ? ` ${cls}` : '' ← cls
-www/js/modules/statements.js: cur.html ← cur = this.current (sink)
 www/js/modules/statements.js: cur.printHtml ← cur = this.current (sink)
 www/js/modules/statements.js: d.getTime() (markup via this.notLoaded)
 www/js/modules/statements.js: dues.payable ← dues = r.ongoing ? { receivable: open.receivable.total, payable: open.payable.total } : (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
@@ -259,6 +259,7 @@ www/js/modules/statements.js: y.expenses ← y = yearStatement(m, { dues }) (mar
 www/js/modules/statements.js: y.gross ← y = yearStatement(m, { dues }) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: y.labour.cut ← y = yearStatement(m, { dues }) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: y.labour.net ← y = yearStatement(m, { dues }) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
+www/js/modules/statements.js: y.labour.paid ← y = yearStatement(m, { dues }) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: y.openingStock ← y = yearStatement(m, { dues }) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: y.personal ← y = yearStatement(m, { dues }) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: y.profit ← y = yearStatement(m, { dues }) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
