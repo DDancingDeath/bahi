@@ -49,7 +49,7 @@ describe('hand-worked example (docs/calculations.md, Worked example)', () => {
         expect(m.M17.closing).toBeCloseTo(2817.04, 2);
     });
 
-    test('October to date: M1 = 3,210 over 4 bills, M16 = 2,574 over 2, labour M7 = 6, profit M6 = −104.96 (D-037: + M7)', () => {
+    test('October to date: M1 = 3,210 over 4 bills, M16 = 2,574 over 2, labour M7 = 6, profit M6 = −104.96 (D-038: + M7)', () => {
         const m = moneySummary(input, OCT);
         expect(m.M1.total).toBe(3210);
         expect(m.M1.count).toBe(4);

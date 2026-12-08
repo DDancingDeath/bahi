@@ -41,7 +41,7 @@ export const CARDS = {
     badDebts: { label: 'ui.finance.bad_debts', rows: d => d.badDebts, value: s => s.badDebts },
     profit: {
         label: 'ui.finance.profit_on_goods_sold',
-        // 'optional' terms are left out of the formula while they are 0. Labour cut from bills is added back (D-037).
+        // 'optional' terms are left out of the formula while they are 0. Labour cut from bills is added back (D-038).
         terms: [['sales', 1], ['cogs', -1], ['business', -1], ['labour', 1, 'optional'], ['badDebts', -1, 'optional']],
         value: s => s.profit,
         notes: ['uncosted']

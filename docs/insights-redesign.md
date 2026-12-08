@@ -644,7 +644,7 @@ BILL-DUE, DUE-PAY, EXP-KIND, DAY, PERIOD, AVG-COST, COGS.
 | M4 | Business expenses | Σ expenses of kind business (EXP-KIND; untagged = business, #219), by category | F3, A3 |
 | M5 | Bad debts | Σ dues to receive written off in the period, on the write-off date | part of F4 |
 | M6 | **Profit** | M3 − M4 − M5 (owner decision #36; same as old F4). "—" with a caveat when M2 is unknown | F4, R3, A4 |
-| M7 | Labour on purchases | Σ labour on the period's purchases; not in cost; added back in M6 as "+ Labour cut from bills" (D-037, 8 Dec 2026; was: own line, not in profit) | R8 (and T3 for periods) |
+| M7 | Labour on purchases | Σ labour on the period's purchases; not in cost; added back in M6 as "+ Labour cut from bills" (D-038, 8 Dec 2026; was: own line, not in profit) | R8 (and T3 for periods) |
 | M8 | Personal expenses | Σ expenses tagged personal | F5 |
 | M9 | Withdrawals | Σ withdrawals dated in the period | F11 |
 | M10 | Kept in business | M6 − M8 − M9 | "Profit left after personal expenses and withdrawals", "Available to withdraw" |

@@ -1079,7 +1079,7 @@ describe('labour on Money › Labour, one line in the profit ladder (T-LAB-1, T-
         AppState.settings = { laborRate: 6, labourPackageKg: 35 };
         MoneyManager.init('spending');
         const w = O.metrics(data, OCT);
-        // M7 once, in the profit ladder (D-037); Spending has no labour row (owner review F5)
+        // M7 once, in the profit ladder (D-038); Spending has no labour row (owner review F5)
         expect(shown('moneyLabourCut')).toBe(rupee(w.M7_labour));
         expect(document.querySelector('#moneySpending [data-metric-ref="M7"]')).toBeNull();
         expect(document.querySelectorAll('#moneySpending [data-metric="M18"], #moneySpending [data-metric="M20"]')).toHaveLength(0);

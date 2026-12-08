@@ -372,7 +372,7 @@ export function stockMovement({ base, sources, items, from = -Infinity, to = Inf
 }
 
 /**
- * F4 / M6, the one profit rule (D-037, OD-03 step 2): profit on goods − business expenses − bad debts
+ * F4 / M6, the one profit rule (D-038, OD-03 step 2): profit on goods − business expenses − bad debts
  * + labour cut from purchase bills. Goods are costed at the line rate (before labour) and the labour paid
  * is a business expense, so the labour cut from the bills is added back: labour counts once, as paid − cut (T-LAB-5).
  * @param {{grossProfit: ?number, business: number, badDebts: number, labourCut: number}} terms
@@ -478,7 +478,7 @@ export function computeFinanceSummary({
     const salesTotal = round2(sales.reduce((a, b) => a + billTotal(b), 0));
     const salesDue = round2(sales.reduce((a, b) => a + outstandingDue(b), 0));
     const purchasesTotal = round2(purchases.reduce((a, b) => a + billTotal(b), 0));
-    // Labour cut from purchase bills: not part of the goods' cost (owner question on #215), added back in profit (D-037).
+    // Labour cut from purchase bills: not part of the goods' cost (owner question on #215), added back in profit (D-038).
     const labourOf = billLabour;
     const labour = round2(purchases.reduce((a, b) => a + labourOf(b), 0));
     // M7 / profit's labour term: T-LAB-1's day rule (as Today and Money › Labour), so every screen shows one figure.

@@ -311,7 +311,7 @@ describe('computeFinanceSummary: one week of a shop (F1–F8, F11)', () => {
         expect(s.cogs).toBe(730);
         expect(s.grossProfit).toBe(140);
         expect(s.badDebts).toBe(40);
-        // D-037: + the 30 labour cut from P1 (the labour paid would be in business)
+        // D-038: + the 30 labour cut from P1 (the labour paid would be in business)
         expect(s.profit).toBe(-220);
         expect(s.afterPersonal).toBe(-420);
         expect(s.afterWithdrawals).toBe(-1420);

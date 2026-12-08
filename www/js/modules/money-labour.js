@@ -27,7 +27,7 @@ export const MoneyLabour = {
 
     /**
      * The labour figures' notes behind the Labour tab's ⓘ: T-LAB-1 bills, T-LAB-2's working (M18), T-LAB-3, the
-     * labour expenses (M20) and paid − deducted (M21, the labour cost profit counts: D-037).
+     * labour expenses (M20) and paid − deducted (M21, the labour cost profit counts: D-038).
      */
     renderLabourNotes({ deducted, paid, toPay: days }) {
         const { laborRate: rate, labourPackageKg: packageKg } = normalizeLabourSettings(AppState.settings || {});

@@ -187,7 +187,7 @@ describe('moneySummary: M1–M17 of a small week', () => {
         expect(m.caveats).toEqual([{ key: 'untagged', ids: ['M4'], amount: 30 }]);
     });
 
-    describe('D-037 (OD-03 step 2): labour counts once in profit, as paid − cut from bills', () => {
+    describe('D-038 (OD-03 step 2): labour counts once in profit, as paid − cut from bills', () => {
         // 100 kg rice at ₹50 = ₹5,000 at the line rate, ₹180 labour cut from the bill (pay the supplier ₹4,820); all sold for ₹6,000
         const shop = (labourPaid) => ({
             items: ITEMS, base: FULL,
