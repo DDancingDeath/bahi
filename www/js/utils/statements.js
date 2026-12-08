@@ -472,6 +472,24 @@ export function csvTime(v) {
     return isoMinute(v).slice(11);
 }
 
+/** Σ of a column (blank cells skipped), to paise. */
+const columnSum = (/** @type {Array<Array<*>>} */ rows, /** @type {number} */ i) => Math.round(rows.reduce((a, r) => a + (Number.isFinite(Number(r[i])) && r[i] !== '' && r[i] !== null ? Number(r[i]) : 0), 0) * 100) / 100;
+
+/**
+ * Printed totals, one row per group (sales and purchases never added together): [group, count, Σ of each column].
+ * @param {Array<Array<*>>} rows
+ * @param {(r: Array<*>) => string} keyOf
+ * @param {number[]} cols
+ * @param {(r: Array<*>) => boolean} [counts] rows that count (default all)
+ * @returns {Array<Array<*>>}
+ */
+export function groupTotals(rows, keyOf, cols, counts = () => true) {
+    return [...new Set(rows.map(keyOf))].sort().map(k => {
+        const of = rows.filter(r => keyOf(r) === k);
+        return [k, of.filter(counts).length, ...cols.map(i => (of.some(r => r[i] !== '' && r[i] !== null && r[i] !== undefined) ? columnSum(of, i) : ''))];
+    });
+}
+
 /**
  * One CSV cell. Text starting with = + - @ (or tab / CR) gets a leading ' so a
  * spreadsheet shows it instead of running it as a formula (CSV injection);

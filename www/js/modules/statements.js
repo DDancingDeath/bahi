@@ -25,7 +25,7 @@ import { infoTipHtml } from '../ui/info-tip.js';
 import { icon } from '../ui/icons.js';
 import { expenseTypeLabelKey } from '../utils/linked-expense.js';
 import {
-    dayBook, partyLedger, partyChoices, ledgerRange, itemLedger, exportLines, accountantLines, ACCOUNTANT_COLUMNS, csvLanguage, readCsvEnglish, writeCsvEnglish, plainLabel, csvDay, csvTime,
+    dayBook, partyLedger, partyChoices, ledgerRange, itemLedger, exportLines, accountantLines, ACCOUNTANT_COLUMNS, csvLanguage, readCsvEnglish, writeCsvEnglish, plainLabel, csvDay, csvTime, groupTotals,
     fyStartYear, fyRange, duesAt, yearStatement, periodIsEmpty
 } from '../utils/statements.js';
 import { statementPdf, shareStatementPdf } from '../services/statement-share.js';
@@ -60,23 +60,6 @@ function printTable(header, rows, numeric) {
         + `<tbody>${rows.map(r => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
-/** Σ of a column (blank cells skipped), to paise. */
-const columnSum = (rows, i) => Math.round(rows.reduce((a, r) => a + (Number.isFinite(Number(r[i])) && r[i] !== '' && r[i] !== null ? Number(r[i]) : 0), 0) * 100) / 100;
-
-/**
- * Printed totals, one row per group (sales and purchases never added together): [group, count, Σ of each column].
- * @param {Array<Array<*>>} rows
- * @param {(r: Array<*>) => string} keyOf
- * @param {number[]} cols
- * @param {(r: Array<*>) => boolean} [counts] rows that count (default all)
- * @returns {Array<Array<*>>}
- */
-function groupTotals(rows, keyOf, cols, counts = () => true) {
-    return [...new Set(rows.map(keyOf))].sort().map(k => {
-        const of = rows.filter(r => keyOf(r) === k);
-        return [k, of.filter(counts).length, ...cols.map(i => (of.some(r => r[i] !== '' && r[i] !== null && r[i] !== undefined) ? columnSum(of, i) : ''))];
-    });
-}
 
 export const StatementsManager = {
     kind: null,
