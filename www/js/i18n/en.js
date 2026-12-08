@@ -3745,6 +3745,7 @@ export default {
     'ui.statements.csv_ready': "{lines} from {bills} are ready. Tap CSV to download.",
     'ui.statements.csv_date': "Date",
     'ui.statements.csv_time': "Time",
+    'ui.statements.csv_bills': "Bills",
     'ui.statements.csv_type': "Type",
     'ui.statements.csv_bill_no': "Bill no.",
     'ui.statements.csv_party': "Party",

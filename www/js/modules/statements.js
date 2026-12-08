@@ -63,6 +63,21 @@ function printTable(header, rows, numeric) {
 /** Σ of a column (blank cells skipped), to paise. */
 const columnSum = (rows, i) => Math.round(rows.reduce((a, r) => a + (Number.isFinite(Number(r[i])) && r[i] !== '' && r[i] !== null ? Number(r[i]) : 0), 0) * 100) / 100;
 
+/**
+ * Printed totals, one row per group (sales and purchases never added together): [group, count, Σ of each column].
+ * @param {Array<Array<*>>} rows
+ * @param {(r: Array<*>) => string} keyOf
+ * @param {number[]} cols
+ * @param {(r: Array<*>) => boolean} [counts] rows that count (default all)
+ * @returns {Array<Array<*>>}
+ */
+function groupTotals(rows, keyOf, cols, counts = () => true) {
+    return [...new Set(rows.map(keyOf))].map(k => {
+        const of = rows.filter(r => keyOf(r) === k);
+        return [k, of.filter(counts).length, ...cols.map(i => (of.some(r => r[i] !== '' && r[i] !== null && r[i] !== undefined) ? columnSum(of, i) : ''))];
+    });
+}
+
 export const StatementsManager = {
     kind: null,
     day: null,
@@ -654,11 +669,12 @@ export const StatementsManager = {
             const hide = r.type === 'purchase' && !rates;
             return [csvDay(r.date), csvTime(r.date), this.kindLabel(r.type, cl), r.billNo, r.party, r.item, r.qty, hide ? '' : r.rate, hide ? '' : r.lineAmount, r.labour, hide ? '' : r.amount, r.billTotal, r.cash, r.online, r.due];
         });
-        // Printed: totals first, then every CSV row in the CSV's columns (landscape).
+        // Printed: totals per bill type first (bills = rows with a bill total), then every CSV row in the CSV's columns (landscape).
         const money = new Set([7, 8, 9, 10, 11, 12, 13, 14]);
-        const sums = [11, 12, 13, 14].map(i => [csvHeader[i], columnSum(csvRows, i)]);
+        const sumCols = [11, 12, 13, 14];
+        const totals = groupTotals(csvRows, r => r[2], sumCols, r => r[11] !== '');
         const printHtml = `<h3 class="st-title">${esc(title)}</h3>`
-            + `<div class="ins-line ins-total"><span>${esc(t('ui.statements.csv_ready', { lines: tn('ui.statements.n_lines', rows.length), bills: tn('ui.statements.n_bills', bills) }))}</span><span>${sums.map(([h, v]) => `${esc(h)} ${printNum(v)}`).join(' · ')}</span></div>`
+            + (csvRows.length ? printTable([csvHeader[2], t('ui.statements.csv_bills', null, cl), ...sumCols.map(i => csvHeader[i])], totals, new Set([1, 2, 3, 4, 5])) + '<p></p>' : '')
             + printTable(csvHeader, csvRows, new Set([6, ...money]));
         return { title, html, printHtml, landscape: true, share: `${title}\n${t('ui.statements.csv_ready', { lines: tn('ui.statements.n_lines', rows.length), bills: tn('ui.statements.n_bills', bills) })}`, csvHeader, csvRows };
     },
@@ -689,11 +705,8 @@ export const StatementsManager = {
         // Printed: per-entry totals first, then every CSV row in the CSV's columns and order (landscape).
         const col = (k) => csvHeader.indexOf(k);
         const sumCols = ['bill_total', 'cash', 'online', 'due', 'payment_amount'];
-        const entries = [...new Set(csvRows.map(r => r[col('entry')]))];
-        const totalRows = entries.map(e => {
-            const of = csvRows.filter(r => r[col('entry')] === e);
-            return [e, of.length, ...sumCols.map(k => (of.some(r => r[col(k)] !== '' && r[col(k)] !== null) ? columnSum(of, col(k)) : ''))];
-        });
+        // One row per entry, and per bill type for bills: sales and purchases are never added together
+        const totalRows = groupTotals(csvRows, r => [r[col('entry')], r[col('bill_type')]].filter(Boolean).join(' · '), sumCols.map(col));
         const printHtml = `<h3 class="st-title">${esc(title)}</h3>${this.duesCaveat(sessions)}`
             + (csvRows.length
                 ? printTable(['entry', 'count', ...sumCols], totalRows, new Set([1, 2, 3, 4, 5, 6])) + '<p></p>'

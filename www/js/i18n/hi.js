@@ -3745,6 +3745,7 @@ export default {
     'ui.statements.csv_ready': "{bills} की {lines} तैयार हैं। CSV छूकर डाउनलोड करें।",
     'ui.statements.csv_date': "तारीख़",
     'ui.statements.csv_time': "समय",
+    'ui.statements.csv_bills': "बिल",
     'ui.statements.csv_type': "किस्म",
     'ui.statements.csv_bill_no': "बिल नं.",
     'ui.statements.csv_party': "पार्टी",

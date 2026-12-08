@@ -712,10 +712,17 @@ describe('FY statement (ST7), the accountant CSV with expenses, and the month st
             expect(cells.slice(0, 6)).toEqual(cur.csvRows[i].slice(0, 6).map(v => String(v ?? '')));
         });
         ['expense', 'withdrawal'].forEach(e => expect(body.some(tr => tr.children[2].textContent === e)).toBe(true));
-        // Totals first: the bills' total matches the rows
-        const billRow = [...tables[0].querySelectorAll('tbody tr')].find(tr => tr.children[0].textContent === 'bill');
-        const billTotal = cur.csvRows.filter(r => r[2] === 'bill').reduce((a, r) => a + Number(r[6]), 0);
-        expect(num(billRow.children[2].textContent)).toBeCloseTo(billTotal, 2);
+        // Totals first, per bill type: sales and purchases are never added together
+        const totals = [...tables[0].querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => td.textContent));
+        const types = [...new Set(cur.csvRows.filter(r => r[2] === 'bill').map(r => r[3]))];
+        expect(types.length).toBeGreaterThan(1);
+        types.forEach(type => {
+            const row = totals.find(c => c[0] === `bill · ${type}`);
+            const of = cur.csvRows.filter(r => r[2] === 'bill' && r[3] === type);
+            expect(num(row[1])).toBe(of.length);
+            expect(num(row[2])).toBeCloseTo(of.reduce((a, r) => a + Number(r[6]), 0), 2);
+        });
+        expect(totals.some(c => c[0] === 'bill')).toBe(false);
         expect(acc.landscape).toBe(true);
         // "Shop · statement · period" once; no page title repeating it, no "By"
         expect(acc.stampText.endsWith(` · ${cur.title}`)).toBe(true);
@@ -724,8 +731,12 @@ describe('FY statement (ST7), the accountant CSV with expenses, and the month st
         expect(acc.footText).toMatch(/^Exported: \d{2}-[A-Z][a-z]{2}-\d{4}, \d{2}:\d{2}$/);
         const csv = await printOf('csv');
         doc.innerHTML = csv.html;
-        expect(doc.querySelectorAll('tbody tr').length).toBe(StatementsManager.current.csvRows.length);
-        expect([...doc.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(StatementsManager.current.csvHeader);
+        const csvTables = doc.querySelectorAll('table');
+        expect(csvTables[1].querySelectorAll('tbody tr').length).toBe(StatementsManager.current.csvRows.length);
+        expect([...csvTables[1].querySelectorAll('thead th')].map(th => th.textContent)).toEqual(StatementsManager.current.csvHeader);
+        // Totals per type (Purchase / Retail / Wholesale), not one sum of all bills
+        const kinds = new Set(StatementsManager.current.csvRows.map(r => r[2]));
+        expect(csvTables[0].querySelectorAll('tbody tr').length).toBe(kinds.size);
         for (const kind of ['day', 'month', 'fy', 'party', 'item']) {
             const page = await printOf(kind);
             doc.innerHTML = page.html;
