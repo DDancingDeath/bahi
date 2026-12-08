@@ -794,7 +794,7 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
         cmp('I5_soldKgByMonth', 'Insights seasons (phone, rateStats)', P(`${mk} item`), want, r2(kgDocs.get(item)?.[mk] || 0), null, Math.min(b.to, at + 1), 'kg');
     }));
 
-    // ---------------- Statements: month statement (ST2) for the 24 months listed, day book (ST1) for the loaded days
+    // ---------------- Statements: month statement (ST2) for the 24 months listed, day book (ST1, History's Print or share) for the loaded days
     document.body.innerHTML = T.statements;
     document.getElementById('statements').classList.add('active');
     StatementsManager.kind = null;
@@ -830,10 +830,11 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
     const loadedFrom = AppState.historyLoadedFrom || 0;
     for (let d = new Date(Math.max(loadedFrom, at - 62 * DAY)); d.getTime() <= at; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
         const key = isoDay(d.getTime());
-        StatementsManager.day = key;
-        StatementsManager.open('day');
+        // History's day book (D-044): the first call starts the day's cash sessions loading, the second draws them
+        StatementsManager.dayBookDoc(key);
         await settle(fake, 3);
-        StatementsManager.render();
+        const dayBox = document.createElement('div');
+        dayBox.innerHTML = StatementsManager.dayBookDoc(key).html;
         const from = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
         const to = from + DAY;
         const noon = Math.min(from + 12 * 3600000, at);
@@ -853,7 +854,7 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
         cmp('ST1_duePaymentRows', page, P(key), dues.receivedCount + dues.paidCount, bookRows.filter(x => x.kind === 'dueReceived' || x.kind === 'duePaid').length, null, to, 'count');
         if (sess.length && !MoneyManager.covered(-Infinity)) cmp('SESS_dayLoaded', page, P(key), sess.length, sessions.list.filter(s => s.date === key).length, null, to, 'count');
         if (key !== day) {
-            const shownTotals = [...document.querySelectorAll('#statementsDoc .st-totals .ins-line span:last-child')].map(el => shownNumber(el.textContent));
+            const shownTotals = [...dayBox.querySelectorAll('.st-totals .ins-line span:last-child')].map(el => shownNumber(el.textContent));
             rows.forEach(([spec, w], i) => cmp(`${spec}_screen`, page, P(key), Math.round(w), shownTotals[i], null, to));
         }
     }

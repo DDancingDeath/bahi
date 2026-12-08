@@ -2,7 +2,7 @@
 
 Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [statements.hi.md](statements.hi.md). The codes in brackets are spec IDs in [calculations.md](../calculations.md).
 
-Only the documents no other page has (D-044): the **month statement** (ST2), the **year statement**
+Only the documents no other page has (owner decision, 8 Dec 2026): the **month statement** (ST2), the **year statement**
 for the CA (ST7: April–March profit, expenses by category, withdrawals apart, dues at the year end) and
 **Export**: Bill lines (CSV, ST5) or For the CA (the accountant CSV, ST6: one row per bill, payment, expense
 and withdrawal, English headers), for one period. Profit says "(estimate)" while some cost is unknown; a
