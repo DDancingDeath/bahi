@@ -129,6 +129,12 @@ describe('Old Wholesale History / Outstanding tabs open the global pages with Wh
         expect(show).toHaveBeenCalledWith('wholesale', 'Gupta');
     });
 
+    test('Dues › a party\'s Statement opens its ledger through window.app (ST-5)', () => {
+        const ledger = jest.spyOn(OutstandingManager, 'openLedger').mockImplementation(() => {});
+        window.app.outstanding.openLedger('gupta');
+        expect(ledger).toHaveBeenCalledWith('gupta');
+    });
+
     test('the Wholesale page links to them instead of its own tabs', () => {
         const page = read('templates/wholesale-sales.html');
         expect(page).toContain("nav.showTab('wholesale-history', event)");

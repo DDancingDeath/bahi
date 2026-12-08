@@ -12,7 +12,9 @@ import { activeBills, activeExpenses, activityBills, billLabour, billTotal, isOp
 import { saleTimePayment, entryParts, entryTime, dueEvents } from './due-payments.js';
 import { collectEvents, createItemKeyResolver, replayWithValues, eventTime } from './stock-replay.js';
 import { partyNameKey } from './parties.js';
-import { parseAnyBillDate } from './dates.js';
+import { parseAnyBillDate, toLocalISODate } from './dates.js';
+import { periodRange, customRangePreset } from './business-metrics.js';
+import { billPhone } from './bill-share.js';
 
 const num = (/** @type {*} */ v) => {
     const x = typeof v === 'number' ? v : parseFloat(v);
@@ -113,9 +115,10 @@ export function accountantLines(src, range, { sessions = [] } = {}) {
  * @param {Rec} src {purchases, wholesaleSales, retailSales}
  * @param {string} partyKey partyNameKey() key
  * @param {'customer'|'supplier'} kind
- * @param {{from?: number, to?: number}} [range]
- * @returns {{name: string, opening: number, rows: Array<Rec>, closing: number, due: number, count: number}}
- *   due = Σ BILL-DUE of the party's bills (Outstanding's figure) to check `closing` against
+ * @param {{from?: number, to?: number}} [range] opening = the balance of every entry before `from` (ST3-OPEN)
+ * @returns {{name: string, opening: number, rows: Array<Rec>, closing: number, due: number, count: number, phone: string}}
+ *   due = Σ BILL-DUE of the party's bills (Outstanding's figure) to check `closing` against;
+ *   phone = the WhatsApp number saved on the party's newest bill that has one ('' when none; stays on this phone)
  */
 export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infinity } = {}) {
     const bills = activeBills(kind === 'supplier' ? src.purchases : [...(src.retailSales || []), ...(src.wholesaleSales || [])])
@@ -123,9 +126,13 @@ export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infini
     /** @type {Array<{t: number, kind: string, billNo: string, debit: number, credit: number}>} */
     const entries = [];
     let name = '';
+    let phone = '';
+    let phoneAt = -Infinity;
     bills.forEach(b => {
         if (!name && partyOf(b)) name = partyOf(b);
         const t = timeOf(b) ?? 0;
+        const p = billPhone(b);
+        if (p && t >= phoneAt) { phone = p; phoneAt = t; }
         /** @type {number} */
         let balance;
         if (isOpeningRecord(b)) {
@@ -150,7 +157,9 @@ export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infini
             last = Math.max(last, at);
         });
         if (b.cleared && balance > 0.5) {
-            entries.push({ t: last, kind: 'cleared', billNo: billNo(b), debit: 0, credit: round2(balance) });
+            // Dated when it was marked cleared, so a period cut before that still owes it
+            const marked = parseAnyBillDate(b.clearedAt)?.getTime();
+            entries.push({ t: Number.isFinite(marked) ? Math.max(last, /** @type {number} */ (marked)) : last, kind: 'cleared', billNo: billNo(b), debit: 0, credit: round2(balance) });
         }
     });
     entries.sort((a, b) => a.t - b.t || (a.kind === 'bill' || a.kind === 'opening' ? -1 : 1));
@@ -166,7 +175,33 @@ export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infini
     });
     const closing = rows.length ? rows[rows.length - 1].balance : opening;
     const due = round2(bills.reduce((a, b) => a + outstandingDue(b), 0));
-    return { name, opening, rows, closing, due, count: bills.length };
+    return { name, opening, rows, closing, due, count: bills.length, phone };
+}
+
+/** Party ledger periods (ST3-RANGE): quick picks and a chosen pair of days. */
+export const LEDGER_PRESETS = Object.freeze(['this-month', 'last-month', 'this-fy', 'custom']);
+
+/**
+ * ST3-RANGE: [from, to) of a party-ledger period, with its first and last day (ISO, local).
+ * This month and This FY run to the end of today; Last month is the whole month; Custom
+ * takes both chosen days (either order, never past today). A custom pair that is not two
+ * dates, or starts after today, falls back to This month.
+ * @param {string} preset one of LEDGER_PRESETS
+ * @param {{from?: ?string, to?: ?string}} [custom] 'YYYY-MM-DD' days for 'custom'
+ * @param {Date} [now]
+ * @returns {{preset: string, from: number, to: number, first: string, last: string}}
+ */
+export function ledgerRange(preset, custom = {}, now = new Date()) {
+    const chosen = preset === 'custom' ? customRangePreset(String(custom.from || ''), String(custom.to || ''), now) : null;
+    const key = chosen || (LEDGER_PRESETS.includes(preset) && preset !== 'custom' ? preset : 'this-month');
+    const r = periodRange(key, now);
+    return {
+        preset: chosen ? 'custom' : key,
+        from: r.from,
+        to: r.to,
+        first: toLocalISODate(new Date(r.from)),
+        last: toLocalISODate(new Date(Math.max(r.from, r.to - 1)))
+    };
 }
 
 /**

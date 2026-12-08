@@ -65,6 +65,7 @@ this repo.
 | D-036 | Recurring bills: a phone notification when a bill is due | Accepted |
 | D-037 | Crew audit: part months by days, Share on WhatsApp, oldest unpaid month colours | Accepted |
 | D-038 | Profit counts labour once: + labour cut from bills (OD-03 step 2) | Accepted |
+| D-039 | Party ledger: a period with an opening balance; the customer's copy is a PDF to their number | Accepted |
 
 ---
 
@@ -307,3 +308,10 @@ this repo.
 - **Decision** (b). M6 = M3 − M4 + M7 − M5, so profit's labour cost is paid − cut (T-LAB-5). One rule, `profitOf()` in `utils/finance-calc.js`, used by Money (ladder, headline, compare, profit by month / day), month snapshots, Statements › Month statement, the period summary (WhatsApp / print) and Ask. Money's ladder shows "+ Labour cut from bills" (बिलों से कटी मज़दूरी); Spending's "Labour" row (the same M7 next to the Labour expense category, a different number) is removed, so no two "Labour" rows show different numbers. M7 and the profit term read the bills by T-LAB-1's day rule, as Today and Money › Labour. Item profits (Insights I1) stay per item before labour.
 - **Consequences** Profit rises by the period's labour cut. `SNAPSHOT_VERSION` 4: older month snapshots are rebuilt once (until then they show the old profit).
 - **Confirmation** `business-metrics-units.test.js` ("D-038"), oracle `F4_profit` (`tests/oracle/oracle.js`), `finance-calc.test.js`.
+
+### D-039 — Party ledger: a period with an opening balance; the customer's copy is a PDF to their number
+- **Status** Accepted · **Date** 2026-12-08 · **Decider** Owner (Statements review ST-1, ST-3, ST-5) · **Related** D-033, [calculations.md](../calculations.md) ST3, [pages/statements.md](../pages/statements.md)
+- **Context** The Party ledger had no period and no opening balance, so a buyer could not get an "Apr–Nov, opening ₹X" statement. Its WhatsApp share was the last 10 rows as text to no number, ending in the export stamp; Print put the internal "Matches Dues" check on the customer's paper. Dues had its own open-bills "Statement".
+- **Decision** One control row: the party and This month / Last month / This FY / Choose dates… (default This month). The first row is the opening balance (everything before the period), the last the closing balance; the Dues check shows on screen only, and only when the period reaches today. WhatsApp sends the whole statement as an A4 PDF, to the number saved on the party's newest bill when there is one (Android: a new AppShell.shareFileToWhatsApp; older APKs and browsers without a number use the share sheet; a browser with a number downloads the PDF and opens that chat). Print and the PDF carry the shop name, the period and the rows, never the Dues check or the export stamp; the export is still confirmed and audited. Because an old bill settled after the start is only on the phone once all bills are loaded, WhatsApp, Print and CSV load all bills first (once a session). The number is used only for the link on this phone and is never sent to AI (D-033). Dues › a party's ⋯ › Statement opens this ledger for roles that may open Statements (a party with no name keeps the open-bills print).
+- **Not done** A party query (needs a stored party key, #139) instead of loading all bills; a shop address / phone on the statement (no such setting yet).
+- **Confirmation** `www/js/__tests__/statements.test.js` ("party ledger for a period (ST-1, ST-3)").

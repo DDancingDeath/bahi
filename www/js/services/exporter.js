@@ -163,7 +163,8 @@ export const Exporter = {
     },
 
     /**
-     * A printable page (Print / Save as PDF) with the stamp under the title; figures keep the hyphen (printMinus).
+     * A printable page (Print / Save as PDF) with the stamp under the title (none when `stampText` is empty: a
+     * customer's copy); figures keep the hyphen (printMinus).
      * The Android app's WebView can't open a window or print, so there Android's print screen (which also saves
      * a PDF) prints it, or an APK without that shares the page as an .html file.
      * @param {{title: string, html: string, stampText: string, lang: string}} page
@@ -212,6 +213,6 @@ export const Exporter = {
 function printDocument({ title, html, stampText, lang }) {
     const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     return `<!doctype html><html lang="${esc(lang)}"><head><meta charset="utf-8"><title>${esc(title)}</title>`
-        + '<style>body{font-family:system-ui,sans-serif;margin:24px;color:#111}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:top}td.num,th.num{text-align:right}.ins-line{display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding:6px 0}.ins-total{font-weight:700}.hero{border:1px solid #ccc;padding:10px;border-radius:8px;margin:8px 0}.hero-fig{font-size:22px;font-weight:700}.export-stamp{color:#555;font-size:12px;margin:0 0 12px}button,.ins-hint,svg.i{display:none}.sr-only{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal}@page{size:A4;margin:14mm}</style>'
-        + `</head><body><p class="export-stamp">${esc(stampText)}</p>${printMinus(html)}</body></html>`;
+        + '<style>body{font-family:system-ui,sans-serif;margin:24px;color:#111}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:top}td.num,th.num{text-align:right}.ins-line{display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding:6px 0}.ins-total,.st-sum td{font-weight:700}.hero{border:1px solid #ccc;padding:10px;border-radius:8px;margin:8px 0}.hero-fig{font-size:22px;font-weight:700}.export-stamp{color:#555;font-size:12px;margin:0 0 12px}button,.ins-hint,svg.i{display:none}.sr-only{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal}@page{size:A4;margin:14mm}</style>'
+        + `</head><body>${stampText ? `<p class="export-stamp">${esc(stampText)}</p>` : ''}${printMinus(html)}</body></html>`;
 }
