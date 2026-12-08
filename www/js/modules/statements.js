@@ -307,8 +307,9 @@ export const StatementsManager = {
             if (!this.itemKey || !items.some(i => i.id === this.itemKey)) this.itemKey = items[0]?.id || null;
             html = `<label>${esc(t('ui.insights.item'))} <select class="form-control" data-onchange="statements.set('itemKey', this.value)">${items.map(i => `<option value="${esc(i.id)}"${i.id === this.itemKey ? ' selected' : ''}>${esc(lang === 'hi' ? i.hindiName || i.name : i.name)}</option>`).join('')}</select></label>`;
         } else if (this.kind === 'csv' || this.kind === 'accountant') {
-            html = `<label>${esc(t('ui.statements.from'))} <input type="date" class="form-control" value="${esc(this.csvFrom)}" data-onchange="statements.set('csvFrom', this.value)"></label>`
-                + `<label>${esc(t('ui.statements.to'))} <input type="date" class="form-control" value="${esc(this.csvTo)}" data-onchange="statements.set('csvTo', this.value)"></label>`;
+            // One line: from – to
+            html = `<div class="st-range"><input type="date" class="form-control" value="${esc(this.csvFrom)}" aria-label="${esc(t('ui.statements.from'))}" data-onchange="statements.set('csvFrom', this.value)">`
+                + `<span aria-hidden="true">–</span><input type="date" class="form-control" value="${esc(this.csvTo)}" aria-label="${esc(t('ui.statements.to'))}" data-onchange="statements.set('csvTo', this.value)"></div>`;
         }
         const el = document.getElementById('statementsControls');
         if (el) el.innerHTML = html;
@@ -643,7 +644,7 @@ export const StatementsManager = {
         if (!this.covered(from)) return this.notLoaded(label, from);
         const rows = exportLines(this.src(), AppState.items || [], { from, to });
         const bills = new Set(rows.map(r => `${r.type}|${r.billNo}|${r.date}`)).size;
-        const html = `<h3 class="st-title">${esc(title)}</h3><p>${esc(t('ui.statements.csv_ready', { lines: tn('ui.statements.n_lines', rows.length), bills: tn('ui.statements.n_bills', bills) }))}</p>`;
+        const html = `<p>${esc(t('ui.statements.csv_ready', { lines: tn('ui.statements.n_lines', rows.length), bills: tn('ui.statements.n_bills', bills) }))}</p>`;
         const cl = this.csvLang();
         const rates = this.perms().purchaseRates;
         const csvHeader = ['date', 'time', 'type', 'bill_no', 'party', 'item', 'kg', 'rate', 'line_amount', 'labour', 'amount_after_labour', 'bill_total', 'cash', 'online', 'due']
@@ -679,7 +680,7 @@ export const StatementsManager = {
             ['ui.statements.n_expenses', count(['expense', 'personal_expense'])], ['ui.statements.n_withdrawals', count(['withdrawal'])]
         ].filter(([, n]) => n > 0).map(([k, n]) => tn(k, n));
         const ready = parts.length ? t('ui.statements.accountant_ready', { list: parts.join(', ') }) : t('ui.statements.nothing');
-        const html = `<h3 class="st-title">${esc(title)}</h3>${this.duesCaveat(sessions)}`
+        const html = this.duesCaveat(sessions)
             + `<div class="st-ready"><span>${esc(ready)}</span>${infoTipHtml(t('ui.statements.accountant_hint'))}</div>`;
         const blank = (v) => (v === null || v === undefined ? '' : v);
         const noteOf = (r) => (r.entry === 'withdrawal' ? withdrawalNoteText(r.note, 'en') : r.note);

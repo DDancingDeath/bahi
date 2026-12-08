@@ -201,6 +201,8 @@ div.ins-wide,
 .st-doc .ins-line.ins-total { font-weight: var(--w-strong); }
 
 .st-list { margin-top: var(--sp-2); }
+.st-range { display: flex; align-items: center; gap: var(--sp-2); }
+.st-range .form-control { flex: 1; min-width: 0; }
 .st-list .row { min-height: 64px; }
 .st-list .row > .i { flex: none; color: var(--ink-3); }
 .st-bar { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-3) 0; color: var(--ink); font-size: var(--fs-lead); }
