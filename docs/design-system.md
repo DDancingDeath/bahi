@@ -272,8 +272,9 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   icon over its `<select>` (`.period-menu`), Compare & share as a sliders icon button); captions that only explain a figure
   (profit, cash drawer, accounts, the labour notes, a takeaway that only restates its headline, `restates`) are behind an
   **Info tip**; goods sold before their purchase was written are one `warningHtml` row "⚠ Cost not known (n items)"; labour
-  is one line on Spending ("Labour ₹… ›") and lives on the Labour tab in Today's order (Deducted · Estimated pay · Paid);
-  money in / out use Today's words (Total in, Total out, Net).
+  day by day has no tab: it opens from Today › Labour (a ‹ bar on top) in Today's order (Deducted · Estimated pay · Paid);
+  money in / out use Today's words (Total in, Total out, Net) and come first on Profit, the profit steps behind one
+  `details` row (How we got here ▾); Spending's takeaways are an Info tip on "By category" (8 Dec 2026).
 - **Billing (3.5)**: the totals are a plain panel (the payable is the big ink figure, Total paid a plain row);
   each payment row has a plain tick box (`.pay-fill > #cashCheckbox` …, a 44 px label, no visible word; named
   "Rest in cash" …): ticking puts what the other rows leave unpaid there, unticking puts 0, and it is ticked whenever the row

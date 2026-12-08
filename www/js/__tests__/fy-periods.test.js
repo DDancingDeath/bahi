@@ -56,3 +56,15 @@ function jestRender(fn) {
     const i = jest.spyOn(InsightsManager, 'render').mockImplementation(() => {});
     try { fn(); } finally { m.mockRestore(); i.mockRestore(); }
 }
+
+describe('no Today period on Money and Insights (owner, 8 Dec 2026)', () => {
+    test('a remembered Today opens on this month; a step back onto today is still today', async () => {
+        resetInsightsContextForTests();
+        sessionStorage.setItem('aadhat.insightsContext', JSON.stringify({ preset: 'today' }));
+        jest.resetModules();
+        const ctx = await import('../utils/insights-context.js');
+        expect(ctx.getInsightsContext().preset).toBe('this-month');
+        expect(ctx.setInsightsContext({ preset: 'today' }).preset).toBe('today');
+        sessionStorage.removeItem('aadhat.insightsContext');
+    });
+});

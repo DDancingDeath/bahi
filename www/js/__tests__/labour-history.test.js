@@ -216,13 +216,14 @@ describe('Money › Labour', () => {
         expect(canOpenSection('money', 'labour', 'staff', { staff: { finance: true } })).toBe(false);
         AppState.userRole = 'manager';
         openMoney();
-        expect(document.querySelector('[data-money-section="labour"]').hidden).toBe(false);
+        // No Labour tab (owner, 8 Dec): it opens from Today › Labour
+        expect(document.querySelector('[data-money-section="labour"]')).toBeNull();
         expect(MoneyManager.section).toBe('labour');
+        expect(document.getElementById('moneyLabourHistory').hidden).toBe(false);
         AppState.userRole = 'staff';
         AppState.settings = { ...SETTINGS, roleAccess: { staff: { finance: true } } };
         MoneyManager.section = 'profit';
         openMoney();
-        expect(document.querySelector('[data-money-section="labour"]').hidden).toBe(true);
         expect(MoneyManager.section).toBe('profit');
         MoneyManager.setSection('labour');
         expect(MoneyManager.section).toBe('profit');
@@ -250,7 +251,7 @@ describe('Money › Labour', () => {
 
     test('Hindi: the same figures, Hindi words', () => {
         openMoney('this-week', 'hi');
-        expect(document.querySelector('[data-money-section="labour"]').textContent).toBe('मज़दूरी');
+        expect(document.querySelector('#moneyLabourHistory .st-bar strong').textContent).toBe('मज़दूरी');
         expect([...document.querySelectorAll('#lhDays thead th')].slice(0, 4).map(th => th.textContent)).toEqual(['तारीख', 'काटी गई', 'अनुमान', 'दिया']);
         expect(text('lhBalance')).toBe('बाकी +₹50');
     });

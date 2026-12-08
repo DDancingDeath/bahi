@@ -167,6 +167,11 @@ export const StatementsManager = {
         if (next !== undefined) this.set('fy', next);
     },
 
+    /** Chooses the month the Month statement opens on next (Money › Month statement ›). */
+    selectMonth(key) {
+        if (/^\d{4}-\d{2}$/.test(String(key))) this.month = String(key);
+    },
+
     /** Chooses the financial year the FY statement opens on next (Money › Print on an FY). */
     selectFy(startYear) {
         const y = Number(startYear);

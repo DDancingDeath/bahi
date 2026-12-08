@@ -48,7 +48,7 @@ import {
     saveCurrentRange, removeCurrentRange, periodText, presetSelectValue, summaryLines, summaryText, summaryCanvas,
     toggleCompareBar
 } from '../ui/period-compare.js';
-import { esc, TM, SESSION_TTL_MS, routeAvailable, takeawayHtml, compareHtml, vsItem, vsB, barsSvg } from './money-view.js';
+import { esc, TM, SESSION_TTL_MS, routeAvailable, takeawayHtml, takeawayTipHtml, compareHtml, vsItem, vsB, barsSvg } from './money-view.js';
 import { MoneyLabour } from './money-labour.js';
 import { MoneyWithdrawals } from './money-withdrawals.js';
 import { MoneyWorthAccounts } from './money-worth-accounts.js';
@@ -118,8 +118,6 @@ export const MoneyManager = {
 
     showSection(section) {
         document.querySelectorAll('#money [data-money-pane]').forEach(el => { el.hidden = el.dataset.moneyPane !== section; });
-        const labourTab = document.querySelector('#money [data-money-section="labour"]');
-        if (labourTab) labourTab.hidden = !this.labourAllowed();
         document.querySelectorAll('#money [data-money-section]').forEach(b => {
             const on = b.dataset.moneySection === section;
             b.classList.toggle('active', on);
@@ -133,6 +131,15 @@ export const MoneyManager = {
         });
         const now = document.getElementById('moneyNow');
         if (now) now.hidden = !worth;
+    },
+
+    /** Labour (no tab, owner 8 Dec): its ‹ goes back to where it was opened from (Today › Labour), else to Spending. */
+    labourBack() {
+        if (typeof window !== 'undefined' && window.history?.state?.happaTab && window.history.length > 1) {
+            window.history.back();
+            return;
+        }
+        this.setSection('spending');
     },
 
     /** Phone: opens / closes "Compare & share" (#92). */
@@ -410,7 +417,11 @@ export const MoneyManager = {
         const r = this.range();
         const label = document.getElementById('moneyPeriodLabel');
         if (label) label.textContent = this.periodLabel(r);
-        writeBar('moneyCmpBar', compareBarHtml('money', { share: true, compare: this.section !== 'labour' }));
+        // Share: the period's statement when it has one; a comparison (A vs B) or another role shares Money's summary;
+        // the owner's other periods have nothing to share (their documents are Statements')
+        const doc = this.statementDoc(r);
+        const share = !doc && (!!compareTarget(this.cfg(), new Date()) || !Exporter.allowed());
+        writeBar('moneyCmpBar', compareBarHtml('money', { share, doc: doc ? t(doc.kind === 'fy' ? 'ui.statements.fy' : 'ui.statements.month') : null, compare: this.section !== 'labour' }));
         if (!this.covered(r.from)) {
             this.renderNotLoaded(r);
             return;
@@ -519,22 +530,38 @@ export const MoneyManager = {
     },
 
     shareSummary() {
+        if (this.statementDoc()) return this.openStatement();
         const lines = this.summaryNow();
         if (!lines) { UIManager.showToast(t('msg.cmp.not_loaded')); return; }
         openExternal(`https://wa.me/?text=${encodeURIComponent(summaryText(lines))}`);
     },
 
+    /**
+     * The period's document on Statements (owner 8 Dec: Money links to it instead of a second summary): a month's Month
+     * statement, a financial year's Year statement, for whoever can share it there (the owner, with Statements open to
+     * them) and only while no period B is compared. null otherwise.
+     * @returns {?{kind: 'month', key: string}|{kind: 'fy', fy: number}}
+     */
+    statementDoc(r = this.range()) {
+        if (compareTarget(this.cfg(), new Date()) || !Exporter.allowed()) return null;
+        const may = (s) => canOpenSection('statements', s, AppState.userRole, AppState.settings?.roleAccess);
+        if (r.month && !r.custom && may('month')) return { kind: 'month', key: r.month };
+        if (r.fy && may('fy')) return { kind: 'fy', fy: r.fy };
+        return null;
+    },
+
+    /** Opens the period's statement (statementDoc). */
+    async openStatement() {
+        const doc = this.statementDoc();
+        if (!doc || !window.app?.statements || !window.app?.nav) return false;
+        if (doc.kind === 'fy') await window.app.statements.selectFy(doc.fy);
+        else await window.app.statements.selectMonth(doc.key);
+        window.app.nav.showTab(`statements-${doc.kind}`);
+        return true;
+    },
+
     async printSummary() {
-        // A financial year prints as Statements' FY statement (one year document for the CA) for whoever can print it there
-        // (the owner, with Statements open to them), unless a period B is compared
-        const r = this.range();
-        const fyDoc = r.fy && !compareTarget(this.cfg(), new Date()) && Exporter.allowed()
-            && canOpenSection('statements', 'fy', AppState.userRole, AppState.settings?.roleAccess);
-        if (fyDoc && window.app?.statements && window.app?.nav) {
-            await window.app.statements.selectFy(r.fy);
-            window.app.nav.showTab('statements-fy');
-            return true;
-        }
+        if (this.statementDoc()) return this.openStatement();
         const lines = this.summaryNow();
         if (!lines) { UIManager.showToast(t('msg.cmp.not_loaded')); return false; }
         return PrinterService.printCanvas(summaryCanvas(lines), 'summary.png', t('ui.cmp.summary'));
@@ -709,7 +736,7 @@ export const MoneyManager = {
         this.html('moneySpendCompare', compareHtml([vsItem(m.M4.total, prev?.M4, labels.prev), vsItem(m.M4.total, ly?.M4, labels.ly), vsB(m.M4.total, b?.M4, labels)]));
         const cats = m.M4.byCategory || [];
         const catName = (k) => (k === 'untagged' ? t('ui.money.untagged') : k === 'other' ? t('ui.money.other') : expenseTypeLabelKey(k) ? t(expenseTypeLabelKey(k)) : k);
-        this.html('moneySpendTakeaway', takeawayHtml(spendingTakeaways({
+        this.html('moneySpendTakeaway', takeawayTipHtml(spendingTakeaways({
             business: m.M4.total, vsLastYear: vsLy, topCategory: cats[0] ? catName(cats[0].category) : null,
             withdrawn: m.M9, kept: m.M10, personal: m.M8.total,
             show: { profit: this.can('profit'), personal: this.can('personalExpenses') },

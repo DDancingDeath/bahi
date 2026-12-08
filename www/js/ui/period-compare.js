@@ -99,7 +99,8 @@ export function periodText(r, preset, lang = getLang()) {
 export function presetSelectValue(preset) {
     const picking = isEditing('a');
     if (/^month:/.test(preset)) return '';
-    if (/^range:/.test(preset) || picking) return 'custom';
+    // A step back onto today: one day, as a chosen range (the menus offer no Today, owner 8 Dec 2026)
+    if (/^range:/.test(preset) || preset === 'today' || picking) return 'custom';
     return preset;
 }
 
@@ -126,9 +127,10 @@ function datesHtml(page, which, preset) {
  * The bar under the period: chosen days for A, "Compare with" B, saved ranges and (Money) Share / Print.
  * Save / Remove, WhatsApp and Print are 44 px icon buttons in one row, named by aria-label and title.
  * @param {'money'|'insights'} page
- * @param {{share?: boolean, compare?: boolean}} [opts] compare: false draws only the chosen days for A (Money › Labour)
+ * @param {{share?: boolean, compare?: boolean, doc?: ?string}} [opts] compare: false draws only the chosen days for A (Money › Labour);
+ *   doc: instead of Share / Print, one link to the period's statement (Money: "Month statement ›", owner 8 Dec)
  */
-export function compareBarHtml(page, { share = false, compare: withCompare = true } = {}) {
+export function compareBarHtml(page, { share = false, compare: withCompare = true, doc = null } = {}) {
     const { preset, compare } = getInsightsContext();
     const datesA = isEditing('a') || /^range:/.test(preset) ? datesHtml(page, 'a', preset) : '';
     if (!withCompare) return datesA;
@@ -148,7 +150,8 @@ export function compareBarHtml(page, { share = false, compare: withCompare = tru
         ? `<button type="button" class="btn btn-icon" data-onclick="${page}.removeRange()" ${named('ui.cmp.remove')}>${icon('x')}</button>`
         : savable ? `<button type="button" class="btn btn-icon" data-onclick="${page}.saveRange()" ${named('ui.cmp.save')}>${icon('plus')}</button>` : '')
         + (share ? `<button type="button" class="btn btn-icon" data-onclick="${page}.shareSummary()" ${named('ui.cmp.share')}>${icon('wa')}</button>`
-            + `<button type="button" class="btn btn-icon" data-onclick="${page}.printSummary()" ${named('ui.cmp.print')}>${icon('printer')}</button>` : '');
+            + `<button type="button" class="btn btn-icon" data-onclick="${page}.printSummary()" ${named('ui.cmp.print')}>${icon('printer')}</button>`
+            : doc ? `<button type="button" class="btn btn-ghost btn-sm ins-doc-link" data-onclick="${page}.openStatement()">${icon('file', 'i-sm')}${esc(doc)} ›</button>` : '');
     return datesA
         + `<div class="ins-cmp-more" id="${esc(page)}CmpMore">`
         + `<div class="ins-ab-bar">`
