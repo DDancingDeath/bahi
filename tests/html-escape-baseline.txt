@@ -105,7 +105,7 @@ www/js/modules/money.js: compareTableHtml(this.compareRows(m, b), { a, b: labels
 www/js/modules/money.js: sharePct(c.total, max)
 www/js/modules/money.js: takeawayHtml(cashTakeaways({ net: m.M14, out: m.M13 })) (sink via this.html)
 www/js/modules/money.js: takeawayHtml(profitTakeaways({ profit: m.M6.total, vsLastYear: vsLy, vsPrevious: vsPrev, lastYearLabel: labels.ly, previousLabel: labels.pre (sink via this.html)
-www/js/modules/money.js: takeawayHtml(spendingTakeaways({ business: m.M4.total, vsLastYear: vsLy, topCategory: cats[0] ? catName(cats[0].category) : null, withdrawn: (sink via this.html)
+www/js/modules/money.js: takeawayTipHtml(spendingTakeaways({ business: m.M4.total, vsLastYear: vsLy, topCategory: cats[0] ? catName(cats[0].category) : null, withdra (sink via this.html)
 www/js/modules/money.js: value (sink)
 www/js/modules/money.js: warningHtml({ key: 'money-cost-unknown', id: 'moneyCostWarn', summary: esc(items ? tn('ui.money.cost_unknown_n', items) : t('ui.money.cost_u (sink via this.html)
 www/js/modules/money.js: warningNotesHtml('money-cash', 'moneyCashWarn', this.caveatsHtml(m, ['M12', 'M14'])) (sink via this.html)
@@ -431,6 +431,7 @@ www/js/ui/period-compare.js: html (sink)
 www/js/ui/period-compare.js: id ← page | which
 www/js/ui/period-compare.js: id ← page | which
 www/js/ui/period-compare.js: p (markup via map(([v, label]) => `<option value="${v}"${v === bValue ? ' selected' : ''}>${esc(label)}</option>`))
+www/js/ui/period-compare.js: page
 www/js/ui/period-compare.js: page
 www/js/ui/period-compare.js: page
 www/js/ui/period-compare.js: page
