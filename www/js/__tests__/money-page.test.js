@@ -1585,6 +1585,27 @@ describe('Money › Worth bank book (BANK-1…BANK-4) and net worth since last m
         MoneyManager.snapshots = { [prevKey]: { month: prevKey, m: { W: 7, Wt: 8 } } };
         expect(MoneyManager.snapshotFor(prevKey, NOW).m).toMatchObject({ W: 7, Wt: 8 });
     });
+
+    test('F10: a snapshot save never reads (accounts or drawer not loaded yet: no W); Worth then tops this month up, once', async () => {
+        const key = toLocalISODate(new Date(NOW)).slice(0, 7);
+        MoneyManager.sharedAccounts = { state: 'idle', stale: true, list: null };
+        MoneyManager.drawerCache = null;
+        const accountsRead = FirebaseService.loadWorthAccounts;
+        accountsRead.mockClear();
+        const sessionsRead = jest.spyOn(FirebaseService, 'loadCashSessionsBetween').mockResolvedValue([]);
+        expect(MoneyManager.snapshotFor(key, NOW).m.W).toBeUndefined();
+        expect(accountsRead).not.toHaveBeenCalled();
+        expect(sessionsRead).not.toHaveBeenCalled();
+        const save = jest.spyOn(FirebaseService, 'saveMonthStats').mockResolvedValue();
+        jest.spyOn(MoneyManager, 'writesSnapshots').mockReturnValue(true);
+        MoneyManager.snapshotsLoaded = true;
+        MoneyManager.snapshots = { [key]: { month: key, m: {} } };
+        await openWorth({ a1: { name: 'Bank', balance: 100, type: 'asset', asOf: TODAY } });
+        MoneyManager.render();
+        await flush();
+        expect(save).toHaveBeenCalledTimes(1);
+        expect(save.mock.calls[0][0][0].m.W).toBe(shown('moneyWorthValue'));
+    });
 });
 
 describe('shared accounts helpers (#74)', () => {

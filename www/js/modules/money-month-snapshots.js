@@ -12,7 +12,7 @@ import { parseAnyBillDate, monthStart } from '../utils/dates.js';
 import { historyLoadedFrom, isFullHistoryLoaded, ensureHistoryFrom, refreshOnDemandHistory } from '../utils/history-window.js';
 import { moneySummary, netWorth, outstandingTotals } from '../utils/business-metrics.js';
 import {
-    buildSnapshot, monthsToRoll, monthBounds, monthKeysBetween, snapshotsFrom, staleToRebuild, outdatedOlderMonths
+    buildSnapshot, monthsToRoll, monthBounds, monthKeysBetween, snapshotsFrom, staleToRebuild, outdatedOlderMonths, monthKeyOf, SNAPSHOT_ROLL_MS
 } from '../utils/month-snapshots.js';
 
 export const MoneyMonthSnapshots = {
@@ -144,13 +144,36 @@ export const MoneyMonthSnapshots = {
         return doc;
     },
 
-    /** M15 as Worth shows it now, for the snapshot; null unless every term is known (and the accounts may be read). */
+    /**
+     * M15 as Worth shows it now, for the snapshot; null unless every term is known (and the accounts may be read).
+     * Only from what Worth has already loaded: a snapshot save never costs a read.
+     */
     worthForSnapshot(m, now = new Date()) {
         if (!this.canSeeAccounts() || m.stockNow === null || m.stockNow === undefined) return null;
-        const accounts = this.accountsTotal(now);
-        if (accounts === null) return null;
+        const accounts = this.accountsTotal(now, { peek: true });
+        const drawer = this.drawerNow(now, { peek: true });
+        if (accounts === null || !drawer) return null;
         const dues = outstandingTotals({ purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory });
-        return netWorth({ stock: m.stockNow, receivable: dues.receivable.total, payable: dues.payable.total, accounts, drawer: this.drawerNow(now).amount }, this.cfg());
+        return netWorth({ stock: m.stockNow, receivable: dues.receivable.total, payable: dues.payable.total, accounts, drawer: drawer.amount }, this.cfg());
+    },
+
+    /**
+     * F10: Worth has every term now, but this month's snapshot has no net worth from the last 6 h
+     * (the roll runs as Money opens, before Worth has read the accounts): the current month again,
+     * 1 write, no read.
+     */
+    keepWorth(now = Date.now()) {
+        if (this.worthKeeping || !this.snapshotsLoaded || !this.writesSnapshots()) return;
+        const k = monthKeyOf(now);
+        const cur = this.snapshots?.[k];
+        if (!cur || (typeof cur.m?.Wt === 'number' && now - cur.m.Wt < SNAPSHOT_ROLL_MS)) return;
+        const doc = this.snapshotFor(k, now);
+        if (typeof doc?.m?.W !== 'number' || doc.m.Wt !== now) return;
+        this.worthKeeping = true;
+        this.snapshots[k] = doc;
+        Promise.resolve(FirebaseService.saveMonthStats([doc]))
+            .catch(e => console.warn('Month snapshot net worth not saved:', e?.code || e))
+            .finally(() => { this.worthKeeping = false; });
     },
 
     /** Owner/manager: load all bills once and write one snapshot per month. */

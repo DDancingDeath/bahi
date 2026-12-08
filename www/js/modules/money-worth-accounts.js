@@ -64,19 +64,21 @@ export const MoneyWorthAccounts = {
         } catch { return []; }
     },
 
-    accountsTotal(now = new Date()) {
-        return this.accountsNow(now)?.total ?? null;
+    /** `peek`: only what is already loaded (null otherwise), never a read (F10's snapshot). */
+    accountsTotal(now = new Date(), { peek = false } = {}) {
+        return this.accountsNow(now, { peek })?.total ?? null;
     },
 
     /**
      * BANK-4: the running bank book of a "Bank, with UPI" account; { state: 'loading' } while the bills since
      * its opening are being loaded; null for other accounts.
      */
-    bookOf(a, now = new Date()) {
+    bookOf(a, now = new Date(), { peek = false } = {}) {
         if (!a?.book) return null;
         const from = bookBoundary(a.asOf, a.at);
         if (from === null) return null;
         if (!this.covered(from)) {
+            if (peek) return { state: 'loading' };
             this.bookHistoryAsked = this.bookHistoryAsked || {};
             if (!this.bookHistoryAsked[from]) {
                 this.bookHistoryAsked[from] = true;
@@ -87,7 +89,7 @@ export const MoneyWorthAccounts = {
         }
         const end = now.getTime();
         // Dues paid on bills from before the opening are only in the cash sessions' legs: all of them, in pieces
-        const parts = rangeChunks(from, end + 1).map(r => this.sessions(r));
+        const parts = rangeChunks(from, end + 1).map(r => this.sessions(r, null, { peek }));
         if (parts.some(p => p.complete === false)) return { state: 'loading' };
         const src = {
             wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory, purchases: AppState.purchaseHistory,
@@ -98,12 +100,13 @@ export const MoneyWorthAccounts = {
     },
 
     /** The accounts with each bank book at its running balance; total null while one is not known yet. */
-    accountsNow(now = new Date()) {
-        const list = this.accounts();
+    accountsNow(now = new Date(), { peek = false } = {}) {
+        const s = this.sharedAccounts;
+        const list = peek ? (this.canSeeAccounts() && s.state === 'ready' && !s.stale ? s.list : null) : this.accounts();
         if (!list) return null;
         let loading = false;
         const out = list.map(a => {
-            const b = this.bookOf(a, now);
+            const b = this.bookOf(a, now, { peek });
             if (!b) return a;
             if (b.state !== 'ready') { loading = true; return { ...a, ledger: null }; }
             return { ...a, balance: b.balance, ledger: b };
@@ -330,6 +333,7 @@ export const MoneyWorthAccounts = {
         const accounts = seeAccounts ? (now2?.total ?? null) : 0;
         const worth = netWorth({ stock, receivable: dues.receivable.total, payable: dues.payable.total, accounts, drawer: drawer.amount }, cfg);
         const seeStock = this.can('stockValue');
+        if (worth !== null && seeAccounts) this.keepWorth(now.getTime());
         this.html('moneyWorthValue', seeStock ? moneyHtml(worth, TM) : '—');
         const lyMonth = monthStart(now, -12);
         const lyClose = figuresFromSnapshot(this.snapshots[monthKeyOf(lyMonth.getTime())])?.closing;
