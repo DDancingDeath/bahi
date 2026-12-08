@@ -137,6 +137,26 @@ export function addLocalDays(value, days) {
 }
 
 /**
+ * [from, to) cut into back-to-back pieces of at most `days` local days (the first piece starts at `from`).
+ * @param {number} from ms
+ * @param {number} to ms
+ * @param {number} [days]
+ * @returns {Array<{from: number, to: number}>}
+ */
+export function rangeChunks(from, to, days = 60) {
+    /** @type {Array<{from: number, to: number}>} */
+    const out = [];
+    let a = from;
+    while (Number.isFinite(a) && a < to) {
+        const next = /** @type {Date} */ (addLocalDays(a, days)).getTime();
+        const b = Math.min(next, to);
+        out.push({ from: a, to: b });
+        a = b;
+    }
+    return out;
+}
+
+/**
  * Number of days in the local month containing `value` (28–31).
  * @param {*} value
  * @returns {number} NaN when there is no usable date

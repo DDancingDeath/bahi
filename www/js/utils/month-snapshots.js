@@ -132,6 +132,24 @@ export function buildSnapshot(month, m, src, now = Date.now()) {
 }
 
 /**
+ * M15-SINCE (F10): net worth now against the one kept with a month's snapshot (`m.W`, worked out when the
+ * snapshot was saved, at `m.Wt`). `from` is the day that worth was true; saved on a month's last day it
+ * reads as the next month's 1st ("since 1 Dec").
+ * @param {?Rec} doc the snapshot (usually last month's)
+ * @param {?number} worth M15 now
+ * @returns {?{diff: number, amount: number, from: Date}}
+ */
+export function worthSince(doc, worth) {
+    const w = doc?.m?.W;
+    const at = doc?.m?.Wt;
+    if (typeof w !== 'number' || !Number.isFinite(w) || typeof worth !== 'number' || !Number.isFinite(worth) || typeof at !== 'number' || !Number.isFinite(at)) return null;
+    const d = new Date(at);
+    const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+    const diff = Math.round(worth - w);
+    return { diff, amount: Math.abs(diff), from: next.getMonth() !== d.getMonth() ? next : new Date(d.getFullYear(), d.getMonth(), d.getDate()) };
+}
+
+/**
  * Every customer of a snapshot's month, or null when the stored list was cut to the top
  * TOP_PARTIES (m.Cc = how many there were; older snapshots without it count as cut when full).
  * @param {?Rec} doc

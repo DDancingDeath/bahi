@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * @fileoverview Rate trends chart (#65, D-042): actual rates from bills (kg-weighted, per day / week / month) and the
+ * @fileoverview Rate trends chart (#65, D-043): actual rates from bills (kg-weighted, per day / week / month) and the
  * set rate from Items & rates on one time axis, the range chips, zoom and pan, the tooltip text and the insight
  * callouts (margin, discount leak, stale rate, season). Pure: no DOM, no reads.
  * @module utils/rate-chart
@@ -20,7 +20,7 @@ export const RANGE_CHIPS = ['1m', '3m', '6m', '1y', 'all'];
 const CHIP_MONTHS = { '1m': 1, '3m': 3, '6m': 6, '1y': 12 };
 const SELL_KINDS = ['retail', 'wholesale'];
 
-/** Thresholds of the callouts (D-042). */
+/** Thresholds of the callouts (D-043). */
 export const INSIGHT_RULES = {
     /** Fewer bills than this in the period: no callout. */
     minBills: 3,

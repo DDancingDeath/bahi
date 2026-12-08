@@ -10,7 +10,7 @@ import { MoneyManager, compareHtml, vsItem, barsSvg, takeawayHtml } from '../mod
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { FinanceBreakdownSheet } from '../ui/finance-breakdown-sheet.js';
 import { AppState } from '../utils/state.js';
-import { moneySummary, change, comparisonRanges, periodRange, netMoneyByDay, accountsTotal, accountEntry, accountsList, accountsFromPhone, accountId, netWorth } from '../utils/business-metrics.js';
+import { moneySummary, change, comparisonRanges, periodRange, netMoneyByDay, accountsTotal, accountEntry, accountsList, accountsFromPhone, accountId, netWorth, bankBook } from '../utils/business-metrics.js';
 import {
     buildSnapshot, figuresFromSnapshot, partialFigures, sumFigures, rangeFigures, monthsToRoll, monthKeysBetween, lastMonthKeys, monthBounds, SNAPSHOT_VERSION, outdatedOlderMonths,
     snapshotCustomers
@@ -19,7 +19,7 @@ import { profitTakeaways, noSalesTakeaway, cashTakeaways, spendingTakeaways, wor
 import { setInsightsContext, resetInsightsContextForTests, getInsightsContext, contextMonth } from '../utils/insights-context.js';
 import { t, tn, setLang } from '../i18n/index.js';
 import { billsOfLines } from '../utils/finance-breakdown.js';
-import { formatAmount } from '../utils/money.js';
+import { formatAmount, formatRupees } from '../utils/money.js';
 import { runNumberChecks } from '../utils/number-checks.js';
 import { numberCheckFlags } from '../utils/number-check-flags.js';
 import { createFakeFirestore } from './__mocks__/fake-firestore.js';
@@ -1484,6 +1484,150 @@ describe('Money › Worth shared accounts (#74, settings/accounts)', () => {
         await openWorth();
         await MoneyManager.useThisPhonesAccounts();
         expect(localStorage.getItem('financeCustomAccounts')).not.toBeNull();
+    });
+});
+
+describe('Money › Worth bank book (BANK-1…BANK-4) and net worth since last month (F10)', () => {
+    const flush = async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); };
+    const DAY_BEFORE = () => toLocalISODate(new Date(new Date(NOW).getFullYear(), new Date(NOW).getMonth(), new Date(NOW).getDate() - 3));
+    const openWorth = async (accounts) => {
+        FirebaseService.loadWorthAccounts.mockResolvedValue(accounts);
+        jest.spyOn(FirebaseService, 'loadCashSessionsBetween').mockResolvedValue([]);
+        MoneyManager.drawerCache = null;
+        MoneyManager.init('worth');
+        await flush();
+    };
+    const src = () => ({ wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory, purchases: AppState.purchaseHistory, expenses: AppState.expensesHistory, withdrawals: AppState.withdrawalsHistory, sessions: [] });
+    const bookRow = () => document.querySelector('#moneyAccounts [data-book-row] [data-metric-ref="BANK-4"]');
+    const num = (el) => Number(el.textContent.replace(/[^\d−-]/g, '').replace('−', '-'));
+
+    test('a "Bank, with UPI" account shows its running balance, counts it in net worth, and a withdrawal lowers it', async () => {
+        const acc = { name: 'SBI', balance: 50000, type: 'asset', asOf: DAY_BEFORE(), book: true };
+        await openWorth({ b1: acc });
+        const want = bankBook(acc, src(), NOW).balance;
+        expect(num(bookRow())).toBe(Math.round(want));
+        expect(MoneyManager.accountsTotal(new Date(NOW))).toBe(want);
+        AppState.withdrawalsHistory = [...AppState.withdrawalsHistory, { id: 'wdx', date: TODAY, timestamp: NOW - 60000, amount: 1500, person: 'Owner' }];
+        AppState.dataVersion = (AppState.dataVersion || 0) + 1;
+        MoneyManager.render();
+        expect(num(bookRow())).toBe(Math.round(want - 1500));
+    });
+
+    test('tap: the movements since the opening, newest first, with the opening row last', async () => {
+        const acc = { name: 'SBI', balance: 50000, type: 'asset', asOf: DAY_BEFORE(), book: true };
+        await openWorth({ b1: acc });
+        const modal = jest.spyOn(require('../ui/ui-manager.js').UIManager, 'showModalWithHtml').mockResolvedValue(true);
+        MoneyManager.openBook('b1', new Date(NOW));
+        const box = document.createElement('div');
+        box.innerHTML = modal.mock.calls[0][0];
+        const rows = box.querySelectorAll('tbody tr');
+        expect(rows.length).toBe(bankBook(acc, src(), NOW).rows.length + 1);
+        expect(rows[rows.length - 1].textContent).toContain(t('ui.money.book_opening'));
+    });
+
+    test('"Adjust balance" adds a dated entry (not an overwrite); the balance is that figure from then on', async () => {
+        const add = jest.spyOn(FirebaseService, 'addWorthAdjustment').mockResolvedValue();
+        const save = jest.spyOn(FirebaseService, 'saveWorthAccount').mockResolvedValue();
+        await openWorth({ b1: { name: 'SBI', balance: 50000, type: 'asset', asOf: DAY_BEFORE(), book: true } });
+        jest.spyOn(require('../ui/ui-manager.js').UIManager, 'closeModal').mockImplementation(() => {});
+        MoneyManager.adjustBook('b1', new Date(NOW));
+        expect(document.getElementById('moneyAccForm').hidden).toBe(false);
+        expect(document.getElementById('moneyAccName').hidden).toBe(true);
+        document.getElementById('moneyAccBalance').value = '42000';
+        MoneyManager.saveAccount();
+        expect(add).toHaveBeenCalledWith('b1', { d: TODAY, b: 42000, t: NOW });
+        expect(save).not.toHaveBeenCalled();
+        expect(MoneyManager.sharedAccounts.map.b1.balance).toBe(50000);
+        expect(num(bookRow())).toBe(42000);
+    });
+
+    test('Edit on a bank book keeps its opening day: saved unchanged it writes nothing (the running balance stays)', async () => {
+        const save = jest.spyOn(FirebaseService, 'saveWorthAccount').mockResolvedValue();
+        await openWorth({ [accountId('SBI')]: { name: 'SBI', balance: 50000, type: 'asset', asOf: DAY_BEFORE(), book: true } });
+        jest.spyOn(require('../ui/ui-manager.js').UIManager, 'closeModal').mockImplementation(() => {});
+        MoneyManager.editBook(accountId('SBI'));
+        expect(document.getElementById('moneyAccDate').value).toBe(DAY_BEFORE());
+        expect(document.getElementById('moneyAccType').value).toBe('book');
+        MoneyManager.saveAccount();
+        expect(save).not.toHaveBeenCalled();
+    });
+
+    test('Edit of a book opened on an earlier day keeps its save time (BANK-1) when the opening is unchanged', async () => {
+        const save = jest.spyOn(FirebaseService, 'saveWorthAccount').mockResolvedValue();
+        jest.spyOn(FirebaseService, 'removeWorthAccount').mockResolvedValue();
+        const at = new Date(DAY_BEFORE() + 'T10:00:00').getTime();
+        await openWorth({ [accountId('SBI')]: { name: 'SBI', balance: 50000, type: 'asset', asOf: DAY_BEFORE(), book: true, at } });
+        jest.spyOn(require('../ui/ui-manager.js').UIManager, 'closeModal').mockImplementation(() => {});
+        MoneyManager.editBook(accountId('SBI'));
+        document.getElementById('moneyAccName').value = 'SBI main';
+        MoneyManager.saveAccount();
+        expect(save).toHaveBeenCalledWith(accountId('SBI main'), expect.objectContaining({ asOf: DAY_BEFORE(), at, book: true }));
+    });
+
+    test('F10: net worth now vs the one kept with last month\'s snapshot: "▲ ₹x since 1 <month>"', async () => {
+        await openWorth({ a1: { name: 'Bank', balance: 100, type: 'asset', asOf: TODAY } });
+        const prev = new Date(new Date(NOW).getFullYear(), new Date(NOW).getMonth(), 0, 20);
+        const key = toLocalISODate(prev).slice(0, 7);
+        const worth = shown('moneyWorthValue');
+        MoneyManager.snapshots = { [key]: { month: key, m: { W: worth - 2500, Wt: prev.getTime() } } };
+        MoneyManager.render();
+        const line = document.querySelector('#moneyWorthCompare [data-metric="M15-SINCE"]');
+        expect(line.textContent).toBe('▲ ' + t('ui.money.worth_since', { amount: formatRupees(2500), day: formatDay(new Date(new Date(NOW).getFullYear(), new Date(NOW).getMonth(), 1), { year: false }) }));
+    });
+
+    test('F10: the current month\'s snapshot keeps net worth as of its save; an older month keeps the one it had', async () => {
+        await openWorth({ a1: { name: 'Bank', balance: 100, type: 'asset', asOf: TODAY } });
+        const key = toLocalISODate(new Date(NOW)).slice(0, 7);
+        const doc = MoneyManager.snapshotFor(key, NOW);
+        expect(doc.m.W).toBe(shown('moneyWorthValue'));
+        expect(doc.m.Wt).toBe(NOW);
+        const prevKey = toLocalISODate(new Date(new Date(NOW).getFullYear(), new Date(NOW).getMonth() - 1, 5)).slice(0, 7);
+        MoneyManager.snapshots = { [prevKey]: { month: prevKey, m: { W: 7, Wt: 8 } } };
+        expect(MoneyManager.snapshotFor(prevKey, NOW).m).toMatchObject({ W: 7, Wt: 8 });
+    });
+
+    test('F10: a snapshot save never reads (accounts or drawer not loaded yet: no W); Worth then tops this month up, once', async () => {
+        const key = toLocalISODate(new Date(NOW)).slice(0, 7);
+        MoneyManager.sharedAccounts = { state: 'idle', stale: true, list: null };
+        MoneyManager.drawerCache = null;
+        const accountsRead = FirebaseService.loadWorthAccounts;
+        accountsRead.mockClear();
+        const sessionsRead = jest.spyOn(FirebaseService, 'loadCashSessionsBetween').mockResolvedValue([]);
+        expect(MoneyManager.snapshotFor(key, NOW).m.W).toBeUndefined();
+        expect(accountsRead).not.toHaveBeenCalled();
+        expect(sessionsRead).not.toHaveBeenCalled();
+        const save = jest.spyOn(FirebaseService, 'saveMonthStats').mockResolvedValue();
+        jest.spyOn(MoneyManager, 'writesSnapshots').mockReturnValue(true);
+        MoneyManager.snapshotsLoaded = true;
+        MoneyManager.snapshots = { [key]: { month: key, m: {} } };
+        await openWorth({ a1: { name: 'Bank', balance: 100, type: 'asset', asOf: TODAY } });
+        MoneyManager.render();
+        await flush();
+        expect(save).toHaveBeenCalledTimes(1);
+        expect(save.mock.calls[0][0][0].m.W).toBe(shown('moneyWorthValue'));
+        // From cached bills (offline) never: they may miss other phones' bills
+        save.mockClear();
+        MoneyManager.snapshots = { [key]: { month: key, m: {} } };
+        FirebaseService.dataFreshness = jest.fn(() => 'cache');
+        MoneyManager.keepWorth(NOW);
+        expect(save).not.toHaveBeenCalled();
+        delete FirebaseService.dataFreshness;
+    });
+
+    test('a bank book whose bill load failed asks again after a minute (not "—" for good)', async () => {
+        const hw = require('../utils/history-window.js');
+        const ask = jest.spyOn(hw, 'ensureHistoryFrom').mockRejectedValue(new Error('offline'));
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+        jest.spyOn(MoneyManager, 'covered').mockReturnValue(false);
+        MoneyManager.bookHistoryAsked = {};
+        const acc = { name: 'SBI', balance: 50000, type: 'asset', asOf: DAY_BEFORE(), book: true };
+        expect(MoneyManager.bookOf(acc, new Date(NOW)).state).toBe('loading');
+        await flush();
+        MoneyManager.bookOf(acc, new Date(NOW));
+        expect(ask).toHaveBeenCalledTimes(1);
+        Object.values(MoneyManager.bookHistoryAsked).forEach(a => { a.at -= 61 * 1000; });
+        MoneyManager.bookOf(acc, new Date(NOW));
+        expect(ask).toHaveBeenCalledTimes(2);
     });
 });
 

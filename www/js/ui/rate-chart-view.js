@@ -1,5 +1,5 @@
 /**
- * @fileoverview Rate trends charts (D-042): the rate chart and the kg chart on one time axis, drawn on canvas.
+ * @fileoverview Rate trends charts (D-043): the rate chart and the kg chart on one time axis, drawn on canvas.
  * Range chips, pinch / drag / Ctrl+wheel / drag-select zoom, and one tooltip and crosshair shared by both charts.
  * A vertical swipe on a phone still scrolls the page (touch-action: pan-y); a sideways drag pans.
  * Data and maths are in utils/rate-chart.js.

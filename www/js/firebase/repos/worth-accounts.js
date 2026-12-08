@@ -1,7 +1,8 @@
 /**
  * @fileoverview Repository of Money › Worth's bank, savings and other accounts
  * (`settings/accounts`, #74): one document shared by every phone,
- * `{ accounts: { <id>: { name, balance, type } }, updatedAt, updatedBy, changedId }`.
+ * `{ accounts: { <id>: { name, balance, type, asOf?, book?, at?, adj? } }, updatedAt, updatedBy, changedId }`
+ * (asOf: ACC-ASOF; book, at, adj: a bank book, BANK-1…BANK-4).
  * Read by roles with Money on; written by the owner and managers with Money on
  * (firestore.rules). One account changes per write (a merge on its own key), so
  * two phones editing different accounts never overwrite each other.
@@ -37,7 +38,22 @@ export const worthAccountMethods = {
      * @returns {Promise<void>} the server acknowledgement
      */
     saveWorthAccount(id, entry) {
-        return accountsRef(this.db).set({ accounts: { [id]: entry }, changedId: id, ...stamp() }, { merge: true });
+        // A merge keeps fields the new entry no longer has: a book turned plain (or a dropped `at`) removes them
+        const gone = Object.fromEntries(['asOf', 'book', 'at', 'adj'].filter(k => !(k in entry)).map(k => [k, firebase.firestore.FieldValue.delete()]));
+        return accountsRef(this.db).set({ accounts: { [id]: { ...entry, ...gone } }, changedId: id, ...stamp() }, { merge: true });
+    },
+
+    /**
+     * BANK-3: adds one "adjust balance" entry to a bank book (arrayUnion: two phones never drop each other's).
+     * Not async: queued on the phone at once.
+     * @param {string} id
+     * @param {{d: string, b: number, t?: number}} adj
+     * @returns {Promise<void>} the server acknowledgement
+     */
+    addWorthAdjustment(id, adj) {
+        return accountsRef(this.db).set({
+            accounts: { [id]: { adj: firebase.firestore.FieldValue.arrayUnion(adj) } }, changedId: id, ...stamp()
+        }, { merge: true });
     },
 
     /**

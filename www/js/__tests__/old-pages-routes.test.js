@@ -59,6 +59,12 @@ const activeTab = () => document.querySelector('.tab.active')?.id;
 const activeNav = () => document.querySelector('.nav-menu a.active')?.textContent;
 
 describe('pages', () => {
+    test('every Money button names an action window.app.money has (a missing one throws on tap)', () => {
+        const src = ['money.js', 'money-worth-accounts.js', 'money-month-snapshots.js'].map(f => read(`js/modules/${f}`)).join('\n') + read('templates/money.html');
+        const names = [...new Set([...src.matchAll(/data-on(?:click|change|input)="money\.([A-Za-z]+)\(/g)].map(m => m[1]))];
+        expect(names).toEqual(expect.arrayContaining(['openBook', 'adjustBook', 'editBook']));
+        names.forEach(n => expect([n, typeof window.app.money[n]]).toEqual([n, 'function']));
+    });
     test('the side menu has Money, Insights and Statements, and no Finance, Reports or Analytics', () => {
         const nav = read('templates/navigation.html');
         ['money', 'insights', 'statements'].forEach(id => expect(nav).toContain(`showTab('${id}', event)" id="${id}NavLink">`));

@@ -4,7 +4,7 @@
 // rateStats doc per item and year; resumable, read budget per day, stops on a
 // quota error); after that backfill (the cutoff, rateStats/_meta.backfillAt)
 // the bill roll-forward keeps the weeks and months current from Bahi's bills. The chart's main line is the
-// actual rate from bills (D-042), with the rate set on Items & rates (rebuilt from rateHistory) as a thin step line
+// actual rate from bills (D-043), with the rate set on Items & rates (rebuilt from rateHistory) as a thin step line
 // (ui/rate-chart-view.js, utils/rate-chart.js). Product traffic: items moved per
 // month, one item week by week, and day by day from the bills already loaded. Math lives in utils/rate-trends.js,
 // utils/item-rate-series.js and utils/product-traffic.js.
@@ -208,7 +208,7 @@ export const RateTrendsManager = {
         if (!select) return;
         const ranked = itemsByUsage(AppState.items || [], loadedBills());
         if (!this.itemId || !ranked.some(r => r.item.id === this.itemId)) this.itemId = ranked[0]?.item.id || null;
-        // Items with a discount leak (⚠) or a stale rate (▲ / ▼) first, from memory only (D-042)
+        // Items with a discount leak (⚠) or a stale rate (▲ / ▼) first, from memory only (D-043)
         const flagged = ranked.map((r, i) => ({ ...r, i, flag: this.itemFlag(r.item) }));
         flagged.sort((a, b) => (!!b.flag - !!a.flag) || (a.i - b.i));
         select.innerHTML = ranked.length
@@ -1040,7 +1040,7 @@ export const RateTrendsManager = {
         });
     },
 
-    /** The callouts for the chosen range (D-042), at most three, largest ₹ effect first. */
+    /** The callouts for the chosen range (D-043), at most three, largest ₹ effect first. */
     insightsFor(win, chip) {
         const d = this.chartData;
         if (!d || !win) return [];
