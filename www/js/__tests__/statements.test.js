@@ -293,6 +293,13 @@ describe('Statements page', () => {
         StatementsManager.back();
         expect(showTab).toHaveBeenLastCalledWith('due');
         expect(StatementsManager.kind).toBe(null);
+        // Leaving the ledger by the menu: Statements opens on its tiles next time, without sending you back
+        StatementsManager.openParty(partyChoices(data, 'customer')[0].key, 'customer', 'due');
+        showTab.mockClear();
+        StatementsManager.init();
+        expect(showTab).not.toHaveBeenCalled();
+        expect(document.getElementById('statementsList').hidden).toBe(false);
+        expect(StatementsManager.returnTab).toBe(null);
         delete window.app;
     });
 

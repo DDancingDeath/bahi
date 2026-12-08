@@ -85,7 +85,7 @@ export const StatementsManager = {
         this.showOwnerParts();
         const kind = route === 'export' ? 'csv' : route;
         if (kind && KINDS.includes(kind)) this.open(kind);
-        else this.back();
+        else this.showList();
     },
 
     /** Export buttons and the export-only statements are the owner's (#103). */
@@ -94,15 +94,20 @@ export const StatementsManager = {
         document.querySelectorAll('#statements [data-owner-only]').forEach(el => { el.hidden = !owner; });
     },
 
+    /** The page's Back: the party ledger opens from a party (D-044), so its Back returns there (Dues by default). */
     back() {
-        // The party ledger opens from a party (D-044): Back returns there, Dues by default
-        if (this.kind === 'party') {
+        if (this.kind === 'party' && window.app?.nav?.showTab) {
             const tab = this.returnTab || 'due';
-            this.kind = null;
-            this.returnTab = null;
-            if (window.app?.nav?.showTab) return window.app.nav.showTab(tab);
+            this.showList();
+            return window.app.nav.showTab(tab);
         }
+        return this.showList();
+    },
+
+    /** The three tiles. */
+    showList() {
         this.kind = null;
+        this.returnTab = null;
         const list = document.getElementById('statementsList');
         const view = document.getElementById('statementsView');
         if (list) list.hidden = false;
@@ -113,7 +118,7 @@ export const StatementsManager = {
         if (!KINDS.includes(kind)) return;
         this.showOwnerParts();
         if (OWNER_KINDS.includes(kind) && !Exporter.allowed()) {
-            this.back();
+            this.showList();
             return;
         }
         this.kind = kind;
