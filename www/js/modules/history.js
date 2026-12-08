@@ -22,7 +22,7 @@ import {
     filterHistoryBills, resolveHistoryRange, normalizeHistoryFilter, formatHistoryRange, billTimeMs,
     validateCustomRange, olderMonthsToLoad, normalizeHistoryTab, historyListTotal, historyKindOf, normalizeHistoryKind,
     historyFilterCount, historyGrouper, historyGroupTotals, DEFAULT_HISTORY_FILTER, HISTORY_FILTER_KEY, HISTORY_TAB_KEY, HISTORY_KIND_KEY,
-    HISTORY_VIEW_KEY, WIDE_LOAD_MONTHS
+    HISTORY_VIEW_KEY, WIDE_LOAD_MONTHS, dayBookSpan
 } from '../utils/history-filters.js';
 import { buildBillRow, buildOpeningGroup, addOpeningToggle, billTableHtml, printStatusText, billRowDate, badDateBadgeHtml } from '../ui/bill-row.js';
 import { printStatusOf, recordPrint } from '../utils/print-status.js';
@@ -33,10 +33,11 @@ import { voidBlocker } from '../utils/bill-edits.js';
 import { buildReprintPayload, buildBillShareText } from '../utils/bill-share.js';
 import { shareBill } from '../services/bill-image-share.js';
 import { billTimes, refusedForClock } from '../utils/clock-skew.js';
-import { todayLocalISO } from '../utils/dates.js';
+import { todayLocalISO, formatDay, parseLocalDate } from '../utils/dates.js';
+import { Exporter } from '../services/exporter.js';
 import { paymentBreakdown, paidSoFar } from '../utils/due-payments.js';
 import { billTraceId } from '../utils/status-report.js';
-import { t, tn, loadAllCatalogues } from '../i18n/index.js';
+import { t, tn, loadAllCatalogues, getLang } from '../i18n/index.js';
 import { moneyHtml, moneyInText, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { syncFilterCount, toggleFilterPanel } from '../ui/filter-panel.js';
@@ -289,6 +290,7 @@ export class HistoryManager {
 
         const range = resolveHistoryRange(filter.preset, new Date(), filter);
         this.activeRange = range;
+        this.syncExportMenu(range);
         // Ranges older than the loaded window load on demand (with a notice);
         // wide ones wait for the user's OK, To-only ones load on "Load older".
         // "All dates" keeps the month-by-month infinite scroll instead.
@@ -1218,6 +1220,32 @@ export class HistoryManager {
     }
 
     static syncedRangeKey = null;
+
+    /**
+     * Print / Share (D-044, owner only like every export): the day book of the days shown, named in the menu.
+     * @param {{from: number|null, to: number|null}} range
+     */
+    static syncExportMenu(range) {
+        const menu = document.getElementById('historyExportMenu');
+        if (!menu) return;
+        menu.hidden = !Exporter.allowed();
+        const head = document.getElementById('historyExportPeriod');
+        if (menu.hidden || !head) return;
+        const lang = getLang();
+        const { first, last } = dayBookSpan(range, new Date());
+        const day = (iso) => formatDay(parseLocalDate(iso) || new Date(), { lang });
+        head.textContent = `${t('ui.statements.day_book')} · ${first === last ? day(first) : `${day(first)} – ${day(last)}`}`;
+    }
+
+    /**
+     * The day book of the days shown, by WhatsApp, Print / PDF or CSV (Statements' export code).
+     * @param {'whatsapp'|'print'|'csv'} format
+     */
+    static exportDayBook(format) {
+        document.getElementById('historyExportMenu')?.removeAttribute('open');
+        const { first, last } = dayBookSpan(this.activeRange, new Date());
+        return window.app?.statements?.exportDayBook(format, first, last);
+    }
 
     /**
      * "12 bills · ₹4,500 · Due ₹300" under the search row (H-TOTAL: the counted bills listed; an

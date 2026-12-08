@@ -83,14 +83,19 @@ const ROUTES = Object.freeze({
     'cash-management': { tab: 'day', section: 'cash', id: 'day-cash', nav: 'day' },
 
     // Ask (#88) replaced the unused Chat page.
-    chat: { tab: 'ask', id: 'ask' }
+    chat: { tab: 'ask', id: 'ask' },
+
+    // Statements keeps only its own documents (D-044): the day book prints from History, an item's
+    // stock history is on its sheet in Items & rates. Old links open those pages.
+    'statements-day': { tab: 'history', id: 'history', nav: 'history' },
+    'statements-item': { tab: 'items', nav: 'rates', id: 'rates' }
 });
 
 // Money / Insights / Statements (redesign): '<page>-<section>' opens a section, e.g. 'money-cash'.
 const SECTION_PAGES = Object.freeze({
     money: ['profit', 'cash', 'spending', 'labour', 'worth'],
     insights: ['actions', 'items', 'parties', 'seasons', 'trends', 'traffic'],
-    statements: ['day', 'month', 'fy', 'party', 'item', 'csv', 'accountant']
+    statements: ['month', 'fy', 'party', 'export', 'csv', 'accountant']
 });
 
 function sectionRoute(tabId) {

@@ -440,17 +440,24 @@ describe('Statements periods, pinned (day book, month, CSV)', () => {
         const c = StatementsManager.current;
         return { title: c.title, share: c.share, text: squash(document.getElementById('statementsDoc').textContent).slice(0, 4000), rows: c.csvRows.length, first: c.csvRows.slice(0, 3), last: c.csvRows.slice(-3) };
     };
+    const dayDocOf = (c) => {
+        const box = document.createElement('div');
+        box.innerHTML = c.html;
+        return { title: c.title, share: c.share, text: squash(box.textContent).slice(0, 4000), rows: c.csvRows.length, first: c.csvRows.slice(0, 3), last: c.csvRows.slice(-3) };
+    };
     test.each(Object.keys(NOWS))('%s: default periods, a month end and the month list', (name) => {
         document.body.innerHTML = TEMPLATES.statements;
         jest.setSystemTime(new Date(NOWS[name]));
         loadShop(shopFor(name));
         jest.spyOn(FirebaseService, 'loadCashSessionsBetween').mockResolvedValue([]);
-        Object.assign(StatementsManager, { kind: null, day: null, month: null, partyKind: 'customer', partyKey: null, itemKey: null, csvFrom: null, csvTo: null, current: null });
+        Object.assign(StatementsManager, { kind: null, month: null, partyKind: 'customer', partyKey: null, itemKey: null, csvFrom: null, csvTo: null, current: null });
         const got = {};
-        StatementsManager.open('day');
-        got.day = docOf();
-        StatementsManager.set('day', '2027-02-28');
-        got.dayFeb28 = docOf();
+        // History's day book (D-044): today, or yesterday when today has nothing yet (the old default)
+        const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const now = new Date(NOWS[name]);
+        const today = StatementsManager.dayBookDoc(iso(now));
+        got.day = dayDocOf(today.csvRows.length ? today : StatementsManager.dayBookDoc(iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))));
+        got.dayFeb28 = dayDocOf(StatementsManager.dayBookDoc('2027-02-28'));
         StatementsManager.open('month');
         got.month = docOf();
         got.monthOptions = [...document.querySelectorAll('#statementsControls option')].map(o => `${o.value}=${o.textContent}`);
@@ -473,9 +480,11 @@ describe('Statements periods, pinned (day book, month, CSV)', () => {
         Object.assign(AppState, { salesHistory: [], retailSalesHistory: [], stockAdjustments: [] });
         Object.assign(StatementsManager, { kind: null, partyKind: 'customer', partyKey: null, itemKey: null, current: null });
         const closing = (id) => {
-            StatementsManager.open('item');
-            StatementsManager.set('itemKey', id);
-            return { share: StatementsManager.current.share.split('\n')[1], screen: squash(document.getElementById('statementsDoc').textContent) };
+            StatementsManager.itemKey = id;
+            const c = StatementsManager.renderItem();
+            const box = document.createElement('div');
+            box.innerHTML = c.html;
+            return { share: c.share.split('\n')[1], screen: squash(box.textContent) };
         };
         const lah = closing('lah');
         expect(lah.share).toBe('10 kg at ₹2,400.00/kg = ₹24,000');

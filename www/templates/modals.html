@@ -105,6 +105,11 @@
                     <button type="button" id="itemModalHistoryBtn" class="btn btn-sm" data-onclick="items.loadModalHistory()" data-i18n="ui.modals.show_rate_name_changes">Show rate &amp; name changes</button>
                     <div id="itemModalHistoryList"></div>
                 </div>
+                <div id="itemModalStockSection" class="field" hidden>
+                    <label data-i18n="ui.items.stock_history">Stock history</label>
+                    <button type="button" id="itemModalStockBtn" class="btn btn-sm" data-onclick="items.showStockHistory()" data-i18n="ui.items.show_stock_history">Show stock in and out</button>
+                    <div id="itemModalStockHistory" class="item-stock-history"></div>
+                </div>
                 <div class="field">
                     <label for="itemModalContactPerson" data-i18n="ui.modals.item_notes">Notes</label>
                     <textarea id="itemModalContactPerson" class="input" rows="2" maxlength="500"

@@ -482,6 +482,28 @@ test('U-95: the edit sheet says when a rate last changed, from the newest histor
     delete FirebaseService.loadRateHistory;
 });
 
+test('D-044: Stock history on the item sheet for roles that may open Statements; tapping it asks Statements for that item', () => {
+    document.getElementById('itemEditOverlay').insertAdjacentHTML('beforeend', '<div id="itemModalStockSection" hidden><button id="itemModalStockBtn"></button><div id="itemModalStockHistory">old</div></div>');
+    const itemHistory = jest.fn().mockResolvedValue(undefined);
+    window.app = { ...(window.app || {}), statements: { itemHistory } };
+    const role = AppState.userRole;
+    AppState.userRole = 'owner';
+    ItemsManager.openEditModal('b');
+    const section = document.getElementById('itemModalStockSection');
+    expect(section.hidden).toBe(false);
+    expect(document.getElementById('itemModalStockHistory').innerHTML).toBe('');
+    ItemsManager.showStockHistory();
+    expect(itemHistory).toHaveBeenCalledWith('b');
+    expect(document.getElementById('itemModalStockBtn').style.display).toBe('none');
+    AppState.userRole = 'staff';
+    ItemsManager.openEditModal('b');
+    expect(section.hidden).toBe(true);
+    ItemsManager.openAddModal();
+    expect(section.hidden).toBe(true);
+    AppState.userRole = role;
+    delete window.app.statements;
+});
+
 describe('search', () => {
     test('matches the English or Hindi name, NFC and case-insensitive', () => {
         const item = { id: 'k', name: 'Kabuli Chana', hindiName: '\u0915\u093C\u093E\u092C\u0941\u0932\u0940' };

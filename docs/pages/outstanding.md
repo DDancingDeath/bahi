@@ -2,7 +2,7 @@
 
 Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [outstanding.hi.md](outstanding.hi.md). The codes in brackets are spec IDs in [calculations.md](../calculations.md).
 
-The page opens with the total owed (O3 or O4) in large figures, the overdue part (O5) under it and a bar split by age: up to 30 days in grey, 31–60 amber, 61–90 orange and 90+ red. Tap an age group under the bar to show only its bills and parties. Then come who to chase first (sales; one closed row "Who to chase first (3)" with the top party and its overdue, the list one tap away, owner 4 Dec 2026; no row when no one is overdue), the parties with their initials, total and age, and the bills. A party's ⋯ › **Statement** opens its Party ledger on Statements (ST3) when you may open Statements; otherwise it prints the open bills.
+The page opens with the total owed (O3 or O4) in large figures, the overdue part (O5) under it and a bar split by age: up to 30 days in grey, 31–60 amber, 61–90 orange and 90+ red. Tap an age group under the bar to show only its bills and parties. Then come who to chase first (sales; one closed row "Who to chase first (3)" with the top party and its overdue, the list one tap away, owner 4 Dec 2026; no row when no one is overdue), the parties with their initials, total and age, and the bills. A party's ⋯ › **Statement** opens its Party ledger (ST3: a period, opening and closing balance; Back returns here) when you may open Statements; otherwise it prints the open bills.
 
 | On screen | How it is worked out |
 |---|---|

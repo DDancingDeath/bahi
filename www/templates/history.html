@@ -6,7 +6,7 @@
             <button type="button" class="filter-sale" aria-pressed="false" data-type="sale" data-onclick="history.filterHistory('sale')"><span class="mode-dot sale" aria-hidden="true"></span><span data-i18n="ui.history.tab_sale">Sale</span></button>
         </div>
 
-        <!-- One row (2026-12-04): search, what it finds behind the ⓘ, Cards ⇄ Table, and Filters (period, Sale type, voided bills) -->
+        <!-- One row (2026-12-04): search, what it finds behind the ⓘ, Cards ⇄ Table, Filters (period, Sale type, voided bills) and, for the owner, Print / Share of the period's day book (D-044) -->
         <div class="history-controls">
         <div class="history-search">
             <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
@@ -16,6 +16,15 @@
             <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.history.search_help">Finds bills by bill number, party or item.</div></details>
             <button type="button" class="btn btn-icon btn-ghost" id="historyViewToggle" aria-pressed="false" aria-label="Table view" title="Table view" data-i18n-aria-label="ui.history.table_view" data-i18n-title="ui.history.table_view" data-onclick="history.toggleView()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-grid"/></svg></button>
             <button type="button" class="btn btn-icon history-filters-open" id="historyFilterBtn" aria-label="Filters" aria-expanded="false" aria-controls="historyFilters" data-i18n-aria-label="ui.history.filters" data-onclick="history.toggleFilters()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg><span class="history-filter-count" id="historyFilterCount" aria-hidden="true" hidden></span></button>
+            <details class="menu history-export" id="historyExportMenu" hidden>
+                <summary class="btn btn-icon btn-ghost" aria-label="Print or share" title="Print or share" data-i18n-aria-label="ui.history.print_share" data-i18n-title="ui.history.print_share"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-share"/></svg></summary>
+                <div class="panel menu-list" role="group" aria-labelledby="historyExportPeriod">
+                    <p class="history-export-head" id="historyExportPeriod"></p>
+                    <button type="button" class="btn btn-ghost" data-onclick="history.exportDayBook('whatsapp')"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg><span data-i18n="ui.statements.whatsapp">WhatsApp</span></button>
+                    <button type="button" class="btn btn-ghost" data-onclick="history.exportDayBook('print')"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-printer"/></svg><span data-i18n="ui.statements.print">Print / PDF</span></button>
+                    <button type="button" class="btn btn-ghost" data-onclick="history.exportDayBook('csv')"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-file"/></svg><span data-i18n="ui.statements.download_csv">CSV</span></button>
+                </div>
+            </details>
         </div>
         </div>
 

@@ -8022,6 +8022,7 @@ tr.bill-check-line .bill-check-msg {
   font-variant-numeric: tabular-nums;
 }
 
+.history-export[hidden],
 .history-filter-count[hidden],
 .history-date-filter[hidden],
 .history-filters[hidden],
@@ -8115,6 +8116,14 @@ tr.bill-check-line .bill-check-msg {
 .bill-view-more > summary {
   color: var(--ink-2);
   cursor: pointer;
+}
+
+/* History › Print / Share (D-044): the day book of the days shown, named at the top of the menu */
+.history-export-head {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--ink-3);
+  font-size: var(--fs-caption);
 }
 
 /* ---- css/outstanding.css ---- */

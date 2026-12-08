@@ -29,6 +29,7 @@ const html = `
         <option value="yesterday"></option><option value="week"></option><option value="month"></option>
         <option value="lastMonth"></option><option value="custom"></option></select>
       <div id="historyCustomRange" hidden><input id="historyFromDate"><input id="historyToDate"></div>
+      <details id="historyExportMenu" hidden><summary></summary><p id="historyExportPeriod"></p></details>
       <div id="historyRangeLabel" hidden></div>
       <input id="historySearch" value="">
       <div id="wrap"><div id="historyList"></div></div>
@@ -230,5 +231,39 @@ describe('Custom range quota guard (#199 review)', () => {
         document.querySelector('#historyRangeGap button').click();
         await flush(); await flush();
         expect(window.FirebaseService.ensureHistoryFrom).toHaveBeenCalledWith(monthsAgo(2, 1).getTime());
+    });
+});
+
+describe('History › Print or share (D-044)', () => {
+    beforeEach(() => {
+        document.body.innerHTML = html;
+        sessionStorage.clear();
+        localStorage.clear();
+        HistoryManager.filter = null;
+        HistoryManager.pageKey = '';
+        AppState.historyLoadedFrom = 0;
+        AppState.purchaseHistory = [];
+        AppState.retailSalesHistory = [];
+        AppState.salesHistory = [];
+    });
+    afterEach(() => { delete window.app; AppState.userRole = null; });
+
+    test('the owner gets the day book of the days shown; nobody else sees it', () => {
+        AppState.userRole = 'owner';
+        const exportDayBook = jest.fn().mockResolvedValue(true);
+        window.app = { statements: { exportDayBook } };
+        HistoryManager.setDatePreset('yesterday');
+        const menu = document.getElementById('historyExportMenu');
+        expect(menu.hidden).toBe(false);
+        const y = new Date(day(-1));
+        expect(document.getElementById('historyExportPeriod').textContent).toBe(`Day book · ${y.getDate()} ${y.toLocaleString('en-GB', { month: 'short' })} ${y.getFullYear()}`);
+        menu.setAttribute('open', '');
+        HistoryManager.exportDayBook('print');
+        const iso = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+        expect(exportDayBook).toHaveBeenCalledWith('print', iso, iso);
+        expect(menu.hasAttribute('open')).toBe(false);
+        AppState.userRole = 'manager';
+        HistoryManager.refreshHistory();
+        expect(menu.hidden).toBe(true);
     });
 });
