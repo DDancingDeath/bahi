@@ -78,8 +78,12 @@ describe('items and parties == oracle (I1, I3, I4) and add up', () => {
         expect(vals).toEqual([Math.round(w.M1_retail), Math.round(w.M1_wholesale)]);
     });
 
-    test('Bought table shares labour, so items add up to purchases after labour (#47)', () => {
+    test('Bought table shares labour, so items add up to purchases after labour (#47); it sits under the suppliers, not on Items', () => {
         InsightsManager.init('items');
+        expect(document.getElementById('insightsBoughtCard').hidden).toBe(true);
+        InsightsManager.init('parties');
+        InsightsManager.setPartyKind('purchases');
+        expect(document.getElementById('insightsBoughtCard').hidden).toBe(false);
         const w = O.metrics(data, OCT);
         const vals = [...document.querySelectorAll('#insightsBoughtTable tbody tr')].map(tr => num(tr.children[2].textContent));
         expect(Math.abs(vals.reduce((a, b) => a + b, 0) - w.M16_purchases)).toBeLessThanOrEqual(vals.length);
@@ -367,7 +371,8 @@ describe('round-2 review fixes', () => {
     test('"What you bought" shows what was paid only with the purchase rates permission', () => {
         AppState.userRole = 'staff';
         AppState.settings = { roleAccess: { staff: { analytics: true, purchaseRates: false } } };
-        InsightsManager.init('items');
+        InsightsManager.init('parties');
+        InsightsManager.setPartyKind('purchases');
         const rows = [...document.querySelectorAll('#insightsBoughtTable tbody tr')];
         expect(rows.length).toBeGreaterThan(0);
         rows.forEach(tr => expect(tr.children.length).toBe(2));

@@ -59,10 +59,6 @@
             <h3 class="section-title" data-i18n="ui.insights.retail_vs_wholesale">Retail and wholesale</h3>
             <div id="insightsSplit" data-metric="I2"></div>
         </div>
-        <div class="panel panel-pad">
-            <h3 class="section-title" data-i18n="ui.insights.bought">What you bought</h3>
-            <div class="ins-scroll" tabindex="0" role="region" aria-label="What you bought" data-i18n-aria-label="ui.insights.bought"><table class="table" id="insightsBoughtTable" data-metric="I11"></table></div>
-        </div>
     </section>
 
     <section class="ins-section" data-insights-pane="parties" hidden>
@@ -75,6 +71,11 @@
             <div class="ins-scroll"><table class="table" id="insightsCustomersTable" data-metric="I3"></table></div>
             <div class="ins-scroll"><table class="table" id="insightsSuppliersTable" data-metric="I4" hidden></table></div>
             <button type="button" class="btn btn-ghost btn-sm" data-go="due" data-metric-ref="O4"><span data-i18n="ui.insights.dues_link">Open Dues</span> ›</button>
+        </div>
+        <!-- Purchases in one place (owner, 8 Dec): the items bought sit under the suppliers; Items is sales only -->
+        <div class="panel panel-pad ins-wide" id="insightsBoughtCard" hidden>
+            <h3 class="section-title" data-i18n="ui.insights.by_item">By item</h3>
+            <div class="ins-scroll" tabindex="0" role="region" aria-label="Purchases" data-i18n-aria-label="ui.insights.bought"><table class="table" id="insightsBoughtTable" data-metric="I11"></table></div>
         </div>
         <div class="panel panel-pad ins-wide" id="insightsStoppedCard">
             <h3 class="section-title" data-i18n="ui.insights.stopped_title">Regular buyers who stopped coming</h3>
@@ -93,7 +94,7 @@
         <div class="panel panel-pad ins-wide" id="insightsCalendarCard">
             <div class="ins-takeaway ins-takeaway-dark" data-takeaway id="insightsSeasonTakeaway"></div>
             <div class="ins-scroll" id="insightsCalendar" data-metric="I5"></div>
-            <p class="ins-hint" data-i18n="ui.insights.calendar_hint">Darker = busier month for that item (kg sold, last 2 years). Tap a cell to see that month's traffic.</p>
+            <div class="ins-hint"><details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.insights.calendar_hint">Darker = busier month for that item (kg sold, last 2 years). Tap a cell to see that month&#39;s traffic.</div></details></div>
         </div>
         <div class="ins-host ins-wide" id="insightsTrendsHost"></div>
     </section>
