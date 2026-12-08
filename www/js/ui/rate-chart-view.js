@@ -7,7 +7,7 @@
  */
 
 import {
-    DAY_MS, chipWindow, clampWindow, inWindow, niceScale, panWindow, pickGranularity, timeTicks, tipModel, zoomWindow
+    DAY_MS, chipWindow, clampWindow, inWindow, mixedPoints, niceScale, panWindow, pickGranularity, timeTicks, tipModel, zoomWindow
 } from '../utils/rate-chart.js';
 import { Helpers } from '../utils/helpers.js';
 import { formatRupees } from '../utils/money.js';
@@ -104,7 +104,9 @@ export const RateChartView = {
 
     points(win = this.win) {
         const g = this.gran(win);
-        return inWindow(this.data?.points[g] || [], win);
+        const p = this.data?.points;
+        const list = g === 'day' ? mixedPoints(p?.day, p?.week, this.data?.dailyFrom) : p?.[g];
+        return inWindow(list || [], win);
     },
 
     // ---------- drawing ----------

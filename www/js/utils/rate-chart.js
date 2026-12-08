@@ -100,15 +100,31 @@ export function inWindow(points, win) {
 }
 
 /**
- * Day buckets while the window is short and its bills are on the phone, weeks up to three years, months beyond.
+ * Days while the window is short and some of its bills are on the phone, weeks up to three years, months beyond.
  * @param {{from: number, to: number}} win
  * @param {?number} dailyFrom first instant the loaded bills cover (0 = all; null = none)
  * @returns {'day'|'week'|'month'}
  */
 export function pickGranularity(win, dailyFrom) {
     const span = win.to - win.from;
-    if (span <= 95 * DAY_MS && dailyFrom !== null && dailyFrom !== undefined && win.from >= dailyFrom) return 'day';
+    if (span <= 95 * DAY_MS && dailyFrom !== null && dailyFrom !== undefined && win.to > dailyFrom) return 'day';
     return span <= 3 * 366 * DAY_MS ? 'week' : 'month';
+}
+
+/**
+ * Day points where the phone has the bills, the week points before that (a short range that starts before the loaded
+ * bills, or before a carried history's cutoff, still shows every period once).
+ * @template {{start: number, end: number}} P
+ * @param {Array<P>} dayPts
+ * @param {Array<P>} weekPts
+ * @param {?number} dailyFrom
+ * @returns {Array<P>}
+ */
+export function mixedPoints(dayPts, weekPts, dailyFrom) {
+    if (!(Number(dailyFrom) > 0)) return dayPts || [];
+    const weeks = (weekPts || []).filter(p => p.start < /** @type {number} */ (dailyFrom));
+    const daysFrom = weeks.length ? Math.max(.../** @type {Array<number>} */ (weeks.map(p => p.end))) : /** @type {number} */ (dailyFrom);
+    return [...weeks, ...(dayPts || []).filter(p => p.start >= daysFrom)].sort((a, b) => a.start - b.start);
 }
 
 /**

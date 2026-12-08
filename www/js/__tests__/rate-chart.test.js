@@ -3,7 +3,7 @@
  * insight callouts with their thresholds.
  */
 import {
-    DAY_MS, INSIGHT_RULES, chartPoints, chipWindow, dateDMY, dayBuckets, discountLeak, gapPct, inWindow, itemLines, kgTip,
+    DAY_MS, INSIGHT_RULES, chartPoints, chipWindow, dateDMY, dayBuckets, discountLeak, gapPct, inWindow, itemLines, kgTip, mixedPoints,
     niceScale, pickGranularity, rangeMargin, rankInsights, rateTip, seasonTip, setRateFor, staleRate, timeTicks, tipModel,
     weightedRate, zoomWindow, panWindow
 } from '../utils/rate-chart.js';
@@ -34,9 +34,19 @@ describe('range chips and the range filter', () => {
         const w = chipWindow('1m', NOW);
         expect(pickGranularity(w, 0)).toBe('day');
         expect(pickGranularity(w, null)).toBe('week');
-        expect(pickGranularity(w, w.from + DAY_MS)).toBe('week');
+        expect(pickGranularity(w, w.from + DAY_MS)).toBe('day');
+        expect(pickGranularity(w, w.to)).toBe('week');
         expect(pickGranularity(chipWindow('1y', NOW), 0)).toBe('week');
         expect(pickGranularity({ from: 0, to: 4 * 366 * DAY_MS }, 0)).toBe('month');
+    });
+
+    test('a short range that starts before the loaded bills: weeks before them, days after, each period once', () => {
+        const day = (d) => ({ start: istDayStartMs(d), end: istDayStartMs(d) + DAY_MS, key: d });
+        const week = (d) => ({ start: istDayStartMs(d), end: istDayStartMs(d) + 7 * DAY_MS, key: 'w' + d });
+        const cutoff = istDayStartMs('2026-11-15');
+        const mixed = mixedPoints([day('2026-11-15'), day('2026-11-16'), day('2026-11-20')], [week('2026-11-02'), week('2026-11-09'), week('2026-11-16')], cutoff);
+        expect(mixed.map(p => p.key)).toEqual(['w2026-11-02', 'w2026-11-09', '2026-11-16', '2026-11-20']);
+        expect(mixedPoints([day('2026-11-20')], [week('2026-11-16')], 0).map(p => p.key)).toEqual(['2026-11-20']);
     });
 
     test('zoom and pan stay inside the data', () => {

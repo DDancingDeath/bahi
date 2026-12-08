@@ -29,7 +29,8 @@ import {
 } from '../utils/rate-trends.js';
 import { ITEM_RATE_KINDS, cutoffMonth, cutoffWeek, itemRateSeries, lowestRate, mergeHistoryEntries, rateChangeRows, rateSteps } from '../utils/item-rate-series.js';
 import {
-    INSIGHT_RULES, RANGE_CHIPS, chartPoints, chipWindow, dayBuckets, defaultChip, discountLeak, inWindow, kgTip, linesByItem, niceScale, pickGranularity,
+    INSIGHT_RULES, RANGE_CHIPS, chartPoints, chipWindow, dayBuckets, defaultChip, discountLeak, inWindow, kgTip, linesByItem, mixedPoints, niceScale,
+    pickGranularity,
     rangeMargin, rankInsights, rateTip, seasonTip, staleRate
 } from '../utils/rate-chart.js';
 import { RateChartView } from '../ui/rate-chart-view.js';
@@ -1044,7 +1045,10 @@ export const RateTrendsManager = {
         const d = this.chartData;
         if (!d || !win) return [];
         const R = RateChartView;
-        const pts = (w) => inWindow(d.points[pickGranularity(w, d.dailyFrom)] || [], w);
+        const pts = (w) => {
+            const g = pickGranularity(w, d.dailyFrom);
+            return inWindow(g === 'day' ? mixedPoints(d.points.day, d.points.week, d.dailyFrom) : d.points[g], w);
+        };
         const margin = rangeMargin(pts(win));
         let marginBefore = null;
         if (margin && chip && chip !== 'all') {
