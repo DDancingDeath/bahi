@@ -30,7 +30,7 @@ financial year or chosen days): the headlines show % vs B too, and a card lists
 sales, purchases, business expenses, profit and net money in for both, with the ₹
 and % change. Insights › Items gets a "vs B" column. The actions are three icons in one row (long-press or hover names them). **＋** (Save range) keeps the pair
 for you (at most 10, under "Saved ranges"; not for Today or This week); your other phones get it the next time the app starts. For you, a month or a financial year has no summary of its own: **Month statement ›**
-(or **Year statement (FY) ›**) opens that document on Statements, to share or print there; other periods have nothing to share. While a period B is compared, and for managers, the **WhatsApp** and **printer** icons (WhatsApp summary,
+(or **Year statement ›** for a financial year) opens that document on Statements, to share or print there; other periods have nothing to share. While a period B is compared, and for managers, the **WhatsApp** and **printer** icons (WhatsApp summary,
 Print summary) send or print both periods' figures (on the receipt printer, or as a picture
 when it is not connected).
 
