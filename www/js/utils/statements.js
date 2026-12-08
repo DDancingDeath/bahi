@@ -92,7 +92,7 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
 }
 
 /** English column keys of the accountant CSV (ST6); the headers are always English. */
-export const ACCOUNTANT_COLUMNS = Object.freeze(['date', 'entry', 'bill_type', 'bill_no', 'party', 'bill_total', 'cash', 'online', 'due', 'payment_amount', 'category', 'note']);
+export const ACCOUNTANT_COLUMNS = Object.freeze(['date', 'time', 'entry', 'bill_type', 'bill_no', 'party', 'bill_total', 'cash', 'online', 'due', 'payment_amount', 'category', 'note']);
 
 /** @typedef {'bill'|'payment_received'|'payment_made'|'expense'|'personal_expense'|'withdrawal'} AccountantEntry */
 
@@ -439,6 +439,36 @@ export function isoMinute(t) {
     const pad = (/** @type {number} */ x) => String(x).padStart(2, '0');
     const d = new Date(t);
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/;
+
+/**
+ * A CSV / print day as 'DD-Mon-YYYY' ('04-Dec-2026'): English month names, so no spreadsheet locale can
+ * read it as month/day (Excel shows it as a date, 04-Dec-26, and sorts it as one). '' when unknown.
+ * @param {?number|string|undefined} v ms, or 'YYYY-MM-DD[ HH:mm]' (local)
+ * @returns {string}
+ */
+export function csvDay(v) {
+    const m = typeof v === 'string' ? ISO_DAY.exec(v) : null;
+    if (m) return `${m[3]}-${MONTHS_EN[Number(m[2]) - 1]}-${m[1]}`;
+    if (typeof v !== 'number' || !Number.isFinite(v)) return '';
+    const d = new Date(v);
+    return `${String(d.getDate()).padStart(2, '0')}-${MONTHS_EN[d.getMonth()]}-${d.getFullYear()}`;
+}
+
+/**
+ * A CSV / print time of day, 24-hour 'HH:mm' (local); '' when unknown.
+ * @param {?number|string|undefined} v ms, or 'YYYY-MM-DD HH:mm'
+ * @returns {string}
+ */
+export function csvTime(v) {
+    if (typeof v === 'string') {
+        const m = ISO_DAY.exec(v);
+        return m && m[4] ? `${m[4]}:${m[5]}` : '';
+    }
+    return isoMinute(v).slice(11);
 }
 
 /**
