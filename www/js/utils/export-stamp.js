@@ -1,16 +1,16 @@
 // @ts-check
 /**
- * @fileoverview The stamp every exported file carries (#103): shop, period,
- * export time and who exported it, in the file name and at the top of the
- * file, plus the audit-row details of an export. Pure: no DOM, no Firestore.
+ * @fileoverview The stamp every exported file carries (#103): shop, period and
+ * export time, in the file name and at the top of the file (who exported it is
+ * in the audit row only), plus the audit-row details of an export. Pure: no DOM, no Firestore.
  * @module utils/export-stamp
  */
 
-import { csvCell, isoMinute } from './statements.js';
+import { csvCell, csvDay, csvTime, isoMinute } from './statements.js';
 import { t } from '../i18n/index.js';
 
 /** Export kinds written in the audit row (`details.exportKind`). */
-export const EXPORT_KINDS = Object.freeze(['day', 'month', 'party', 'item', 'csv', 'accountant', 'audit', 'errors', 'ask']);
+export const EXPORT_KINDS = Object.freeze(['day', 'month', 'fy', 'party', 'item', 'csv', 'accountant', 'audit', 'errors', 'ask']);
 
 const text = (/** @type {*} */ v, /** @type {number} */ max) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, max);
 
@@ -30,7 +30,9 @@ export function exportStamp({ shop, period = {}, at, user }) {
 }
 
 /**
- * The stamp as label / value pairs, in `lang`.
+ * The stamp as label / value pairs, in `lang`: shop, period, export day and time. Days are 'DD-Mon-YYYY'
+ * (csvDay), never read month-first; "08-Dec-2026, 18:30" stays text in Excel (with no comma it becomes a
+ * m/d/yyyy date), so it shows in full. Who exported it is in the audit row only, not on a file that may leave the shop.
  * @param {ReturnType<typeof exportStamp>} stamp
  * @param {'en'|'hi'} [lang]
  * @returns {Array<[string, string]>}
@@ -38,23 +40,33 @@ export function exportStamp({ shop, period = {}, at, user }) {
 export function stampPairs(stamp, lang) {
     const tl = (/** @type {string} */ k) => t(k, null, lang);
     // No from day: everything loaded up to the to day.
-    const period = stamp.label || (stamp.from || stamp.to ? `${stamp.from || '…'} – ${stamp.to || '…'}` : '');
+    const period = stamp.label || (stamp.from || stamp.to ? `${csvDay(stamp.from) || '…'} – ${csvDay(stamp.to) || '…'}` : '');
     return [
         [tl('ui.export.stamp_shop'), stamp.shop],
         [tl('ui.export.stamp_period'), period],
-        [tl('ui.export.stamp_at'), isoMinute(stamp.at)],
-        [tl('ui.export.stamp_by'), stamp.user]
+        [tl('ui.export.stamp_at'), `${csvDay(stamp.at)}, ${csvTime(stamp.at)}`]
     ];
 }
 
 /**
- * The stamp as one line ("Shop: … · Period: … · …"), for a shared text or a printed page.
+ * The stamp as one line ("Shop: … · Period: … · Exported: 08-Dec-2026, 18:30"), for a shared text.
  * @param {ReturnType<typeof exportStamp>} stamp
  * @param {'en'|'hi'} [lang]
  * @returns {string}
  */
 export function stampLine(stamp, lang) {
     return stampPairs(stamp, lang).map(([k, v]) => `${k}: ${v}`).join(' · ');
+}
+
+/**
+ * The header of a printed page: "Shop · title" once (the title names the statement and its period),
+ * with the printed day and time apart (printPage's footer).
+ * @param {ReturnType<typeof exportStamp>} stamp
+ * @param {string} title
+ * @returns {{head: string, foot: string}}
+ */
+export function printStamp(stamp, title) {
+    return { head: [stamp.shop, title].filter(Boolean).join(' · '), foot: `${csvDay(stamp.at)}, ${csvTime(stamp.at)}` };
 }
 
 /**

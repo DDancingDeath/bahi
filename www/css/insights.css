@@ -201,6 +201,8 @@ div.ins-wide,
 .st-doc .ins-line.ins-total { font-weight: var(--w-strong); }
 
 .st-list { margin-top: var(--sp-2); }
+.st-range { display: flex; align-items: center; gap: var(--sp-2); }
+.st-range .form-control { flex: 1; min-width: 0; }
 .st-list .row { min-height: 64px; }
 .st-list .row > .i { flex: none; color: var(--ink-3); }
 .st-bar { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-3) 0; color: var(--ink); font-size: var(--fs-lead); }
@@ -208,6 +210,9 @@ div.ins-wide,
 .st-controls .form-control { min-height: 44px; }
 .tab .st-title { margin: 0 0 var(--sp-3); font-size: var(--fs-lead); }
 .st-totals { margin-top: var(--sp-3); }
+.st-doc .st-sec { margin: var(--sp-3) 0 0; color: var(--ink-2); font-size: var(--fs-sm); font-weight: var(--w-label); }
+.st-ready { margin: 0; color: var(--ink-2); }
+.st-ready { display: flex; align-items: center; gap: var(--sp-1); }
 .st-flag td { background: var(--warning-soft); }
 .st-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); margin-top: var(--sp-2); }
 .st-balance { margin: 0 0 var(--sp-4); }

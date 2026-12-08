@@ -32,6 +32,7 @@ import { getInsightsContext, setInsightsContext } from '../utils/insights-contex
 import { figuresFromSnapshot, rangeFigures, monthBounds, monthKeysBetween, lastMonthKeys, monthKeyOf } from '../utils/month-snapshots.js';
 import { profitTakeaways, noSalesTakeaway, cashTakeaways, spendingTakeaways, caveatKey } from '../utils/takeaways.js';
 import { can, canOpenSection } from '../utils/role-access.js';
+import { Exporter } from '../services/exporter.js';
 import { dataSignature } from '../utils/render-memo.js';
 import { runNumberChecks, failedChecks, overAllowance } from '../utils/number-checks.js';
 import { openExternal } from '../utils/open-external.js';
@@ -520,6 +521,16 @@ export const MoneyManager = {
     },
 
     async printSummary() {
+        // A financial year prints as Statements' FY statement (one year document for the CA) for whoever can print it there
+        // (the owner, with Statements open to them), unless a period B is compared
+        const r = this.range();
+        const fyDoc = r.fy && !compareTarget(this.cfg(), new Date()) && Exporter.allowed()
+            && canOpenSection('statements', 'fy', AppState.userRole, AppState.settings?.roleAccess);
+        if (fyDoc && window.app?.statements && window.app?.nav) {
+            await window.app.statements.selectFy(r.fy);
+            window.app.nav.showTab('statements-fy');
+            return true;
+        }
         const lines = this.summaryNow();
         if (!lines) { UIManager.showToast(t('msg.cmp.not_loaded')); return false; }
         return PrinterService.printCanvas(summaryCanvas(lines), 'summary.png', t('ui.cmp.summary'));

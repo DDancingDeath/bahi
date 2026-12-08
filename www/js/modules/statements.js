@@ -1,6 +1,6 @@
 /**
  * @fileoverview Statements page (docs/insights-redesign.md §5.4): day book,
- * month statement, party ledger, item ledger and the CSV export, each with
+ * month statement, FY statement, party ledger, item ledger and the CSV exports, each with
  * WhatsApp, Print / PDF and CSV. Rows come from utils/statements.js and
  * utils/business-metrics.js; this module only renders and shares.
  * @module modules/statements
@@ -17,33 +17,55 @@ import { formatDay, formatMonth, formatDayTime, toLocalISODate, parseLocalDate, 
 import { pickReplayBase } from '../utils/finance-calc.js';
 import { historyLoadedFrom, isFullHistoryLoaded, ensureHistoryFrom } from '../utils/history-window.js';
 import { openExternal } from '../utils/open-external.js';
-import { moneySummary } from '../utils/business-metrics.js';
+import { moneySummary, outstandingTotals, fiscalYearLabel } from '../utils/business-metrics.js';
 import { MoneyManager } from './money.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
-import { icon } from '../ui/icons.js';
-import {
-    dayBook, partyLedger, partyChoices, ledgerRange, itemLedger, exportLines, accountantLines, ACCOUNTANT_COLUMNS, csvLanguage, readCsvEnglish, writeCsvEnglish, plainLabel, isoMinute
-} from '../utils/statements.js';
+import { warningNotesHtml } from '../ui/disclosure.js';
 import { infoTipHtml } from '../ui/info-tip.js';
+import { icon } from '../ui/icons.js';
+import { expenseTypeLabelKey } from '../utils/linked-expense.js';
+import {
+    dayBook, partyLedger, partyChoices, ledgerRange, itemLedger, exportLines, accountantLines, ACCOUNTANT_COLUMNS, csvLanguage, readCsvEnglish, writeCsvEnglish, plainLabel, csvDay, csvTime, groupTotals,
+    fyStartYear, fyRange, duesAt, yearStatement, periodIsEmpty
+} from '../utils/statements.js';
 import { statementPdf, shareStatementPdf } from '../services/statement-share.js';
 import { whatsAppReminderUrl } from '../utils/due-reminder.js';
 import { can } from '../utils/role-access.js';
 import { getInsightsContext, setInsightsContext } from '../utils/insights-context.js';
 import { monthBounds, monthKeyOf } from '../utils/month-snapshots.js';
 import { Exporter } from '../services/exporter.js';
-import { stampedCsv, stampLine, exportFilename } from '../utils/export-stamp.js';
+import { stampedCsv, stampLine, printStamp, exportFilename } from '../utils/export-stamp.js';
 
 const esc = (s) => Helpers.escapeHtml(String(s ?? ''));
-const KINDS = ['day', 'month', 'party', 'item', 'csv', 'accountant'];
+const KINDS = ['day', 'month', 'fy', 'party', 'item', 'csv', 'accountant'];
 /** Statements only the owner opens: their whole point is the file (#103). */
 const OWNER_KINDS = ['csv', 'accountant'];
 /** Statements whose files name customers or suppliers: confirm before exporting (#103). */
 const NAMED_KINDS = ['day', 'party', 'item', 'csv', 'accountant'];
+/** FY statement: how many financial years the picker offers (this one and the ones before). */
+const FY_CHOICES = 8;
+
+const printNum = (v) => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? esc(v ?? '') : esc(Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })));
+
+/**
+ * A CSV export as a printed table: the CSV's own header and rows, in its order, so the printout and the file agree.
+ * @param {string[]} header
+ * @param {Array<Array<*>>} rows
+ * @param {Set<number>} numeric column indexes printed as numbers (right-aligned, Indian grouping)
+ * @returns {string}
+ */
+function printTable(header, rows, numeric) {
+    const cell = (v, i) => (numeric.has(i) ? `<td class="num">${printNum(v)}</td>` : `<td>${esc(v ?? '')}</td>`);
+    return `<table class="table st-print"><thead><tr>${header.map((h, i) => `<th${numeric.has(i) ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>`
+        + `<tbody>${rows.map(r => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
 
 export const StatementsManager = {
     kind: null,
     day: null,
     month: null,
+    fy: null,
     partyKind: 'customer',
     partyKey: null,
     /** Party ledger period (ST3-RANGE): a LEDGER_PRESETS key, and the chosen days for 'custom'. */
@@ -93,6 +115,7 @@ export const StatementsManager = {
             const m = /^month:(\d{4}-\d{2})$/.exec(getInsightsContext().preset);
             this.month = m ? m[1] : monthKeyOf(now.getTime());
         }
+        if (this.fy === null) this.fy = this.defaultFy(now);
         if (!this.itemKey) this.itemKey = getInsightsContext().itemId;
         if (!this.csvFrom) this.csvFrom = toLocalISODate(monthStart(now));
         if (!this.csvTo) this.csvTo = todayLocalISO();
@@ -123,6 +146,31 @@ export const StatementsManager = {
         const opts = Array.from({ length: 24 }, (_, i) => monthKeyOf(monthStart(now, -i).getTime()));
         const next = opts[opts.indexOf(this.month) + (dir < 0 ? 1 : -1)];
         if (next) this.set('month', next);
+    },
+
+    /** FY statement: the financial years offered, newest first (start years). */
+    fyOptions(now = new Date()) {
+        const cur = fyStartYear(now);
+        return Array.from({ length: FY_CHOICES }, (_, i) => cur - i);
+    },
+
+    /** FY statement opens on Money's FY when Money shows one, else on this financial year. */
+    defaultFy(now = new Date()) {
+        const { preset } = getInsightsContext();
+        return preset === 'last-fy' ? fyStartYear(now) - 1 : fyStartYear(now);
+    },
+
+    /** FY statement ‹ › : one financial year back or forward, never past this one. */
+    stepFy(dir) {
+        const opts = this.fyOptions();
+        const next = opts[opts.indexOf(this.fy) + (dir < 0 ? 1 : -1)];
+        if (next !== undefined) this.set('fy', next);
+    },
+
+    /** Chooses the financial year the FY statement opens on next (Money › Print on an FY). */
+    selectFy(startYear) {
+        const y = Number(startYear);
+        if (Number.isInteger(y) && this.fyOptions().includes(y)) this.fy = y;
     },
 
     /** Day book preset chip: Today, Yesterday, or "Choose day…" (shows the date box and opens its picker). */
@@ -203,7 +251,7 @@ export const StatementsManager = {
 
     renderControls() {
         const lang = getLang();
-        const heading = { day: 'ui.statements.day_book', month: 'ui.statements.month', party: 'ui.statements.party', item: 'ui.statements.item', csv: 'ui.statements.csv', accountant: 'ui.statements.accountant' }[this.kind];
+        const heading = { day: 'ui.statements.day_book', month: 'ui.statements.month', fy: 'ui.statements.fy', party: 'ui.statements.party', item: 'ui.statements.item', csv: 'ui.statements.csv', accountant: 'ui.statements.accountant' }[this.kind];
         const h = document.getElementById('statementsHeading');
         if (h) h.textContent = t(heading);
         let html = '';
@@ -229,6 +277,13 @@ export const StatementsManager = {
                 + `<button type="button" class="btn btn-icon" data-onclick="statements.stepMonth(-1)" aria-label="${esc(t('ui.money.earlier'))}"${at >= opts.length - 1 ? ' disabled' : ''}>${icon('chevL')}</button>`
                 + `<select class="ins-preset st-month-pick" aria-label="${esc(t('ui.statements.pick_month'))}" data-onchange="statements.set('month', this.value)">${opts.map(k => `<option value="${k}"${k === this.month ? ' selected' : ''}>${esc(formatMonth(monthBounds(k).from, { lang }))}</option>`).join('')}</select>`
                 + `<button type="button" class="btn btn-icon" data-onclick="statements.stepMonth(1)" aria-label="${esc(t('ui.money.later'))}"${at <= 0 ? ' disabled' : ''}>${icon('chevR')}</button></div>`;
+        } else if (this.kind === 'fy') {
+            const opts = this.fyOptions();
+            const at = opts.indexOf(this.fy);
+            html = `<div class="period ins-period st-fy-step">`
+                + `<button type="button" class="btn btn-icon" data-onclick="statements.stepFy(-1)" aria-label="${esc(t('ui.money.earlier'))}"${at >= opts.length - 1 ? ' disabled' : ''}>${icon('chevL')}</button>`
+                + `<select class="ins-preset st-fy-pick" aria-label="${esc(t('ui.statements.pick_fy'))}" data-onchange="statements.set('fy', this.value)">${opts.map(y => `<option value="${y}"${y === this.fy ? ' selected' : ''}>${esc(t('ui.money.fy_label', { years: fiscalYearLabel(y) }))}</option>`).join('')}</select>`
+                + `<button type="button" class="btn btn-icon" data-onclick="statements.stepFy(1)" aria-label="${esc(t('ui.money.later'))}"${at <= 0 ? ' disabled' : ''}>${icon('chevR')}</button></div>`;
         } else if (this.kind === 'party') {
             const parties = partyChoices(this.src(), this.partyKind);
             if (!this.partyKey || !parties.some(p => p.key === this.partyKey)) this.partyKey = parties[0]?.key || null;
@@ -250,15 +305,21 @@ export const StatementsManager = {
             if (!this.itemKey || !items.some(i => i.id === this.itemKey)) this.itemKey = items[0]?.id || null;
             html = `<label>${esc(t('ui.insights.item'))} <select class="form-control" data-onchange="statements.set('itemKey', this.value)">${items.map(i => `<option value="${esc(i.id)}"${i.id === this.itemKey ? ' selected' : ''}>${esc(lang === 'hi' ? i.hindiName || i.name : i.name)}</option>`).join('')}</select></label>`;
         } else if (this.kind === 'csv' || this.kind === 'accountant') {
-            html = `<label>${esc(t('ui.statements.from'))} <input type="date" class="form-control" value="${esc(this.csvFrom)}" data-onchange="statements.set('csvFrom', this.value)"></label>`
-                + `<label>${esc(t('ui.statements.to'))} <input type="date" class="form-control" value="${esc(this.csvTo)}" data-onchange="statements.set('csvTo', this.value)"></label>`;
+            // One line: from – to
+            html = `<div class="st-range"><input type="date" class="form-control" value="${esc(this.csvFrom)}" aria-label="${esc(t('ui.statements.from'))}" data-onchange="statements.set('csvFrom', this.value)">`
+                + `<span aria-hidden="true">–</span><input type="date" class="form-control" value="${esc(this.csvTo)}" aria-label="${esc(t('ui.statements.to'))}" data-onchange="statements.set('csvTo', this.value)"></div>`;
         }
         const el = document.getElementById('statementsControls');
         if (el) el.innerHTML = html;
     },
 
     set(field, value) {
-        if (!['day', 'month', 'partyKind', 'partyKey', 'partyPreset', 'partyFrom', 'partyTo', 'itemKey', 'csvFrom', 'csvTo'].includes(field)) return;
+        if (!['day', 'month', 'fy', 'partyKind', 'partyKey', 'partyPreset', 'partyFrom', 'partyTo', 'itemKey', 'csvFrom', 'csvTo'].includes(field)) return;
+        if (field === 'fy') {
+            const y = Number(value);
+            if (!Number.isInteger(y)) return;
+            value = y;
+        }
         if (field === 'partyPreset' && value === 'custom' && this.partyPreset !== 'custom') {
             // Choose dates… starts on the days of the period shown
             const r = ledgerRange(this.partyPreset, { from: this.partyFrom, to: this.partyTo });
@@ -275,7 +336,7 @@ export const StatementsManager = {
     render() {
         const doc = document.getElementById('statementsDoc');
         if (!doc || !this.kind) return;
-        const fn = { day: 'renderDay', month: 'renderMonth', party: 'renderParty', item: 'renderItem', csv: 'renderCsv', accountant: 'renderAccountant' }[this.kind];
+        const fn = { day: 'renderDay', month: 'renderMonth', fy: 'renderFy', party: 'renderParty', item: 'renderItem', csv: 'renderCsv', accountant: 'renderAccountant' }[this.kind];
         this.current = { ...this[fn](), period: this.periodOf() };
         doc.innerHTML = this.current.html;
     },
@@ -287,6 +348,10 @@ export const StatementsManager = {
         if (this.kind === 'month') {
             const b = monthBounds(this.month);
             return { from: toLocalISODate(new Date(b.from)), to: toLocalISODate(addLocalDays(new Date(b.to), -1)) };
+        }
+        if (this.kind === 'fy') {
+            const r = this.fyBounds();
+            return { from: toLocalISODate(new Date(r.from)), to: toLocalISODate(addLocalDays(new Date(r.to), -1)) };
         }
         if (this.kind === 'csv' || this.kind === 'accountant') return { from: this.csvFrom, to: this.csvTo };
         if (this.kind === 'party') {
@@ -351,8 +416,8 @@ export const StatementsManager = {
         let share = [title, ...tot.map(([k, v]) => `${t(k)}: ${formatRupees(v)}`)].join('\n');
         // Today's totals have one home (Today); today's day book lists the bills only.
         if (isToday) share = [title, ...rows.map(r => [timeOf(r), this.kindLabel(r.kind), r.billNo, r.party, noteOf(r), formatRupees(r.amount)].filter(Boolean).join(' · '))].join('\n');
-        const csvHeader = [tc('ui.statements.time'), tc('ui.statements.what'), tc('ui.statements.bill_no'), tc('ui.insights.party'), tc('ui.statements.details'), tc('ui.money.amount'), tc('ui.statements.cash'), tc('ui.statements.online'), tc('ui.statements.due')];
-        const csvRows = rows.map(r => [isoMinute(r.t), this.kindLabel(r.kind, cl), r.billNo, r.party, noteOf(r, cl), r.amount, r.cash, r.online, r.due]);
+        const csvHeader = [tc('ui.statements.date'), tc('ui.statements.time'), tc('ui.statements.what'), tc('ui.statements.bill_no'), tc('ui.insights.party'), tc('ui.statements.details'), tc('ui.money.amount'), tc('ui.statements.cash'), tc('ui.statements.online'), tc('ui.statements.due')];
+        const csvRows = rows.map(r => [csvDay(r.t), csvTime(r.t), this.kindLabel(r.kind, cl), r.billNo, r.party, noteOf(r, cl), r.amount, r.cash, r.online, r.due]);
         return { title, html, share, csvHeader, csvRows };
     },
 
@@ -368,21 +433,114 @@ export const StatementsManager = {
         const m = moneySummary({ ...this.src(), items: AppState.items || [], base, sessions: sessions.list, duesComplete: sessions.complete !== false }, { from: b.from, to });
         const perms = this.perms();
         const cl = this.csvLang();
+        const estimate = m.caveats.some(c => c.key === 'uncosted');
         // [label, value, spec ID, permission needed]
         const lines = [
             ['ui.money.sales', m.M1.total, 'M1'], ['ui.money.cogs_minus', m.M2, 'M2', 'profit'], ['ui.money.gross_eq', m.M3.total, 'M3', 'profit'],
-            ['ui.money.business_minus', m.M4.total, 'M4'], ['ui.money.labour_cut_plus', m.M7, 'M7'], ['ui.money.bad_debts_minus', m.M5, 'M5'], ['ui.money.profit_eq', m.M6.total, 'M6', 'profit'],
+            ['ui.money.business_minus', m.M4.total, 'M4'], ['ui.money.labour_cut_plus', m.M7, 'M7'], ['ui.money.bad_debts_minus', m.M5, 'M5'], [estimate ? 'ui.money.profit_eq_estimate' : 'ui.money.profit_eq', m.M6.total, 'M6', 'profit'],
             ['ui.money.personal_expenses', m.M8.total, 'M8', 'personalExpenses'], ['ui.money.withdrawals', m.M9, 'M9'],
             ['ui.money.kept', m.M10, 'M10', 'profit'], ['ui.money.money_in', m.M12.total, 'M12'], ['ui.money.money_out', m.M13.total, 'M13'],
             ['ui.money.net_money', m.M14, 'M14'], ['ui.money.bought', m.M16.total, 'M16'],
             ...(m.M17 ? [['ui.money.opening_stock', m.M17.opening, null, 'stockValue'], ['ui.money.closing_stock', m.M17.closing, null, 'stockValue']] : [])
         ].filter(([, , , perm]) => !perm || perms[perm]);
-        const caveats = perms.profit ? m.caveats : m.caveats.filter(c => c.key === 'dues');
-        const html = `<h3 class="st-title">${esc(title)}</h3>`
-            + lines.map(([k, v, id, perm]) => `<div class="ins-line${/eq$|kept|net_money/.test(k) ? ' ins-total' : ''}${id ? '' : ' ins-sub'}"${perm ? ` data-perm="${perm}"` : ''}><span>${esc(t(k))}</span><span${id ? ` data-metric-export="${id}"` : ''}>${moneyHtml(v)}</span></div>`).join('')
-            + caveats.map(c => `<div class="notice warn ins-caveat"${c.key === 'dues' ? '' : ' data-perm="profit"'}>${icon('triangle', 'i-sm')}<span class="sr-only">⚠ </span><span class="grow">${esc(t(`ui.money.caveat_${caveatKey(c)}`, { qty: c.qty, amount: formatAmount(c.estimate ?? c.amount ?? c.gap ?? 0) }))}</span></div>`).join('');
+        if (periodIsEmpty(m)) return this.noActivity(title, label);
+        const notes = this.caveatNotes(perms.profit ? m.caveats : m.caveats.filter(c => c.key === 'dues'));
+        const body = `<h3 class="st-title">${esc(title)}</h3>`
+            + lines.map(([k, v, id, perm]) => `<div class="ins-line${/_eq|kept|net_money/.test(k) ? ' ins-total' : ''}${id ? '' : ' ins-sub'}"${perm ? ` data-perm="${perm}"` : ''}><span>${esc(t(k))}</span><span${id ? ` data-metric-export="${id}"` : ''}>${moneyHtml(v)}</span></div>`).join('');
+        const html = body + warningNotesHtml('st-month', 'stMonthWarn', notes);
         const share = [title, ...lines.map(([k, v]) => `${plainLabel(t(k))}: ${v === null ? '—' : formatRupees(v)}`)].join('\n');
-        return { title, html, share, csvHeader: [t('ui.statements.what', null, cl), t('ui.money.amount', null, cl)], csvRows: lines.map(([k, v]) => [plainLabel(t(k, null, cl)), v === null ? '' : v]) };
+        return { title, html, printHtml: body + notes.join(''), share, csvHeader: [t('ui.statements.what', null, cl), t('ui.money.amount', null, cl)], csvRows: lines.map(([k, v]) => [plainLabel(t(k, null, cl)), v === null ? '' : v]) };
+    },
+
+    /** Money's caveats as notice HTML, one each (collapsed by warningNotesHtml on screen, open in print). */
+    caveatNotes(caveats) {
+        return caveats.map(c => `<div class="notice warn ins-caveat"${c.key === 'dues' ? '' : ' data-perm="profit"'}>${icon('triangle', 'i-sm')}<span class="sr-only">⚠ </span><span class="grow">${esc(t(`ui.money.caveat_${caveatKey(c)}`, { qty: c.qty, amount: formatAmount(c.estimate ?? c.amount ?? c.gap ?? 0) }))}</span></div>`);
+    },
+
+    /** A period with no bill, expense, withdrawal or payment: one line instead of a page of ₹0. */
+    noActivity(title, label) {
+        const line = t('ui.statements.no_activity', { period: label });
+        return { title, html: `<h3 class="st-title">${esc(title)}</h3>${emptyState({ title: line })}`, share: `${title}\n${line}`, csvHeader: [], csvRows: [] };
+    },
+
+    /** The FY statement's [from, to): 1 April to 31 March, or to the end of today for this year. */
+    fyBounds() {
+        const r = fyRange(Number(this.fy));
+        const endOfToday = endOfLocalDayExclusive(new Date()).getTime();
+        return { from: r.from, to: Math.min(r.to, endOfToday), end: r.to, ongoing: r.to > endOfToday };
+    },
+
+    /** M4 category as shown (Money › Spending's names). */
+    categoryName(k, lang) {
+        if (k === 'untagged') return t('ui.money.untagged', null, lang);
+        if (k === 'other') return t('ui.money.other', null, lang);
+        const key = expenseTypeLabelKey(k);
+        return key ? t(key, null, lang) : k;
+    },
+
+    /**
+     * FY statement (ST7): the financial year's P&L for the CA, from Money's figures of that year:
+     * sales, purchases, stock, gross profit, expenses by category, labour, net profit, money taken out
+     * and dues at the year end. Printable; its lines are the CSV.
+     */
+    renderFy() {
+        const lang = getLang();
+        const r = this.fyBounds();
+        const fyText = (l) => t('ui.money.fy_label', { years: fiscalYearLabel(Number(this.fy)) }, l);
+        const fy = fyText(lang);
+        const title = `${t('ui.statements.fy')} · ${fy}`;
+        if (!this.covered(r.from)) return this.notLoaded(fy, r.from);
+        const base = pickReplayBase({ checkpoint: FirebaseService.getStockCheckpointState?.() || null, fullHistory: isFullHistoryLoaded(), from: r.from });
+        const sessions = this.sessions({ from: r.from, to: r.to });
+        const src = this.src();
+        const m = moneySummary({ ...src, items: AppState.items || [], base, sessions: sessions.list, duesComplete: sessions.complete !== false }, { from: r.from, to: r.to });
+        if (periodIsEmpty(m)) return this.noActivity(title, fy);
+        // Dues at the year end; this year's are today's, Dues' own figures (O3, O4)
+        const open = outstandingTotals(src);
+        const dues = r.ongoing ? { receivable: open.receivable.total, payable: open.payable.total } : duesAt(src, r.end);
+        const y = yearStatement(m, { dues });
+        const perms = this.perms();
+        const cl = this.csvLang();
+        const span = `${formatDay(r.from, { lang })} – ${formatDay(addLocalDays(new Date(r.to), -1), { lang })}`;
+        const L = (key) => (l) => t(key, null, l);
+        // [label in a language, value, spec ID, permission needed, class]
+        const groups = [
+            ['ui.statements.s_trading', [
+                [L('ui.money.sales'), y.sales, 'M1'], [L('ui.statements.f_purchases'), y.purchases, 'M16'],
+                [L('ui.money.opening_stock'), y.openingStock, null, 'stockValue'], [L('ui.statements.f_closing_stock'), y.closingStock, null, 'stockValue'],
+                [L('ui.money.cogs_minus'), y.cogs, 'M2', 'profit'], [L('ui.money.gross_eq'), y.gross, 'M3', 'profit', 'ins-total']
+            ]],
+            ['ui.statements.s_expenses', [
+                ...y.categories.map(c => [(l) => this.categoryName(c.category, l), c.total]),
+                [L('ui.statements.f_labour'), y.labour.net, 'M21'],
+                ...(y.labour.cut ? [[L('ui.money.labour_paid'), y.labour.paid, 'M20', null, 'ins-sub'], [L('ui.money.labour_deducted'), y.labour.cut, 'M7', null, 'ins-sub']] : []),
+                ...(y.badDebts ? [[L('ui.statements.f_bad_debts'), y.badDebts, 'M5']] : []),
+                [L('ui.statements.f_total_expenses'), y.expenses, null, null, 'ins-total'],
+                [L(y.estimate ? 'ui.statements.f_net_profit_estimate' : 'ui.statements.f_net_profit'), y.profit, 'M6', 'profit', 'ins-total']
+            ]],
+            ['ui.statements.s_out', [
+                [L('ui.money.withdrawals'), y.withdrawals, 'M9'], [L('ui.money.personal_expenses'), y.personal, 'M8', 'personalExpenses']
+            ]],
+            [r.ongoing ? 'ui.statements.s_dues_now' : 'ui.statements.s_dues_end', [
+                [L('ui.statements.f_to_receive'), dues.receivable], [L('ui.statements.f_to_pay'), dues.payable]
+            ]]
+        ].map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) }));
+        const notes = this.caveatNotes(perms.profit ? m.caveats : m.caveats.filter(c => c.key === 'dues'));
+        if (!r.ongoing && !isFullHistoryLoaded()) {
+            notes.push(`<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="sr-only">⚠ </span><span class="grow">${esc(t('ui.statements.fy_dues_loaded'))}</span>`
+                + `<button type="button" class="btn btn-ghost btn-sm" data-onclick="statements.loadOlder(null)">${esc(t('ui.money.load_older'))}</button></div>`);
+        }
+        const amount = (v) => (v === null || v === undefined ? '—' : formatRupees(v));
+        const lines = groups.map(g => `<h4 class="st-sec">${esc(t(g.head))}</h4>`
+                + g.lines.map(([label, v, id, perm, cls]) => `<div class="ins-line${cls ? ` ${cls}` : ''}"${perm ? ` data-perm="${perm}"` : ''}><span>${esc(label(lang))}</span><span${id ? ` data-metric-export="${id}"` : ''}>${moneyHtml(v)}</span></div>`).join('')).join('');
+        const share = [title, span, ...groups.flatMap(g => g.lines.map(([label, v]) => `${plainLabel(label(lang))}: ${amount(v)}`))].join('\n');
+        const csvRows = groups.flatMap(g => g.lines.map(([label, v]) => [t(g.head, null, cl), plainLabel(label(cl)), v === null || v === undefined ? '' : v]));
+        const head = `<h3 class="st-title">${esc(title)}</h3>`;
+        // The printed copy names its dates (for the CA); on screen the FY chip says it
+        return {
+            title, html: head + lines + warningNotesHtml('st-fy', 'stFyWarn', notes), printHtml: `${head}<p>${esc(span)}</p>${lines}${notes.join('')}`, share,
+            csvHeader: [t('ui.statements.section', null, cl), t('ui.statements.what', null, cl), t('ui.money.amount', null, cl)], csvRows
+        };
     },
 
     renderParty() {
@@ -435,7 +593,7 @@ export const StatementsManager = {
         const cl = this.csvLang();
         const tc = (k) => t(k, null, cl);
         const csvHeader = [tc('ui.statements.date'), tc('ui.statements.what'), tc('ui.statements.bill_no'), tc(soldKey), tc('ui.statements.paid_col'), tc('ui.statements.balance')];
-        const csvRows = rows.map(e => [toLocalISODate(new Date(e.t)), this.kindLabel(e.kind, cl), e.billNo, e.debit || '', e.credit || '', e.balance]);
+        const csvRows = rows.map(e => [csvDay(e.t), this.kindLabel(e.kind, cl), e.billNo, e.debit || '', e.credit || '', e.balance]);
         return { title, html, printHtml, share, caption, statement, phone: l.phone, csvHeader, csvRows };
     },
 
@@ -470,7 +628,7 @@ export const StatementsManager = {
             + `<div class="ins-scroll" tabindex="0" role="region" aria-label="${esc(title)}"><table class="table"><thead><tr><th>${esc(t('ui.statements.date'))}</th><th>${esc(t('ui.statements.what'))}</th><th class="num">${esc(t('ui.insights.kg'))}</th><th class="num">${esc(t('ui.statements.stock_kg'))}</th>${showCost ? `<th class="num" data-perm="purchaseRates">${esc(t('ui.statements.avg_cost'))}</th>` : ''}</tr></thead><tbody>${body || `<tr><td colspan="5">${esc(t('ui.statements.nothing'))}</td></tr>`}</tbody></table></div>`;
         const share = [title, closingText('ratePaise')].join('\n');
         const csvHeader = [tc('ui.statements.date'), tc('ui.statements.what'), tc('ui.statements.bill_no'), tc('ui.insights.party'), tc('ui.insights.kg'), tc('ui.statements.rate'), tc('ui.statements.stock_kg'), ...(showCost ? [tc('ui.statements.avg_cost')] : [])];
-        const csvRows = l.rows.map(r => [r.t ? toLocalISODate(new Date(r.t)) : '', this.kindLabel(r.kind, cl), r.billNo, r.party, r.qty, rateOf(r), r.balanceQty, ...(showCost ? [r.avgCost] : [])]);
+        const csvRows = l.rows.map(r => [csvDay(r.t), this.kindLabel(r.kind, cl), r.billNo, r.party, r.qty, rateOf(r), r.balanceQty, ...(showCost ? [r.avgCost] : [])]);
         return { title, html, share, csvHeader, csvRows };
     },
 
@@ -484,17 +642,24 @@ export const StatementsManager = {
         if (!this.covered(from)) return this.notLoaded(label, from);
         const rows = exportLines(this.src(), AppState.items || [], { from, to });
         const bills = new Set(rows.map(r => `${r.type}|${r.billNo}|${r.date}`)).size;
-        const html = `<h3 class="st-title">${esc(title)}</h3><p>${esc(t('ui.statements.csv_ready', { lines: tn('ui.statements.n_lines', rows.length), bills: tn('ui.statements.n_bills', bills) }))}</p>`;
+        const html = `<p>${esc(t('ui.statements.csv_ready', { lines: tn('ui.statements.n_lines', rows.length), bills: tn('ui.statements.n_bills', bills) }))}</p>`;
         const cl = this.csvLang();
         const rates = this.perms().purchaseRates;
-        const csvHeader = ['date', 'type', 'bill_no', 'party', 'item', 'kg', 'rate', 'line_amount', 'labour', 'amount_after_labour', 'bill_total', 'cash', 'online', 'due']
+        const csvHeader = ['date', 'time', 'type', 'bill_no', 'party', 'item', 'kg', 'rate', 'line_amount', 'labour', 'amount_after_labour', 'bill_total', 'cash', 'online', 'due']
             .map(k => t(`ui.statements.csv_${k}`, null, cl));
         // Without purchaseRates the purchase lines keep kg and the bill's money, not the rate per kg.
         const csvRows = rows.map(r => {
             const hide = r.type === 'purchase' && !rates;
-            return [r.date, this.kindLabel(r.type, cl), r.billNo, r.party, r.item, r.qty, hide ? '' : r.rate, hide ? '' : r.lineAmount, r.labour, hide ? '' : r.amount, r.billTotal, r.cash, r.online, r.due];
+            return [csvDay(r.date), csvTime(r.date), this.kindLabel(r.type, cl), r.billNo, r.party, r.item, r.qty, hide ? '' : r.rate, hide ? '' : r.lineAmount, r.labour, hide ? '' : r.amount, r.billTotal, r.cash, r.online, r.due];
         });
-        return { title, html, share: `${title}\n${t('ui.statements.csv_ready', { lines: tn('ui.statements.n_lines', rows.length), bills: tn('ui.statements.n_bills', bills) })}`, csvHeader, csvRows };
+        // Printed: totals per bill type first (bills = rows with a bill total), then every CSV row in the CSV's columns (landscape).
+        const money = new Set([7, 8, 9, 10, 11, 12, 13, 14]);
+        const sumCols = [11, 12, 13, 14];
+        const totals = groupTotals(csvRows, r => r[2], sumCols, r => r[11] !== '');
+        const printHtml = `<h3 class="st-title">${esc(title)}</h3>`
+            + (csvRows.length ? printTable([csvHeader[2], t('ui.statements.csv_bills', null, cl), ...sumCols.map(i => csvHeader[i])], totals, new Set([1, 2, 3, 4, 5])) + '<p></p>' : '')
+            + printTable(csvHeader, csvRows, new Set([6, ...money]));
+        return { title, html, printHtml, landscape: true, share: `${title}\n${t('ui.statements.csv_ready', { lines: tn('ui.statements.n_lines', rows.length), bills: tn('ui.statements.n_bills', bills) })}`, csvHeader, csvRows };
     },
 
     renderAccountant() {
@@ -506,15 +671,31 @@ export const StatementsManager = {
         const title = `${t('ui.statements.accountant')} · ${label}`;
         if (!this.covered(from)) return this.notLoaded(label, from);
         const sessions = this.sessions({ from, to });
-        const rows = accountantLines(this.src(), { from, to }, { sessions: sessions.list });
-        const bills = rows.filter(r => r.entry === 'bill').length;
-        const ready = t('ui.statements.accountant_ready', { bills: tn('ui.statements.n_bills', bills), payments: tn('ui.statements.n_payments', rows.length - bills) });
-        const html = `<h3 class="st-title">${esc(title)}</h3>${this.duesCaveat(sessions)}`
-            + `<p>${esc(ready)}</p>`
-            + `<p class="ins-hint">${esc(t('ui.statements.accountant_hint'))}</p>`;
+        const rows = accountantLines(this.src(), { from, to }, { sessions: sessions.list, personal: this.perms().personalExpenses });
+        const count = (entry) => rows.filter(r => entry.includes(r.entry)).length;
+        // Only the kinds there are: "3 bills, 1 withdrawal ready."
+        const parts = [
+            ['ui.statements.n_bills', count(['bill'])], ['ui.statements.n_payments', count(['payment_received', 'payment_made'])],
+            ['ui.statements.n_expenses', count(['expense', 'personal_expense'])], ['ui.statements.n_withdrawals', count(['withdrawal'])]
+        ].filter(([, n]) => n > 0).map(([k, n]) => tn(k, n));
+        const ready = parts.length ? t('ui.statements.accountant_ready', { list: parts.join(', ') }) : t('ui.statements.nothing');
+        const html = this.duesCaveat(sessions)
+            + `<div class="st-ready"><span>${esc(ready)}</span>${infoTipHtml(t('ui.statements.accountant_hint'))}</div>`;
         const blank = (v) => (v === null || v === undefined ? '' : v);
-        const csvRows = rows.map(r => [isoMinute(r.t), r.entry, r.billType, r.billNo, r.party, blank(r.total), r.cash, r.online, blank(r.due), blank(r.payment)]);
-        return { title, html, share: `${title}\n${ready}`, csvHeader: [...ACCOUNTANT_COLUMNS], csvRows, csvLang: 'en' };
+        const noteOf = (r) => (r.entry === 'withdrawal' ? withdrawalNoteText(r.note, 'en') : r.note);
+        const csvRows = rows.map(r => [csvDay(r.t), csvTime(r.t), r.entry, r.billType, r.billNo, r.party, blank(r.total), r.cash, r.online, blank(r.due), blank(r.payment), r.category, noteOf(r)]);
+        const csvHeader = [...ACCOUNTANT_COLUMNS];
+        // Printed: per-entry totals first, then every CSV row in the CSV's columns and order (landscape).
+        const col = (k) => csvHeader.indexOf(k);
+        const sumCols = ['bill_total', 'cash', 'online', 'due', 'payment_amount'];
+        // One row per entry, and per bill type for bills: sales and purchases are never added together
+        const totalRows = groupTotals(csvRows, r => [r[col('entry')], r[col('bill_type')]].filter(Boolean).join(' · '), sumCols.map(col));
+        const printHtml = `<h3 class="st-title">${esc(title)}</h3>${this.duesCaveat(sessions)}`
+            + (csvRows.length
+                ? printTable(['entry', 'count', ...sumCols], totalRows, new Set([1, 2, 3, 4, 5, 6])) + '<p></p>'
+                    + printTable(csvHeader, csvRows, new Set(sumCols.map(col)))
+                : `<p>${esc(t('ui.statements.nothing'))}</p>`);
+        return { title, html, printHtml, landscape: true, share: `${title}\n${ready}`, csvHeader, csvRows, csvLang: 'en' };
     },
 
     // ---- share (owner only, confirmed, stamped and audited: services/exporter.js, #103)
@@ -576,13 +757,19 @@ export const StatementsManager = {
         });
     },
 
-    /** Print / PDF. The party ledger prints the customer's copy: shop name on top, no stamp or internal checks (ST-3). */
+    /** Print / PDF: the rows, never a summary line. The party ledger prints the customer's copy: shop name on top, no stamp or internal checks (ST-3). */
     async print() {
         if (!this.current) return false;
         if (this.kind === 'party' && this.current.printHtml && Exporter.allowed() && !(await this.completeParty())) return false;
         const cur = this.current;
-        return this.exportJob('print', (stamp) => Exporter.printPage({
-            title: cur.title, html: cur.printHtml || cur.html, stampText: cur.printHtml ? '' : stampLine(stamp), lang: getLang()
-        }));
+        const customerCopy = this.kind === 'party' && !!cur.printHtml;
+        return this.exportJob('print', (stamp) => {
+            const { head, foot } = printStamp(stamp, cur.title);
+            // The header line names the shop, the statement and its period once, so the page's own title is left out
+            const html = customerCopy ? cur.printHtml : (cur.printHtml || cur.html).replace(/<h3 class="st-title">[\s\S]*?<\/h3>/, '');
+            return Exporter.printPage({
+                title: cur.title, html, stampText: customerCopy ? '' : head, footText: customerCopy ? '' : `${t('ui.export.stamp_at')}: ${foot}`, landscape: !!cur.landscape, lang: getLang()
+            });
+        });
     }
 };

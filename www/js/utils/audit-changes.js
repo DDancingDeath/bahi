@@ -42,7 +42,7 @@ const has = (/** @type {*} */ v) => v !== undefined && v !== null && v !== '';
  * @type {Object<string, string>}
  */
 const EXPORT_KIND_KEYS = {
-    day: 'ui.statements.day_book', month: 'ui.statements.month', party: 'ui.statements.party', item: 'ui.statements.item',
+    day: 'ui.statements.day_book', month: 'ui.statements.month', fy: 'ui.statements.fy', party: 'ui.statements.party', item: 'ui.statements.item',
     csv: 'ui.statements.csv', accountant: 'ui.statements.accountant', audit: 'ui.admin.col_audit_logs', errors: 'ui.diag.tab_errors', ask: 'ui.ask.title'
 };
 /** @type {Object<string, string>} */

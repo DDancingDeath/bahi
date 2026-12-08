@@ -13,9 +13,9 @@ import { StatementsManager } from '../modules/statements.js';
 import { MoneyManager } from '../modules/money.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { AppState } from '../utils/state.js';
-import { dayBook, partyLedger, partyChoices, ledgerRange, itemLedger, exportLines, accountantLines, toCsv, csvCell, plainLabel, isoMinute, CSV_ENGLISH_KEY } from '../utils/statements.js';
+import { dayBook, partyLedger, partyChoices, ledgerRange, itemLedger, exportLines, accountantLines, toCsv, csvCell, plainLabel, isoMinute, csvDay, csvTime, CSV_ENGLISH_KEY, fyStartYear, fyRange, duesAt, yearStatement } from '../utils/statements.js';
 import { t } from '../i18n/index.js';
-import { moneySummary } from '../utils/business-metrics.js';
+import { moneySummary, outstandingTotals } from '../utils/business-metrics.js';
 import { normalizePartyName } from '../utils/aging.js';
 import { computeStock } from '../utils/stock-replay.js';
 import * as openExternalMod from '../utils/open-external.js';
@@ -196,10 +196,10 @@ describe('Statements: CSV language, dates and permissions', () => {
         expect(document.querySelector('#statementsControls .ins-period [data-onclick="statements.stepMonth(1)"]').disabled).toBe(true);
     });
 
-    test('day-book CSV writes ISO dates (YYYY-MM-DD HH:mm); month CSV labels have no = or − signs', () => {
+    test('day-book CSV writes the day (DD-Mon-YYYY) and the time (HH:mm) apart; month CSV labels have no = or − signs', () => {
         StatementsManager.open('day');
         const cur = StatementsManager.current;
-        cur.csvRows.filter(r => r[0]).forEach(r => expect(r[0]).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/));
+        cur.csvRows.filter(r => r[0]).forEach(r => { expect(r[0]).toMatch(/^\d{2}-[A-Z][a-z]{2}-\d{4}$/); expect(r[1]).toMatch(/^\d{2}:\d{2}$/); });
         StatementsManager.open('month');
         StatementsManager.current.csvRows.forEach(r => expect(r[0]).not.toMatch(/^[=−+-]/));
     });
@@ -214,7 +214,7 @@ describe('Statements: CSV language, dates and permissions', () => {
         expect(hiHeader).not.toMatch(/[A-Za-z]{3,}/);
         StatementsManager.setCsvEnglish(true);
         expect(localStorage.getItem(CSV_ENGLISH_KEY)).toBe('1');
-        expect(StatementsManager.current.csvHeader[0]).toBe('Time');
+        expect(StatementsManager.current.csvHeader.slice(0, 2)).toEqual(['Date', 'Time']);
         StatementsManager.open('csv');
         expect(StatementsManager.current.csvHeader[0]).toBe(t('ui.statements.csv_date', null, 'en'));
         getLang.mockRestore();
@@ -242,8 +242,8 @@ describe('Statements: CSV language, dates and permissions', () => {
         AppState.settings = { roleAccess: { staff: { reports: true, purchaseRates: false } } };
         const perms = jest.spyOn(StatementsManager, 'perms').mockReturnValue({ profit: true, personalExpenses: true, stockValue: true, purchaseRates: false });
         StatementsManager.open('csv');
-        expect(StatementsManager.current.csvRows.filter(r => r[1] === t('ui.statements.k_purchase')).length).toBeGreaterThan(0);
-        StatementsManager.current.csvRows.filter(r => r[1] === t('ui.statements.k_purchase')).forEach(r => expect(r[6]).toBe(''));
+        expect(StatementsManager.current.csvRows.filter(r => r[2] === t('ui.statements.k_purchase')).length).toBeGreaterThan(0);
+        StatementsManager.current.csvRows.filter(r => r[2] === t('ui.statements.k_purchase')).forEach(r => expect(r[7]).toBe(''));
         perms.mockRestore();
     });
 
@@ -390,7 +390,8 @@ describe('Statements page', () => {
         expect(await StatementsManager.shareWhatsApp()).toBe(true);
         const text = decodeURIComponent(open.mock.calls[0][0].replace('https://wa.me/?text=', ''));
         expect(text.split('\n')[0]).toBe('Gupta Traders');
-        expect(text).toMatch(/Period: Day book · .* · Exported: \d{4}-\d{2}-\d{2} \d{2}:\d{2} · By: Asha$/);
+        expect(text).toMatch(/Period: Day book · .* · Exported: \d{2}-[A-Z][a-z]{2}-\d{4}, \d{2}:\d{2}$/);
+        expect(text).not.toMatch(/Asha/);
         expect(note).toHaveBeenLastCalledWith('EXPORT', expect.objectContaining({ exportKind: 'day', format: 'whatsapp', from: '2026-10-20', to: '2026-10-20', rows: StatementsManager.current.csvRows.length, exportStatus: 'done' }));
         const saved = [];
         jest.spyOn(Exporter, 'saveBlob').mockImplementation(async (blob, name) => { saved.push({ blob, name }); return true; });
@@ -401,9 +402,15 @@ describe('Statements page', () => {
         await StatementsManager.downloadCsv();
         global.Blob = Real;
         const lines = saved[0].blob.text.split('\r\n');
-        expect(lines.slice(0, 2)).toEqual(['\uFEFFShop,Gupta Traders', `Period,2026-10-01 – ${StatementsManager.csvTo}`]);
-        expect(lines[3]).toBe('By,Asha');
-        expect(lines[5]).toBe('date,entry,bill_type,bill_no,party,bill_total,cash,online,due,payment_amount');
+        // Days are DD-Mon-YYYY and the time its own cell, so no spreadsheet shows them month-first; no "By" row.
+        expect(lines.slice(0, 2)).toEqual(['\uFEFFShop,Gupta Traders', `Period,01-Oct-2026 – ${csvDay(StatementsManager.csvTo)}`]);
+        expect(lines[2]).toMatch(/^Exported,"\d{2}-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{4}, \d{2}:\d{2}"$/);
+        expect(lines[3]).toBe('');
+        expect(saved[0].blob.text).not.toMatch(/Asha|^By,/m);
+        expect(lines[4]).toBe('date,time,entry,bill_type,bill_no,party,bill_total,cash,online,due,payment_amount,category,note');
+        const rows = lines.slice(5).filter(Boolean);
+        expect(rows.length).toBeGreaterThan(0);
+        rows.forEach(l => expect(l).toMatch(/^\d{2}-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{4},\d{2}:\d{2},/));
         expect(saved[0].name).toMatch(new RegExp(`^Gupta-Traders_accountant_2026-10-01_${StatementsManager.csvTo}_\\d{8}-\\d{4}\\.csv$`));
         expect(modal).toHaveBeenCalledTimes(3);
     });
@@ -555,7 +562,7 @@ describe('party ledger for a period (ST-1, ST-3)', () => {
         expect(doc.textContent).toMatch(/Matches Dues/);
         expect(StatementsManager.current.printHtml).not.toMatch(/Matches Dues|st-match/);
         expect(StatementsManager.current.printHtml).toMatch(/Sample Shop/);
-        expect(StatementsManager.current.csvRows[0]).toEqual([iso(new Date(2026, 9, 1).getTime()), 'Opening balance', '', '', '', 500]);
+        expect(StatementsManager.current.csvRows[0]).toEqual([csvDay(new Date(2026, 9, 1).getTime()), 'Opening balance', '', '', '', 500]);
         jest.spyOn(AuditService, 'note').mockImplementation(() => {});
         jest.spyOn(UIManager, 'showModal').mockResolvedValue(true);
         const w = { write: jest.fn(), close: jest.fn() };
@@ -591,5 +598,212 @@ describe('party ledger for a period (ST-1, ST-3)', () => {
         expect(pageSlices(0)).toEqual([[0, 0]]);
         expect(pageSlices(5, { first: 3, rest: 4 })).toEqual([[0, 3], [3, 5]]);
         expect(pageSlices(11, { first: 3, rest: 4 })).toEqual([[0, 3], [3, 7], [7, 11]]);
+    });
+});
+
+describe('FY statement (ST7), the accountant CSV with expenses, and the month statement (ST-2, ST-4)', () => {
+    const num = (s) => Number(String(s).replace(/−/g, '-').replace(/[^\d.-]/g, ''));
+    const at = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
+    const iso = (ms) => new Date(ms).toISOString();
+    const sale = (id, t, total, paid) => ({ id, billNumber: id, date: iso(t), timestamp: t, customerName: 'Buyer A', total, grandTotal: total, paymentMode: 'cash', cashAmount: paid, payment: { cash: paid, online: 0, due: total - paid }, items: [] });
+    // A sale, an expense and a withdrawal on each side of the year end (31 Mar 23:30 / 1 Apr 00:00)
+    const edge = () => ({
+        purchases: [], wholesaleSales: [], stockAdjustments: [],
+        retailSales: [sale('R-MAR', at(2026, 3, 31, 23, 30), 1000, 600), sale('R-APR', at(2026, 4, 1), 300, 300)],
+        expenses: [
+            { id: 'e-mar', date: '2026-03-31', amount: 200, type: 'Rent', category: 'business' },
+            { id: 'e-apr', date: '2026-04-01', amount: 70, type: 'Transport', category: 'business', remarks: 'auto' },
+            { id: 'e-own', date: '2026-04-01', amount: 40, category: 'personal' }
+        ],
+        withdrawals: [{ id: 'w-mar', date: '2026-03-31', amount: 500, purpose: 'personal' }, { id: 'w-apr', date: '2026-04-01', amount: 900, purpose: 'Home' }]
+    });
+
+    test('FY boundaries: 31 Mar belongs to the year before, 1 Apr 00:00 starts the new one', () => {
+        expect(fyStartYear(at(2026, 3, 31, 23, 59))).toBe(2025);
+        expect(fyStartYear(at(2026, 4, 1))).toBe(2026);
+        expect(fyStartYear(at(2027, 1, 15))).toBe(2026);
+        expect(fyRange(2025)).toEqual({ from: at(2025, 4, 1), to: at(2026, 4, 1) });
+        const src = edge();
+        const year = (y) => yearStatement(moneySummary({ ...src, base: { state: {}, from: -Infinity } }, fyRange(y)));
+        expect(year(2025)).toMatchObject({ sales: 1000, withdrawals: 500, expenses: 200 });
+        expect(year(2026)).toMatchObject({ sales: 300, withdrawals: 900, expenses: 70, personal: 40 });
+        const acc = (y) => accountantLines(src, fyRange(y)).map(r => `${r.entry}:${r.billNo || r.category}`);
+        expect(acc(2025)).toEqual(['expense:Rent', 'withdrawal:', 'bill:R-MAR']);
+        expect(acc(2026).sort()).toEqual(['bill:R-APR', 'expense:Transport', 'personal_expense:personal', 'withdrawal:']);
+    });
+
+    test('dues at the year end count what was open on 31 Mar, not payments made after it', () => {
+        const src = edge();
+        src.retailSales[0].payments = [{ id: 'p1', cash: 400, online: 0, at: at(2026, 4, 2, 10) }];
+        src.retailSales[0].payment = { cash: 1000, online: 0, due: 0 };
+        expect(duesAt(src, fyRange(2025).to).receivable).toBe(400);
+        expect(duesAt(src, Infinity).receivable).toBe(outstandingTotals(src).receivable.total);
+    });
+
+    test('the year adds up: gross profit − expenses (by category, labour, written off) = net profit; withdrawals are not expenses', () => {
+        const r = { from: fyRange(2026).from, to: NOW + 1 };
+        const m = moneySummary({ ...data, base: { state: {}, from: -Infinity } }, r);
+        const y = yearStatement(m);
+        expect(m.M9).toBeGreaterThan(0);
+        expect(y.withdrawals).toBe(m.M9);
+        expect(y.expenses).toBeCloseTo(m.M4.total - m.M7 + m.M5, 2);
+        expect(y.gross - y.expenses).toBeCloseTo(y.profit, 2);
+        expect(y.categories.reduce((a, c) => a + c.total, 0) + y.labour.paid).toBeCloseTo(m.M4.total, 2);
+        // D-038: profit's labour is paid − cut from bills, so the cut is not lost from the year
+        expect(y.labour.net).toBeCloseTo(y.labour.paid - m.M7, 2);
+        expect(y.profit).toBeCloseTo(m.M6.total, 2);
+    });
+
+    test('accountant CSV has every expense and withdrawal of the range (category, note), adding up to Money', () => {
+        const r = { from: new Date(2026, 9, 1).getTime(), to: NOW + 1 };
+        const lines = accountantLines(data, r);
+        const m = moneySummary({ ...data, base: { state: {}, from: -Infinity } }, r);
+        const sum = (entries) => lines.filter(x => entries.includes(x.entry)).reduce((a, x) => a + x.payment, 0);
+        expect(sum(['expense'])).toBeCloseTo(m.M4.total, 2);
+        expect(sum(['personal_expense'])).toBeCloseTo(m.M8.total, 2);
+        expect(sum(['withdrawal'])).toBeCloseTo(m.M9, 2);
+        lines.filter(x => x.entry === 'expense').forEach(x => expect(x.category).not.toBe(''));
+        expect(accountantLines(data, r, { personal: false }).some(x => x.entry === 'personal_expense')).toBe(false);
+        StatementsManager.set('csvFrom', '2026-10-01');
+        StatementsManager.open('accountant');
+        const cur = StatementsManager.current;
+        expect(cur.csvHeader.slice(-2)).toEqual(['category', 'note']);
+        expect(cur.csvRows.filter(row => row[2] === 'withdrawal').length).toBe(lines.filter(x => x.entry === 'withdrawal').length);
+        expect(document.querySelector('#statementsDoc .ins-hint')).toBeNull();
+        expect(document.querySelector('#statementsDoc .info-tip')).not.toBeNull();
+    });
+
+    test('CSV days are DD-Mon-YYYY (never month-first in any spreadsheet locale) and times HH:mm, in their own cells', () => {
+        expect(csvDay(at(2026, 12, 4, 8, 20))).toBe('04-Dec-2026');
+        expect(csvTime(at(2026, 12, 4, 8, 20))).toBe('08:20');
+        expect(csvTime(at(2026, 12, 4, 20, 5))).toBe('20:05');
+        expect(csvDay('2026-04-12')).toBe('12-Apr-2026');
+        expect(csvDay('2026-04-12 21:05')).toBe('12-Apr-2026');
+        expect(csvTime('2026-04-12 21:05')).toBe('21:05');
+        expect(csvTime('2026-04-12')).toBe('');
+        expect([csvDay(null), csvTime(null), csvDay('')]).toEqual(['', '', '']);
+    });
+
+    test('every printout carries its rows, not a summary line; the CSV exports print their CSV columns in order, totals first', async () => {
+        jest.spyOn(AuditService, 'note').mockImplementation(() => {});
+        jest.spyOn(UIManager, 'showModal').mockResolvedValue(true);
+        const printed = [];
+        jest.spyOn(Exporter, 'printPage').mockImplementation((page) => { printed.push(page); return true; });
+        const printOf = async (kind) => {
+            StatementsManager.open(kind);
+            printed.length = 0;
+            expect(await StatementsManager.print()).toBe(true);
+            return printed[0];
+        };
+        StatementsManager.set('csvFrom', '2026-10-01');
+        const acc = await printOf('accountant');
+        const cur = StatementsManager.current;
+        expect(cur.csvRows.length).toBeGreaterThan(3);
+        const doc = document.createElement('div');
+        doc.innerHTML = acc.html;
+        const tables = doc.querySelectorAll('table');
+        expect(tables.length).toBe(2);
+        expect([...tables[0].querySelectorAll('th')].map(th => th.textContent)).toEqual(['entry', 'count', 'bill_total', 'cash', 'online', 'due', 'payment_amount']);
+        expect([...tables[1].querySelectorAll('th')].map(th => th.textContent)).toEqual(cur.csvHeader);
+        const body = [...tables[1].querySelectorAll('tbody tr')];
+        expect(body.length).toBe(cur.csvRows.length);
+        body.forEach((tr, i) => {
+            const cells = [...tr.children].map(td => td.textContent);
+            expect(cells.slice(0, 6)).toEqual(cur.csvRows[i].slice(0, 6).map(v => String(v ?? '')));
+        });
+        ['expense', 'withdrawal'].forEach(e => expect(body.some(tr => tr.children[2].textContent === e)).toBe(true));
+        // Totals first, per bill type: sales and purchases are never added together
+        const totals = [...tables[0].querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => td.textContent));
+        const types = [...new Set(cur.csvRows.filter(r => r[2] === 'bill').map(r => r[3]))];
+        expect(types.length).toBeGreaterThan(1);
+        types.forEach(type => {
+            const row = totals.find(c => c[0] === `bill · ${type}`);
+            const of = cur.csvRows.filter(r => r[2] === 'bill' && r[3] === type);
+            expect(num(row[1])).toBe(of.length);
+            expect(num(row[2])).toBeCloseTo(of.reduce((a, r) => a + Number(r[6]), 0), 2);
+        });
+        expect(totals.some(c => c[0] === 'bill')).toBe(false);
+        expect(acc.landscape).toBe(true);
+        // "Shop · statement · period" once; no page title repeating it, no "By"
+        expect(acc.stampText.endsWith(` · ${cur.title}`)).toBe(true);
+        expect(acc.html).not.toContain(cur.title);
+        expect(acc.stampText + acc.footText).not.toMatch(/Asha|By:/);
+        expect(acc.footText).toMatch(/^Exported: \d{2}-[A-Z][a-z]{2}-\d{4}, \d{2}:\d{2}$/);
+        const csv = await printOf('csv');
+        doc.innerHTML = csv.html;
+        const csvTables = doc.querySelectorAll('table');
+        expect(csvTables[1].querySelectorAll('tbody tr').length).toBe(StatementsManager.current.csvRows.length);
+        expect([...csvTables[1].querySelectorAll('thead th')].map(th => th.textContent)).toEqual(StatementsManager.current.csvHeader);
+        // Totals per type (Purchase / Retail / Wholesale), not one sum of all bills
+        const kinds = new Set(StatementsManager.current.csvRows.map(r => r[2]));
+        expect(csvTables[0].querySelectorAll('tbody tr').length).toBe(kinds.size);
+        for (const kind of ['day', 'month', 'fy', 'party', 'item']) {
+            const page = await printOf(kind);
+            doc.innerHTML = page.html;
+            expect(doc.querySelectorAll('tbody tr, .ins-line').length).toBeGreaterThan(1);
+        }
+    });
+
+    test('FY statement page: Money\'s figures of the year, withdrawals apart, printable with its dates', async () => {
+        StatementsManager.open('fy');
+        expect(StatementsManager.fy).toBe(2026);
+        const m = moneySummary({ ...data, base: { state: {}, from: -Infinity } }, { from: fyRange(2026).from, to: NOW + 1 });
+        const val = (id) => num(document.querySelector(`#statementsDoc [data-metric-export="${id}"]`).textContent);
+        expect(val('M1')).toBe(Math.round(m.M1.total));
+        expect(val('M6')).toBe(Math.round(m.M6.total));
+        expect(val('M9')).toBe(Math.round(m.M9));
+        expect(document.getElementById('statementsDoc').textContent).toMatch(/Dues today/);
+        StatementsManager.stepFy(-1);
+        expect(StatementsManager.fy).toBe(2025);
+        StatementsManager.stepFy(1);
+        StatementsManager.stepFy(1);
+        expect(StatementsManager.fy).toBe(2026);
+        jest.spyOn(AuditService, 'note').mockImplementation(() => {});
+        const doc = { write: jest.fn(), close: jest.fn() };
+        jest.spyOn(window, 'open').mockReturnValue({ document: doc, print: jest.fn() });
+        await StatementsManager.print();
+        expect(doc.write.mock.calls[0][0]).toMatch(/Year statement \(FY\) · FY 2026-27/);
+        expect(doc.write.mock.calls[0][0]).toMatch(/1 Apr 2026/);
+    });
+
+    test('Money › Print on a financial year opens this FY statement', async () => {
+        const { setInsightsContext } = await import('../utils/insights-context.js');
+        setInsightsContext({ preset: 'last-fy' });
+        const selectFy = jest.fn();
+        const showTab = jest.fn();
+        window.app = { statements: { selectFy }, nav: { showTab } };
+        expect(await MoneyManager.printSummary()).toBe(true);
+        expect(selectFy).toHaveBeenCalledWith(2025);
+        expect(showTab).toHaveBeenCalledWith('statements-fy');
+        // A manager can't print or export Statements: Money prints its own summary
+        const own = jest.spyOn(MoneyManager, 'summaryNow').mockReturnValue(null);
+        jest.spyOn(UIManager, 'showToast').mockImplementation(() => {});
+        AppState.userRole = 'manager';
+        AppState.settings = { roleAccess: { manager: { finance: true, reports: true } } };
+        showTab.mockClear();
+        await MoneyManager.printSummary();
+        expect(showTab).not.toHaveBeenCalled();
+        expect(own).toHaveBeenCalled();
+        delete window.app;
+        setInsightsContext({ preset: 'this-month' });
+    });
+
+    test('month statement: "(estimate)" while a cost is unknown, its warnings in one closed row, an empty month in one line', () => {
+        AppState.items = [{ id: 'i', name: 'Rice' }];
+        AppState.purchaseHistory = [];
+        AppState.salesHistory = [];
+        AppState.stockAdjustments = [];
+        AppState.expensesHistory = [];
+        AppState.withdrawalsHistory = [];
+        AppState.retailSalesHistory = [{ id: 'r', billNumber: 'R-1', date: '2026-10-05', timestamp: at(2026, 10, 5, 10), total: 50, grandTotal: 50, cashAmount: 50, items: [{ itemId: 'i', name: 'Rice', qty: 2, rate: 25, total: 50 }] }];
+        StatementsManager.open('month');
+        const doc = document.getElementById('statementsDoc');
+        expect(doc.textContent).toContain(t('ui.money.profit_eq_estimate'));
+        const warn = doc.querySelectorAll('.page-warning');
+        expect(warn.length).toBe(1);
+        expect(warn[0].querySelector('.disclosure-body').hidden).toBe(true);
+        StatementsManager.set('month', '2026-08');
+        expect(doc.querySelectorAll('.ins-line').length).toBe(0);
+        expect(doc.querySelector('.empty').textContent).toBe('No activity in Aug 2026');
     });
 });

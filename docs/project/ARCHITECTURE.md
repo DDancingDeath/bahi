@@ -189,6 +189,7 @@ the migration. **Inline** = computed inside a page module.
 | RENT-13 | `rent-math.moveMonthRent`, `moveMonthSplit`, `oldMonth`, `changeUnitPlan` (`proRateRent`); rent-unit.js only shows and saves them | same |
 | ST1, ST3, ST4, ST5 | `statements.dayBook`, `partyLedger`, `itemLedger`, `exportLines` / `toCsv` | same |
 | ST2 | `business-metrics.moneySummary` for one month (modules/statements.js) | same |
+| ST7 | `business-metrics.moneySummary` for one financial year + `utils/statements.yearStatement` / `duesAt` (modules/statements.js) | same |
 | M1, M2, M3, M4, M5, M6, M7, M8, M9, M10, M12, M13, M14, M16, M17 | `business-metrics.moneySummary`; M14 per day (Money › Cash chart) `business-metrics.netMoneyByDay`; per-₹100 display rounding `roundTo` | same |
 | M11 | `business-metrics.profitPerDay` + `month-snapshots.figuresFromSnapshot` | same |
 | M15 | `business-metrics.netWorth`, accounts term `business-metrics.accountsTotal` (shared list `accountsList`, read and written by `firebase/repos/worth-accounts.js`, #74) | same |

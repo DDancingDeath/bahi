@@ -42,14 +42,14 @@ afterEach(() => {
 describe('the export stamp (#103)', () => {
     const stamp = exportStamp({ shop: 'Gupta Traders', period: { from: '2026-10-01', to: '2026-10-31' }, at: AT, user: 'Asha' });
 
-    test('CSV: shop, period, export time and user on top, a blank row, then the header and rows (formulas neutralised)', () => {
+    test('CSV: shop, period and export day / time on top (DD-Mon-YYYY, time apart, no user), a blank row, then the header and rows (formulas neutralised)', () => {
         const csv = stampedCsv(['party', 'amount'], [['=cmd', 50]], stamp, 'en');
-        expect(csv.split('\r\n')).toEqual(['\uFEFFShop,Gupta Traders', 'Period,2026-10-01 – 2026-10-31', 'Exported,2026-11-01 21:05', 'By,Asha', '', 'party,amount', "'=cmd,50", '']);
+        expect(csv.split('\r\n')).toEqual(['\uFEFFShop,Gupta Traders', 'Period,01-Oct-2026 – 31-Oct-2026', 'Exported,"01-Nov-2026, 21:05"', '', 'party,amount', "'=cmd,50", '']);
     });
 
     test('labels follow the language asked for; one line for shared text', () => {
-        expect(stampPairs(stamp, 'hi').map(p => p[0])).toEqual(['दुकान', 'अवधि', 'निकाला गया', 'किसने']);
-        expect(stampLine(stamp, 'en')).toBe('Shop: Gupta Traders · Period: 2026-10-01 – 2026-10-31 · Exported: 2026-11-01 21:05 · By: Asha');
+        expect(stampPairs(stamp, 'hi').map(p => p[0])).toEqual(['दुकान', 'अवधि', 'निकाला गया']);
+        expect(stampLine(stamp, 'en')).toBe('Shop: Gupta Traders · Period: 01-Oct-2026 – 31-Oct-2026 · Exported: 01-Nov-2026, 21:05');
     });
 
     test('file name: shop (any script), kind, period, time; one day once', () => {
@@ -175,8 +175,8 @@ describe('Diagnostics exports', () => {
         ];
         expect(await DiagnosticsManager.exportAuditCsv()).toBe(true);
         const lines = saved[0].text.split('\r\n');
-        expect(lines[5]).toBe('Time,Action,Who,Details');
-        expect(lines[6]).toMatch(/^2026-10-31 10:00,Void bill,Ravi.*R-7.*typo/);
+        expect(lines[4]).toBe('Time,Action,Who,Details');
+        expect(lines[5]).toMatch(/^2026-10-31 10:00,Void bill,Ravi.*R-7.*typo/);
         expect(saved[0].name).toMatch(/^Gupta-Traders_audit_2026-10-30_2026-10-31_\d{8}-\d{4}\.csv$/);
         expect(note).toHaveBeenLastCalledWith('EXPORT', expect.objectContaining({ exportKind: 'audit', format: 'csv', from: '2026-10-30', to: '2026-10-31', rows: 2, exportStatus: 'done' }));
     });
@@ -189,9 +189,9 @@ describe('Diagnostics exports', () => {
         DiagnosticsManager.auditLogs = [{ action: 'VOID_BILL', userId: 'u1', userName: 'Ravi', timestamp: new Date(2026, 9, 31, 10, 0).getTime(), details: { billNumber: 'R-7' } }];
         await DiagnosticsManager.exportAuditCsv();
         const lines = saved[0].text.split('\r\n');
-        expect(lines.slice(0, 4).map(l => l.replace('\uFEFF', '').split(',')[0])).toEqual(['Shop', 'Period', 'Exported', 'By']);
-        expect(lines[5]).toBe('Time,Action,Who,Details');
-        expect(lines[6]).toMatch(/Void bill,Ravi \(Manager\),Bill: R-7/);
+        expect(lines.slice(0, 3).map(l => l.replace('\uFEFF', '').split(',')[0])).toEqual(['Shop', 'Period', 'Exported']);
+        expect(lines[4]).toBe('Time,Action,Who,Details');
+        expect(lines[5]).toMatch(/Void bill,Ravi \(Manager\),Bill: R-7/);
         expect(saved[0].text).not.toMatch(/[\u0900-\u097F]/);
         const doc = { write: jest.fn(), close: jest.fn() };
         jest.spyOn(window, 'open').mockReturnValue({ document: doc, print: jest.fn() });
