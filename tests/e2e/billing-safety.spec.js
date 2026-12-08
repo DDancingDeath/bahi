@@ -157,6 +157,8 @@ test('WhatsApp on the bill form shares a draft marked "not saved" and saves noth
     await shot(page, testInfo, 'S10-share-draft-button');
     await page.evaluate(() => { window.__opened = []; window.open = (url) => { window.__opened.push(url); return {}; }; });
     await clickAfterTyping(page, '[data-onclick="billing.shareSaleWhatsApp()"]');
+    // The picture is drawn first (async); its text fallback opens the chat after that
+    await expect.poll(() => page.evaluate(() => window.__opened.length), { timeout: 15000 }).toBeGreaterThan(0);
     const [url] = await page.evaluate(() => window.__opened);
     expect(decodeURIComponent(url)).toContain('*Sale bill* (DRAFT, not saved)');
     expect((await listDocs('dev_retailSales')).find(d => d.customerName === customer)).toBeUndefined();
