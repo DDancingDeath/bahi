@@ -550,7 +550,7 @@ export function reportSheets(report, { lang, stamp }) {
         name: sheetName(tl('ui.ask.sheet_summary'), used),
         rows: [
             [tl(`ui.ask.sheet_title_${report.billType}`)],
-            ...stamp.map(row => [...row]),
+            ...stamp.map(([k, v]) => [k, v]),
             ...(report.party ? [[tl('ui.ask.col_party'), report.party]] : []),
             [],
             summaryHead,

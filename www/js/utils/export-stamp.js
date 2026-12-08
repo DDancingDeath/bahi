@@ -30,12 +30,12 @@ export function exportStamp({ shop, period = {}, at, user }) {
 }
 
 /**
- * The stamp as rows (label, value…), in `lang`: shop, period, exported day and time. Days are
- * 'DD-Mon-YYYY' and the time its own cell (csvDay / csvTime) so no spreadsheet reads them month-first.
- * Who exported it is in the audit row only, not on a file that may leave the shop.
+ * The stamp as label / value pairs, in `lang`: shop, period, export day and time. Days are 'DD-Mon-YYYY'
+ * (csvDay), never read month-first; "08-Dec-2026, 18:30" stays text in Excel (with no comma it becomes a
+ * m/d/yyyy date), so it shows in full. Who exported it is in the audit row only, not on a file that may leave the shop.
  * @param {ReturnType<typeof exportStamp>} stamp
  * @param {'en'|'hi'} [lang]
- * @returns {Array<string[]>}
+ * @returns {Array<[string, string]>}
  */
 export function stampPairs(stamp, lang) {
     const tl = (/** @type {string} */ k) => t(k, null, lang);
@@ -44,18 +44,18 @@ export function stampPairs(stamp, lang) {
     return [
         [tl('ui.export.stamp_shop'), stamp.shop],
         [tl('ui.export.stamp_period'), period],
-        [tl('ui.export.stamp_at'), csvDay(stamp.at), csvTime(stamp.at)]
+        [tl('ui.export.stamp_at'), `${csvDay(stamp.at)}, ${csvTime(stamp.at)}`]
     ];
 }
 
 /**
- * The stamp as one line ("Shop: … · Period: … · Exported: 08-Dec-2026 18:30"), for a shared text.
+ * The stamp as one line ("Shop: … · Period: … · Exported: 08-Dec-2026, 18:30"), for a shared text.
  * @param {ReturnType<typeof exportStamp>} stamp
  * @param {'en'|'hi'} [lang]
  * @returns {string}
  */
 export function stampLine(stamp, lang) {
-    return stampPairs(stamp, lang).map(([k, ...v]) => `${k}: ${v.join(' ')}`).join(' · ');
+    return stampPairs(stamp, lang).map(([k, v]) => `${k}: ${v}`).join(' · ');
 }
 
 /**
@@ -66,7 +66,7 @@ export function stampLine(stamp, lang) {
  * @returns {{head: string, foot: string}}
  */
 export function printStamp(stamp, title) {
-    return { head: [stamp.shop, title].filter(Boolean).join(' · '), foot: `${csvDay(stamp.at)} ${csvTime(stamp.at)}` };
+    return { head: [stamp.shop, title].filter(Boolean).join(' · '), foot: `${csvDay(stamp.at)}, ${csvTime(stamp.at)}` };
 }
 
 /**

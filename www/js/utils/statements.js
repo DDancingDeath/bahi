@@ -7,7 +7,7 @@
  * @module utils/statements
  */
 
-import { billsInRange } from './finance-calc.js';
+import { billsInRange, profitOf } from './finance-calc.js';
 import { activeBills, activeExpenses, activityBills, billLabour, billTotal, isOpeningRecord, isOnlineExpense, isPersonalExpense, openingAmount, outstandingDue, readLineItem, round2, soldBelowCost } from './money.js';
 import { saleTimePayment, entryParts, entryTime, dueEvents } from './due-payments.js';
 import { collectEvents, createItemKeyResolver, replayWithValues, eventTime } from './stock-replay.js';
@@ -228,15 +228,16 @@ export function yearStatement(m, { dues = null } = {}) {
     const labourCats = all.filter(c => isLabourExpense({ type: c.category }));
     const categories = all.filter(c => !labourCats.includes(c));
     const paid = round2(labourCats.reduce((a, c) => a + num(c.total), 0));
-    // Wages paid are a business expense in M6 (finance-calc); labour cut from the bills (M7) is shown beside it.
-    const labour = { paid, cut: round2(num(m.M7)), net: paid };
+    // Profit's labour cost (M21, D-038): paid to labourers (in M4) − cut from the bills (M7, added back by profitOf).
+    const cut = round2(num(m.M7));
+    const labour = { paid, cut, net: round2(paid - cut) };
     const expenses = round2(categories.reduce((a, c) => a + num(c.total), 0) + labour.net + num(m.M5));
     return {
         sales: m.M1.total, purchases: m.M16.total,
         openingStock: m.M17 ? m.M17.opening : null, closingStock: m.M17 ? m.M17.closing : null,
         cogs: m.M2 ?? null, gross: m.M3.total ?? null,
         categories, labour, badDebts: num(m.M5), expenses,
-        profit: m.M6.total ?? null, estimate: (m.caveats || []).some((/** @type {Rec} */ c) => c.key === 'uncosted'),
+        profit: profitOf({ grossProfit: m.M3.total, business: m.M4.total, badDebts: m.M5, labourCut: m.M7 }), estimate: (m.caveats || []).some((/** @type {Rec} */ c) => c.key === 'uncosted'),
         personal: num(m.M8.total), withdrawals: num(m.M9), dues, empty: periodIsEmpty(m)
     };
 }

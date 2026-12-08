@@ -2417,7 +2417,8 @@
       "rows": 1,
       "first": [
         [
-          "2026-10-31 13:42",
+          "31-Oct-2026",
+          "13:42",
           "Due received",
           "",
           "Sita",
@@ -2430,7 +2431,8 @@
       ],
       "last": [
         [
-          "2026-10-31 13:42",
+          "31-Oct-2026",
+          "13:42",
           "Due received",
           "",
           "Sita",
@@ -2452,37 +2454,11 @@
     },
     "month": {
       "title": "Month statement · Nov 2026",
-      "share": "Month statement · Nov 2026\nSales: ₹0\nCost of what was sold: ₹0\nProfit on goods: ₹0\nBusiness expenses: ₹0\nLabour cut from bills: ₹0\nDues written off: ₹0\nProfit: ₹0\nPersonal expenses: ₹0\nWithdrawals: ₹0\nKept in business: ₹0\nTotal in: ₹0\nTotal out: ₹0\nNet: ₹0\nBought: ₹0\nStock at the start: ₹7,31,948\nStock at the end: ₹7,31,948",
-      "text": "Month statement · Nov 2026Sales₹0− Cost of what was sold₹0= Profit on goods₹0− Business expenses₹0+ Labour cut from bills₹0− Dues written off₹0= Profit₹0Personal expenses₹0Withdrawals₹0Kept in business₹0Total in₹0Total out₹0Net₹0Bought₹0Stock at the start₹7,31,948= Stock at the end₹7,31,948",
-      "rows": 16,
-      "first": [
-        [
-          "Sales",
-          0
-        ],
-        [
-          "Cost of what was sold",
-          0
-        ],
-        [
-          "Profit on goods",
-          0
-        ]
-      ],
-      "last": [
-        [
-          "Bought",
-          0
-        ],
-        [
-          "Stock at the start",
-          731947.96
-        ],
-        [
-          "Stock at the end",
-          731947.96
-        ]
-      ]
+      "share": "Month statement · Nov 2026\nNo activity in Nov 2026",
+      "text": "Month statement · Nov 2026No activity in Nov 2026",
+      "rows": 0,
+      "first": [],
+      "last": []
     },
     "monthOptions": [
       "2026-11=Nov 2026",
@@ -2539,7 +2515,8 @@
       "rows": 1,
       "first": [
         [
-          "2027-01-30 00:00",
+          "30-Jan-2027",
+          "00:00",
           "Retail sale",
           "",
           "Kamla Devi",
@@ -2552,7 +2529,8 @@
       ],
       "last": [
         [
-          "2027-01-30 00:00",
+          "30-Jan-2027",
+          "00:00",
           "Retail sale",
           "",
           "Kamla Devi",
@@ -2575,7 +2553,7 @@
     "month": {
       "title": "Month statement · Jan 2027",
       "share": "Month statement · Jan 2027\nSales: ₹23,119\nCost of what was sold: ₹19,760\nProfit on goods: ₹3,359\nBusiness expenses: ₹16,100\nLabour cut from bills: ₹18\nDues written off: ₹0\nProfit: -₹12,723\nPersonal expenses: ₹2,000\nWithdrawals: ₹0\nKept in business: -₹14,723\nTotal in: ₹17,865\nTotal out: ₹25,544\nNet: -₹7,679\nBought: ₹6,740\nStock at the start: ₹8,63,662\nStock at the end: ₹8,50,661",
-      "text": "Month statement · Jan 2027Sales₹23,119− Cost of what was sold₹19,760= Profit on goods₹3,359− Business expenses₹16,100+ Labour cut from bills₹18− Dues written off₹0= Profit−₹12,723Personal expenses₹2,000Withdrawals₹0Kept in business−₹14,723Total in₹17,865Total out₹25,544Net−₹7,679Bought₹6,740Stock at the start₹8,63,662= Stock at the end₹8,50,661⚠ ₹1,050 of expenses have no type; they count as business.",
+      "text": "Month statement · Jan 2027Sales₹23,119− Cost of what was sold₹19,760= Profit on goods₹3,359− Business expenses₹16,100+ Labour cut from bills₹18− Dues written off₹0= Profit−₹12,723Personal expenses₹2,000Withdrawals₹0Kept in business−₹14,723Total in₹17,865Total out₹25,544Net−₹7,679Bought₹6,740Stock at the start₹8,63,662= Stock at the end₹8,50,6611 note on these figures⚠ ₹1,050 of expenses have no type; they count as business.",
       "rows": 16,
       "first": [
         [
@@ -2639,7 +2617,8 @@
       "rows": 33,
       "first": [
         [
-          "2027-01-01 13:35",
+          "01-Jan-2027",
+          "13:35",
           "Retail sale",
           "",
           "Gupta Traders",
@@ -2655,7 +2634,8 @@
           424
         ],
         [
-          "2027-01-01 13:35",
+          "01-Jan-2027",
+          "13:35",
           "Retail sale",
           "",
           "Gupta Traders",
@@ -2671,7 +2651,8 @@
           ""
         ],
         [
-          "2027-01-02 11:50",
+          "02-Jan-2027",
+          "11:50",
           "Retail sale",
           "",
           "Sita",
@@ -2689,7 +2670,8 @@
       ],
       "last": [
         [
-          "2027-01-27 15:55",
+          "27-Jan-2027",
+          "15:55",
           "Retail sale",
           "",
           "राम लाल",
@@ -2705,7 +2687,8 @@
           ""
         ],
         [
-          "2027-01-30 00:00",
+          "30-Jan-2027",
+          "00:00",
           "Retail sale",
           "",
           "Kamla Devi",
@@ -2721,7 +2704,8 @@
           444
         ],
         [
-          "2027-01-30 00:00",
+          "30-Jan-2027",
+          "00:00",
           "Retail sale",
           "",
           "Kamla Devi",
@@ -2759,7 +2743,8 @@
       "rows": 2,
       "first": [
         [
-          "2028-02-29 00:00",
+          "29-Feb-2028",
+          "00:00",
           "Expense",
           "",
           "",
@@ -2770,7 +2755,8 @@
           0
         ],
         [
-          "2028-02-29 12:11",
+          "29-Feb-2028",
+          "12:11",
           "Retail sale",
           "",
           "Sita",
@@ -2783,7 +2769,8 @@
       ],
       "last": [
         [
-          "2028-02-29 00:00",
+          "29-Feb-2028",
+          "00:00",
           "Expense",
           "",
           "",
@@ -2794,7 +2781,8 @@
           0
         ],
         [
-          "2028-02-29 12:11",
+          "29-Feb-2028",
+          "12:11",
           "Retail sale",
           "",
           "Sita",
@@ -2817,7 +2805,7 @@
     "month": {
       "title": "Month statement · Feb 2028",
       "share": "Month statement · Feb 2028\nSales: ₹37,494\nCost of what was sold: ₹33,847\nProfit on goods: ₹3,647\nBusiness expenses: ₹10,750\nLabour cut from bills: ₹102\nDues written off: ₹218\nProfit: -₹7,219\nPersonal expenses: ₹1,400\nWithdrawals: ₹17,000\nKept in business: -₹25,619\nTotal in: ₹36,650\nTotal out: ₹52,910\nNet: -₹16,260\nBought: ₹40,760\nStock at the start: ₹11,60,466\nStock at the end: ₹11,67,481",
-      "text": "Month statement · Feb 2028Sales₹37,494− Cost of what was sold₹33,847= Profit on goods₹3,647− Business expenses₹10,750+ Labour cut from bills₹102− Dues written off₹218= Profit−₹7,219Personal expenses₹1,400Withdrawals₹17,000Kept in business−₹25,619Total in₹36,650Total out₹52,910Net−₹16,260Bought₹40,760Stock at the start₹11,60,466= Stock at the end₹11,67,481⚠ ₹250 of expenses have no type; they count as business.",
+      "text": "Month statement · Feb 2028Sales₹37,494− Cost of what was sold₹33,847= Profit on goods₹3,647− Business expenses₹10,750+ Labour cut from bills₹102− Dues written off₹218= Profit−₹7,219Personal expenses₹1,400Withdrawals₹17,000Kept in business−₹25,619Total in₹36,650Total out₹52,910Net−₹16,260Bought₹40,760Stock at the start₹11,60,466= Stock at the end₹11,67,4811 note on these figures⚠ ₹250 of expenses have no type; they count as business.",
       "rows": 16,
       "first": [
         [
@@ -2881,7 +2869,8 @@
       "rows": 29,
       "first": [
         [
-          "2028-02-01 10:25",
+          "01-Feb-2028",
+          "10:25",
           "Purchase",
           "",
           "Sharma Stores",
@@ -2897,7 +2886,8 @@
           0
         ],
         [
-          "2028-02-01 14:32",
+          "01-Feb-2028",
+          "14:32",
           "Retail sale",
           "",
           "Ravi",
@@ -2913,7 +2903,8 @@
           230
         ],
         [
-          "2028-02-01 18:01",
+          "01-Feb-2028",
+          "18:01",
           "Wholesale",
           "",
           "Mohan",
@@ -2931,7 +2922,8 @@
       ],
       "last": [
         [
-          "2028-02-26 20:41",
+          "26-Feb-2028",
+          "20:41",
           "Retail sale",
           "",
           "Mohan",
@@ -2947,7 +2939,8 @@
           362
         ],
         [
-          "2028-02-28 15:33",
+          "28-Feb-2028",
+          "15:33",
           "Wholesale",
           "",
           "Ravi",
@@ -2963,7 +2956,8 @@
           0
         ],
         [
-          "2028-02-29 12:11",
+          "29-Feb-2028",
+          "12:11",
           "Retail sale",
           "",
           "Sita",
@@ -2991,7 +2985,8 @@
       "rows": 35,
       "first": [
         [
-          "2027-02-01 20:35",
+          "01-Feb-2027",
+          "20:35",
           "Retail sale",
           "",
           "Shyam Lal",
@@ -3007,7 +3002,8 @@
           0
         ],
         [
-          "2027-02-02 09:29",
+          "02-Feb-2027",
+          "09:29",
           "Purchase",
           "",
           "Sita",
@@ -3023,7 +3019,8 @@
           9746
         ],
         [
-          "2027-02-02 14:14",
+          "02-Feb-2027",
+          "14:14",
           "Retail sale",
           "",
           "Ravi",
@@ -3041,7 +3038,8 @@
       ],
       "last": [
         [
-          "2027-02-27 10:11",
+          "27-Feb-2027",
+          "10:11",
           "Purchase",
           "",
           "Kamla Devi",
@@ -3057,7 +3055,8 @@
           0
         ],
         [
-          "2027-02-27 10:12",
+          "27-Feb-2027",
+          "10:12",
           "Purchase",
           "",
           "Shyam Lal",
@@ -3073,7 +3072,8 @@
           1114
         ],
         [
-          "2027-02-27 19:56",
+          "27-Feb-2027",
+          "19:56",
           "Retail sale",
           "",
           "Gupta Traders",
@@ -3099,7 +3099,8 @@
       "rows": 1,
       "first": [
         [
-          "2027-03-31 20:59",
+          "31-Mar-2027",
+          "20:59",
           "Retail sale",
           "",
           "Sharma Stores",
@@ -3112,7 +3113,8 @@
       ],
       "last": [
         [
-          "2027-03-31 20:59",
+          "31-Mar-2027",
+          "20:59",
           "Retail sale",
           "",
           "Sharma Stores",
@@ -3135,7 +3137,7 @@
     "month": {
       "title": "Month statement · Mar 2027",
       "share": "Month statement · Mar 2027\nSales: ₹24,095\nCost of what was sold: ₹20,998\nProfit on goods: ₹3,097\nBusiness expenses: ₹16,775\nLabour cut from bills: ₹240\nDues written off: ₹0\nProfit: -₹13,438\nPersonal expenses: ₹5,400\nWithdrawals: ₹15,000\nKept in business: -₹33,838\nTotal in: ₹21,442\nTotal out: ₹1,40,242\nNet: -₹1,18,800\nBought: ₹1,47,446\nStock at the start: ₹6,67,244\nStock at the end: ₹7,94,101",
-      "text": "Month statement · Mar 2027Sales₹24,095− Cost of what was sold₹20,998= Profit on goods₹3,097− Business expenses₹16,775+ Labour cut from bills₹240− Dues written off₹0= Profit−₹13,438Personal expenses₹5,400Withdrawals₹15,000Kept in business−₹33,838Total in₹21,442Total out₹1,40,242Net−₹1,18,800Bought₹1,47,446Stock at the start₹6,67,244= Stock at the end₹7,94,101⚠ ₹1,000 of expenses have no type; they count as business.",
+      "text": "Month statement · Mar 2027Sales₹24,095− Cost of what was sold₹20,998= Profit on goods₹3,097− Business expenses₹16,775+ Labour cut from bills₹240− Dues written off₹0= Profit−₹13,438Personal expenses₹5,400Withdrawals₹15,000Kept in business−₹33,838Total in₹21,442Total out₹1,40,242Net−₹1,18,800Bought₹1,47,446Stock at the start₹6,67,244= Stock at the end₹7,94,1011 note on these figures⚠ ₹1,000 of expenses have no type; they count as business.",
       "rows": 16,
       "first": [
         [
@@ -3199,7 +3201,8 @@
       "rows": 42,
       "first": [
         [
-          "2027-03-02 00:00",
+          "02-Mar-2027",
+          "00:00",
           "Retail sale",
           "",
           "Shyam Lal",
@@ -3215,7 +3218,8 @@
           0
         ],
         [
-          "2027-03-02 10:18",
+          "02-Mar-2027",
+          "10:18",
           "Wholesale",
           "",
           "राम लाल",
@@ -3231,7 +3235,8 @@
           1104
         ],
         [
-          "2027-03-03 07:16",
+          "03-Mar-2027",
+          "07:16",
           "Purchase",
           "",
           "राम लाल",
@@ -3249,7 +3254,8 @@
       ],
       "last": [
         [
-          "2027-03-30 13:33",
+          "30-Mar-2027",
+          "13:33",
           "Retail sale",
           "",
           "Kamla Devi",
@@ -3265,7 +3271,8 @@
           294
         ],
         [
-          "2027-03-30 13:33",
+          "30-Mar-2027",
+          "13:33",
           "Retail sale",
           "",
           "Kamla Devi",
@@ -3281,7 +3288,8 @@
           ""
         ],
         [
-          "2027-03-31 20:59",
+          "31-Mar-2027",
+          "20:59",
           "Retail sale",
           "",
           "Sharma Stores",
@@ -3309,7 +3317,8 @@
       "rows": 32,
       "first": [
         [
-          "2027-02-02 15:49",
+          "02-Feb-2027",
+          "15:49",
           "Retail sale",
           "",
           "Mohan",
@@ -3325,7 +3334,8 @@
           658
         ],
         [
-          "2027-02-03 08:14",
+          "03-Feb-2027",
+          "08:14",
           "Purchase",
           "",
           "Ravi",
@@ -3341,7 +3351,8 @@
           0
         ],
         [
-          "2027-02-04 05:30",
+          "04-Feb-2027",
+          "05:30",
           "Retail sale",
           "",
           "Ravi",
@@ -3359,7 +3370,8 @@
       ],
       "last": [
         [
-          "2027-02-24 15:42",
+          "24-Feb-2027",
+          "15:42",
           "Retail sale",
           "",
           "Mohan",
@@ -3375,7 +3387,8 @@
           ""
         ],
         [
-          "2027-02-25 10:36",
+          "25-Feb-2027",
+          "10:36",
           "Retail sale",
           "",
           "Sharma Stores",
@@ -3391,7 +3404,8 @@
           0
         ],
         [
-          "2027-02-25 10:36",
+          "25-Feb-2027",
+          "10:36",
           "Retail sale",
           "",
           "Sharma Stores",
@@ -3417,7 +3431,8 @@
       "rows": 4,
       "first": [
         [
-          "2027-01-01 00:00",
+          "01-Jan-2027",
+          "00:00",
           "Expense",
           "",
           "",
@@ -3428,7 +3443,8 @@
           0
         ],
         [
-          "2027-01-01 00:00",
+          "01-Jan-2027",
+          "00:00",
           "Expense",
           "",
           "",
@@ -3439,7 +3455,8 @@
           0
         ],
         [
-          "2027-01-01 00:00",
+          "01-Jan-2027",
+          "00:00",
           "Withdrawal",
           "",
           "",
@@ -3452,7 +3469,8 @@
       ],
       "last": [
         [
-          "2027-01-01 00:00",
+          "01-Jan-2027",
+          "00:00",
           "Expense",
           "",
           "",
@@ -3463,7 +3481,8 @@
           0
         ],
         [
-          "2027-01-01 00:00",
+          "01-Jan-2027",
+          "00:00",
           "Withdrawal",
           "",
           "",
@@ -3474,7 +3493,8 @@
           0
         ],
         [
-          "2027-01-01 11:05",
+          "01-Jan-2027",
+          "11:05",
           "Retail sale",
           "",
           "Shyam Lal",
@@ -3561,7 +3581,8 @@
       "rows": 2,
       "first": [
         [
-          "2027-01-01 11:05",
+          "01-Jan-2027",
+          "11:05",
           "Retail sale",
           "",
           "Shyam Lal",
@@ -3577,7 +3598,8 @@
           0
         ],
         [
-          "2027-01-01 11:05",
+          "01-Jan-2027",
+          "11:05",
           "Retail sale",
           "",
           "Shyam Lal",
@@ -3595,7 +3617,8 @@
       ],
       "last": [
         [
-          "2027-01-01 11:05",
+          "01-Jan-2027",
+          "11:05",
           "Retail sale",
           "",
           "Shyam Lal",
@@ -3611,7 +3634,8 @@
           0
         ],
         [
-          "2027-01-01 11:05",
+          "01-Jan-2027",
+          "11:05",
           "Retail sale",
           "",
           "Shyam Lal",

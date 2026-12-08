@@ -44,12 +44,12 @@ describe('the export stamp (#103)', () => {
 
     test('CSV: shop, period and export day / time on top (DD-Mon-YYYY, time apart, no user), a blank row, then the header and rows (formulas neutralised)', () => {
         const csv = stampedCsv(['party', 'amount'], [['=cmd', 50]], stamp, 'en');
-        expect(csv.split('\r\n')).toEqual(['\uFEFFShop,Gupta Traders', 'Period,01-Oct-2026 – 31-Oct-2026', 'Exported,01-Nov-2026,21:05', '', 'party,amount', "'=cmd,50", '']);
+        expect(csv.split('\r\n')).toEqual(['\uFEFFShop,Gupta Traders', 'Period,01-Oct-2026 – 31-Oct-2026', 'Exported,"01-Nov-2026, 21:05"', '', 'party,amount', "'=cmd,50", '']);
     });
 
     test('labels follow the language asked for; one line for shared text', () => {
         expect(stampPairs(stamp, 'hi').map(p => p[0])).toEqual(['दुकान', 'अवधि', 'निकाला गया']);
-        expect(stampLine(stamp, 'en')).toBe('Shop: Gupta Traders · Period: 01-Oct-2026 – 31-Oct-2026 · Exported: 01-Nov-2026 21:05');
+        expect(stampLine(stamp, 'en')).toBe('Shop: Gupta Traders · Period: 01-Oct-2026 – 31-Oct-2026 · Exported: 01-Nov-2026, 21:05');
     });
 
     test('file name: shop (any script), kind, period, time; one day once', () => {

@@ -390,7 +390,7 @@ describe('Statements page', () => {
         expect(await StatementsManager.shareWhatsApp()).toBe(true);
         const text = decodeURIComponent(open.mock.calls[0][0].replace('https://wa.me/?text=', ''));
         expect(text.split('\n')[0]).toBe('Gupta Traders');
-        expect(text).toMatch(/Period: Day book · .* · Exported: \d{2}-[A-Z][a-z]{2}-\d{4} \d{2}:\d{2}$/);
+        expect(text).toMatch(/Period: Day book · .* · Exported: \d{2}-[A-Z][a-z]{2}-\d{4}, \d{2}:\d{2}$/);
         expect(text).not.toMatch(/Asha/);
         expect(note).toHaveBeenLastCalledWith('EXPORT', expect.objectContaining({ exportKind: 'day', format: 'whatsapp', from: '2026-10-20', to: '2026-10-20', rows: StatementsManager.current.csvRows.length, exportStatus: 'done' }));
         const saved = [];
@@ -404,7 +404,7 @@ describe('Statements page', () => {
         const lines = saved[0].blob.text.split('\r\n');
         // Days are DD-Mon-YYYY and the time its own cell, so no spreadsheet shows them month-first; no "By" row.
         expect(lines.slice(0, 2)).toEqual(['\uFEFFShop,Gupta Traders', `Period,01-Oct-2026 – ${csvDay(StatementsManager.csvTo)}`]);
-        expect(lines[2]).toMatch(/^Exported,\d{2}-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{4},\d{2}:\d{2}$/);
+        expect(lines[2]).toMatch(/^Exported,"\d{2}-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{4}, \d{2}:\d{2}"$/);
         expect(lines[3]).toBe('');
         expect(saved[0].blob.text).not.toMatch(/Asha|^By,/m);
         expect(lines[4]).toBe('date,time,entry,bill_type,bill_no,party,bill_total,cash,online,due,payment_amount,category,note');
@@ -646,9 +646,12 @@ describe('FY statement (ST7), the accountant CSV with expenses, and the month st
         const y = yearStatement(m);
         expect(m.M9).toBeGreaterThan(0);
         expect(y.withdrawals).toBe(m.M9);
-        expect(y.expenses).toBeCloseTo(m.M4.total + m.M5, 2);
+        expect(y.expenses).toBeCloseTo(m.M4.total - m.M7 + m.M5, 2);
         expect(y.gross - y.expenses).toBeCloseTo(y.profit, 2);
-        expect(y.categories.reduce((a, c) => a + c.total, 0) + y.labour.net).toBeCloseTo(m.M4.total, 2);
+        expect(y.categories.reduce((a, c) => a + c.total, 0) + y.labour.paid).toBeCloseTo(m.M4.total, 2);
+        // D-038: profit's labour is paid − cut from bills, so the cut is not lost from the year
+        expect(y.labour.net).toBeCloseTo(y.labour.paid - m.M7, 2);
+        expect(y.profit).toBeCloseTo(m.M6.total, 2);
     });
 
     test('accountant CSV has every expense and withdrawal of the range (category, note), adding up to Money', () => {
@@ -718,7 +721,7 @@ describe('FY statement (ST7), the accountant CSV with expenses, and the month st
         expect(acc.stampText.endsWith(` · ${cur.title}`)).toBe(true);
         expect(acc.html).not.toContain(cur.title);
         expect(acc.stampText + acc.footText).not.toMatch(/Asha|By:/);
-        expect(acc.footText).toMatch(/^Exported: \d{2}-[A-Z][a-z]{2}-\d{4} \d{2}:\d{2}$/);
+        expect(acc.footText).toMatch(/^Exported: \d{2}-[A-Z][a-z]{2}-\d{4}, \d{2}:\d{2}$/);
         const csv = await printOf('csv');
         doc.innerHTML = csv.html;
         expect(doc.querySelectorAll('tbody tr').length).toBe(StatementsManager.current.csvRows.length);
