@@ -19,7 +19,7 @@ A loaded bill with a doubtful rate (BF-USUAL: a line 5× or ⅕ of the item's ra
 
 **Compare any two periods (CMP-AB).** On a phone these sit behind the **Compare &
 share** icon at the end of the period row (closed at first). "Choose dates…" picks any days for the period
-(PERIOD-CUSTOM). "Also compare with" adds a period B (last month, last year, a
+(PERIOD-CUSTOM). "Compare with…" adds a period B (last month, last year, a
 financial year or chosen days): the headlines show % vs B too, and a card lists
 sales, purchases, business expenses, profit and net money in for both, with the ₹
 and % change. Insights › Items gets a "vs B" column. The actions are three icons in one row (long-press or hover names them). **＋** (Save range) keeps the pair

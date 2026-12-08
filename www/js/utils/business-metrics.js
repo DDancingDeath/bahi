@@ -821,12 +821,30 @@ export function overdueParties(bills, now = new Date()) {
 // ------------------------------------------------------------------ Seasons (I5, I9)
 
 /**
+ * I5 window: the last `months` whole calendar months before `now`'s month (the running,
+ * part month is left out, so it never counts as a full month).
+ * @param {Date|number} now
+ * @param {number} [months=24]
+ * @returns {{first: string, last: string, years: string[]}} 'YYYY-MM' keys, both included; years to read
+ */
+export function seasonWindow(now, months = 24) {
+    const d = new Date(now);
+    const key = (/** @type {Date} */ x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`;
+    const first = new Date(d.getFullYear(), d.getMonth() - months, 1);
+    const last = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+    const years = [];
+    for (let y = first.getFullYear(); y <= last.getFullYear(); y++) years.push(String(y));
+    return { first: key(first), last: key(last), years };
+}
+
+/**
  * I5 input: kg sold (retail + wholesale) per item and 'YYYY-MM' from rateStats
- * year docs (RT4 months).
+ * year docs (RT4 months), only the months inside `span` when one is given.
  * @param {?Array<?{itemId?: string, months?: Rec}>|undefined} docs
+ * @param {?{first: string, last: string}} [span] seasonWindow()
  * @returns {Map<string, Object<string, number>>}
  */
-export function soldKgByMonth(docs) {
+export function soldKgByMonth(docs, span = null) {
     /** @type {Map<string, Object<string, number>>} */
     const out = new Map();
     (docs || []).forEach(d => {
@@ -836,6 +854,7 @@ export function soldKgByMonth(docs) {
         Object.entries(d.months || {}).forEach((/** @type {[string, *]} */ [k, b]) => {
             const key = String(k).replace(/^m/, '');
             if (!/^\d{4}-\d{2}$/.test(key)) return;
+            if (span && (key < span.first || key > span.last)) return;
             m[key] = (m[key] || 0) + (Number(b?.retail?.kg) || 0) + (Number(b?.wholesale?.kg) || 0);
         });
         out.set(d.itemId, m);

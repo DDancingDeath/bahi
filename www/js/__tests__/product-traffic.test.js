@@ -1,5 +1,5 @@
 import {
-    dailyDetailAvailable, dailyTraffic, isSettledYear, monthBucketsFor, pctChange, trafficRows, weeklyItemRows
+    dailyDetailAvailable, dailyTraffic, isSettledYear, kgByItemInDays, monthBucketsFor, pctChange, sameDaysChange, trafficRows, weeklyItemRows
 } from '../utils/product-traffic.js';
 import { billsToYearDocs, istMonthStartMs, weekBuckets } from '../utils/rate-trends.js';
 
@@ -42,6 +42,38 @@ describe('month overview', () => {
         const empty = [{ itemId: 'x', month: '2026-10', purchase: { kg: 0 }, bills: 0 }];
         expect(trafficRows(empty)).toEqual([]);
         expect(pctChange(10, 0)).toBeNull();
+    });
+
+    test('a running month is compared on the same days, not with whole months (INS-3)', () => {
+        const src = {
+            purchase: [],
+            wholesale: [
+                { timestamp: IST(2026, 12, 3, 10), items: [{ itemId: 'rice', rate: 40, quantity: 30 }] },
+                { timestamp: IST(2026, 11, 5, 10), items: [{ itemId: 'rice', rate: 40, quantity: 60 }] },
+                { timestamp: IST(2026, 11, 7, 23, 59), items: [{ itemId: 'rice', rate: 40, quantity: 0.5 }] }, // 7 Nov: inside 1–7
+                { timestamp: IST(2026, 11, 8, 0, 1), items: [{ itemId: 'rice', rate: 40, quantity: 200 }] }, // 8 Nov: outside
+                { timestamp: IST(2025, 12, 2, 10), items: [{ itemId: 'rice', rate: 38, quantity: 15 }] },
+                { timestamp: IST(2025, 12, 20, 10), items: [{ itemId: 'rice', rate: 38, quantity: 500 }] }
+            ],
+            retail: []
+        };
+        const all = docsOf(src);
+        const rows = trafficRows(monthBucketsFor(all, '2026-12'), monthBucketsFor(all, '2026-11'), monthBucketsFor(all, '2025-12'));
+        expect(rows[0].vsPrev).toBeLessThan(-85);                // whole November: misleading
+        const now = IST(2026, 12, 7, 18);
+        const same = sameDaysChange(rows, src, items, '2026-12', now, 0);
+        expect([same.days, same.prevDays, same.lastYearDays]).toEqual([7, 7, 7]);
+        expect(same.rows[0].vsPrev).toBe(pctChange(30, 60.5));   // 1–7 Dec vs 1–7 Nov
+        expect(same.rows[0].vsLastYear).toBe(100);               // 30 vs 15 kg on 1–7 Dec 2025
+        expect(kgByItemInDays(src, items, '2026-11', 7).get('rice')).toBe(60.5);
+
+        // Last year's bills not on the phone: no % rather than a wrong one; a finished month keeps whole months.
+        const partly = sameDaysChange(rows, src, items, '2026-12', now, istMonthStartMs('2026-06'));
+        expect(partly.rows[0].vsPrev).toBe(pctChange(30, 60.5));
+        expect(partly.rows[0].vsLastYear).toBeNull();
+        expect(sameDaysChange(rows, src, items, '2026-11', now, 0)).toBeNull();
+        // 31 Mar is compared with all of February
+        expect(sameDaysChange([], {}, items, '2027-03', IST(2027, 3, 31, 9), 0).prevDays).toBe(28);
     });
 });
 

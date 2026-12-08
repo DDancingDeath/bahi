@@ -26,13 +26,6 @@
         padding-top: var(--sp-1);
         background: var(--bg);
     }
-
-    .ins-head > .ins-more {
-        display: flex;
-        margin-left: auto;
-    }
-
-    .ins-head > .ins-more[hidden] { display: none; }
 }
 
 .ins-subtabs { margin-bottom: var(--sp-3); }
@@ -55,7 +48,6 @@
 .ins-period .ins-preset:not([multiple]):not([size]) { width: auto; max-width: 42%; min-height: var(--tap-min); padding: 0 var(--sp-6) 0 var(--sp-3); background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; font-size: var(--fs-sm); }
 
 .ins-more { align-self: flex-end; margin-top: var(--sp-1); }
-.ins-more[aria-expanded="true"] .ins-cmp-chev { transform: rotate(180deg); }
 .ins-head:not(.ins-cmp-open) .ins-cmp-more { display: none; }
 
 .ins-compare { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); color: var(--ink-2); font-size: var(--fs-sm); }
@@ -227,11 +219,13 @@ div.ins-wide,
 
 /* Period A vs period B, saved ranges, summary (#140) */
 .ins-abbar { width: 100%; }
-.ins-ab-bar, .ins-ab-dates { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); font-size: var(--fs-sm); }
-.ins-ab-pick { display: flex; align-items: center; gap: var(--sp-2); }
+.ins-ab-dates { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); font-size: var(--fs-sm); }
+.ins-ab-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); font-size: var(--fs-sm); }
+.ins-ab-pick { display: flex; flex: 1 1 0; min-width: 0; align-items: center; }
+.ins-ab-pick > select { flex: 1 1 auto; min-width: 0; width: 100%; }
 .ins-ab-bar select, .ins-ab-dates input, .ins-ab-bar .btn, .ins-ab-dates .btn { min-height: 44px; font-size: var(--fs-sm); }
 .ins-ab-bar .btn, .ins-ab-dates .btn { padding: 0 var(--sp-3); }
-.ins-ab-saved { max-width: 100%; }
+.ins-ab-saved { flex: 1 1 0; min-width: 0; max-width: 100%; }
 .ins-ab-actions { display: inline-flex; flex-wrap: nowrap; gap: var(--sp-2); }
 .ins-ab-actions > .btn-icon { width: 44px; padding: 0; }
 

@@ -152,7 +152,7 @@ export function compareBarHtml(page, { share = false, compare: withCompare = tru
     return datesA
         + `<div class="ins-cmp-more" id="${esc(page)}CmpMore">`
         + `<div class="ins-ab-bar">`
-        + `<label class="ins-ab-pick"><span>${esc(t('ui.cmp.compare_with'))}</span>`
+        + `<label class="ins-ab-pick"><span class="sr-only">${esc(t('ui.cmp.compare_with'))}</span>`
         + `<select id="${page}Compare" data-onchange="${page}.setCompare(this.value)">${options}</select></label>`
         + (saved.length ? `<select id="${page}Saved" class="ins-ab-saved" data-onchange="${page}.applySaved(this.value)" aria-label="${esc(t('ui.cmp.saved'))}">`
             + `<option value="">${esc(t('ui.cmp.saved'))}</option>`

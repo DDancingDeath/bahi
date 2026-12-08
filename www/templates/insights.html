@@ -8,10 +8,11 @@
             <button type="button" data-insights-section="parties" role="tab" aria-selected="false" data-onclick="insights.setSection('parties')" data-i18n="ui.insights.tab_parties">Parties</button>
             <button type="button" data-insights-section="seasons" role="tab" aria-selected="false" data-onclick="insights.setSection('seasons')" data-i18n="ui.insights.tab_seasons">Seasons</button>
         </div>
-        <div class="period ins-period" id="insightsPeriodBar">
+        <div class="period ins-period period-compact" id="insightsPeriodBar">
             <button type="button" class="btn btn-icon" data-onclick="insights.step(-1)" aria-label="Earlier" data-i18n-aria-label="ui.money.earlier"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevL"/></svg></button>
             <span class="ins-period-label" id="insightsPeriodLabel"></span>
             <button type="button" class="btn btn-icon" data-onclick="insights.step(1)" aria-label="Later" data-i18n-aria-label="ui.money.later"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
+            <span class="period-menu"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg>
             <select class="ins-preset" id="insightsPreset" data-onchange="insights.setPreset(this.value)" aria-label="Period" data-i18n-aria-label="ui.money.period">
                 <option value="today" data-i18n="ui.money.p_today">Today</option>
                 <option value="this-week" data-i18n="ui.money.p_this_week">This week</option>
@@ -23,9 +24,9 @@
                 <option value="last-fy" data-i18n="ui.money.p_last_fy">Last financial year</option>
                 <option value="last-30" data-i18n="ui.money.p_last_30">Last 30 days</option>
                 <option value="custom" data-i18n="ui.cmp.choose_dates">Choose dates…</option>
-            </select>
+            </select></span>
+            <button type="button" class="btn btn-icon btn-ghost ins-more" id="insightsCmpToggle" aria-expanded="false" aria-controls="insightsCmpMore" data-onclick="insights.toggleCompare()" aria-label="Compare" title="Compare" data-i18n-aria-label="ui.cmp.toggle" data-i18n-title="ui.cmp.toggle"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg></button>
         </div>
-        <button type="button" class="btn btn-ghost btn-sm ins-more" id="insightsCmpToggle" aria-expanded="false" aria-controls="insightsCmpMore" data-onclick="insights.toggleCompare()"><span data-i18n="ui.cmp.toggle">Compare</span> <svg class="i i-sm ins-cmp-chev" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></button>
         <div class="ins-abbar" id="insightsCmpBar"></div>
     </div>
 
@@ -53,7 +54,7 @@
             <div class="ins-takeaway ins-takeaway-dark" data-takeaway id="insightsItemsTakeaway"></div>
             <div class="ins-caveats" id="insightsItemsCaveats"></div>
             <div class="scroll-cue"><div class="ins-scroll scroll-cue-inner" tabindex="0" role="region" aria-label="Items" data-i18n-aria-label="ui.insights.tab_items"><table class="table ins-items-table" id="insightsItemsTable" data-metric="I1"></table></div></div>
-            <p class="ins-hint" data-i18n="ui.insights.items_hint">Tap an item to see its rate trend. Kg moved is in Product traffic.</p>
+            <div class="ins-hint"><details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.insights.items_hint">Tap an item to see its rate trend. Kg moved is in Product traffic.</div></details></div>
         </div>
         <div class="panel panel-pad">
             <h3 class="section-title" data-i18n="ui.insights.retail_vs_wholesale">Retail and wholesale</h3>

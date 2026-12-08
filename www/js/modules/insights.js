@@ -19,7 +19,7 @@ import { findDeadStock } from '../utils/dead-stock.js';
 import { can, canOpenTab, canOpenSection } from '../utils/role-access.js';
 import {
     moneySummary, periodRange, comparisonRanges, change, itemSummary, belowCostCheck, lowProfitItems,
-    purchaseItems, partySummary, stoppedComingCheck, overdueParties, seasonIndex, stockUpItems,
+    purchaseItems, partySummary, stoppedComingCheck, overdueParties, seasonIndex, seasonWindow, stockUpItems,
     soldKgByMonth, seasonKgTotal, weeklyKgWindow, weeklyKgByItem, roundTo, sharePct,     topShare, addsUp, fiscalYearLabel, stepDayOrWeek
 } from '../utils/business-metrics.js';
 import { insightsSettings } from '../utils/insights-config.js';
@@ -27,7 +27,7 @@ import { OVERDUE_DAYS } from '../utils/aging.js';
 import { getInsightsContext, setInsightsContext, contextMonth } from '../utils/insights-context.js';
 import { figuresFromSnapshot, monthKeyOf, monthKeysBetween, snapshotCustomers as customersOfSnapshot, snapshotItemSales } from '../utils/month-snapshots.js';
 import { MoneyManager } from './money.js';
-import { moneyHtml, emptyState } from '../ui/components.js';
+import { moneyHtml, emptyState, skeleton } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { warningNotesHtml } from '../ui/disclosure.js';
 import { attachScrollCue } from '../ui/scroll-cue.js';
@@ -60,6 +60,10 @@ export const InsightsManager = {
     seasonDocs: null,
     seasonLoading: null,
     rateTrends: null,
+    /** To do waits for its inputs (stock, month snapshots, season calendar) before its first draw. */
+    todoReady: false,
+    todoLoading: null,
+    seasonRetry: null,
 
     init(route) {
         const [section, view] = ROUTE_SECTION[route] || [route];
@@ -222,22 +226,39 @@ export const InsightsManager = {
         const r = this.range();
         const label = document.getElementById('insightsPeriodLabel');
         if (label) label.textContent = this.periodLabel(r);
-        writeBar('insightsCmpBar', compareBarHtml('insights'));
+        // The period does nothing on Seasons › Calendar and Rate trends; compare (B) is used only by Items.
+        const periodOn = this.section !== 'seasons' || this.seasonView === 'traffic';
+        const cmpOn = periodOn && this.section === 'items';
+        const show = (id, on) => { const el = document.getElementById(id); if (el) el.hidden = !on; };
+        show('insightsPeriodBar', periodOn);
+        show('insightsCmpBar', periodOn);
+        show('insightsCmpToggle', cmpOn);
+        writeBar('insightsCmpBar', compareBarHtml('insights', { compare: cmpOn }));
         const title = document.getElementById('insightsActionsTitle');
         if (title) title.textContent = t('ui.insights.todo_for', { period: this.periodLabel(r) });
         const ok = this.covered(r.from);
-        const m = ok ? moneySummary(this.input(r.from), r, { detail: true }) : null;
-        if (this.section === 'actions') this.renderActions(m, r);
+        const waiting = this.section === 'actions' && this.todoWaiting();
+        const m = ok && !waiting ? moneySummary(this.input(r.from), r, { detail: true }) : null;
+        if (this.section === 'actions') {
+            if (waiting) this.renderActionsLoading();
+            else this.renderActions(m, r);
+        }
         if (this.section === 'items') this.renderItems(m, r);
         if (this.section === 'parties') this.renderParties(r);
         if (this.section === 'seasons') this.renderSeasons(r);
-        this.renderChecks(m);
+        this.renderChecks(waiting ? null : m);
     },
 
+    /** Same label as Money's period: this month so far reads "1–8 Dec 2026". */
     periodLabel(r) {
         const lang = getLang();
-        if (r.month) return formatMonth(r.from, { lang });
         const { preset } = getInsightsContext();
+        if (r.month) {
+            const label = formatMonth(r.from, { lang });
+            if (preset !== 'this-month') return label;
+            const day = new Date().getDate();
+            return day === 1 ? formatDay(r.from, { lang }) : t('ui.money.month_to_date', { month: label, day });
+        }
         if (r.custom || r.day || r.week) return periodText(r, preset, lang);
         if (preset === 'last-30') return t('ui.money.p_last_30');
         if (r.fy) return t('ui.money.fy_label', { years: fiscalYearLabel(r.fy) });
@@ -247,6 +268,37 @@ export const InsightsManager = {
     actionCard(icon, text, go, button, extra = '') {
         return `<div class="row ins-action"><span class="lead-icon">${icon}</span><div class="row-main"><div class="row-title">${esc(text)}</div>`
             + `${extra}${go ? `<button type="button" class="btn btn-sm" data-go="${esc(go)}">${esc(button)} ›</button>` : ''}</div></div>`;
+    },
+
+    /**
+     * INS-1: true while To do's inputs are not all in (stock, month snapshots and, for stock-up, the season
+     * calendar), so no "stock lasts about 0 weeks" or missing loss card shows before they arrive. Starts loading them.
+     * @returns {boolean}
+     */
+    todoWaiting() {
+        if (!this.todoReady) {
+            this.loadTodoInputs();
+            return true;
+        }
+        return AppState.stockReady === false;
+    },
+
+    loadTodoInputs() {
+        if (this.todoLoading) return this.todoLoading;
+        const jobs = [Promise.resolve().then(() => FirebaseService.getStock()), Promise.resolve().then(() => MoneyManager.loadSnapshots())];
+        if (this.maySeasons()) jobs.push(this.loadSeasons());
+        this.todoLoading = Promise.allSettled(jobs).then(results => {
+            results.forEach(x => { if (x.status === 'rejected') console.warn('Insights: a To do input did not load:', x.reason?.message || x.reason); });
+            this.todoReady = true;
+            this.todoLoading = null;
+            if (this.isOpen() && this.section === 'actions') this.render();
+        });
+        return this.todoLoading;
+    },
+
+    renderActionsLoading() {
+        this.html('insightsActionsDues', skeleton({ rows: 3, label: t('ui.insights.loading_todo'), panel: false }));
+        ['insightsActionsBelow', 'insightsActionsLow', 'insightsActionsStock', 'insightsActionsLinks'].forEach(id => this.html(id, ''));
     },
 
     renderActions(m) {
@@ -320,10 +372,17 @@ export const InsightsManager = {
         }
     },
 
-    /** I9 needs the season calendar (rateStats); shown once it is loaded. */
+    /** I9 needs the season calendar (rateStats, loaded before To do draws) and stock that is not still updating. */
     renderStockUp() {
-        if (!this.seasonDocs) {
-            this.loadSeasons().then(() => { if (this.isOpen() && this.section === 'actions') this.renderStockUp(); }).catch(() => {});
+        if (!this.seasonDocs && this.maySeasons() && !this.seasonRetry) {
+            // The first load failed (offline): try again (or wait for a load already running), then draw the cards.
+            const pending = this.seasonLoading ? this.seasonLoading : this.loadSeasons();
+            this.seasonRetry = Promise.resolve(pending)
+                .then(() => { if (this.isOpen() && this.section === 'actions') this.render(); })
+                .catch(() => {})
+                .finally(() => { this.seasonRetry = null; });
+        }
+        if (!this.seasonDocs || AppState.stockReady === false) {
             this.html('insightsActionsStock', '');
             return;
         }
@@ -497,8 +556,7 @@ export const InsightsManager = {
         this.seasonLoading = (async () => {
             const RT = await this.loadRateTrends();
             await RT.loadMeta();
-            const y = new Date().getFullYear();
-            const years = [String(y - 2), String(y - 1), String(y)];
+            const years = seasonWindow(new Date()).years;
             const all = [];
             for (const year of years) {
                 const res = await RT.yearStats(year);
@@ -515,9 +573,9 @@ export const InsightsManager = {
         return this.rateTrends;
     },
 
-    /** Items with a season index, most kg first. */
+    /** Items with a season index (the last 24 whole months), most kg first. */
     seasonRows() {
-        const byItem = soldKgByMonth(this.seasonDocs || []);
+        const byItem = soldKgByMonth(this.seasonDocs || [], seasonWindow(new Date()));
         const items = new Map((AppState.items || []).map(i => [i.id, i]));
         const lang = getLang();
         return [...byItem.entries()].map(([itemKey, kg]) => {

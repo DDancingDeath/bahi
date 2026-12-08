@@ -99,9 +99,8 @@
                             <select id="rtTrafficMonth" data-onchange="rateTrends.setTrafficMonth(this.value)"></select>
                         </label>
                     </div>
-                    <h3 class="rt-sub" data-i18n="ui.trends.traffic_title">Items moved in the month</h3>
+                    <h3 class="rt-sub"><span data-i18n="ui.trends.traffic_title">Items moved in the month</span> <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.trends.traffic_note">From bills: kg = purchase + wholesale + retail kg; amount = kg × bill rate. Tap an item for day-by-day detail.</div></details></h3>
                     <div class="rt-scroll" id="rtTrafficTable"></div>
-                    <div class="rt-muted" data-i18n="ui.trends.traffic_note">From bills: kg = purchase + wholesale + retail kg; amount = kg × bill rate. Tap an item for day-by-day detail.</div>
                 </div>
                 <div class="panel panel-pad rt-panel">
                     <h3 data-i18n="ui.trends.within_month">Day by day in the month</h3>
