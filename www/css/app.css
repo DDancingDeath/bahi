@@ -11802,6 +11802,15 @@ div.ins-wide,
 .st-picks > .form-control { flex: 1 1 0; min-width: 0; min-height: 44px; }
 .st-picks > .st-range-pick { flex: 0 0 auto; width: auto; max-width: 45%; }
 .st-ledger .st-sum td { font-weight: var(--w-strong); }
+/* A ledger row with a bill opens it (owner, 8 Dec) */
+.st-tap { cursor: pointer; }
+.st-tap:focus-visible { outline: none; box-shadow: var(--focus-inset); }
+/* Stock history fits a 390 px sheet: numbers never wrap, the kind and bill are one cut line */
+.st-item-ledger { font-size: var(--fs-sm); }
+.st-item-ledger th, .st-item-ledger td { padding-inline: var(--sp-1); white-space: nowrap; }
+.st-item-ledger th { white-space: normal; }
+.st-item-ledger .st-what { max-width: 6.5rem; overflow: hidden; text-overflow: ellipsis; }
+.item-stock-history .ins-line { display: flex; justify-content: space-between; gap: var(--sp-2); }
 .st-loaded { display: flex; align-items: center; gap: var(--sp-1); margin: 0 0 var(--sp-2); }
 
 /* Period A vs period B, saved ranges, summary (#140) */
@@ -11833,20 +11842,19 @@ div.ins-wide,
 .ins-cmp-table .ins-cmp-up { color: var(--positive); }
 .ins-cmp-table .ins-cmp-down { color: var(--negative); }
 
-/* Party ledger on phones (U-21): one stacked row per entry, the balance always in view on the right */
+/* Party ledger on phones (U-21; one line per entry, owner 8 Dec): date · what · +sold / −paid · balance */
 @media screen and (max-width: 599.98px) {
   .st-ledger-wrap { overflow-x: visible; }
   .st-ledger { width: 100%; }
   .st-ledger thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .st-ledger tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "when what bal" "sold paid bal"; column-gap: var(--sp-2); align-items: baseline; padding: var(--sp-2) 0; border-bottom: 1px var(--rule-style) var(--line); }
+  .st-ledger tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "when what move bal"; column-gap: var(--sp-2); align-items: baseline; padding: var(--sp-2) 0; border-bottom: 1px var(--rule-style) var(--line); }
   .st-ledger td { display: block; height: auto; padding: 0; border: none; }
   .st-ledger .st-when { grid-area: when; color: var(--ink-3); white-space: nowrap; }
-  .st-ledger .st-what { grid-area: what; overflow-wrap: anywhere; }
-  .st-ledger .st-sold { grid-area: sold; text-align: left; color: var(--ink-2); font-size: var(--fs-sm); }
-  .st-ledger .st-paid { grid-area: paid; text-align: left; color: var(--ink-2); font-size: var(--fs-sm); }
-  .st-ledger .st-sold:not(:empty)::before,
-  .st-ledger .st-paid:not(:empty)::before { content: attr(data-label) " "; color: var(--ink-3); }
-  .st-ledger .st-sum td:empty { display: none; }
+  .st-ledger .st-what { grid-area: what; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .st-ledger .st-sold, .st-ledger .st-paid { grid-area: move; color: var(--ink-2); font-size: var(--fs-sm); white-space: nowrap; }
+  .st-ledger .st-sold:not(:empty)::before { content: "+"; }
+  .st-ledger .st-paid:not(:empty)::before { content: "−"; }
+  .st-ledger td:empty { display: none; }
   .st-ledger .st-bal { grid-area: bal; align-self: center; font-weight: var(--w-strong); white-space: nowrap; }
 
   /* Day book (N-20): time and kind, then bill · party · note and any due; the amount always on the right */

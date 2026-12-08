@@ -193,7 +193,6 @@
       "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
       "insightsItemsTable": "No sales in this period.",
       "insightsSplit": "Retail₹0 · 0%Wholesale₹0 · 0%",
-      "insightsBoughtTable": "No purchases in this period.",
       "insightsChecks": "✓ Items and parties add up to Money's sales"
     },
     "itemsRetail": "No sales in this period.",
@@ -205,7 +204,6 @@
       "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
       "insightsItemsTable": "No sales in this period.",
       "insightsSplit": "Retail₹0 · 0%Wholesale₹0 · 0%",
-      "insightsBoughtTable": "No purchases in this period.",
       "insightsCustomersTable": "No bills in this period.",
       "insightsStopped": "Every regular buyer came recently.",
       "insightsChecks": "✓ Items and parties add up to Money's sales"
@@ -253,7 +251,6 @@
       "insightsItemsTakeaway": "Mustard earned the most profit (₹921).Wheat sold well but earned only ₹11.6 per ₹100.",
       "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearMustard₹5,914₹921₹15.6▲ 2%Wheat₹7,704₹892₹11.6▲ 89%Rice₹3,582₹632₹17.6▲ 15%Gram₹3,524₹460₹13.1▼ 49%Maize₹2,395₹455₹19▲ 172%",
       "insightsSplit": "Retail₹17,501 · 76%Wholesale₹5,618 · 24%",
-      "insightsBoughtTable": "ItemkgBought forMustard61₹3,532Rice92₹3,208",
       "insightsChecks": "✓ Items and parties add up to Money's sales"
     },
     "itemsRetail": "ItemSalesProfitProfit per ₹100vs last yearMustard₹5,914₹921₹15.6▲ 2%Rice₹3,582₹632₹17.6▲ 15%Gram₹3,524₹460₹13.1▼ 49%Maize₹2,395₹455₹19▲ 172%Wheat₹2,086₹377₹18.1▲ 2%",
@@ -266,14 +263,13 @@
       "insightsItemsTakeaway": "Mustard earned the most profit (₹921).",
       "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearMustard₹5,914₹921₹15.6▲ 2%Rice₹3,582₹632₹17.6▲ 15%Gram₹3,524₹460₹13.1▼ 49%Maize₹2,395₹455₹19▲ 172%Wheat₹2,086₹377₹18.1▲ 2%",
       "insightsSplit": "Retail₹17,501 · 76%Wholesale₹5,618 · 24%",
-      "insightsBoughtTable": "ItemkgBought forMustard61₹3,532Rice92₹3,208",
       "insightsPartiesTakeaway": "Top 5 customers gave 85% of sales.",
       "insightsCustomersTable": "PartySalesBillsLast billSita₹7,980424 JanMohan₹3,999218 JanShyam Lal₹2,808215 JanKamla Devi₹2,499230 JanGupta Traders₹2,360212 Janराम लाल₹1,633227 JanRavi₹1,215121 JanSharma Stores₹625122 Jan",
       "insightsStopped": "Every regular buyer came recently.",
       "insightsChecks": "✓ Items and parties add up to Money's sales"
     },
     "suppliers": {
-      "table": "PartyBought forBillsLast billMohan₹6,740221 Jan",
+      "table": "PartyPurchasesBillsLast billMohan₹6,740221 Jan",
       "takeaway": "Top 5 purchase customers got 100% of what you paid."
     },
     "seasons": {
@@ -315,7 +311,6 @@
       "insightsItemsTakeaway": "Mustard earned the most profit (₹1,645).",
       "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearMustard₹20,710₹1,645₹8▲ 313%Rice₹5,788₹690₹11.9▲ 254%Gram₹3,886₹598₹15.4▲ 87%Maize₹6,117₹574₹9.4▲ 199%Wheat₹1,399₹196₹14▼ 68%",
       "insightsSplit": "Retail₹9,665 · 26%Wholesale₹28,235 · 74%",
-      "insightsBoughtTable": "ItemkgBought forMustard681₹35,507Gram86₹4,331Maize53₹922",
       "insightsChecks": "✓ Items and parties add up to Money's sales"
     },
     "itemsRetail": "ItemSalesProfitProfit per ₹100vs last yearGram₹3,886₹598₹15.4▲ 87%Maize₹2,157₹354₹16.4▲ 6%Rice₹1,238₹256₹20.7▼ 24%Wheat₹1,399₹196₹14▼ 55%Mustard₹985₹183₹18.6▼ 80%",
@@ -328,14 +323,13 @@
       "insightsItemsTakeaway": "Gram earned the most profit (₹598).",
       "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearGram₹3,886₹598₹15.4▲ 87%Maize₹2,157₹354₹16.4▲ 6%Rice₹1,238₹256₹20.7▼ 24%Wheat₹1,399₹196₹14▼ 55%Mustard₹985₹183₹18.6▼ 80%",
       "insightsSplit": "Retail₹9,665 · 26%Wholesale₹28,235 · 74%",
-      "insightsBoughtTable": "ItemkgBought forMustard681₹35,507Gram86₹4,331Maize53₹922",
       "insightsPartiesTakeaway": "Top 5 customers gave 88% of sales.",
       "insightsCustomersTable": "PartySalesBillsLast billMohan₹12,976326 FebRavi₹8,531328 FebKamla Devi₹5,531216 Febराम लाल₹3,960119 FebSharma Stores₹2,37125 FebSita₹2,227329 FebShyam Lal₹1,351122 FebGupta Traders₹953223 Feb",
       "insightsStopped": "Every regular buyer came recently.",
       "insightsChecks": "✓ Items and parties add up to Money's sales"
     },
     "suppliers": {
-      "table": "PartyBought forBillsLast billराम लाल₹22,14614 FebSharma Stores₹13,36111 FebGupta Traders₹4,331116 FebMohan₹92212 Feb",
+      "table": "PartyPurchasesBillsLast billराम लाल₹22,14614 FebSharma Stores₹13,36111 FebGupta Traders₹4,331116 FebMohan₹92212 Feb",
       "takeaway": "Top 5 purchase customers got 100% of what you paid."
     },
     "seasons": {
@@ -377,7 +371,6 @@
       "insightsItemsTakeaway": "Gram earned the most profit (₹1,128).Mustard sold well but earned only ₹10.9 per ₹100.",
       "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearGram₹8,166₹1,128₹13.8▲ 36%Mustard₹8,873₹963₹10.9▲ 143%Rice₹4,242₹496₹11.7▲ 130%Wheat₹1,826₹315₹17.2▼ 56%Maize₹1,870₹289₹15.5▲ 50%",
       "insightsSplit": "Retail₹17,718 · 71%Wholesale₹7,259 · 29%",
-      "insightsBoughtTable": "ItemkgBought forMustard1,590₹85,450Gram1,262₹60,122Maize92₹1,874",
       "insightsChecks": "✓ Items and parties add up to Money's sales"
     },
     "itemsRetail": "ItemSalesProfitProfit per ₹100vs last yearGram₹5,922₹946₹16▼ 2%Mustard₹3,858₹617₹16▲ 6%Rice₹4,242₹496₹11.7▲ 130%Wheat₹1,826₹315₹17.2▲ 59%Maize₹1,870₹289₹15.5▲ 50%",
@@ -390,14 +383,13 @@
       "insightsItemsTakeaway": "Gram earned the most profit (₹946).",
       "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearGram₹5,922₹946₹16▼ 2%Mustard₹3,858₹617₹16▲ 6%Rice₹4,242₹496₹11.7▲ 130%Wheat₹1,826₹315₹17.2▲ 59%Maize₹1,870₹289₹15.5▲ 50%",
       "insightsSplit": "Retail₹17,718 · 71%Wholesale₹7,259 · 29%",
-      "insightsBoughtTable": "ItemkgBought forMustard1,590₹85,450Gram1,262₹60,122Maize92₹1,874",
       "insightsPartiesTakeaway": "Top 5 customers gave 89% of sales.",
       "insightsCustomersTable": "PartySalesBillsLast billSharma Stores₹7,983431 MarKamla Devi₹5,338530 Marराम लाल₹4,889421 MarShyam Lal₹2,124329 MarRavi₹2,000115 MarSita₹1,068222 MarMohan₹1,035117 MarGupta Traders₹540119 Mar",
       "insightsStopped": "Every regular buyer came recently.",
       "insightsChecks": "✓ Items and parties add up to Money's sales"
     },
     "suppliers": {
-      "table": "PartyBought forBillsLast billSharma Stores₹61,458327 MarMohan₹26,989223 MarGupta Traders₹25,93515 Marराम लाल₹18,13713 MarShyam Lal₹14,927130 Mar",
+      "table": "PartyPurchasesBillsLast billSharma Stores₹61,458327 MarMohan₹26,989223 MarGupta Traders₹25,93515 Marराम लाल₹18,13713 MarShyam Lal₹14,927130 Mar",
       "takeaway": "Top 5 purchase customers got 100% of what you paid."
     },
     "seasons": {
@@ -439,7 +431,6 @@
       "insightsItemsTakeaway": "Gram earned the most profit (₹177).",
       "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearGram₹1,183₹177₹14.9▲ 225%Wheat₹644₹96₹14.9—",
       "insightsSplit": "Retail₹1,827 · 100%Wholesale₹0 · 0%",
-      "insightsBoughtTable": "No purchases in this period.",
       "insightsChecks": "✓ Items and parties add up to Money's sales"
     },
     "itemsRetail": "ItemSalesProfitProfit per ₹100vs last yearGram₹1,183₹177₹14.9▲ 225%Wheat₹644₹96₹14.9—",
@@ -452,7 +443,6 @@
       "insightsItemsTakeaway": "Gram earned the most profit (₹177).",
       "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearGram₹1,183₹177₹14.9▲ 225%Wheat₹644₹96₹14.9—",
       "insightsSplit": "Retail₹1,827 · 100%Wholesale₹0 · 0%",
-      "insightsBoughtTable": "No purchases in this period.",
       "insightsPartiesTakeaway": "Top 5 customers gave 100% of sales.",
       "insightsCustomersTable": "PartySalesBillsLast billShyam Lal₹1,82711 Jan",
       "insightsStopped": "Every regular buyer came recently.",
@@ -737,7 +727,7 @@
       "moneyProfitChart": "Nov 2025: −₹6,487Dec 2025: −₹11,328Jan 2026: −₹6,921Feb 2026: −₹11,980Mar 2026: −₹9,391Apr 2026: −₹12,080May 2026: −₹13,362Jun 2026: −₹8,911Jul 2026: −₹12,433Aug 2026: −₹7,748Sep 2026: −₹8,231Oct 2026: −₹11,392Nov 2026: ₹0NovFebMayAugNov",
       "moneyProfitLegend": "This year Last year",
       "moneyBuildHistory": "Older months are not saved yet, so comparisons with last year are missing.Build month history",
-      "moneyStockMovement": "Stock at the start₹7,31,948+ Bought (at line rate)₹0− Cost of what was sold₹0± Stock corrections₹0= Stock at the end₹7,31,948✓ Stock adds up",
+      "moneyStockMovement": "Stock at the start₹7,31,948+ Purchases (at line rate)₹0− Cost of what was sold₹0± Stock corrections₹0= Stock at the end₹7,31,948✓ Stock adds up",
       "moneyPurchases": "₹0 · 0 bills",
       "moneyBusiness": "₹0",
       "moneySpendCompare": "▼ 100% vs 1 Oct · ▼ 100% vs 1 Nov 2025",
@@ -808,7 +798,7 @@
       "moneyProfitChart": "Jan 2026: −₹10,481Feb 2026: −₹11,524Mar 2026: −₹10,084Apr 2026: −₹9,404May 2026: −₹10,423Jun 2026: −₹7,521Jul 2026: −₹6,225Aug 2026: −₹9,407Sep 2026: −₹10,017Oct 2026: −₹9,037Nov 2026: −₹11,196Dec 2026: −₹10,940Jan 2027: −₹13,167JanAprJulOctJan",
       "moneyProfitLegend": "This year Last year",
       "moneyBuildHistory": "Older months are not saved yet, so comparisons with last year are missing.Build month history",
-      "moneyStockMovement": "Stock at the start₹8,63,662+ Bought (at line rate)₹6,758− Cost of what was sold₹19,760± Stock corrections₹0= Stock at the end₹8,50,661✓ Stock adds up",
+      "moneyStockMovement": "Stock at the start₹8,63,662+ Purchases (at line rate)₹6,758− Cost of what was sold₹19,760± Stock corrections₹0= Stock at the end₹8,50,661✓ Stock adds up",
       "moneyPurchases": "₹6,740 · 2 bills",
       "moneyBusiness": "₹16,100",
       "moneySpendCompare": "▲ 23% vs Dec · ▲ 17% vs Jan 2026",
@@ -881,7 +871,7 @@
       "moneyProfitChart": "Feb 2027: −₹3,758Mar 2027: −₹11,301Apr 2027: −₹11,135May 2027: −₹5,799Jun 2027: −₹7,058Jul 2027: −₹7,398Aug 2027: −₹8,289Sep 2027: −₹8,839Oct 2027: −₹9,249Nov 2027: −₹10,192Dec 2027: −₹11,281Jan 2028: −₹9,192Feb 2028: −₹7,162FebMayAugNovFeb",
       "moneyProfitLegend": "This year Last year",
       "moneyBuildHistory": "Older months are not saved yet, so comparisons with last year are missing.Build month history",
-      "moneyStockMovement": "Stock at the start₹11,60,466+ Bought (at line rate)₹40,862− Cost of what was sold₹34,196± Stock corrections₹0= Stock at the end₹11,67,133✓ Stock adds up",
+      "moneyStockMovement": "Stock at the start₹11,60,466+ Purchases (at line rate)₹40,862− Cost of what was sold₹34,196± Stock corrections₹0= Stock at the end₹11,67,133✓ Stock adds up",
       "moneyPurchases": "₹40,760 · 4 bills",
       "moneyBusiness": "₹10,750",
       "moneySpendCompare": "▼ 17% vs Jan · ▲ 72% vs Feb 2027",
@@ -952,7 +942,7 @@
       "moneyProfitChart": "Mar 2026: −₹5,889Apr 2026: −₹5,063May 2026: −₹11,104Jun 2026: −₹4,164Jul 2026: −₹8,832Aug 2026: −₹10,654Sep 2026: −₹7,131Oct 2026: −₹13,961Nov 2026: −₹4,028Dec 2026: −₹8,951Jan 2027: −₹10,097Feb 2027: −₹6,293Mar 2027: −₹14,016MarJunSepDecMar",
       "moneyProfitLegend": "This year Last year",
       "moneyBuildHistory": "Older months are not saved yet, so comparisons with last year are missing.Build month history",
-      "moneyStockMovement": "Stock at the start₹6,67,244+ Bought (at line rate)₹1,47,686− Cost of what was sold₹21,786± Stock corrections₹168= Stock at the end₹7,93,313✓ Stock adds up",
+      "moneyStockMovement": "Stock at the start₹6,67,244+ Purchases (at line rate)₹1,47,686− Cost of what was sold₹21,786± Stock corrections₹168= Stock at the end₹7,93,313✓ Stock adds up",
       "moneyPurchases": "₹1,47,446 · 8 bills",
       "moneyBusiness": "₹16,775",
       "moneySpendCompare": "▲ 80% vs Feb · ▲ 92% vs Mar 2026",
@@ -1023,7 +1013,7 @@
       "moneyProfitChart": "Jan 2026: −₹14,212Feb 2026: −₹10,370Mar 2026: −₹5,407Apr 2026: −₹10,987May 2026: −₹5,729Jun 2026: −₹12,308Jul 2026: −₹9,096Aug 2026: −₹7,744Sep 2026: −₹9,835Oct 2026: −₹8,959Nov 2026: −₹9,994Dec 2026: −₹8,401Jan 2027: −₹643JanAprJulOctJan",
       "moneyProfitLegend": "This year Last year",
       "moneyBuildHistory": "Older months are not saved yet, so comparisons with last year are missing.Build month history",
-      "moneyStockMovement": "Stock at the start₹8,36,137+ Bought (at line rate)₹0− Cost of what was sold₹1,554± Stock corrections₹0= Stock at the end₹8,34,583✓ Stock adds up",
+      "moneyStockMovement": "Stock at the start₹8,36,137+ Purchases (at line rate)₹0− Cost of what was sold₹1,554± Stock corrections₹0= Stock at the end₹8,34,583✓ Stock adds up",
       "moneyPurchases": "₹0 · 0 bills",
       "moneyBusiness": "₹750",
       "moneySpendCompare": "▼ 50% vs 1 Jan 2026",
@@ -2378,7 +2368,7 @@
     "day": {
       "title": "Day book · 31 Oct 2026",
       "share": "Day book · 31 Oct 2026\nSales: ₹0\nPurchases: ₹0\nExpenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹288\nOld dues paid: ₹0",
-      "text": "Day book · 31 Oct 2026TimeWhatDetailsAmountDue1:42 pmDue receivedSita₹288Sales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹288Old dues paid₹0",
+      "text": "Day book · 31 Oct 2026Sales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹288Old dues paid₹0TimeWhatDetailsAmountDue1:42 pmDue receivedSita₹288",
       "rows": 1,
       "first": [
         [
@@ -2412,7 +2402,7 @@
     "dayFeb28": {
       "title": "Day book · 28 Feb 2027",
       "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nExpenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
-      "text": "Day book · 28 Feb 2027Nothing was entered on this daySales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0",
+      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
       "rows": 0,
       "first": [],
       "last": []
@@ -2476,7 +2466,7 @@
     "day": {
       "title": "Day book · 30 Jan 2027",
       "share": "Day book · 30 Jan 2027\nSales: ₹1,518\nPurchases: ₹0\nExpenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
-      "text": "Day book · 30 Jan 2027TimeWhatDetailsAmountDue12:00 amRetail saleKamla Devi₹1,518₹444Sales (1)₹1,518Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0",
+      "text": "Day book · 30 Jan 2027Sales (1)₹1,518Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0TimeWhatDetailsAmountDue12:00 amRetail saleKamla Devi₹1,518₹444",
       "rows": 1,
       "first": [
         [
@@ -2510,15 +2500,15 @@
     "dayFeb28": {
       "title": "Day book · 28 Feb 2027",
       "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nExpenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
-      "text": "Day book · 28 Feb 2027Nothing was entered on this daySales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0",
+      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
       "rows": 0,
       "first": [],
       "last": []
     },
     "month": {
       "title": "Month statement · Jan 2027",
-      "share": "Month statement · Jan 2027\nSales: ₹23,119\nCost of what was sold: ₹19,760\nProfit on goods: ₹3,359\nBusiness expenses: ₹16,100\nLabour cut from bills: ₹18\nDues written off: ₹0\nProfit: -₹12,723\nPersonal expenses: ₹2,000\nWithdrawals: ₹0\nKept in business: -₹14,723\nTotal in: ₹17,865\nTotal out: ₹25,544\nNet: -₹7,679\nBought: ₹6,740\nStock at the start: ₹8,63,662\nStock at the end: ₹8,50,661",
-      "text": "Month statement · Jan 2027Sales₹23,119− Cost of what was sold₹19,760= Profit on goods₹3,359− Business expenses₹16,100+ Labour cut from bills₹18− Dues written off₹0= Profit−₹12,723Personal expenses₹2,000Withdrawals₹0Kept in business−₹14,723Total in₹17,865Total out₹25,544Net−₹7,679Bought₹6,740Stock at the start₹8,63,662= Stock at the end₹8,50,6611 note on these figures⚠ ₹1,050 of expenses have no type; they count as business.",
+      "share": "Month statement · Jan 2027\nSales: ₹23,119\nCost of what was sold: ₹19,760\nProfit on goods: ₹3,359\nBusiness expenses: ₹16,100\nLabour cut from bills: ₹18\nDues written off: ₹0\nProfit: -₹12,723\nPersonal expenses: ₹2,000\nWithdrawals: ₹0\nKept in business: -₹14,723\nTotal in: ₹17,865\nTotal out: ₹25,544\nNet: -₹7,679\nPurchases: ₹6,740\nStock at the start: ₹8,63,662\nStock at the end: ₹8,50,661",
+      "text": "Month statement · Jan 2027Sales₹23,119− Cost of what was sold₹19,760= Profit on goods₹3,359− Business expenses₹16,100+ Labour cut from bills₹18− Dues written off₹0= Profit−₹12,723Personal expenses₹2,000Withdrawals₹0Kept in business−₹14,723Total in₹17,865Total out₹25,544Net−₹7,679Purchases₹6,740Stock at the start₹8,63,662= Stock at the end₹8,50,6611 note on these figures⚠ ₹1,050 of expenses have no type; they count as business.",
       "rows": 16,
       "first": [
         [
@@ -2536,7 +2526,7 @@
       ],
       "last": [
         [
-          "Bought",
+          "Purchases",
           6740
         ],
         [
@@ -2762,15 +2752,15 @@
     "dayFeb28": {
       "title": "Day book · 28 Feb 2027",
       "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nExpenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
-      "text": "Day book · 28 Feb 2027Nothing was entered on this daySales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0",
+      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
       "rows": 0,
       "first": [],
       "last": []
     },
     "month": {
       "title": "Month statement · Feb 2028",
-      "share": "Month statement · Feb 2028\nSales: ₹37,494\nCost of what was sold: ₹33,847\nProfit on goods: ₹3,647\nBusiness expenses: ₹10,750\nLabour cut from bills: ₹102\nDues written off: ₹218\nProfit: -₹7,219\nPersonal expenses: ₹1,400\nWithdrawals: ₹17,000\nKept in business: -₹25,619\nTotal in: ₹36,650\nTotal out: ₹52,910\nNet: -₹16,260\nBought: ₹40,760\nStock at the start: ₹11,60,466\nStock at the end: ₹11,67,481",
-      "text": "Month statement · Feb 2028Sales₹37,494− Cost of what was sold₹33,847= Profit on goods₹3,647− Business expenses₹10,750+ Labour cut from bills₹102− Dues written off₹218= Profit−₹7,219Personal expenses₹1,400Withdrawals₹17,000Kept in business−₹25,619Total in₹36,650Total out₹52,910Net−₹16,260Bought₹40,760Stock at the start₹11,60,466= Stock at the end₹11,67,4811 note on these figures⚠ ₹250 of expenses have no type; they count as business.",
+      "share": "Month statement · Feb 2028\nSales: ₹37,494\nCost of what was sold: ₹33,847\nProfit on goods: ₹3,647\nBusiness expenses: ₹10,750\nLabour cut from bills: ₹102\nDues written off: ₹218\nProfit: -₹7,219\nPersonal expenses: ₹1,400\nWithdrawals: ₹17,000\nKept in business: -₹25,619\nTotal in: ₹36,650\nTotal out: ₹52,910\nNet: -₹16,260\nPurchases: ₹40,760\nStock at the start: ₹11,60,466\nStock at the end: ₹11,67,481",
+      "text": "Month statement · Feb 2028Sales₹37,494− Cost of what was sold₹33,847= Profit on goods₹3,647− Business expenses₹10,750+ Labour cut from bills₹102− Dues written off₹218= Profit−₹7,219Personal expenses₹1,400Withdrawals₹17,000Kept in business−₹25,619Total in₹36,650Total out₹52,910Net−₹16,260Purchases₹40,760Stock at the start₹11,60,466= Stock at the end₹11,67,4811 note on these figures⚠ ₹250 of expenses have no type; they count as business.",
       "rows": 16,
       "first": [
         [
@@ -2788,7 +2778,7 @@
       ],
       "last": [
         [
-          "Bought",
+          "Purchases",
           40760
         ],
         [
@@ -3094,15 +3084,15 @@
     "dayFeb28": {
       "title": "Day book · 28 Feb 2027",
       "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nExpenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
-      "text": "Day book · 28 Feb 2027Nothing was entered on this daySales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0",
+      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
       "rows": 0,
       "first": [],
       "last": []
     },
     "month": {
       "title": "Month statement · Mar 2027",
-      "share": "Month statement · Mar 2027\nSales: ₹24,095\nCost of what was sold: ₹20,998\nProfit on goods: ₹3,097\nBusiness expenses: ₹16,775\nLabour cut from bills: ₹240\nDues written off: ₹0\nProfit: -₹13,438\nPersonal expenses: ₹5,400\nWithdrawals: ₹15,000\nKept in business: -₹33,838\nTotal in: ₹21,442\nTotal out: ₹1,40,242\nNet: -₹1,18,800\nBought: ₹1,47,446\nStock at the start: ₹6,67,244\nStock at the end: ₹7,94,101",
-      "text": "Month statement · Mar 2027Sales₹24,095− Cost of what was sold₹20,998= Profit on goods₹3,097− Business expenses₹16,775+ Labour cut from bills₹240− Dues written off₹0= Profit−₹13,438Personal expenses₹5,400Withdrawals₹15,000Kept in business−₹33,838Total in₹21,442Total out₹1,40,242Net−₹1,18,800Bought₹1,47,446Stock at the start₹6,67,244= Stock at the end₹7,94,1011 note on these figures⚠ ₹1,000 of expenses have no type; they count as business.",
+      "share": "Month statement · Mar 2027\nSales: ₹24,095\nCost of what was sold: ₹20,998\nProfit on goods: ₹3,097\nBusiness expenses: ₹16,775\nLabour cut from bills: ₹240\nDues written off: ₹0\nProfit: -₹13,438\nPersonal expenses: ₹5,400\nWithdrawals: ₹15,000\nKept in business: -₹33,838\nTotal in: ₹21,442\nTotal out: ₹1,40,242\nNet: -₹1,18,800\nPurchases: ₹1,47,446\nStock at the start: ₹6,67,244\nStock at the end: ₹7,94,101",
+      "text": "Month statement · Mar 2027Sales₹24,095− Cost of what was sold₹20,998= Profit on goods₹3,097− Business expenses₹16,775+ Labour cut from bills₹240− Dues written off₹0= Profit−₹13,438Personal expenses₹5,400Withdrawals₹15,000Kept in business−₹33,838Total in₹21,442Total out₹1,40,242Net−₹1,18,800Purchases₹1,47,446Stock at the start₹6,67,244= Stock at the end₹7,94,1011 note on these figures⚠ ₹1,000 of expenses have no type; they count as business.",
       "rows": 16,
       "first": [
         [
@@ -3120,7 +3110,7 @@
       ],
       "last": [
         [
-          "Bought",
+          "Purchases",
           147446
         ],
         [
@@ -3474,15 +3464,15 @@
     "dayFeb28": {
       "title": "Day book · 28 Feb 2027",
       "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nExpenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
-      "text": "Day book · 28 Feb 2027Nothing was entered on this daySales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0",
+      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
       "rows": 0,
       "first": [],
       "last": []
     },
     "month": {
       "title": "Month statement · Jan 2027",
-      "share": "Month statement · Jan 2027\nSales: ₹0\nCost of what was sold: ₹0\nProfit on goods: ₹0\nBusiness expenses: ₹750\nLabour cut from bills: ₹0\nDues written off: ₹0\nProfit: -₹750\nPersonal expenses: ₹0\nWithdrawals: ₹11,500\nKept in business: -₹12,250\nTotal in: ₹0\nTotal out: ₹750\nNet: -₹750\nBought: ₹0\nStock at the start: ₹8,36,137\nStock at the end: ₹8,36,137",
-      "text": "Month statement · Jan 2027Sales₹0− Cost of what was sold₹0= Profit on goods₹0− Business expenses₹750+ Labour cut from bills₹0− Dues written off₹0= Profit−₹750Personal expenses₹0Withdrawals₹11,500Kept in business−₹12,250Total in₹0Total out₹750Net−₹750Bought₹0Stock at the start₹8,36,137= Stock at the end₹8,36,137",
+      "share": "Month statement · Jan 2027\nSales: ₹0\nCost of what was sold: ₹0\nProfit on goods: ₹0\nBusiness expenses: ₹750\nLabour cut from bills: ₹0\nDues written off: ₹0\nProfit: -₹750\nPersonal expenses: ₹0\nWithdrawals: ₹11,500\nKept in business: -₹12,250\nTotal in: ₹0\nTotal out: ₹750\nNet: -₹750\nPurchases: ₹0\nStock at the start: ₹8,36,137\nStock at the end: ₹8,36,137",
+      "text": "Month statement · Jan 2027Sales₹0− Cost of what was sold₹0= Profit on goods₹0− Business expenses₹750+ Labour cut from bills₹0− Dues written off₹0= Profit−₹750Personal expenses₹0Withdrawals₹11,500Kept in business−₹12,250Total in₹0Total out₹750Net−₹750Purchases₹0Stock at the start₹8,36,137= Stock at the end₹8,36,137",
       "rows": 16,
       "first": [
         [
@@ -3500,7 +3490,7 @@
       ],
       "last": [
         [
-          "Bought",
+          "Purchases",
           0
         ],
         [

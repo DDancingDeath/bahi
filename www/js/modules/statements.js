@@ -259,17 +259,20 @@ export const StatementsManager = {
             const opts = Array.from({ length: 24 }, (_, i) => monthKeyOf(monthStart(now, -i).getTime()));
             const at = opts.indexOf(this.month);
             // The shared period control (U-61): ‹ the month as a chip ›, as on Money and the Day book
-            html = `<div class="period ins-period st-month-step">`
+            // The one-line period control of Money and Insights (owner, 8 Dec): ‹ label › and the calendar menu
+            html = `<div class="period ins-period period-compact st-month-step">`
                 + `<button type="button" class="btn btn-icon" data-onclick="statements.stepMonth(-1)" aria-label="${esc(t('ui.money.earlier'))}"${at >= opts.length - 1 ? ' disabled' : ''}>${icon('chevL')}</button>`
-                + `<select class="ins-preset st-month-pick" aria-label="${esc(t('ui.statements.pick_month'))}" data-onchange="statements.set('month', this.value)">${opts.map(k => `<option value="${k}"${k === this.month ? ' selected' : ''}>${esc(formatMonth(monthBounds(k).from, { lang }))}</option>`).join('')}</select>`
-                + `<button type="button" class="btn btn-icon" data-onclick="statements.stepMonth(1)" aria-label="${esc(t('ui.money.later'))}"${at <= 0 ? ' disabled' : ''}>${icon('chevR')}</button></div>`;
+                + `<span class="ins-period-label">${esc(formatMonth(monthBounds(this.month).from, { lang }))}</span>`
+                + `<button type="button" class="btn btn-icon" data-onclick="statements.stepMonth(1)" aria-label="${esc(t('ui.money.later'))}"${at <= 0 ? ' disabled' : ''}>${icon('chevR')}</button>`
+                + `<span class="period-menu">${icon('calendar')}<select class="ins-preset st-month-pick" aria-label="${esc(t('ui.statements.pick_month'))}" data-onchange="statements.set('month', this.value)">${opts.map(k => `<option value="${k}"${k === this.month ? ' selected' : ''}>${esc(formatMonth(monthBounds(k).from, { lang }))}</option>`).join('')}</select></span></div>`;
         } else if (this.kind === 'fy') {
             const opts = this.fyOptions();
             const at = opts.indexOf(this.fy);
-            html = `<div class="period ins-period st-fy-step">`
+            html = `<div class="period ins-period period-compact st-fy-step">`
                 + `<button type="button" class="btn btn-icon" data-onclick="statements.stepFy(-1)" aria-label="${esc(t('ui.money.earlier'))}"${at >= opts.length - 1 ? ' disabled' : ''}>${icon('chevL')}</button>`
-                + `<select class="ins-preset st-fy-pick" aria-label="${esc(t('ui.statements.pick_fy'))}" data-onchange="statements.set('fy', this.value)">${opts.map(y => `<option value="${y}"${y === this.fy ? ' selected' : ''}>${esc(t('ui.money.fy_label', { years: fiscalYearLabel(y) }))}</option>`).join('')}</select>`
-                + `<button type="button" class="btn btn-icon" data-onclick="statements.stepFy(1)" aria-label="${esc(t('ui.money.later'))}"${at <= 0 ? ' disabled' : ''}>${icon('chevR')}</button></div>`;
+                + `<span class="ins-period-label">${esc(t('ui.money.fy_label', { years: fiscalYearLabel(Number(this.fy)) }))}</span>`
+                + `<button type="button" class="btn btn-icon" data-onclick="statements.stepFy(1)" aria-label="${esc(t('ui.money.later'))}"${at <= 0 ? ' disabled' : ''}>${icon('chevR')}</button>`
+                + `<span class="period-menu">${icon('calendar')}<select class="ins-preset st-fy-pick" aria-label="${esc(t('ui.statements.pick_fy'))}" data-onchange="statements.set('fy', this.value)">${opts.map(y => `<option value="${y}"${y === this.fy ? ' selected' : ''}>${esc(t('ui.money.fy_label', { years: fiscalYearLabel(y) }))}</option>`).join('')}</select></span></div>`;
         } else if (this.kind === 'party') {
             const parties = partyChoices(this.src(), this.partyKind);
             if (!this.partyKey || !parties.some(p => p.key === this.partyKey)) this.partyKey = parties[0]?.key || null;
@@ -277,8 +280,9 @@ export const StatementsManager = {
             const today = todayLocalISO();
             const popt = (v, key) => `<option value="${esc(v)}"${v === this.partyPreset ? ' selected' : ''}>${esc(t(key))}</option>`;
             // One control row (ST-1): the party, then the period; "Choose dates…" adds the two days on a second row
-            html = `<div class="ins-subtabs seg"><button type="button" aria-pressed="${this.partyKind === 'customer'}" data-onclick="statements.set('partyKind', 'customer')">${esc(t('ui.insights.customers'))}</button>`
-                + `<button type="button" aria-pressed="${this.partyKind === 'supplier'}" data-onclick="statements.set('partyKind', 'supplier')">${esc(t('ui.insights.suppliers'))}</button></div>`
+            // Opened from a party (D-044) the side is known: only the party and the period, one row
+            html = (this.returnTab ? '' : `<div class="ins-subtabs seg"><button type="button" aria-pressed="${this.partyKind === 'customer'}" data-onclick="statements.set('partyKind', 'customer')">${esc(t('ui.insights.customers'))}</button>`
+                + `<button type="button" aria-pressed="${this.partyKind === 'supplier'}" data-onclick="statements.set('partyKind', 'supplier')">${esc(t('ui.insights.suppliers'))}</button></div>`)
                 + `<div class="st-picks"><select class="form-control st-party-pick" aria-label="${esc(t('ui.insights.party'))}" data-onchange="statements.set('partyKey', this.value)">${parties.map(p => `<option value="${esc(p.key)}"${p.key === this.partyKey ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`
                 + `<select class="form-control st-range-pick" aria-label="${esc(t('ui.money.period'))}" data-onchange="statements.set('partyPreset', this.value)">`
                 + `${popt('this-month', 'ui.money.p_this_month')}${popt('last-month', 'ui.money.p_last_month')}${popt('this-fy', 'ui.statements.p_this_fy')}${popt('custom', 'ui.cmp.choose_dates')}</select></div>`
@@ -401,11 +405,12 @@ export const StatementsManager = {
             ['ui.statements.t_expenses', totals.expenses], ['ui.statements.t_withdrawals', totals.withdrawals],
             ['ui.statements.t_due_received', totals.dueReceived], ['ui.statements.t_due_paid', totals.duePaid]
         ];
+        // Totals first (owner, 8 Dec), then the rows
         const html = `<h3 class="st-title">${esc(title)}</h3>`
             + this.duesCaveat(sessions)
+            + (isToday ? '' : `<div class="st-totals">${tot.map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.statements.t_sales' ? 'M1' : k === 'ui.statements.t_purchases' ? 'M16' : 'M4'}">${Number.isFinite(Number(v)) ? esc(formatRupees(Number(v))) : '—'}</span></div>`).join('')}</div>`)
             + (body ? `<div class="ins-scroll st-daybook-wrap" tabindex="0" role="region" aria-label="${esc(title)}"><table class="table st-daybook"><thead><tr><th>${esc(t('ui.statements.time'))}</th><th>${esc(t('ui.statements.what'))}</th><th>${esc(t('ui.statements.details'))}</th><th class="num">${esc(t('ui.money.amount'))}</th><th class="num">${dueLabel}</th></tr></thead><tbody>${body}</tbody></table></div>`
-                : emptyState({ icon: 'file', title: t('ui.statements.nothing_on_day') }))
-            + (isToday ? '' : `<div class="st-totals">${tot.map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.statements.t_sales' ? 'M1' : k === 'ui.statements.t_purchases' ? 'M16' : 'M4'}">${Number.isFinite(Number(v)) ? esc(formatRupees(Number(v))) : '—'}</span></div>`).join('')}</div>`);
+                : emptyState({ icon: 'file', title: t('ui.statements.nothing_on_day') }));
         let share = [title, ...tot.map(([k, v]) => `${t(k)}: ${formatRupees(v)}`)].join('\n');
         // Today's totals have one home (Today); today's day book lists the bills only.
         if (isToday) share = [title, ...rows.map(r => [timeOf(r), this.kindLabel(r.kind), r.billNo, r.party, noteOf(r), formatRupees(r.amount)].filter(Boolean).join(' · '))].join('\n');
@@ -559,7 +564,10 @@ export const StatementsManager = {
             { t: lastDay.getTime(), kind: 'closingBalance', billNo: '', debit: 0, credit: 0, balance: l.closing, sum: true }
         ];
         // Phones stack each row (U-21): date and bill, then sold / paid, with the balance always on the right
-        const body = rows.map(e => `<tr${e.sum ? ' class="st-sum"' : ''}><td class="st-when">${esc(formatDay(e.t, { lang, year }))}</td><td class="st-what">${esc([this.kindLabel(e.kind), e.billNo].filter(Boolean).join(' · '))}</td><td class="num st-sold" data-label="${soldLabel}">${e.debit ? moneyHtml(e.debit) : ''}</td><td class="num st-paid" data-label="${paidLabel}">${e.credit ? moneyHtml(e.credit) : ''}</td><td class="num st-bal">${moneyHtml(e.balance)}</td></tr>`).join('');
+        // A row with a bill opens it (owner, 8 Dec): payments and write-offs are on their bill too
+        const side = this.partyKind === 'supplier' ? 'supplier' : 'customer';
+        const tap = (no) => (no ? ` role="button" tabindex="0" class="st-tap" data-onclick="statements.openBill('${Helpers.escapeJsAttr(no)}', '${side}')"` : '');
+        const body = rows.map(e => `<tr${e.sum ? ' class="st-sum"' : tap(e.billNo)}><td class="st-when">${esc(formatDay(e.t, { lang, year }))}</td><td class="st-what">${esc([this.kindLabel(e.kind), e.billNo].filter(Boolean).join(' · '))}</td><td class="num st-sold" data-label="${soldLabel}">${e.debit ? moneyHtml(e.debit) : ''}</td><td class="num st-paid" data-label="${paidLabel}">${e.credit ? moneyHtml(e.credit) : ''}</td><td class="num st-bal">${moneyHtml(e.balance)}</td></tr>`).join('');
         const table = `<div class="ins-scroll st-ledger-wrap" tabindex="0" role="region" aria-label="${esc(title)}"><table class="table st-ledger"><thead><tr><th>${esc(t('ui.statements.date'))}</th><th>${esc(t('ui.statements.what'))}</th><th class="num">${soldLabel}</th><th class="num">${paidLabel}</th><th class="num">${esc(t('ui.statements.balance'))}</th></tr></thead><tbody>${body}</tbody></table></div>`;
         const hero = (extra, mark = '') => `<div class="hero st-balance"><div class="hero-cap">${esc(t('ui.statements.k_closing_balance'))} · ${esc(period)}${mark}</div><div class="hero-fig display-num" data-metric-export="O4">${esc(word(l.closing))}</div>${extra}</div>`;
         // Internal checks stay on this screen, never on the customer's copy (ST-3): the Dues check only when the period reaches today
@@ -608,9 +616,13 @@ export const StatementsManager = {
         // Average cost and purchase rates need purchaseRates; stock value needs stockValue; below-cost needs profit.
         const showCost = perms.purchaseRates;
         const rateOf = (r) => (r.kind === 'purchase' && !perms.purchaseRates ? '' : r.rate);
+        // Fits a 390 px sheet (owner, 8 Dec): short dates, kind and bill on one cut line, numbers never wrap; a bill row opens its bill
+        const oneYear = new Set(l.rows.map(r => (r.t ? new Date(r.t).getFullYear() : null)).filter(Boolean)).size <= 1;
         const body = l.rows.map(r => {
             const below = r.belowCost && perms.profit;
-            return `<tr${below || r.beforeBought ? ' class="st-flag"' : ''}><td>${esc(r.t ? formatDay(r.t, { lang }) : '')}</td><td>${esc([this.kindLabel(r.kind), r.billNo, r.party].filter(Boolean).join(' · '))}${below ? ` <span class="tone-warn" data-perm="profit">${icon('triangle', 'i-sm')}<span class="sr-only">⚠ </span>${esc(t('ui.statements.below_cost'))}</span>` : ''}${r.beforeBought ? ` <span class="tone-warn">${icon('triangle', 'i-sm')}<span class="sr-only">⚠ </span>${esc(t('ui.statements.before_bought'))}</span>` : ''}</td><td class="num">${r.qty > 0 ? '+' : ''}${formatKg(r.qty)}</td><td class="num">${formatKg(r.balanceQty)}</td>${showCost ? `<td class="num" data-perm="purchaseRates">${esc(formatAmount(r.avgCost, 'avgRate'))}</td>` : ''}</tr>`;
+            const cls = [below || r.beforeBought ? 'st-flag' : '', r.billNo && r.kind !== 'adjustment' ? 'st-tap' : ''].filter(Boolean).join(' ');
+            const tap = r.billNo && r.kind !== 'adjustment' ? ` role="button" tabindex="0" data-onclick="statements.openBill('${Helpers.escapeJsAttr(r.billNo)}', '${Helpers.escapeJsAttr(r.kind)}')"` : '';
+            return `<tr${cls ? ` class="${cls}"` : ''}${tap}><td class="st-when">${esc(r.t ? formatDay(r.t, { lang, year: !oneYear }) : '')}</td><td class="st-what" title="${esc([this.kindLabel(r.kind), r.billNo, r.party].filter(Boolean).join(' · '))}">${esc([this.kindLabel(r.kind), r.billNo].filter(Boolean).join(' · '))}${below ? ` <span class="tone-warn" data-perm="profit">${icon('triangle', 'i-sm')}<span class="sr-only">⚠ </span>${esc(t('ui.statements.below_cost'))}</span>` : ''}${r.beforeBought ? ` <span class="tone-warn">${icon('triangle', 'i-sm')}<span class="sr-only">⚠ </span>${esc(t('ui.statements.before_bought'))}</span>` : ''}</td><td class="num">${r.qty > 0 ? '+' : ''}${formatKg(r.qty)}</td><td class="num">${formatKg(r.balanceQty)}</td>${showCost ? `<td class="num" data-perm="purchaseRates">${esc(formatAmount(r.avgCost, 'avgRate'))}</td>` : ''}</tr>`;
         }).join('');
         const closingText = (rate) => (perms.stockValue && perms.purchaseRates
             ? t('ui.statements.kg_at', { kg: formatKg(l.closing.qty), rate: formatAmount(l.closing.rate, rate), value: formatRupees(l.closing.value) })
@@ -618,7 +630,7 @@ export const StatementsManager = {
         const closing = closingText('avgRate');
         const html = `<h3 class="st-title">${esc(title)}</h3>`
             + `<div class="ins-line ins-total"><span>${esc(t('ui.statements.closing_stock'))}</span><span data-metric-export="S4"${perms.stockValue ? ' data-perm="stockValue"' : ''}>${esc(closing)}</span></div>`
-            + `<div class="ins-scroll" tabindex="0" role="region" aria-label="${esc(title)}"><table class="table"><thead><tr><th>${esc(t('ui.statements.date'))}</th><th>${esc(t('ui.statements.what'))}</th><th class="num">${esc(t('ui.insights.kg'))}</th><th class="num">${esc(t('ui.statements.stock_kg'))}</th>${showCost ? `<th class="num" data-perm="purchaseRates">${esc(t('ui.statements.avg_cost'))}</th>` : ''}</tr></thead><tbody>${body || `<tr><td colspan="5">${esc(t('ui.statements.nothing'))}</td></tr>`}</tbody></table></div>`;
+            + `<div class="ins-scroll" tabindex="0" role="region" aria-label="${esc(title)}"><table class="table st-item-ledger"><thead><tr><th>${esc(t('ui.statements.date'))}</th><th>${esc(t('ui.statements.what'))}</th><th class="num">${esc(t('ui.insights.kg'))}</th><th class="num">${esc(t('ui.statements.stock_kg'))}</th>${showCost ? `<th class="num" data-perm="purchaseRates">${esc(t('ui.statements.avg_cost'))}</th>` : ''}</tr></thead><tbody>${body || `<tr><td colspan="5">${esc(t('ui.statements.nothing'))}</td></tr>`}</tbody></table></div>`;
         const share = [title, closingText('ratePaise')].join('\n');
         const csvHeader = [tc('ui.statements.date'), tc('ui.statements.what'), tc('ui.statements.bill_no'), tc('ui.insights.party'), tc('ui.insights.kg'), tc('ui.statements.rate'), tc('ui.statements.stock_kg'), ...(showCost ? [tc('ui.statements.avg_cost')] : [])];
         const csvRows = l.rows.map(r => [csvDay(r.t), this.kindLabel(r.kind, cl), r.billNo, r.party, r.qty, rateOf(r), r.balanceQty, ...(showCost ? [r.avgCost] : [])]);
@@ -824,6 +836,24 @@ export const StatementsManager = {
             ? `<button type="button" class="btn btn-ghost btn-sm st-item-print" data-onclick="statements.printItem('${Helpers.escapeJsAttr(itemId)}')">${icon('printer', 'i-sm')}${esc(t('ui.statements.print'))}</button>`
             : '';
         el.innerHTML = doc.html.replace(/<h3 class="st-title">[\s\S]*?<\/h3>/, '') + print;
+    },
+
+    /**
+     * Opens a ledger row's bill (party ledger, stock history): History's bill sheet, found by its number.
+     * @param {string} billNo
+     * @param {string} side 'customer' | 'supplier' (party ledger) or the row kind 'purchase' | 'retail' | 'wholesale'
+     */
+    openBill(billNo, side) {
+        const pools = side === 'supplier' || side === 'purchase' ? [['purchase', AppState.purchaseHistory]]
+            : side === 'retail' ? [['retail', AppState.retailSalesHistory]]
+                : side === 'wholesale' ? [['wholesale', AppState.salesHistory]]
+                    : [['retail', AppState.retailSalesHistory], ['wholesale', AppState.salesHistory]];
+        for (const [type, list] of pools) {
+            const bill = (list || []).find(b => String(b?.billNumber || b?.billNo || '') === String(billNo));
+            if (bill?.id && window.app?.history?.viewBill) return window.app.history.viewBill(`id:${bill.id}`, type);
+        }
+        UIManager.showToast(t('msg.common.bill_not_found'));
+        return false;
     },
 
     /** Prints an item's stock history (the sheet's Print). */

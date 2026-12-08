@@ -25,4 +25,4 @@ Old links (`statements-day`, `statements-item`) open History and Items & rates.
 **Party ledger (ST3):** pick the party and the period in one row: This month, Last month, This FY or
 Choose dates…. The first row is the **opening balance** (everything before the period), the last the **closing balance**; when the period reaches today it shows whether it matches
 Dues. WhatsApp sends the whole statement as a PDF, straight to the party's chat when a number is saved
-on their bills; Print gives the same customer copy (shop name on top, no Dues check or export stamp). These and CSV load every bill first so the opening balance is exact.
+on their bills; Print gives the same customer copy (shop name on top, no Dues check or export stamp). These and CSV load every bill first so the opening balance is exact. On a phone each entry is one line: date · what · +sold or −paid · balance; tap a row to open its bill (also in Stock history). Opened from a party, only the party and the period show. The month and year statements use the same one-line period control as Money and Insights: ‹ period › and the calendar menu.

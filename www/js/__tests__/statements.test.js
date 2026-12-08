@@ -303,6 +303,28 @@ describe('Statements page', () => {
         delete window.app;
     });
 
+    test('a ledger row opens its bill (owner 8 Dec); opened from a party, only the party and the period show', () => {
+        const viewBill = jest.fn();
+        window.app = { history: { viewBill }, nav: { showTab: jest.fn() } };
+        const key = partyChoices(data, 'customer')[0].key;
+        StatementsManager.openParty(key, 'customer', 'due');
+        expect(document.querySelector('#statementsControls .seg')).toBeNull();
+        expect(document.querySelector('#statementsControls .st-party-pick')).not.toBeNull();
+        const row = document.querySelector('#statementsDoc tbody tr.st-tap');
+        expect(row.getAttribute('role')).toBe('button');
+        const no = /openBill\('([^']+)'/.exec(row.dataset.onclick)[1];
+        StatementsManager.openBill(no, 'customer');
+        const bill = [...data.retailSales, ...data.wholesaleSales].find(b => b.billNumber === no);
+        expect(viewBill).toHaveBeenCalledWith(`id:${bill.id}`, data.retailSales.includes(bill) ? 'retail' : 'wholesale');
+        expect(document.querySelector('#statementsDoc tbody tr.st-sum').getAttribute('role')).toBeNull();
+        jest.spyOn(UIManager, 'showToast').mockImplementation(() => {});
+        expect(StatementsManager.openBill('NOPE', 'supplier')).toBe(false);
+        StatementsManager.init();
+        StatementsManager.init('party');
+        expect(document.querySelector('#statementsControls .seg')).not.toBeNull();
+        delete window.app;
+    });
+
     test('D-044: History\'s day book of one day lists today\'s bills without Today\'s totals; a past day or a period has them', () => {
         const today = StatementsManager.dayBookDoc(isoDay(NOW));
         const box = shown(today);

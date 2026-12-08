@@ -79,7 +79,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261208n-money-clean';
+const BUILD_ID = '20261208o-shared-clean';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1620,7 +1620,7 @@ window.app = {
         init: (route) => loadStatements().then(m => m.init(route))
             .catch(e => console.warn('Statements not loaded:', e?.message || e)),
         ...Object.fromEntries(['open', 'back', 'set', 'setExport', 'stepMonth', 'stepFy', 'selectFy', 'selectMonth', 'loadOlder', 'shareWhatsApp', 'downloadCsv', 'print', 'openParty', 'selectParty', 'setCsvEnglish', 'render',
-            'exportDayBook', 'itemHistory', 'printItem']
+            'exportDayBook', 'itemHistory', 'printItem', 'openBill']
             .map(name => [name, (...args) => loadStatements().then(m => m[name](...args))]))
     },
 

@@ -455,12 +455,6 @@ export const InsightsManager = {
         const pct = (v) => sharePct(v, total);
         this.html('insightsSplit', `<div class="row ins-line"><span class="row-main">${esc(t('ui.insights.retail'))}</span><span class="row-amt">${esc(formatRupees(m.M1.retail.total, TM))} · ${pct(m.M1.retail.total)}%</span></div>`
             + `<div class="row ins-line"><span class="row-main">${esc(t('ui.insights.wholesale'))}</span><span class="row-amt">${esc(formatRupees(m.M1.wholesale.total, TM))} · ${pct(m.M1.wholesale.total)}%</span></div>`);
-        const bought = purchaseItems(AppState.purchaseHistory || [], AppState.items || [], r);
-        const paid = this.may('purchaseRates');
-        this.html('insightsBoughtTable', bought.length
-            ? `<thead><tr><th>${esc(t('ui.insights.item'))}</th><th class="num">${esc(t('ui.insights.kg'))}</th>${paid ? `<th class="num" data-perm="purchaseRates">${esc(t('ui.insights.bought_for'))}</th>` : ''}</tr></thead><tbody>`
-                + bought.map(x => `<tr data-item="${esc(x.itemKey)}"><td>${esc(nameOf(x))}</td><td class="num">${formatKg(roundTo(x.qty))}</td>${paid ? `<td class="num" data-perm="purchaseRates">${moneyHtml(x.amount, TM)}</td>` : ''}</tr>`).join('') + '</tbody>'
-            : `<tr><td>${esc(t('ui.insights.no_purchases'))}</td></tr>`);
     },
 
     /** Item rows of the same period last year: computed when loaded, else from snapshots (whole months). */
@@ -486,11 +480,21 @@ export const InsightsManager = {
         return snapshotItemSales(docs);
     },
 
+    /** I11: the period's purchases by item (kg, and ₹ with purchaseRates). */
+    renderBought(r) {
+        const bought = purchaseItems(AppState.purchaseHistory || [], AppState.items || [], r);
+        const paid = this.may('purchaseRates');
+        this.html('insightsBoughtTable', bought.length
+            ? `<thead><tr><th>${esc(t('ui.insights.item'))}</th><th class="num">${esc(t('ui.insights.kg'))}</th>${paid ? `<th class="num" data-perm="purchaseRates">${esc(t('ui.insights.bought_for'))}</th>` : ''}</tr></thead><tbody>`
+                + bought.map(x => `<tr data-item="${esc(x.itemKey)}"><td>${esc(nameOf(x))}</td><td class="num">${formatKg(roundTo(x.qty))}</td>${paid ? `<td class="num" data-perm="purchaseRates">${moneyHtml(x.amount, TM)}</td>` : ''}</tr>`).join('') + '</tbody>'
+            : `<tr><td>${esc(t('ui.insights.no_purchases'))}</td></tr>`);
+    },
+
     renderParties(r) {
         const src = { purchases: AppState.purchaseHistory || [], wholesaleSales: AppState.salesHistory || [], retailSales: AppState.retailSalesHistory || [] };
         if (!this.covered(r.from)) {
             this.html('insightsPartiesTakeaway', `<p>${esc(t('ui.money.older_not_loaded', { period: this.periodLabel(r) }))}</p>`);
-            ['insightsCustomersTable', 'insightsSuppliersTable', 'insightsStopped'].forEach(id => this.html(id, ''));
+            ['insightsCustomersTable', 'insightsSuppliersTable', 'insightsStopped', 'insightsBoughtTable'].forEach(id => this.html(id, ''));
             return;
         }
         const kind = this.partyKind;
@@ -504,6 +508,10 @@ export const InsightsManager = {
         const sup = document.getElementById('insightsSuppliersTable');
         if (cust) cust.hidden = kind !== 'sales';
         if (sup) sup.hidden = kind !== 'purchases';
+        // Purchases in one place (owner, 8 Dec 2026): what was bought, by item, under the suppliers
+        const boughtCard = document.getElementById('insightsBoughtCard');
+        if (boughtCard) boughtCard.hidden = kind !== 'purchases';
+        if (kind === 'purchases') this.renderBought(r);
         this.html(kind === 'sales' ? 'insightsCustomersTable' : 'insightsSuppliersTable', table(rows));
         const share = topShare(rows, 5);
         const lyCheck = kind === 'sales' ? this.stoppedCheck(src, new Date()) : { list: [], known: true };
