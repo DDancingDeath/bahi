@@ -60,6 +60,7 @@
                     <div class="row ins-tap" data-perm="profit" data-breakdown="cogs" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.cogs_minus">− Cost of what was sold</span><span class="row-amt" data-metric="M2" id="moneyCogs">—</span></div>
                     <div class="row ins-total ins-tap" data-perm="profit" data-breakdown="gross" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.gross_eq">= Profit on goods</span><span class="row-amt" data-metric="M3" id="moneyGross">—</span></div>
                     <div class="row ins-tap" data-breakdown="business" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.business_minus">− Business expenses</span><span class="row-amt" data-metric-ref="M4" id="moneyBusinessTerm">—</span></div>
+                    <div class="row ins-tap" data-breakdown="labour" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.labour_cut_plus">+ Labour cut from bills</span><span class="row-amt" data-metric-ref="M7" id="moneyLabourCut">—</span></div>
                     <div class="row ins-tap" data-breakdown="badDebts" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.bad_debts_minus">− Dues written off</span><span class="row-amt" data-metric="M5" id="moneyBadDebts">—</span></div>
                     <div class="row ins-total ins-tap" data-perm="profit" data-breakdown="profit" role="button" tabindex="0"><span class="row-main" id="moneyProfitEqLabel"></span><span class="row-amt" data-metric-ref="M6" id="moneyProfitTerm">—</span></div>
                 </div>
@@ -117,9 +118,6 @@
                 <h3 class="section-title" data-i18n="ui.money.by_category">By category</h3>
                 <div class="panel panel-pad ins-bars" data-metric-ref="M4" id="moneyCategories"></div>
             </div>
-            <div class="panel" id="moneyLabourCard">
-                <div class="row ins-tap" id="moneyLabourLink" data-breakdown="labour" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.labour_title">Labour</span><span class="row-trail"><span class="row-amt" data-metric-ref="M7" id="moneyLabour">—</span> ›</span></div>
-            </div>
             <div data-perm="personalExpenses">
                 <div class="panel">
                     <div class="row ins-tap" data-breakdown="personal" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.personal_expenses">Personal expenses</span><span class="row-amt" data-metric="M8" id="moneyPersonal">—</span></div>
@@ -150,7 +148,7 @@
                 <div class="metric"><span class="metric-label" data-i18n="ui.today.labour_row_pay">Estimated pay</span><span class="metric-value" data-metric="M18" id="lhEst">—</span></div>
                 <div class="metric"><span class="metric-label" data-i18n="ui.today.labour_row_paid">Paid</span><span class="metric-value" data-metric="M20" id="lhPaid">—</span></div>
             </div>
-            <div class="lh-foot"><p class="lh-balance" data-metric="LH3" id="lhBalance"></p> <details class="menu info-tip" id="lhNotes"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note"><span class="lh-tip-line"><span data-i18n="ui.money.labour_deducted_note">Not in cost or profit</span> <span id="moneyLabourBills"></span></span><span class="lh-tip-line" data-metric-ref="M18" id="moneyLabourCalc"></span><span class="lh-tip-line" data-takeaway id="moneyLabourDiff"></span><span class="lh-tip-line"><span data-i18n="ui.money.labour_paid_note">Already in business expenses</span> <span id="moneyLabourPaidCount"></span></span><span class="lh-tip-line" data-metric="M21" id="moneyLabourPaidDiff"></span></div></details></div>
+            <div class="lh-foot"><p class="lh-balance" data-metric="LH3" id="lhBalance"></p> <details class="menu info-tip" id="lhNotes"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note"><span class="lh-tip-line"><span data-i18n="ui.money.labour_deducted_note">Added back in profit</span> <span id="moneyLabourBills"></span></span><span class="lh-tip-line" data-metric-ref="M18" id="moneyLabourCalc"></span><span class="lh-tip-line" data-takeaway id="moneyLabourDiff"></span><span class="lh-tip-line"><span data-i18n="ui.money.labour_paid_note">Already in business expenses</span> <span id="moneyLabourPaidCount"></span></span><span class="lh-tip-line" data-metric="M21" id="moneyLabourPaidDiff"></span></div></details></div>
             <div class="panel lh-days" data-metric="LH1" id="lhDays"></div>
         </section>
 

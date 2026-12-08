@@ -117,14 +117,14 @@ describe('labourDays (LH1–LH3)', () => {
 });
 
 describe('Money › Labour', () => {
-    test('Spending, Money › Labour and Today show the same labour for a day (one source, Today\'s day rule)', () => {
+    test('the profit ladder, Money › Labour and Today show the same labour for a day (one source, Today\'s day rule)', () => {
         // timestamp 0 is not a time: Today (and so Money) takes the bill's date, the 25th
         AppState.purchaseHistory = [...AppState.purchaseHistory, purchase('p5', 25, [line(70, 2)], 12, { timestamp: 0 })];
         openMoney('today');
         const labourTab = ['lhDeducted', 'lhEst', 'lhPaid'].map(text);
         MoneyManager.setSection('spending');
         const today = todaySummary({ bills: { purchase: AppState.purchaseHistory }, expenses: AppState.expensesHistory, settings: SETTINGS, today: NOW }).labour;
-        expect(text('moneyLabour')).toBe(labourTab[0]);
+        expect(text('moneyLabourCut')).toBe(labourTab[0]);
         expect(labourTab).toEqual([today.deducted.amount, today.toPay.amount, today.paid.amount].map(v => `₹${v}`));
         expect(labourTab).toEqual(['₹84', '₹186', '₹100']);
         expect(text('moneyLabourBills')).toBe('(2 bills)');

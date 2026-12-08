@@ -425,7 +425,8 @@ export function finance(data, range = [-Infinity, Infinity]) {
         F2_cogs: stock.cogs,
         F3_businessExpenses: r2(business),
         F4_badDebts: r2(dues.writtenOffReceivable),
-        F4_profit: r2(salesTotal - stock.cogs - business - dues.writtenOffReceivable),
+        // D-038 (OD-03 step 2): the labour cut from purchase bills is added back; labour paid is in `business`.
+        F4_profit: r2(salesTotal - stock.cogs - business - dues.writtenOffReceivable + sum(purchases, labourOf)),
         F5_personalExpenses: r2(personal),
         F6_stockValue: stock.closing,
         F7_cashFlow: r2(moneyIn - moneyOut), F7_moneyIn: r2(moneyIn), F7_moneyOut: r2(moneyOut),

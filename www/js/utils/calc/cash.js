@@ -15,7 +15,7 @@
  */
 
 import { activeExpenses, isOnlineExpense, isPersonalExpense, round2 } from '../money.js';
-import { endOfLocalDayExclusive, parseAnyBillDate, parseLocalDate } from '../dates.js';
+import { billDayTime, endOfLocalDayExclusive, parseAnyBillDate, parseLocalDate } from '../dates.js';
 import { dueEvents, saleTimePayment, sumDueEvents } from '../due-payments.js';
 import { personalForDay } from '../personal-expenses.js';
 import { evaluateCashCount } from '../bill-checks.js';
@@ -49,9 +49,7 @@ const billTime = (/** @type {*} */ value) => {
     return d ? d.getTime() : NaN;
 };
 
-/** BILL-TIME of a bill: its numeric `timestamp` (the time the rules check, #147), else its `date`. */
-export const billDayTime = (/** @type {?Bill|undefined} */ bill) => (typeof bill?.timestamp === 'number' && Number.isFinite(bill.timestamp) && bill.timestamp > 0
-    ? bill.timestamp : billTime(bill?.date));
+export { billDayTime };
 
 /**
  * DAY of a cash session: local midnight of `date` to the next local midnight.

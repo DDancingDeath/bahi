@@ -419,7 +419,7 @@ export function moneySummary(input, { from, to }, { detail = false } = {}) {
         M4: { total: s.expenses.business, count: s.expenses.businessCount, uncategorised: s.expenses.uncategorised, byCategory: expenseCategories(input.expenses, from, to) },
         M5: s.badDebts,
         M6: { total: s.profit, per100: per100(s.profit) },
-        M7: s.purchases.labour,
+        M7: s.labourCut,
         M8: { total: s.expenses.personal, count: s.expenses.personalCount },
         M9: s.withdrawn,
         M10: s.afterWithdrawals,

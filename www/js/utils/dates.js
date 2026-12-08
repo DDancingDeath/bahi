@@ -379,3 +379,10 @@ export function formatDate(value, preset = 'full', { lang = getLang(), now = new
     if (preset === 'month') return formatMonth(value, { lang });
     return formatDay(value, { lang });
 }
+
+/** BILL-TIME of a bill: its numeric `timestamp` (the time the rules check, #147), else its `date` (NaN when neither reads). */
+export function billDayTime(/** @type {?Bill|undefined} */ bill) {
+    if (typeof bill?.timestamp === 'number' && Number.isFinite(bill.timestamp) && bill.timestamp > 0) return bill.timestamp;
+    const d = parseAnyBillDate(bill?.date);
+    return d ? d.getTime() : NaN;
+}

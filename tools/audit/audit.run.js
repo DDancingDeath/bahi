@@ -105,7 +105,7 @@ function moneyScreen(p) {
     out.M14_net = shown('moneyNetCash');
     MoneyManager.init('spending');
     Object.assign(out, { M4_businessExpenses: shown('moneyBusiness'), M8_personalExpenses: shown('moneyPersonal'), M9_withdrawals: shown('moneyWithdrawn'),
-        M7_labour: shown('moneyLabour') });
+        M7_labour: shown('moneyLabourCut') });
     return out;
 }
 

@@ -26,7 +26,7 @@ import {
 import { stockValue } from './calc/stock.js';
 import { activeExpenses, activityBills, billLabour, billTotal, isOnlineExpense, isPersonalExpense, outstandingDue, readLineItem, round2 } from './money.js';
 import { saleTimePayment, dueEvents, sumDueEvents } from './due-payments.js';
-import { parseAnyBillDate } from './dates.js';
+import { billDayTime, parseAnyBillDate } from './dates.js';
 import { doubtfulRateLine, extremeRate, todaysRates } from './calc/billing.js';
 
 /** Check-line gap (₹) above which the dashboard warns "numbers don't match". */
@@ -372,8 +372,20 @@ export function stockMovement({ base, sources, items, from = -Infinity, to = Inf
 }
 
 /**
+ * F4 / M6, the one profit rule (D-038, OD-03 step 2): profit on goods − business expenses − bad debts
+ * + labour cut from purchase bills. Goods are costed at the line rate (before labour) and the labour paid
+ * is a business expense, so the labour cut from the bills is added back: labour counts once, as paid − cut (T-LAB-5).
+ * @param {{grossProfit: ?number, business: number, badDebts: number, labourCut: number}} terms
+ * @returns {?number} null while the profit on goods is not known
+ */
+export function profitOf({ grossProfit, business, badDebts, labourCut }) {
+    if (grossProfit === null || grossProfit === undefined) return null;
+    return round2(grossProfit - num(business) - num(badDebts) + num(labourCut));
+}
+
+/**
  * Profit (F4) per day from a detailed summary: sales − cost of goods sold −
- * business expenses − bad debts, each counted on its own day. The days add up
+ * business expenses − bad debts + labour cut from bills, each counted on its own day. The days add up
  * to summary.profit.
  * @param {?Rec|undefined} detail `detail` from computeFinanceSummary({detail: true})
  * @param {(t: number) => string} dayKey
@@ -392,6 +404,7 @@ export function profitByDay(detail, dayKey) {
     add(detail?.stock?.cogs, -1);
     add(detail?.business, -1);
     add(detail?.badDebts, -1);
+    add(detail?.labour, 1);
     Object.keys(out).forEach(k => { out[k] = round2(out[k]); });
     return out;
 }
@@ -429,7 +442,7 @@ function saleRows(bill, billType, getKey, namer) {
  *   sales: {total: number, count: number, due: number},
  *   purchases: {total: number, count: number, labour: number},
  *   expenses: {business: number, businessCount: number, personal: number, personalCount: number, uncategorised: number, online: number},
- *   withdrawn: number, cogs: ?number, grossProfit: ?number, badDebts: number, profit: ?number, afterPersonal: ?number,
+ *   withdrawn: number, cogs: ?number, grossProfit: ?number, badDebts: number, labourCut: number, profit: ?number, afterPersonal: ?number,
  *   afterWithdrawals: ?number, stock: ?StockMovement, stockMismatch: boolean, mismatchFromEarlierSales: boolean,
  *   uncostedWarning: boolean, duesApproximate: boolean,
  *   cash: {receivedAtSale: number, dueReceived: number, moneyIn: number, paidAtPurchase: number, duePaid: number, moneyOut: number, net: number},
@@ -465,9 +478,12 @@ export function computeFinanceSummary({
     const salesTotal = round2(sales.reduce((a, b) => a + billTotal(b), 0));
     const salesDue = round2(sales.reduce((a, b) => a + outstandingDue(b), 0));
     const purchasesTotal = round2(purchases.reduce((a, b) => a + billTotal(b), 0));
-    // Labour deducted on purchase bills: not part of the goods' cost (owner question on #215).
+    // Labour cut from purchase bills: not part of the goods' cost (owner question on #215), added back in profit (D-038).
     const labourOf = billLabour;
     const labour = round2(purchases.reduce((a, b) => a + labourOf(b), 0));
+    // M7 / profit's labour term: T-LAB-1's day rule (as Today and Money › Labour), so every screen shows one figure.
+    const labourBills = /** @type {Bill[]} */ (activityBills(sources.purchases || [])).filter(b => inRange(billDayTime(b), from, to));
+    const labourCut = round2(labourBills.reduce((a, b) => a + labourOf(b), 0));
 
     let businessExp = 0;
     let personalExp = 0;
@@ -542,7 +558,7 @@ export function computeFinanceSummary({
     const stock = stockMovement({ base, sources, items, from, to, detail });
     const cogs = stock ? stock.cogs : null;
     const grossProfit = stock ? round2(salesTotal - /** @type {number} */ (cogs)) : null;
-    const profit = stock ? round2(/** @type {number} */ (grossProfit) - businessExp - badDebts) : null;
+    const profit = profitOf({ grossProfit, business: businessExp, badDebts, labourCut });
     const afterPersonal = stock ? round2(/** @type {number} */ (profit) - personalExp) : null;
 
     /** @type {FinanceSummary} */
@@ -554,6 +570,7 @@ export function computeFinanceSummary({
         cogs,
         grossProfit,
         badDebts,
+        labourCut,
         profit,
         afterPersonal,
         afterWithdrawals: stock ? round2(/** @type {number} */ (afterPersonal) - withdrawn) : null,
@@ -598,8 +615,8 @@ export function computeFinanceSummary({
             duePaid: events.filter(e => e.direction === 'paid' && e.cash + e.online !== 0).map(dueRow),
             badDebts: events.filter(e => e.direction === 'received' && e.writeOff !== 0)
                 .map(e => ({ ...dueRow(e), key: `wo:${e.id}`, cash: undefined, online: undefined, writeOff: true, amount: e.writeOff })),
-            labour: purchases.filter(b => labourOf(b) !== 0)
-                .map(b => ({ key: `lab:${b.id}`, ...billFields(b, 'purchase'), labour: true, amount: labourOf(b) })),
+            labour: labourBills.filter(b => labourOf(b) !== 0)
+                .map(b => { const t = billDayTime(b); return { key: `lab:${b.id}`, ...billFields(b, 'purchase'), ...(Number.isFinite(t) ? { t } : {}), labour: true, amount: labourOf(b) }; }),
             stock: stock ? stock.detail : null
         };
     }
