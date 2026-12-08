@@ -461,6 +461,8 @@ Product traffic stay owner/manager (as today). Members: off by default.
 
 ### 5.4 Statements (🧾 Statements / बही-खाता)
 
+> **Since D-044 (8 Dec 2026)** the page has three tiles: Month statement, Year statement (FY) and Export (bill lines or the CA's file). The day book is History › Print or share, the party ledger opens from the party (Dues, Insights › Parties) and the item ledger is the item's Stock history in Items & rates. The table below is the original design.
+
 Route `statements`; a list of five documents. Each opens a printable document
 view with **Share on WhatsApp** (plain text summary + PDF via print),
 **Print / Save PDF**, **CSV**.

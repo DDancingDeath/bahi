@@ -35,6 +35,9 @@ const data = {
 };
 const TEMPLATE = fs.readFileSync(path.join(ROOT, 'www/templates/statements.html'), 'utf8');
 const DAY = [new Date(2026, 9, 21).getTime(), new Date(2026, 9, 22).getTime()];
+const isoDay = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** History's day book (D-044) as a screen: its HTML in a box. */
+const shown = (doc) => { const box = document.createElement('div'); box.innerHTML = doc.html; return box; };
 
 beforeEach(() => {
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
@@ -52,7 +55,7 @@ beforeEach(() => {
     document.body.innerHTML = TEMPLATE;
     MoneyManager.sessionCache = new Map();
     jest.spyOn(FirebaseService, 'loadCashSessionsBetween').mockResolvedValue([]);
-    Object.assign(StatementsManager, { kind: null, day: null, month: null, partyKind: 'customer', partyKey: null, partyPreset: 'this-month', partyFrom: null, partyTo: null, itemKey: null, csvFrom: null, csvTo: null, current: null });
+    Object.assign(StatementsManager, { kind: null, returnTab: null, month: null, partyKind: 'customer', partyKey: null, partyPreset: 'this-month', partyFrom: null, partyTo: null, itemKey: null, csvFrom: null, csvTo: null, current: null });
 });
 afterEach(() => {
     jest.useRealTimers();
@@ -197,8 +200,7 @@ describe('Statements: CSV language, dates and permissions', () => {
     });
 
     test('day-book CSV writes the day (DD-Mon-YYYY) and the time (HH:mm) apart; month CSV labels have no = or − signs', () => {
-        StatementsManager.open('day');
-        const cur = StatementsManager.current;
+        const cur = StatementsManager.dayBookDoc(isoDay(NOW));
         cur.csvRows.filter(r => r[0]).forEach(r => { expect(r[0]).toMatch(/^\d{2}-[A-Z][a-z]{2}-\d{4}$/); expect(r[1]).toMatch(/^\d{2}:\d{2}$/); });
         StatementsManager.open('month');
         StatementsManager.current.csvRows.forEach(r => expect(r[0]).not.toMatch(/^[=−+-]/));
@@ -208,13 +210,13 @@ describe('Statements: CSV language, dates and permissions', () => {
         const i18n = await import('../i18n/index.js');
         const getLang = jest.spyOn(i18n, 'getLang').mockReturnValue('hi');
         localStorage.setItem(CSV_ENGLISH_KEY, '0');
-        StatementsManager.open('day');
+        StatementsManager.open('month');
         expect(document.getElementById('statementsCsvOption').hidden).toBe(false);
-        const hiHeader = StatementsManager.current.csvHeader.join(',');
+        const hiHeader = StatementsManager.dayBookDoc(isoDay(NOW)).csvHeader.join(',');
         expect(hiHeader).not.toMatch(/[A-Za-z]{3,}/);
         StatementsManager.setCsvEnglish(true);
         expect(localStorage.getItem(CSV_ENGLISH_KEY)).toBe('1');
-        expect(StatementsManager.current.csvHeader.slice(0, 2)).toEqual(['Date', 'Time']);
+        expect(StatementsManager.dayBookDoc(isoDay(NOW)).csvHeader.slice(0, 2)).toEqual(['Date', 'Time']);
         StatementsManager.open('csv');
         expect(StatementsManager.current.csvHeader[0]).toBe(t('ui.statements.csv_date', null, 'en'));
         getLang.mockRestore();
@@ -231,11 +233,11 @@ describe('Statements: CSV language, dates and permissions', () => {
         const share = StatementsManager.current.share;
         const csv = StatementsManager.current.csvRows.map(r => r[0]).join('|');
         words.forEach(w => { expect(share).not.toContain(w); expect(csv).not.toContain(w); });
-        StatementsManager.open('day');
-        expect(StatementsManager.current.csvRows.some(r => r[1] === t('ui.statements.k_personal'))).toBe(false);
-        StatementsManager.open('item');
-        expect(StatementsManager.current.csvHeader).not.toContain(t('ui.statements.avg_cost'));
-        expect(StatementsManager.current.share).not.toMatch(/₹/);
+        expect(StatementsManager.dayBookDoc(isoDay(NOW)).csvRows.some(r => r[1] === t('ui.statements.k_personal'))).toBe(false);
+        StatementsManager.itemKey = AppState.items[0].id;
+        const item = StatementsManager.renderItem();
+        expect(item.csvHeader).not.toContain(t('ui.statements.avg_cost'));
+        expect(item.share).not.toMatch(/₹/);
     });
 
     test('purchase lines of the CSV export have no rate without purchaseRates', () => {
@@ -257,65 +259,121 @@ describe('Statements: CSV language, dates and permissions', () => {
 describe('Statements page', () => {
     const num = (s) => Number(String(s).replace(/−/g, '-').replace(/[^\d.-]/g, ''));
 
-    test('U-94: the day book opens on yesterday when today has nothing yet; ‹ › step a day, never past today', () => {
-        jest.setSystemTime(new Date(NOW + 2 * 86400000));
-        StatementsManager.day = null;
-        StatementsManager.open('day');
-        const today = new Date(NOW + 2 * 86400000);
-        const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-        const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        expect(StatementsManager.day).toBe(iso(yesterday));
-        StatementsManager.stepDay(1);
-        expect(StatementsManager.day).toBe(iso(today));
-        StatementsManager.stepDay(1);
-        expect(StatementsManager.day).toBe(iso(today));
-        expect(document.querySelector('#statementsDoc .empty').textContent).toContain('Nothing was entered on this day');
-        StatementsManager.day = null;
-    });
-
-    test('U-61: the day book uses the shared period control: ‹ day ›, a Today / Yesterday / Choose day chip, no raw date box', () => {
-        jest.setSystemTime(new Date(NOW));
-        StatementsManager.open('day');
-        const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        const now = new Date(NOW);
-        const chip = () => /** @type {HTMLSelectElement} */ (document.querySelector('#statementsControls .ins-period select.ins-preset'));
-        const box = () => /** @type {HTMLInputElement} */ (document.getElementById('statementsDayPick'));
-        StatementsManager.dayPreset('yesterday');
-        expect(StatementsManager.day).toBe(iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)));
-        expect(chip().value).toBe('yesterday');
-        expect(box().hidden).toBe(true);
-        StatementsManager.stepDay(-1);
-        expect(chip().value).toBe('pick');
-        StatementsManager.dayPreset('pick');
-        expect(box().hidden).toBe(false);
-        StatementsManager.dayPreset('today');
-        expect(StatementsManager.day).toBe(iso(now));
-        expect(chip().value).toBe('today');
-        StatementsManager.day = null;
-    });
-
-    test('the list opens a statement and Back returns to the list', () => {
+    test('D-044: the list is Month statement, Year statement and Export; Export switches Bill lines / For the CA on one period', () => {
         StatementsManager.init();
         expect(document.getElementById('statementsList').hidden).toBe(false);
-        StatementsManager.open('day');
+        const tiles = [...document.querySelectorAll('#statementsList .row')].map(b => b.getAttribute('data-onclick'));
+        expect(tiles).toEqual(["statements.open('month')", "statements.open('fy')", "statements.open('csv')"]);
+        StatementsManager.init('export');
+        expect(StatementsManager.kind).toBe('csv');
+        expect(document.getElementById('statementsHeading').textContent).toBe(t('ui.statements.export'));
+        expect(document.getElementById('statementsWhatsApp').hidden).toBe(true);
+        StatementsManager.set('csvFrom', '2026-10-01');
+        StatementsManager.setExport('accountant');
+        expect(StatementsManager.kind).toBe('accountant');
+        expect(StatementsManager.csvFrom).toBe('2026-10-01');
+        expect(document.querySelector('#statementsControls .st-export-kind [aria-pressed="true"]').textContent).toBe(t('ui.statements.export_ca'));
+        ['day', 'item'].forEach(k => { StatementsManager.init(k); expect(StatementsManager.kind).toBe(null); });
+        StatementsManager.open('month');
         expect(document.getElementById('statementsList').hidden).toBe(true);
-        expect(document.getElementById('statementsDoc').textContent).toMatch(/For today, see Today/);
+        expect(document.getElementById('statementsWhatsApp').hidden).toBe(false);
         StatementsManager.back();
         expect(document.getElementById('statementsView').hidden).toBe(true);
     });
 
-    test('today\'s day book links to Today and lists the bills without repeating Today\'s totals (screen, WhatsApp, CSV)', () => {
-        StatementsManager.open('day');
-        const doc = document.getElementById('statementsDoc');
-        expect(doc.querySelector('.st-totals')).toBeNull();
-        expect(doc.querySelectorAll('tbody tr').length).toBeGreaterThan(0);
-        const share = StatementsManager.current.share;
-        expect(share).not.toMatch(new RegExp(t('ui.statements.t_sales')));
-        expect(share.split('\n').length).toBe(1 + doc.querySelectorAll('tbody tr').length);
-        expect(StatementsManager.current.csvRows.length).toBe(doc.querySelectorAll('tbody tr').length);
-        StatementsManager.set('day', '2026-10-20');
-        expect(document.querySelector('#statementsDoc .st-totals')).not.toBeNull();
-        expect(StatementsManager.current.share).toMatch(new RegExp(t('ui.statements.t_sales')));
+    test('D-044: the party ledger opens from the party and Back returns there (Dues by default)', () => {
+        const showTab = jest.fn();
+        window.app = { nav: { showTab } };
+        StatementsManager.openParty(partyChoices(data, 'customer')[0].key, 'customer', 'insights-parties');
+        expect(StatementsManager.kind).toBe('party');
+        StatementsManager.back();
+        expect(showTab).toHaveBeenLastCalledWith('insights-parties');
+        StatementsManager.selectParty(partyChoices(data, 'customer')[0].key);
+        StatementsManager.open('party');
+        StatementsManager.back();
+        expect(showTab).toHaveBeenLastCalledWith('due');
+        expect(StatementsManager.kind).toBe(null);
+        // Leaving the ledger by the menu: Statements opens on its tiles next time, without sending you back
+        StatementsManager.openParty(partyChoices(data, 'customer')[0].key, 'customer', 'due');
+        showTab.mockClear();
+        StatementsManager.init();
+        expect(showTab).not.toHaveBeenCalled();
+        expect(document.getElementById('statementsList').hidden).toBe(false);
+        expect(StatementsManager.returnTab).toBe(null);
+        delete window.app;
+    });
+
+    test('D-044: History\'s day book of one day lists today\'s bills without Today\'s totals; a past day or a period has them', () => {
+        const today = StatementsManager.dayBookDoc(isoDay(NOW));
+        const box = shown(today);
+        expect(box.querySelector('.st-totals')).toBeNull();
+        expect(box.querySelectorAll('tbody tr').length).toBeGreaterThan(0);
+        expect(today.share).not.toMatch(new RegExp(t('ui.statements.t_sales')));
+        expect(today.share.split('\n').length).toBe(1 + box.querySelectorAll('tbody tr').length);
+        expect(today.csvRows.length).toBe(box.querySelectorAll('tbody tr').length);
+        expect(box.textContent).not.toMatch(/see Today/);
+        const past = StatementsManager.dayBookDoc('2026-10-20');
+        expect(shown(past).querySelector('.st-totals')).not.toBeNull();
+        expect(past.share).toMatch(new RegExp(t('ui.statements.t_sales')));
+        const span = StatementsManager.dayBookDoc('2026-10-20', isoDay(NOW));
+        expect(span.title).toBe('Day book · 20 Oct 2026 – 21 Oct 2026');
+        expect(span.period).toEqual({ from: '2026-10-20', to: isoDay(NOW) });
+        expect(span.csvRows.length).toBe(past.csvRows.length + today.csvRows.length);
+        // a period's rows carry their day
+        expect(shown(span).querySelector('tbody .st-when').textContent).toMatch(/Oct/);
+    });
+
+    test('D-044: History › Print or share prints, shares and downloads the day book, stamped and audited as kind "day"', async () => {
+        const note = jest.spyOn(AuditService, 'note').mockImplementation(() => {});
+        jest.spyOn(UIManager, 'showModal').mockResolvedValue(true);
+        const printed = [];
+        jest.spyOn(Exporter, 'printPage').mockImplementation((page) => { printed.push(page); return true; });
+        expect(await StatementsManager.exportDayBook('print', '2026-10-20', isoDay(NOW))).toBe(true);
+        expect(printed[0].stampText).toMatch(/Day book · 20 Oct 2026 – 21 Oct 2026$/);
+        expect(shown({ html: printed[0].html }).querySelectorAll('tbody tr').length).toBeGreaterThan(1);
+        const open = jest.spyOn(openExternalMod, 'openExternal').mockImplementation(() => 'tab');
+        expect(await StatementsManager.exportDayBook('whatsapp', '2026-10-20')).toBe(true);
+        expect(decodeURIComponent(open.mock.calls[0][0])).toMatch(/Day book · 20 Oct 2026/);
+        jest.spyOn(Exporter, 'saveBlob').mockResolvedValue(true);
+        expect(await StatementsManager.exportDayBook('csv', '2026-10-20')).toBe(true);
+        expect(note.mock.calls.filter(c => c[1].exportStatus === 'done').map(c => `${c[1].exportKind}:${c[1].format}:${c[1].from}`))
+            .toEqual(['day:print:2026-10-20', 'day:whatsapp:2026-10-20', 'day:csv:2026-10-20']);
+        expect(StatementsManager.kind).toBe(null);
+    });
+
+    test('D-044: an item\'s Stock history (the item ledger) shows on its sheet with Print; the print is its ledger', async () => {
+        document.body.insertAdjacentHTML('beforeend', '<div id="itemModalStockHistory"></div>');
+        const id = AppState.items[0].id;
+        await StatementsManager.itemHistory(id);
+        const el = document.getElementById('itemModalStockHistory');
+        expect(el.querySelector('.st-title')).toBeNull();
+        expect(el.querySelector('[data-metric-export="S4"]')).not.toBeNull();
+        expect(el.querySelectorAll('tbody tr').length).toBe(itemLedger(data, data.items, id).rows.length || 1);
+        expect(el.querySelector('.st-item-print').getAttribute('data-onclick')).toBe(`statements.printItem('${id}')`);
+        jest.spyOn(AuditService, 'note').mockImplementation(() => {});
+        jest.spyOn(UIManager, 'showModal').mockResolvedValue(true);
+        const printed = [];
+        jest.spyOn(Exporter, 'printPage').mockImplementation((page) => { printed.push(page); return true; });
+        expect(await StatementsManager.printItem(id)).toBe(true);
+        expect(printed[0].html).toContain(t('ui.statements.avg_cost'));
+        AppState.userRole = 'manager';
+        AppState.settings = { roleAccess: { manager: { reports: true } } };
+        await StatementsManager.itemHistory(id);
+        expect(el.querySelector('.st-item-print')).toBeNull();
+        // Bills still loading when the sheet moves to another item: the old item is not drawn there
+        AppState.historyLoadedFrom = new Date(2026, 9, 1).getTime();
+        let done;
+        const had = window.FirebaseService;
+        window.FirebaseService = { ensureHistoryFrom: () => new Promise(r => { done = r; }) };
+        el.innerHTML = '';
+        const pending = StatementsManager.itemHistory(id);
+        delete el.dataset.item;
+        AppState.historyLoadedFrom = 0;
+        for (let i = 0; i < 5 && !done; i++) await Promise.resolve();
+        done(true);
+        await pending;
+        window.FirebaseService = had;
+        expect(el.querySelector('tbody')).toBeNull();
     });
 
     test('month statement shows Money\'s figures (export totals)', () => {
@@ -359,16 +417,15 @@ describe('Statements page', () => {
         StatementsManager.init();
         const ownerOnly = [...document.querySelectorAll('#statements [data-owner-only]')];
         expect(ownerOnly.map(el => el.id || el.getAttribute('data-onclick'))).toEqual(expect.arrayContaining(['statementsActions']));
-        expect(ownerOnly.length).toBe(3);
+        expect(ownerOnly.length).toBe(2);
         ownerOnly.forEach(el => expect(el.hidden).toBe(true));
         StatementsManager.open('accountant');
         expect(StatementsManager.kind).toBe(null);
         expect(document.getElementById('statementsView').hidden).toBe(true);
-        StatementsManager.open('day');
         jest.spyOn(UIManager, 'showToast').mockImplementation(() => {});
         const open = jest.spyOn(openExternalMod, 'openExternal').mockImplementation(() => 'tab');
         const note = jest.spyOn(AuditService, 'note').mockImplementation(() => {});
-        expect(await StatementsManager.shareWhatsApp()).toBe(false);
+        expect(await StatementsManager.exportDayBook('whatsapp', '2026-10-20')).toBe(false);
         expect(open).not.toHaveBeenCalled();
         expect(note).not.toHaveBeenCalled();
         AppState.userRole = 'owner';
@@ -382,17 +439,15 @@ describe('Statements page', () => {
         const modal = jest.spyOn(UIManager, 'showModal').mockResolvedValueOnce(false).mockResolvedValue(true);
         const note = jest.spyOn(AuditService, 'note').mockImplementation(() => {});
         const open = jest.spyOn(openExternalMod, 'openExternal').mockImplementation(() => 'tab');
-        StatementsManager.open('day');
-        StatementsManager.set('day', '2026-10-20');
-        expect(await StatementsManager.shareWhatsApp()).toBe(false);
+        expect(await StatementsManager.exportDayBook('whatsapp', '2026-10-20')).toBe(false);
         expect(open).not.toHaveBeenCalled();
         expect(note).not.toHaveBeenCalled();
-        expect(await StatementsManager.shareWhatsApp()).toBe(true);
+        expect(await StatementsManager.exportDayBook('whatsapp', '2026-10-20')).toBe(true);
         const text = decodeURIComponent(open.mock.calls[0][0].replace('https://wa.me/?text=', ''));
         expect(text.split('\n')[0]).toBe('Gupta Traders');
         expect(text).toMatch(/Period: Day book · .* · Exported: \d{2}-[A-Z][a-z]{2}-\d{4}, \d{2}:\d{2}$/);
         expect(text).not.toMatch(/Asha/);
-        expect(note).toHaveBeenLastCalledWith('EXPORT', expect.objectContaining({ exportKind: 'day', format: 'whatsapp', from: '2026-10-20', to: '2026-10-20', rows: StatementsManager.current.csvRows.length, exportStatus: 'done' }));
+        expect(note).toHaveBeenLastCalledWith('EXPORT', expect.objectContaining({ exportKind: 'day', format: 'whatsapp', from: '2026-10-20', to: '2026-10-20', rows: StatementsManager.dayBookDoc('2026-10-20').csvRows.length, exportStatus: 'done' }));
         const saved = [];
         jest.spyOn(Exporter, 'saveBlob').mockImplementation(async (blob, name) => { saved.push({ blob, name }); return true; });
         const Real = global.Blob;
@@ -415,11 +470,12 @@ describe('Statements page', () => {
         expect(modal).toHaveBeenCalledTimes(3);
     });
 
-    test('a day before the loaded bills offers to load them', () => {
+    test('a day before the loaded bills says so instead of exporting', async () => {
         AppState.historyLoadedFrom = new Date(2026, 9, 1).getTime();
-        StatementsManager.open('day');
-        StatementsManager.set('day', '2026-09-30');
-        expect(document.getElementById('statementsDoc').textContent).toMatch(/not loaded/);
+        expect(shown(StatementsManager.dayBookDoc('2026-09-30')).textContent).toMatch(/not loaded/);
+        const toast = jest.spyOn(UIManager, 'showToast').mockImplementation(() => {});
+        expect(await StatementsManager.exportDayBook('print', '2026-09-30')).toBe(false);
+        expect(toast.mock.calls[0][0]).toMatch(/not loaded/);
     });
 });
 
@@ -459,15 +515,15 @@ describe('payments on old bills with part of the history loaded (round-3 review)
         expect(num(document.getElementById('moneyIn').textContent)).toBe(val('M12'));
         expect(num(document.getElementById('moneyNetCash').textContent)).toBe(val('M14'));
 
-        StatementsManager.open('day');
-        StatementsManager.set('day', '2026-10-20');
+        StatementsManager.dayBookDoc('2026-10-20');
         await flush();
-        const row = [...document.querySelectorAll('#statementsDoc tbody tr')].find(tr => /W-MAY/.test(tr.textContent));
+        const day = StatementsManager.dayBookDoc('2026-10-20');
+        const row = [...shown(day).querySelectorAll('tbody tr')].find(tr => /W-MAY/.test(tr.textContent));
         expect(row.textContent).toMatch(/Old Buyer/);
         const { totals } = dayBook(data, { from: new Date(2026, 9, 20).getTime(), to: DAY[0] }, { sessions: [SESSION] });
         const plain = dayBook(data, { from: new Date(2026, 9, 20).getTime(), to: DAY[0] });
         expect(totals.dueReceived).toBe(plain.totals.dueReceived + 500);
-        expect(StatementsManager.current.share).toMatch(new RegExp(`${t('ui.statements.t_due_received')}: ₹${totals.dueReceived.toLocaleString('en-IN')}`));
+        expect(day.share).toMatch(new RegExp(`${t('ui.statements.t_due_received')}: ₹${totals.dueReceived.toLocaleString('en-IN')}`));
     });
 
     test('a payment on a loaded bill and its session leg count once', () => {
@@ -737,9 +793,16 @@ describe('FY statement (ST7), the accountant CSV with expenses, and the month st
         // Totals per type (Purchase / Retail / Wholesale), not one sum of all bills
         const kinds = new Set(StatementsManager.current.csvRows.map(r => r[2]));
         expect(csvTables[0].querySelectorAll('tbody tr').length).toBe(kinds.size);
-        for (const kind of ['day', 'month', 'fy', 'party', 'item']) {
+        for (const kind of ['month', 'fy', 'party']) {
             const page = await printOf(kind);
             doc.innerHTML = page.html;
+            expect(doc.querySelectorAll('tbody tr, .ins-line').length).toBeGreaterThan(1);
+        }
+        // History's day book and an item's stock history (D-044) print their rows too
+        for (const run of [() => StatementsManager.exportDayBook('print', isoDay(NOW)), () => StatementsManager.printItem(AppState.items[0].id)]) {
+            printed.length = 0;
+            expect(await run()).toBe(true);
+            doc.innerHTML = printed[0].html;
             expect(doc.querySelectorAll('tbody tr, .ins-line').length).toBeGreaterThan(1);
         }
     });

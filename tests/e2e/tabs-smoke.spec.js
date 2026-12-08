@@ -82,11 +82,14 @@ const STEPS = [
     { name: 'Insights › Seasons › Trends', route: 'insights-trends', page: 'insights', roles: OM, expect: '#insights #rtRatesSection' },
     { name: 'Insights › Seasons › Product traffic', route: 'insights-traffic', page: 'insights', roles: OM, expect: '#insights #rtTrafficSection' },
     { name: 'Statements', route: 'statements', page: 'statements', roles: OM, expect: '#statementsList' },
-    { name: 'Statements › Day', route: 'statements-day', page: 'statements', roles: OM, expect: `#statementsControls [data-onchange*="dayPreset("]` },
+    // D-044: the old Day book and Item ledger links open History (its Print or share is the owner's) and Items & rates
+    { name: 'Statements › Day (old link)', route: 'statements-day', page: 'history', roles: O, expect: '#historyExportMenu' },
+    { name: 'Statements › Day (old link), manager', route: 'statements-day', page: 'history', roles: ['manager'], expect: '#historyList', hidden: ['#historyExportMenu'] },
     { name: 'Statements › Month', route: 'statements-month', page: 'statements', roles: OM, expect: `#statementsControls [data-onchange*="set('month'"]` },
     { name: 'Statements › FY', route: 'statements-fy', page: 'statements', roles: OM, expect: `#statementsControls [data-onchange*="set('fy'"]` },
     { name: 'Statements › Party', route: 'statements-party', page: 'statements', roles: OM, expect: `#statementsControls [data-onchange*="set('partyKey'"]` },
-    { name: 'Statements › Item', route: 'statements-item', page: 'statements', roles: OM, expect: `#statementsControls [data-onchange*="set('itemKey'"]` },
+    { name: 'Statements › Item (old link)', route: 'statements-item', page: 'items', roles: OM },
+    { name: 'Statements › Export', route: 'statements-export', page: 'statements', roles: O, expect: '#statementsControls .st-export-kind' },
     { name: 'Statements › CSV', route: 'statements-csv', page: 'statements', roles: O, expect: `#statementsControls [data-onchange*="set('csvFrom'"]` },
     { name: 'Statements › Accountant CSV', route: 'statements-accountant', page: 'statements', roles: O, expect: `#statementsControls [data-onchange*="set('csvFrom'"]` },
     // Exports are the owner's (#103): a manager is sent back to the list, with no export buttons.

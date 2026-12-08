@@ -164,7 +164,14 @@ describe('old routes redirect', () => {
         ['insights-seasons', 'insights-seasons', 'insights', 'seasons'],
         ['rates', 'rates', 'items', null],
         ['wholesale-history', 'wholesale-history', 'history', 'wholesale'],
-        ['wholesale-outstanding', 'wholesale-outstanding', 'due', 'wholesale']
+        ['wholesale-outstanding', 'wholesale-outstanding', 'due', 'wholesale'],
+        // D-044: Statements keeps its own documents; the old tiles' links open their new homes
+        ['statements-day', 'history', 'history', null],
+        ['statements-item', 'rates', 'items', null],
+        ['statements-export', 'statements-export', 'statements', 'export'],
+        ['statements-csv', 'statements-csv', 'statements', 'csv'],
+        ['statements-accountant', 'statements-accountant', 'statements', 'accountant'],
+        ['statements-party', 'statements-party', 'statements', 'party']
     ])('%s -> %s', (id, canonical, tab, section) => {
         expect(resolveRoute(id)).toMatchObject({ id: canonical, tab, section });
     });
@@ -186,6 +193,15 @@ describe('old routes redirect', () => {
             expect(history.state.happaTab).toBe(`insights-${section}`);
             expect(window.app.insights.init).toHaveBeenCalledWith(section);
         });
+
+    test('the old Day book link opens History (D-044) and keeps History in history', () => {
+        document.body.insertAdjacentHTML('beforeend', '<div class="tab" id="history"></div>');
+        jest.spyOn(window.app.history, 'open').mockImplementation(() => {});
+        open('statements-day');
+        expect(activeTab()).toBe('history');
+        expect(history.state.happaTab).toBe('history');
+        expect(window.app.statements.init).not.toHaveBeenCalled();
+    });
 
     test('back and forward between Insights sections', () => {
         open('billing');

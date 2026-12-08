@@ -8,7 +8,7 @@
  * @module utils/history-filters
  */
 
-import { toJsDate, parseLocalDate, formatDate } from './dates.js';
+import { toJsDate, parseLocalDate, formatDate, toLocalISODate } from './dates.js';
 import { t } from '../i18n/index.js';
 import { billTotal, hasBillAmount, sumMoney, outstandingDue } from './money.js';
 
@@ -211,6 +211,21 @@ export function resolveHistoryRange(preset, now = new Date(), custom = {}) {
         default:
             return { from: null, to: null };
     }
+}
+
+/**
+ * The days History › Print / Share puts in the day book (D-044): the range shown, never past today;
+ * "All dates" (or a range without a start) is one day, today or the range's last day.
+ * @param {?{from: number|null, to: number|null}} range half-open, ms
+ * @param {Date} [now]
+ * @returns {{first: string, last: string}} ISO days, inclusive
+ */
+export function dayBookSpan(range, now = new Date()) {
+    const iso = (/** @type {number} */ ms) => toLocalISODate(new Date(ms));
+    const nowMs = now.getTime();
+    const last = iso(range?.to === null || range?.to === undefined ? nowMs : Math.min(range.to - 1, nowMs));
+    const first = range?.from === null || range?.from === undefined ? last : iso(range.from);
+    return first > last ? { first, last: first } : { first, last };
 }
 
 /**

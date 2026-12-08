@@ -35,6 +35,7 @@ import { moneyHtml, emptyState } from '../ui/components.js';
  * @namespace ItemsManager
  */
 import { safeSetItem } from '../utils/storage-full.js';
+import { canOpenTab } from '../utils/role-access.js';
 
 const SORT_KEY = 'happa.itemsSort';
 
@@ -844,6 +845,7 @@ const ItemsManager = {
         this.resetNameFill(null);
         this.editStartSnapshot = null;
         this.resetModalHistory(false);
+        this.resetStockHistory(false);
         
         this.renderModalRates();
         UIManager.openSheet(document.getElementById('itemEditOverlay'));
@@ -875,6 +877,8 @@ const ItemsManager = {
         this.editStartRev = Number(item.rev) || 0;
         this.resetModalHistory(this.canUseHistory());
         if (this.canUseHistory()) this.showLastChange(item.id).catch(e => console.warn('Last rate change failed:', e));
+        // Stock history (D-044): the old Statements › Item ledger, for the roles that could open it
+        this.resetStockHistory(canOpenTab('statements', AppState.userRole, AppState.settings?.roleAccess));
         
         this.renderModalRates();
         UIManager.openSheet(document.getElementById('itemEditOverlay'));
@@ -904,6 +908,32 @@ const ItemsManager = {
         if (list) list.innerHTML = '';
         const btn = document.getElementById('itemModalHistoryBtn');
         if (btn) btn.style.display = '';
+    },
+
+    /**
+     * Shows/hides the "Stock history" block and clears a shown one.
+     * @param {boolean} visible
+     */
+    resetStockHistory(visible) {
+        const section = document.getElementById('itemModalStockSection');
+        if (section) section.hidden = !visible;
+        const list = document.getElementById('itemModalStockHistory');
+        if (list) {
+            list.innerHTML = '';
+            delete list.dataset.item;
+        }
+        const btn = document.getElementById('itemModalStockBtn');
+        if (btn) btn.style.display = '';
+    },
+
+    /** Stock in and out, running stock and average cost of the open item, with Print (Statements' item ledger). */
+    showStockHistory() {
+        const id = this.currentEditingItemId;
+        if (!id || !window.app?.statements?.itemHistory) return undefined;
+        const btn = document.getElementById('itemModalStockBtn');
+        if (btn) btn.style.display = 'none';
+        return Promise.resolve(window.app.statements.itemHistory(id))
+            .catch(e => console.warn('Stock history not shown:', e?.message || e));
     },
 
     /** "Last changed 12 Nov: Purchase rate ₹24 → ₹26" right under the rates (U-95): one read, the newest entry. */

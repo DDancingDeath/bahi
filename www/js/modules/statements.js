@@ -1,8 +1,10 @@
 /**
- * @fileoverview Statements page (docs/insights-redesign.md §5.4): day book,
- * month statement, FY statement, party ledger, item ledger and the CSV exports, each with
- * WhatsApp, Print / PDF and CSV. Rows come from utils/statements.js and
- * utils/business-metrics.js; this module only renders and shares.
+ * @fileoverview Statements page (docs/insights-redesign.md §5.4, D-044): the documents no other page
+ * has: month statement, FY statement and Export (bill lines or the CA's file). The party ledger opens
+ * from the party (Dues, Insights › Parties); the day book prints from History (exportDayBook) and an
+ * item's stock history shows on its sheet in Items & rates (itemHistory). Each shares by WhatsApp,
+ * Print / PDF and CSV. Rows come from utils/statements.js and utils/business-metrics.js; this module
+ * only renders and shares.
  * @module modules/statements
  */
 
@@ -31,13 +33,14 @@ import {
 import { statementPdf, shareStatementPdf } from '../services/statement-share.js';
 import { whatsAppReminderUrl } from '../utils/due-reminder.js';
 import { can } from '../utils/role-access.js';
-import { getInsightsContext, setInsightsContext } from '../utils/insights-context.js';
+import { getInsightsContext } from '../utils/insights-context.js';
 import { monthBounds, monthKeyOf } from '../utils/month-snapshots.js';
 import { Exporter } from '../services/exporter.js';
 import { stampedCsv, stampLine, printStamp, exportFilename } from '../utils/export-stamp.js';
 
 const esc = (s) => Helpers.escapeHtml(String(s ?? ''));
-const KINDS = ['day', 'month', 'fy', 'party', 'item', 'csv', 'accountant'];
+/** Views of this page; 'day' and 'item' are documents made for History and the item sheet. */
+const KINDS = ['month', 'fy', 'party', 'csv', 'accountant'];
 /** Statements only the owner opens: their whole point is the file (#103). */
 const OWNER_KINDS = ['csv', 'accountant'];
 /** Statements whose files name customers or suppliers: confirm before exporting (#103). */
@@ -63,7 +66,6 @@ function printTable(header, rows, numeric) {
 
 export const StatementsManager = {
     kind: null,
-    day: null,
     month: null,
     fy: null,
     partyKind: 'customer',
@@ -76,11 +78,14 @@ export const StatementsManager = {
     csvFrom: null,
     csvTo: null,
     current: null,
+    /** Where the party ledger's Back returns to (the page it was opened from). */
+    returnTab: null,
 
     init(route) {
         this.showOwnerParts();
-        if (route && KINDS.includes(route)) this.open(route);
-        else this.back();
+        const kind = route === 'export' ? 'csv' : route;
+        if (kind && KINDS.includes(kind)) this.open(kind);
+        else this.showList();
     },
 
     /** Export buttons and the export-only statements are the owner's (#103). */
@@ -89,8 +94,20 @@ export const StatementsManager = {
         document.querySelectorAll('#statements [data-owner-only]').forEach(el => { el.hidden = !owner; });
     },
 
+    /** The page's Back: the party ledger opens from a party (D-044), so its Back returns there (Dues by default). */
     back() {
+        if (this.kind === 'party' && window.app?.nav?.showTab) {
+            const tab = this.returnTab || 'due';
+            this.showList();
+            return window.app.nav.showTab(tab);
+        }
+        return this.showList();
+    },
+
+    /** The three tiles. */
+    showList() {
         this.kind = null;
+        this.returnTab = null;
         const list = document.getElementById('statementsList');
         const view = document.getElementById('statementsView');
         if (list) list.hidden = false;
@@ -101,7 +118,7 @@ export const StatementsManager = {
         if (!KINDS.includes(kind)) return;
         this.showOwnerParts();
         if (OWNER_KINDS.includes(kind) && !Exporter.allowed()) {
-            this.back();
+            this.showList();
             return;
         }
         this.kind = kind;
@@ -110,13 +127,11 @@ export const StatementsManager = {
         if (list) list.hidden = true;
         if (view) view.hidden = false;
         const now = new Date();
-        if (!this.day) this.day = this.defaultDay();
         if (!this.month) {
             const m = /^month:(\d{4}-\d{2})$/.exec(getInsightsContext().preset);
             this.month = m ? m[1] : monthKeyOf(now.getTime());
         }
         if (this.fy === null) this.fy = this.defaultFy(now);
-        if (!this.itemKey) this.itemKey = getInsightsContext().itemId;
         if (!this.csvFrom) this.csvFrom = toLocalISODate(monthStart(now));
         if (!this.csvTo) this.csvTo = todayLocalISO();
         this.renderControls();
@@ -124,21 +139,6 @@ export const StatementsManager = {
         this.render();
     },
 
-    /** Today when it has entries, else yesterday: an empty "today" is a wasted first view (U-94). */
-    defaultDay() {
-        const today = todayLocalISO();
-        const d = /** @type {Date} */ (parseLocalDate(today));
-        const { rows } = dayBook(this.src(), { from: d.getTime(), to: endOfLocalDayExclusive(d).getTime() }, { personal: false, sessions: [] });
-        return rows.length ? today : toLocalISODate(/** @type {Date} */ (addLocalDays(d, -1)));
-    },
-
-    /** Day book ‹ › : one day back or forward, never after today. */
-    stepDay(dir) {
-        const d = parseLocalDate(this.day) || new Date();
-        const next = toLocalISODate(/** @type {Date} */ (addLocalDays(d, dir < 0 ? -1 : 1)));
-        if (next > todayLocalISO()) return;
-        this.set('day', next);
-    },
 
     /** Month statement ‹ › : one month back or forward, within the last 24 months. */
     stepMonth(dir) {
@@ -173,29 +173,23 @@ export const StatementsManager = {
         if (Number.isInteger(y) && this.fyOptions().includes(y)) this.fy = y;
     },
 
-    /** Day book preset chip: Today, Yesterday, or "Choose day…" (shows the date box and opens its picker). */
-    dayPreset(value) {
-        const today = todayLocalISO();
-        if (value === 'today') return this.set('day', today);
-        if (value === 'yesterday') return this.set('day', toLocalISODate(/** @type {Date} */ (addLocalDays(/** @type {Date} */ (parseLocalDate(today)), -1))));
-        const box = /** @type {HTMLInputElement|null} */ (document.getElementById('statementsDayPick'));
-        if (!box) return;
-        box.hidden = false;
-        box.focus();
-        try { box.showPicker?.(); } catch (_) { /* the box stays for typing */ }
-    },
 
-    /** Chooses the party the ledger opens on next (Insights › Parties row). */
-    selectParty(partyKey, kind = 'customer') {
+    /** Chooses the party the ledger opens on next (Dues › Statement, Insights › Parties row); Back returns to `from`. */
+    selectParty(partyKey, kind = 'customer', from = null) {
         this.partyKey = partyKey || null;
         this.partyKind = kind === 'supplier' ? 'supplier' : 'customer';
+        this.returnTab = typeof from === 'string' && from ? from : null;
     },
 
-    /** Party ledger for a party (from Insights › Parties or Outstanding). */
-    openParty(partyKey, kind = 'customer') {
-        this.partyKey = partyKey;
-        this.partyKind = kind === 'supplier' ? 'supplier' : 'customer';
+    /** Party ledger for a party (from Insights › Parties or Dues). */
+    openParty(partyKey, kind = 'customer', from = null) {
+        this.selectParty(partyKey, kind, from);
         this.open('party');
+    },
+
+    /** Export: bill lines ('csv') or the CA's file ('accountant'), one tile, the same period. */
+    setExport(kind) {
+        if (OWNER_KINDS.includes(kind)) this.open(kind);
     },
 
     src() {
@@ -251,24 +245,11 @@ export const StatementsManager = {
 
     renderControls() {
         const lang = getLang();
-        const heading = { day: 'ui.statements.day_book', month: 'ui.statements.month', fy: 'ui.statements.fy', party: 'ui.statements.party', item: 'ui.statements.item', csv: 'ui.statements.csv', accountant: 'ui.statements.accountant' }[this.kind];
+        const heading = { month: 'ui.statements.month', fy: 'ui.statements.fy', party: 'ui.statements.party', csv: 'ui.statements.export', accountant: 'ui.statements.export' }[this.kind];
         const h = document.getElementById('statementsHeading');
         if (h) h.textContent = t(heading);
         let html = '';
-        if (this.kind === 'day') {
-            const today = todayLocalISO();
-            const yesterday = toLocalISODate(/** @type {Date} */ (addLocalDays(/** @type {Date} */ (parseLocalDate(today)), -1)));
-            const preset = this.day === today ? 'today' : this.day === yesterday ? 'yesterday' : 'pick';
-            const opt = (v, key) => `<option value="${esc(v)}"${v === preset ? ' selected' : ''}>${esc(t(key))}</option>`;
-            // The shared period control (U-61): ‹ day › and a preset chip; "Choose day…" opens the phone's date picker
-            html = `<div class="period ins-period st-day-step">`
-                + `<button type="button" class="btn btn-icon" data-onclick="statements.stepDay(-1)" aria-label="${esc(t('ui.statements.day_before'))}">${icon('chevL')}</button>`
-                + `<span class="ins-period-label">${esc(formatDay(parseLocalDate(this.day) || new Date(), { lang }))}</span>`
-                + `<button type="button" class="btn btn-icon" data-onclick="statements.stepDay(1)" aria-label="${esc(t('ui.statements.day_after'))}"${this.day >= today ? ' disabled' : ''}>${icon('chevR')}</button>`
-                + `<select class="ins-preset st-day-preset" aria-label="${esc(t('ui.statements.pick_day'))}" data-onchange="statements.dayPreset(this.value)">`
-                + `${opt('today', 'ui.money.p_today')}${opt('yesterday', 'ui.history.yesterday')}${opt('pick', 'ui.statements.choose_day')}</select>`
-                + `<input type="date" class="form-control st-day-pick" id="statementsDayPick" value="${esc(this.day)}" max="${esc(today)}" aria-label="${esc(t('ui.statements.pick_day'))}" data-onchange="statements.set('day', this.value)" hidden></div>`;
-        } else if (this.kind === 'month') {
+        if (this.kind === 'month') {
             const now = new Date();
             const opts = Array.from({ length: 24 }, (_, i) => monthKeyOf(monthStart(now, -i).getTime()));
             const at = opts.indexOf(this.month);
@@ -300,13 +281,11 @@ export const StatementsManager = {
                     ? `<div class="st-picks st-range-days"><input type="date" class="form-control" value="${esc(r.first)}" max="${esc(today)}" aria-label="${esc(t('ui.statements.from'))}" data-onchange="statements.set('partyFrom', this.value)">`
                     + `<input type="date" class="form-control" value="${esc(r.last)}" max="${esc(today)}" aria-label="${esc(t('ui.statements.to'))}" data-onchange="statements.set('partyTo', this.value)"></div>`
                     : '');
-        } else if (this.kind === 'item') {
-            const items = (AppState.items || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
-            if (!this.itemKey || !items.some(i => i.id === this.itemKey)) this.itemKey = items[0]?.id || null;
-            html = `<label>${esc(t('ui.insights.item'))} <select class="form-control" data-onchange="statements.set('itemKey', this.value)">${items.map(i => `<option value="${esc(i.id)}"${i.id === this.itemKey ? ' selected' : ''}>${esc(lang === 'hi' ? i.hindiName || i.name : i.name)}</option>`).join('')}</select></label>`;
         } else if (this.kind === 'csv' || this.kind === 'accountant') {
-            // One line: from – to
-            html = `<div class="st-range"><input type="date" class="form-control" value="${esc(this.csvFrom)}" aria-label="${esc(t('ui.statements.from'))}" data-onchange="statements.set('csvFrom', this.value)">`
+            const seg = (k, key) => `<button type="button" aria-pressed="${this.kind === k}" data-onclick="statements.setExport('${k}')">${esc(t(key))}</button>`;
+            // Export: what to export, then the period on one line (from – to)
+            html = `<div class="ins-subtabs seg st-export-kind">${seg('csv', 'ui.statements.export_lines')}${seg('accountant', 'ui.statements.export_ca')}</div>`
+                + `<div class="st-range"><input type="date" class="form-control" value="${esc(this.csvFrom)}" aria-label="${esc(t('ui.statements.from'))}" data-onchange="statements.set('csvFrom', this.value)">`
                 + `<span aria-hidden="true">–</span><input type="date" class="form-control" value="${esc(this.csvTo)}" aria-label="${esc(t('ui.statements.to'))}" data-onchange="statements.set('csvTo', this.value)"></div>`;
         }
         const el = document.getElementById('statementsControls');
@@ -314,7 +293,7 @@ export const StatementsManager = {
     },
 
     set(field, value) {
-        if (!['day', 'month', 'fy', 'partyKind', 'partyKey', 'partyPreset', 'partyFrom', 'partyTo', 'itemKey', 'csvFrom', 'csvTo'].includes(field)) return;
+        if (!['month', 'fy', 'partyKind', 'partyKey', 'partyPreset', 'partyFrom', 'partyTo', 'csvFrom', 'csvTo'].includes(field)) return;
         if (field === 'fy') {
             const y = Number(value);
             if (!Number.isInteger(y)) return;
@@ -328,7 +307,6 @@ export const StatementsManager = {
         }
         this[field] = value;
         if (field === 'partyKind') this.partyKey = null;
-        if (field === 'itemKey') setInsightsContext({ itemId: value });
         this.renderControls();
         this.render();
     },
@@ -336,15 +314,17 @@ export const StatementsManager = {
     render() {
         const doc = document.getElementById('statementsDoc');
         if (!doc || !this.kind) return;
-        const fn = { day: 'renderDay', month: 'renderMonth', fy: 'renderFy', party: 'renderParty', item: 'renderItem', csv: 'renderCsv', accountant: 'renderAccountant' }[this.kind];
+        const fn = { month: 'renderMonth', fy: 'renderFy', party: 'renderParty', csv: 'renderCsv', accountant: 'renderAccountant' }[this.kind];
         this.current = { ...this[fn](), period: this.periodOf() };
         doc.innerHTML = this.current.html;
+        // Export makes a file: no WhatsApp of a one-line summary
+        const wa = document.getElementById('statementsWhatsApp');
+        if (wa) wa.hidden = OWNER_KINDS.includes(this.kind);
     },
 
     /** The period an export covers (its stamp and audit row): ISO days, `from` null = all loaded bills. */
     periodOf() {
         const loadedFrom = isFullHistoryLoaded() ? null : toLocalISODate(new Date(historyLoadedFrom()));
-        if (this.kind === 'day') return { from: this.day, to: this.day };
         if (this.kind === 'month') {
             const b = monthBounds(this.month);
             return { from: toLocalISODate(new Date(b.from)), to: toLocalISODate(addLocalDays(new Date(b.to), -1)) };
@@ -384,20 +364,29 @@ export const StatementsManager = {
         return t(`ui.statements.k_${String(kind).replace(/[A-Z]/g, ch => `_${ch.toLowerCase()}`)}`, null, lang);
     },
 
-    renderDay() {
+    /**
+     * The day book of the days `first`–`last` (ISO, inclusive): History's Print / Share (D-044).
+     * @param {string} first
+     * @param {string} [last]
+     */
+    dayBookDoc(first, last = first) {
         const lang = getLang();
-        const d = parseLocalDate(this.day) || new Date();
+        const d = parseLocalDate(first) || new Date();
+        const dLast = parseLocalDate(last) || d;
+        const one = toLocalISODate(d) === toLocalISODate(dLast);
         const from = d.getTime();
-        const to = endOfLocalDayExclusive(d).getTime();
-        const title = `${t('ui.statements.day_book')} · ${formatDay(d, { lang })}`;
-        if (!this.covered(from)) return this.notLoaded(formatDay(d, { lang }), from);
+        const to = endOfLocalDayExclusive(dLast).getTime();
+        const label = one ? formatDay(d, { lang }) : `${formatDay(d, { lang })} – ${formatDay(dLast, { lang })}`;
+        const title = `${t('ui.statements.day_book')} · ${label}`;
+        if (!this.covered(from)) return this.notLoaded(label, from);
         const perms = this.perms();
         const cl = this.csvLang();
         const tc = (k) => t(k, null, cl);
         const sessions = this.sessions({ from, to });
         const { rows, totals } = dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions: sessions.list });
-        const isToday = this.day === todayLocalISO();
-        const timeOf = (r) => (r.t ? formatDayTime(r.t, { lang }).split(', ').pop() : '');
+        const isToday = one && toLocalISODate(d) === todayLocalISO();
+        // A period's rows carry their day too
+        const timeOf = (r) => (!r.t ? '' : one ? formatDayTime(r.t, { lang }).split(', ').pop() : formatDayTime(r.t, { lang }));
         const noteOf = (r, l) => (r.kind === 'withdrawal' ? withdrawalNoteText(r.note, l) : r.note);
         // Phones stack each row like the party ledger (N-20): time and kind, then the details, with the amount always on the right
         const dueLabel = esc(t('ui.statements.due'));
@@ -407,18 +396,17 @@ export const StatementsManager = {
             ['ui.statements.t_expenses', totals.expenses], ['ui.statements.t_withdrawals', totals.withdrawals],
             ['ui.statements.t_due_received', totals.dueReceived], ['ui.statements.t_due_paid', totals.duePaid]
         ];
-        const html = (isToday ? `<p class="ins-hint"><button type="button" class="btn btn-ghost btn-sm" data-onclick="nav.showTab('day')">${esc(t('ui.statements.today_link'))} ›</button></p>` : '')
-            + `<h3 class="st-title">${esc(title)}</h3>`
+        const html = `<h3 class="st-title">${esc(title)}</h3>`
             + this.duesCaveat(sessions)
             + (body ? `<div class="ins-scroll st-daybook-wrap" tabindex="0" role="region" aria-label="${esc(title)}"><table class="table st-daybook"><thead><tr><th>${esc(t('ui.statements.time'))}</th><th>${esc(t('ui.statements.what'))}</th><th>${esc(t('ui.statements.details'))}</th><th class="num">${esc(t('ui.money.amount'))}</th><th class="num">${dueLabel}</th></tr></thead><tbody>${body}</tbody></table></div>`
-                : emptyState({ icon: 'file', title: t('ui.statements.nothing_on_day'), action: { onclick: 'statements.stepDay(-1)', label: t('ui.statements.day_before') } }))
+                : emptyState({ icon: 'file', title: t('ui.statements.nothing_on_day') }))
             + (isToday ? '' : `<div class="st-totals">${tot.map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.statements.t_sales' ? 'M1' : k === 'ui.statements.t_purchases' ? 'M16' : 'M4'}">${Number.isFinite(Number(v)) ? esc(formatRupees(Number(v))) : '—'}</span></div>`).join('')}</div>`);
         let share = [title, ...tot.map(([k, v]) => `${t(k)}: ${formatRupees(v)}`)].join('\n');
         // Today's totals have one home (Today); today's day book lists the bills only.
         if (isToday) share = [title, ...rows.map(r => [timeOf(r), this.kindLabel(r.kind), r.billNo, r.party, noteOf(r), formatRupees(r.amount)].filter(Boolean).join(' · '))].join('\n');
         const csvHeader = [tc('ui.statements.date'), tc('ui.statements.time'), tc('ui.statements.what'), tc('ui.statements.bill_no'), tc('ui.insights.party'), tc('ui.statements.details'), tc('ui.money.amount'), tc('ui.statements.cash'), tc('ui.statements.online'), tc('ui.statements.due')];
         const csvRows = rows.map(r => [csvDay(r.t), csvTime(r.t), this.kindLabel(r.kind, cl), r.billNo, r.party, noteOf(r, cl), r.amount, r.cash, r.online, r.due]);
-        return { title, html, share, csvHeader, csvRows };
+        return { title, html, share, csvHeader, csvRows, period: { from: toLocalISODate(d), to: toLocalISODate(dLast) } };
     },
 
     renderMonth() {
@@ -700,20 +688,24 @@ export const StatementsManager = {
 
     // ---- share (owner only, confirmed, stamped and audited: services/exporter.js, #103)
 
-    exportJob(format, produce) {
-        const cur = this.current;
+    exportJob(format, produce, kind = this.kind, cur = this.current) {
         return Exporter.run({
-            kind: this.kind, format, period: { ...cur.period, label: format === 'csv' ? '' : cur.title }, rows: cur.csvRows.length,
-            names: NAMED_KINDS.includes(this.kind), produce
+            kind, format, period: { ...cur.period, label: format === 'csv' ? '' : cur.title }, rows: cur.csvRows.length,
+            names: NAMED_KINDS.includes(kind), produce
         });
     },
 
     shareWhatsApp() {
         if (this.kind === 'party' && this.current?.statement) return this.shareParty();
-        if (!this.current || !this.current.share) return Promise.resolve(false);
+        return this.shareText(this.kind, this.current);
+    },
+
+    /** A document as WhatsApp text. */
+    shareText(kind, cur) {
+        if (!cur || !cur.share) return Promise.resolve(false);
         return this.exportJob('whatsapp', (stamp) => {
-            openExternal(`https://wa.me/?text=${encodeURIComponent(`${stamp.shop}\n${this.current.share}\n${stampLine(stamp)}`)}`);
-        });
+            openExternal(`https://wa.me/?text=${encodeURIComponent(`${stamp.shop}\n${cur.share}\n${stampLine(stamp)}`)}`);
+        }, kind, cur);
     },
 
     /**
@@ -749,20 +741,29 @@ export const StatementsManager = {
     async downloadCsv() {
         if (!this.current || !this.current.csvHeader.length) return false;
         if (this.kind === 'party' && Exporter.allowed() && !(await this.completeParty())) return false;
-        if (!this.current?.csvHeader.length) return false;
-        const lang = this.current.csvLang || this.csvLang();
+        return this.saveCsv(this.kind, this.current);
+    },
+
+    /** A document's rows as a CSV file. */
+    saveCsv(kind, cur) {
+        if (!cur?.csvHeader.length) return Promise.resolve(false);
+        const lang = cur.csvLang || this.csvLang();
         return this.exportJob('csv', (stamp) => {
-            const csv = stampedCsv(this.current.csvHeader, this.current.csvRows, stamp, lang);
-            return Exporter.saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), exportFilename(stamp, this.kind, 'csv'), { shareFirst: false });
-        });
+            const csv = stampedCsv(cur.csvHeader, cur.csvRows, stamp, lang);
+            return Exporter.saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), exportFilename(stamp, kind, 'csv'), { shareFirst: false });
+        }, kind, cur);
     },
 
     /** Print / PDF: the rows, never a summary line. The party ledger prints the customer's copy: shop name on top, no stamp or internal checks (ST-3). */
     async print() {
         if (!this.current) return false;
         if (this.kind === 'party' && this.current.printHtml && Exporter.allowed() && !(await this.completeParty())) return false;
-        const cur = this.current;
-        const customerCopy = this.kind === 'party' && !!cur.printHtml;
+        return this.printDoc(this.kind, this.current);
+    },
+
+    printDoc(kind, cur) {
+        if (!cur) return Promise.resolve(false);
+        const customerCopy = kind === 'party' && !!cur.printHtml;
         return this.exportJob('print', (stamp) => {
             const { head, foot } = printStamp(stamp, cur.title);
             // The header line names the shop, the statement and its period once, so the page's own title is left out
@@ -770,6 +771,61 @@ export const StatementsManager = {
             return Exporter.printPage({
                 title: cur.title, html, stampText: customerCopy ? '' : head, footText: customerCopy ? '' : `${t('ui.export.stamp_at')}: ${foot}`, landscape: !!cur.landscape, lang: getLang()
             });
-        });
+        }, kind, cur);
+    },
+
+    /**
+     * History › Print / Share (D-044): the day book of the days shown, as WhatsApp text, Print / PDF or CSV.
+     * @param {'whatsapp'|'print'|'csv'} format
+     * @param {string} first ISO day
+     * @param {string} [last] ISO day (inclusive)
+     */
+    exportDayBook(format, first, last = first) {
+        const d = parseLocalDate(first);
+        if (!d) return Promise.resolve(false);
+        if (!this.covered(d.getTime())) {
+            UIManager.showToast(t('ui.money.older_not_loaded', { period: formatDay(d, { lang: getLang() }) }));
+            return Promise.resolve(false);
+        }
+        const cur = this.dayBookDoc(first, last);
+        if (format === 'csv') return this.saveCsv('day', cur);
+        if (format === 'whatsapp') return this.shareText('day', cur);
+        return this.printDoc('day', cur);
+    },
+
+    /**
+     * Items & rates › an item's sheet › Stock history (D-044): stock in and out with the running stock and
+     * average cost (the item ledger, ST4). It needs every bill from the start, so it loads them first.
+     * @param {string} itemId
+     */
+    async itemHistory(itemId) {
+        const el = document.getElementById('itemModalStockHistory');
+        if (!el || !itemId) return;
+        // The sheet may show another item (or close) while the bills load: only its own item is drawn
+        el.dataset.item = itemId;
+        if (!isFullHistoryLoaded()) {
+            el.innerHTML = `<p class="rates-dlg-note">${esc(t('ui.rate_history.loading'))}</p>`;
+            let ok = false;
+            try { ok = await ensureHistoryFrom(null); } catch (e) { console.warn('Stock history: bills not loaded:', e?.message || e); }
+            if (el.dataset.item !== itemId) return;
+            if (!ok || !isFullHistoryLoaded()) {
+                el.innerHTML = `<p class="rates-dlg-note tone-neg">${esc(t('msg.money.could_not_load'))}</p>`;
+                return;
+            }
+        }
+        this.itemKey = itemId;
+        const doc = this.renderItem();
+        const print = Exporter.allowed()
+            ? `<button type="button" class="btn btn-ghost btn-sm st-item-print" data-onclick="statements.printItem('${Helpers.escapeJsAttr(itemId)}')">${icon('printer', 'i-sm')}${esc(t('ui.statements.print'))}</button>`
+            : '';
+        el.innerHTML = doc.html.replace(/<h3 class="st-title">[\s\S]*?<\/h3>/, '') + print;
+    },
+
+    /** Prints an item's stock history (the sheet's Print). */
+    printItem(itemId) {
+        this.itemKey = itemId;
+        const loadedFrom = isFullHistoryLoaded() ? null : toLocalISODate(new Date(historyLoadedFrom()));
+        return this.printDoc('item', { ...this.renderItem(), period: { from: loadedFrom, to: todayLocalISO() } });
     }
+
 };

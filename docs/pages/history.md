@@ -8,6 +8,8 @@ may open Wholesale). Under the tabs is one row: **Search** (what it finds, bill 
 the **Table view** icon button (cards ⇄ table, remembered on the phone) and the **Filters** button, which opens a panel with the **Date** (period), on Sale the **Type** (All, Retail,
 Wholesale; only for a role that may open Wholesale) and **Show voided bills (count)** (only when there are some).
 The button shows how many filters are not at their default. With Type Retail or Wholesale the rows have no tag.
+For the owner, the **Print or share** icon (last in the row) makes the **day book** (ST1) of the days shown: every bill,
+expense, withdrawal and payment, by WhatsApp, Print / PDF or CSV (All dates: today). It used to be a Statements tile.
 The Wholesale page's **Wholesale bills** link opens Sale with Type Wholesale
 for that visit only (the Wholesale page has no History tab of its own any more); the tab bar or menu opens History on the tab and Type you last picked.
 The line under the search gives the number of bills, their ₹ total and the due ("12 bills · ₹4,500 · Due ₹300";

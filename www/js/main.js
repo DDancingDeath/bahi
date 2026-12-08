@@ -79,7 +79,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261208l-rc24-notes';
+const BUILD_ID = '20261208m-statements-docs';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1232,6 +1232,7 @@ window.app = {
         toggleArchived: (show) => ItemsManager.toggleArchived(show),
         setSortAz: (on) => ItemsManager.setSortAz(on),
         loadModalHistory: () => ItemsManager.loadModalHistory(),
+        showStockHistory: () => ItemsManager.showStockHistory(),
         onModalNameInput: (field) => ItemsManager.onModalNameInput(field),
         acceptNameSuggestion: (field) => ItemsManager.acceptNameSuggestion(field),
         add: () => ItemsManager.addItem(),
@@ -1461,6 +1462,7 @@ window.app = {
         toggleView: () => HistoryManager.toggleView(),
         // Filters panel (2026-12-04): open / close, Sale Type, Show voided bills
         toggleFilters: () => HistoryManager.toggleFilters(),
+        exportDayBook: (format) => HistoryManager.exportDayBook(format),
         setSaleKind: (kind) => HistoryManager.setSaleKind(kind),
         toggleVoided: () => HistoryManager.toggleVoided(),
         setDatePreset: (preset) => HistoryManager.setDatePreset(preset),
@@ -1617,7 +1619,8 @@ window.app = {
     statements: {
         init: (route) => loadStatements().then(m => m.init(route))
             .catch(e => console.warn('Statements not loaded:', e?.message || e)),
-        ...Object.fromEntries(['open', 'back', 'set', 'stepDay', 'dayPreset', 'stepMonth', 'stepFy', 'selectFy', 'loadOlder', 'shareWhatsApp', 'downloadCsv', 'print', 'openParty', 'selectParty', 'setCsvEnglish', 'render']
+        ...Object.fromEntries(['open', 'back', 'set', 'setExport', 'stepMonth', 'stepFy', 'selectFy', 'loadOlder', 'shareWhatsApp', 'downloadCsv', 'print', 'openParty', 'selectParty', 'setCsvEnglish', 'render',
+            'exportDayBook', 'itemHistory', 'printItem']
             .map(name => [name, (...args) => loadStatements().then(m => m[name](...args))]))
     },
 

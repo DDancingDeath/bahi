@@ -661,7 +661,7 @@ export const InsightsManager = {
             }
             const party = e.target.closest('[data-party]');
             if (party && party.dataset.party && window.app?.statements) {
-                Promise.resolve(window.app.statements.selectParty(party.dataset.party, this.partyKind === 'purchases' ? 'supplier' : 'customer'))
+                Promise.resolve(window.app.statements.selectParty(party.dataset.party, this.partyKind === 'purchases' ? 'supplier' : 'customer', 'insights-parties'))
                     .then(() => window.app.nav.showTab('statements-party'))
                     .catch(err => console.warn('Insights: party ledger not opened:', err?.message || err));
                 return;

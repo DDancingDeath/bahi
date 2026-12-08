@@ -42,7 +42,7 @@ www/js/
 │   ├── outstanding.js        # Outstanding payments tracking
 │   ├── rate-trends.js        # Trends / Product traffic (mounted in Insights › Seasons)
 │   ├── settings.js           # App settings, audit logs, storage stats
-│   ├── statements.js         # Statements: day book, month, ledgers, CSV
+│   ├── statements.js         # Statements: month, year, export; day book, ledgers
 │   └── stock.js              # Stock tracking and adjustments
 ├── services/
 │   ├── audit.js              # Audit logging (90-day retention)
@@ -92,7 +92,7 @@ www/js/
 | `outstanding.js` | Customer/supplier outstanding amounts |
 | `money.js` | Money page: profit, cash, spending, net worth (figures from `utils/business-metrics.js`) |
 | `insights.js` | Insights page: to do, items, parties, seasons |
-| `statements.js` | Statements: day book, month statement, ledgers, CSV / PDF / WhatsApp |
+| `statements.js` | Statements: month and year statements, Export; the day book (History), party ledger and item stock history; CSV / PDF / WhatsApp |
 | `miscellaneous.js` | Expenses, withdrawals |
 | `settings.js` | App settings, storage stats |
 

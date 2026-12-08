@@ -149,7 +149,7 @@ In order:
 | `finance.html` / `reports.html` / `analytics.html` | Removed (redesign phase 5). Old ids redirect: `finance*` → `money`, `reports*` → `statements`, `analytics*` → `insights`; the stored permission ids `finance` / `reports` / `analytics` now switch Money / Statements / Insights |
 | `money.html` / `money.js` (Money page) | `templates/money.html` + `modules/money.js` (route `money`, sections `money-profit|spending|worth`; `money-cash` opens Profit's Money in and out, the cash drawer is Today › Cash, F62; imported on first open; figures from `utils/business-metrics.js`; month snapshots `monthStats` via `utils/month-snapshots.js`) |
 | `insights.html` / `insights.js` (Insights page) | `templates/insights.html` + `modules/insights.js` (route `insights`, sections `insights-actions|items|parties|seasons|trends|traffic`; Seasons mounts the Rate trends view with `RateTrendsManager.mount()`, one DOM, `#rate-trends` inside `#insights`) |
-| `statements.html` / `statements.js` (Statements page) | `templates/statements.html` + `modules/statements.js` (route `statements`, `statements-day|month|party|item|csv`; rows from `utils/statements.js`) |
+| `statements.html` / `statements.js` (Statements page) | `templates/statements.html` + `modules/statements.js` (route `statements`, `statements-month|fy|party|export|csv|accountant`; tiles Month, Year (FY), Export, D-044: the party ledger opens from the party, the day book is History's Print or share (`exportDayBook`), the item ledger is the item dialog's Stock history (`itemHistory`); old `statements-day|item` open History / Items & rates; rows from `utils/statements.js`) |
 
 ### Conventions
 

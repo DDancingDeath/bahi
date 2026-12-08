@@ -209,14 +209,16 @@ www/js/modules/statements.js: b.from ← b = monthBounds(this.month) (markup via
 www/js/modules/statements.js: c !== undefined ? ` (${c})` : '' ← c
 www/js/modules/statements.js: c.total (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: cls ? ` ${cls}` : '' ← cls
-www/js/modules/statements.js: cur.printHtml ← cur = this.current (sink)
+www/js/modules/statements.js: cur.printHtml (sink)
 www/js/modules/statements.js: d.getTime() (markup via this.notLoaded)
+www/js/modules/statements.js: doc.html.replace(/<h3 class="st-title">[\s\S]*?<\/h3>/, '') (sink)
 www/js/modules/statements.js: dues.payable ← dues = r.ongoing ? { receivable: open.receivable.total, payable: open.payable.total } : (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: dues.receivable ← dues = r.ongoing ? { receivable: open.receivable.total, payable: open.payable.total } : (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: extra
 www/js/modules/statements.js: g.lines (markup via map(([label, v, id, perm, cls]) => `<div class="ins-line${cls ? ` ${cls}` : ''}"${perm ? ` data-perm="${perm}"` : ''}><span>${esc(label(lang))}<))
 www/js/modules/statements.js: id ? ` data-metric-export="${id}"` : '' ← id
 www/js/modules/statements.js: id ? ` data-metric-export="${id}"` : '' ← id
+www/js/modules/statements.js: k
 www/js/modules/statements.js: k
 www/js/modules/statements.js: lines (markup via map(g => `<h4 class="st-sec">${esc(t(g.head))}</h4>` + g.lines.map(([label, v, id, perm, cls]) => `<div class="ins-line${cls ? ` ${cls}` : ''}"$) .lines)
 www/js/modules/statements.js: m.M1.total ← m = moneySummary({ ...this.src(), items: AppState.items || [], base, sessions: sessi (markup via map(([k, v, id, perm]) => `<div class="ins-line${/_eq|kept|net_money/.test(k) ? ' ins-total' : ''}${id ? '' : ' ins-sub'}"${perm ? ` data-perm="))
@@ -241,7 +243,10 @@ www/js/modules/statements.js: perm ? ` data-perm="${perm}"` : '' ← perm
 www/js/modules/statements.js: perm ? ` data-perm="${perm}"` : '' ← perm
 www/js/modules/statements.js: r.from ← r = ledgerRange(this.partyPreset, { from: this.partyFrom, to: this.partyTo }) (markup via this.notLoaded)
 www/js/modules/statements.js: r.from ← r = this.fyBounds() (markup via this.notLoaded)
+www/js/modules/statements.js: this.current (sink via this.printDoc .printHtml)
 www/js/modules/statements.js: this.current.html (sink)
+www/js/modules/statements.js: this.dayBookDoc(first, last) (sink via this.printDoc .printHtml)
+www/js/modules/statements.js: this.renderItem() (sink via this.printDoc .printHtml)
 www/js/modules/statements.js: totals.duePaid ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
 www/js/modules/statements.js: totals.dueReceived ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))
 www/js/modules/statements.js: totals.expenses ← totals from dayBook(this.src(), { from, to }, { personal: perms.personalExpenses, sessions:  (markup via map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.stat))

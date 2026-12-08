@@ -8,7 +8,7 @@ import {
     billDateOf, billTimeMs, matchesHistoryType, resolveHistoryRange, isBillInRange,
     matchesHistorySearch, filterHistoryBills, normalizeHistoryFilter, formatHistoryRange,
     validateCustomRange, olderMonthsToLoad, normalizeHistoryTab, historyListTotal, historyKindOf, historyFilterCount,
-    historyGrouper, historyGroupTotals
+    historyGrouper, historyGroupTotals, dayBookSpan
 } from '../utils/history-filters.js';
 
 const local = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -265,5 +265,17 @@ describe('historyGrouper (2026-12-04 date groups, IST, weeks from Monday)', () =
         expect([...totals.keys()]).toEqual(['today', 'y2025']);
         expect(totals.get('today')).toEqual({ label: 'Today', sum: { count: 2, total: 350, unknown: 0, due: 50 } });
         expect(totals.get('y2025').sum).toEqual({ count: 1, total: 40, unknown: 0, due: 0 });
+    });
+});
+
+describe('dayBookSpan (D-044: History › Print or share)', () => {
+    const now = new Date(2026, 11, 8, 15);
+    test('the days shown, never past today; All dates or no start is one day', () => {
+        expect(dayBookSpan(resolveHistoryRange('yesterday', now), now)).toEqual({ first: '2026-12-07', last: '2026-12-07' });
+        expect(dayBookSpan(resolveHistoryRange('month', now), now)).toEqual({ first: '2026-12-01', last: '2026-12-08' });
+        expect(dayBookSpan(resolveHistoryRange('lastMonth', now), now)).toEqual({ first: '2026-11-01', last: '2026-11-30' });
+        expect(dayBookSpan(resolveHistoryRange('all', now), now)).toEqual({ first: '2026-12-08', last: '2026-12-08' });
+        expect(dayBookSpan(resolveHistoryRange('custom', now, { to: '2026-11-20' }), now)).toEqual({ first: '2026-11-20', last: '2026-11-20' });
+        expect(dayBookSpan(resolveHistoryRange('custom', now, { from: '2026-12-20' }), now)).toEqual({ first: '2026-12-20', last: '2026-12-20' });
     });
 });
