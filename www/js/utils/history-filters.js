@@ -221,7 +221,7 @@ export function resolveHistoryRange(preset, now = new Date(), custom = {}) {
  * @returns {{first: string, last: string}} ISO days, inclusive
  */
 export function dayBookSpan(range, now = new Date()) {
-    const iso = (ms) => toLocalISODate(new Date(ms));
+    const iso = (/** @type {number} */ ms) => toLocalISODate(new Date(ms));
     const nowMs = now.getTime();
     const last = iso(range?.to === null || range?.to === undefined ? nowMs : Math.min(range.to - 1, nowMs));
     const first = range?.from === null || range?.from === undefined ? last : iso(range.from);
