@@ -24,7 +24,8 @@ const PAD = { right: 10, lineTop: 10, barTop: 12, bottom: 22 };
 
 const isDesktop = () => typeof matchMedia === 'function' && matchMedia('(min-width: 1024px)').matches;
 const kgAxis = (v) => (v >= 100000 ? `${(v / 100000).toLocaleString('en-IN', { maximumFractionDigits: 1 })} L` : Math.round(v).toLocaleString('en-IN'));
-const rateAxis = (v) => formatRupees(v, { upTo: v < 100 ? 1 : 0 });
+/** Axis ₹ with as many decimals as the step needs, so no two labels read the same. */
+const rateAxisFor = (scale) => (v) => formatRupees(v, scale.decimals ? { decimals: scale.decimals } : {});
 
 export const RateChartView = {
     /** @type {?Object} */ data: null,
@@ -146,7 +147,7 @@ export const RateChartView = {
     /** The scales both charts share: the plot's left edge and the time → x mapping. */
     layout(w, rateScale, kgScale, ctx) {
         ctx.font = '12px Arial';
-        const widths = [...rateScale.ticks.map(rateAxis), ...kgScale.ticks.map(kgAxis)].map(s => (ctx.measureText(s)?.width || 0));
+        const widths = [...rateScale.ticks.map(rateAxisFor(rateScale)), ...kgScale.ticks.map(kgAxis)].map(s => (ctx.measureText(s)?.width || 0));
         const left = Math.ceil(Math.max(30, ...widths) + 8);
         const plotW = w - left - PAD.right;
         const { from, to } = this.win;
@@ -239,7 +240,7 @@ export const RateChartView = {
     drawRate(c, L, scale, pts) {
         const { ctx } = c;
         const d = this.data;
-        const { y, plotH } = this.axes(c, L, scale, PAD.lineTop, rateAxis);
+        const { y, plotH } = this.axes(c, L, scale, PAD.lineTop, rateAxisFor(scale));
         this.clip(ctx, L, PAD.lineTop, plotH);
         // The margin band between the actual buy and sell rates: green while selling above cost, red below
         for (let i = 0; i + 1 < pts.length; i++) {

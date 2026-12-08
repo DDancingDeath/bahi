@@ -621,7 +621,10 @@ export const RateTrendsManager = {
         }
         if (itemId !== this.itemId) return;
         this.setDocs(docs);
-        if (this.seriesItemId !== itemId) this.series = null;
+        if (this.seriesItemId !== itemId) {
+            this.series = null;
+            this.seriesEntries = [];
+        }
         this.render();
         await this.loadItemSeries(itemId);
         if (itemId === this.itemId) {
@@ -966,19 +969,26 @@ export const RateTrendsManager = {
         const cutoffMs = this.cutoffMs();
         const item = (AppState.items || []).find(i => i.id === itemId);
         const lines = this.itemLinesCached(itemId);
-        const steps = {};
-        const lowSteps = {};
-        ITEM_RATE_KINDS.forEach(k => {
-            steps[k] = cutoffMs && this.series ? this.series[k]?.steps || null : null;
-            lowSteps[k] = cutoffMs && item ? rateSteps(item[RATE_FIELDS[k]], this.seriesEntries || [], k, lowestRate) : null;
-        });
+        // Set rates only once this item's own Items-page history is in (never another item's, never a guess)
+        const known = !!(cutoffMs && item && this.series && this.seriesItemId === itemId);
+        let steps = null;
+        let lowSteps = null;
+        if (known) {
+            steps = {};
+            lowSteps = {};
+            ITEM_RATE_KINDS.forEach(k => {
+                steps[k] = this.series[k]?.steps || null;
+                lowSteps[k] = rateSteps(item[RATE_FIELDS[k]], this.seriesEntries || [], k, lowestRate);
+            });
+        }
+        const historyRead = known && this.seriesNote !== 'denied';
         const opts = { steps, cutoffMs, now };
         const loadedFrom = Number(AppState.historyLoadedFrom) || 0;
         // A history carried from the old app has no bills before the cutoff: days start there
         const dailyFrom = lines.length ? Math.max(loadedFrom, isCarriedHistory(this.meta) ? cutoffMs : 0) : null;
         const day = chartPoints(dayBuckets(lines), 'day', opts).filter(p => dailyFrom !== null && p.start >= dailyFrom);
         return {
-            itemId, now, cutoffMs, lines, steps, lowSteps, dailyFrom,
+            itemId, now, cutoffMs, lines, steps, lowSteps, historyRead, dailyFrom,
             points: { day, week: chartPoints(this.weekB, 'week', opts), month: chartPoints(this.monthB, 'month', opts) }
         };
     },
@@ -1046,7 +1056,7 @@ export const RateTrendsManager = {
             margin,
             marginBefore,
             leak: discountLeak(d.lines, d.lowSteps, win, d.cutoffMs),
-            stale: staleRate(d.lines, d.steps, d.cutoffMs, d.now, d.points.week),
+            stale: d.historyRead ? staleRate(d.lines, d.steps, d.cutoffMs, d.now, d.points.week) : null,
             season: seasonTip(d.points.month)
         });
     },

@@ -204,10 +204,10 @@ export function timeTicks(from, to, width, lang = 'en') {
  * @param {number} lo
  * @param {number} hi
  * @param {number} [n]
- * @returns {{lo: number, hi: number, ticks: Array<number>}}
+ * @returns {{lo: number, hi: number, ticks: Array<number>, decimals: number}} decimals: what the labels need to differ
  */
 export function niceScale(lo, hi, n = 4) {
-    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return { lo: 0, hi: 1, ticks: [0, 1] };
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return { lo: 0, hi: 1, ticks: [0, 1], decimals: 0 };
     if (!(hi > lo)) hi = lo + Math.max(1, Math.abs(lo) * 0.1);
     const raw = (hi - lo) / n;
     const mag = 10 ** Math.floor(Math.log10(raw));
@@ -216,7 +216,8 @@ export function niceScale(lo, hi, n = 4) {
     const b = Math.ceil(hi / step - 1e-9) * step;
     const ticks = [];
     for (let v = a; v <= b + step / 2; v += step) ticks.push(round2(v));
-    return { lo: round2(a), hi: round2(b), ticks };
+    const decimals = Number.isInteger(round2(step)) ? 0 : (Number.isInteger(round2(step * 10)) ? 1 : 2);
+    return { lo: round2(a), hi: round2(b), ticks, decimals };
 }
 
 // ---------- series ----------
@@ -484,7 +485,7 @@ export function rangeMargin(points) {
  * @returns {?{rupees: number, kg: number, perKg: number, bills: number, worstAt: number}}
  */
 export function discountLeak(lines, lowSteps, win, cutoffMs) {
-    if (!(cutoffMs > 0)) return null;
+    if (!(cutoffMs > 0) || !lowSteps) return null;
     let rupees = 0;
     let kg = 0;
     let worst = 0;
@@ -517,7 +518,7 @@ export function discountLeak(lines, lowSteps, win, cutoffMs) {
  * @returns {?{kind: string, since: number, changed: boolean, before: number, after: number, move: number, impact: number}}
  */
 export function staleRate(lines, steps, cutoffMs, now, weekPoints = null) {
-    if (!(cutoffMs > 0)) return null;
+    if (!(cutoffMs > 0) || !steps) return null;
     const R = INSIGHT_RULES;
     const buyOver = (/** @type {number} */ from, /** @type {number} */ to) => {
         let kg = 0;
@@ -535,7 +536,8 @@ export function staleRate(lines, steps, cutoffMs, now, weekPoints = null) {
     /** @type {?{kind: string, since: number, changed: boolean, before: number, after: number, move: number, impact: number}} */
     let best = null;
     SELL_KINDS.forEach(kind => {
-        const s = steps?.[kind] || [];
+        const s = steps[kind];
+        if (!s) return;
         const changed = s.filter(x => Number.isFinite(x.at) && x.at > cutoffMs);
         const since = changed.length ? changed[changed.length - 1].at : cutoffMs;
         if (now - since < R.staleMinDays * DAY_MS) return;

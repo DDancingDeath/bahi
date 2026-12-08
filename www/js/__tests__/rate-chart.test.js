@@ -60,6 +60,12 @@ describe('range chips and the range filter', () => {
         expect(s.hi).toBeGreaterThanOrEqual(2847);
         expect(s.ticks[s.ticks.length - 1]).toBe(s.hi);
         expect(s.ticks[0]).toBe(0);
+        expect(s.decimals).toBe(0);
+        // Flat rates above ₹100: labels with enough decimals to differ
+        const flat = niceScale(119.5, 120.5, 4);
+        expect(flat.decimals).toBe(2);
+        expect(new Set(flat.ticks.map(v => v.toFixed(flat.decimals))).size).toBe(flat.ticks.length);
+        expect(niceScale(10, 20, 4).decimals).toBe(1);
     });
 });
 
@@ -231,6 +237,9 @@ describe('stale rate', () => {
         expect(staleRate(lines, { retail: recent }, cutoff, NOW)).toBeNull();
         expect(staleRate([], { retail: retailSet }, cutoff, NOW)).toBeNull();
         expect(staleRate(lines, { retail: retailSet }, 0, NOW)).toBeNull();
+        // The item's own rate history not read yet: no claim about when the rate was set
+        expect(staleRate(lines, null, cutoff, NOW)).toBeNull();
+        expect(discountLeak(lines, null, chipWindow('1m', NOW), cutoff)).toBeNull();
     });
 });
 
