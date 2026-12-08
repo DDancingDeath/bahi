@@ -918,7 +918,10 @@ const ItemsManager = {
         const section = document.getElementById('itemModalStockSection');
         if (section) section.hidden = !visible;
         const list = document.getElementById('itemModalStockHistory');
-        if (list) list.innerHTML = '';
+        if (list) {
+            list.innerHTML = '';
+            delete list.dataset.item;
+        }
         const btn = document.getElementById('itemModalStockBtn');
         if (btn) btn.style.display = '';
     },

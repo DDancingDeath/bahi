@@ -801,10 +801,13 @@ export const StatementsManager = {
     async itemHistory(itemId) {
         const el = document.getElementById('itemModalStockHistory');
         if (!el || !itemId) return;
+        // The sheet may show another item (or close) while the bills load: only its own item is drawn
+        el.dataset.item = itemId;
         if (!isFullHistoryLoaded()) {
             el.innerHTML = `<p class="rates-dlg-note">${esc(t('ui.rate_history.loading'))}</p>`;
             let ok = false;
             try { ok = await ensureHistoryFrom(null); } catch (e) { console.warn('Stock history: bills not loaded:', e?.message || e); }
+            if (el.dataset.item !== itemId) return;
             if (!ok || !isFullHistoryLoaded()) {
                 el.innerHTML = `<p class="rates-dlg-note tone-neg">${esc(t('msg.money.could_not_load'))}</p>`;
                 return;

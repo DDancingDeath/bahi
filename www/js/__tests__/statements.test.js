@@ -360,6 +360,20 @@ describe('Statements page', () => {
         AppState.settings = { roleAccess: { manager: { reports: true } } };
         await StatementsManager.itemHistory(id);
         expect(el.querySelector('.st-item-print')).toBeNull();
+        // Bills still loading when the sheet moves to another item: the old item is not drawn there
+        AppState.historyLoadedFrom = new Date(2026, 9, 1).getTime();
+        let done;
+        const had = window.FirebaseService;
+        window.FirebaseService = { ensureHistoryFrom: () => new Promise(r => { done = r; }) };
+        el.innerHTML = '';
+        const pending = StatementsManager.itemHistory(id);
+        delete el.dataset.item;
+        AppState.historyLoadedFrom = 0;
+        for (let i = 0; i < 5 && !done; i++) await Promise.resolve();
+        done(true);
+        await pending;
+        window.FirebaseService = had;
+        expect(el.querySelector('tbody')).toBeNull();
     });
 
     test('month statement shows Money\'s figures (export totals)', () => {
