@@ -82,6 +82,7 @@ export const MoneyManager = {
     sharedAccounts: { state: 'idle', list: null, map: null },
     accountEdits: 0,
     editingAccount: null,
+    adjustingAccount: null,
     building: false,
     lastSummary: null,
     summaryCache: { sig: null, map: new Map(), computed: 0 },
@@ -272,9 +273,10 @@ export const MoneyManager = {
 
     /**
      * Cash sessions for a range (their due-payment legs count payments on bills no longer loaded).
-     * `onLoad` runs when a pending load settles (Statements re-renders with them).
+     * `onLoad` runs when a pending load settles (Statements re-renders with them). `peek`: what is
+     * already loaded, never a read.
      */
-    sessions({ from, to }, onLoad = null) {
+    sessions({ from, to }, onLoad = null, { peek = false } = {}) {
         if (isFullHistoryLoaded()) return { list: [], complete: true };
         const end = Math.min(to, Date.now());
         if (!Number.isFinite(from) || end - from > 62 * 86400000) return { list: [], complete: false };
@@ -282,7 +284,7 @@ export const MoneyManager = {
         const key = `${first}|${last}`;
         const hit = this.sessionCache.get(key);
         if (hit && hit.list && Date.now() - hit.at < SESSION_TTL_MS) return { list: hit.list, complete: true };
-        if (!hit || (!hit.pending && Date.now() - hit.at >= SESSION_TTL_MS)) {
+        if (!peek && (!hit || (!hit.pending && Date.now() - hit.at >= SESSION_TTL_MS))) {
             const [a, b] = key.split('|');
             const waiters = new Set();
             this.sessionCache.set(key, { pending: true, at: Date.now(), list: hit?.list || null, waiters });
@@ -311,14 +313,15 @@ export const MoneyManager = {
     /**
      * M15 drawer term: the last 30 days of cash sessions, always fetched on
      * their own (sessions() returns none once full history is loaded, because
-     * its due legs are then on the bills; the drawer balance is not).
+     * its due legs are then on the bills; the drawer balance is not). `peek`: null unless already loaded, never a read.
      */
-    drawerSessions(now = new Date()) {
+    drawerSessions(now = new Date(), { peek = false } = {}) {
         const a = toLocalISODate(addLocalDays(now, -DRAWER_MAX_AGE_DAYS));
         const b = toLocalISODate(now);
         const key = `${a}|${b}`;
         const hit = this.drawerCache;
         const fresh = hit && hit.key === key && (hit.loaded || hit.failed) && Date.now() - hit.at < SESSION_TTL_MS;
+        if (peek) return fresh && hit.loaded ? hit.list : null;
         if (!fresh && !(hit && hit.pending && hit.key === key)) {
             // An earlier list (another day's window, or before the TTL) is kept until this load answers.
             this.drawerCache = { key, pending: true, at: Date.now(), list: hit?.list || [], loaded: !!hit?.loaded, failed: false };
@@ -335,8 +338,9 @@ export const MoneyManager = {
     },
 
     /** M15 drawer term (C9, or C7 while today's session is open) and why it is not known (drawerTerm). */
-    drawerNow(now = new Date()) {
-        const list = this.drawerSessions(now);
+    drawerNow(now = new Date(), { peek = false } = {}) {
+        const list = this.drawerSessions(now, { peek });
+        if (list === null) return null;
         const c = this.drawerCache;
         const load = c?.loaded ? 'ready' : c?.failed ? 'error' : 'loading';
         return drawerTerm(list, load, now, this.openDrawerExpected(list, now));

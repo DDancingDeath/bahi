@@ -165,7 +165,7 @@
                 <div class="panel" id="moneyWorthTerms"></div>
             </div>
             <div>
-                <h3 class="section-title"><span data-i18n="ui.money.other_accounts">Bank, savings and other accounts</span> <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note"><span data-i18n="ui.money.accounts_shared">The same on all your phones, in whole rupees. Tap an account to update its balance.</span></div></details></h3>
+                <h3 class="section-title"><span data-i18n="ui.money.other_accounts">Bank, savings and other accounts</span> <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note"><span data-i18n="ui.money.accounts_shared">The same on all your phones, in whole rupees. Tap an account to update its balance.</span> <span data-i18n="ui.money.book_help">Bank, with UPI: online sales and dues received come in; online purchases, dues paid, expenses and withdrawals go out. A balance for today is the balance now; for an earlier day, that day&#39;s closing balance.</span></div></details></h3>
                 <div id="moneyAccountsNudge"></div>
                 <div class="panel ins-list" data-input id="moneyAccounts"></div>
                 <div class="notice info" id="moneyAccountsMove" hidden>
@@ -179,6 +179,7 @@
                     <select id="moneyAccType" class="form-control" aria-label="Type" data-i18n-aria-label="ui.money.acc_type">
                         <option value="asset" data-i18n="ui.money.acc_have">I have this</option>
                         <option value="liability" data-i18n="ui.money.acc_owe">I owe this</option>
+                        <option value="book" data-i18n="ui.money.acc_book">Bank, with UPI</option>
                     </select>
                     <input type="date" id="moneyAccDate" class="form-control input" aria-label="Balance as of" title="Balance as of" data-i18n-aria-label="ui.money.acc_date" data-i18n-title="ui.money.acc_date">
                     <button type="button" class="btn btn-primary" data-onclick="money.saveAccount()" data-i18n="ui.money.acc_save">Save</button>

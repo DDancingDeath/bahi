@@ -429,7 +429,7 @@ So the rules now:
   small shared helpers (`rentStr`, `rentLeasePath`, `isOwnerIn`, …);
 - write the role checks (`isApprovedIn`, `isOwnerIn`, `isManagerIn`) without nested calls.
 
-`npm run check:rules-size` (CI) keeps the file under a byte budget as a tripwire. Before
+Section markers in the rules file are kept short; the rentals rules (`--- rentals (#170) ---`) allow the shop owner, or a user whose `rentRole` is manager or member. `npm run check:rules-size` (CI) keeps the file under a byte budget as a tripwire. Before
 raising it, time the compile: `POST https://firebaserules.googleapis.com/v1/projects/happa-bfc07:test`
 with `{"source": {"files": [{"name": "firestore.rules", "content": ...}]}}` compiles without
 publishing. A faster loop is the Firestore emulator: `PUT
@@ -601,7 +601,7 @@ as they were before the rework; see the table above).
 - in `canReadRecord()`: settings/team: names and roles of the team (owner-written) for managers' App health and notification fan-out, so they never read other profiles (#87)
 - `roleSeesMoneyPages()`: Withdrawals are shown only on Money, Statements and Insights (roleAccess ids finance, reports, analytics; defaults: on for managers, off for members). A manager or member reads them only when one of those is on for their role: one extra read (settings/app), never for the owner.
 - `moneyPageOn()`: A withdrawal is recorded only on Money (roleAccess id finance; default on for managers, off for members), so only roles with Money on may create one (#64). One extra read (settings/app), never for the owner; withdrawals are rare.
-- `worthAccountOk()`: Money › Worth accounts (settings/accounts, #74): one doc shared by every phone, { accounts: { <id>: { name, balance, type, asOf? } }, updatedAt, updatedBy, changedId }; `asOf` (F1) is the balance's day, a `YYYY-MM-DD` string (`dayKeyOk`); read by the owner and managers with Money on (canReadRecord). The owner writes anything (moving one phone's accounts in one write); a manager with Money on adds, changes or removes one account per write (named in changedId), in whole rupees.
+- `worthAccountOk()`: Money › Worth accounts (settings/accounts, #74): one doc shared by every phone, { accounts: { <id>: { name, balance, type, asOf? } }, updatedAt, updatedBy, changedId }; `asOf` (F1) is the balance's day, a `YYYY-MM-DD` string (`dayKeyOk`); a bank book (BANK-1…BANK-4) adds `book: true`, `at` (an int, ms) and `adj` (a list of at most 24 "adjust balance" entries `{d, b, t?}`; the rules check only the list and its size, the app writes one entry at a time with `arrayUnion`); read by the owner and managers with Money on (canReadRecord). The owner writes anything (moving one phone's accounts in one write); a manager with Money on adds, changes or removes one account per write (named in changedId), in whole rupees.
 
 #### stock checkpoint (stockCheckpoints/current)
 

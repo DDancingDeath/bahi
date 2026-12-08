@@ -10,9 +10,9 @@ import { UIManager } from '../ui/ui-manager.js';
 import { t, tn } from '../i18n/index.js';
 import { parseAnyBillDate, monthStart } from '../utils/dates.js';
 import { historyLoadedFrom, isFullHistoryLoaded, ensureHistoryFrom, refreshOnDemandHistory } from '../utils/history-window.js';
-import { moneySummary } from '../utils/business-metrics.js';
+import { moneySummary, netWorth, outstandingTotals } from '../utils/business-metrics.js';
 import {
-    buildSnapshot, monthsToRoll, monthBounds, monthKeysBetween, snapshotsFrom, staleToRebuild, outdatedOlderMonths
+    buildSnapshot, monthsToRoll, monthBounds, monthKeysBetween, snapshotsFrom, staleToRebuild, outdatedOlderMonths, monthKeyOf, SNAPSHOT_ROLL_MS
 } from '../utils/month-snapshots.js';
 
 export const MoneyMonthSnapshots = {
@@ -135,7 +135,46 @@ export const MoneyMonthSnapshots = {
         const input = this.input(b.from);
         if (!input.base) return null;
         const m = moneySummary(input, { from: b.from, to: Math.min(b.to, now + 1) }, { detail: true });
-        return buildSnapshot(month, m, input, now);
+        const doc = buildSnapshot(month, m, input, now);
+        // F10: the current month keeps net worth as of this save (M15-SINCE); a month already over keeps the one it had
+        const worth = b.from <= now && now < b.to ? this.worthForSnapshot(m, new Date(now)) : null;
+        const kept = this.snapshots?.[month]?.m;
+        if (worth !== null) Object.assign(doc.m, { W: Math.round(worth), Wt: now });
+        else if (typeof kept?.W === 'number' && typeof kept?.Wt === 'number') Object.assign(doc.m, { W: kept.W, Wt: kept.Wt });
+        return doc;
+    },
+
+    /**
+     * M15 as Worth shows it now, for the snapshot; null unless every term is known (and the accounts may be read).
+     * Only from what Worth has already loaded: a snapshot save never costs a read.
+     */
+    worthForSnapshot(m, now = new Date()) {
+        if (!this.canSeeAccounts() || m.stockNow === null || m.stockNow === undefined) return null;
+        const accounts = this.accountsTotal(now, { peek: true });
+        const drawer = this.drawerNow(now, { peek: true });
+        if (accounts === null || !drawer) return null;
+        const dues = outstandingTotals({ purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory });
+        return netWorth({ stock: m.stockNow, receivable: dues.receivable.total, payable: dues.payable.total, accounts, drawer: drawer.amount }, this.cfg());
+    },
+
+    /**
+     * F10: Worth has every term now, but this month's snapshot has no net worth from the last 6 h
+     * (the roll runs as Money opens, before Worth has read the accounts): the current month again,
+     * 1 write, no read.
+     */
+    keepWorth(now = Date.now()) {
+        // As rollNow: never a shared snapshot from cached bills that may miss other phones' (#59)
+        if (this.worthKeeping || !this.snapshotsLoaded || !this.writesSnapshots() || FirebaseService.dataFreshness?.() === 'cache') return;
+        const k = monthKeyOf(now);
+        const cur = this.snapshots?.[k];
+        if (!cur || (typeof cur.m?.Wt === 'number' && now - cur.m.Wt < SNAPSHOT_ROLL_MS)) return;
+        const doc = this.snapshotFor(k, now);
+        if (typeof doc?.m?.W !== 'number' || doc.m.Wt !== now) return;
+        this.worthKeeping = true;
+        this.snapshots[k] = doc;
+        Promise.resolve(FirebaseService.saveMonthStats([doc]))
+            .catch(e => console.warn('Month snapshot net worth not saved:', e?.code || e))
+            .finally(() => { this.worthKeeping = false; });
     },
 
     /** Owner/manager: load all bills once and write one snapshot per month. */

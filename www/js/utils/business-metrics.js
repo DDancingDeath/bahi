@@ -12,7 +12,7 @@
  */
 
 import { computeFinanceSummary, billsInRange, profitByDay } from './finance-calc.js';
-import { activeExpenses, activityBills, billLabour, billTotal, isPersonalExpense, outstandingDue, readLineItem, round2, soldBelowCost } from './money.js';
+import { activeExpenses, activityBills, billLabour, billTotal, isOnlineExpense, isPersonalExpense, outstandingDue, readLineItem, round2, soldBelowCost } from './money.js';
 import { eventTime, createItemKeyResolver } from './stock-replay.js';
 import { parseAnyBillDate, parseLocalDate, toLocalISODate } from './dates.js';
 import { saleTimePayment, dueEvents, sumDueEvents } from './due-payments.js';
@@ -1106,26 +1106,34 @@ export function accountAsOf(value) {
  * One account as stored in settings/accounts (#74), or null when the input is not
  * valid: a name (1–40 characters) and a balance of 0 or more, kept in whole rupees.
  * `asOf` (ACC-ASOF, F1): the day the balance was true; kept only when it is a real date
- * and not after `today`.
- * @param {{name?: *, balance?: *, type?: string, asOf?: *}} [input]
+ * and not after `today`. A bank book (BANK-4, `book`: an asset with a day) also keeps `at` (when the
+ * balance was saved, only on that day; BANK-1) and its "adjust balance" entries `adj` ({d, b, t?}, the last
+ * MAX_BANK_ADJUSTMENTS).
+ * @param {{name?: *, balance?: *, type?: string, asOf?: *, book?: boolean, at?: *, adj?: *}} [input]
  * @param {string} [today] 'YYYY-MM-DD'
- * @returns {?{id: string, entry: {name: string, balance: number, type: 'asset'|'liability', asOf?: string}}}
+ * @returns {?{id: string, entry: {name: string, balance: number, type: 'asset'|'liability', asOf?: string, book?: true, at?: number, adj?: Array<Rec>}}}
  */
-export function accountEntry({ name, balance, type, asOf } = {}, today = toLocalISODate(new Date())) {
+export function accountEntry({ name, balance, type, asOf, book, at, adj } = {}, today = toLocalISODate(new Date())) {
     const n = String(name ?? '').trim().replace(/\s+/g, ' ');
     const b = Math.round(Number(balance)) + 0; // + 0: no -0 (a decimal in Firestore)
     if (!n || n.length > ACCOUNT_NAME_MAX || balance === '' || balance === null || !Number.isFinite(b) || b < 0 || b > ACCOUNT_BALANCE_MAX) return null;
-    /** @type {{name: string, balance: number, type: 'asset'|'liability', asOf?: string}} */
+    /** @type {{name: string, balance: number, type: 'asset'|'liability', asOf?: string, book?: true, at?: number, adj?: Array<Rec>}} */
     const entry = { name: n, balance: b, type: type === 'liability' ? 'liability' : 'asset' };
     const day = accountAsOf(asOf);
     if (day && day <= today) entry.asOf = day;
+    if (book && entry.asOf && entry.type === 'asset') {
+        entry.book = true;
+        if (typeof at === 'number' && Number.isFinite(at) && toLocalISODate(new Date(at)) === entry.asOf) entry.at = Math.round(at);
+        const list = bookAdjustments(adj).slice(-MAX_BANK_ADJUSTMENTS).map(a => (a.at === null ? { d: a.day, b: a.balance } : { d: a.day, b: a.balance, t: a.at }));
+        if (list.length) entry.adj = list;
+    }
     return { id: accountId(n), entry };
 }
 
 /**
  * The shared accounts map as a list for the screen and accountsTotal, sorted by
  * name; balances in whole rupees (#74), unreadable entries dropped; `asOf` null when not known.
- * @param {?Object<string, {name: *, balance: *, type?: string, asOf?: *}>} map
+ * @param {?Object<string, {name: *, balance: *, type?: string, asOf?: *, book?: *, at?: *, adj?: *}>} map
  * @returns {Array<{id: string, name: string, balance: number, type: string, asOf: ?string}>}
  */
 export function accountsList(map) {
@@ -1134,7 +1142,9 @@ export function accountsList(map) {
         .filter(([, a]) => a && typeof a === 'object' && String(a.name ?? '').trim())
         .map(([id, a]) => ({
             id, name: String(a.name).trim(), balance: Math.round(Number(a.balance) || 0),
-            type: a.type === 'liability' ? 'liability' : 'asset', asOf: accountAsOf(a.asOf)
+            type: a.type === 'liability' ? 'liability' : 'asset', asOf: accountAsOf(a.asOf),
+            ...(a.book === true && a.type !== 'liability' && accountAsOf(a.asOf)
+                ? { book: true, at: typeof a.at === 'number' ? a.at : null, adj: Array.isArray(a.adj) ? a.adj : [] } : {})
         }))
         .sort((x, y) => x.name.localeCompare(y.name) || x.id.localeCompare(y.id));
 }
@@ -1201,6 +1211,154 @@ export function accountsFromPhone(list) {
         else skipped.push(...g.items);
     });
     return { map, skipped };
+}
+
+// ------------------------------------------------------------------ Bank book (BANK-1…BANK-4, F1)
+
+/** Most "adjust balance" entries one bank book keeps (firestore.rules: settings/accounts). */
+export const MAX_BANK_ADJUSTMENTS = 24;
+
+/**
+ * BANK-1: the instant a balance entered for `day` is true. Saved on that very day (`at` on it):
+ * the moment it was saved; an earlier day: that day's close (its last millisecond).
+ * @param {?string} day 'YYYY-MM-DD'
+ * @param {?number} [at] when it was saved (ms)
+ * @returns {?number} ms; movements strictly after it count
+ */
+export function bookBoundary(day, at = null) {
+    const d = parseLocalDate(day);
+    if (!d) return null;
+    const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+    return typeof at === 'number' && Number.isFinite(at) && at >= d.getTime() && at < next ? at : next - 1;
+}
+
+/**
+ * When an expense or withdrawal happened: its save time when that falls on its day, else the day's start.
+ * @param {?Rec|undefined} rec {date, timestamp}
+ * @returns {?number}
+ */
+function enteredTime(rec) {
+    const day = recordTime(rec?.date);
+    const ts = typeof rec?.timestamp === 'number' && Number.isFinite(rec.timestamp) ? rec.timestamp : null;
+    if (day === null) return ts;
+    return ts !== null && toLocalISODate(new Date(ts)) === toLocalISODate(new Date(day)) ? ts : day;
+}
+
+/**
+ * BANK-2: online money in and out after `after` (ms), up to `now`: + the online part of sales at the
+ * bill (BILL-AT-SAVE) and of dues received (DUE-PAY); − the online part of purchases at the bill, of dues
+ * paid and of expenses (EXP-MODE online: business, personal, salary, recurring bills), and every owner
+ * withdrawal (owner decision 8 Dec 2026: withdrawals come from the bank). Cash never counts.
+ * @param {Rec} src {wholesaleSales, retailSales, purchases, expenses, withdrawals, sessions}
+ * @param {number} after
+ * @param {number} [now]
+ * @returns {Array<Rec>} rows {key, t, kind, amount (signed), billId?, billType?, billNo?, party?, note?}, oldest first
+ */
+export function bankMovements(src, after, now = Date.now()) {
+    /** @type {Array<Rec>} */
+    const rows = [];
+    const from = after + 1;
+    const to = now + 1;
+    const fromBill = (/** @type {Rec} */ b, /** @type {string} */ type, /** @type {number} */ sign) => {
+        const online = round2(saleTimePayment(b).online);
+        const t = billTime(b);
+        if (online > 0 && t !== null) {
+            rows.push({ key: `b:${type}:${b.id}`, t, kind: type === 'purchase' ? 'purchase' : 'sale', amount: sign * online,
+                billId: b.id ?? null, billType: type, billNo: String(b.billNumber || b.billNo || ''), party: String(b.customerName || b.supplierName || b.partyName || '').trim() });
+        }
+    };
+    billsInRange(src.wholesaleSales || [], from, to).forEach(b => fromBill(b, 'wholesale', 1));
+    billsInRange(src.retailSales || [], from, to).forEach(b => fromBill(b, 'retail', 1));
+    billsInRange(src.purchases || [], from, to).forEach(b => fromBill(b, 'purchase', -1));
+    dueEvents({
+        bills: { retail: src.retailSales || [], wholesale: src.wholesaleSales || [], purchase: src.purchases || [] },
+        sessions: src.sessions || [], from, to
+    }).forEach(e => {
+        const online = round2(num(e.online));
+        if (!online || !Number.isFinite(e.at)) return;
+        rows.push({ key: `d:${e.id}`, t: e.at, kind: e.direction === 'paid' ? 'duePaid' : 'dueReceived',
+            amount: (e.direction === 'paid' ? -1 : 1) * online, billId: e.billId ?? null, billNo: String(e.billNo || ''), party: String(e.party || '').trim() });
+    });
+    activeExpenses(src.expenses).forEach((e, i) => {
+        if (!isOnlineExpense(e)) return;
+        const t = enteredTime(e);
+        const amount = round2(num(e.amount));
+        if (t === null || t < from || t >= to || !amount) return;
+        rows.push({ key: `e:${e.id ?? i}`, t, kind: isPersonalExpense(e) ? 'personal' : 'expense', amount: -amount,
+            party: String(e.personName || '').trim(), note: String(e.type || '').trim() });
+    });
+    (src.withdrawals || []).forEach((/** @type {Rec} */ w, /** @type {number} */ i) => {
+        const t = enteredTime(w);
+        const amount = round2(num(w?.amount));
+        if (t === null || t < from || t >= to || !amount) return;
+        rows.push({ key: `w:${w.id ?? i}`, t, kind: 'withdrawal', amount: -amount, party: String(w.person || '').trim(), note: String(w.purpose || '').trim() });
+    });
+    return rows.sort((a, b) => a.t - b.t || String(a.key).localeCompare(String(b.key)));
+}
+
+/**
+ * BANK-3: the "adjust balance" entries of a bank book as stored ({d, b, t?}), readable ones only,
+ * in boundary order.
+ * @param {*} adj
+ * @returns {Array<{day: string, balance: number, at: ?number, boundary: number}>}
+ */
+export function bookAdjustments(adj) {
+    return (Array.isArray(adj) ? adj : [])
+        .map(x => ({ day: accountAsOf(x?.d), balance: Math.round(Number(x?.b)), at: typeof x?.t === 'number' ? x.t : null }))
+        .filter(x => x.day && Number.isFinite(x.balance))
+        .map(x => ({ day: /** @type {string} */ (x.day), balance: x.balance, at: x.at, boundary: /** @type {number} */ (bookBoundary(x.day, x.at)) }))
+        .sort((a, b) => a.boundary - b.boundary);
+}
+
+/**
+ * BANK-3: one "adjust balance" entry from the form: a whole-rupee balance (may be below 0) on a day not after
+ * `today` and after the book's opening instant; saved on that very day it carries the save time (BANK-1).
+ * @param {{asOf?: ?string, at?: ?number}} account
+ * @param {*} balance
+ * @param {string} day 'YYYY-MM-DD'
+ * @param {{today: string, now: number}} when
+ * @returns {{adj?: {d: string, b: number, t?: number}, error?: 'invalid'|'before'}}
+ */
+export function bookAdjustment(account, balance, day, { today, now }) {
+    const b = Math.round(Number(balance)) + 0; // + 0: no -0
+    if (balance === '' || balance === null || balance === undefined || !Number.isFinite(b) || Math.abs(b) > ACCOUNT_BALANCE_MAX
+        || !accountAsOf(day) || day > today) return { error: 'invalid' };
+    const at = day === today ? now : null;
+    const opening = bookBoundary(account?.asOf ?? null, account?.at ?? null);
+    if (opening === null || /** @type {number} */ (bookBoundary(day, at)) <= opening) return { error: 'before' };
+    return { adj: at === null ? { d: day, b } : { d: day, b, t: at } };
+}
+
+/**
+ * BANK-4: a bank book's running balance = the opening balance (its `balance` on `asOf`, BANK-1) + online
+ * money in − online money out since then (BANK-2); an "adjust balance" entry sets the balance at its
+ * own instant, and later money moves from there. Each row carries the balance after it.
+ * @param {{balance: *, asOf?: ?string, at?: ?number, adj?: *}} account
+ * @param {Rec} src as bankMovements
+ * @param {number} [now]
+ * @returns {?{balance: number, from: number, opening: {day: string, balance: number},
+ *   rows: Array<Rec>}} null without a readable opening day
+ */
+export function bankBook(account, src, now = Date.now()) {
+    const from = bookBoundary(account?.asOf ?? null, account?.at ?? null);
+    if (from === null) return null;
+    const opening = Math.round(Number(account.balance) || 0);
+    const adjustments = bookAdjustments(account.adj).filter(a => a.boundary > from && a.boundary <= now);
+    /** @type {Array<Rec>} */
+    const rows = [];
+    let balance = opening;
+    let next = 0;
+    const adjustTo = (/** @type {Rec} */ a) => {
+        rows.push({ key: `adj:${a.day}:${a.boundary}`, t: a.boundary, kind: 'adjust', amount: round2(a.balance - balance), balance: a.balance, day: a.day });
+        balance = a.balance;
+    };
+    bankMovements(src, from, now).forEach(m => {
+        while (next < adjustments.length && adjustments[next].boundary < m.t) adjustTo(adjustments[next++]);
+        balance = round2(balance + m.amount);
+        rows.push({ ...m, balance });
+    });
+    while (next < adjustments.length) adjustTo(adjustments[next++]);
+    return { balance: round2(balance), from, opening: { day: /** @type {string} */ (account.asOf), balance: opening }, rows };
 }
 
 // ------------------------------------------------------------------ Drivers (I6)
