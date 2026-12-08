@@ -250,7 +250,7 @@ test('migrated owner: original password, carried dues, periods, rates, seasons, 
     await test.step('Insights › Seasons: the carried weekly patterns, no Rebuild', async () => {
         if (!expected.hasRateStats) return; // no items, no rate patterns
         await showTab(page, 'insights-trends');
-        await expect(page.locator('#rtStatus')).toContainText('History carried from the old app');
+        await expect(page.locator('#rtStatus')).toBeHidden();
         await expect(page.locator('#insights button', { hasText: 'Rebuild' })).toHaveCount(0);
         await expect(page.locator('#rtPeriod')).toHaveValue('week');
         await showTab(page, 'insights-traffic');

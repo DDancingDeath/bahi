@@ -42,6 +42,16 @@ export function baseRate(list) {
     return clean.length > BASE_RATE_INDEX ? clean[BASE_RATE_INDEX] : (clean.length ? clean[0] : null);
 }
 
+/**
+ * The lowest rate of a rate list (the cheapest quality), or null.
+ * @param {*} list
+ * @returns {?number}
+ */
+export function lowestRate(list) {
+    const clean = cleanList(list);
+    return clean.length ? Math.min(...clean) : null;
+}
+
 const seqOf = (/** @type {?Rec} */ e) => {
     const m = /_(\d+)$/.exec(String(e?.id || ''));
     return m ? Number(m[1]) : 0;
@@ -82,9 +92,10 @@ function undoEntry(list, entry) {
  * @param {*} currentList the item's rate list today
  * @param {Array<{field: string, old: *, new: *, at: number, id?: string}>} entries rateHistory entries (any fields)
  * @param {'purchase'|'wholesale'|'retail'} kind
+ * @param {(list: *) => ?number} [pick] which rate of the list (the base rate; lowestRate for the lowest)
  * @returns {RateSteps} ascending; the first step has at = -Infinity
  */
-export function rateSteps(currentList, entries, kind) {
+export function rateSteps(currentList, entries, kind, pick = baseRate) {
     const own = (entries || [])
         .filter(e => e && e.field === kind && Number.isFinite(Number(e.at)))
         .slice()
@@ -94,10 +105,10 @@ export function rateSteps(currentList, entries, kind) {
     const back = [];
     own.forEach(e => {
         const at = Number(e.at);
-        if (!back.length || back[back.length - 1].at !== at) back.push({ at, rate: baseRate(list) });
+        if (!back.length || back[back.length - 1].at !== at) back.push({ at, rate: pick(list) });
         list = undoEntry(list, e);
     });
-    const steps = [{ at: -Infinity, rate: baseRate(list) }];
+    const steps = [{ at: -Infinity, rate: pick(list) }];
     back.reverse().forEach(s => {
         if (s.rate !== steps[steps.length - 1].rate) steps.push(s);
     });

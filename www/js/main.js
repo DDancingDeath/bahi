@@ -1624,7 +1624,7 @@ window.app = {
     rateTrends: {
         open: (section) => loadRateTrends().then(m => m.open(section))
             .catch(e => console.warn('Rate trends not loaded:', e?.message || e)),
-        ...Object.fromEntries(['selectItem', 'setRange', 'setPeriod', 'setView', 'setWeeks', 'setCompareKind', 'setBudget',
+        ...Object.fromEntries(['selectItem', 'setChip', 'resetZoom', 'insightTap', 'openItemRates', 'setPeriod', 'setView', 'setWeeks', 'setCompareKind', 'setBudget',
             'startBackfill', 'continueBackfill', 'setTrafficMonth', 'setTrafficItem', 'setTrafficWeeks']
             .map(name => [name, (...args) => loadRateTrends().then(m => m[name](...args))]))
     },

@@ -98,7 +98,9 @@ export function barsSvg(values, { faint = null, labels = [], height = 120, onTap
         line = `<svg width="100%" height="${height}" viewBox="0 0 100 ${height}" preserveAspectRatio="none">`
             + `<polyline class="ins-faint" points="${pts.join(' ')}" vector-effect="non-scaling-stroke"/></svg>`;
     }
-    const ticks = labels.map((l, i) => (l && l.tick ? `<text x="${((i + 0.5) * w).toFixed(2)}%" y="${height - 2}" class="ins-tick">${esc(l.tick)}</text>` : '')).join('');
+    // The first and last labels hug the edges so they are never cut off
+    const tickAt = (i) => (i === 0 ? [0, ' ins-tick-first'] : i === n - 1 ? [n * w, ' ins-tick-last'] : [(i + 0.5) * w, '']);
+    const ticks = labels.map((l, i) => (l && l.tick ? `<text x="${tickAt(i)[0].toFixed(2)}%" y="${height - 2}" class="ins-tick${esc(tickAt(i)[1])}">${esc(l.tick)}</text>` : '')).join('');
     // Only the last-year line is stretched; bars and labels use % / px so the text keeps its shape.
     return `<svg class="ins-svg" width="100%" height="${height}" role="img" aria-label="${esc(label)}" style="--h:${height}px">`
         + `<line class="ins-axis" x1="0" x2="100%" y1="${zero}" y2="${zero}"/>${bars}${line}${ticks}</svg>`;

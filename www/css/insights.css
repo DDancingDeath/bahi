@@ -294,3 +294,5 @@ div.ins-wide,
 .lh-foot { display: flex; align-items: center; gap: var(--sp-1); }
 .lh-foot > .lh-balance { flex: 1; }
 .lh-tip-line { display: block; margin-bottom: var(--sp-1); }
+.ins-tick-first { text-anchor: start; }
+.ins-tick-last { text-anchor: end; }

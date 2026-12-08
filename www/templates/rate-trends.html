@@ -10,15 +10,7 @@
                         <label><span data-i18n="ui.trends.item">Item</span>
                             <select id="rtItem" data-onchange="rateTrends.selectItem(this.value)"></select>
                         </label>
-                        <label><span data-i18n="ui.trends.months">Months</span>
-                            <select id="rtRange" data-onchange="rateTrends.setRange(this.value)">
-                                <option value="12" data-i18n="ui.trends.last_12">Last 12</option>
-                                <option value="24" selected data-i18n="ui.trends.last_24">Last 24</option>
-                                <option value="36" data-i18n="ui.trends.last_36">Last 36</option>
-                                <option value="all" data-i18n="ui.trends.all">All</option>
-                            </select>
-                        </label>
-                        <label><span data-i18n="ui.trends.period">Weekly / monthly</span>
+                        <label id="rtPeriodWrap"><span data-i18n="ui.trends.period">Weekly / monthly</span>
                             <select id="rtPeriod" data-onchange="rateTrends.setPeriod(this.value)">
                                 <option value="week" selected data-i18n="ui.trends.weekly">Weekly</option>
                                 <option value="month" data-i18n="ui.trends.monthly">Monthly</option>
@@ -49,19 +41,31 @@
 
                 <div id="rtChartView">
                     <div class="panel panel-pad rt-panel">
-                        <h3 data-i18n="ui.trends.avg_rate_title">Average rate per kg (₹/kg)</h3>
-                        <div class="rt-chart-wrap"><canvas id="rtRateChart"></canvas></div>
-                        <div class="rt-legend">
-                            <span><i class="rt-sw-purchase"></i><span data-i18n="ui.trends.purchase">Purchase</span></span>
-                            <span><i class="rt-sw-retail"></i><span data-i18n="ui.trends.retail">Retail</span></span>
-                            <span><i class="rt-sw-wholesale"></i><span data-i18n="ui.trends.wholesale">Wholesale</span></span>
+                        <div class="rt-range-bar">
+                            <div class="seg rt-range" id="rtRangeChips" role="group" aria-label="Range" data-i18n-aria-label="ui.trends.range">
+                                <button type="button" data-chip="1m" aria-pressed="false" data-onclick="rateTrends.setChip('1m')" data-i18n="ui.trends.chip_1m">1M</button>
+                                <button type="button" data-chip="3m" aria-pressed="false" data-onclick="rateTrends.setChip('3m')" data-i18n="ui.trends.chip_3m">3M</button>
+                                <button type="button" data-chip="6m" aria-pressed="false" data-onclick="rateTrends.setChip('6m')" data-i18n="ui.trends.chip_6m">6M</button>
+                                <button type="button" data-chip="1y" aria-pressed="false" data-onclick="rateTrends.setChip('1y')" data-i18n="ui.trends.chip_1y">1Y</button>
+                                <button type="button" data-chip="all" aria-pressed="false" data-onclick="rateTrends.setChip('all')" data-i18n="ui.trends.all">All</button>
+                            </div>
+                            <button type="button" class="chip rt-reset" id="rtZoomReset" hidden data-onclick="rateTrends.resetZoom()" data-i18n="ui.trends.reset">Reset</button>
                         </div>
-                        <div class="rt-legend">
-                            <span><b class="rt-line rt-line-solid"></b><span data-i18n="ui.trends.legend_items">Rate on Items &amp; rates</span></span>
-                            <span><b class="rt-line rt-line-dashed"></b><span data-i18n="ui.trends.legend_bills">Estimated from bills</span></span>
+                        <div id="rtInsights" class="rt-insights"></div>
+                        <h3 class="rt-title"><span data-i18n="ui.trends.avg_rate_title">Average rate per kg (₹/kg)</span> <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.trends.chart_help">Tap or hold and slide to see values. Pinch or drag sideways to zoom and move; on a computer, drag across the chart or use Ctrl + scroll.</div></details></h3>
+                        <div class="rt-zoom" id="rtZoom">
+                            <div class="rt-chart-wrap"><canvas id="rtRateChart" tabindex="0" role="img" aria-label="Average rate per kg (₹/kg)" data-i18n-aria-label="ui.trends.avg_rate_title"></canvas></div>
+                            <div class="rt-legend">
+                                <span><i class="rt-sw-purchase"></i><span data-i18n="ui.trends.purchase">Purchase</span> <b class="rt-cur" id="rtCur-purchase"></b></span>
+                                <span><i class="rt-sw-retail"></i><span data-i18n="ui.trends.retail">Retail</span> <b class="rt-cur" id="rtCur-retail"></b></span>
+                                <span><i class="rt-sw-wholesale"></i><span data-i18n="ui.trends.wholesale">Wholesale</span> <b class="rt-cur" id="rtCur-wholesale"></b></span>
+                                <span><b class="rt-line rt-line-solid"></b><span data-i18n="ui.trends.legend_actual">Actual</span></span>
+                                <span><b class="rt-line rt-line-thin"></b><span data-i18n="ui.trends.legend_set">Set</span></span>
+                            </div>
+                            <h3 class="rt-sub" data-i18n="ui.trends.kg_title">Kg bought and sold (from bills)</h3>
+                            <div class="rt-chart-wrap"><canvas id="rtVolumeChart" tabindex="0" role="img" aria-label="Kg bought and sold (from bills)" data-i18n-aria-label="ui.trends.kg_title"></canvas></div>
+                            <div class="rt-tip" id="rtTip" role="status" aria-live="polite" hidden></div>
                         </div>
-                        <h3 class="rt-sub" data-i18n="ui.trends.kg_title">Kg bought and sold (from bills)</h3>
-                        <div class="rt-chart-wrap"><canvas id="rtVolumeChart"></canvas></div>
                         <div class="rt-legend">
                             <span><i class="rt-sw-bought"></i><span data-i18n="ui.trends.bought">Bought</span></span>
                             <span><i class="rt-sw-sold"></i><span data-i18n="ui.trends.sold">Sold</span></span>
@@ -76,7 +80,10 @@
                                 <option value="sale" data-i18n="ui.trends.sale">Sale</option>
                             </select>
                         </div>
-                        <div class="rt-chart-wrap"><canvas id="rtYearChart"></canvas></div>
+                        <div class="rt-zoom">
+                            <div class="rt-chart-wrap"><canvas id="rtYearChart"></canvas></div>
+                            <div class="rt-tip" id="rtYearTip" role="status" aria-live="polite" hidden></div>
+                        </div>
                         <div class="rt-legend" id="rtYearLegend"></div>
                     </div>
                 </div>
