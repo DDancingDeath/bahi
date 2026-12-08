@@ -103,12 +103,10 @@ describe('history carried from the old app (#15)', () => {
         FirebaseService.loadRateStatsMeta.mockResolvedValue(carried);
     });
 
-    test('shows a note instead of Rebuild', async () => {
+    test('shows nothing: no note and no Rebuild', async () => {
         await RateTrendsManager.loadMeta(true);
         RateTrendsManager.renderStatus();
-        const html = document.getElementById('rtStatus').innerHTML;
-        expect(html).not.toContain('startBackfill');
-        expect(html).toMatch(/carried from the old app|पुराने ऐप से/);
+        expect(document.getElementById('rtStatus').innerHTML).toBe('');
     });
 
     test('Rebuild never runs: _meta.by and backfillAt stay, nothing is written', async () => {

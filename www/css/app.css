@@ -10937,8 +10937,10 @@ body.no-perm-contacts [data-perm~="contacts"] {
 .rt-budget { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; font-size: var(--fs-caption); color: var(--ink-2); margin-top: 6px; }
 .rt-budget select { width: auto; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
 
-.rt-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
-.rt-controls label { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-caption); color: var(--ink-2); min-width: 0; }
+.rt-controls { display: flex; gap: var(--sp-2); }
+.rt-controls label { display: flex; flex: 1 1 0; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-caption); color: var(--ink-2); min-width: 0; }
+.rt-controls label:first-child { flex-grow: 2; }
+.rt-controls label[hidden] { display: none; }
 .rt-controls select { padding: var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); font-size: var(--fs-input); width: 100%; min-width: 0; box-sizing: border-box; }
 
 .rt-outlook { border-left: 4px solid var(--line-strong); border-radius: var(--r-control); background: var(--surface-2); padding: 10px; margin-bottom: var(--sp-2); }
@@ -10954,7 +10956,7 @@ body.no-perm-contacts [data-perm~="contacts"] {
 .rt-conf-low { background: var(--surface-2); color: var(--ink-2); }
 
 .rt-chart-wrap { width: 100%; }
-.rt-chart-wrap canvas { width: 100%; display: block; }
+.rt-chart-wrap canvas { width: 100%; height: var(--h, auto); display: block; }
 .rt-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; font-size: var(--fs-caption); }
 .rt-legend i { display: inline-block; width: 10px; height: 10px; border-radius: var(--r-2xs); margin-right: var(--sp-1); vertical-align: middle; }
 .rt-legend .rt-sw-purchase { background: var(--chart-purchase); }
@@ -10979,6 +10981,36 @@ body.no-perm-contacts [data-perm~="contacts"] {
 .rt-selected td { background: var(--info-soft); }
 .rt-week td { background: var(--surface-2); font-weight: var(--w-strong); }
 .rt-total td { font-weight: var(--w-strong); border-top: 2px solid var(--line-strong); }
+
+/* Rate chart (D-041): range chips + Reset on one row, insight callouts, the shared tooltip; a vertical swipe still scrolls */
+.rt-range-bar { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.rt-range { flex: 0 1 360px; min-width: 0; }
+.rt-range > button { flex: 1 1 0; min-width: 0; padding-left: var(--sp-1); padding-right: var(--sp-1); }
+.rt-reset { flex: none; }
+.rt-insights { display: flex; flex-direction: column; gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.rt-insights:empty { display: none; }
+.rt-insight { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--tap-min); padding: 0 var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface-2); color: var(--ink); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.rt-insight-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-insight-go { flex: none; color: var(--accent); font-weight: var(--w-strong); }
+.rt-insight-warn { border-color: var(--warning-line); background: var(--warning-soft); }
+.rt-insight-neg { border-color: var(--negative); background: var(--negative-soft); }
+.rt-title { display: flex; align-items: center; gap: var(--sp-1); }
+.rt-zoom { position: relative; }
+.rt-zoom canvas { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.rt-tip { position: absolute; left: var(--tip-x, 0); top: var(--tip-y, 0); z-index: var(--z-popover); max-width: 92%; padding: var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); box-shadow: var(--e2); font-size: var(--fs-caption); pointer-events: none; }
+.rt-tip[hidden] { display: none; }
+.rt-tip-date { font-weight: var(--w-strong); margin-bottom: var(--sp-1); }
+.rt-tip-line { white-space: nowrap; line-height: 1.5; }
+.rt-tip-kind { color: var(--ink-2); }
+.rt-tip-gap { color: var(--ink-2); }
+.rt-tip i { display: inline-block; width: 8px; height: 8px; border-radius: var(--r-2xs); margin-right: var(--sp-1); vertical-align: middle; }
+.rt-tip .rt-sw-purchase { background: var(--chart-purchase); }
+.rt-tip .rt-sw-retail { background: var(--chart-retail); }
+.rt-tip .rt-sw-wholesale { background: var(--chart-wholesale); }
+.rt-tip .rt-sw-year { background: var(--c); }
+.rt-cur { font-weight: var(--w-strong); }
+.rt-line-solid { border-top-width: 3px; }
+.rt-line-thin { border-top-width: 1px; }
 
 /* ---- css/health.css ---- */
 /* App health / test in production (#217; 5.8a) */
@@ -11845,6 +11877,8 @@ div.ins-wide,
 .bank-book .num { white-space: nowrap; }
 .bank-book .row-meta { display: block; }
 .bank-book tbody tr[role="button"] { cursor: pointer; }
+.ins-tick-first { text-anchor: start; }
+.ins-tick-last { text-anchor: end; }
 
 /* ---- css/desktop.css ---- */
 /* ==================== DESKTOP LAYOUT (wide screens only) ====================
@@ -12470,11 +12504,7 @@ div.ins-wide,
     justify-content: flex-start;
   }
 
-  /* Rate trends page (#65): pickers in one row, outlooks side by side */
-  .rt-controls {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
+  /* Rate trends page (#65): outlooks side by side (the pickers are one row everywhere) */
   #rtOutlook {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

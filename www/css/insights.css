@@ -299,3 +299,5 @@ div.ins-wide,
 .bank-book .num { white-space: nowrap; }
 .bank-book .row-meta { display: block; }
 .bank-book tbody tr[role="button"] { cursor: pointer; }
+.ins-tick-first { text-anchor: start; }
+.ins-tick-last { text-anchor: end; }

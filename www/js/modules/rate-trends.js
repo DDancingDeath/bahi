@@ -3,9 +3,9 @@
 // backfill over all bills (weekly and monthly kg-weighted rates in one
 // rateStats doc per item and year; resumable, read budget per day, stops on a
 // quota error); after that backfill (the cutoff, rateStats/_meta.backfillAt)
-// the rate line follows the rate set on the Rates page, rebuilt from
-// rateHistory. The bill roll-forward keeps running so kg, bills and amounts
-// stay current for every week and month. Product traffic: items moved per
+// the bill roll-forward keeps the weeks and months current from Bahi's bills. The chart's main line is the
+// actual rate from bills (D-043), with the rate set on Items & rates (rebuilt from rateHistory) as a thin step line
+// (ui/rate-chart-view.js, utils/rate-chart.js). Product traffic: items moved per
 // month, one item week by week, and day by day from the bills already loaded. Math lives in utils/rate-trends.js,
 // utils/item-rate-series.js and utils/product-traffic.js.
 
@@ -17,8 +17,8 @@ import { t, getLang, tn } from '../i18n/index.js';
 import { emptyState } from '../ui/components.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { setInsightsContext } from '../utils/insights-context.js';
+import { formatDate } from '../utils/dates.js';
 import { isQuotaExhaustedError } from '../utils/quota-guard.js';
-import { chartScaleMax } from '../utils/chart-scale.js';
 import { RATE_FIELDS, fieldLabel } from '../utils/rate-history.js';
 import {
     DEFAULT_DAILY_READ_BUDGET, DIRECTION_KEYS, CONFIDENCE_KEYS, READ_BUDGET_OPTIONS,
@@ -27,7 +27,13 @@ import {
     newCursor, parseCursor, billChangedSince, planRollForward, rollForwardWeekGap, rollForwardWindow, runBackfillReads, seasonalOutlookCombined,
     trendRows, weekBuckets, yearOverlay
 } from '../utils/rate-trends.js';
-import { ITEM_RATE_KINDS, cutoffMonth, cutoffWeek, itemRateSeries, mergeHistoryEntries, rateChangeRows } from '../utils/item-rate-series.js';
+import { ITEM_RATE_KINDS, cutoffMonth, cutoffWeek, itemRateSeries, lowestRate, mergeHistoryEntries, rateChangeRows, rateSteps } from '../utils/item-rate-series.js';
+import {
+    INSIGHT_RULES, RANGE_CHIPS, chartPoints, chipWindow, dayBuckets, defaultChip, discountLeak, inWindow, kgTip, linesByItem, mixedPoints, niceScale,
+    pickGranularity,
+    rangeMargin, rankInsights, rateTip, seasonTip, staleRate
+} from '../utils/rate-chart.js';
+import { RateChartView } from '../ui/rate-chart-view.js';
 import {
     comparisonMonths, dailyDetailAvailable, dailyTraffic, isSettledYear, monthBucketsFor, recentMonths, sameDaysChange, trafficRows,
     weeklyItemRows, weeksBackStart, TRAFFIC_KINDS
@@ -50,7 +56,6 @@ const TRAFFIC_WEEK_OPTIONS = [12, 26, 52, 104];
 const META_TTL_MS = 5 * 60 * 1000;
 const COLORS = { purchase: '#2563eb', retail: '#059669', wholesale: '#d97706', bought: '#93c5fd', sold: '#6ee7b7' };
 const YEAR_COLORS = ['#dc2626', '#2563eb', '#059669', '#7c3aed', '#d97706'];
-const DASH = [5, 4];
 /** Grid, axis text and marker greys come from the theme tokens, read at draw time (light: the same greys as before). */
 const token = (name) => (typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue(name).trim() : '');
 /** A series colour: the --chart-* token (the legend swatches use the same), the fixed colour without CSS. */
@@ -65,6 +70,7 @@ const kgText = (n) => `${num(n)} kg`;
 const pctText = (p) => (p === null || p === undefined ? '—' : `${p > 0 ? '+' : ''}${Math.round(p)}%`);
 const dateText = (ms) => (Number(ms) > 0 ? Helpers.formatDate(Number(ms)) : '—');
 const isDenied = (e) => e?.code === 'permission-denied' || /permission/i.test(String(e?.message || ''));
+const isDesktop = () => typeof matchMedia === 'function' && matchMedia('(min-width: 1024px)').matches;
 const KIND_KEYS = { purchase: 'ui.trends.purchase', wholesale: 'ui.trends.wholesale', retail: 'ui.trends.retail' };
 
 function loadedBills() {
@@ -140,7 +146,10 @@ export const RateTrendsManager = {
     series: null,
     seriesItemId: null,
     seriesNote: null,
-    range: '24',
+    chip: null,
+    chartWin: null,
+    seriesEntries: [],
+    linesCache: null,
     view: 'chart',
     period: 'week',
     weeks: 6,
@@ -170,6 +179,7 @@ export const RateTrendsManager = {
         this.fillItemPicker();
         await this.loadMeta();
         this.renderStatus();
+        this.fillItemPicker();
         if (this.meta?.backfillDone) this.rollForward().catch(e => console.warn('Rate trends roll-forward failed:', e));
         if (this.section === 'traffic') await this.loadTraffic();
         else await this.loadItem();
@@ -198,9 +208,33 @@ export const RateTrendsManager = {
         if (!select) return;
         const ranked = itemsByUsage(AppState.items || [], loadedBills());
         if (!this.itemId || !ranked.some(r => r.item.id === this.itemId)) this.itemId = ranked[0]?.item.id || null;
+        // Items with a discount leak (⚠) or a stale rate (▲ / ▼) first, from memory only (D-043)
+        const flagged = ranked.map((r, i) => ({ ...r, i, flag: this.itemFlag(r.item) }));
+        flagged.sort((a, b) => (!!b.flag - !!a.flag) || (a.i - b.i));
         select.innerHTML = ranked.length
-            ? ranked.map(r => `<option value="${esc(r.item.id)}"${r.item.id === this.itemId ? ' selected' : ''}>${esc(itemLabel(r.item))}</option>`).join('')
+            ? flagged.map(r => `<option value="${esc(r.item.id)}"${r.item.id === this.itemId ? ' selected' : ''}>${r.flag ? `${esc(r.flag)} ` : ''}${esc(itemLabel(r.item))}</option>`).join('')
             : `<option value="">${esc(t('ui.trends.no_items'))}</option>`;
+    },
+
+    /** '⚠' for a discount leak in the last month, '▲' / '▼' for a stale rate, or '' (loaded bills and kept rate changes only). */
+    itemFlag(item) {
+        const cutoff = this.cutoffMs();
+        if (!cutoff || !item?.id) return '';
+        const lines = this.itemLinesCached(item.id);
+        if (lines.length < INSIGHT_RULES.minBills) return '';
+        const cache = readJson(`${HISTORY_CACHE_PREFIX}${item.id}`);
+        if (!cache || cache.cutoff !== cutoff || !Array.isArray(cache.entries)) return '';
+        const entries = cache.entries.filter(e => Number(e.at) > cutoff);
+        const steps = {};
+        const low = {};
+        ['retail', 'wholesale'].forEach(k => {
+            steps[k] = rateSteps(item[RATE_FIELDS[k]], entries, k);
+            low[k] = rateSteps(item[RATE_FIELDS[k]], entries, k, lowestRate);
+        });
+        const now = Date.now();
+        if (discountLeak(lines, low, chipWindow('1m', now), cutoff)) return '⚠';
+        const stale = staleRate(lines, steps, cutoff, now);
+        return stale ? (stale.move > 0 ? '▲' : '▼') : '';
     },
 
     async loadMeta(force = false) {
@@ -284,9 +318,9 @@ export const RateTrendsManager = {
                 ${isOwner() ? `<div class="rt-actions"><button class="btn btn-primary" data-onclick="rateTrends.continueBackfill()">${esc(t('ui.trends.continue'))}</button></div>${budgetSelect}` : ''}`;
         } else if (this.meta?.backfillDone) {
             const stop = this.lastStop ? `<div class="rt-warn">${esc(t(STOP_KEYS[this.lastStop]))}</div>` : '';
-            // A history carried from the old app can't be rebuilt from this project's bills (#15).
+            // A history carried from the old app can't be rebuilt from this project's bills (#15): no note, no Rebuild (D-0xx).
             html = isCarriedHistory(this.meta)
-                ? `${stop}<div class="rt-ok">${esc(t('ui.trends.carried', { bills: num(this.meta.bills), date: dateText(this.meta.backfillAt) }))}</div>`
+                ? stop
                 : `${stop}<div class="rt-ok">${esc(t('ui.trends.built', { bills: num(this.meta.bills), date: dateText(this.meta.backfillAt) }))}</div>
                 ${isOwner() ? `<div class="rt-actions"><button class="btn btn-secondary" data-onclick="rateTrends.startBackfill()">${esc(t('ui.trends.rebuild'))}</button></div>` : ''}`;
         } else if (isOwner()) {
@@ -525,9 +559,15 @@ export const RateTrendsManager = {
         await this.loadItem();
     },
 
-    setRange(value) {
-        this.range = value;
-        this.render();
+    setChip(chip) {
+        if (!RANGE_CHIPS.includes(chip)) return;
+        this.chip = chip;
+        RateChartView.applyChip(chip, this.view === 'chart');
+        if (this.view === 'table') this.render();
+    },
+
+    resetZoom() {
+        RateChartView.reset();
     },
 
     setPeriod(value) {
@@ -582,10 +622,16 @@ export const RateTrendsManager = {
         }
         if (itemId !== this.itemId) return;
         this.setDocs(docs);
-        if (this.seriesItemId !== itemId) this.series = null;
+        if (this.seriesItemId !== itemId) {
+            this.series = null;
+            this.seriesEntries = [];
+        }
         this.render();
         await this.loadItemSeries(itemId);
-        if (itemId === this.itemId) this.render();
+        if (itemId === this.itemId) {
+            this.fillItemPicker();
+            this.render();
+        }
     },
 
     setDocs(docs) {
@@ -624,6 +670,7 @@ export const RateTrendsManager = {
         const item = (AppState.items || []).find(i => i.id === itemId);
         if (!cutoff || !item) {
             this.series = null;
+            this.seriesEntries = [];
             this.seriesNote = null;
             this.seriesItemId = itemId;
             return;
@@ -640,15 +687,16 @@ export const RateTrendsManager = {
         }
         if (itemId !== this.itemId) return;
         this.series = itemRateSeries(item, entries, { cutoffMs: cutoff, now: Date.now() });
+        this.seriesEntries = entries.filter(e => Number(e.at) > cutoff);
         this.seriesNote = note;
         this.seriesItemId = itemId;
     },
 
     /** First month shown (null = all). */
     rangeStart() {
-        if (this.range === 'all') return null;
-        const n = Number(this.range) || 24;
-        return addMonths(istMonthKey(Date.now()), -(n - 1));
+        const chip = this.chip || defaultChip(isDesktop());
+        if (chip === 'all') return null;
+        return istMonthKey(chipWindow(chip, Date.now()).from);
     },
 
     /** First period shown for the current Weekly / Monthly choice (null = all). */
@@ -700,8 +748,7 @@ export const RateTrendsManager = {
     /** Theme or light / dark changed: redraw the open charts in the new colours (no reads). */
     redrawCharts() {
         if (!canSee() || this.view !== 'chart' || !document.getElementById('rtRateChart')?.offsetParent) return;
-        this.drawRateChart();
-        this.drawVolumeChart();
+        RateChartView.draw();
         this.drawYearChart();
     },
 
@@ -712,11 +759,13 @@ export const RateTrendsManager = {
         if (table) table.style.display = this.view === 'table' ? '' : 'none';
         this.renderSourceNote();
         this.renderOutlook();
+        const periodWrap = document.getElementById('rtPeriodWrap');
+        if (periodWrap) periodWrap.hidden = this.view === 'chart';
         if (this.view === 'chart') {
-            this.drawRateChart();
-            this.drawVolumeChart();
+            this.drawCharts();
             this.drawYearChart();
         } else {
+            this.renderInsights();
             this.renderTable();
             this.renderSteps();
         }
@@ -730,7 +779,7 @@ export const RateTrendsManager = {
             el.innerHTML = '';
             return;
         }
-        const parts = [esc(t('ui.trends.source_note', { date: dateText(cutoff) }))];
+        const parts = [];
         if (this.seriesNote === 'denied') parts.push(`<span class="rt-warn-inline">${esc(t('ui.trends.items_history_off'))}</span>`);
         if (this.seriesNote === 'offline') parts.push(`<span class="rt-warn-inline">${esc(t('ui.trends.items_history_offline'))}</span>`);
         el.innerHTML = parts.join('<br>');
@@ -832,19 +881,6 @@ export const RateTrendsManager = {
 
     // ---------- charts (same hand-drawn canvas approach as Reports) ----------
 
-    prepCanvas(id, height) {
-        const canvas = document.getElementById(id);
-        if (!canvas || !canvas.getContext) return null;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return null;
-        canvas.hidden = false;
-        canvas.parentElement?.querySelector(':scope > .rt-nodata')?.remove();
-        canvas.width = Math.max(280, canvas.parentElement?.offsetWidth || 600);
-        canvas.height = height;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        return { canvas, ctx };
-    },
-
     /** An empty chart is one short line, not an empty box (U-76); `key` says why when it is known. */
     noData(c, key = 'ui.trends.no_data') {
         c.canvas.hidden = true;
@@ -855,74 +891,56 @@ export const RateTrendsManager = {
     },
 
     /**
-     * Lines over shared x labels with a min–max y scale (rates sit far above 0).
-     * series: [{values: Array<number|null>, color, width?, dash?}]
-     * marker: optional {index, label} vertical line.
+     * Lines over shared x labels with a min–max y scale (rates sit far above 0); the left edge fits the ₹ labels.
+     * series: [{values: Array<number|null>, color, width?}]. Returns the layout for the tooltip.
      */
-    drawLines(c, labels, series, marker = null) {
+    drawLines(c, labels, series) {
         const { ctx, canvas } = c;
         const values = series.flatMap(s => s.values).filter(v => v !== null && v !== undefined);
         if (!values.length) return this.noData(c);
-        let lo = Math.min(...values);
-        let hi = Math.max(...values);
+        const lo = Math.min(...values);
+        const hi = Math.max(...values);
         const pad = Math.max((hi - lo) * 0.1, hi * 0.02, 0.5);
-        lo = Math.max(0, lo - pad);
-        hi += pad;
-        const left = 46;
+        const scale = niceScale(Math.max(0, lo - pad), hi + pad, 4);
+        ctx.font = '12px Arial';
+        const yLabel = (v) => formatRupees(v, { decimals: v < 100 ? 1 : 0 });
+        const left = Math.ceil(Math.max(30, ...scale.ticks.map(v => (ctx.measureText(yLabel(v))?.width || 0))) + 8);
         const right = 12;
-        const top = 14;
-        const bottom = 34;
-        const w = canvas.width - left - right;
-        const h = canvas.height - top - bottom;
+        const top = 10;
+        const bottom = 24;
+        const width = c.w || canvas.width;
+        const height = c.h || canvas.height;
+        const w = width - left - right;
+        const h = height - top - bottom;
         const step = labels.length > 1 ? w / (labels.length - 1) : 0;
         const xAt = (i) => left + (labels.length > 1 ? i * step : w / 2);
-        const yAt = (v) => top + h - ((v - lo) / (hi - lo)) * h;
-        const setDash = (d) => { if (ctx.setLineDash) ctx.setLineDash(d); };
+        const yAt = (v) => top + h - ((v - scale.lo) / (scale.hi - scale.lo)) * h;
 
-        const axis = token('--ink-2');
         ctx.strokeStyle = token('--line');
         ctx.lineWidth = 1;
-        ctx.fillStyle = axis;
-        ctx.font = '12px Arial';
+        ctx.fillStyle = token('--ink-2');
         ctx.textAlign = 'right';
-        for (let g = 0; g <= 4; g++) {
-            const v = lo + ((hi - lo) * g) / 4;
-            const y = yAt(v);
+        ctx.textBaseline = 'middle';
+        scale.ticks.forEach(v => {
+            const y = Math.round(yAt(v)) + 0.5;
             ctx.beginPath();
             ctx.moveTo(left, y);
-            ctx.lineTo(canvas.width - right, y);
+            ctx.lineTo(width - right, y);
             ctx.stroke();
-            ctx.fillText(formatRupees(v, { decimals: v < 100 ? 1 : 0 }), left - 4, y + 3);
-        }
-        ctx.textAlign = 'center';
-        const every = Math.max(1, Math.ceil(labels.length / Math.max(1, Math.floor(w / 46))));
-        labels.forEach((l, i) => {
-            if (i !== labels.length - 1 && (i % every !== 0 || labels.length - 1 - i < every)) return;
-            const last = i === labels.length - 1 && labels.length > 1;
-            ctx.textAlign = last ? 'right' : (i === 0 && labels.length > 1 ? 'left' : 'center');
-            ctx.fillText(l, last ? xAt(i) + 4 : xAt(i), canvas.height - 14);
+            ctx.fillText(yLabel(v), left - 6, y);
         });
-
-        if (marker && marker.index >= 0 && marker.index < labels.length) {
-            const x = xAt(marker.index);
-            ctx.strokeStyle = axis;
-            ctx.lineWidth = 1.5;
-            setDash([2, 3]);
-            ctx.beginPath();
-            ctx.moveTo(x, top - 4);
-            ctx.lineTo(x, top + h);
-            ctx.stroke();
-            setDash([]);
-            ctx.fillStyle = axis;
-            ctx.textAlign = x > canvas.width - 90 ? 'right' : 'left';
-            ctx.fillText(marker.label, x + (ctx.textAlign === 'right' ? -4 : 4), top + 2);
-        }
+        ctx.textBaseline = 'alphabetic';
+        const every = Math.max(1, Math.ceil(labels.length / Math.max(1, Math.floor(w / 40))));
+        labels.forEach((l, i) => {
+            if (i % every !== 0) return;
+            ctx.textAlign = i === 0 ? 'left' : (i === labels.length - 1 ? 'right' : 'center');
+            ctx.fillText(l, xAt(i), height - 6);
+        });
 
         series.forEach(s => {
             ctx.strokeStyle = s.color;
             ctx.fillStyle = s.color;
             ctx.lineWidth = s.width || 2.5;
-            setDash(s.dash || []);
             ctx.beginPath();
             let drawing = false;
             s.values.forEach((v, i) => {
@@ -935,80 +953,185 @@ export const RateTrendsManager = {
                 drawing = true;
             });
             ctx.stroke();
-            setDash([]);
             s.values.forEach((v, i) => {
                 if (v === null || v === undefined) return;
                 ctx.beginPath();
-                ctx.arc(xAt(i), yAt(v), s.dash ? 2 : 3, 0, Math.PI * 2);
+                ctx.arc(xAt(i), yAt(v), 3, 0, Math.PI * 2);
                 ctx.fill();
             });
         });
-        // End labels (U-76): each line's last rate next to its last point, so lines differ by more than colour
-        series.filter(s => s.endLabel).forEach(s => {
-            const i = s.values.map(v => v !== null && v !== undefined).lastIndexOf(true);
-            if (i < 0) return;
-            ctx.fillStyle = s.color;
-            ctx.font = 'bold 12px Arial';
-            ctx.textAlign = xAt(i) > canvas.width - 90 ? 'right' : 'left';
-            ctx.fillText(`${s.endLabel} ${formatRupees(s.values[i], { decimals: s.values[i] < 100 ? 1 : 0 })}`, xAt(i) + (ctx.textAlign === 'right' ? -6 : 6), yAt(s.values[i]) - 6);
+        return { xAt, yAt, step, left, top, h, n: labels.length };
+    },
+
+    /** Chart input of the open item, from memory only (year docs, loaded bills, Items-page history): no reads. */
+    chartInput() {
+        const itemId = this.itemId;
+        const now = Date.now();
+        const cutoffMs = this.cutoffMs();
+        const item = (AppState.items || []).find(i => i.id === itemId);
+        const lines = this.itemLinesCached(itemId);
+        // Set rates only once this item's own Items-page history is in (never another item's, never a guess)
+        const known = !!(cutoffMs && item && this.series && this.seriesItemId === itemId);
+        let steps = null;
+        let lowSteps = null;
+        if (known) {
+            steps = {};
+            lowSteps = {};
+            ITEM_RATE_KINDS.forEach(k => {
+                steps[k] = this.series[k]?.steps || null;
+                lowSteps[k] = rateSteps(item[RATE_FIELDS[k]], this.seriesEntries || [], k, lowestRate);
+            });
+        }
+        const historyRead = known && this.seriesNote !== 'denied';
+        const opts = { steps, cutoffMs, now };
+        const loadedFrom = Number(AppState.historyLoadedFrom) || 0;
+        // A history carried from the old app has no bills before the cutoff: days start there
+        const dailyFrom = lines.length ? Math.max(loadedFrom, isCarriedHistory(this.meta) ? cutoffMs : 0) : null;
+        const day = chartPoints(dayBuckets(lines), 'day', opts).filter(p => dailyFrom !== null && p.start >= dailyFrom);
+        return {
+            itemId, now, cutoffMs, lines, steps, lowSteps, historyRead, dailyFrom,
+            points: { day, week: chartPoints(this.weekB, 'week', opts), month: chartPoints(this.monthB, 'month', opts) }
+        };
+    },
+
+    /** Loaded bill lines per item, worked out once per change of the loaded bills. */
+    linesMap() {
+        const bills = loadedBills();
+        const sig = `${bills.purchase.length}|${bills.retail.length}|${bills.wholesale.length}|${(AppState.items || []).length}|${AppState.historyLoadedFrom || 0}`;
+        if (this.linesCache?.sig !== sig) this.linesCache = { sig, map: linesByItem(bills, AppState.items || []) };
+        return this.linesCache.map;
+    },
+
+    itemLinesCached(itemId) {
+        return (itemId && this.linesMap().get(itemId)) || [];
+    },
+
+    drawCharts() {
+        if (!document.getElementById('rtRateChart')) return;
+        const input = this.chartInput();
+        this.chartData = input;
+        if (!this.chip) this.chip = defaultChip(isDesktop());
+        RateChartView.chip = this.chip;
+        RateChartView.setData({
+            ...input,
+            colors: { purchase: chartColor('purchase'), retail: chartColor('retail'), wholesale: chartColor('wholesale'), bought: chartColor('bought'), sold: chartColor('sold') },
+            // Kg here comes from the history built from bills, not from the bills Insights › Items reads (U-76)
+            kgNote: this.meta?.backfillDone ? 'ui.trends.no_data' : 'ui.trends.kg_needs_history',
+            onRange: (win, chip) => this.onChartRange(win, chip)
         });
-        return undefined;
+        RateChartView.draw();
+        this.renderCurrentRates();
     },
 
-    axisLabel(p) {
-        const lang = getLang();
-        if (this.period === 'week') return `${Number(p.slice(8, 10))} ${monthLabel(p.slice(0, 7), lang, false)}`;
-        return `${monthLabel(p, lang, false)} ${p.slice(2, 4)}`;
+    onChartRange(win, chip) {
+        this.chartWin = win;
+        this.chartChip = chip;
+        clearTimeout(this.insightTimer);
+        this.insightTimer = setTimeout(() => this.renderInsights(), 120);
     },
 
-    drawRateChart() {
-        const c = this.prepCanvas('rtRateChart', 240);
-        if (!c) return;
-        const { periods, bills, items, cut } = this.lineData();
-        const series = [];
+    /** The legend carries each rate's current value on Items & rates (no labels inside the plot). */
+    renderCurrentRates() {
         ITEM_RATE_KINDS.forEach(k => {
-            series.push({ values: periods.map(p => bills[k][p] ?? null), color: chartColor(k), dash: DASH, width: 2, endLabel: cut ? '' : t(KIND_KEYS[k]) });
-            if (cut) series.push({ values: periods.map(p => items[k][p] ?? null), color: chartColor(k), endLabel: t(KIND_KEYS[k]) });
+            const el = document.getElementById(`rtCur-${k}`);
+            if (!el) return;
+            const v = this.series?.[k]?.current ?? null;
+            el.textContent = v === null ? '' : rateTip(v);
         });
-        const marker = cut ? { index: periods.indexOf(cut), label: t('ui.trends.cutoff_marker') } : null;
-        this.drawLines(c, periods.map(p => this.axisLabel(p)), series, marker);
     },
 
-    drawVolumeChart() {
-        const c = this.prepCanvas('rtVolumeChart', 150);
-        if (!c) return;
-        const { ctx, canvas } = c;
-        const rows = this.visibleRows();
-        const periods = this.periodAxis(rows.map(r => r.period));
-        // Kg here comes from the history built from bills, not from the bills Insights › Items reads (U-76)
-        if (!periods.length) return this.noData(c, this.meta?.backfillDone ? 'ui.trends.no_data' : 'ui.trends.kg_needs_history');
-        const byPeriod = new Map(rows.map(r => [r.period, r]));
-        const max = chartScaleMax(rows.flatMap(r => [r.kgBought, r.kgSold]));
-        const left = 46;
-        const bottom = 20;
-        const h = canvas.height - bottom - 8;
-        const slot = (canvas.width - left - 12) / periods.length;
-        const barW = Math.max(1, Math.min(14, slot / 2 - 1));
-        ctx.fillStyle = token('--ink-2');
-        ctx.font = '12px Arial';
-        ctx.textAlign = 'right';
-        ctx.fillText(kgText(max), left - 4, 14);
-        ctx.fillText('0', left - 4, canvas.height - bottom);
-        periods.forEach((p, i) => {
-            const r = byPeriod.get(p);
-            const x = left + i * slot + slot / 2 - barW;
-            const hb = r ? (r.kgBought / max) * h : 0;
-            const hs = r ? (r.kgSold / max) * h : 0;
-            ctx.fillStyle = chartColor('bought');
-            ctx.fillRect(x, canvas.height - bottom - hb, barW, hb);
-            ctx.fillStyle = chartColor('sold');
-            ctx.fillRect(x + barW + 1, canvas.height - bottom - hs, barW, hs);
+    /** The callouts for the chosen range (D-043), at most three, largest ₹ effect first. */
+    insightsFor(win, chip) {
+        const d = this.chartData;
+        if (!d || !win) return [];
+        const R = RateChartView;
+        const pts = (w) => {
+            const g = pickGranularity(w, d.dailyFrom);
+            return inWindow(g === 'day' ? mixedPoints(d.points.day, d.points.week, d.dailyFrom) : d.points[g], w);
+        };
+        const margin = rangeMargin(pts(win));
+        let marginBefore = null;
+        if (margin && chip && chip !== 'all') {
+            const span = win.to - win.from;
+            const prev = { from: win.from - span, to: win.from };
+            if (prev.from >= R.bounds().min) marginBefore = rangeMargin(pts(prev));
+        }
+        return rankInsights({
+            margin,
+            marginBefore,
+            leak: discountLeak(d.lines, d.lowSteps, win, d.cutoffMs),
+            stale: d.historyRead ? staleRate(d.lines, d.steps, d.cutoffMs, d.now, d.points.week) : null,
+            season: seasonTip(d.points.month)
         });
+    },
+
+    renderInsights() {
+        const el = document.getElementById('rtInsights');
+        if (!el) return;
+        const list = this.view === 'chart' ? this.insightsFor(this.chartWin, this.chartChip) : [];
+        this.insights = list;
+        const lang = getLang();
+        const kindName = (k) => t(KIND_KEYS[k]);
+        el.innerHTML = list.map(({ kind, data }) => {
+            let text = '';
+            let go = '';
+            let tone = '';
+            if (kind === 'margin') {
+                text = data.split
+                    ? t('ui.trends.ins_margin_split', { retail: rateTip(data.retail), wholesale: rateTip(data.wholesale) })
+                    : t('ui.trends.ins_margin', { rate: rateTip(data.margin) });
+                if (data.delta !== null && Math.abs(data.delta) >= 0.05) {
+                    text += ` · ${t('ui.trends.ins_vs', { change: `${data.delta < 0 ? '▼' : '▲'}${rateTip(Math.abs(data.delta))}`, when: t(`ui.trends.vs_${this.chartChip}`) })}`;
+                }
+                tone = data.margin < 0 ? ' rt-insight-neg' : '';
+            } else if (kind === 'leak') {
+                text = t('ui.trends.ins_leak', { rate: rateTip(data.perKg), kg: kgTip(data.kg), amount: moneyText(data.rupees) });
+                tone = ' rt-insight-warn';
+            } else if (kind === 'stale') {
+                const key = data.changed ? 'ins_stale' : 'ins_stale_since';
+                text = t(`ui.trends.${key}_${data.move > 0 ? 'up' : 'down'}`, {
+                    rate: rateTip(Math.abs(data.move)), kind: kindName(data.kind), date: formatDate(data.since, 'short')
+                });
+                go = `<span class="rt-insight-go">${esc(t('ui.trends.ins_update'))}</span>`;
+                tone = ' rt-insight-warn';
+            } else if (kind === 'season') {
+                const months = data.months.map(m => monthLabel(`2000-${String(m).padStart(2, '0')}`, lang, false)).join('–');
+                text = t('ui.trends.ins_season', { months, rate: rateTip(data.avg) });
+            }
+            return `<button type="button" class="rt-insight${tone}" data-insight="${esc(kind)}" data-onclick="rateTrends.insightTap('${Helpers.escapeJsAttr(kind)}')"><span class="rt-insight-text">${esc(text)}</span>${go}</button>`;
+        }).join('');
+    },
+
+    insightTap(kind) {
+        const found = (this.insights || []).find(i => i.kind === kind);
+        if (!found) return undefined;
+        if (kind === 'stale') return this.openItemRates();
+        if (kind === 'season') {
+            document.getElementById('rtYearChart')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return undefined;
+        }
+        const pts = RateChartView.points();
+        const at = kind === 'leak' ? found.data.worstAt : (pts.length ? (pts[pts.length - 1].start + pts[pts.length - 1].end) / 2 : null);
+        if (at) {
+            document.getElementById('rtRateChart')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            RateChartView.showAt(at);
+        }
         return undefined;
     },
+
+    /** Items & rates with this item's dialog open. */
+    async openItemRates() {
+        const id = this.itemId;
+        if (!id) return;
+        await window.app?.nav?.showTab?.('rates');
+        window.app?.items?.openEditModal?.(id);
+    },
+
+    // ---------- year chart (with values on hover / tap) ----------
 
     drawYearChart() {
-        const c = this.prepCanvas('rtYearChart', 220);
+        const canvas = document.getElementById('rtYearChart');
+        const c = this.prepYearCanvas(canvas, 220);
         if (!c) return;
         const series = monthSeries(this.monthB, this.compareKind);
         const years = [...new Set(Object.keys(series).map(m => Number(m.slice(0, 4))))].sort((a, b) => b - a).slice(0, YEAR_COLORS.length);
@@ -1016,9 +1139,81 @@ export const RateTrendsManager = {
         const thisYear = Number(istMonthKey(Date.now()).slice(0, 4));
         const lang = getLang();
         const labels = Array.from({ length: 12 }, (_, i) => monthLabel(`2000-${String(i + 1).padStart(2, '0')}`, lang, false));
-        this.drawLines(c, labels, years.map((y, i) => ({ values: overlay[y], color: YEAR_COLORS[i], width: y === thisYear ? 3.5 : 2 })));
+        const lines = years.map((y, i) => ({ year: y, values: overlay[y], color: YEAR_COLORS[i], width: y === thisYear ? 3.5 : 2 }));
+        const layout = this.drawLines(c, labels, lines);
+        this.yearChart = layout ? { layout, lines, labels, c } : null;
+        if (layout && this.yearHover !== null && this.yearHover !== undefined) this.drawYearHover();
+        this.bindYearChart(canvas);
         const legend = document.getElementById('rtYearLegend');
         if (legend) legend.innerHTML = years.map((y, i) => `<span><i class="rt-sw-year" style="--c:${YEAR_COLORS[i]}"></i>${y}</span>`).join('');
+    },
+
+    prepYearCanvas(canvas, cssH) {
+        const ctx = canvas?.getContext?.('2d');
+        if (!ctx) return null;
+        canvas.hidden = false;
+        canvas.parentElement?.querySelector(':scope > .rt-nodata')?.remove();
+        const w = Math.max(280, canvas.parentElement?.clientWidth || 600);
+        const dpr = Math.min(3, window.devicePixelRatio || 1);
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        canvas.style.setProperty('--h', `${cssH}px`);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, cssH);
+        return { canvas, ctx, w, h: cssH };
+    },
+
+    bindYearChart(canvas) {
+        if (!canvas || canvas.dataset.bound) return;
+        canvas.dataset.bound = '1';
+        const pick = (e) => {
+            const yc = this.yearChart;
+            if (!yc) return null;
+            const x = e.clientX - canvas.getBoundingClientRect().left;
+            const i = Math.round((x - yc.layout.left) / (yc.layout.step || 1));
+            return Math.max(0, Math.min(yc.layout.n - 1, i));
+        };
+        canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') this.setYearHover(pick(e)); });
+        canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.setYearHover(null); });
+        canvas.addEventListener('pointerup', (e) => {
+            if (e.pointerType === 'mouse') return;
+            const i = pick(e);
+            this.setYearHover(i === this.yearHover ? null : i);
+        });
+    },
+
+    setYearHover(i) {
+        if (i === this.yearHover) return;
+        this.yearHover = i;
+        this.drawYearChart();
+        if (i === null) {
+            const tip = document.getElementById('rtYearTip');
+            if (tip) tip.hidden = true;
+        }
+    },
+
+    drawYearHover() {
+        const yc = this.yearChart;
+        const tip = document.getElementById('rtYearTip');
+        const i = this.yearHover;
+        if (!yc || !tip || i === null || i === undefined) return;
+        const { ctx } = yc.c;
+        const x = Math.round(yc.layout.xAt(i)) + 0.5;
+        ctx.strokeStyle = token('--ink-2');
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, yc.layout.top);
+        ctx.lineTo(x, yc.layout.top + yc.layout.h);
+        ctx.stroke();
+        const rows = yc.lines.filter(l => l.values[i] !== null && l.values[i] !== undefined)
+            .map(l => `<div class="rt-tip-line"><i class="rt-sw-year" style="--c:${esc(l.color)}"></i>${esc(l.year)} <strong>${esc(rateTip(l.values[i]))}</strong></div>`).join('');
+        tip.innerHTML = `<div class="rt-tip-date">${esc(yc.labels[i])}</div>${rows || `<div class="rt-tip-line">${esc(t('ui.trends.no_data'))}</div>`}`;
+        tip.hidden = false;
+        const wrapW = tip.parentElement?.clientWidth || 0;
+        const cx = (yc.c.canvas.offsetLeft || 0) + x;
+        const left = cx > wrapW / 2 ? cx - tip.offsetWidth - 12 : cx + 12;
+        tip.style.setProperty('--tip-x', `${Math.round(Math.max(0, Math.min(left, wrapW - tip.offsetWidth)))}px`);
+        tip.style.setProperty('--tip-y', `${Math.round((yc.c.canvas.offsetTop || 0) + 4)}px`);
     },
 
     // ---------- product traffic ----------
