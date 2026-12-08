@@ -536,6 +536,13 @@ describe('party ledger for a period (ST-1, ST-3)', () => {
         expect(l.phone).toBe('919876500011');
     });
 
+    test('ST3-OPEN: a bill marked cleared later is still owed in a period before that', () => {
+        const src = { purchases: [], retailSales: [], wholesaleSales: [{ id: 'c', billNumber: 'W-C', customerName: 'Sample Buyer', timestamp: at(2026, 4, 2), total: 700, payment: { cash: 0, online: 0, due: 700 }, cleared: true, clearedAt: new Date(2026, 11, 5).toISOString() }] };
+        const sep = ledgerRange('last-month', {}, new Date(2026, 9, 21, 15));
+        const s = partyLedger(src, KEY, 'customer', { from: sep.from, to: sep.to });
+        expect([s.opening, s.closing]).toEqual([700, 700]);
+    });
+
     test('the page: opening and closing rows; the customer copy has no internal check or stamp; past periods skip the Dues check', async () => {
         AppState.salesHistory = copy(SRC.wholesaleSales);
         AppState.retailSalesHistory = [];

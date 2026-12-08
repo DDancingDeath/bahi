@@ -157,7 +157,9 @@ export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infini
             last = Math.max(last, at);
         });
         if (b.cleared && balance > 0.5) {
-            entries.push({ t: last, kind: 'cleared', billNo: billNo(b), debit: 0, credit: round2(balance) });
+            // Dated when it was marked cleared, so a period cut before that still owes it
+            const marked = parseAnyBillDate(b.clearedAt)?.getTime();
+            entries.push({ t: Number.isFinite(marked) ? Math.max(last, /** @type {number} */ (marked)) : last, kind: 'cleared', billNo: billNo(b), debit: 0, credit: round2(balance) });
         }
     });
     entries.sort((a, b) => a.t - b.t || (a.kind === 'bill' || a.kind === 'opening' ? -1 : 1));

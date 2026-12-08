@@ -1513,6 +1513,7 @@ window.app = {
         partyPayFill: () => OutstandingManager.partyPayFill(),
         partyPaySum: () => OutstandingManager.partyPaySum(),
         printStatement: (partyKey) => OutstandingManager.printStatement(partyKey),
+        openLedger: (partyKey) => OutstandingManager.openLedger(partyKey),
         clearPartyFilter: () => OutstandingManager.clearPartyFilter(),
         // Tap on a bill's "Already owes" line (#166)
         showParty: (kind, name) => {
