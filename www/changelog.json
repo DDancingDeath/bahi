@@ -2,10 +2,18 @@
   "releases": [
     {
       "version": "1.0.0",
-      "date": "2026-11-25",
+      "date": "2026-12-09",
       "androidVersionCode": 1,
       "notes": {
         "en": [
+          "Sign in with Google on the phone app too. A new person waits until the owner approves them in Admin › Users.",
+          "Money › Worth: bank, UPI and drawer cash with net worth. Profit counts labour once.",
+          "Statements: year statement (FY) for the CA, a party's ledger for any period, and the customer PDF sent to their number.",
+          "Insights: rate trends show actual and set rates with zoom; comparisons are like for like.",
+          "Recurring bills (rent, power and more) in Money, with \"last day of the month\" and a phone reminder when due.",
+          "Crew: pay for part of a month, and share a month's pay on WhatsApp.",
+          "Billing: tick how it was paid. History: search, filters and a table. Expenses: edit and filter. Items: notes, search in Hindi or English.",
+          "Number fields open the number keypad; the bottom bar hides only while you type.",
           "Billing: weights line up at one decimal (45.0, 23.5) in a compact grid, also in History and on the printed and WhatsApp bill. A rate far from usual, the labour rule and what the mic heard are one short line, with ⓘ for more; the last saved bill is one line at the bottom.",
           "Printer: the status is one line with Connect (the details open with the arrow), and each saved printer's name, paper width, Connect and Remove line up. Voice: \"kg\" said in Hindi as two words now goes to the weight.",
           "WhatsApp sends the bill as its picture, the same as the printed receipt, straight to the customer's chat when the name has their number. Press and hold the WhatsApp button to send it as text.",
@@ -26,6 +34,14 @@
           "Many smaller fixes across the app."
         ],
         "hi": [
+          "फ़ोन ऐप में भी Google से लॉगिन करें। नया व्यक्ति तब तक रुकता है जब तक मालिक एडमिन › सदस्य में उसे मंज़ूरी न दे।",
+          "हिसाब › कुल पूंजी: बैंक, UPI और गल्ले का नकद, साथ में कुल पूंजी। मुनाफ़े में मज़दूरी एक ही बार गिनी जाती है।",
+          "बही-खाता: CA के लिए साल का हिसाब (FY), किसी भी अवधि का पार्टी खाता, और ग्राहक की PDF सीधे उसके नंबर पर।",
+          "कारोबार: रेट रुझान में असली और तय रेट, ज़ूम के साथ; तुलना बराबर अवधि से।",
+          "नियमित बिल (किराया, बिजली आदि) हिसाब में, \"महीने का आख़िरी दिन\" और बिल आने पर फ़ोन पर याद।",
+          "दल: आधे-अधूरे महीने की मज़दूरी, और महीने की मज़दूरी WhatsApp पर भेजें।",
+          "बिलिंग: भुगतान कैसे हुआ, निशान लगाएँ। इतिहास: खोज, फ़िल्टर और तालिका। खर्च: बदलें और छाँटें। आइटम: नोट, हिंदी या अंग्रेज़ी में खोज।",
+          "नंबर वाले खानों में नंबर कीपैड खुलता है; नीचे की पट्टी सिर्फ़ लिखते समय छिपती है।",
           "बिलिंग: वज़न अब एक दशमलव तक (45.0, 23.5) छोटे, सीध में लगे खानों में दिखते हैं, इतिहास में और छपे व WhatsApp बिल में भी। सामान्य से अलग रेट, लेबर का नियम और माइक ने जो सुना, सब एक छोटी लाइन में, ज़्यादा जानकारी ⓘ में; पिछला सेव बिल नीचे एक लाइन में।",
           "प्रिंटर: स्थिति एक लाइन में, साथ में जोड़ें बटन (बाकी जानकारी तीर से खुलती है); हर सेव प्रिंटर का नाम, कागज़ की चौड़ाई, जोड़ें और हटाएँ सीध में। आवाज़: \"25 के जी\" अब वज़न में जाता है।",
           "WhatsApp पर बिल अब उसकी फ़ोटो के रूप में जाता है, बिल्कुल छपी रसीद जैसा, और नाम में नंबर हो तो सीधे ग्राहक की चैट में। टेक्स्ट भेजना हो तो WhatsApp बटन दबाकर रखें।",
