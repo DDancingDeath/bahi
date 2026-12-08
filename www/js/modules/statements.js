@@ -72,7 +72,7 @@ const columnSum = (rows, i) => Math.round(rows.reduce((a, r) => a + (Number.isFi
  * @returns {Array<Array<*>>}
  */
 function groupTotals(rows, keyOf, cols, counts = () => true) {
-    return [...new Set(rows.map(keyOf))].map(k => {
+    return [...new Set(rows.map(keyOf))].sort().map(k => {
         const of = rows.filter(r => keyOf(r) === k);
         return [k, of.filter(counts).length, ...cols.map(i => (of.some(r => r[i] !== '' && r[i] !== null && r[i] !== undefined) ? columnSum(of, i) : ''))];
     });
