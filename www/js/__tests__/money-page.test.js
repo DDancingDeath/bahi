@@ -625,7 +625,7 @@ describe('#92 sign-off fixes', () => {
         const head = btn.closest('.ins-head');
         expect(btn.getAttribute('aria-expanded')).toBe('false');
         expect(head.classList.contains('ins-cmp-open')).toBe(false);
-        expect(document.querySelector('#moneyCmpBar .ins-cmp-more [data-onclick="money.shareSummary()"]')).not.toBeNull();
+        expect(document.querySelector('#moneyCmpBar .ins-cmp-more [data-onclick="money.openStatement()"]')).not.toBeNull();
         MoneyManager.toggleCompare();
         expect(btn.getAttribute('aria-expanded')).toBe('true');
         expect(head.classList.contains('ins-cmp-open')).toBe(true);
@@ -636,8 +636,34 @@ describe('#92 sign-off fixes', () => {
         expect(head.classList.contains('ins-cmp-open')).toBe(false);
     });
 
-    test('Save range, WhatsApp and Print are icon buttons in one row, named in the app language', () => {
+    test('a month links to its Month statement (owner 8 Dec), an FY to its Year statement; other periods share nothing', async () => {
+        const selectMonth = jest.fn();
+        const showTab = jest.fn();
+        window.app = { statements: { selectMonth, selectFy: jest.fn() }, nav: { showTab } };
+        try {
+            MoneyManager.init('profit');
+            const link = () => document.querySelector('#moneyCmpBar .ins-ab-actions .ins-doc-link');
+            expect(link().textContent).toBe('Month statement ›');
+            expect(document.querySelector('#moneyCmpBar [data-onclick="money.shareSummary()"]')).toBeNull();
+            expect(await MoneyManager.shareSummary()).toBe(true);
+            expect(selectMonth).toHaveBeenCalledWith('2026-10');
+            expect(showTab).toHaveBeenCalledWith('statements-month');
+            MoneyManager.setPreset('this-fy');
+            expect(link().textContent).toBe('Year statement (FY) ›');
+            MoneyManager.setPreset('last-30');
+            expect(link()).toBeNull();
+            expect(document.querySelector('#moneyCmpBar [data-onclick="money.shareSummary()"]')).toBeNull();
+            // The Today period is gone from the menu; a remembered one is this month again
+            expect([...document.querySelectorAll('#moneyPreset option')].map(o => o.value)).not.toContain('today');
+        } finally {
+            delete window.app;
+            MoneyManager.setPreset('this-month');
+        }
+    });
+
+    test('Save range, WhatsApp and Print are icon buttons in one row, named in the app language (a comparison)', () => {
         MoneyManager.init('profit');
+        MoneyManager.setCompare('last-month');
         const row = document.querySelector('#moneyCmpBar .ins-ab-actions');
         const names = () => [...row.children].map(b => [b.className, b.getAttribute('aria-label'), b.title, b.textContent.trim(), b.querySelector('use').getAttribute('href')]);
         expect(names()).toEqual([
@@ -653,6 +679,7 @@ describe('#92 sign-off fixes', () => {
             expect([...hi.children].map(b => b.getAttribute('aria-label'))).toEqual(['अवधि सेव करें', 'WhatsApp पर सार', 'सार प्रिंट करें']);
         } finally {
             setLang('en');
+            MoneyManager.setCompare('');
         }
     });
 
@@ -1014,9 +1041,10 @@ describe('what each role sees (Roles & access)', () => {
         asMember({ profit: false, personalExpenses: false });
         MoneyManager.init('spending');
         // M19 above the nudge (Q7, #111) and the category sentence
-        const lines = [...document.querySelectorAll('#moneySpendTakeaway p')].map(p => p.textContent);
-        expect(lines.length).toBe(2);
-        expect(lines[0]).toMatch(/for every ₹100 of sales/);
+        // Behind the ⓘ of By category (owner 8 Dec: no sentences above the categories)
+        expect(document.querySelector('#moneySpendTakeaway .info-tip')).not.toBeNull();
+        expect(document.querySelectorAll('#moneySpendTakeaway p').length).toBe(0);
+        expect(spendText()).toMatch(/for every ₹100 of sales/);
         expect(spendText()).not.toMatch(/personal|profit/i);
     });
     test('the cash takeaway never compares with the profit (O-3), for the owner or without profit', () => {

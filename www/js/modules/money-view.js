@@ -51,6 +51,16 @@ export function takeawayHtml(list) {
 }
 
 /**
+ * Takeaways as one ⓘ (Spending, owner 8 Dec: no sentences above the categories); '' when there are none.
+ * @param {Array<{key: string, params?: Object}>} list
+ * @returns {string}
+ */
+export function takeawayTipHtml(list) {
+    const text = (list || []).map(x => screenMinus(t(x.key, takeawayParams(x.params)))).join(' ');
+    return text ? infoTipHtml(text) : '';
+}
+
+/**
  * "▲ 12% vs Sep · ▼ 3% vs Oct 2025" (arrows and words, not only colour). Only the comparisons that are known:
  * one whose other figure is not known (bills not loaded, no month snapshot, a stale one) or is 0 is left out
  * (2026-12-04), and with none there is no line.

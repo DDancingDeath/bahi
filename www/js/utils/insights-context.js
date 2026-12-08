@@ -28,7 +28,9 @@ function load() {
     ctx = { preset: 'this-month', itemId: null, compare: null };
     try {
         const raw = JSON.parse(store()?.getItem(KEY) || 'null');
-        if (raw && isContextPreset(raw.preset)) ctx.preset = raw.preset;
+        // "Today" has one home, the Today page (owner, 8 Dec 2026): Money and Insights offer no Today period, so a
+        // remembered one opens on this month. Stepping ‹ › from a day back onto today still shows today.
+        if (raw && isContextPreset(raw.preset) && raw.preset !== 'today') ctx.preset = raw.preset;
         if (raw && typeof raw.itemId === 'string' && raw.itemId) ctx.itemId = raw.itemId;
         if (raw && PRESETS.test(String(raw.compare))) ctx.compare = raw.compare;
     } catch { /* ignore a broken value */ }
