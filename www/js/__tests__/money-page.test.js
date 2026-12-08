@@ -1605,6 +1605,29 @@ describe('Money › Worth bank book (BANK-1…BANK-4) and net worth since last m
         await flush();
         expect(save).toHaveBeenCalledTimes(1);
         expect(save.mock.calls[0][0][0].m.W).toBe(shown('moneyWorthValue'));
+        // From cached bills (offline) never: they may miss other phones' bills
+        save.mockClear();
+        MoneyManager.snapshots = { [key]: { month: key, m: {} } };
+        FirebaseService.dataFreshness = jest.fn(() => 'cache');
+        MoneyManager.keepWorth(NOW);
+        expect(save).not.toHaveBeenCalled();
+        delete FirebaseService.dataFreshness;
+    });
+
+    test('a bank book whose bill load failed asks again after a minute (not "—" for good)', async () => {
+        const hw = require('../utils/history-window.js');
+        const ask = jest.spyOn(hw, 'ensureHistoryFrom').mockRejectedValue(new Error('offline'));
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+        jest.spyOn(MoneyManager, 'covered').mockReturnValue(false);
+        MoneyManager.bookHistoryAsked = {};
+        const acc = { name: 'SBI', balance: 50000, type: 'asset', asOf: DAY_BEFORE(), book: true };
+        expect(MoneyManager.bookOf(acc, new Date(NOW)).state).toBe('loading');
+        await flush();
+        MoneyManager.bookOf(acc, new Date(NOW));
+        expect(ask).toHaveBeenCalledTimes(1);
+        Object.values(MoneyManager.bookHistoryAsked).forEach(a => { a.at -= 61 * 1000; });
+        MoneyManager.bookOf(acc, new Date(NOW));
+        expect(ask).toHaveBeenCalledTimes(2);
     });
 });
 

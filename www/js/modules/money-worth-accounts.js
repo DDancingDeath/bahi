@@ -28,6 +28,9 @@ import { esc, TM, SESSION_TTL_MS, takeawayHtml, compareHtml, vsItem } from './mo
 
 const ACCOUNTS_KEY = 'financeCustomAccounts';
 
+/** A bank book's failed bill load is asked again after this long. */
+const BOOK_RETRY_MS = 60 * 1000;
+
 export const MoneyWorthAccounts = {
     /**
      * The shared accounts (#74, settings/accounts): read again each time Money opens
@@ -80,10 +83,18 @@ export const MoneyWorthAccounts = {
         if (!this.covered(from)) {
             if (peek) return { state: 'loading' };
             this.bookHistoryAsked = this.bookHistoryAsked || {};
-            if (!this.bookHistoryAsked[from]) {
-                this.bookHistoryAsked[from] = true;
-                ensureHistoryFrom(new Date(from)).then(() => { if (this.isOpen()) this.render(); })
-                    .catch(e => console.error('Money: loading bills for the bank book failed:', e));
+            const asked = this.bookHistoryAsked[from];
+            // Asked once; a failed load (offline, or the window not extended) is asked again after a minute
+            if (!asked || (asked.failed && Date.now() - asked.at >= BOOK_RETRY_MS)) {
+                this.bookHistoryAsked[from] = { at: Date.now(), failed: false };
+                const failed = () => { this.bookHistoryAsked[from] = { at: Date.now(), failed: true }; };
+                ensureHistoryFrom(new Date(from)).then(ok => {
+                    if (ok === false) failed();
+                    if (this.isOpen()) this.render();
+                }).catch(e => {
+                    failed();
+                    console.error('Money: loading bills for the bank book failed:', e);
+                });
             }
             return { state: 'loading' };
         }

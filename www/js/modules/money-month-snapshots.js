@@ -163,7 +163,8 @@ export const MoneyMonthSnapshots = {
      * 1 write, no read.
      */
     keepWorth(now = Date.now()) {
-        if (this.worthKeeping || !this.snapshotsLoaded || !this.writesSnapshots()) return;
+        // As rollNow: never a shared snapshot from cached bills that may miss other phones' (#59)
+        if (this.worthKeeping || !this.snapshotsLoaded || !this.writesSnapshots() || FirebaseService.dataFreshness?.() === 'cache') return;
         const k = monthKeyOf(now);
         const cur = this.snapshots?.[k];
         if (!cur || (typeof cur.m?.Wt === 'number' && now - cur.m.Wt < SNAPSHOT_ROLL_MS)) return;
