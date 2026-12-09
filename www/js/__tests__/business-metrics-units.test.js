@@ -5,7 +5,7 @@
  * (#160: these cases kill the mutants the oracle suites let through).
  */
 import {
-    bankBook, bankMovements, bookBoundary, bookAdjustment, accountEntry, accountAgeDays, oldAccounts, drawerTerm, accountId, accountsFromPhone, accountsList, accountsTotal, addsUp, belowCostSales, biggestChange,
+    bankBook, bankMovements, upiBook, bookBoundary, bookAdjustment, accountEntry, accountAgeDays, oldAccounts, drawerTerm, accountId, accountsFromPhone, accountsList, accountsTotal, addsUp, belowCostSales, biggestChange,
     billCount, billTime, change, comparisonRanges, customRangePreset, expenseCategories, itemSummary, lowProfitItems,
     MAX_WORTH_ACCOUNTS, moneySummary, netMoneyByDay, netWorth, outstandingTotals, overdueParties, partySummary, periodHasRecords,
     periodRange, profitPerDay, purchaseItems, recordTime, seasonIndex, seasonKgTotal, sharePct, soldKgByMonth,
@@ -752,6 +752,26 @@ describe('bank book (BANK-1…BANK-4, F1)', () => {
         expect(book.balance).toBe(10000 - 800 - 150 + 400 - 2000);
         expect(book.rows.map(r => r.balance)).toEqual([9200, 9050, 9450, 7450]);
         expect(bankBook({ balance: 10000, asOf: '2026-11-30' }, src(), at(4, 0)).balance).toBe(10000 + 500 - 800 - 150 + 400 - 2000);
+    });
+
+    test('BANK-UPI (D-054, money-A MA-1): two "Bank, with UPI" books count online money once, in the default one', () => {
+        const list = accountsList({
+            a: { name: 'Axis', balance: 10000, type: 'asset', asOf: '2026-11-30', book: true },
+            b: { name: 'Bank of Baroda', balance: 20000, type: 'asset', asOf: '2026-11-30', book: true },
+            c: { name: 'AU Bank', balance: 5000, type: 'asset', asOf: '2026-12-08', book: true }
+        });
+        // unmarked: the book opened first keeps the online money, whatever the new one is called
+        expect(upiBook(list)).toEqual({ id: 'a', books: 3, choose: true });
+        const moved = 500 - 800 - 150 + 400 - 2000;
+        const balances = list.map(a => bankBook(a, src(), at(4, 0), { online: a.id === upiBook(list).id }).balance);
+        expect(list.map(a => a.id)).toEqual(['c', 'a', 'b']);
+        expect(balances).toEqual([5000, 10000 + moved, 20000]);
+        expect(balances.reduce((s, x) => s + x, 0)).toBe(35000 + moved);
+        // the one marked upi wins, and then nothing is asked
+        const marked = accountsList({ ...Object.fromEntries(list.map(a => [a.id, a])), b: { name: 'Bank of Baroda', balance: 20000, type: 'asset', asOf: '2026-11-30', book: true, upi: true } });
+        expect(upiBook(marked)).toEqual({ id: 'b', books: 3, choose: false });
+        expect(upiBook(accountsList({ a: list[0] }))).toEqual({ id: 'a', books: 1, choose: false });
+        expect(accountEntry({ name: 'Axis', balance: 1, asOf: '2026-11-30', book: true, upi: true }, '2026-12-09').entry.upi).toBe(true);
     });
 
     test('BANK-1: a balance saved on its own day is true at that moment (later money that day counts, earlier not)', () => {

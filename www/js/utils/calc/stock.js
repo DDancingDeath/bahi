@@ -143,15 +143,20 @@ export function adjustItemStock(entry) {
 }
 
 /**
- * S5: value of a stock adjustment on its history card: its quantity × its own
- * rate, else the item's current average rate. null when the quantity is not
- * recorded or no rate is known.
+ * S5: value of a stock adjustment on its history card: the kg it changed × its own
+ * rate, else the item's current average rate. A "set" is valued by its change
+ * (newStock − previousStock, D-054), never the whole stock. null when the change
+ * is not recorded or no rate is known.
  * @param {Rec} adj stock adjustment
  * @param {Object<string, {rate: number}>} stock current stock (by item id, legacy: name)
  * @returns {{rate: number, value: ?number, rounded: ?number}} rate shown (0 = none), value and its whole rupees
  */
 export function adjustmentValue(adj, stock) {
-    const quantity = adj.quantity !== undefined ? adj.quantity : 'Unknown';
+    const before = Number(adj.previousStock);
+    const after = Number(adj.newStock);
+    const quantity = adj.adjustType === 'set'
+        ? (Number.isFinite(before) && Number.isFinite(after) ? Math.round((after - before) * 1000) / 1000 : 'Unknown')
+        : (adj.quantity !== undefined ? adj.quantity : 'Unknown');
     const adjustmentRate = adj.rate || 0;
     const stockKey = adj.itemId || adj.itemName;
     const currentStockRate = stock?.[stockKey]?.rate || 0;

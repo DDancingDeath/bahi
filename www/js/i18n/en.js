@@ -3483,6 +3483,7 @@ export default {
     'ui.money.acc_book': "Bank, with UPI",
     'ui.money.book_help': "Bank, with UPI: online sales and dues received come in; online purchases, dues paid, expenses and withdrawals go out. A balance for today is the balance now; for an earlier day, that day's closing balance.",
     'ui.money.book_from': "UPI · from {day}",
+    'ui.money.upi_goes_to': "Online money goes to",
     'ui.money.book_sale': "Sale",
     'ui.money.book_purchase': "Purchase",
     'ui.money.book_dueReceived': "Due received",

@@ -222,8 +222,14 @@ async function referenceCalculateStock() {
                     stock[key].quantity = newQty;
                     if (newQty <= 0) {
                         stock[key].totalValue = 0;
-                    } else if (adjRate > 0) {
+                    } else if (adjRate > 0 && (adj.reasonCode === 'opening' || prevQty <= 0)) {
                         stock[key].totalValue = newQty * adjRate;
+                    } else if (adjRate > 0 && newQty > prevQty) {
+                        // D-054: the rate is the cost of the kg added; the stock on hand keeps its average
+                        const avg = prevQty > 0 && prevTotal > 0 ? prevTotal / prevQty : 0;
+                        stock[key].totalValue = prevQty * avg + (newQty - prevQty) * adjRate;
+                    } else if (adjRate > 0) {
+                        stock[key].totalValue = newQty * (prevQty > 0 && prevTotal > 0 ? prevTotal / prevQty : 0);
                     } else {
                         // No rate supplied — carry the previous average
                         // rate over to the new quantity. If we had no

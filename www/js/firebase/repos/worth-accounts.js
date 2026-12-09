@@ -39,7 +39,7 @@ export const worthAccountMethods = {
      */
     saveWorthAccount(id, entry) {
         // A merge keeps fields the new entry no longer has: a book turned plain (or a dropped `at`) removes them
-        const gone = Object.fromEntries(['asOf', 'book', 'at', 'adj'].filter(k => !(k in entry)).map(k => [k, firebase.firestore.FieldValue.delete()]));
+        const gone = Object.fromEntries(['asOf', 'book', 'at', 'adj', 'upi'].filter(k => !(k in entry)).map(k => [k, firebase.firestore.FieldValue.delete()]));
         return accountsRef(this.db).set({ accounts: { [id]: { ...entry, ...gone } }, changedId: id, ...stamp() }, { merge: true });
     },
 

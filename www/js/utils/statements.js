@@ -73,10 +73,11 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
         });
         totals.expenses += amount;
     });
+    // Withdrawals come from the bank, not the drawer (D-042): online, as the bank book (BANK-2) and Money read them
     (src.withdrawals || []).forEach((/** @type {Rec} */ w) => {
         const t = recTime(w);
         if (t === null || t < from || t >= to) return;
-        rows.push({ t, kind: 'withdrawal', billNo: '', party: String(w.person || '').trim(), amount: num(w.amount), cash: num(w.amount), online: 0, due: 0, note: String(w.purpose || ''), category: '', memo: String(w.purpose || '') });
+        rows.push({ t, kind: 'withdrawal', billNo: '', party: String(w.person || '').trim(), amount: num(w.amount), cash: 0, online: num(w.amount), due: 0, note: String(w.purpose || ''), category: '', memo: String(w.purpose || '') });
         totals.withdrawals += num(w.amount);
     });
     const bills = { purchase: src.purchases || [], retail: src.retailSales || [], wholesale: src.wholesaleSales || [] };

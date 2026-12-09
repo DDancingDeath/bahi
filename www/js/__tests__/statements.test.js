@@ -89,6 +89,13 @@ describe('statements close on their home figures', () => {
         expect(acc.map(r => r.difference).sort()).toEqual([-3, 4]);
     });
 
+    test('H3 (D-042, statements-A SA-1, cross F1): a withdrawal is online (bank) in the day book and the accountant CSV, never cash', () => {
+        const at = DAY[0] + 3600000;
+        const src = { purchases: [], retailSales: [], wholesaleSales: [], expenses: [], withdrawals: [{ id: 'w', date: new Date(at).toISOString(), amount: 5000, purpose: 'Home' }] };
+        expect(dayBook(src, { from: DAY[0], to: DAY[1] }).rows[0]).toMatchObject({ kind: 'withdrawal', amount: 5000, cash: 0, online: 5000 });
+        expect(accountantLines(src, { from: DAY[0], to: DAY[1] })[0]).toMatchObject({ entry: 'withdrawal', cash: 0, online: 5000, payment: 5000 });
+    });
+
     test('party ledger (ST3) closes on Outstanding for every party (customers and suppliers)', () => {
         ['customer', 'supplier'].forEach(kind => {
             partyChoices(data, kind).forEach(p => {
