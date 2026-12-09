@@ -862,7 +862,9 @@ export function seasonWindow(now, months = 24) {
 
 /**
  * I5 input: kg sold (retail + wholesale) per item and 'YYYY-MM' from rateStats
- * year docs (RT4 months), only the months inside `span` when one is given.
+ * year docs (RT4 months), only the months inside `span` when one is given. With a span,
+ * every month from the item's first month in rateStats (any line, also before the span)
+ * to the span's end is present, 0 when nothing sold (M4: a month with no sale counts).
  * @param {?Array<?{itemId?: string, months?: Rec}>|undefined} docs
  * @param {?{first: string, last: string}} [span] seasonWindow()
  * @returns {Map<string, Object<string, number>>}
@@ -870,18 +872,34 @@ export function seasonWindow(now, months = 24) {
 export function soldKgByMonth(docs, span = null) {
     /** @type {Map<string, Object<string, number>>} */
     const out = new Map();
+    /** @type {Map<string, string>} */
+    const firstSeen = new Map();
     (docs || []).forEach(d => {
-        if (!d || !d.itemId) return;
+        const itemId = d?.itemId;
+        if (!d || !itemId) return;
         /** @type {Object<string, number>} */
-        const m = out.get(d.itemId) || {};
+        const m = out.get(itemId) || {};
         Object.entries(d.months || {}).forEach((/** @type {[string, *]} */ [k, b]) => {
             const key = String(k).replace(/^m/, '');
             if (!/^\d{4}-\d{2}$/.test(key)) return;
+            const seen = firstSeen.get(itemId);
+            if (!seen || key < seen) firstSeen.set(itemId, key);
             if (span && (key < span.first || key > span.last)) return;
             m[key] = (m[key] || 0) + (Number(b?.retail?.kg) || 0) + (Number(b?.wholesale?.kg) || 0);
         });
-        out.set(d.itemId, m);
+        out.set(itemId, m);
     });
+    if (span) {
+        const { first, last } = span;
+        out.forEach((m, itemId) => {
+            const from = firstSeen.get(itemId) || last;
+            for (let key = from > first ? from : first, i = 0; key <= last && i < 600; i++) {
+                if (!(key in m)) m[key] = 0;
+                const y = Number(key.slice(0, 4)); const mo = Number(key.slice(5, 7));
+                key = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
+            }
+        });
+    }
     return out;
 }
 
@@ -928,6 +946,7 @@ export function stockUpItems(rows, now = new Date(), { weeksAhead = 8 } = {}, cf
             const idx = r.index[mDate.getMonth()];
             if (idx !== null && idx >= cfg.seasonBusy) {
                 const weeksToBusy = Math.max(0, Math.round((mDate.getTime() - now.getTime()) / (7 * DAY_MS)));
+                if (weeksToBusy > weeksAhead) break;
                 const cover = r.weeklyKg > 0 ? round2(Math.max(0, r.qty) / r.weeklyKg) : null;
                 if (cover !== null && cover < weeksToBusy + 4) {
                     out.push({ ...r, busyMonth: mDate.getMonth(), weeksToBusy, coverWeeks: cover });

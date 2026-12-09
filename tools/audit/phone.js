@@ -827,9 +827,10 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
         const { totals, rows: bookRows } = dayBook(StatementsManager.src(), { from, to }, { personal: true, sessions: sessions.list });
         const page = 'Statements day book (phone)';
         const rows = [['ST1_sales', want.T2_sales, totals.sales], ['ST1_purchases', want.T1_purchases, totals.purchases],
-            ['ST1_expenses', r2(want.T4_businessExpenses + want.T5_personalExpenses), totals.expenses], ['ST1_withdrawals', wantW, totals.withdrawals],
+            ['ST1_expenses', want.T4_businessExpenses, totals.expenses], ['ST1_withdrawals', wantW, totals.withdrawals],
             ['ST1_dueReceived', want.T13_dueReceived, totals.dueReceived], ['ST1_duePaid', want.T14_duePaid, totals.duePaid]];
         rows.forEach(([spec, w, a]) => cmp(spec, page, P(key), w, a, null, to));
+        cmp('ST1_personal', page, P(key), want.T5_personalExpenses, totals.personal, null, to);
         cmp('ST1_saleCount', page, P(key), want.T2_saleCount, totals.salesCount, null, to, 'count');
         // Each due payment of the day listed once: bill entries and every session's legs that day, de-duplicated by id.
         const dues = O.duePaymentsIn({ purchase: now.purchases, retail: now.retailSales, wholesale: now.wholesaleSales }, sess, [from, to]);
