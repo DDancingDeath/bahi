@@ -866,7 +866,7 @@ export class StockManager {
         const adjustType = Helpers.getInputText('adjustType');
         // NaN when blank, so an empty box can't become "set stock to 0"
         const quantity = Helpers.getInputNumber('adjustQuantity', NaN);
-        const rate = Helpers.getInputNumber('adjustRate');
+        const typedRate = Helpers.getInputNumber('adjustRate');
         const reasonCode = Helpers.getInputText('adjustReasonCode');
         const reasonNote = Helpers.getInputText('adjustReason');
 
@@ -877,7 +877,11 @@ export class StockManager {
         }
 
         const currentStock = AppState.stock[item.id]?.quantity || 0;
-        const plan = planStockAdjustment({ adjustType, quantity, currentStock, reasonCode, reasonNote, rate });
+        // H4 (D-054): kg added with the cost box empty cost the average cost now (else the last
+        // purchase rate, else the catalogue rate), as Reverse and Stock count do, never ₹0
+        const addsKg = adjustType === 'add' || (adjustType === 'set' && quantity > currentStock);
+        const rate = typedRate > 0 || !addsKg ? typedRate : this.restockRate(item);
+        const plan = planStockAdjustment({ adjustType, quantity, currentStock, reasonCode, reasonNote, rate: typedRate });
         this.markReasonError(plan.ok ? '' : plan.error);
         if (!plan.ok) {
             UIManager.showToast(plan.error);

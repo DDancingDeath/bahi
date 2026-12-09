@@ -7,7 +7,7 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [stock.
 | Quantity (S1) | All purchases added, sales taken out, corrections applied, in time order. Opening stock is a correction with its cost per kg. |
 | Average rate (S2) | The average cost after all of that, shown to at most one decimal ("Avg cost ₹19.3/kg"). |
 | Value per item, total value (S3, S4) | Quantity × average rate; the total is their sum. |
-| Adjustment value (S5) | Quantity of a correction × its rate (or today's average rate). |
+| Adjustment value (S5) | The kg a correction changed × its rate (or today's average rate); a "Set to" shows the value of the change, not of the whole stock. An Add with no cost per kg is saved at the average cost now. |
 | Adjust: reason and note (2026-12-04) | One row: a **Reason** dropdown (Physical count, Damaged, Theft or loss, Opening stock, Other) and the note beside it (one under the other only on the narrowest phones). A reason is required (nothing chosen at first; "Set opening stock" chooses Opening stock); Other needs a note. A refused save marks and focuses the field to fix. |
 | "A bill has a doubtful rate" (BF-USUAL; owner and managers) | A loaded purchase with a line at least 5× (or at most ⅕ of) the item's rate on Items & rates, e.g. ₹2,400/kg against ₹24/kg. Such a bill moves the average rate and the value. One line in **Needs attention** ("⚠ 4 bills: doubtful rate"); ⓘ shows the item and both rates, **Open ›** shows the newest such bill to correct (Edit) or keep. |
 | Dead stock value (S6) | Value of items with stock and no sale in the chosen days. The Not selling list shows the oldest last sale first (no sale in the loaded bills first), then the oldest last purchase, then the higher value. |

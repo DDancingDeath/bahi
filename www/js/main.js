@@ -79,7 +79,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261209g-calc-ledger';
+const BUILD_ID = '20261209h-calc-stock-bank';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1588,7 +1588,7 @@ window.app = {
         ...Object.fromEntries(['setSection', 'setPreset', 'step', 'loadOlder', 'buildHistory', 'toggleWithdrawalForm',
             'saveWithdrawal', 'saveAccount', 'removeAccount', 'toggleAccountForm', 'editAccount', 'useThisPhonesAccounts', 'render',
             'setCompare', 'applyDates', 'applySaved', 'saveRange', 'removeRange', 'shareSummary', 'printSummary', 'toggleCompare', 'openLabourDay',
-            'openBook', 'openBookBill', 'adjustBook', 'editBook', 'labourBack', 'openStatement']
+            'openBook', 'openBookBill', 'adjustBook', 'editBook', 'setUpiAccount', 'labourBack', 'openStatement']
             .map(name => [name, (...args) => loadMoney().then(m => m[name](...args))]))
     },
     // Insights (redesign §5.3): insights.js is imported on first use

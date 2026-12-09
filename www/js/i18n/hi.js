@@ -3483,6 +3483,7 @@ export default {
     'ui.money.acc_book': "बैंक, UPI के साथ",
     'ui.money.book_help': "बैंक, UPI के साथ: ऑनलाइन बिक्री और मिला बकाया जुड़ता है; ऑनलाइन ख़रीद, दिया बकाया, खर्च और निकासी घटते हैं। आज की रकम अभी की रकम है; पिछले दिन की रकम उस दिन के अंत की।",
     'ui.money.book_from': "UPI · {day} से",
+    'ui.money.upi_goes_to': "ऑनलाइन पैसा इस खाते में",
     'ui.money.book_sale': "बिक्री",
     'ui.money.book_purchase': "ख़रीद",
     'ui.money.book_dueReceived': "बकाया मिला",

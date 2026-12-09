@@ -13,7 +13,7 @@ import { t, tn, getLang } from '../i18n/index.js';
 import { formatMonth, formatDay, monthStart, parseLocalDate, toLocalISODate, rangeChunks } from '../utils/dates.js';
 import {
     outstandingTotals, netWorth, accountsTotal, accountsList, accountEntry, accountsFromPhone, MAX_WORTH_ACCOUNTS,
-    DRAWER_MAX_AGE_DAYS, oldAccounts, accountAgeDays, bankBook, bookBoundary, bookAdjustment, MAX_BANK_ADJUSTMENTS
+    DRAWER_MAX_AGE_DAYS, oldAccounts, accountAgeDays, bankBook, bookBoundary, bookAdjustment, MAX_BANK_ADJUSTMENTS, upiBook
 } from '../utils/business-metrics.js';
 import { ensureHistoryFrom } from '../utils/history-window.js';
 import { moneyText } from '../utils/money.js';
@@ -106,7 +106,8 @@ export const MoneyWorthAccounts = {
             wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory, purchases: AppState.purchaseHistory,
             expenses: AppState.expensesHistory, withdrawals: AppState.withdrawalsHistory, sessions: parts.flatMap(p => p.list)
         };
-        const book = bankBook(a, src, end);
+        // BANK-UPI (D-054): online money goes to one book only, so two "Bank, with UPI" accounts never count it twice
+        const book = bankBook(a, src, end, { online: a.id === upiBook(this.sharedAccounts.list).id });
         return book ? { state: 'ready', ...book } : null;
     },
 
@@ -201,7 +202,7 @@ export const MoneyWorthAccounts = {
         const before = editing ? this.sharedAccounts.map[editing] : null;
         const e = accountEntry({
             name: document.getElementById('moneyAccName')?.value, balance: document.getElementById('moneyAccBalance')?.value, asOf,
-            type: type === 'liability' ? 'liability' : 'asset', book: type === 'book', adj: before?.adj
+            type: type === 'liability' ? 'liability' : 'asset', book: type === 'book', adj: before?.adj, upi: before?.upi === true
         }, today);
         if (!e) { UIManager.showToast(t('msg.common.enter_valid_amount'), 'error'); return; }
         // BANK-1: the opening keeps its save time while its day and balance are unchanged; a new one for today is now
@@ -224,6 +225,22 @@ export const MoneyWorthAccounts = {
             this.setLocalAccount(renamed, null);
             Promise.resolve(FirebaseService.removeWorthAccount(renamed)).catch(err => this.accountWriteFailed(err));
         }
+        this.render();
+    },
+
+    /** BANK-UPI (D-054): marks the book online money goes to; the other books lose the mark. */
+    setUpiAccount(id) {
+        const map = this.sharedAccounts.map || {};
+        if (!this.canEditAccounts() || this.sharedAccounts.state !== 'ready' || !map[id]?.book) return;
+        Object.entries(map).forEach(([key, a]) => {
+            if (!a?.book) return;
+            const want = key === id;
+            if ((a.upi === true) === want) return;
+            const entry = { ...a };
+            if (want) entry.upi = true; else delete entry.upi;
+            this.setLocalAccount(key, entry);
+            Promise.resolve(FirebaseService.saveWorthAccount(key, entry)).catch(err => this.accountWriteFailed(err));
+        });
         this.render();
     },
 
@@ -408,6 +425,16 @@ export const MoneyWorthAccounts = {
                 : list.length
                     ? list.map(accRow).join('')
                     : emptyState({ icon: 'card', title: t('ui.money.no_accounts') }));
+        // BANK-UPI (D-054): with more than one "Bank, with UPI", one line says (and lets the owner choose) where online money goes
+        const upi = list ? upiBook(list) : null;
+        const books = list ? list.filter(a => a.book) : [];
+        this.html('moneyUpiChoice', seeAccounts && upi && upi.books > 1
+            ? `<div class="row ins-line${upi.choose ? ' tone-warn' : ''}" data-upi-choice><span class="row-main">${esc(t('ui.money.upi_goes_to'))}</span>`
+                + (edit && state === 'ready'
+                    ? `<select class="input" aria-label="${esc(t('ui.money.upi_goes_to'))}" data-onchange="money.setUpiAccount(this.value)">${upi.choose ? '<option value="" selected disabled>—</option>' : ''}${books.map(a => `<option value="${esc(a.id)}"${!upi.choose && a.id === upi.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select>`
+                    : `<span class="row-amt">${esc(books.find(a => a.id === upi.id)?.name || '')}</span>`)
+                + '</div>'
+            : '');
         // F1: a gentle, closed nudge when a balance is over a week old (or has no date)
         const oldest = old.reduce((a, x) => Math.max(a, accountAgeDays(x.asOf, now) ?? Infinity), 0);
         this.html('moneyAccountsNudge', seeAccounts && old.length ? warningHtml({

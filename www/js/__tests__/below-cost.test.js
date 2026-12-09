@@ -75,13 +75,16 @@ describe('I8-DOUBT: no precise loss when the cost is doubtful', () => {
         expect(r.uncertain).toEqual([{ itemKey: 'dal', item: 'Moong dal', itemHi: 'मूंग दाल', times: 2, qty: 7, reason: 'doubtful-rate', billId: 'p1', billNo: 'P20261114-001' }]);
     });
 
-    test('the doubt ends when that stock is sold out or "set" with a rate; a real loss is then counted', () => {
+    test('the doubt ends when that stock is sold out or set as Opening stock with a rate; a real loss is then counted', () => {
         const fine = { id: 'p2', timestamp: at(4), items: [dal(10, 100, 1000)] };
         const soldOut = run({ purchases: [typo, fine], retailSales: [sale('s1', 2, 30), sale('s5', 5, 1)] });
         expect(soldOut.sure).toEqual([{ itemKey: 'dal', item: 'Moong dal', itemHi: 'मूंग दाल', times: 1, qty: 1, lost: 4 }]);
         expect(soldOut.uncertain.map(u => [u.times, u.reason])).toEqual([[1, 'doubtful-rate']]);
-        const set = run({ purchases: [typo], retailSales: [sale('s5', 5, 1)], stockAdjustments: [{ id: 'a', timestamp: at(3), itemId: 'dal', itemName: 'Moong dal', adjustType: 'set', quantity: 30, rate: 100 }] });
+        const set = run({ purchases: [typo], retailSales: [sale('s5', 5, 1)], stockAdjustments: [{ id: 'a', timestamp: at(3), itemId: 'dal', itemName: 'Moong dal', adjustType: 'set', reasonCode: 'opening', quantity: 30, rate: 100 }] });
         expect(set.sure.map(s => s.lost)).toEqual([4]);
+        // D-054: a count with a rate prices only kg added, so the doubtful cost stays in doubt
+        const count = run({ purchases: [typo], retailSales: [sale('s5', 5, 1)], stockAdjustments: [{ id: 'a', timestamp: at(3), itemId: 'dal', itemName: 'Moong dal', adjustType: 'set', reasonCode: 'count', quantity: 30, rate: 100 }] });
+        expect(count.sure).toEqual([]);
         expect(set.uncertain).toEqual([]);
     });
 

@@ -1174,6 +1174,9 @@ function defineSuite(prefix) {
         await assertFails(doc('manager1').set({ accounts: { a3: { ...book, at: 'now' } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertFails(doc('manager1').set({ accounts: { a3: { ...book, adj: Array.from({ length: 25 }, () => ({ d: '2026-12-09', b: 1 })) } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertFails(doc('manager1').set({ accounts: { a3: { ...book, adj: { d: '2026-12-09' } } }, ...stamp('manager1', 'a3') }, { merge: true }));
+        // BANK-UPI (D-054): the book online money goes to carries upi: true, nothing else
+        await assertSucceeds(doc('manager1').set({ accounts: { a3: { ...book, upi: true } }, ...stamp('manager1', 'a3') }, { merge: true }));
+        await assertFails(doc('manager1').set({ accounts: { a3: { ...book, upi: 'yes' } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertSucceeds(doc('manager1').set({ accounts: { a3: FieldValue.delete() }, ...stamp('manager1', 'a3') }, { merge: true }));
         // one account per write, whole rupees, known fields, own uid, server time
         await assertFails(doc('manager1').set({ accounts: { a4: bank, a5: bank }, ...stamp('manager1') }, { merge: true }));

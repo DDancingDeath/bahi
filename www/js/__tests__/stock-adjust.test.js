@@ -132,6 +132,28 @@ describe('StockManager.applyStockAdjustment', () => {
         expect(saved.reason).toMatch(/Damaged/);
     });
 
+    test('H4 (D-054): "Add" with the cost box empty saves the average cost now, as Reverse and Stock count do', async () => {
+        fill('add', '5', 'count');
+        await StockManager.applyStockAdjustment();
+        expect(FirebaseService.startSaveStockAdjustment.mock.calls[0][0]).toMatchObject({ adjustType: 'add', quantity: 5, rate: 50 });
+        // a typed cost is kept
+        FirebaseService.startSaveStockAdjustment.mockClear();
+        document.getElementById('adjustRate').value = '42';
+        fill('add', '5', 'count');
+        await StockManager.applyStockAdjustment();
+        expect(FirebaseService.startSaveStockAdjustment.mock.calls[0][0].rate).toBe(42);
+    });
+
+    test('H4 (stock-A STK-A1): 100 kg bought at ₹20, then 50 kg added with no cost: 150 kg worth ₹3,000, not ₹2,000', () => {
+        const items = [{ id: 'w', name: 'Wheat' }];
+        const purchases = [{ id: 'p', timestamp: 1, grandTotal: 2000, items: [{ itemId: 'w', name: 'Wheat', qty: 100, rate: 20, total: 2000 }] }];
+        // what the form now saves: the average cost (₹20) in the rate
+        const stockAdjustments = [{ id: 's', itemId: 'w', itemName: 'Wheat', adjustType: 'add', quantity: 50, rate: 20, previousStock: 100, newStock: 150, timestamp: 2 }];
+        const s = computeStock({ purchases, wholesaleSales: [], retailSales: [], stockAdjustments }, items);
+        expect(s.w.quantity).toBe(150);
+        expect(Math.round(s.w.quantity * s.w.rate)).toBe(3000);
+    });
+
     test('no reason → nothing saved', async () => {
         fill('add', '5', '');
         await StockManager.applyStockAdjustment();

@@ -214,7 +214,8 @@ function costDoubtTracker(items, state) {
                 }
             } else if (ev.kind === 'adjustment') {
                 const type = ev.adj.adjustType;
-                if (type === 'set' && num(ev.adj.rate) > 0) delete doubt[key];
+                // Only a set that values all the stock at its rate (Opening stock, D-054) ends the doubt
+                if (type === 'set' && num(ev.adj.rate) > 0 && ev.adj.reasonCode === 'opening') delete doubt[key];
                 else if (type === 'add' && !(num(ev.adj.rate) > 0) && num(ev.adj.quantity) > 0 && !doubt[key]) doubt[key] = { reason: 'unknown-cost' };
             }
             const s = state[key];
