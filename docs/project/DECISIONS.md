@@ -76,6 +76,7 @@ this repo.
 | D-064 | Printed bill: Mixed language (English header, Hindi items and totals) by default, like the old app | Accepted |
 | D-065 | Money charts: Profit by month on its own card, Out first, Spending by month by category | Accepted |
 | D-067 | Ask is Gemini only and online only: the app's own cards as tools, figures only as references, Gemini's mic and voice | Accepted |
+| D-070 | Photo of weights: Camera or Gallery, crop before reading, photo closed to a thumbnail | Accepted |
 
 ---
 
@@ -482,3 +483,9 @@ this repo.
 - **Decision** The Rate box has no browser list (`list`): a tap opens the app's own list of the item's set rates (`ui/pick-list.js`, styled as the name suggestions), and typing keeps the number keypad and narrows the list. Item | Rate stays one row; Item is still the wider (flex 1.25 : 1) and Rate is at least 7.5rem, the same on Purchase, Retail sale, Wholesale and when a bill is edited.
 - **Consequences** The datalists stay as the lists billing.js fills and voice billing reads. No data or rules change.
 - **Confirmation** `billing-entry.test.js` (no `list`, one chevron, the list opens / narrows / fills, Rate's width rules), e2e `voice-billing.spec.js` (Item | Rate on one row at 360px).
+### D-070 — Photo of weights: Camera or Gallery, crop before reading, photo closed to a thumbnail
+- **Status** Accepted · **Date** 2026-12-09 · **Decider** Owner ("option to take it from the gallery too", "option to crop before processing, so the right area gets focussed", "the photo takes too much space") · **Related** D-015, D-033, #374, [photo-weights.md](../photo-weights.md), [calculations.md](../calculations.md) PW-4
+- **Context** The web opened only the camera (the APK asked Take / Choose); the whole photo was read, so a slip received on WhatsApp or a far shot gave the model a lot that was not weights; the photo filled the check sheet and the weights needed scrolling.
+- **Decision** Every device asks **Camera | Gallery** (file inputs with and without `capture`; no `@capacitor/camera`, no media permission: the WebView uses the system camera and photo picker). Then a **Crop** step: a box to drag or resize (touch and mouse), Turn 90°, Retake, Use; the box and turn are remembered per phone. Only the cropped part, at most 1600 px, is sent, as a canvas JPEG with no EXIF or location (D-033). In the check sheet the weights come first and the photo is a 56 px thumbnail beside "Photo ›", opening to at most 40% of the screen high.
+- **Consequences** Web code only: the current APK gets it with the web update, no new APK. One reading has one photo, so there is no list of photos to lay out.
+- **Confirmation** `photo-weights.test.js` (PW-4 maths, Camera / Gallery inputs, only the crop reaches the reader, the photo closed after a result).

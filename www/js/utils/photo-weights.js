@@ -226,6 +226,107 @@ export function fitWithin(width, height, max = PHOTO_MAX_SIDE) {
     return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
+/** Long side of the photo kept for the crop step, in px (the crop is then made at most PHOTO_MAX_SIDE). */
+export const CROP_SOURCE_MAX_SIDE = 2400;
+/** Smallest crop box side, as a share of the photo. */
+export const CROP_MIN = 0.08;
+/** The whole photo: [x0, y0, x1, y1], each 0–1 on the photo as shown (after the user's turns). */
+export const FULL_CROP = Object.freeze([0, 0, 1, 1]);
+
+/**
+ * @typedef {[number, number, number, number]} CropBox [x0, y0, x1, y1], 0–1 on the photo as shown
+ * @typedef {'move'|'nw'|'ne'|'sw'|'se'} CropHandle
+ */
+
+const unit = (/** @type {number} */ n) => Math.min(1, Math.max(0, n));
+
+/**
+ * PW-4: a crop box kept inside the photo, at least `min` on each side; anything unusable is the whole photo.
+ * @param {*} box
+ * @param {number} [min]
+ * @returns {CropBox}
+ */
+export function clampCropBox(box, min = CROP_MIN) {
+    if (!Array.isArray(box) || box.length !== 4 || !box.every(n => typeof n === 'number' && Number.isFinite(n))) return [0, 0, 1, 1];
+    let [x0, y0, x1, y1] = box.map(unit);
+    if (x1 < x0) [x0, x1] = [x1, x0];
+    if (y1 < y0) [y0, y1] = [y1, y0];
+    if (x1 - x0 < min) { x1 = Math.min(1, x0 + min); x0 = x1 - min; }
+    if (y1 - y0 < min) { y1 = Math.min(1, y0 + min); y0 = y1 - min; }
+    return [x0, y0, x1, y1];
+}
+
+/**
+ * PW-4: the box after a drag of (dx, dy) (shares of the photo): `move` slides it inside the photo,
+ * a corner resizes it and never past the opposite corner (at least `min`).
+ * @param {CropBox} box
+ * @param {CropHandle} handle
+ * @param {number} dx
+ * @param {number} dy
+ * @param {number} [min]
+ * @returns {CropBox}
+ */
+export function dragCropBox([x0, y0, x1, y1], handle, dx, dy, min = CROP_MIN) {
+    if (handle === 'move') {
+        const mx = Math.min(1 - x1, Math.max(-x0, dx));
+        const my = Math.min(1 - y1, Math.max(-y0, dy));
+        return [x0 + mx, y0 + my, x1 + mx, y1 + my];
+    }
+    if (handle.includes('w')) x0 = Math.min(x1 - min, unit(x0 + dx));
+    if (handle.includes('e')) x1 = Math.max(x0 + min, unit(x1 + dx));
+    if (handle.includes('n')) y0 = Math.min(y1 - min, unit(y0 + dy));
+    if (handle.includes('s')) y1 = Math.max(y0 + min, unit(y1 + dy));
+    return [x0, y0, x1, y1];
+}
+
+/**
+ * PW-4: the box on the photo turned a further 90° clockwise, so the same part stays chosen.
+ * @param {CropBox} box
+ * @returns {CropBox}
+ */
+export function turnCropBox([x0, y0, x1, y1]) {
+    return [1 - y1, x0, 1 - y0, x1];
+}
+
+/**
+ * PW-4: the pixels of the photo (as loaded, not turned) inside a box drawn on the photo turned
+ * `rotation` clockwise.
+ * @param {CropBox} box
+ * @param {0|90|180|270} rotation
+ * @param {number} width - the photo as loaded
+ * @param {number} height
+ * @returns {{sx: number, sy: number, sw: number, sh: number}}
+ */
+export function cropRegion(box, rotation, width, height) {
+    const [u0, v0, u1, v1] = clampCropBox(box, 0);
+    /** @type {[number, number, number, number]} x0, x1, y0, y1 on the unturned photo, 0–1 */
+    let r;
+    if (rotation === 90) r = [v0, v1, 1 - u1, 1 - u0];
+    else if (rotation === 180) r = [1 - u1, 1 - u0, 1 - v1, 1 - v0];
+    else if (rotation === 270) r = [1 - v1, 1 - v0, u0, u1];
+    else r = [u0, u1, v0, v1];
+    const sx = Math.round(r[0] * width);
+    const sy = Math.round(r[2] * height);
+    return {
+        sx,
+        sy,
+        sw: Math.max(1, Math.min(width - sx, Math.round(r[1] * width) - sx)),
+        sh: Math.max(1, Math.min(height - sy, Math.round(r[3] * height) - sy))
+    };
+}
+
+/**
+ * PW-4: size of the picture made from a region turned `rotation` clockwise, the long side at most `max`.
+ * @param {{sw: number, sh: number}} region
+ * @param {0|90|180|270} rotation
+ * @param {number} [max]
+ * @returns {{width: number, height: number}}
+ */
+export function croppedSize({ sw, sh }, rotation, max = PHOTO_MAX_SIDE) {
+    const sideways = rotation === 90 || rotation === 270;
+    return fitWithin(sideways ? sh : sw, sideways ? sw : sh, max);
+}
+
 /**
  * Is this the model's free daily limit (HTTP 429 / RESOURCE_EXHAUSTED)?
  * @param {*} err

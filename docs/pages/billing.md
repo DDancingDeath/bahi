@@ -138,10 +138,11 @@ While a bill is being typed:
   after listening. In the Android app the first press asks for the microphone. See
   [voice-billing.md](../voice-billing.md).
 - **Photo of weights** (PW-1; Purchase only; hidden until the owner switches it on in
-  Settings › Billing tools › Photo of weights): tap the camera button beside the weight box
-  and photograph the handwritten weight sheet. The app reads the weights and shows them
-  for checking: the photo with a numbered box on each weight, then the weights in the
-  same order. Yellow ones were not clear; crossed-out ones are listed apart and left out.
+  Settings › Billing tools › Photo of weights): tap the camera button beside the weight box,
+  pick **Camera** or **Gallery**, then **Crop** to the weights (drag the box or a corner,
+  Turn 90°; the box is remembered on the phone) and **Use**. Only that part is read. The
+  weights are shown for checking, with the photo as a small thumbnail ("Photo ›" opens it,
+  with a numbered box on each weight), then the weights in the same order. Yellow ones were not clear; crossed-out ones are listed apart and left out.
   Each weight can be changed or removed and more can be added; the bag count and total
   are shown, and checked against a total or bag count written on the sheet. A bag over
   100 kg is asked as when typed (BF-BAGCHECK). **Add N weights** only puts them into the

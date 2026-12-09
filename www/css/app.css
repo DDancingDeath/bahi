@@ -6192,6 +6192,110 @@ select.voice-unclear {
   margin: var(--sp-2) 0;
 }
 
+/* The photo under the weights: a thumbnail beside "Photo ▸" until opened, then at most 40% of the screen high */
+.pw-photo-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+
+.pw-photo-wrap > .pw-photo {
+  margin: 0;
+  cursor: pointer;
+}
+
+.pw-photo-wrap .pw-photo-img {
+  height: 56px;
+  width: auto;
+  max-height: none;
+}
+
+.pw-photo-wrap:not(.is-open) .pw-boxes {
+  display: none;
+}
+
+.pw-photo-wrap.is-open > .pw-photo {
+  flex-basis: 100%;
+  cursor: auto;
+}
+
+.pw-photo-wrap.is-open .pw-photo-img {
+  height: auto;
+  max-height: 40vh;
+  margin: 0 auto;
+}
+
+.pw-photo-open .pw-chev {
+  display: inline-flex;
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.pw-photo-open[aria-expanded="true"] .pw-chev {
+  transform: rotate(90deg);
+}
+
+/* Crop step (PW-4): drag the box, or a corner to resize it; outside the box is dimmed */
+.pw-crop-frame {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  border-radius: var(--r-control);
+}
+
+.pw-crop-img {
+  display: block;
+  max-width: 100%;
+  max-height: 55vh;
+  width: auto;
+  height: auto;
+}
+
+.pw-crop-sel {
+  position: absolute;
+  top: var(--pw-top);
+  left: var(--pw-left);
+  width: var(--pw-w);
+  height: var(--pw-h);
+  border: 2px solid var(--accent);
+  outline: 100vmax solid var(--scrim);
+  cursor: move;
+}
+
+.pw-crop-handle {
+  position: absolute;
+  width: var(--sp-8);
+  height: var(--sp-8);
+}
+
+.pw-crop-handle::after {
+  content: "";
+  position: absolute;
+  inset: var(--sp-2);
+  border-radius: var(--r-round);
+  background: var(--accent);
+}
+
+.pw-crop-handle.is-nw { top: 0; left: 0; cursor: nwse-resize; }
+.pw-crop-handle.is-ne { top: 0; right: 0; cursor: nesw-resize; }
+.pw-crop-handle.is-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.pw-crop-handle.is-se { bottom: 0; right: 0; cursor: nwse-resize; }
+
+/* Source choice: Camera | Gallery on one row */
+.pw-sources {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.pw-sources > .pw-source {
+  flex: 1 1 0;
+}
+
 /* ---- css/totals.css ---- */
 /* -------------------- BILL TOTALS -------------------- */
 .bill-totals {
