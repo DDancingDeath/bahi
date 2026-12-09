@@ -16,7 +16,7 @@
 import { AppState } from '../utils/state.js';
 import { formatDayTime } from './dates.js';
 import { eventTime } from './stock-replay.js';
-import { formatKg, isActiveBill } from './money.js';
+import { countsInFigures, formatKg } from './money.js';
 
 /**
  * "≈ approximate stock (updated <time>)" label (member device, stale stock
@@ -231,7 +231,7 @@ export function firstStockTimes({ purchases = [], stockAdjustments = [] } = {}, 
         if (!out.has(key) || ms < /** @type {number} */ (out.get(key))) out.set(key, ms);
     };
     (purchases || []).forEach(bill => {
-        if (!isActiveBill(bill) || bill.openingBalance) return;
+        if (!countsInFigures(bill) || bill.openingBalance) return;
         const t = eventTime(bill);
         (Array.isArray(bill.items) ? bill.items : []).forEach(line => {
             if (line && lineQty(line) > 0) note(resolveKey(line, catalogue), t);

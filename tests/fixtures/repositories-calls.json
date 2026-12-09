@@ -4446,7 +4446,7 @@
       "tx.set",
       "ref(dev_stockCheckpoints/current)",
       {
-        "formatVersion": 5,
+        "formatVersion": 6,
         "asOf": 1788201000000,
         "state": [
           {
@@ -6838,7 +6838,7 @@
       "tx.set",
       "ref(dev_stockCheckpoints/current)",
       {
-        "formatVersion": 5,
+        "formatVersion": 6,
         "asOf": 1788201000000,
         "state": [
           {
@@ -7264,7 +7264,7 @@
       "tx.set",
       "ref(dev_stockCheckpoints/current)",
       {
-        "formatVersion": 5,
+        "formatVersion": 6,
         "asOf": 1790793000000,
         "state": [
           {

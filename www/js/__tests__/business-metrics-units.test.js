@@ -7,11 +7,16 @@
 import {
     bankBook, bankMovements, bookBoundary, bookAdjustment, accountEntry, accountAgeDays, oldAccounts, drawerTerm, accountId, accountsFromPhone, accountsList, accountsTotal, addsUp, belowCostSales, biggestChange,
     billCount, billTime, change, comparisonRanges, customRangePreset, expenseCategories, itemSummary, lowProfitItems,
-    MAX_WORTH_ACCOUNTS, moneySummary, netMoneyByDay, netWorth, outstandingTotals, overdueParties, partySummary,
+    MAX_WORTH_ACCOUNTS, moneySummary, netMoneyByDay, netWorth, outstandingTotals, overdueParties, partySummary, periodHasRecords,
     periodRange, profitPerDay, purchaseItems, recordTime, seasonIndex, seasonKgTotal, sharePct, soldKgByMonth,
     stockUpItems, stoppedComingCheck, topShare, weeklyKgByItem, weeklyKgWindow
 } from '../utils/business-metrics.js';
 import { INSIGHTS_DEFAULTS } from '../utils/insights-config.js';
+import { dueRows } from '../utils/aging.js';
+import { todaySummary } from '../utils/calc/today.js';
+import { drawerDay } from '../utils/calc/cash.js';
+import { dayBook } from '../utils/statements.js';
+import { uncostedMaterial } from '../utils/finance-calc.js';
 
 const DAY = 86400000;
 const at = (day, hour = 10, month = 9, year = 2026) => new Date(year, month, day, hour).getTime();
@@ -230,7 +235,7 @@ describe('moneySummary: M1–M17 of a small week', () => {
             purchases: [{ id: 'p', timestamp: at(3), items: [line('rice', 'Rice', 10, 60)], grandTotal: 600 }]
         }, { from: at(1), to: at(5) });
         expect(m.caveats).toEqual([
-            { key: 'uncosted', ids: ['M2', 'M3', 'M6'], qty: 4, estimate: 240 },
+            { key: 'uncosted', ids: ['M2', 'M3', 'M6'], qty: 4, estimate: 240, items: [{ itemKey: 'rice', item: 'Rice', itemHi: 'चावल', qty: 4 }] },
             { key: 'gap', ids: ['M17'], gap: 240 }
         ]);
     });
@@ -296,9 +301,9 @@ describe('Items: I1, I2, I7, I8', () => {
             { id: 'w2', timestamp: at(3, 12), items: [line('rice', 'Rice', 1, 100)], total: 100 }
         ]
     };
-    const rice = { itemKey: 'rice', item: 'Rice', itemHi: 'चावल', adjustment: false };
-    const dal = { itemKey: 'dal', item: 'Dal', itemHi: 'Dal', adjustment: false };
-    const rest = { itemKey: '', item: '', itemHi: '', sales: -10, qty: 0, cogs: 0, profit: -10, per100: expect.any(Number), retail: -10, wholesale: 0, adjustment: true };
+    const rice = { itemKey: 'rice', item: 'Rice', itemHi: 'चावल', adjustment: false, costUnknown: false };
+    const dal = { itemKey: 'dal', item: 'Dal', itemHi: 'Dal', adjustment: false, costUnknown: false };
+    const rest = { itemKey: '', item: '', itemHi: '', sales: -10, qty: 0, cogs: 0, profit: -10, per100: expect.any(Number), retail: -10, wholesale: 0, adjustment: true, costUnknown: false };
 
     test('I1 / I2: sales, cost and profit per item, retail and wholesale apart, best profit first', () => {
         const m = moneySummary(data, ALL, { detail: true });
@@ -784,5 +789,100 @@ describe('bank book (BANK-1…BANK-4, F1)', () => {
         expect(e.adj).toHaveLength(24);
         expect(accountEntry({ name: 'SBI', balance: 100, asOf: '2026-12-01', book: true, at: at(2, 9) }, '2026-12-08').entry).not.toHaveProperty('at');
         expect(accountEntry({ name: 'Loan', balance: 100, type: 'liability', asOf: '2026-12-01', book: true }, '2026-12-08').entry).not.toHaveProperty('book');
+    });
+});
+
+describe('SAMPLE (D-049): demo bills and expenses count in no total', () => {
+    const real = {
+        retailSales: [{ id: 'r1', timestamp: at(2), items: [line('rice', 'Rice', 10, 50)], total: 500, payment: { cash: 300, online: 0, due: 200 } }],
+        purchases: [{ id: 'p1', timestamp: at(1), items: [line('rice', 'Rice', 20, 30)], grandTotal: 600, payment: { cash: 600, online: 0, due: 0 } }],
+        expenses: [{ id: 'e1', date: '2026-10-02', amount: 50, category: 'business', type: 'Tea' }]
+    };
+    const withSample = {
+        retailSales: [...real.retailSales, { id: 'sample_s1', sample: true, billNumber: 'R20261002-S01', timestamp: at(2, 11), items: [line('rice', 'Rice', 5, 60)], total: 300, payment: { cash: 100, online: 0, due: 200 },
+            payments: [{ id: 'sp', at: at(2, 12), cash: 50, online: 0 }] }],
+        purchases: [...real.purchases, { id: 'sample_p1', sample: true, timestamp: at(1, 11), items: [line('rice', 'Rice', 40, 10)], grandTotal: 400, payment: { cash: 0, online: 0, due: 400 } }],
+        expenses: [...real.expenses, { id: 'sample_e1', sample: true, date: '2026-10-02', amount: 70, category: 'business', type: 'Tea' }]
+    };
+    const day = { from: at(1, 0), to: at(3, 0) };
+
+    test('Money and Insights figures, stock and dues are the same with or without the SAMPLE records', () => {
+        const pick = (m) => ({ M1: m.M1, M2: m.M2, M4: m.M4.total, M6: m.M6.total, M14: m.M14, M16: m.M16, M17: m.M17, caveats: m.caveats });
+        const without = moneySummary({ items: ITEMS, base: FULL, ...real }, day);
+        expect(pick(moneySummary({ items: ITEMS, base: FULL, ...withSample }, day))).toEqual(pick(without));
+        expect(without.M1.total).toBe(500);
+        expect(outstandingTotals(withSample)).toEqual(outstandingTotals(real));
+        expect(dueRows(withSample, 'sale').map(r => r.id)).toEqual(['r1']);
+        expect(dueRows(withSample, 'purchase')).toEqual([]);
+    });
+
+    test('Today, the cash drawer and the day book (accountant CSV) leave them out', () => {
+        const bills = (src) => ({ retail: src.retailSales, purchase: src.purchases, wholesale: [] });
+        const today = new Date(2026, 9, 2, 18);
+        expect(todaySummary({ bills: bills(withSample), expenses: withSample.expenses, today }))
+            .toEqual(todaySummary({ bills: bills(real), expenses: real.expenses, today }));
+        expect(todaySummary({ bills: bills(real), expenses: real.expenses, today })).toMatchObject({ sales: 500, purchases: 0 });
+        // the SAMPLE bill's due payment also written as an open cash session's leg (same id)
+        const session = { id: 's', duePayments: [{ id: 'sp', type: 'received', cash: 50, online: 0, at: at(2, 12), billId: 'sample_s1' }] };
+        const real2 = drawerDay({ date: '2026-10-02', bills: bills(real), expenses: real.expenses });
+        expect(drawerDay({ date: '2026-10-02', bills: bills(withSample), expenses: withSample.expenses, session })).toEqual(real2);
+        expect(real2).toMatchObject({ cashSales: 300, businessExpenses: 50, dueReceived: 0 });
+        const book = dayBook(withSample, day);
+        expect(book.rows.map(r => r.billNo || r.kind)).not.toContain('R20261002-S01');
+        expect(book.totals).toEqual(dayBook(real, day).totals);
+    });
+});
+
+describe('UNCOSTED-MATERIAL (D-049): profit is an estimate only when enough was sold beyond stock', () => {
+    test('more than ₹1,000 or more than 5% of the period\'s sales', () => {
+        expect(uncostedMaterial({ qty: 0, revenue: 0 }, 1000)).toBe(false);
+        expect(uncostedMaterial({ qty: 2, revenue: 1000 }, 100000)).toBe(false);
+        expect(uncostedMaterial({ qty: 2, revenue: 1001 }, 100000)).toBe(true);
+        expect(uncostedMaterial({ qty: 1, revenue: 50 }, 1000)).toBe(false);
+        expect(uncostedMaterial({ qty: 1, revenue: 51 }, 1000)).toBe(true);
+        expect(uncostedMaterial(null, 1000)).toBe(false);
+    });
+
+    test('a little sold beyond stock: plain profit, no caveat; a lot: the caveat names the items; either way the item row has no profit', () => {
+        const sale = (id, kg, rate) => ({ id, timestamp: at(2), items: [line('rice', 'Rice', kg, rate)], total: kg * rate });
+        const stocked = { id: 'p', timestamp: at(1), items: [line('rice', 'Rice', 100, 40), line('dal', 'Dal', 100, 40)], grandTotal: 8000 };
+        const dal = { id: 'd', timestamp: at(2), items: [line('dal', 'Dal', 100, 60)], total: 6000 };
+        const r = { from: at(1, 0), to: at(5) };
+        // 101 kg rice from 100 in stock: 1 kg (₹50) beyond stock of ₹11,050 sales
+        const small = moneySummary({ items: ITEMS, base: FULL, purchases: [stocked], retailSales: [sale('s', 101, 50), dal] }, r, { detail: true });
+        expect(small.caveats.map(c => c.key)).not.toContain('uncosted');
+        expect(itemSummary(small).find(x => x.itemKey === 'rice')).toMatchObject({ costUnknown: true, profit: null, per100: null });
+        // 130 kg rice: 30 kg (₹1,500) beyond stock
+        const big = moneySummary({ items: ITEMS, base: FULL, purchases: [stocked], retailSales: [sale('s', 130, 50), dal] }, r, { detail: true });
+        expect(big.caveats.find(c => c.key === 'uncosted')).toMatchObject({ qty: 30, items: [{ itemKey: 'rice', item: 'Rice', itemHi: 'चावल', qty: 30 }] });
+        const rows = itemSummary(big);
+        expect(rows.find(x => x.itemKey === 'rice')).toMatchObject({ costUnknown: true, profit: null, per100: null, cogs: 4000 });
+        expect(rows.find(x => x.itemKey === 'dal')).toMatchObject({ costUnknown: false, profit: 2000 });
+    });
+});
+
+test('a busy period with one small item sold beyond stock: no period caveat, but that item\'s row is "Cost not known"', () => {
+    const big = { id: 'p', timestamp: at(1), items: [line('rice', 'Rice', 1000, 40)], grandTotal: 40000 };
+    const m = moneySummary({
+        items: ITEMS, base: FULL, purchases: [big],
+        retailSales: [{ id: 'a', timestamp: at(2), items: [line('rice', 'Rice', 1000, 50)], total: 50000 },
+            { id: 'b', timestamp: at(2), items: [line('dal', 'Dal', 15, 60)], total: 900 }]
+    }, { from: at(1, 0), to: at(5) }, { detail: true });
+    expect(m.caveats.map(c => c.key)).not.toContain('uncosted');
+    const rows = itemSummary(m);
+    expect(rows.find(x => x.itemKey === 'dal')).toMatchObject({ costUnknown: true, profit: null, per100: null, sales: 900 });
+    expect(rows.find(x => x.itemKey === 'rice')).toMatchObject({ costUnknown: false, profit: 10000 });
+});
+
+describe('CMP-EMPTY: a comparison period with no bill or expense has no baseline', () => {
+    test('computed figures and month snapshots', () => {
+        expect(periodHasRecords(moneySummary({ items: ITEMS, base: FULL }, { from: at(1), to: at(5) }))).toBe(false);
+        expect(periodHasRecords(moneySummary({ items: ITEMS, base: FULL, expenses: [{ id: 'e', date: '2026-10-02', amount: 5 }] }, { from: at(1), to: at(5) }))).toBe(true);
+        expect(periodHasRecords(moneySummary({ items: ITEMS, base: FULL, purchases: [{ id: 'p', timestamp: at(2), grandTotal: 90 }] }, { from: at(1), to: at(5) }))).toBe(true);
+        expect(periodHasRecords(null)).toBe(false);
+        expect(periodHasRecords({ M1: 0, M6: 0 })).toBe(false);
+        expect(periodHasRecords({ M1: 0, M1count: 0, M16: 0, M4: 0, M8: 0, M6: null })).toBe(false);
+        expect(periodHasRecords({ M1: 0, M6: -20 })).toBe(true);
+        expect(periodHasRecords({ M1: 1200, M6: 300 })).toBe(true);
     });
 });

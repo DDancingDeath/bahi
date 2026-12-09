@@ -25,7 +25,7 @@ import { historyLoadedFrom, isFullHistoryLoaded, ensureHistoryFrom } from '../ut
 import {
     moneySummary, periodRange, comparisonRanges, change, fiscalYearLabel, periodCompare, itemSummary,
     biggestChange, roundTo, sharePct, addsUp, netMoneyByDay, expensePer100Sales, drawerTerm, stepDayOrWeek,
-    dayOrWeekSpan, DRAWER_MAX_AGE_DAYS
+    dayOrWeekSpan, periodHasRecords, DRAWER_MAX_AGE_DAYS
 } from '../utils/business-metrics.js';
 import { insightsSettings } from '../utils/insights-config.js';
 import { getInsightsContext, setInsightsContext } from '../utils/insights-context.js';
@@ -399,14 +399,16 @@ export const MoneyManager = {
         return m;
     },
 
-    /** Figures for a comparison range: computed when loaded, else from month snapshots. */
+    /** Figures for a comparison range: computed when loaded, else from month snapshots; null when not known or empty (CMP-EMPTY). */
     figuresFor(r, now = new Date()) {
         if (!r) return null;
         if (this.covered(r.from)) {
             const m = this.summary(r);
+            if (!periodHasRecords(m)) return null;
             return { M1: m.M1.total, M4: m.M4.total, M6: m.M6.total, M14: m.M14, M16: m.M16.total, computed: true };
         }
-        return rangeFigures(this.snapshots, r.from, r.to);
+        const f = rangeFigures(this.snapshots, r.from, r.to);
+        return periodHasRecords(f) ? f : null;
     },
 
     /** Renders the open section. */
@@ -598,18 +600,21 @@ export const MoneyManager = {
     },
 
     /**
-     * One collapsed "⚠ Cost not known (n items) ▾" for goods sold before their purchase was written: the profit
-     * estimate (the uncosted caveat) and, when the Stock check is off too, why its ₹ is another number.
+     * One collapsed "⚠ Some items sold beyond stock: Gehu, Chaval… ▾" when enough was sold beyond the recorded stock
+     * to make profit an estimate (the uncosted caveat, UNCOSTED-MATERIAL); behind the tap, by how much and, when the
+     * Stock check is off too, why its ₹ is another number.
      */
     uncostedWarningHtml(m) {
         const c = (m.caveats || []).find(x => x.key === 'uncosted');
         if (!c) return '';
-        const items = new Set((m.detail?.stock?.uncosted || []).map(x => x.itemKey)).size;
+        const hi = getLang() === 'hi';
+        const names = (c.items || []).map(x => (hi ? x.itemHi || x.item : x.item)).filter(Boolean);
+        const shown = names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '');
         const line = (text) => `<p>${esc(screenMinus(text))}</p>`;
         const gap = this.stockGap(m);
         return warningHtml({
             key: 'money-cost-unknown', id: 'moneyCostWarn',
-            summary: esc(items ? tn('ui.money.cost_unknown_n', items) : t('ui.money.cost_unknown')),
+            summary: esc(shown ? t('ui.money.sold_beyond_stock', { items: shown }) : t('ui.money.cost_unknown')),
             body: [
                 line(t(`ui.money.caveat_${caveatKey(c)}`, { qty: c.qty, amount: formatAmount(c.estimate ?? 0) })),
                 gap === null ? '' : line(t('ui.money.cost_unknown_gap', { amount: formatAmount(gap) }))
@@ -664,7 +669,9 @@ export const MoneyManager = {
         const prevM = this.summary(prevR, { detail: true });
         if (prevM.M6.total === null) return null;
         const key = (x) => ({ ...x, key: x.itemKey });
-        const best = biggestChange(itemSummary(m).map(key), itemSummary(prevM).map(key), x => x.profit || 0);
+        // An item whose cost is not known (UNCOSTED-MATERIAL) in either period has no profit change to tell
+        const rows = (s) => itemSummary(s).filter(x => !x.costUnknown).map(key);
+        const best = biggestChange(rows(m), rows(prevM), x => x.profit || 0);
         if (!best || !best.key) return null;
         return { name: getLang() === 'hi' ? best.row.itemHi || best.row.item : best.row.item, diff: best.diff };
     },

@@ -315,6 +315,15 @@ describe('comparisons and takeaways', () => {
         expect(text('moneyWorthCompare')).toBe('');
     });
 
+    test('CMP-EMPTY: a period B with no bill or expense is "—", not ₹0 and a % change', () => {
+        setInsightsContext({ preset: 'this-month', compare: 'month:2026-06' });
+        MoneyManager.init('profit');
+        expect(MoneyManager.figuresFor(periodRange('month:2026-06', new Date(NOW)))).toBeNull();
+        const row = (id) => [...document.querySelectorAll(`#moneyCmpTable [data-cmp-row="${id}"] td`)].map(td => td.textContent);
+        ['M1', 'M16', 'M4', 'M6', 'M14'].forEach(id => expect(row(id).slice(2)).toEqual(['—', '—', '—']));
+        expect(row('M1')[1]).not.toBe('—');
+    });
+
     test('Today compares with yesterday and the same day last year', () => {
         setInsightsContext({ preset: 'today' });
         MoneyManager.init('profit');
@@ -426,12 +435,12 @@ describe('taps, caveats and checks', () => {
         const text = (id) => document.getElementById(id).textContent;
         expect(text('moneyProfitLabel')).toBe('Profit (estimate)');
         expect(text('moneyProfitEqLabel')).toBe('= Profit (estimate)');
-        // One collapsed "Cost not known (1 item)": the profit estimate and the Stock check's other ₹ explained inside (2026-12-04)
-        expect(text('moneyProfitCaveats')).toMatch(/^Cost not known \(1 item\)Cost not known for 12 kg sold before it was bought; profit may be about ₹\d+ too high\.The Stock check is off by ₹\d+ for the same reason/);
+        // One collapsed "Some items sold beyond stock: Dal": the profit estimate and the Stock check's other ₹ explained inside (D-049)
+        expect(text('moneyProfitCaveats')).toMatch(/^Some items sold beyond stock: DalCost not known for 12 kg sold before it was bought; profit may be about ₹\d+ too high\.The Stock check is off by ₹\d+ for the same reason/);
         expect(document.getElementById('moneyCostWarnBody').hidden).toBe(true);
         expect(document.querySelectorAll('#moneyProfitCaveats .page-warning')).toHaveLength(1);
         expect(document.querySelector('#moneyStockMovement .ins-stock-note').classList.contains('warn')).toBe(false);
-        expect(text('moneyStockMovement')).toMatch(/see Cost not known, above/);
+        expect(text('moneyStockMovement')).toMatch(/see the note above/);
         expect(text('moneyProfitTakeaway')).not.toMatch(/kg|cost/i);
         setLang('hi');
         try {

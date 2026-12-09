@@ -435,7 +435,7 @@ export const InsightsManager = {
             const cmp = arrow(change(x.sales, lyByKey.get(x.itemKey)?.sales ?? null));
             const cmpB = target ? arrow(bItems ? change(x.sales, bByKey.get(x.itemKey)?.sales ?? null) : null) : null;
             return `<tr data-item="${esc(x.itemKey)}"><td>${esc(nameOf(x))}</td><td class="num">${moneyHtml(x.sales, TM)}</td>`
-                + `${profitKnown ? `<td class="num" data-perm="profit">${moneyHtml(x.profit, TM)}</td><td class="num" data-perm="profit">${moneyHtml(x.per100 === null ? null : roundTo(x.per100, 1), 'per100')}</td>` : ''}`
+                + `${profitKnown ? `<td class="num" data-perm="profit">${x.costUnknown ? `<span class="ins-hint">${esc(t('ui.money.cost_unknown'))}</span>` : moneyHtml(x.profit, TM)}</td><td class="num" data-perm="profit">${moneyHtml(x.per100 === null ? null : roundTo(x.per100, 1), 'per100')}</td>` : ''}`
                 + `<td class="num ins-ly">${esc(cmp)}</td>`
                 + (cmpB === null ? '' : `<td class="num">${esc(cmpB)}</td>`) + '</tr>';
         }).join('');

@@ -6,7 +6,7 @@
 
 import { t } from '../i18n/index.js';
 import { splitBilingual } from '../i18n/localize.js';
-import { isActiveBill } from './money.js';
+import { countsInFigures } from './money.js';
 
 /**
  * Reason picker options (catalogue keys); `other` needs a note, `opening` a cost per kg.
@@ -147,9 +147,9 @@ export function reversalPlan(adj, currentStock) {
 export function lastPurchaseRate(item, purchases) {
     let best = { t: -Infinity, rate: 0 };
     (purchases || []).forEach(b => {
-        if (!isActiveBill(b)) return;
+        if (!countsInFigures(b)) return;
         const t = Number(b.timestamp) || 0;
-        (b.items || []).forEach(line => {
+        (b.items || []).forEach((/** @type {Rec} */ line) => {
             const rate = Number(line?.rate);
             const mine = line?.itemId ? line.itemId === item?.id : line?.name === item?.name;
             if (mine && rate > 0 && t >= best.t) best = { t, rate };

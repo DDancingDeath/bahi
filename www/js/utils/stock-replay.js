@@ -14,10 +14,10 @@
  */
 
 import { Helpers } from './helpers.js';
-import { isActiveBill, isOpeningRecord, toMoney } from './money.js';
+import { countsInFigures, isOpeningRecord, toMoney } from './money.js';
 
-/** Bump when the replay rules or the checkpoint layout change. 5: purchases at their saved line amount (#129). */
-export const STOCK_REPLAY_FORMAT = 5;
+/** Bump when the replay rules or the checkpoint layout change. 5: purchases at their saved line amount (#129). 6: SAMPLE bills left out (D-049). */
+export const STOCK_REPLAY_FORMAT = 6;
 
 /**
  * One replay step: a bill line (purchase or sale; source = purchase / wholesale / retail) or a stock adjustment.
@@ -126,7 +126,7 @@ export function collectEvents(sources, { from = -Infinity, to = Infinity } = {})
     const inRange = (/** @type {number} */ t) => t >= from && t < to;
     /** @type {(bills: Array<Rec>|undefined, kind: 'purchase'|'sale', source: string) => void} */
     const addBills = (bills, kind, source) => (bills || []).forEach(bill => {
-        if (!isActiveBill(bill) || !Array.isArray(bill.items) || isOpeningRecord(bill)) return;
+        if (!countsInFigures(bill) || !Array.isArray(bill.items) || isOpeningRecord(bill)) return;
         const t = eventTime(bill);
         if (!inRange(t)) return;
         bill.items.forEach((/** @type {Rec} */ item) => events.push({ t, kind, item, bill, source }));
@@ -419,12 +419,12 @@ export function deserializeState(entries) {
 /**
  * Stock-relevant fingerprint of a bill/adjustment: its event time and the
  * fields the replay reads. Payment-only edits keep the same fingerprint; a
- * voided bill (isActiveBill) has none, as if deleted.
+ * voided or SAMPLE bill (countsInFigures) has none, as if deleted.
  * @param {?Rec|undefined} record
  * @returns {string|null}
  */
 export function stockFingerprint(record) {
-    if (!isActiveBill(record)) return null;
+    if (!countsInFigures(record)) return null;
     const pick = (/** @type {*} */ o) => o && typeof o === 'object'
         ? [o.itemId ?? null, o.name ?? null, o.qty ?? null, o.quantity ?? null, o.rate ?? null, o.total ?? null, o.amount ?? null]
         : null;

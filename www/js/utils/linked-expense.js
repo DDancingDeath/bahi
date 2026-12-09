@@ -6,7 +6,7 @@
  * @module utils/linked-expense
  */
 
-import { isActiveExpense, isPersonalExpense, expenseMode } from './money.js';
+import { countsInFigures, isPersonalExpense, expenseMode } from './money.js';
 import { personalDayKey } from './personal-expenses.js';
 import { expenseDateFields } from './expense-entry.js';
 import { addLocalDays, parseLocalDate, toLocalISODate } from './dates.js';
@@ -34,7 +34,7 @@ export const isLinkedExpense = (e) => !!(e?.recurringBillId || e?.workerId);
 export const payExpenseId = (item, entry) => entry?.expenseId || item?.linked?.[entry?.id] || '';
 
 /**
- * "Already in Expenses": active business expenses not linked yet, within LINK_DAYS of `day`; the
+ * "Already in Expenses": business expenses that count (countsInFigures: not voided, not SAMPLE) not linked yet, within LINK_DAYS of `day`; the
  * same amount first, then the nearest day, then the newest.
  * @param {Array<*>} expenses
  * @param {{day: string, amount?: number}} want
@@ -46,7 +46,7 @@ export function linkCandidates(expenses, { day, amount }) {
     const at = (/** @type {string} */ d) => parseLocalDate(d)?.getTime() || 0;
     const gap = (/** @type {string} */ d) => Math.abs(at(d) - at(day));
     return (expenses || [])
-        .filter(e => e && e.id && isActiveExpense(e) && !isPersonalExpense(e) && !isLinkedExpense(e)
+        .filter(e => e && e.id && countsInFigures(e) && !isPersonalExpense(e) && !isLinkedExpense(e)
             && Number(e.amount) > 0 && Number.isInteger(Number(e.amount)) && expenseDayOf(e) >= from && expenseDayOf(e) <= to)
         .map(e => ({ e, same: Math.round(Number(e.amount)) === Math.round(Number(amount)) ? 0 : 1, gap: gap(expenseDayOf(e)) }))
         .sort((a, b) => a.same - b.same || a.gap - b.gap || (Number(b.e.timestamp) || 0) - (Number(a.e.timestamp) || 0))

@@ -827,7 +827,10 @@ Whether a bill counts anywhere is one predicate, `isActiveBill()` in
 `utils/money.js`: FirebaseService keeps voided bills out of AppState's bill
 lists (History gets them from `FirebaseService.voidedBills()`), and every
 calculation that reads bills checks it too (`activeBills()` / `activityBills()`,
-`outstandingDue()`, `saleTimePayment()`, the stock replay). A void is refused
+`outstandingDue()`, `saleTimePayment()`, the stock replay). SAMPLE records (`sample: true`, D-049)
+count in no total either: every total filters with `countsInFigures()` (inside `activeBills()`,
+`activeExpenses()`, `activityBills()`, `dueEvents()`, Dues, the drawer and the stock replay), while
+History still lists them. A void is refused
 while the bill has later payments; a voided bill never changes again. Every
 change to a bill's items, money or party writes `<bills>/{id}/edits/{n}`
 (before/after of the changed fields, the editor, a required reason) in the same

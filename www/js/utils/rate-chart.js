@@ -12,7 +12,7 @@ import {
 } from './rate-trends.js';
 import { dailyRates, rateAt } from './item-rate-series.js';
 import { eventTime } from './stock-replay.js';
-import { formatRupees, isActiveBill, isOpeningRecord } from './money.js';
+import { countsInFigures, formatRupees, isOpeningRecord } from './money.js';
 
 export const DAY_MS = 86400000;
 export const RANGE_CHIPS = ['1m', '3m', '6m', '1y', 'all'];
@@ -249,7 +249,7 @@ export function weightedRate(sec) {
     return kg > 0 && amount > 0 ? round2(amount / kg) : null;
 }
 
-const isUsable = (/** @type {*} */ bill) => bill && bill.deleted !== true && bill.isDeleted !== true && isActiveBill(bill)
+const isUsable = (/** @type {*} */ bill) => bill && bill.deleted !== true && bill.isDeleted !== true && countsInFigures(bill)
     && !isOpeningRecord(bill) && Array.isArray(bill.items);
 
 /**

@@ -14,7 +14,7 @@
  * @module utils/calc/cash
  */
 
-import { activeExpenses, isOnlineExpense, isPersonalExpense, round2 } from '../money.js';
+import { activeBills, activeExpenses, isOnlineExpense, isPersonalExpense, round2 } from '../money.js';
 import { billDayTime, endOfLocalDayExclusive, parseAnyBillDate, parseLocalDate } from '../dates.js';
 import { dueEvents, saleTimePayment, sumDueEvents } from '../due-payments.js';
 import { personalForDay } from '../personal-expenses.js';
@@ -92,9 +92,9 @@ export function drawerDay({ date, bills = {}, expenses = [], session = null, per
         cashDeposits: 0
     };
 
-    const sales = bills.wholesale || [];
-    const retailSales = bills.retail || [];
-    const purchases = bills.purchase || [];
+    const sales = activeBills(bills.wholesale);
+    const retailSales = activeBills(bills.retail);
+    const purchases = activeBills(bills.purchase);
 
     // BILL-AT-SAVE cash (payment.* is canonical); cash collected later on the
     // bill counts as a due payment on its own day.
@@ -123,7 +123,8 @@ export function drawerDay({ date, bills = {}, expenses = [], session = null, per
 
     // DUE-PAY made that day: on bills and/or as drawer legs, each id once (#98). Only cash is drawer cash.
     const dues = sumDueEvents(dueEvents({
-        bills: { retail: retailSales, wholesale: sales, purchase: purchases },
+        // All bills: dueEvents leaves SAMPLE ones out itself, and drops their payments' session legs too
+        bills: { retail: bills.retail || [], wholesale: bills.wholesale || [], purchase: bills.purchase || [] },
         sessions: session ? [session] : [],
         from: dateStart,
         to: dateEnd

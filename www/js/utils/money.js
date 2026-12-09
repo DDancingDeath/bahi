@@ -487,33 +487,54 @@ export function isActiveExpense(expense) {
 }
 
 /**
- * The expenses of a list that count (isActiveExpense).
+ * SAMPLE (D-049): a demo bill or expense written for a walk-through (`sample: true`, bill numbers like
+ * `…-S01`). History still lists it; it counts in no figure.
+ * @param {?Object|undefined} record
+ * @returns {boolean}
+ */
+export function isSampleRecord(record) {
+    return !!record && typeof record === 'object' && /** @type {*} */ (record).sample === true;
+}
+
+/**
+ * The one filter for figures: a bill or expense counts in a total (Today, the drawer, Dues, stock, Money,
+ * Insights, Statements, exports) when it is neither voided (isActiveBill) nor SAMPLE (isSampleRecord).
+ * @template T
+ * @param {T|null|undefined} record
+ * @returns {record is NonNullable<T>}
+ */
+export function countsInFigures(record) {
+    return isActiveBill(/** @type {*} */ (record)) && !isSampleRecord(record);
+}
+
+/**
+ * The expenses of a list that count (countsInFigures).
  * @param {?Array<Expense>|undefined} expenses
  * @returns {Array<Expense>}
  */
 export function activeExpenses(expenses) {
-    return (Array.isArray(expenses) ? expenses : []).filter(isActiveExpense);
+    return (Array.isArray(expenses) ? expenses : []).filter(countsInFigures);
 }
 
 /**
- * The bills of a list that count (isActiveBill).
- * @param {Array<Bill|null|undefined>} bills
+ * The bills of a list that count (countsInFigures), opening records included (dues).
+ * @param {?Array<Bill|null|undefined>|undefined} bills
  * @returns {Bill[]}
  */
 export function activeBills(bills) {
-    return (Array.isArray(bills) ? bills : []).filter(isActiveBill);
+    return /** @type {Bill[]} */ ((Array.isArray(bills) ? bills : []).filter(countsInFigures));
 }
 
 /**
- * Bills that count as activity: drops voided bills (isActiveBill) and opening
+ * Bills that count as activity: drops voided and SAMPLE bills (countsInFigures) and opening
  * records (isOpeningRecord). Every period / activity aggregation filters its
  * bills through this.
  * @param {Array<Bill|null|undefined>|null|undefined} bills
  * @returns {Array<Bill|null|undefined>}
  */
 export function activityBills(bills) {
-    // Missing entries pass through as before (callers skip them); voided and opening records do not.
-    return (Array.isArray(bills) ? bills : []).filter(b => (b == null || isActiveBill(b)) && !isOpeningRecord(b));
+    // Missing entries pass through as before (callers skip them); voided, SAMPLE and opening records do not.
+    return (Array.isArray(bills) ? bills : []).filter(b => (b == null || countsInFigures(b)) && !isOpeningRecord(b));
 }
 
 /**

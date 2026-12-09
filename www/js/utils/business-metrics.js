@@ -12,7 +12,7 @@
  */
 
 import { computeFinanceSummary, billsInRange, profitByDay } from './finance-calc.js';
-import { activeExpenses, activityBills, billLabour, billTotal, isOnlineExpense, isPersonalExpense, outstandingDue, readLineItem, round2, soldBelowCost } from './money.js';
+import { activeBills, activeExpenses, activityBills, billLabour, billTotal, isOnlineExpense, isPersonalExpense, outstandingDue, readLineItem, round2, soldBelowCost } from './money.js';
 import { eventTime, createItemKeyResolver } from './stock-replay.js';
 import { parseAnyBillDate, parseLocalDate, toLocalISODate } from './dates.js';
 import { saleTimePayment, dueEvents, sumDueEvents } from './due-payments.js';
@@ -320,6 +320,21 @@ export function periodCompare(a, b, ids = PERIOD_COMPARE_IDS) {
     });
 }
 
+/**
+ * CMP-EMPTY: whether a comparison period has anything to compare. A period with no bill (sale or purchase) and no
+ * expense (business or personal) has no baseline: its figures are "not known" (null), shown as "—", not ₹0.
+ * @param {?Rec|undefined} m moneySummary() of the period, or figures from month snapshots (rangeFigures)
+ * @returns {boolean}
+ */
+export function periodHasRecords(m) {
+    if (!m) return false;
+    if (m.M1 && typeof m.M1 === 'object') {
+        return num(m.M1.count) + num(m.M16?.count) + num(m.M4?.count) + num(m.M8?.count) > 0;
+    }
+    // Snapshot figures carry totals (and M1count for whole months), not every count.
+    return ['M1count', 'M1', 'M16', 'M4', 'M8', 'M6'].some(k => Number.isFinite(m[k]) && m[k] !== 0);
+}
+
 // ------------------------------------------------------------------ BILL-COUNT
 
 /**
@@ -400,7 +415,10 @@ export function moneySummary(input, { from, to }, { detail = false } = {}) {
     /** @type {Array<Rec>} */
     const caveats = [];
     if (s.stock === null) caveats.push({ key: 'history', ids: ['M2', 'M3', 'M6', 'M10', 'M17'] });
-    if (s.uncostedWarning) caveats.push({ key: 'uncosted', ids: ['M2', 'M3', 'M6'], qty: /** @type {import('./finance-calc.js').StockMovement} */ (s.stock).uncosted.qty, estimate: /** @type {import('./finance-calc.js').StockMovement} */ (s.stock).uncosted.estimate });
+    if (s.uncostedWarning) {
+        const u = /** @type {import('./finance-calc.js').StockMovement} */ (s.stock).uncosted;
+        caveats.push({ key: 'uncosted', ids: ['M2', 'M3', 'M6'], qty: u.qty, estimate: u.estimate, items: u.items });
+    }
     if (s.expenses.uncategorised > 0) caveats.push({ key: 'untagged', ids: ['M4'], amount: s.expenses.uncategorised });
     if (s.duesApproximate) caveats.push({ key: 'dues', ids: ['M5', 'M12', 'M13', 'M14'] });
     if (s.stockMismatch) caveats.push({ key: 'gap', ids: ['M17'], gap: /** @type {import('./finance-calc.js').StockMovement} */ (s.stock).gap });
@@ -517,7 +535,7 @@ export function profitPerDay(summary) {
  * @returns {{payable: {total: number, count: number}, receivable: {total: number, count: number}}}
  */
 export function outstandingTotals(src) {
-    const tally = (/** @type {?Array<Rec>|undefined} */ bills) => (bills || []).reduce((a, b) => {
+    const tally = (/** @type {?Array<Rec>|undefined} */ bills) => /** @type {Array<Rec>} */ (activeBills(bills)).reduce((a, b) => {
         const d = outstandingDue(b);
         if (d > 0.005) { a.total += d; a.count++; }
         return a;
@@ -535,12 +553,15 @@ export function outstandingTotals(src) {
  * lines adds a "bill adjustments" row, itemKey '') and to M2.
  * @param {Rec} summary moneySummary(..., {detail: true})
  * @param {{type?: 'retail'|'wholesale'|'both'}} [opts]
+ *   An item with any kg sold beyond its stock has `costUnknown` and no profit (nor per ₹100): its cost of
+ *   goods counts those kg at ₹0. Per item this needs no threshold (UNCOSTED-MATERIAL is for the period's profit only).
  * @returns {Array<{itemKey: string, item: string, itemHi: string, sales: number, qty: number, cogs: ?number, profit: ?number,
- *   per100: ?number, retail: number, wholesale: number, adjustment: boolean}>}
+ *   per100: ?number, retail: number, wholesale: number, adjustment: boolean, costUnknown: boolean}>}
  */
 export function itemSummary(summary, { type = 'both' } = {}) {
     const d = summary.detail;
     if (!d) return [];
+    const uncostedKeys = new Set((summary.finance?.stock?.uncosted?.items || []).map((/** @type {Rec} */ x) => x.itemKey));
     /** @type {Map<string, Rec>} */
     const rows = new Map();
     const row = (/** @type {Rec} */ r) => {
@@ -564,9 +585,10 @@ export function itemSummary(summary, { type = 'both' } = {}) {
     return /** @type {ReturnType<typeof itemSummary>} */ ([...rows.values()].map(x => {
         const sales = round2(x.sales);
         const cogs = known ? round2(x.cogs) : null;
-        const profit = cogs === null ? null : round2(sales - cogs);
+        const costUnknown = cogs !== null && uncostedKeys.has(x.itemKey);
+        const profit = cogs === null || costUnknown ? null : round2(sales - cogs);
         return {
-            ...x, sales, qty: round2(x.qty), cogs, profit,
+            ...x, sales, qty: round2(x.qty), cogs, profit, costUnknown,
             retail: round2(x.retail), wholesale: round2(x.wholesale),
             per100: profit === null || !sales ? null : round2((profit / sales) * 100)
         };
