@@ -13,6 +13,7 @@ import { loginEmailFor } from '../utils/worker-accounts.js';
 import { afterLoginFailure, isStaleBackoff, loginWaitMs, waitParts } from '../utils/login-backoff.js';
 import { safeSetItem } from '../utils/storage-full.js';
 import { SyncStatus } from '../ui/sync-status.js';
+import { NavBarManager } from '../ui/nav-bar.js';
 import { AuditService } from '../services/audit.js';
 import { PushNotify } from '../modules/push-notify.js';
 
@@ -940,6 +941,9 @@ const AuthManager = {
                 btn.title = t('ui.auth.manager_only_export');
             }
         });
+
+        // D-080: the person's bottom bar and the menu order follow what they may open now
+        NavBarManager.apply();
 
         // More keeps its group headings for every role (D-079): a group goes only when nothing in it is left to open
         document.querySelectorAll('.nav-menu .nav-group').forEach(group => {

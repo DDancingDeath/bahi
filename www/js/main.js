@@ -4,6 +4,7 @@ import { AppState } from './utils/state.js';
 import { UIManager } from './ui/ui-manager.js';
 import { NavigationManager, billInProgress } from './ui/navigation.js';
 import { BottomNav } from './ui/bottom-nav.js';
+import { NavBarManager } from './ui/nav-bar.js';
 import { VoiceMic } from './ui/voice-mic.js';
 import { rememberPrintNote } from './utils/print-note.js';
 import { PhotoWeights } from './ui/photo-weights.js';
@@ -18,7 +19,7 @@ import { ThemeManager, CHOICE_AT_LOAD } from './ui/theme.js';
 import { watchSystemBars, keepFocusInView } from './utils/native-shell.js';
 import { AuthManager } from './auth/authentication.js';
 import { FirebaseService } from './firebase/firestore-service.js';
-import { userProfile, saveOwnSavedRanges, saveOwnLang, pendingProfileCount } from './firebase/repos/users.js';
+import { userProfile, saveOwnSavedRanges, saveOwnLang, saveOwnNavBar, pendingProfileCount } from './firebase/repos/users.js';
 import { setPendingJoins, resetOwnerAlerts } from './utils/owner-alerts.js';
 import { syncSavedRangesOnSignIn } from './utils/saved-ranges.js';
 import { on, REFRESH, READS_ALERT, ITEMS_EDITED } from './utils/events.js';
@@ -78,7 +79,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261210n-team-access';
+const BUILD_ID = '20261210o-custom-nav';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -573,6 +574,8 @@ async function initializeUserData() {
                 AppState.userRole = userData.role || 'staff';
                 AppState.rentRole = userData.rentRole || null;
                 AppState.userName = userData.name || 'User';
+                // D-080: the person's own bottom bar (else the shop default)
+                NavBarManager.useStored({ own: userData.navBar });
                 // U-86: the language follows the person; this phone's choice stays the fallback
                 if ((userData.lang === 'en' || userData.lang === 'hi') && userData.lang !== getLang()) {
                     await Promise.resolve(setLang(userData.lang)).catch(e => console.warn('Language not applied:', e?.message || e));
@@ -605,6 +608,7 @@ async function initializeUserData() {
         const appSettingsApplied = FirebaseService.loadAppSettings()
             .then(data => {
                 configureTip(data);
+                NavBarManager.useStored({ shopDefault: data?.navBar });
                 RolesAccessManager.applyShared(data);
                 return SettingsManager.applySharedSettings(data);
             })
@@ -694,6 +698,7 @@ async function initializeUserData() {
                 .then(() => new Promise(resolve => setTimeout(resolve, 150)))
         });
 
+        NavBarManager.init({ saveOwn: saveOwnNavBar, saveShop: (text) => FirebaseService.saveShopNavBar(text) });
         BottomNav.init({
             showTab: (tab) => NavigationManager.showTabFromNav(tab),
             // Pull-to-refresh reloads data only: filters, the bill being entered and forms stay as they are
@@ -1139,6 +1144,16 @@ window.app = {
     bottomNav: {
         setSwipe: (on) => BottomNav.setSwipe(on),
         refresh: (tab) => BottomNav.refreshPage(tab)
+    },
+    // Settings › Bottom bar (D-080)
+    navBar: {
+        move: (i, step) => NavBarManager.move(i, step),
+        remove: (i) => NavBarManager.remove(i),
+        openPicker: () => NavBarManager.openPicker(),
+        closePicker: () => NavBarManager.closePicker(),
+        add: (id) => NavBarManager.add(id),
+        reset: () => NavBarManager.reset(),
+        setShopDefault: () => NavBarManager.setShopDefault()
     },
 
     // Voice billing (#81): Settings switch (off by default) and the Billing mic buttons

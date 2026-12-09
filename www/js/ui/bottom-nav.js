@@ -9,7 +9,7 @@ import { safeSetItem } from '../utils/storage-full.js';
 import { t, LANG_CHANGE_EVENT } from '../i18n/index.js';
 import { formatDate } from '../utils/dates.js';
 
-/** The bar's pages, left to right (tab element ids; Items is Items & rates, D-060); "More" opens the side menu, where Dues is first. */
+/** The bar's default pages, left to right (tab element ids; Items is Items & rates, D-060); "More" opens the side menu, where Dues is first. Each person may choose their own (D-080, ui/nav-bar.js): BottomNav.tabs. */
 export const BAR_TABS = Object.freeze(['billing', 'day', 'history', 'items']);
 
 const TITLE_KEYS = Object.freeze({
@@ -32,12 +32,13 @@ const SWIPE_MIN_PX = 80;
  * @param {string} tab - open tab id
  * @param {number} dx - horizontal travel (negative = towards the left: next page)
  * @param {number} dy - vertical travel
+ * @param {ReadonlyArray<string>} [tabs] - the bar's pages
  * @returns {?string}
  */
-export function swipeTarget(tab, dx, dy) {
-    const at = BAR_TABS.indexOf(tab);
+export function swipeTarget(tab, dx, dy, tabs = BAR_TABS) {
+    const at = tabs.indexOf(tab);
     if (at === -1 || Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < 2 * Math.abs(dy)) return null;
-    return BAR_TABS[at + (dx < 0 ? 1 : -1)] || null;
+    return tabs[at + (dx < 0 ? 1 : -1)] || null;
 }
 
 /** True when a touch starting at `el` belongs to something else (a field, a sideways-scrolling table, a dialog). */
@@ -120,6 +121,8 @@ const somethingOpen = () => !!document.querySelector('.side-nav.active, .app-scr
 
 export const BottomNav = {
     swipeOn: false,
+    /** @type {ReadonlyArray<string>} the bar's pages in use (ui/nav-bar.js) */
+    tabs: BAR_TABS,
 
     /**
      * @param {Object} opts
@@ -146,7 +149,7 @@ export const BottomNav = {
     /** Highlights the open page's item ("More" for pages not on the bar; Rentals marks its own items). */
     markActive(tabId) {
         const items = document.querySelectorAll('.bottom-nav-item[data-tab]');
-        const onBar = BAR_TABS.includes(tabId);
+        const onBar = this.tabs.includes(tabId);
         items.forEach(item => {
             const here = onBar ? item.dataset.tab === tabId : item.dataset.tab === 'more' && tabId !== 'rentals';
             item.classList.toggle('active', here);
@@ -227,7 +230,7 @@ export const BottomNav = {
             const dy = touch.clientY - s.y;
             if (s.top && s.pulled && dy >= PULL_REFRESH_PX) { this.refreshPage(s.tab); return; }
             if (!this.swipeOn) return;
-            const to = swipeTarget(s.tab, dx, dy);
+            const to = swipeTarget(s.tab, dx, dy, this.tabs);
             if (to) this.showTab?.(to);
         }, { passive: true });
         document.addEventListener('touchcancel', () => {

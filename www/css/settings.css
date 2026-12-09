@@ -915,3 +915,58 @@ body.no-perm-contacts [data-perm~="contacts"] {
 .notif-test-result[data-state="error"] {
   color: var(--negative);
 }
+
+/* Settings › Bottom bar (D-080): one list with handles; More is fixed last */
+.navbar-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navbar-slot {
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2);
+}
+
+.navbar-slot .row-main {
+  min-width: 0;
+}
+
+.navbar-slot .row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.navbar-grip {
+  cursor: grab;
+  touch-action: none;
+  color: var(--ink-3);
+}
+
+.navbar-slot.dragging {
+  background: var(--state-hover);
+  cursor: grabbing;
+}
+
+.navbar-grip-space {
+  flex: none;
+  width: var(--tap-min);
+}
+
+.navbar-fixed {
+  color: var(--ink-2);
+}
+
+.navbar-fixed > .i {
+  margin-inline: var(--sp-3);
+}
+
+.navbar-up {
+  transform: rotate(180deg);
+}
+
+.navbar-actions {
+  flex-wrap: wrap;
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+}

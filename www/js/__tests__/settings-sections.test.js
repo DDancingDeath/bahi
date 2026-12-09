@@ -32,13 +32,13 @@ describe('settingsView (pure)', () => {
 
     const visible = (p) => SETTINGS_GROUPS.filter(g => settingsView(p)[g].visible);
     test.each([
-        ['staff', null, undefined, ['appearance', 'printing', 'billing', 'help']],
-        ['staff', 'member', undefined, ['appearance', 'printing', 'billing', 'rentals', 'help']],
-        ['staff', 'manager', undefined, ['appearance', 'printing', 'billing', 'rentals', 'help']],
-        ['manager', null, undefined, ['appearance', 'printing', 'billing', 'shop', 'help']],
-        ['manager', null, { manager: { shopSettings: true } }, ['appearance', 'printing', 'billing', 'shop', 'help']],
-        ['manager', 'manager', undefined, ['appearance', 'printing', 'billing', 'shop', 'rentals', 'help']],
-        ['owner', null, undefined, ['appearance', 'printing', 'billing', 'shop', 'rentals', 'team', 'help']],
+        ['staff', null, undefined, ['appearance', 'bar', 'printing', 'billing', 'help']],
+        ['staff', 'member', undefined, ['appearance', 'bar', 'printing', 'billing', 'rentals', 'help']],
+        ['staff', 'manager', undefined, ['appearance', 'bar', 'printing', 'billing', 'rentals', 'help']],
+        ['manager', null, undefined, ['appearance', 'bar', 'printing', 'billing', 'shop', 'help']],
+        ['manager', null, { manager: { shopSettings: true } }, ['appearance', 'bar', 'printing', 'billing', 'shop', 'help']],
+        ['manager', 'manager', undefined, ['appearance', 'bar', 'printing', 'billing', 'shop', 'rentals', 'help']],
+        ['owner', null, undefined, ['appearance', 'bar', 'printing', 'billing', 'shop', 'rentals', 'team', 'help']],
         ['none', 'manager', undefined, ['appearance', 'printing', 'billing', 'rentals', 'help']]
     ])('%s / rent %s / access %j sees %j', (userRole, rentRole, roleAccess, groups) => {
         expect(visible({ userRole, rentRole, roleAccess })).toEqual(groups);
@@ -98,11 +98,11 @@ describe('Settings page sections (jsdom)', () => {
         ['languageSettingsCard', 'accountCard'].forEach(id => expect(document.getElementById(id).closest('#settingsHome')).not.toBeNull());
         expect(document.querySelector('[data-onclick="auth.logout()"]').closest('#settingsHome')).not.toBeNull();
         expect(document.getElementById('settingUserName').value).toBe('Asha');
-        expect(rows()).toEqual(['appearance', 'printing', 'billing', 'help']);
+        expect(rows()).toEqual(['appearance', 'bar', 'printing', 'billing', 'help']);
         expect(BusinessSwitcher.loadSettings).not.toHaveBeenCalled();
         as('owner');
         SettingsManager.renderSections();
-        expect(rows()).toEqual(['appearance', 'printing', 'billing', 'shop', 'rentals', 'team', 'help']);
+        expect(rows()).toEqual(['appearance', 'bar', 'printing', 'billing', 'shop', 'rentals', 'team', 'help']);
     });
 
     test('every setting lives in its group', () => {
@@ -137,7 +137,7 @@ describe('Settings page sections (jsdom)', () => {
         SettingsManager.open('shop');
         expect(open()).toEqual(['shop']);
         expect(shown('settingsHome')).toBe(false);
-        expect(rows()).toEqual(['appearance', 'printing', 'billing', 'shop', 'help']);
+        expect(rows()).toEqual(['appearance', 'bar', 'printing', 'billing', 'shop', 'help']);
         expect(document.getElementById('settingBusinessName').disabled).toBe(true);
         expect(document.getElementById('settingLaborRate').disabled).toBe(true);
         expect(document.getElementById('settingCheck_cashOkRs').disabled).toBe(true);

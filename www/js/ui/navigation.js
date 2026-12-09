@@ -76,6 +76,7 @@ const ROUTES = Object.freeze({
     // Settings groups (sub-pages of the Settings list; parent: Back returns there). Aadhat = internal 'shop'.
     // Old ids: settings-common (the list), settings-roles (Team), settings-aadhat and admin-configure (Aadhat).
     'settings-appearance': { tab: 'settings', section: 'appearance', parent: 'settings' },
+    'settings-bar': { tab: 'settings', section: 'bar', parent: 'settings' },
     'settings-printing': { tab: 'settings', section: 'printing', parent: 'settings' },
     'settings-billing': { tab: 'settings', section: 'billing', parent: 'settings' },
     'settings-shop': { tab: 'settings', section: 'shop', parent: 'settings' },

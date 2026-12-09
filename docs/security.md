@@ -449,7 +449,7 @@ So the rules now:
   small shared helpers (`rentStr`, `rentLeasePath`, `isOwnerIn`, …);
 - write the role checks (`isApprovedIn`, `isOwnerIn`, `isManagerIn`) without nested calls.
 
-Section markers in the rules file are kept short; the rentals rules (`--- rentals (#170) ---`) allow the shop owner, or a user whose `rentRole` is manager or member. `npm run check:rules-size` (CI) keeps the file under a byte budget as a tripwire. Before
+The rules file has no section markers (they were removed to make room, D-080). Its blocks run in this order: bills (edit window, void, edit records, payments); expenses, withdrawals, stock adjustments; cash, items, counters, drafts, notifications; settings, money pages, worth accounts, read access; checkpoint, rates, profiles, logs, telemetry; rentals (#170: the shop owner, or a user whose `rentRole` is manager or member); anomalies, reminders, rate/month stats, TIP health. A person may write only `name`, `savedRanges`, `lang` and `navBar` (their bottom bar, D-080: 1 to 4 page ids of a–z and `-`, comma separated) on their own profile. `npm run check:rules-size` (CI) keeps the file under a byte budget as a tripwire. Before
 raising it, time the compile: `POST https://firebaserules.googleapis.com/v1/projects/happa-bfc07:test`
 with `{"source": {"files": [{"name": "firestore.rules", "content": ...}]}}` compiles without
 publishing. A faster loop is the Firestore emulator: `PUT
