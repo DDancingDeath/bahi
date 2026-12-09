@@ -26,6 +26,24 @@ test('the open page is marked (aria-current); other pages mark More', () => {
     expect(document.querySelectorAll('.bottom-nav-item.active')).toHaveLength(0);
 });
 
+test('D-060: Billing · Today · History · Items · More; Items opens Items & rates, Dues is the More menu\'s first page', () => {
+    document.body.innerHTML = NAV;
+    const bar = [...document.querySelectorAll('.bottom-nav-item[data-tab]')];
+    expect(bar.map(i => i.textContent.trim())).toEqual(['Billing', 'Today', 'History', 'Items', 'More']);
+    expect(bar[3].getAttribute('data-onclick')).toBe("nav.showTab('rates', event)");
+    expect(bar[3].querySelector('use').getAttribute('href')).toBe('#i-tag');
+    BottomNav.markActive('items');
+    expect([...document.querySelectorAll('.bottom-nav-item.active')].map(i => i.dataset.tab)).toEqual(['items']);
+    // Dues opened from More (or Today, Money, Insights): More is the open item
+    BottomNav.markActive('due');
+    expect([...document.querySelectorAll('.bottom-nav-item.active')].map(i => i.dataset.tab)).toEqual(['more']);
+    // The menu leaves out the bar's pages (data-bar); Dues comes first of the rest, desktop keeps the bar's order
+    const daily = [...document.querySelectorAll('.nav-group[aria-labelledby="navGroupDaily"] a')];
+    const tab = (a) => a.getAttribute('data-onclick').match(/showTab\('([^']+)'/)[1];
+    expect(daily.map(tab)).toEqual(['billing', 'day', 'history', 'rates', 'due', 'wholesale-sales', 'expenses', 'stock', 'ask']);
+    expect(daily.filter(a => !a.hasAttribute('data-bar')).map(tab)[0]).toBe('due');
+    expect(daily.filter(a => a.hasAttribute('data-bar')).map(tab)).toEqual(['billing', 'day', 'history', 'rates']);
+});
 test('swipe left goes to the next bar page, right to the previous; short, slanted or off-bar swipes do nothing', () => {
     expect(swipeTarget('day', -120, 10)).toBe('history');
     expect(swipeTarget('day', 120, 10)).toBe('billing');

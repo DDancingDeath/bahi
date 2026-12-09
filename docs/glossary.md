@@ -10,7 +10,7 @@ the simple shop Hindi workers speak: short words, English loan words where shops
 | Idea | English | Hindi | Notes |
 |---|---|---|---|
 | Money still to come or to go on a bill | **due** / **dues** | **बकाया** | Never "udhaar", "outstanding amount" or "payables" in sentences. |
-| The page listing dues | **Dues** (page name: tab bar, title, sidebar, links; route id stays `due`) | **बकाया** | Never "Outstanding". In Hindi say "बकाया पेज" when pointing to it, not "उधार पेज". |
+| The page listing dues | **Dues** (page name: More menu, title, sidebar, links; route id stays `due`) | **बकाया** | Never "Outstanding". In Hindi say "बकाया पेज" when pointing to it, not "उधार पेज". |
 | Paying later, as a payment way on a bill (next to Cash, Online) | **Due** | **उधार** | Only for the payment way: "Cash + Online + Due" = "नकद + ऑनलाइन + उधार". |
 | Due older than 30 days | **overdue** | **समय निकला** (बकाया) | Same word on Dues, Today, Insights and Recurring bills. Not "पुराना बकाया" (पुराना = from the old app) or "देर हो गई". |
 | Dues from before the app | **old dues** | **पुराना बकाया** | |

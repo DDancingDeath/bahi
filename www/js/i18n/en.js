@@ -1179,6 +1179,7 @@ export default {
     'ui.nav.notifications_unread': "Notifications: {count} unread",
     'ui.nav.outstanding': "Dues",
     'ui.nav.outstanding_short': "Dues",
+    'ui.nav.items_short': "Items",
     'ui.nav.rates': "Items & rates",
     'ui.nav.sales': "Wholesale",
     'ui.nav.settings': "Settings",

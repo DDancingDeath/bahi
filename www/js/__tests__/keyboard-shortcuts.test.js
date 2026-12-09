@@ -5,7 +5,7 @@ const billing = { activeTab: 'billing', billingMode: 'purchase' };
 
 describe('resolveShortcut', () => {
     test('Alt+digit switches to the matching side-nav tab, even while typing', () => {
-        expect(resolveShortcut(key('1', { altKey: true, code: 'Digit1' }), { activeTab: 'history' })).toEqual({ type: 'tab', tabId: 'day' });
+        expect(resolveShortcut(key('1', { altKey: true, code: 'Digit1' }), { activeTab: 'history' })).toEqual({ type: 'tab', tabId: 'billing' });
         expect(resolveShortcut(key('¡', { altKey: true, code: 'Digit6' }), { activeTab: 'billing', typing: true }))
             .toEqual({ type: 'tab', tabId: TAB_SHORTCUTS[5].tabId });
         expect(resolveShortcut(key('0', { altKey: true, code: 'Digit0' }), billing)).toBeNull();
