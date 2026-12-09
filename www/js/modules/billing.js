@@ -477,7 +477,7 @@ const BillingManager = {
                 const itemId = item.itemId || item.name;
                 if (!itemId) return;
                 const baseScore = 100;
-                const quantityBonus = (item.qty || 0) / 10;
+                const quantityBonus = (Number(item.qty ?? item.quantity) || 0) / 10;
                 const recencyMultiplier = 1.0;
                 const score = (baseScore + quantityBonus) * recencyMultiplier;
                 if (!deltas[itemId]) deltas[itemId] = { score: 0, count: 0 };

@@ -18,7 +18,7 @@ import { Helpers } from '../../utils/helpers.js';
 import { t } from '../../i18n/index.js';
 import { parseAnyBillDate } from '../../utils/dates.js';
 import { eventTime, stockFingerprint } from '../../utils/stock-replay.js';
-import { CLIENT_VERSION, col, getDb } from '../db.js';
+import { CLIENT_VERSION, col, getDb, voidAwareStamp } from '../db.js';
 import { SyncStatus } from '../../ui/sync-status.js';
 import { getWithRetry } from './reads.js';
 import { markDirty } from './realtime.js';
@@ -222,6 +222,7 @@ export function monthTimeOf(collKey, rec) {
  * @returns {Promise<string[]>} the months marked
  */
 export function noteMonthWrite(collKey, oldRec, newRec) {
+    noteRateWrite(collKey, oldRec, newRec);
     try {
         const now = Date.now();
         const d = new Date(now);
@@ -250,6 +251,62 @@ export function noteMonthWrite(collKey, oldRec, newRec) {
         console.error('Month snapshot stale mark failed:', e);
         return Promise.resolve([]);
     }
+}
+
+const RATE_KIND = { purchases: 'purchase', retailSales: 'retail', wholesaleSales: 'wholesale' };
+
+/**
+ * M5 (D-057): an edit or void of a bill keeps the shared figures built from bills in line, never blocking the
+ * write: the item order (itemFrequency, any bill) and, for a bill dated before the rate-trends roll-forward
+ * window (older than last month; owner and managers, who write rateStats), its month and week buckets
+ * (planStatsDelta: 1 read + 1 write per touched item-year doc, no bill reads).
+ * @private
+ * @returns {Promise<void>}
+ */
+export function noteRateWrite(collKey, oldRec, newRec) {
+    const kind = RATE_KIND[collKey];
+    if (!kind || !oldRec) return (S.lastRateWrite = Promise.resolve());
+    S.lastRateWrite = import('../../utils/rate-trends.js').then(async (u) => {
+        const db = getDb();
+        const live = (r) => (r && isActiveBill(r) && !r.deleted ? r : null);
+        const before = live(oldRec);
+        const after = live(newRec);
+        const mode = kind === 'purchase' ? 'purchase' : 'sale';
+        // The item order counts every new retail and purchase bill once (wholesale bills never added to it)
+        if (kind !== 'wholesale') {
+            const delta = u.itemFrequencyDelta(before?.items, after?.items);
+            if (Object.keys(delta).length) {
+                const inc = firebase.firestore.FieldValue.increment;
+                const update = Object.fromEntries(Object.entries(delta).map(([id, d]) => [id, { score: inc(d.score), count: inc(d.count) }]));
+                db.collection(col('itemFrequency')).doc('global').set({ [mode]: update }, { merge: true })
+                    .catch(e => console.warn('Item order not updated:', e?.code || e));
+            }
+        }
+        const role = AppState.userRole;
+        if (role !== 'owner' && role !== 'manager') return;
+        const now = Date.now();
+        const base = u.rollForwardWindow(0, now);
+        const edge = u.istDayStartMs(base.fromWeek);
+        const times = [oldRec, newRec].map(r => (r ? eventTime(r) : NaN)).filter(t => Number.isFinite(t) && t !== Number.MAX_SAFE_INTEGER);
+        if (!times.some(t => t < edge)) return;
+        const items = AppState.items || [];
+        const ids = u.statsDeltaIds(before, after, kind, items);
+        if (!ids.length) return;
+        const ref = db.collection(col('rateStats'));
+        const metaSnap = await ref.doc('_meta').get();
+        const meta = metaSnap.exists ? metaSnap.data() : null;
+        if (!meta) return;
+        const win = u.clampWindowToMigration(base, meta);
+        const at = Number(meta.backfillAt);
+        const cut = u.isCarriedHistory(meta) && at > 0 ? { month: u.istMonthKey(at), week: u.istWeekStart(at) } : null;
+        await db.runTransaction(async (tx) => {
+            const snaps = await Promise.all(ids.map(id => tx.get(ref.doc(id))));
+            const stored = snaps.filter(s => s.exists).map(s => ({ id: s.id, ...s.data() }));
+            u.planStatsDelta(stored, before, after, kind, items, win, cut)
+                .forEach(w => tx.set(ref.doc(w.id), { ...w.data, updatedAt: now, ...voidAwareStamp() }));
+        });
+    }).catch(e => console.warn('Rate trends not updated for an older bill:', e?.code || e?.message || e));
+    return S.lastRateWrite;
 }
 
 /**

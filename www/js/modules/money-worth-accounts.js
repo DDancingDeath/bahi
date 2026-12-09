@@ -352,7 +352,7 @@ export const MoneyWorthAccounts = {
         // Compared on the stock + dues part only (old dues and accounts are not kept per month).
         const cmp = vsItem(stock, lyClose, t('ui.money.stock_vs', { when: sinceLabel }));
         // F10: net worth now against the one saved with last month's snapshot (owner and managers who see the accounts)
-        const since = seeStock && seeAccounts ? worthSince(this.snapshots[monthKeyOf(monthStart(now, -1).getTime())], worth) : null;
+        const since = seeStock && seeAccounts ? worthSince(this.snapshots[monthKeyOf(monthStart(now, -1).getTime())], worth, { drawerKnown: drawerKnown || !cfg.netWorthTerms.includes('drawer') }) : null;
         const sinceHtml = since ? `<span class="ins-cmp ins-cmp-${since.diff > 0 ? 'up' : since.diff < 0 ? 'down' : 'same'}" data-metric="M15-SINCE">${since.diff > 0 ? '▲' : since.diff < 0 ? '▼' : '＝'} `
             + `${esc(t('ui.money.worth_since', { amount: moneyText(since.amount), day: formatDay(since.from, { lang: getLang(), year: false }) }))}</span>` : '';
         this.html('moneyWorthCompare', seeStock && Number.isFinite(stock) ? [sinceHtml, compareHtml([cmp])].filter(Boolean).join('<span class="ins-dot"> · </span>') : '');

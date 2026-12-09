@@ -23,7 +23,7 @@ import {
     DEFAULT_DAILY_READ_BUDGET, DIRECTION_KEYS, CONFIDENCE_KEYS, READ_BUDGET_OPTIONS,
     addMonths, addWeeks, aggregateBills, backfillDays, clampWindowToMigration, isCarriedHistory, estimateBackfillReads, explainOutlook, finalizeStats,
     istDayStartMs, istMonthKey, istMonthStartMs, istWeekStart, itemsByUsage, monthBuckets, monthLabel, monthSeries,
-    newCursor, parseCursor, billChangedSince, planRollForward, rollForwardWeekGap, rollForwardWindow, runBackfillReads, seasonalOutlookCombined,
+    newCursor, parseCursor, billChangedSince, planCarriedRebuild, planRollForward, rollForwardWeekGap, rollForwardWindow, runBackfillReads, seasonalOutlookCombined,
     trendRows, weekBuckets, yearOverlay
 } from '../utils/rate-trends.js';
 import { ITEM_RATE_KINDS, cutoffMonth, cutoffWeek, itemRateSeries, lowestRate, mergeHistoryEntries, rateChangeRows, rateSteps } from '../utils/item-rate-series.js';
@@ -123,6 +123,31 @@ const compactYearDoc = (d) => {
 };
 
 export const RateTrendsManager = {
+    /**
+     * M5 (D-057), Money's "Rebuild history" (owner, full history loaded): the month and week the old app's
+     * history was carried over in hold the carried part plus this app's bills from the cut (planCarriedRebuild).
+     * A few reads (the meta and the cut's year docs) and one write per item that changes.
+     * @returns {Promise<number>} docs written
+     */
+    async rebuildCarriedMonth() {
+        if (!isOwner() || !FirebaseService.loadRateStatsMeta) return 0;
+        const meta = await FirebaseService.loadRateStatsMeta({ server: true });
+        const at = Number(meta?.backfillAt);
+        if (!isCarriedHistory(meta) || !(at > 0)) return 0;
+        const cut = { month: istMonthKey(at), week: istWeekStart(at) };
+        const end = Math.max(istMonthStartMs(/** @type {string} */ (addMonths(cut.month, 1))), istDayStartMs(/** @type {string} */ (addWeeks(cut.week, 1))));
+        const all = loadedBills();
+        const inCut = (b) => { const ms = Number(b?.timestamp); return !Number.isFinite(ms) || (ms >= at && ms < end + 86400000); };
+        const sources = { purchase: all.purchase.filter(inCut), retail: all.retail.filter(inCut), wholesale: all.wholesale.filter(inCut) };
+        const computed = finalizeStats(aggregateBills(sources, AppState.items || [], { fromMs: at }));
+        const years = [...new Set([cut.month.slice(0, 4), cut.week.slice(0, 4)])].sort();
+        const { docs } = await FirebaseService.loadServerRateStatsFromYear(years[0]);
+        const stored = docs.filter(d => years.includes(String(d.year)));
+        const writes = planCarriedRebuild(stored, Object.fromEntries(Object.entries(computed).filter(([, d]) => years.includes(String(d.year)))), cut);
+        await FirebaseService.saveRateStats(writes);
+        return writes.length;
+    },
+
     meta: undefined,
     metaAt: 0,
     metaError: null,

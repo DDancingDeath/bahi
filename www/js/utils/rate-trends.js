@@ -458,6 +458,171 @@ export function planRollForward(computed, stored, { fromMonth, fromWeek, fromYea
 }
 
 // ---------------------------------------------------------------------------
+// A change to an older bill (M5, D-057): no bill reads, no rebuild
+// ---------------------------------------------------------------------------
+
+const rawSection = (/** @type {?Rec|undefined} */ s) => (s && s.kg > 0 ? [s.kg, s.amount, s.min, s.max, s.bills || 0] : [0, 0, null, null, 0]);
+
+/**
+ * The stats doc ids a bill's change touches (its items' year docs of its month and week).
+ * @param {?Rec} oldBill
+ * @param {?Rec} newBill
+ * @param {'purchase'|'retail'|'wholesale'} kind
+ * @param {?Array<{id: string, name?: string, hindiName?: string}>|undefined} items
+ * @returns {string[]}
+ */
+export function statsDeltaIds(oldBill, newBill, kind, items) {
+    const acc = {};
+    const resolve = createCatalogueResolver(items);
+    [oldBill, newBill].forEach(b => { if (b) addBillToAcc(acc, b, kind, resolve); });
+    return Object.keys(acc).sort();
+}
+
+/**
+ * M5: the rateStats buckets older than the roll-forward window brought in line with one bill's edit or void:
+ * the old version's lines out, the new version's in. kg, ₹ and bill counts are exact; min / max only widen (a
+ * removed line's extreme stays until a rebuild); a bucket left with nothing is dropped. Buckets from `win` on
+ * are the roll-forward's. Only stored docs change (no history built: nothing to keep in line); a carried
+ * history's cut buckets only once rebuilt (they keep `carried`, see carriedBucket). Pure.
+ * @param {Array<Rec>} stored the touched year docs as stored ({id, ...data}); missing ones are skipped
+ * @param {?Rec} oldBill the bill before (null: new)
+ * @param {?Rec} newBill the bill after (null: deleted; a voided bill counts nowhere)
+ * @param {'purchase'|'retail'|'wholesale'} kind
+ * @param {?Array<{id: string, name?: string, hindiName?: string}>|undefined} items
+ * @param {{fromMonth: string, fromWeek: string}} win
+ * @param {?{month: string, week: string}} [cut]
+ * @returns {Array<{id: string, data: Rec}>}
+ */
+export function planStatsDelta(stored, oldBill, newBill, kind, items, win, cut = null) {
+    const resolve = createCatalogueResolver(items);
+    /** @type {Rec} */
+    const minus = {};
+    /** @type {Rec} */
+    const plus = {};
+    if (oldBill) addBillToAcc(minus, oldBill, kind, resolve);
+    if (newBill) addBillToAcc(plus, newBill, kind, resolve);
+    const older = (/** @type {string} */ k) => (k[0] === 'w' ? k < weekKey(win.fromWeek) : k < monthKey(win.fromMonth));
+    const isCut = (/** @type {string} */ k) => !!cut && (k === weekKey(cut.week) || k === monthKey(cut.month));
+    const byId = new Map((stored || []).filter(d => d && d.id).map(d => [d.id, d]));
+    /** @type {Array<{id: string, data: Rec}>} */
+    const writes = [];
+    new Set([...Object.keys(minus), ...Object.keys(plus)]).forEach(id => {
+        const base = byId.get(id);
+        if (!base) return;
+        const m = minus[id]?.b || {};
+        const p = plus[id]?.b || {};
+        /** @type {Rec} */
+        const doc = { itemId: base.itemId, year: String(base.year), weeks: { ...(base.weeks || {}) }, months: { ...(base.months || {}) } };
+        new Set([...Object.keys(m), ...Object.keys(p)]).forEach(key => {
+            if (!older(key)) return;
+            const field = key[0] === 'w' ? 'weeks' : 'months';
+            const cur = doc[field][key];
+            if (isCut(key) && !cur?.carried) return;
+            if (!cur && m[key]) return;
+            /** @type {Rec} */
+            const out = { bills: Math.max(0, (cur?.bills || 0) - (m[key]?.n || 0) + (p[key]?.n || 0)) };
+            RATE_KINDS.forEach(k => {
+                const s = rawSection(cur?.[k]);
+                const a = m[key]?.[k];
+                const b = p[key]?.[k];
+                if (a) { s[0] -= a[0]; s[1] -= a[1]; s[4] -= a[4]; }
+                if (b) {
+                    s[0] += b[0]; s[1] += b[1]; s[4] += b[4];
+                    s[2] = s[2] === null ? b[2] : Math.min(s[2], b[2]);
+                    s[3] = s[3] === null ? b[3] : Math.max(s[3], b[3]);
+                }
+                out[k] = s[0] > 0.005 ? finalizeSection([s[0], s[1], s[2], s[3], Math.max(0, s[4])]) : emptySection();
+            });
+            if (cur?.carried) out.carried = cur.carried;
+            if (!(out.bills > 0) && RATE_KINDS.every(k => !(out[k].kg > 0)) && !out.carried) delete doc[field][key];
+            else doc[field][key] = out;
+        });
+        if (!sameStats(doc, base)) writes.push({ id, data: doc });
+    });
+    return writes.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/**
+ * itemFrequency (the bill forms' item order) for one bill's edit or void: per item, the score and count the
+ * new version adds less the old one's (score 100 + kg ÷ 10 per line; wholesale lines' `quantity` too).
+ * @param {?Array<Rec>|undefined} oldItems
+ * @param {?Array<Rec>|undefined} newItems
+ * @returns {Object<string, {score: number, count: number}>} only items that change
+ */
+export function itemFrequencyDelta(oldItems, newItems) {
+    /** @type {Object<string, {score: number, count: number}>} */
+    const out = {};
+    const add = (/** @type {?Array<Rec>|undefined} */ list, /** @type {number} */ sign) => (list || []).forEach(item => {
+        const id = item?.itemId || item?.name;
+        if (!id) return;
+        const kg = Number(item.qty ?? item.quantity) || 0;
+        const d = out[id] || (out[id] = { score: 0, count: 0 });
+        d.score += sign * (100 + kg / 10);
+        d.count += sign;
+    });
+    add(oldItems, -1);
+    add(newItems, 1);
+    Object.keys(out).forEach(k => { out[k].score = round2(out[k].score); if (!out[k].score && !out[k].count) delete out[k]; });
+    return out;
+}
+
+/**
+ * M5: a carried history's cut month or week rebuilt ("Rebuild history"): the part carried from the old app
+ * (kept as `carried` the first time, as the bucket was then) plus this app's bills of that bucket from the cut
+ * on (`fresh`, finalizeBucket of bills at or after `backfillAt`). Idempotent: run again it gives the same.
+ * @param {?Rec|undefined} storedBucket
+ * @param {?Rec|undefined} fresh
+ * @returns {?Rec} null when there is nothing in either
+ */
+export function carriedBucket(storedBucket, fresh) {
+    const carried = storedBucket?.carried || (storedBucket ? { bills: storedBucket.bills || 0, ...Object.fromEntries(RATE_KINDS.map(k => [k, storedBucket[k] || emptySection()])) } : null);
+    if (!carried && !fresh) return null;
+    /** @type {Rec} */
+    const out = { bills: (carried?.bills || 0) + (fresh?.bills || 0) };
+    RATE_KINDS.forEach(k => {
+        const a = rawSection(carried?.[k]);
+        const b = rawSection(fresh?.[k]);
+        const kg = a[0] + b[0];
+        out[k] = kg > 0.005 ? finalizeSection([kg, a[1] + b[1], [a[2], b[2]].filter(x => x !== null).reduce((x, y) => Math.min(x, y), Infinity),
+            [a[3], b[3]].filter(x => x !== null).reduce((x, y) => Math.max(x, y), -Infinity), a[4] + b[4]]) : emptySection();
+    });
+    out.carried = carried || { bills: 0, ...Object.fromEntries(RATE_KINDS.map(k => [k, emptySection()])) };
+    return out;
+}
+
+/**
+ * Writes that rebuild a carried history's cut month and week (carriedBucket) from this app's bills since the cut.
+ * @param {Array<Rec>} stored year docs of the cut's year(s) ({id, ...data})
+ * @param {Object<string, Rec>} computed finalizeStats() of this app's bills from `backfillAt` to the end of the cut month / week
+ * @param {{month: string, week: string}} cut
+ * @returns {Array<{id: string, data: Rec}>}
+ */
+export function planCarriedRebuild(stored, computed, cut) {
+    const keys = { months: monthKey(cut.month), weeks: weekKey(cut.week) };
+    const byId = new Map((stored || []).filter(d => d && d.id).map(d => [d.id, d]));
+    /** @type {Array<{id: string, data: Rec}>} */
+    const writes = [];
+    new Set([...byId.keys(), ...Object.keys(computed || {})]).forEach(id => {
+        const base = byId.get(id);
+        const fresh = computed?.[id];
+        const src = base || fresh;
+        /** @type {Rec} */
+        const doc = { itemId: src.itemId, year: String(src.year), weeks: { ...(base?.weeks || {}) }, months: { ...(base?.months || {}) } };
+        let touched = false;
+        /** @type {Array<'months'|'weeks'>} */ (['months', 'weeks']).forEach(field => {
+            const key = keys[field];
+            const before = doc[field][key];
+            const freshBucket = fresh?.[field]?.[key] || null;
+            if (!before && !freshBucket) return;
+            const next = carriedBucket(before, freshBucket);
+            if (next && JSON.stringify(next) !== JSON.stringify(before)) { doc[field][key] = next; touched = true; }
+        });
+        if (touched) writes.push({ id, data: doc });
+    });
+    return writes.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+// ---------------------------------------------------------------------------
 // History carried from the old project (#15)
 // ---------------------------------------------------------------------------
 
