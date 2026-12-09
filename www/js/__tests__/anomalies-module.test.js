@@ -54,7 +54,6 @@ beforeEach(() => {
     AnomaliesManager.scanQueue = null;
     AnomaliesManager.owners = null;
     AnomaliesManager.ownersAskedBy = null;
-    AnomaliesManager.healthAlerts = [];
     document.body.innerHTML = '<div id="dayReportCard" style="display:none"></div>';
 });
 
@@ -183,10 +182,7 @@ describe('Day report card', () => {
         expect(card.textContent).not.toContain('pending');
     });
 
-    const autoOpened = () => localStorage.setItem(`happa.autoopen.day-report.${AnomaliesManager.reportKeys().today}`, '1');
-
     test('closed by default: one line with the counts in their colours (no date: it is today), the share icon on the line', async () => {
-        autoOpened();
         AnomaliesManager.renderDayReport({ sales: 400, saleCount: 1 }, null);
         await AnomaliesManager.refreshing;
         const toggle = document.getElementById('dayReportToggle');
@@ -235,46 +231,42 @@ describe('Day report card', () => {
         expect(card.querySelector('[data-onclick="anomalies.openPage()"]')).not.toBeNull();
     });
 
-    test('opens by itself once that day on a High anomaly, then the row\'s choice wins', async () => {
+    test('D-058: closed when the app opens, even with a High anomaly and a short count; a tap keeps it open until the app is closed', async () => {
+        localStorage.setItem('happa.open.day-report', '1');
+        jest.isolateModules(() => { require('../modules/anomalies.js'); });
+        expect(localStorage.getItem('happa.open.day-report')).toBe('0');
+        AnomaliesManager.renderDayReport({ sales: 400, saleCount: 1 }, { id: 's1', signedOut: true, difference: -62 });
+        await AnomaliesManager.refreshing;
+        expect(document.querySelector('[data-day-report-sev="high"]')).not.toBeNull();
+        expect(document.getElementById('dayReportToggle').getAttribute('aria-expanded')).toBe('false');
+        expect(document.getElementById('dayReportBody').hidden).toBe(true);
+        expect(Object.keys(localStorage).filter(k => k.startsWith('happa.autoopen.'))).toEqual([]);
+        localStorage.setItem('happa.open.day-report', '1');
+        AnomaliesManager.drawDayReport();
+        expect(document.getElementById('dayReportToggle').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    test('D-058: no app health on the Day report, and "No issues today" only when there is nothing at all', async () => {
         AnomaliesManager.renderDayReport({ sales: 400, saleCount: 1 }, null);
         await AnomaliesManager.refreshing;
-        expect(document.getElementById('dayReportToggle').getAttribute('aria-expanded')).toBe('true');
-        expect(localStorage.getItem(`happa.autoopen.day-report.${AnomaliesManager.reportKeys().today}`)).toBe('1');
-        localStorage.setItem('happa.open.day-report', '0');
+        const card = document.getElementById('dayReportCard');
+        expect(card.textContent).not.toMatch(/App health|Data reads|passed today/);
+        expect(card.querySelector('[data-onclick="health.openPage()"]')).toBeNull();
+        expect(card.querySelector('[data-day-report-clear]')).toBeNull();
+        expect(card.textContent).not.toContain('No issues today');
+        // Nothing today, but an older record still to review: no "No issues"
+        const { yesterday } = AnomaliesManager.reportKeys();
+        AnomaliesManager.reportList = [{ id: 'old1', type: 'payment-split', severity: 'medium', dayKey: yesterday, status: 'open' }];
         AnomaliesManager.drawDayReport();
-        expect(document.getElementById('dayReportToggle').getAttribute('aria-expanded')).toBe('false');
-    });
-
-    test('opens by itself on a short or extra count of a closed drawer, not on a match or an open one', async () => {
-        AppState.retailSalesHistory = [];
-        AnomaliesManager.renderDayReport({}, { id: 's1', signedOut: false });
-        await AnomaliesManager.refreshing;
-        AnomaliesManager.lastSession = { id: 's1', signedOut: true, difference: 0.5 };
+        expect(card.textContent).not.toMatch(/No issues/);
+        expect(card.querySelector('[data-day-report-review]').textContent).toBe('Review 1');
+        expect(card.querySelector('.day-report-all').textContent).toBe('All anomalies (1)');
+        // Today's checked, an older one still open: no "Nothing to review" either
+        const { today } = AnomaliesManager.reportKeys();
+        AnomaliesManager.reportList.push({ id: 'new1', type: 'payment-split', severity: 'medium', dayKey: today, status: 'reviewed' });
         AnomaliesManager.drawDayReport();
-        expect(document.getElementById('dayReportToggle').getAttribute('aria-expanded')).toBe('false');
-        AnomaliesManager.lastSession = { id: 's1', signedOut: true, difference: -62 };
-        AnomaliesManager.drawDayReport();
-        expect(document.getElementById('dayReportToggle').getAttribute('aria-expanded')).toBe('true');
-    });
-
-    test('app health below target: an amber dot and a count on the closed row, the lines and Open app health inside (NEW-06)', async () => {
-        autoOpened();
-        AppState.retailSalesHistory = [];
-        AnomaliesManager.renderDayReport({}, null);
-        await AnomaliesManager.refreshing;
-        expect(document.querySelector('[data-disclosure-alert], [data-day-report-health]')).toBeNull();
-        AnomaliesManager.setHealthAlerts(['Daily number checks: only 0% passed today (target 95%, 3 runs)', '<b>x</b>']);
-        const toggle = document.getElementById('dayReportToggle');
-        expect(toggle.getAttribute('aria-expanded')).toBe('false');
-        expect(toggle.querySelector('[data-disclosure-alert]')).not.toBeNull();
-        expect(toggle.querySelector('[data-day-report-health]').textContent).toBe('App health 2');
-        const lines = document.querySelector('#dayReportBody [data-day-report-health-lines]');
-        expect(lines.className).toBe('notice warn day-report-health');
-        expect(lines.textContent).toContain('Daily number checks: only 0% passed today');
-        expect(lines.querySelector('b')).toBeNull();
-        expect(lines.querySelector('[data-onclick="health.openPage()"]').textContent).toBe('Open app health');
-        AnomaliesManager.setHealthAlerts([]);
-        expect(document.querySelector('[data-disclosure-alert], [data-day-report-health]')).toBeNull();
+        expect(card.querySelector('[data-day-report-clear]')).toBeNull();
+        expect(card.querySelector('[data-day-report-review]').textContent).toBe('Review 1');
     });
 
     test('hidden for other users', () => {

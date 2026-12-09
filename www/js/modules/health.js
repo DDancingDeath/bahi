@@ -1,9 +1,7 @@
 // -------------------- APP HEALTH (Test in Production, #217) --------------------
 // Owner/manager page over the tipHealth counters and tipFailures samples that
-// every device reports (tip/index.js), plus the lines for Today's Day report row
-// when a check is below its target. Reads are bounded: the page reads the last 14
-// days (≤ HEALTH_LIMIT docs) + the latest failures; Today reads today's
-// docs at most every 30 minutes.
+// every device reports (tip/index.js). Not shown on Today (D-058). Reads are bounded:
+// the page reads the last 14 days (≤ HEALTH_LIMIT docs) + the latest failures.
 
 import { AppState } from '../utils/state.js';
 import { UIManager } from '../ui/ui-manager.js';
@@ -16,7 +14,7 @@ import { emptyState } from '../ui/components.js';
 import { tip, tipTargets, tipReasons } from '../tip/index.js';
 import { dayKeyOf, normalizePolicies } from '../tip/tip.js';
 import {
-    aggregateHealth, belowTarget, countedRuns, lastDays, passRate, reasonName, DEFAULT_TARGET
+    aggregateHealth, countedRuns, lastDays, passRate, reasonName, DEFAULT_TARGET
 } from '../tip/health-stats.js';
 
 import { attachScrollCue } from '../ui/scroll-cue.js';
@@ -27,8 +25,7 @@ const DAYS = 14;
 const SHOW_DAYS = 7;
 const HEALTH_LIMIT = 300;
 const FAILURE_LIMIT = 30;
-const BANNER_TTL_MS = 30 * 60 * 1000;
-const BANNER_LIMIT = 50;
+const PAGE_TTL_MS = 30 * 60 * 1000;
 
 const TEST_LABEL_KEYS = {
     AppStart: 'ui.health.test_app_start',
@@ -109,8 +106,6 @@ function deviceCellHtml(dev, usersById) {
 export const HealthManager = {
     /** Page data: { docs, failures, at } */
     data: null,
-    /** Today's checks cache: { day, docs, at } */
-    banner: null,
 
     openPage() {
         window.app?.nav?.showTab('health');
@@ -124,7 +119,7 @@ export const HealthManager = {
         if (!canSee()) return;
         this.renderPolicyCard();
         if (this.data) this.render();
-        if (!this.data || Date.now() - this.data.at > BANNER_TTL_MS) await this.refresh();
+        if (!this.data || Date.now() - this.data.at > PAGE_TTL_MS) await this.refresh();
     },
 
     async refresh() {
@@ -145,7 +140,6 @@ export const HealthManager = {
                 })
             ]);
             this.data = { docs, failures, users, at: Date.now() };
-            this.banner = { day: today, docs: docs.filter(d => d.day === today), at: Date.now() };
             this.render();
         } catch (error) {
             console.warn('App health not loaded:', error?.code || error);
@@ -284,33 +278,6 @@ export const HealthManager = {
                     console.warn('TIP policies not read again:', e);
                 }
             }
-        }
-    },
-
-    /**
-     * Today (owner/manager): one line per check below target today, shown in the Day report row
-     * (NEW-06). Reads today's docs at most every 30 minutes; never throws.
-     * @returns {Promise<string[]>}
-     */
-    async todayAlerts() {
-        if (!canSee()) return [];
-        try {
-            const today = dayKeyOf(Date.now());
-            if (!this.banner || this.banner.day !== today || Date.now() - this.banner.at > BANNER_TTL_MS) {
-                // Today redraws on every data change: one query at a time
-                if (!this.bannerLoading) {
-                    this.bannerLoading = FirebaseService.loadTipHealth({ sinceDay: today, untilDay: today, limit: BANNER_LIMIT })
-                        .then(docs => { this.banner = { day: today, docs, at: Date.now() }; })
-                        .finally(() => { this.bannerLoading = null; });
-                }
-                await this.bannerLoading;
-            }
-            return belowTarget(this.banner.docs, { day: today, targets: tipTargets() }).map(x => t('ui.health.banner_line', {
-                check: testLabel(x.test), rate: x.rate, target: x.target, runs: x.runs
-            }));
-        } catch (error) {
-            console.warn('App health checks not loaded:', error?.code || error);
-            return [];
         }
     }
 };

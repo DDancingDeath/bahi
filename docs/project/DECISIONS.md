@@ -76,6 +76,7 @@ this repo.
 | D-055 | Crew, recurring bills and rentals: same-month join and leave, Start again, a removed unit's dues | Accepted |
 | D-056 | Statements and Insights: one stock basis, business-only day-book expenses, written-off rows, season months with no sale, the leak over the loaded bills | Accepted |
 | D-057 | Cash drawer and history: a session past midnight, closing re-reads, rebuild outdated months, net worth "since", back-dated bank rows, older bills in rate trends | Accepted |
+| D-058 | Today's Day report is closed when the app opens; app health is not on Today | Accepted |
 
 ---
 
@@ -452,3 +453,10 @@ this repo.
 - **Decision** A session's drawer figures cover its time: from its day's midnight (or the previous session's later close) to the next midnight, its close if later, or now while it is still open past midnight on this phone. Closing re-reads the session from the server for the count and again inside the write. Snapshots of an older calculation version show no figures; the owner gets one "Rebuild history ›" line that builds them and the carried-over rate month. W is kept only with the drawer known (with `Wd`), and "since" leaves the drawer out on both sides when it isn't known now. A back-dated expense or withdrawal counts at the start of its day. An older bill's edit or void changes its rate-trends buckets directly (min / max only widen) and the item order.
 - **Consequences** Today stays on the calendar day; a session's drawer can differ from Today's figures around midnight. Comparisons with months not yet rebuilt show "—" until the owner taps Rebuild history. No rules change.
 - **Confirmation** `cash-session-window.test.js`, `cash-outstanding.test.js` ("M1"), `money-page.test.js` ("M2"), `business-metrics-units.test.js` ("M3"), `rate-stats-delta.test.js` ("M5").
+
+### D-058 — Today's Day report is closed when the app opens; app health is not on Today
+- **Status** Accepted · **Date** 2026-12-09 · **Decider** Owner (9 Dec, phone screenshot of Dev's Today: "why is this not folded by default?"; "push directly") · **Related** NEW-06 (reversed), #589 (warnings closed), [pages/today.md](../pages/today.md), [design-system.md](../design-system.md) "Warnings"
+- **Context** The Day report opened by itself once a day on a High anomaly, a short / extra cash count or an app health check below target, and the phone then remembered it open. App health lines ("Data reads: only 71.4% passed today (target 95%, 14 runs)" with **Open app health**) sat inside it next to "No issues today".
+- **Decision** The Day report is closed every time the app opens, whatever it holds; a tap opens it until the app is closed (the row keeps the amber dot and the counts). App health (TIP checks) is not on Today at all: it stays in Settings › App health for owners and managers. "No issues today" shows only when there is nothing today and nothing older to review; an older record still to review shows "Review N" on the closed row.
+- **Consequences** Today no longer reads today's `tipHealth` docs (up to 50 reads every 30 minutes per owner/manager phone). An owner sees a check below target only on Settings › App health and in the daily `tip-auto` GitHub issues.
+- **Confirmation** `anomalies-module.test.js` ("D-058"), e2e `today-layout.spec.js` (Reminders and the Day report start closed).

@@ -30,7 +30,6 @@ import { icon } from '../ui/icons.js';
 import { moneyHtml, emptyState, skeleton } from '../ui/components.js';
 import { formatDate } from '../utils/dates.js';
 import { disclosureHtml, refocusDisclosure, setDisclosureOpen } from '../ui/disclosure.js';
-import { closedCount } from '../utils/calc/cash.js';
 
 const esc = (v) => Helpers.escapeHtml(v == null ? '' : String(v));
 const jsAttr = (v) => Helpers.escapeJsAttr(String(v ?? ''));
@@ -56,10 +55,12 @@ const NUMCHECK_FLAGS_PER_RUN = 50;
 const PAGE_SIZE = 200;
 const SEV_TONES = { high: 'tone-neg', medium: 'tone-warn', low: 'tone-muted' };
 const SEV_TAGS = { high: 'tag neg', medium: 'tag warn', low: 'tag' };
-/** Today's Day report card (ui/disclosure.js), closed by default. */
+/**
+ * Today's Day report card (ui/disclosure.js). Closed whenever the app opens, whatever it holds (D-058);
+ * a tap opens it until the app is closed. This module loads once per app start.
+ */
 const DAY_REPORT_KEY = 'day-report';
-/** The Day report opens by itself once a day (then the remembered choice wins): `happa.autoopen.day-report.<day>`. */
-const DAY_REPORT_AUTOOPEN = 'happa.autoopen.day-report.';
+setDisclosureOpen(DAY_REPORT_KEY, false);
 const DAY_REPORT_ROWS = 3;
 // Chart series colours (data, not chrome): the canvas needs real colours, and the legend matches them
 const TYPE_COLORS = ['#dc2626', '#2563eb', '#d97706', '#059669', '#7c3aed', '#db2777', '#0891b2', '#65a30d', '#ea580c', '#4f46e5', '#0d9488', '#9333ea', '#be123c', '#15803d', '#1d4ed8', '#a16207'];
@@ -120,8 +121,6 @@ export const AnomaliesManager = {
     refreshing: null,
     lastTotals: null,
     lastSession: null,
-    /** App health lines below target today (health.todayAlerts), shown in the Day report row */
-    healthAlerts: /** @type {string[]} */ ([]),
     page: {
         filters: { preset: '7d', type: 'all', severity: 'all', status: 'open', user: 'all', item: '' },
         view: 'list',
@@ -455,17 +454,6 @@ export const AnomaliesManager = {
     refreshNow() {
         return this.refreshDayReport({ force: true }).catch(e => console.warn('Day report refresh failed:', e));
     },
-    /**
-     * App health checks below target today: an amber dot and a count on the closed Day report row,
-     * the lines and "Open app health" inside it (NEW-06).
-     * @param {string[]} lines
-     */
-    setHealthAlerts(lines) {
-        const next = Array.isArray(lines) ? lines : [];
-        if (next.join('\n') === this.healthAlerts.join('\n')) return;
-        this.healthAlerts = next;
-        if (document.getElementById('dayReportCard')?.style.display === 'block') this.drawDayReport();
-    },
 
     drawDayReport() {
         const card = document.getElementById('dayReportCard');
@@ -482,22 +470,18 @@ export const AnomaliesManager = {
         const s = summarizeAnomalies(todays);
         const sevTags = SEVERITIES.filter(sev => s.bySeverity[sev])
             .map(sev => `<span class="${esc(SEV_TAGS[sev])}" data-day-report-sev="${esc(sev)}">${loc(SEVERITY_LABELS[sev])} ${esc(s.bySeverity[sev])}</span>`);
-        if (queue.length) sevTags.push(`<span class="tag warn" data-day-report-review>${esc(t('ui.anom.review_chip', { n: queue.length }))}</span>`);
-        const health = this.healthAlerts;
-        if (health.length) sevTags.push(`<span class="tag warn" data-day-report-health>${esc(t('ui.anom.health_chip', { n: health.length }))}</span>`);
-        // Today's card is always today: no date on the row (the share text keeps it)
+        // Older records still to review count too: "No issues" only when there is nothing at all
+        if (toReview) sevTags.push(`<span class="tag warn" data-day-report-review>${esc(t('ui.anom.review_chip', { n: queue.length || pending }))}</span>`);
+        // Today's card is always today: no date on the row (the share text keeps it). App health stays in Settings (D-058).
         const summary = sevTags.length ? sevTags.join('') : `<span>${esc(t('ui.anom.no_issues'))}</span>`;
-        const count = closedCount(this.lastSession);
-        const cashOff = !!count && count.kind !== 'match';
-        // Opens by itself once that day on a High anomaly, an app health alert or a short / extra count; the row's choice wins after
-        if (s.bySeverity.high || health.length || cashOff) this.autoOpenDayReport(today);
+        const clear = toReview ? '' : s.total ? 'ui.anom.nothing_to_review' : 'ui.anom.no_issues_today';
 
         const hadFocus = document.activeElement?.id === 'dayReportToggle';
         card.style.display = 'block';
         card.innerHTML = disclosureHtml({
             key: DAY_REPORT_KEY, id: 'dayReport', line: true,
             title: `<span class="anom-card-title">${esc(t('ui.anom.day_report'))}</span>`,
-            alert: health.length || queue.length || s.bySeverity.high ? esc(t(health.length ? 'ui.anom.health_alert' : 'ui.anom.review_alert')) : '',
+            alert: queue.length || s.bySeverity.high ? esc(t('ui.anom.review_alert')) : '',
             summary,
             // One share icon on the row, usable while it is closed (WhatsApp text or image); pull-to-refresh rescans
             tools: `<details class="menu day-report-share">
@@ -509,27 +493,13 @@ export const AnomaliesManager = {
                 </details>`,
             // Compact: at most 3 rows to review, then All anomalies
             body: `
-            ${health.length ? `<div class="notice warn day-report-health" data-day-report-health-lines>${icon('pulse')}<span class="grow">${health.map(l => esc(l)).join('<br>')}</span>
-                <button type="button" class="btn btn-sm" data-onclick="health.openPage()">${esc(t('ui.health.open_health'))}</button></div>` : ''}
-            ${queue.length ? `<div class="panel anom-list day-report-rows">${queue.slice(0, DAY_REPORT_ROWS).map(a => this.rowHtml(a, { compact: true })).join('')}</div>`
-                : `<p class="tone-muted anom-all-clear" data-day-report-clear>${esc(t(s.total ? 'ui.anom.nothing_to_review' : 'ui.anom.no_issues_today'))}</p>`}
+            ${queue.length ? `<div class="panel anom-list day-report-rows">${queue.slice(0, DAY_REPORT_ROWS).map(a => this.rowHtml(a, { compact: true })).join('')}</div>` : ''}
+            ${clear ? `<p class="tone-muted anom-all-clear" data-day-report-clear>${esc(t(clear))}</p>` : ''}
             <div class="day-report-foot">
                 <button type="button" class="btn btn-ghost btn-sm day-report-all" data-onclick="anomalies.openPage()">${esc(allLabel)}${icon('chevR', 'i-sm')}</button>
             </div>`
         });
         refocusDisclosure('dayReport', hadFocus);
-    },
-
-    /**
-     * Opens the Day report once on `day` (kept per phone); after that the row's remembered choice wins.
-     * @param {string} day YYYY-MM-DD
-     */
-    autoOpenDayReport(day) {
-        let done = false;
-        try { done = localStorage.getItem(DAY_REPORT_AUTOOPEN + day) === '1'; } catch (_) { done = true; }
-        if (done) return;
-        safeSetItem(DAY_REPORT_AUTOOPEN + day, '1');
-        setDisclosureOpen(DAY_REPORT_KEY, true);
     },
 
     /** One line for the cash-close screen (owner/manager only). */

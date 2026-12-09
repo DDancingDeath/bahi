@@ -9,7 +9,6 @@ import { jest } from '@jest/globals';
 import { DayManager } from '../modules/day.js';
 import { CashManagementManager } from '../modules/cash-management.js';
 import { AnomaliesManager } from '../modules/anomalies.js';
-import { HealthManager } from '../modules/health.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { BottomNav } from '../ui/bottom-nav.js';
 import { AppState } from '../utils/state.js';
@@ -27,7 +26,6 @@ beforeEach(() => {
     localStorage.clear();
     document.body.innerHTML = TEMPLATE;
     jest.spyOn(AnomaliesManager, 'renderDayReport').mockImplementation(() => {});
-    jest.spyOn(HealthManager, 'todayAlerts').mockResolvedValue([]);
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     AppState.userRole = 'owner';
     AppState.settings = { laborRate: 6, labourPackageKg: 35 };

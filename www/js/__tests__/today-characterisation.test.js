@@ -10,7 +10,6 @@ import fs from 'fs';
 import path from 'path';
 import { DayManager } from '../modules/day.js';
 import { AnomaliesManager } from '../modules/anomalies.js';
-import { HealthManager } from '../modules/health.js';
 import { CashManagementManager } from '../modules/cash-management.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { AppState } from '../utils/state.js';
@@ -67,7 +66,6 @@ async function renderToday(c) {
 beforeEach(() => {
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
     jest.spyOn(console, 'warn').mockImplementation(() => {});
-    jest.spyOn(HealthManager, 'todayAlerts').mockResolvedValue([]);
 });
 afterEach(() => {
     jest.useRealTimers();
