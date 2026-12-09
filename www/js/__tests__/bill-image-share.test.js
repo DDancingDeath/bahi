@@ -104,15 +104,92 @@ describe('one receipt layout for the print and the WhatsApp picture', () => {
     test('item names come from the catalogue by itemId in the receipt language (2026-12-04)', async () => {
         AppState.items = [{ id: 'm1', name: 'Mahua Dry', hindiName: 'महुआ' }];
         const bill = { ...BILL, items: [{ itemId: 'm1', name: 'Mahua', rate: 55, qty: 20, total: 1100 }, { name: 'महुआ', rate: 1, qty: 1, total: 1 }] };
+        PrinterService.setSharedReceipt({ footer: '', qr: false, lang: 'en', density: 'normal', logo: null });
         await renderBillImage(buildReprintPayload(bill, 'purchase'));
         const en = texts().map(e => e[1]);
         expect(en.filter(s => s === 'Mahua Dry')).toHaveLength(2);
         expect(en).not.toContain('Mahua');
         log = [];
-        PrinterService.updateSettings?.({ receiptLang: 'hi' });
+        PrinterService.setSharedReceipt({ footer: '', qr: false, lang: 'hi', density: 'normal', logo: null });
         setLang('hi');
         await renderBillImage(buildReprintPayload(bill, 'purchase'));
         expect(texts().map(e => e[1]).filter(s => s === 'महुआ')).toHaveLength(2);
+    });
+
+    describe('receipt languages and layout (D-064)', () => {
+        const OWNER_LIKE = {
+            id: 'p9', billNumber: 'P20261209-026', type: 'purchase', isPurchase: true,
+            customerName: 'Test Party', comments: 'sample note', printComments: true,
+            timestamp: new Date(2026, 11, 9, 16, 52).getTime(),
+            items: [
+                { itemId: 'd1', name: 'Dhan', rate: 19, qty: 1100, total: 20900 },
+                { itemId: 'd2', name: 'Dhan mota/dagi', rate: 17, qty: 102.3, total: 1739 },
+                { itemId: 'j1', name: 'Jau', rate: 0, qty: 0, total: 0 }
+            ],
+            billTotal: 22639, laborCharges: 109, grandTotal: 22530, amountPayable: 22530,
+            payment: { cash: 22530, online: 0, due: 0 }
+        };
+        const CATALOGUE = [
+            { id: 'd1', name: 'Dhan', hindiName: 'धान' },
+            { id: 'd2', name: 'Dhan mota/dagi', hindiName: 'धान मोटा/दागी' },
+            { id: 'j1', name: 'Jau', hindiName: '' }
+        ];
+        const render = async (lang, bill = OWNER_LIKE) => {
+            AppState.items = CATALOGUE;
+            if (lang) PrinterService.setSharedReceipt({ footer: '', qr: false, lang, density: 'normal', logo: null });
+            log = [];
+            await renderBillImage(bill);
+            return texts().map(e => e[1]);
+        };
+
+        test('no language set prints Mixed: English header, Hindi table and totals, "कुल:" once', async () => {
+            setLang('en');
+            const shown = await render(null);
+            expect(shown).toEqual(expect.arrayContaining(['Receipt', 'Bill: P20261209-026', 'Customer: Test Party', 'Note: sample note']));
+            expect(shown).toEqual(expect.arrayContaining(['वस्तु', 'दर(₹)', 'मात्रा(kg)', 'कुल(₹)', 'धान', 'Jau']));
+            expect(shown).toEqual(expect.arrayContaining(['रकम:', 'मजदूरी:', 'कुल:', 'कुल भुगतान:']));
+            expect(shown.filter(s => s === 'कुल:')).toHaveLength(1);
+            expect(shown).not.toContain('Total:');
+            expect(shown).not.toContain('रसीद');
+            // a Hindi app changes nothing on a Mixed slip
+            setLang('hi');
+            expect(await render(null)).toEqual(shown);
+        });
+
+        test('English and Hindi stay whole-slip choices; "Total" only on the payable line', async () => {
+            const en = await render('en');
+            expect(en).toEqual(expect.arrayContaining(['Receipt', 'Item', 'Dhan', 'Amount:', 'Labour:', 'Total:', 'Total paid:', 'Customer: Test Party']));
+            expect(en.filter(s => s === 'Total:')).toHaveLength(1);
+            const hi = await render('hi');
+            expect(hi).toEqual(expect.arrayContaining(['रसीद', 'बिल: P20261209-026', 'ग्राहक: Test Party', 'नोट: sample note', 'रकम:']));
+            expect(hi.filter(s => s === 'कुल:')).toHaveLength(1);
+        });
+
+        test('a long item name goes on to a second line instead of being cut', async () => {
+            const name = 'धान मोटा/दागी बहुत लम्बा नाम वाला';
+            AppState.items = [{ id: 'd2', name: 'Dhan', hindiName: name }];
+            PrinterService.setSharedReceipt({ footer: '', qr: false, lang: 'mixed', density: 'normal', logo: null });
+            log = [];
+            await renderBillImage({ ...OWNER_LIKE, items: [OWNER_LIKE.items[1]] });
+            const rows = texts();
+            const start = rows.findIndex(e => e[1] === 'कुल(₹)') + 1;
+            const nameLines = rows.slice(start).filter(e => e[2] === 2 && !/:/.test(e[1])).map(e => e[1]);
+            expect(nameLines.length).toBeGreaterThan(1);
+            expect(nameLines.join(' ')).toBe(name);
+            // the figures stay on the first line
+            expect(rows[start + 1][1]).toBe('17');
+        });
+
+        test('the party word follows the bill kind and is never "Supplier"', async () => {
+            const sale = { ...OWNER_LIKE, isPurchase: false, type: 'wholesale', billNumber: 'W1', laborCharges: 0, billTotal: 22639, grandTotal: 22639, amountPayable: 22639 };
+            for (const lang of ['mixed', 'en']) {
+                expect(await render(lang)).toContain('Customer: Test Party');
+                expect(await render(lang, sale)).toContain('Customer: Test Party');
+            }
+            const all = [...await render('hi'), ...await render('hi', sale)];
+            expect(all.filter(s => s === 'ग्राहक: Test Party')).toHaveLength(2);
+            expect(all.join(' ')).not.toMatch(/Supplier/i);
+        });
     });
 });
 

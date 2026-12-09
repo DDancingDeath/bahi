@@ -73,6 +73,7 @@ this repo.
 | D-052 | Insights is for looking things up: Items and Parties, an item page and a party page; actions on Today | Accepted |
 | D-055 | Ask by voice: a mic for the question, a short spoken summary on this phone's own voice | Accepted |
 | D-058 | Today's Day report is closed when the app opens; app health is not on Today | Accepted |
+| D-064 | Printed bill: Mixed language (English header, Hindi items and totals) by default, like the old app | Accepted |
 
 ---
 
@@ -444,3 +445,10 @@ this repo.
 - **Decision** The phone tab bar is Billing · Today · History · **Items** (Items & rates, the tag icon; Hindi आइटम) · More. **Dues** is the first page in More. Dues stays reachable from Today › Reminders, Money › Worth (To receive / To pay) and, new, Insights › a party with a due › **Dues ›** (Dues on that party). Routes and old links to `due` are unchanged; with Dues open, More is the marked bar item. The side menu's Daily group and the desktop sidebar follow the bar's order (Billing, Today, History, Items & rates, Dues, Wholesale, Expenses, Stock, Ask), and so do Alt+1…9.
 - **Consequences** No data or rules change. Swiping between bar pages now runs Billing → Today → History → Items. Desktop Alt shortcuts change number (Alt+1 Billing, Alt+5 Dues).
 - **Confirmation** `bottom-nav.test.js` (bar, More's first page, highlight), `insights-page.test.js` (party Dues ›), `keyboard-shortcuts.test.js`, e2e `app-shell.spec.js` (sidebar order, Alt keys).
+
+### D-064 — Printed bill: Mixed language by default, like the old app
+- **Status** Accepted · **Date** 2026-12-10 · **Decider** Owner (10 Dec: "Mixed (like old app) must be the DEFAULT receipt language") · **Related** D-009, [printing.md](../printing.md), [calculations.md](../calculations.md) BILL-LINES
+- **Context** The old app's slip had an English header (Receipt, Bill and date, Customer, Note) and a Hindi item table and totals; Bahi printed the whole slip in English or Hindi (else the app language), cut long item names and printed "Total" twice on a purchase (lines, then payable).
+- **Decision** Settings › Printing & receipts › Printed bill › Bill language offers **Mixed (like old app)** / मिला-जुला, English and Hindi. Mixed is the default: an unset language and the old "Same as the app" (`app`, removed from the list) print Mixed; a shop that chose English or Hindi keeps it. On every language the lines before labour read "Amount" / "रकम", so "Total" / "कुल" is only the payable line, and a long item name goes on to a second line instead of being cut. The party word stays "Customer" / "ग्राहक" on purchases and sales (D-009).
+- **Consequences** `settings/app.receipt.lang` may be `mixed` (rules allow it; `app` stays allowed for older phones, which print a `mixed` receipt in their app language). A freshly seeded shop with no receipt saved prints Mixed with no data change. Item names on the Hindi half come from the item's `hindiName`, else its English name.
+- **Confirmation** `bill-image-share.test.js` (Mixed by default, labels per part, one "कुल:", wrapping, party word), `receipt-content.test.js` (`app` and unset read as Mixed), `bill-share.test.js` ("Amount"), rules test (`mixed` accepted).

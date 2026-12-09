@@ -75,11 +75,13 @@ export function normalizePrinterSettings(raw) {
  * @type {Readonly<Object<string, number>>}
  */
 export const DENSITY_THRESHOLDS = Object.freeze({ light: 96, normal: 128, dark: 176 });
-export const RECEIPT_LANGS = Object.freeze(['app', 'en', 'hi']);
+/** Receipt languages (D-064): Mixed (English header, Hindi items and totals, the default), English, Hindi. */
+export const RECEIPT_LANGS = Object.freeze(['mixed', 'en', 'hi']);
 export const MAX_FOOTER_CHARS = 80;
 
 /**
- * Receipt options (#107): { footer, qr, lang: 'app'|'en'|'hi', density: 'light'|'normal'|'dark' }.
+ * Receipt options (#107): { footer, qr, lang: 'mixed'|'en'|'hi', density: 'light'|'normal'|'dark' }.
+ * An unset language, or the old 'app' ("same as the app", before D-064), is Mixed.
  * @param {*} raw
  * @returns {ReceiptOptions}
  */
@@ -88,7 +90,7 @@ export function normalizeReceiptOptions(raw) {
     return {
         footer: String(r.footer || '').replace(/\s+/g, ' ').trim().slice(0, MAX_FOOTER_CHARS),
         qr: !!r.qr,
-        lang: RECEIPT_LANGS.includes(r.lang) ? r.lang : 'app',
+        lang: RECEIPT_LANGS.includes(r.lang) ? r.lang : 'mixed',
         density: r.density in DENSITY_THRESHOLDS ? r.density : 'normal'
     };
 }
@@ -107,13 +109,24 @@ export function setReceiptOptions(settings, patch) {
 const receiptOf = (/** @type {*} */ r) => normalizeReceiptOptions(r?.receipt || r);
 
 /**
- * Language to print in: undefined = the app language.
+ * Language to print in.
  * @param {*} receipt
- * @returns {string|undefined}
+ * @returns {'mixed'|'en'|'hi'}
  */
 export function receiptLang(receipt) {
-    const { lang } = receiptOf(receipt);
-    return lang === 'app' ? undefined : lang;
+    return /** @type {'mixed'|'en'|'hi'} */ (receiptOf(receipt).lang);
+}
+
+/**
+ * Text language for one part of the slip: on a Mixed receipt the header (title, bill, date, party, note)
+ * is English and the body (item table, item names, totals) Hindi, like the old app's slip (D-064).
+ * @param {string|undefined} lang receiptLang()
+ * @param {'head'|'body'} part
+ * @returns {'en'|'hi'|undefined} undefined = the app language
+ */
+export function receiptTextLang(lang, part) {
+    if (lang === 'mixed') return part === 'head' ? 'en' : 'hi';
+    return lang === 'en' || lang === 'hi' ? lang : undefined;
 }
 
 /**

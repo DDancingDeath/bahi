@@ -16,7 +16,7 @@ import { t, loadAllCatalogues } from '../i18n/index.js';
 import { APP_VERSION } from '../version.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import { encodeQr } from '../utils/qr-code.js';
-import { PAPER_DOTS, PAPER_WIDTHS, currentPrinter, receiptLang } from '../utils/printer-settings.js';
+import { PAPER_DOTS, PAPER_WIDTHS, currentPrinter, receiptLang, receiptTextLang } from '../utils/printer-settings.js';
 import { safeSetItem } from '../utils/storage-full.js';
 import {
     CANCEL_TAIL, CHUNK_DELAY_MS, DITHERS, PHOTO_MAX_ROWS, fitToPaper, percentSent, photoToEscPos, rasterJobChunks
@@ -189,7 +189,7 @@ async function send(step, chunks, { onProgress, cancelled, status = null } = {})
 /** The test page as a canvas: shop, date and time, app version, printer, English and Hindi, ruler, QR, Test OK. */
 async function drawTestPage(dots) {
     await loadAllCatalogues();
-    const lang = receiptLang(PrinterService.receipt());
+    const lang = receiptTextLang(receiptLang(PrinterService.receipt()), 'head');
     const s = dots / LAYOUT_DOTS;
     const canvas = document.createElement('canvas');
     canvas.width = dots;

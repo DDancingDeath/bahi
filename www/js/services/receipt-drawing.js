@@ -13,7 +13,7 @@ import { billLabour, billLineTotal, outstandingDue, readPayment, formatKg, forma
 import { labourWorkingParts } from '../utils/calc/billing.js';
 import { parseAnyBillDate } from '../utils/dates.js';
 import { getLang, t, tn } from '../i18n/index.js';
-import { PAPER_DOTS } from '../utils/printer-settings.js';
+import { PAPER_DOTS, receiptTextLang } from '../utils/printer-settings.js';
 import { encodeQr } from '../utils/qr-code.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import { canvasToEscPos } from './printer.js';
@@ -112,25 +112,27 @@ class ReceiptDrawing {
         return y;
     }
 
-    /** Receipt text in the receipt language (#107; undefined = the app language). */
-    _t(key, params) {
-        return t(key, params, this._receipt?.lang);
+    /** Receipt text in the receipt language (#107; undefined = the app language); `part` picks the half of a Mixed slip (D-064). */
+    _t(key, params, part = 'body') {
+        return t(key, params, receiptTextLang(this._receipt?.lang, part));
     }
 
-    _tn(key, count, params) {
-        return tn(key, count, params, this._receipt?.lang);
+    _tn(key, count, params, part = 'body') {
+        return tn(key, count, params, receiptTextLang(this._receipt?.lang, part));
     }
 
+    /** Language of the slip's header (title, bill, party, note). */
     get _lang() {
-        return this._receipt?.lang;
+        return receiptTextLang(this._receipt?.lang, 'head');
     }
 
     /**
-     * Item name on the slip, found by itemId (else the stored English or Hindi name): the Hindi name on a Hindi receipt
-     * (the receipt language, else the app's), else the item's current English name; the bill's own name when no item matches (N-16).
+     * Item name on the slip, found by itemId (else the stored English or Hindi name): the Hindi name when the item
+     * table is Hindi (a Hindi or Mixed receipt, else the app language), else the item's current English name; the
+     * bill's own name when no item matches (N-16).
      */
     _itemName(item) {
-        return lineItemIdentity(item, AppState.items, (this._receipt?.lang || getLang()) === 'hi').label;
+        return lineItemIdentity(item, AppState.items, (receiptTextLang(this._receipt?.lang, 'body') || getLang()) === 'hi').label;
     }
 
     /** "3 bags × ₹6" from the bill's stored working ("6 × 3"), when it still gives the labour taken off. */
@@ -196,12 +198,12 @@ class ReceiptDrawing {
         if (details) y = utils.drawCenter(details, y, config.fonts.small);
         // drawCenter steps by the line just drawn; the taller title needs the difference too
         if (name || details) y += config.fonts.title.size - (details ? config.fonts.small.size : config.fonts.header.size);
-        y = utils.drawCenter(this._t('ui.print.receipt'), y, config.fonts.title, true);
+        y = utils.drawCenter(this._t('ui.print.receipt', undefined, 'head'), y, config.fonts.title, true);
         if (billData.isCopy) {
             y = utils.drawCenter(copyMark(this._lang), y, config.fonts.header, true);
         }
         if (billData.isDraft) {
-            y = utils.drawCenter(this._t('ui.bill.draft_mark'), y, config.fonts.header, true);
+            y = utils.drawCenter(this._t('ui.bill.draft_mark', undefined, 'head'), y, config.fonts.header, true);
         }
         
         // Bill number on left, the bill's own date/time on right (same line)
@@ -210,7 +212,7 @@ class ReceiptDrawing {
         if (billData.billNumber) {
             // Draw bill number on left
             ctx.font = '17px Arial';
-            ctx.fillText(`${this._t('ui.bill.bill_no')}: ${billData.billNumber}`, config.padding.side, y);
+            ctx.fillText(`${this._t('ui.bill.bill_no', undefined, 'head')}: ${billData.billNumber}`, config.padding.side, y);
             
             // Draw date/time on right
             const dateWidth = ctx.measureText(dateTime).width;
@@ -226,9 +228,10 @@ class ReceiptDrawing {
         return y;
     }
 
+    /** "Customer: name": the party's word per bill kind (purchases read Customer too, D-009). */
     _drawCustomerInfo(billData, utils, y) {
         if (billData.customerName) {
-            y = utils.drawLeft(`${this._t(billData.isPurchase ? 'ui.bill.supplier' : 'ui.bill.customer')}: ${billData.customerName}`, y, { size: 18, weight: 'normal' });
+            y = utils.drawLeft(`${this._t(billData.isPurchase ? 'ui.bill.supplier' : 'ui.bill.customer', undefined, 'head')}: ${billData.customerName}`, y, { size: 18, weight: 'normal' });
             y += 8;
         }
         return y;
@@ -257,25 +260,51 @@ class ReceiptDrawing {
         const nameRoom = edge - config.columns.item;
         const cell = (font, text, c) => {
             ctx.font = font;
-            if (c > 0) {
-                ctx.fillText(text, right[c] - ctx.measureText(text).width, y);
-                return;
+            ctx.fillText(text, c > 0 ? right[c] - ctx.measureText(text).width : config.columns.item, y);
+        };
+        // a long name goes on to more lines (word by word; a word wider than the column breaks by letter)
+        const wrapName = (text) => {
+            ctx.font = bodyFont;
+            const fits = (s) => ctx.measureText(s).width <= nameRoom;
+            const lines = [];
+            let line = '';
+            for (const word of String(text).split(/\s+/).filter(Boolean)) {
+                const next = line ? `${line} ${word}` : word;
+                if (fits(next)) {
+                    line = next;
+                    continue;
+                }
+                if (line) lines.push(line);
+                line = word;
+                if (!fits(line)) {
+                    const chars = typeof Intl.Segmenter === 'function'
+                        ? [...new Intl.Segmenter().segment(line)].map((s) => s.segment) : Array.from(line);
+                    line = '';
+                    for (const ch of chars) {
+                        if (line && !fits(line + ch)) {
+                            lines.push(line);
+                            line = ch;
+                        } else {
+                            line += ch;
+                        }
+                    }
+                }
             }
-            let shown = text;
-            if (ctx.measureText(shown).width > nameRoom) {
-                const chars = typeof Intl.Segmenter === 'function'
-                    ? [...new Intl.Segmenter().segment(text)].map((s) => s.segment) : Array.from(text);
-                while (chars.length > 1 && ctx.measureText(chars.join('')).width > nameRoom) chars.pop();
-                shown = chars.join('');
-            }
-            ctx.fillText(shown, config.columns.item, y);
+            lines.push(line);
+            return lines;
         };
 
         head.forEach((text, c) => cell(headFont, text, c));
         y += config.spacing.line;
         rows.forEach((r) => {
-            r.forEach((text, c) => cell(bodyFont, text, c));
+            const [first, ...more] = wrapName(r[0]);
+            cell(bodyFont, first, 0);
+            for (let c = 1; c < r.length; c++) cell(bodyFont, r[c], c);
             y += config.spacing.line;
+            more.forEach((text) => {
+                cell(bodyFont, text, 0);
+                y += config.spacing.line;
+            });
         });
         
         // Add spacing before totals
@@ -296,8 +325,9 @@ class ReceiptDrawing {
         
         // printed only when it differs from the payable as printed, or labour comes between them (BILL-LINES)
         const showSubtotal = labour > 0 || formatRupees(subtotal) !== formatRupees(amountPayable);
+        // the lines before labour are the "Amount"; "Total" is only the payable line below
         if (showSubtotal) {
-            ctx.fillText(`${this._t('ui.bill.subtotal')}:`, config.padding.left, y);
+            ctx.fillText(`${this._t('ui.print.amount')}:`, config.padding.left, y);
             const totalText = formatRupees(subtotal);
             const totalWidth = ctx.measureText(totalText).width;
             ctx.fillText(totalText, config.width - totalWidth - config.padding.left, y);
@@ -361,7 +391,7 @@ class ReceiptDrawing {
             ctx.font = `${config.fonts.body.size}px Arial`;
             
             // Print "Note: <comment>" on the same line, with word wrap if needed
-            const noteLabel = `${this._t('ui.bill.note')}: `;
+            const noteLabel = `${this._t('ui.bill.note', undefined, 'head')}: `;
             const labelWidth = ctx.measureText(noteLabel).width;
             const maxWidth = config.width - config.padding.left - 10;
             const commentText = billData.comments.trim();

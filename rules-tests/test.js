@@ -951,6 +951,7 @@ function defineSuite(prefix) {
         await assertSucceeds(app('manager1').set({ receipt, ...stamp }, { merge: true }));
         await assertSucceeds(app('manager1').set({ receipt: { ...receipt, logo: null }, ...stamp }, { merge: true }));
         await assertSucceeds(app('legacyOwner').set({ receipt: { footer: '', qr: false, lang: 'app', density: 'normal', logo: null } }, { merge: true }));
+        await assertSucceeds(app('legacyOwner').set({ receipt: { ...receipt, lang: 'mixed' }, ...stamp }, { merge: true }));
         // everyone approved reads it with settings/app
         await assertSucceeds(app('staff1').get());
         // bad shapes are refused, for the owner too
