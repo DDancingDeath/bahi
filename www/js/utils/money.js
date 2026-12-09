@@ -139,6 +139,21 @@ export function formatRupees(amount, opts) {
 }
 
 /**
+ * A chart axis's short ₹: "₹2.1L", "₹45k", "−₹3k", "₹900" (lakh and thousand, the true minus).
+ * @param {number} amount
+ * @returns {string}
+ */
+export function formatRupeesShort(amount) {
+    const v = Number(amount) || 0;
+    const a = Math.abs(v);
+    const sign = v < 0 ? '−' : '';
+    const fix = (/** @type {number} */ n) => String(Number(n.toFixed(n < 10 ? 1 : 0)));
+    if (a >= 100000) return `${sign}₹${fix(a / 100000)}L`;
+    if (a >= 1000) return `${sign}₹${fix(a / 1000)}k`;
+    return `${sign}₹${Math.round(a)}`;
+}
+
+/**
  * Whether an amount is missing (null, undefined, '' or not a number): screens show UNKNOWN_AMOUNT.
  * @param {*} amount
  * @returns {boolean}

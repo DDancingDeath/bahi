@@ -1227,6 +1227,75 @@ export function netMoneyByDay(detail, dayKeys) {
     return (dayKeys || []).map(k => round2(days[k] || 0));
 }
 
+/**
+ * M12 / M13 per day, cash and online (Money's "Money in and out by day", D-050): money in = received at the sale + dues
+ * received; money out = paid at the purchase + dues paid + business and personal expenses (staff pay is an expense);
+ * withdrawals are not in it. Each day's four figures add up to M12 / M13's cash and online, and in − out to netMoneyByDay.
+ * @param {?Rec|undefined} detail moneySummary(…, { detail: true }).detail
+ * @param {Array<string>} dayKeys local 'YYYY-MM-DD'
+ * @returns {Array<{inCash: number, inOnline: number, outCash: number, outOnline: number}>}
+ */
+export function moneyInOutByDay(detail, dayKeys) {
+    /** @type {Object<string, {inCash: number, inOnline: number, outCash: number, outOnline: number}>} */
+    const days = {};
+    /** @type {(rows: ?Array<Rec>|undefined, side: 'in'|'out') => void} */
+    const add = (rows, side) => (rows || []).forEach(x => {
+        if (!Number.isFinite(x.t)) return;
+        const k = toLocalISODate(new Date(x.t));
+        const d = days[k] || (days[k] = { inCash: 0, inOnline: 0, outCash: 0, outOnline: 0 });
+        const cash = Number(x.cash) || 0;
+        const online = Number(x.online) || 0;
+        if (side === 'in') { d.inCash += cash; d.inOnline += online; } else { d.outCash += cash; d.outOnline += online; }
+    });
+    const d = detail || {};
+    add(d.receivedAtSale, 'in'); add(d.dueReceived, 'in');
+    add(d.paidAtPurchase, 'out'); add(d.duePaid, 'out'); add(d.business, 'out'); add(d.personal, 'out');
+    return (dayKeys || []).map(k => {
+        const x = days[k];
+        return { inCash: round2(x?.inCash || 0), inOnline: round2(x?.inOnline || 0), outCash: round2(x?.outCash || 0), outOnline: round2(x?.outOnline || 0) };
+    });
+}
+
+/**
+ * M1 and M16 per day (Money's "Sales & purchases" chart zoomed into days, D-050): sale lines and purchase bill totals
+ * by their local day; the days add up to M1 and M16.
+ * @param {?Rec|undefined} detail moneySummary(…, { detail: true }).detail
+ * @param {Array<string>} dayKeys
+ * @returns {Array<{sales: number, purchases: number}>}
+ */
+export function salesPurchasesByDay(detail, dayKeys) {
+    /** @type {(rows: ?Array<Rec>|undefined) => Object<string, number>} */
+    const byDay = (rows) => {
+        /** @type {Object<string, number>} */
+        const out = {};
+        (rows || []).forEach(x => {
+            if (!Number.isFinite(x.t)) return;
+            const k = toLocalISODate(new Date(x.t));
+            out[k] = (out[k] || 0) + (Number(x.amount) || 0);
+        });
+        return out;
+    };
+    const sales = byDay(detail?.sales);
+    const purchases = byDay(detail?.purchases);
+    return (dayKeys || []).map(k => ({ sales: round2(sales[k] || 0), purchases: round2(purchases[k] || 0) }));
+}
+
+/**
+ * CMP-DELTA (D-050): a figure against the period it is compared with, for "▲ ₹42,000 (+15%) vs Nov": the ₹ difference,
+ * its direction, and the % only when it means something (the earlier figure above ₹0 and this one not below). null when
+ * the earlier figure is not known (CMP-EMPTY: an empty period is null too), so nothing is shown.
+ * @param {?number|undefined} now
+ * @param {?number|undefined} then
+ * @returns {?{diff: number, dir: 'up'|'down'|'same', pct: ?number}}
+ */
+export function compareDelta(now, then) {
+    if (typeof now !== 'number' || !Number.isFinite(now) || typeof then !== 'number' || !Number.isFinite(then)) return null;
+    const diff = round2(now - then);
+    const dir = Math.abs(diff) < 0.5 ? 'same' : diff > 0 ? 'up' : 'down';
+    const pct = then > 0 && now >= 0 ? Math.round((diff / then) * 100) : null;
+    return { diff, dir, pct };
+}
+
 // ------------------------------------------------------------------ Worth (M15)
 
 /**

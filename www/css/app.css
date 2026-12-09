@@ -11028,7 +11028,8 @@ body.no-perm-contacts [data-perm~="contacts"] {
 .rt-tip .rt-sw-retail { background: var(--chart-retail); }
 .rt-tip .rt-sw-wholesale { background: var(--chart-wholesale); }
 .rt-tip .rt-sw-year { background: var(--c); }
-.rt-cur { font-weight: var(--w-strong); }
+.rt-rate-now { margin: 0 0 var(--sp-2); }
+.rt-style-key { margin: var(--sp-1) 0 0; font-size: var(--fs-caption); }
 .rt-line-solid { border-top-width: 3px; }
 .rt-line-thin { border-top-width: 1px; }
 
@@ -11723,6 +11724,59 @@ div.ins-wide,
 .ins-key-line { height: 0; border-top: 2px dashed var(--ink-3); border-radius: 0; }
 
 .ins-hint { margin: var(--sp-2) 0; color: var(--ink-3); font-size: var(--fs-sm); }
+
+/* Money's charts (D-050, ui/time-chart.js): range chips and Reset on one line, the canvas, a tap tooltip with Open › */
+.tc { width: 100%; }
+.tc-bar { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.tc-bar[hidden] { display: none; }
+.tc-range { flex: 0 1 320px; min-width: 0; }
+.tc-range > button { flex: 1 1 0; min-width: 0; padding-left: var(--sp-1); padding-right: var(--sp-1); }
+.tc-reset { flex: none; }
+.tc-zoom { position: relative; }
+.tc-canvas { display: block; width: 100%; height: var(--h, 170px); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tc-tip { position: absolute; left: var(--tip-x, 0); top: var(--sp-1); z-index: var(--z-popover); max-width: 80%; padding: var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); box-shadow: var(--e2); font-size: var(--fs-caption); }
+.tc-canvas[hidden], .tc-tip[hidden] { display: none; }
+.tc-tip-date { font-weight: var(--w-strong); }
+.tc-tip-line { line-height: 1.5; white-space: nowrap; }
+.tc-open { margin-top: var(--sp-1); padding-left: 0; }
+.tc-legend { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.tc-legend[hidden] { display: none; }
+.tc-key[aria-pressed="false"] { opacity: 0.55; text-decoration: line-through; }
+.tc-sw { display: inline-block; width: 10px; height: 10px; margin-right: var(--sp-1); border-radius: var(--r-2xs); vertical-align: middle; }
+.tc-sw-retail { background: var(--chart-retail); }
+.tc-sw-purchase { background: var(--chart-purchase); }
+.tc-sw-wholesale { background: var(--chart-wholesale); }
+.tc-sw-bought { background: var(--chart-bought); }
+.tc-sw-sold { background: var(--chart-sold); }
+.tc-sw-sign { background: var(--positive); }
+.tc-sw-muted { background: var(--ink-3); }
+.tc-sw-accent { background: var(--accent); }
+
+/* Money (D-050): the label and its ⓘ on one line over the headline; tables of figures; collapsed blocks */
+.hero-head { display: flex; align-items: center; gap: var(--sp-1); }
+.hero-head > .ins-takeaway-tip:empty { display: none; }
+.ins-section > details { margin-bottom: var(--sp-3); }
+.ins-details > summary { list-style: none; }
+.ins-details > summary::-webkit-details-marker { display: none; }
+.ins-chev { flex: none; color: var(--ink-3); transition: transform var(--dur-1); }
+.ins-details[open] > summary .ins-chev { transform: rotate(180deg); }
+.mp-figs th, .mp-figs td { padding-right: var(--sp-2); padding-left: var(--sp-2); font-size: var(--fs-sm); }
+.mp-figs th:first-child { padding-left: var(--sp-3); }
+.mp-figs th:last-child, .mp-figs td:last-child { padding-right: var(--sp-3); }
+.mp-figs td { white-space: nowrap; }
+.mp-figs th[scope="row"] { border-bottom: 1px var(--rule-style) var(--line); color: var(--ink); font-weight: var(--w-regular); text-align: left; }
+.mp-figs thead th:first-child { padding-top: 0; padding-bottom: 0; }
+.ins-page .mp-good { color: var(--positive); }
+.ins-page .mp-bad { color: var(--negative); }
+.ins-page .mp-same { color: var(--ink-2); }
+.mp-deltas .row-trail .ins-cmp { min-width: 4.5em; font-size: var(--fs-sm); text-align: right; }
+.mp-chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.mp-chart-head > .section-title { margin: 0; }
+.mp-switch { flex: 0 1 auto; }
+.mp-switch > button { padding-right: var(--sp-2); padding-left: var(--sp-2); white-space: nowrap; }
+.mp-wd-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.mp-wd-head > .section-title { margin: 0; }
+.mp-wd-head > .btn { margin-top: 0; }
 
 .ins-bars { display: flex; flex-direction: column; }
 .ins-barrow { display: grid; grid-template-columns: 34% 1fr auto; align-items: center; gap: var(--sp-2); min-height: 44px; font-size: var(--fs-sm); }

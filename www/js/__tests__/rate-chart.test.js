@@ -5,10 +5,13 @@
 import {
     DAY_MS, INSIGHT_RULES, chartPoints, chipWindow, dateDMY, dayBuckets, discountLeak, discountLeakLoaded, gapPct, inWindow, itemLines, kgTip, mixedPoints,
     niceScale, pickGranularity, rangeMargin, rankInsights, rateTip, seasonTip, setRateFor, staleRate, timeTicks, tipModel,
-    weightedRate, zoomWindow, panWindow
+    weightedRate, zoomWindow, panWindow, rateNow
 } from '../utils/rate-chart.js';
 import { istDayStartMs, istMonthStartMs } from '../utils/rate-trends.js';
 import { lowestRate, rateSteps } from '../utils/item-rate-series.js';
+import { barsInWindow, chipsWithin, dayBars, moneyScale, weekBars } from '../utils/chart-window.js';
+import { RateChartView } from '../ui/rate-chart-view.js';
+import { resetSeriesForTests } from '../ui/chart-series.js';
 
 const at = (day, h = 10) => istDayStartMs(day) + h * 3600000;
 const items = [{ id: 'wheat', name: 'Wheat' }];
@@ -305,4 +308,85 @@ test('callouts are ranked by ₹ effect, at most three', () => {
     expect(list.map(i => i.kind)).toEqual(['stale', 'margin', 'leak']);
     expect(list[1].data.delta).toBe(-0.8);
     expect(rankInsights({})).toEqual([]);
+});
+
+describe("Money's charts (D-050): bars per period, weeks beyond 90 days", () => {
+    const days = dayBars(istDayStartMs('2026-08-01'), istDayStartMs('2026-12-09'), keys => keys.map((k, i) => ({ net: i % 2 ? -10 : 25, cash: 5 })));
+
+    test('a bar a local day, each [start, end) one day', () => {
+        expect(days[0]).toEqual({ key: '2026-08-01', start: istDayStartMs('2026-08-01'), end: istDayStartMs('2026-08-02'), values: { net: 25, cash: 5 }, gran: 'day' });
+        expect(days[days.length - 1].key).toBe('2026-12-08');
+        expect(dayBars(-Infinity, istDayStartMs('2026-12-09'), () => [])).toEqual([]);
+    });
+
+    test('day bars up to 90 days; beyond, Monday-to-Sunday weeks whose totals add up to the days', () => {
+        const short = { from: istDayStartMs('2026-11-01'), to: istDayStartMs('2026-12-09') };
+        expect(barsInWindow(days, short).every(p => p.gran === 'day')).toBe(true);
+        const long = { from: istDayStartMs('2026-08-01'), to: istDayStartMs('2026-12-09') };
+        const weeks = barsInWindow(days, long);
+        expect(weeks.every(p => p.gran === 'week' && p.end - p.start === 7 * DAY_MS)).toBe(true);
+        expect(weeks[0].key).toBe('2026-07-27');
+        const sum = (list, id) => list.reduce((a, p) => a + p.values[id], 0);
+        expect(sum(weeks, 'net')).toBe(sum(days, 'net'));
+        expect(sum(weeks, 'cash')).toBe(sum(days, 'cash'));
+        expect(weekBars([{ key: 'x', start: istDayStartMs('2026-12-07'), end: 0, values: { net: null } }])[0].values.net).toBeNull();
+    });
+
+    test('chips shorter than the data, then All; the axis takes in 0 for bars, floats for a balance', () => {
+        expect(chipsWithin(['1m', '3m', '6m', '1y', 'all'], 100 * DAY_MS)).toEqual(['1m', '3m', 'all']);
+        expect(chipsWithin(['3m', '6m', '1y', 'all'], 20 * DAY_MS)).toEqual(['all']);
+        const bars = moneyScale([1200, 4800]);
+        expect(bars.lo).toBe(0);
+        expect(bars.hi).toBeGreaterThanOrEqual(4800);
+        const neg = moneyScale([-3000, 500]);
+        expect(neg.lo).toBeLessThanOrEqual(-3000);
+        expect(moneyScale([150000, 210000], { zero: false }).lo).toBeGreaterThan(0);
+    });
+});
+describe('Rate trends series chips (D-050): Purchase | Retail | Wholesale, Actual | Set, Bought | Sold', () => {
+    const pt = (day, buy, sell, set) => ({
+        key: day, gran: 'day', start: istDayStartMs(day), end: istDayStartMs(day) + DAY_MS,
+        actual: { purchase: buy, retail: sell, wholesale: null }, set: { purchase: null, retail: set, wholesale: null },
+        kgBought: 100, kgSold: 80, sell, margin: sell - buy, bills: {}, sections: {}
+    });
+    beforeEach(() => jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null));
+    afterEach(() => { resetSeriesForTests(); jest.restoreAllMocks(); });
+
+    test('a chip hides its series: the rate axis takes in only what is shown, the tooltip names only it; one stays', () => {
+        document.body.innerHTML = '<div id="rtZoom"><canvas id="rtRateChart"></canvas><canvas id="rtVolumeChart"></canvas><div id="rtTip" hidden></div></div>'
+            + '<button data-rt-group="kinds" data-rt-series="purchase" aria-pressed="true"></button>';
+        const pts = [pt('2026-12-01', 20, 30, 32), pt('2026-12-02', 21, 31, 32)];
+        RateChartView.data = { points: { day: pts, week: [], month: [] }, dailyFrom: 0, steps: null, cutoffMs: 0, now: NOW, colors: {} };
+        RateChartView.win = { from: istDayStartMs('2026-11-25'), to: istDayStartMs('2026-12-09') };
+        expect(RateChartView.rateValues(pts).sort()).toEqual([20, 21, 30, 31, 32, 32]);
+        RateChartView.toggleSeries('kinds', 'purchase');
+        expect(RateChartView.rateValues(pts).sort()).toEqual([30, 31, 32, 32]);
+        expect(document.querySelector('[data-rt-series="purchase"]').getAttribute('aria-pressed')).toBe('false');
+        RateChartView.toggleSeries('kinds', 'retail');
+        RateChartView.toggleSeries('kinds', 'wholesale');
+        expect([...RateChartView.shown('kinds')]).toEqual(['wholesale']);
+        RateChartView.toggleSeries('kinds', 'wholesale');
+        expect([...RateChartView.shown('kinds')]).toEqual(['wholesale']);
+        RateChartView.toggleSeries('kinds', 'retail');
+        RateChartView.toggleSeries('kinds', 'wholesale');
+        RateChartView.toggleSeries('kg', 'sold');
+        RateChartView.lastLayout = { x: () => 50, t: () => 0, left: 30, plotW: 200 };
+        RateChartView.hover = pts[0].start + 1;
+        RateChartView.renderTip();
+        const tip = document.getElementById('rtTip').textContent;
+        // "Retail: bills ₹30.0 · your rate ₹32.0" (D-050: was "Set … · Actual …")
+        expect(tip).toContain('Retail: bills ₹30.0 · your rate ₹32.0');
+        expect(tip).not.toContain('Purchase');
+        expect(tip).not.toMatch(/Actual|Set /);
+        expect(tip).toContain('Bought');
+        expect(tip).not.toContain('Sold');
+    });
+});
+
+describe('Rate trends: "Your rate now" (D-050)', () => {
+    test('whole rupees without decimals, else one; nothing for no rate', () => {
+        expect(rateNow(20)).toBe('₹20');
+        expect(rateNow(21.84)).toBe('₹21.8');
+        expect(rateNow(null)).toBe('');
+    });
 });

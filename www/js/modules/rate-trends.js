@@ -30,7 +30,7 @@ import { ITEM_RATE_KINDS, cutoffMonth, cutoffWeek, itemRateSeries, lowestRate, m
 import {
     INSIGHT_RULES, RANGE_CHIPS, chartPoints, chipWindow, dayBuckets, defaultChip, discountLeak, discountLeakLoaded, inWindow, kgTip, linesByItem, mixedPoints, niceScale,
     pickGranularity,
-    rangeMargin, rankInsights, rateTip, seasonTip, staleRate
+    rangeMargin, rankInsights, rateNow, rateTip, seasonTip, staleRate
 } from '../utils/rate-chart.js';
 import { RateChartView } from '../ui/rate-chart-view.js';
 import { isSettledYear } from '../utils/product-traffic.js';
@@ -1024,14 +1024,15 @@ export const RateTrendsManager = {
         this.insightTimer = setTimeout(() => this.renderInsights(), 120);
     },
 
-    /** The legend carries each rate's current value on Items & rates (no labels inside the plot). */
+    /** One line above the chart (D-050): "Your rate now: Purchase ₹20 · Wholesale ₹21.8", only the kinds with a rate. */
     renderCurrentRates() {
-        ITEM_RATE_KINDS.forEach(k => {
-            const el = document.getElementById(`rtCur-${k}`);
-            if (!el) return;
-            const v = this.series?.[k]?.current ?? null;
-            el.textContent = v === null ? '' : rateTip(v);
-        });
+        const el = document.getElementById('rtRateNow');
+        if (!el) return;
+        const list = ['purchase', 'retail', 'wholesale'].filter(k => ITEM_RATE_KINDS.includes(k))
+            .map(k => [k, this.series?.[k]?.current ?? null]).filter(([, v]) => v !== null && Number.isFinite(Number(v)))
+            .map(([k, v]) => `${t(KIND_KEYS[k])} ${rateNow(v)}`);
+        el.textContent = list.length ? t('ui.trends.rate_now', { list: list.join(' · ') }) : '';
+        el.hidden = !list.length;
     },
 
     /** The callouts for the chosen range (D-043), at most three, largest ₹ effect first. */

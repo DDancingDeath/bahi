@@ -152,6 +152,20 @@ export function buildBreakdown(summary, cardId) {
 const norm = (/** @type {*} */ s) => String(s ?? '').normalize('NFC').toLowerCase();
 
 /**
+ * FB-CAT (D-050): a breakdown cut to the rows of one expense category (Money › Spending › a category): its rows,
+ * their total as the value, no formula.
+ * @param {?ReturnType<typeof buildBreakdown>} b
+ * @param {string} type expenseCategoryKey of the category
+ * @returns {?ReturnType<typeof buildBreakdown>}
+ */
+export function categoryBreakdown(b, type) {
+    if (!b || !b.available) return b;
+    const rows = b.rows.filter(r => r.type === type);
+    const total = sumRows(rows);
+    return { ...b, rows, total, value: total, formula: null, notes: [] };
+}
+
+/**
  * Rows matching a free-text search (bill no, party, item in either language,
  * note, category, date).
  * @param {Array<Rec>} rows
