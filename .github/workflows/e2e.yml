@@ -95,7 +95,7 @@ jobs:
         run: |
           echo "playwright=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
           echo "firebase=$(npm view firebase-tools version)" >> "$GITHUB_OUTPUT"
-          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browser
         id: pw-cache
         uses: actions/cache@v4
@@ -107,8 +107,8 @@ jobs:
         run: npx playwright install --only-shell chromium
       # The runner image lacks only a few font packages Playwright wants; apt-get
       # update for them took 1.5-2.5 min a shard (slow mirror), so the .deb files
-      # are cached per runner image and installed with dpkg. apt runs only on a
-      # cache miss or when the cached files no longer cover what's missing.
+      # are cached per image OS and installed with dpkg. apt runs only when the
+      # cached files don't cover what's missing, and gives up after 4 minutes.
       - name: Cache Playwright system packages
         id: deb-cache
         uses: actions/cache@v4
@@ -126,7 +126,10 @@ jobs:
               && npx playwright install-deps --dry-run chromium; then
             echo "Installed from the cached .deb files: no apt."; exit 0
           fi
-          npx playwright install-deps chromium
+          # A slow mirror once held this step for 15 minutes: give up after 4 and run without the fonts
+          if ! timeout 240 npx playwright install-deps chromium; then
+            echo "::warning::apt did not finish in 4 minutes; running without the missing font packages"; exit 0
+          fi
           missing=$(sed -n 's/^  \([a-z0-9][a-z0-9.+-]*\)$/\1/p' "$RUNNER_TEMP/deps.txt")
           rm -rf "$dir"; mkdir -p "$dir"
           if [ -n "$missing" ]; then

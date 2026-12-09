@@ -139,7 +139,7 @@ export function todaySummary({ bills = {}, expenses = [], personalDay = null, se
     // EXP-KIND (#219); personal ones this role can't read come as the day total (#98)
     const business = dayExpenses.filter(e => !isPersonalExpense(e));
     const personal = dayExpenses.filter(isPersonalExpense);
-    const businessExpenses = sumOf(business, expenseAmount);
+    const businessExpenses = round2(sumOf(business, expenseAmount));
     const personalExpenses = round2(sumOf(personal, expenseAmount) + (Number(personalDay?.total) || 0));
     const expensesTotal = businessExpenses + personalExpenses;
     // EXP-MODE (#118): online expenses are online out (T9), the rest cash out (T8); no mode = cash
@@ -194,10 +194,10 @@ export function todaySummary({ bills = {}, expenses = [], personalDay = null, se
         net: totalIn - totalOut,
         netOutflow,
         netAmount: Math.abs(netOutflow),
-        isOutflow: netOutflow >= 0,
+        isOutflow: netOutflow > 0,
         dueReceived: round2(dues.receivedCash + dues.receivedOnline),
         duePaid: round2(dues.paidCash + dues.paidOnline),
-        dueToReceive, dueToPay,
+        dueToReceive: round2(dueToReceive), dueToPay: round2(dueToPay),
         purchaseItems: itemRows(purchaseBills, items, hi),
         saleItems: itemRows(saleBills, items, hi),
         retailItems: itemRows(retailBills, items, hi),

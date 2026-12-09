@@ -380,8 +380,10 @@ export class OutstandingManager {
 
     /** Statement in a party's ⋯ menu: the Party ledger of that party (ST-5), customers or suppliers as the list shown. */
     static openLedger(partyKey) {
-        const kind = this.dueFilter() === 'purchase' ? 'supplier' : 'customer';
-        return Promise.resolve(window.app?.statements?.selectParty(partyKey, kind, 'due'))
+        const filter = this.dueFilter();
+        const kind = filter === 'purchase' ? 'supplier' : 'customer';
+        const scope = filter === 'retail' || filter === 'wholesale' ? filter : null;
+        return Promise.resolve(window.app?.statements?.selectParty(partyKey, kind, 'due', scope))
             .then(() => window.app?.nav?.showTab('statements-party'))
             .catch(err => console.warn('Dues: party ledger not opened:', err?.message || err));
     }

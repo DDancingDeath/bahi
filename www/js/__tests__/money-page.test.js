@@ -1090,6 +1090,28 @@ describe('stale month snapshots (a bill of an older month changed after the snap
         expect(text('moneyBuildHistory')).not.toContain(t('ui.money.stale_hint'));
     });
 
+    test('M2: a snapshot built by an older version gives no figures; the owner gets one "Rebuild history ›" (a manager does not)', () => {
+        const doc = { ...built('2025-10'), v: 3 };
+        expect(figuresFromSnapshot(doc)).toBeNull();
+        expect(partialFigures(doc, 31)).toBeNull();
+        expect(snapshotCustomers(doc)).toBeNull();
+        const sepStart = new Date(2026, 8, 1).getTime();
+        AppState.historyLoadedFrom = sepStart;
+        jest.spyOn(FirebaseService, 'getStockCheckpointState').mockReturnValue({ state: {}, asOf: sepStart });
+        jest.spyOn(MoneyManager, 'writesSnapshots').mockReturnValue(true);
+        doc.days = { 3: { s: 500, p: 200 } };
+        MoneyManager.snapshots = { '2025-10': doc };
+        MoneyManager.init('profit');
+        expect(document.getElementById('moneyProfitCompare').textContent).not.toContain('Oct 2025');
+        const button = document.querySelector('#moneyBuildHistory [data-rebuild-history]');
+        expect(button.textContent).toBe(t('ui.money.rebuild_history'));
+        expect(button.dataset.onclick).toBe('money.buildHistory()');
+        AppState.userRole = 'manager';
+        MoneyManager.render();
+        expect(document.querySelector('#moneyBuildHistory [data-rebuild-history]')).toBeNull();
+        AppState.userRole = 'owner';
+    });
+
     test('a stale mark written on this phone shows at once ("aadhat:monthstale")', () => {
         const sepStart = new Date(2026, 8, 1).getTime();
         AppState.historyLoadedFrom = sepStart;
@@ -1885,14 +1907,31 @@ describe('Money › Worth bank book (BANK-1…BANK-4) and net worth since last m
     });
 
     test('F10: the current month\'s snapshot keeps net worth as of its save; an older month keeps the one it had', async () => {
+        jest.spyOn(MoneyManager, 'drawerNow').mockReturnValue({ state: 'counted', amount: 1000, date: TODAY });
         await openWorth({ a1: { name: 'Bank', balance: 100, type: 'asset', asOf: TODAY } });
         const key = toLocalISODate(new Date(NOW)).slice(0, 7);
         const doc = MoneyManager.snapshotFor(key, NOW);
         expect(doc.m.W).toBe(shown('moneyWorthValue'));
         expect(doc.m.Wt).toBe(NOW);
+        expect(doc.m.Wd).toBe(1000);
         const prevKey = toLocalISODate(new Date(new Date(NOW).getFullYear(), new Date(NOW).getMonth() - 1, 5)).slice(0, 7);
         MoneyManager.snapshots = { [prevKey]: { month: prevKey, m: { W: 7, Wt: 8 } } };
         expect(MoneyManager.snapshotFor(prevKey, NOW).m).toMatchObject({ W: 7, Wt: 8 });
+    });
+
+    test('M2: without a drawer count no W is kept; "since" leaves the drawer out on both sides when it is not known now', async () => {
+        const drawer = jest.spyOn(MoneyManager, 'drawerNow').mockReturnValue({ state: 'old', amount: null, date: null });
+        await openWorth({ a1: { name: 'Bank', balance: 100, type: 'asset', asOf: TODAY } });
+        const key = toLocalISODate(new Date(NOW)).slice(0, 7);
+        expect(MoneyManager.snapshotFor(key, NOW).m.W).toBeUndefined();
+        // Last month kept W with ₹40,000 in the drawer; the count is old now: compared without it, no ▲ ₹40,000
+        const prev = new Date(new Date(NOW).getFullYear(), new Date(NOW).getMonth(), 0, 20);
+        const prevKey = toLocalISODate(prev).slice(0, 7);
+        const worth = shown('moneyWorthValue');
+        MoneyManager.snapshots = { [prevKey]: { month: prevKey, m: { W: worth + 40000, Wt: prev.getTime(), Wd: 40000 } } };
+        MoneyManager.render();
+        expect(document.querySelector('#moneyWorthCompare [data-metric="M15-SINCE"]').textContent.startsWith('＝')).toBe(true);
+        drawer.mockRestore();
     });
 
     test('F10: a snapshot save never reads (accounts or drawer not loaded yet: no W); Worth then tops this month up, once', async () => {
@@ -1907,6 +1946,7 @@ describe('Money › Worth bank book (BANK-1…BANK-4) and net worth since last m
         expect(sessionsRead).not.toHaveBeenCalled();
         const save = jest.spyOn(FirebaseService, 'saveMonthStats').mockResolvedValue();
         jest.spyOn(MoneyManager, 'writesSnapshots').mockReturnValue(true);
+        jest.spyOn(MoneyManager, 'drawerNow').mockReturnValue({ state: 'counted', amount: 1000, date: TODAY });
         MoneyManager.snapshotsLoaded = true;
         MoneyManager.snapshots = { [key]: { month: key, m: {} } };
         await openWorth({ a1: { name: 'Bank', balance: 100, type: 'asset', asOf: TODAY } });

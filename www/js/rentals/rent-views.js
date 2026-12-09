@@ -28,8 +28,11 @@ export function unitRows({ properties = [], units = [], leases = [], tenants = [
     const props = new Map(properties.map(p => [p.id, p]));
     const tenantsById = new Map(tenants.map(x => [x.id, x]));
     const leaseByUnit = new Map(leases.filter(l => l.status === 'active').map(l => [l.unitId, l]));
-    return units.filter(u => !u.archived).map(u => {
-        const lease = leaseByUnit.get(u.id) || null;
+    // A removed unit stays as a row (`archived`) while a former tenant still owes on it, or it has a charge this month,
+    // so its dues and this month's money stay in RENT-9 (D-074)
+    const owing = (u) => charges.some(c => c.unitId === u.id && c.month <= month && (chargeDue(c) > 0 || c.month === month));
+    return units.filter(u => !u.archived || owing(u)).map(u => {
+        const lease = u.archived ? null : leaseByUnit.get(u.id) || null;
         const mine = charges.filter(c => c.unitId === u.id && c.month <= month);
         // due keeps everything owed on the unit (also a former tenant's months);
         // Late / Paid / Part paid describe only the tenant living there now.
@@ -54,6 +57,7 @@ export function unitRows({ properties = [], units = [], leases = [], tenants = [
             tenantName: lease ? (tenantsById.get(lease.tenantId)?.name || '') : '',
             rent: round2(Number(lease ? lease.rent : u.rent) || 0),
             occupied: !!lease,
+            archived: !!u.archived,
             status,
             late,
             expected,
@@ -76,9 +80,10 @@ export function collectedPct(collected, expected) {
  */
 export function summarize(rows) {
     const byType = Object.fromEntries(UNIT_TYPES.map(k => [k, 0]));
-    let expected = 0; let collected = 0; let due = 0; let occupied = 0; let late = 0;
+    let expected = 0; let collected = 0; let due = 0; let occupied = 0; let late = 0; let units = 0;
     for (const r of rows) {
-        byType[r.type] = (byType[r.type] || 0) + 1;
+        // A removed unit adds only its money (a former tenant's dues), not a unit
+        if (!r.archived) { units++; byType[r.type] = (byType[r.type] || 0) + 1; }
         expected += r.expected;
         collected += r.collected;
         due += r.due;
@@ -86,10 +91,10 @@ export function summarize(rows) {
         if (r.late) late++;
     }
     return {
-        units: rows.length,
+        units,
         byType,
         occupied,
-        vacant: rows.length - occupied,
+        vacant: units - occupied,
         expected: round2(expected),
         collected: round2(collected),
         pending: round2(Math.max(0, expected - collected)),
@@ -149,7 +154,7 @@ export function propertySummaries(properties, rows) {
 
 /** Rows of one property grouped by unit type (types in UNIT_TYPES order, empty groups left out). */
 export function groupByType(rows) {
-    return UNIT_TYPES.map(type => ({ type, rows: rows.filter(r => r.type === type).sort((a, b) => a.label.localeCompare(b.label)) }))
+    return UNIT_TYPES.map(type => ({ type, rows: rows.filter(r => r.type === type && !r.archived).sort((a, b) => a.label.localeCompare(b.label)) }))
         .filter(g => g.rows.length);
 }
 

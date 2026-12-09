@@ -424,14 +424,20 @@ export class Helpers {
      * Show how much of a bill is not yet split into Cash / Online / Due.
      * @param {string} elementId
      * @param {{ok: boolean, difference: number}} check - result of validatePaymentSplit (utils/calc/billing.js)
+     * @param {number} [advance] - the extra kept as the party's advance (a due below 0), shown when the split adds up
      */
-    static showSplitRemaining(elementId, check) {
+    static showSplitRemaining(elementId, check, advance = 0) {
         const el = typeof document !== 'undefined' ? document.getElementById(elementId) : null;
         if (!el || !check) return;
         const row = /** @type {?HTMLElement} */ (el.closest('.pay-rest'));
-        if (row) row.hidden = !!check.ok;
+        // An advance (a due below 0, D-072) stays in sight even when the split adds up
+        const kept = check.ok && advance > 0;
+        if (row) row.hidden = !!check.ok && !kept;
         const amount = formatAmount(Math.abs(check.difference), { exact: true });
-        if (check.ok) {
+        if (kept) {
+            el.textContent = t('ui.billing.split_advance', { amount: formatAmount(advance, { exact: true }) });
+            el.dataset.split = 'ok';
+        } else if (check.ok) {
             el.textContent = '✓ ₹0';
             el.dataset.split = 'ok';
         } else if (check.difference > 0) {
@@ -488,7 +494,7 @@ export class Helpers {
     static syncPaymentTicks(ids) {
         Object.values(ids).forEach(([inputId, checkboxId]) => {
             const box = /** @type {HTMLInputElement|null} */ (document.getElementById(checkboxId));
-            if (box) box.checked = Helpers.getInputNumber(inputId) > 0;
+            if (box) box.checked = Helpers.getInputNumber(inputId) !== 0;
         });
     }
 

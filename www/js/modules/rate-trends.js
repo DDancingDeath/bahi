@@ -23,12 +23,12 @@ import {
     DEFAULT_DAILY_READ_BUDGET, DIRECTION_KEYS, CONFIDENCE_KEYS, READ_BUDGET_OPTIONS,
     addMonths, addWeeks, aggregateBills, backfillDays, clampWindowToMigration, isCarriedHistory, estimateBackfillReads, explainOutlook, finalizeStats,
     istDayStartMs, istMonthKey, istMonthStartMs, istWeekStart, itemsByUsage, monthBuckets, monthLabel, monthSeries,
-    newCursor, parseCursor, billChangedSince, planRollForward, rollForwardWeekGap, rollForwardWindow, runBackfillReads, seasonalOutlookCombined,
+    newCursor, parseCursor, billChangedSince, carriedCutOf, planCarriedRebuild, planRollForward, rollForwardWeekGap, rollForwardWindow, runBackfillReads, seasonalOutlookCombined,
     trendRows, weekBuckets, yearOverlay
 } from '../utils/rate-trends.js';
 import { ITEM_RATE_KINDS, cutoffMonth, cutoffWeek, itemRateSeries, lowestRate, mergeHistoryEntries, rateChangeRows, rateSteps } from '../utils/item-rate-series.js';
 import {
-    INSIGHT_RULES, RANGE_CHIPS, chartPoints, chipWindow, dayBuckets, defaultChip, discountLeak, inWindow, kgTip, linesByItem, mixedPoints, niceScale,
+    INSIGHT_RULES, RANGE_CHIPS, chartPoints, chipWindow, dayBuckets, defaultChip, discountLeak, discountLeakLoaded, inWindow, kgTip, linesByItem, mixedPoints, niceScale,
     pickGranularity,
     rangeMargin, rankInsights, rateNow, rateTip, seasonTip, staleRate
 } from '../utils/rate-chart.js';
@@ -123,6 +123,28 @@ const compactYearDoc = (d) => {
 };
 
 export const RateTrendsManager = {
+    /**
+     * M5 (D-076), Money's "Rebuild history" (owner, full history loaded): the month and week the old app's
+     * history was carried over in hold the carried part plus this app's bills from the cut (planCarriedRebuild).
+     * A few reads (the meta and the cut's year docs) and one write per item that changes.
+     * @returns {Promise<number>} docs written
+     */
+    async rebuildCarriedMonth() {
+        if (!isOwner() || !FirebaseService.loadRateStatsMeta) return 0;
+        const cut = carriedCutOf(await FirebaseService.loadRateStatsMeta({ server: true }));
+        if (!cut) return 0;
+        const computed = finalizeStats(aggregateBills(loadedBills(), AppState.items || [], { fromMs: cut.at }));
+        const years = [...new Set([cut.month.slice(0, 4), cut.week.slice(0, 4)])].sort();
+        const fresh = Object.fromEntries(Object.entries(computed).filter(([, d]) => years.includes(String(d.year))));
+        // Each item's own year docs are read first, so a doc is never written over without its stored weeks and months
+        const itemIds = [...new Set(Object.values(fresh).map(d => d.itemId))];
+        const stored = (await Promise.all(itemIds.map(id => FirebaseService.loadRateStatsForItem(id))))
+            .flat().filter(d => years.includes(String(d.year)));
+        const writes = planCarriedRebuild(stored, fresh, cut);
+        await FirebaseService.saveRateStats(writes);
+        return writes.length;
+    },
+
     meta: undefined,
     metaAt: 0,
     metaError: null,
@@ -961,7 +983,7 @@ export const RateTrendsManager = {
         const dailyFrom = lines.length ? Math.max(loadedFrom, isCarriedHistory(this.meta) ? cutoffMs : 0) : null;
         const day = chartPoints(dayBuckets(lines), 'day', opts).filter(p => dailyFrom !== null && p.start >= dailyFrom);
         return {
-            itemId, now, cutoffMs, lines, steps, lowSteps, historyRead, dailyFrom,
+            itemId, now, cutoffMs, lines, steps, lowSteps, historyRead, dailyFrom, loadedFrom,
             points: { day, week: chartPoints(this.weekB, 'week', opts), month: chartPoints(this.monthB, 'month', opts) }
         };
     },
@@ -1032,7 +1054,7 @@ export const RateTrendsManager = {
         return rankInsights({
             margin,
             marginBefore,
-            leak: discountLeak(d.lines, d.lowSteps, win, d.cutoffMs),
+            leak: discountLeakLoaded(d.lines, d.lowSteps, win, d.cutoffMs, d.loadedFrom),
             stale: d.historyRead ? staleRate(d.lines, d.steps, d.cutoffMs, d.now, d.points.week) : null,
             // On an item page the busy line above already names the cheapest months (D-052)
             season: this.embed ? null : seasonTip(d.points.month)
@@ -1059,7 +1081,8 @@ export const RateTrendsManager = {
                 }
                 tone = data.margin < 0 ? ' rt-insight-neg' : '';
             } else if (kind === 'leak') {
-                text = t('ui.trends.ins_leak', { rate: rateTip(data.perKg), kg: kgTip(data.kg), amount: moneyText(data.rupees) });
+                const p = { rate: rateTip(data.perKg), kg: kgTip(data.kg), amount: moneyText(data.rupees) };
+                text = data.since ? t('ui.trends.ins_leak_since', { ...p, date: formatDate(data.since, 'short') }) : t('ui.trends.ins_leak', p);
                 tone = ' rt-insight-warn';
             } else if (kind === 'stale') {
                 const key = data.changed ? 'ins_stale' : 'ins_stale_since';

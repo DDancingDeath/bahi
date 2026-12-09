@@ -133,12 +133,12 @@ describe('replayEvents: corrections', () => {
         const neg = run([ev('sale', 1, { itemId: 'dal', qty: 2 }), adj(2, 'remove', 1, 0, 'dal')]);
         expect(neg.dal).toEqual({ quantity: -2, rate: 0, totalValue: 0 });
     });
-    test('set: to the count, at its rate, else at the average cost, else no value', () => {
+    test('set: to the count; kg added at its rate (D-073), the rest at the average cost, else no value', () => {
         const s = start();
         run([adj(2, 'set', 4, 0)], s);
         expect(s.rice).toEqual({ quantity: 4, rate: 0, totalValue: 40 });
         run([adj(3, 'set', 8, 15)], s);
-        expect(s.rice).toEqual({ quantity: 8, rate: 0, totalValue: 120 });
+        expect(s.rice).toEqual({ quantity: 8, rate: 0, totalValue: 100 });
         run([adj(4, 'set', 0, 15)], s);
         expect(s.rice).toEqual({ quantity: 0, rate: 0, totalValue: 0 });
         run([adj(5, 'set', 3, 0)], s);

@@ -7,7 +7,7 @@
 
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { AuditService } from '../services/audit.js';
-import { updateSessionChecked, updateSession, addSessionEntry } from '../firebase/repos/cash-sessions.js';
+import { updateSessionChecked, addSessionEntry, readSessionFresh } from '../firebase/repos/cash-sessions.js';
 import { AppState } from '../utils/state.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { SyncStatus } from '../ui/sync-status.js';
@@ -17,7 +17,7 @@ import { needsHistoryFrom, ensureHistoryFrom } from '../utils/history-window.js'
 import { parseCashAmount, isNotCounted, autoCloseFields, sessionForDate, duplicateSessionDays, CASH_NEEDS_INTERNET, openHours, offlineCountFor, OFFLINE_COUNT_KEY } from '../utils/cash-session.js';
 import { safeSetItem } from '../utils/storage-full.js';
 import {
-    drawerDay, expectedCash, drawerStatus, signOutSummary, countCheck, closeCheck, openingCheck,
+    drawerDay, expectedCash, drawerStatus, signOutSummary, countCheck, closeCheck, openingCheck, sessionWindow,
     savedDifference, differenceBand, sessionDetail, noBillLeg, lastCountedSession
 } from '../utils/calc/cash.js';
 import { activeBills, outstandingDue, formatAmount, moneyText } from '../utils/money.js';
@@ -342,9 +342,12 @@ export class CashManagementManager {
      * @param {Object} session - The cash session for that date
      * @returns {Object} Transaction totals
      */
-    static calculateTransactionsForDate(dateStr, session) {
+    static calculateTransactionsForDate(dateStr, session, { live = false } = {}) {
         const readable = this.personalReadable();
+        // SESSION-WINDOW (M1): bills and "No bill" entries saved while the session was open belong to it, once
+        const window = session && session.date === dateStr ? sessionWindow(session, this.cachedSessions || [], { live }) : null;
         return drawerDay({
+            window,
             date: dateStr,
             bills: { wholesale: AppState.salesHistory || [], retail: AppState.retailSalesHistory || [], purchase: AppState.purchaseHistory || [] },
             expenses: AppState.expensesHistory || [],
@@ -461,12 +464,13 @@ export class CashManagementManager {
      * @returns {Promise<void>}
      */
     static async calculateTodayTransactions() {
-        const today = todayLocalISO();
-        this.todayTransactions = this.calculateTransactionsForDate(today, this.todaySession);
+        // The open session's own day, also after midnight (a session left open stays that day's, TB-1)
+        const day = this.todaySession?.date || todayLocalISO();
+        this.todayTransactions = this.calculateTransactionsForDate(day, this.todaySession, { live: true });
         if (this.personalReadable()) return;
-        // Without the personal rows: again once today's personal total is in (#98)
-        await this.loadPersonalDays([today]);
-        this.todayTransactions = this.calculateTransactionsForDate(today, this.todaySession);
+        // Without the personal rows: again once that day's personal total is in (#98)
+        await this.loadPersonalDays([day]);
+        this.todayTransactions = this.calculateTransactionsForDate(day, this.todaySession, { live: true });
     }
 
     /** Whether this phone has the personal expense rows (their listener delivered them), else day totals (#98). */
@@ -878,6 +882,34 @@ export class CashManagementManager {
             if (!go) return;
         }
 
+        await withCashLock('close', () => this._checkAndClose(actualAmount, closingNotes));
+    }
+
+    /** Reads the session again, checks the count against it (asks when off) and closes (M1). */
+    static async _checkAndClose(actualAmount, closingNotes) {
+        // M1: count against the session as it is on the server now (deposits and "No bill" entries from other phones)
+        const waiting = setTimeout(() => UIManager.showToast(t('msg.cash.close_waiting'), 'warning'), CLOSE_WAIT_MS);
+        let fresh = null;
+        try {
+            fresh = this.todaySession?.id ? await readSessionFresh(this.todaySession.id) : null;
+        } catch (error) {
+            console.warn('Cash close: could not re-read the session:', error?.message || error);
+            UIManager.showToast(t('msg.cash.close_needs_internet'), 'warning');
+            return;
+        } finally {
+            clearTimeout(waiting);
+        }
+        if (fresh) {
+            this.todaySession = { ...this.todaySession, ...fresh };
+            this.cacheSession(this.todaySession);
+            await this.calculateTodayTransactions();
+            this.updateUI();
+            if (fresh.signedOut) {
+                this.renderHistory();
+                UIManager.showToast(t('msg.cash.already_closed'), 'warning');
+                return;
+            }
+        }
         const expected = this.calculateExpectedCash();
         const check = closeCheck(actualAmount, expected, AppState.settings?.checkThresholds);
 
@@ -891,10 +923,63 @@ export class CashManagementManager {
             if (!confirmed) return;
         }
 
-        await withCashLock('close', () => this._closeSession(actualAmount, closingNotes, expected, check));
+        await this._closeSession(actualAmount, closingNotes, expected, check);
     }
 
-    static async _closeSession(actualAmount, closingNotes, expected, check) {
+    static async _closeSession(actualAmount, closingNotes, expectedShown, checkShown) {
+        // Inside the transaction the session is read once more: an entry added since the count was checked still counts (M1)
+        const fieldsFor = (fresh) => {
+            if (fresh.signedOut) return null;
+            const tx = this.calculateTransactionsForDate(fresh.date, fresh, { live: true });
+            const exp = expectedCash(fresh, tx);
+            const chk = exp === expectedShown ? checkShown : closeCheck(actualAmount, exp, AppState.settings?.checkThresholds);
+            this.todayTransactions = tx;
+            return this.closingFieldsFor(actualAmount, closingNotes, exp, chk);
+        };
+        const expected = expectedShown;
+        const difference = checkShown.difference;
+        const run = startCashCloseRun(this.todaySession, expected, actualAmount, difference);
+
+        const waiting = setTimeout(() => UIManager.showToast(t('msg.cash.close_waiting'), 'warning'), CLOSE_WAIT_MS);
+        try {
+            const updatedSession = await updateSessionChecked(this.todaySession.id, fieldsFor);
+            clearTimeout(waiting);
+            if (!updatedSession) {
+                run.completeAndFail('already_closed', {});
+                UIManager.showToast(t('msg.cash.already_closed'), 'warning');
+                await this.loadTodaySession();
+                this.updateUI();
+                this.renderHistory();
+                return;
+            }
+            track('cash.close');
+            run.complete();
+            AuditService.note(AuditService.ACTIONS.CASH_CLOSE, {
+                date: updatedSession.date, counted: actualAmount, expected: updatedSession.expectedBalance, difference: updatedSession.difference
+            });
+            this.clearOfflineCount();
+            this.todaySession = updatedSession;
+            this.cacheSession(updatedSession);
+            FirebaseService.notifyCash?.('close', updatedSession);
+            this.updateUI();
+            this.renderHistory();
+
+            UIManager.showToast(t('msg.cash.cash_signed_out_successfully'));
+
+            // Clear inputs
+            document.getElementById('cashSignOutAmount').value = '';
+            const closingNotesInput = document.getElementById('cashSignOutNotes');
+            if (closingNotesInput) closingNotesInput.value = '';
+        } catch (error) {
+            clearTimeout(waiting);
+            console.error('Sign out error:', error);
+            run.completeAndFail('write_failed', { code: String(error?.code || 'unknown').slice(0, 40) });
+            UIManager.showToast(t('msg.cash.failed_sign_out', { message: friendlyError(error) }));
+        }
+    }
+
+    /** The fields a counted close writes (C7, C8, C1–C6 as closed). */
+    static closingFieldsFor(actualAmount, closingNotes, expected, check) {
         const difference = check.difference;
         const closingFields = {
             closingBalance: actualAmount,
@@ -917,37 +1002,7 @@ export class CashManagementManager {
         if (closingNotes) closingFields.closingNotes = closingNotes;
         const cashFlags = toFlags(check.issues, AppState.currentUser?.uid || 'unknown', Date.now());
         if (cashFlags.length) closingFields.flags = cashFlags;
-        const updatedSession = { ...this.todaySession, ...closingFields };
-        const run = startCashCloseRun(this.todaySession, expected, actualAmount, difference);
-
-        const waiting = setTimeout(() => UIManager.showToast(t('msg.cash.close_waiting'), 'warning'), CLOSE_WAIT_MS);
-        try {
-            // Field-level update: never overwrite deposits/due payments added on another device
-            await updateSession(this.todaySession.id, closingFields);
-            clearTimeout(waiting);
-            track('cash.close');
-            run.complete();
-            AuditService.note(AuditService.ACTIONS.CASH_CLOSE, {
-                date: this.todaySession.date, counted: actualAmount, expected, difference
-            });
-            this.clearOfflineCount();
-            this.todaySession = updatedSession;
-            FirebaseService.notifyCash?.('close', updatedSession);
-            this.updateUI();
-            this.renderHistory();
-            
-            UIManager.showToast(t('msg.cash.cash_signed_out_successfully'));
-            
-            // Clear inputs
-            document.getElementById('cashSignOutAmount').value = '';
-            const closingNotesInput = document.getElementById('cashSignOutNotes');
-            if (closingNotesInput) closingNotesInput.value = '';
-        } catch (error) {
-            clearTimeout(waiting);
-            console.error('Sign out error:', error);
-            run.completeAndFail('write_failed', { code: String(error?.code || 'unknown').slice(0, 40) });
-            UIManager.showToast(t('msg.cash.failed_sign_out', { message: friendlyError(error) }));
-        }
+        return closingFields;
     }
 
     static recordTransaction() {

@@ -2788,8 +2788,8 @@
   "statements.first": {
     "day": {
       "title": "Day book · 31 Oct 2026",
-      "share": "Day book · 31 Oct 2026\nSales: ₹0\nPurchases: ₹0\nExpenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹288\nOld dues paid: ₹0",
-      "text": "Day book · 31 Oct 2026Sales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹288Old dues paid₹0TimeWhatDetailsAmountDue1:42 pmDue receivedSita₹288",
+      "share": "Day book · 31 Oct 2026\nSales: ₹0\nPurchases: ₹0\nBusiness expenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹288\nOld dues paid: ₹0",
+      "text": "Day book · 31 Oct 2026Sales (0)₹0Purchases (0)₹0Business expenses₹0Withdrawals₹0Old dues received₹288Old dues paid₹0TimeWhatDetailsAmountDue1:42 pmDue receivedSita₹288",
       "rows": 1,
       "first": [
         [
@@ -2824,8 +2824,8 @@
     },
     "dayFeb28": {
       "title": "Day book · 28 Feb 2027",
-      "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nExpenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
-      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
+      "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nBusiness expenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
+      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Business expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
       "rows": 0,
       "first": [],
       "last": []
@@ -2887,54 +2887,54 @@
   },
   "statements.jan31": {
     "day": {
-      "title": "Day book · 30 Jan 2027",
-      "share": "Day book · 30 Jan 2027\nSales: ₹1,518\nPurchases: ₹0\nExpenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
-      "text": "Day book · 30 Jan 2027Sales (1)₹1,518Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0TimeWhatDetailsAmountDue12:00 amRetail saleKamla Devi₹1,518₹444",
+      "title": "Day book · 31 Jan 2027",
+      "share": "Day book · 31 Jan 2027\n11:59 pm · Written off · Kamla Devi · ₹444",
+      "text": "Day book · 31 Jan 2027TimeWhatDetailsAmountDue11:59 pmWritten offKamla Devi₹444",
       "rows": 1,
       "first": [
         [
-          "30-Jan-2027",
-          "00:00",
-          "Retail sale",
+          "31-Jan-2027",
+          "23:59",
+          "Written off",
           "",
           "Kamla Devi",
           "",
-          1518,
-          1074,
-          0,
           444,
+          0,
+          0,
+          0,
           0
         ]
       ],
       "last": [
         [
-          "30-Jan-2027",
-          "00:00",
-          "Retail sale",
+          "31-Jan-2027",
+          "23:59",
+          "Written off",
           "",
           "Kamla Devi",
           "",
-          1518,
-          1074,
-          0,
           444,
+          0,
+          0,
+          0,
           0
         ]
       ]
     },
     "dayFeb28": {
       "title": "Day book · 28 Feb 2027",
-      "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nExpenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
-      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
+      "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nBusiness expenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
+      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Business expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
       "rows": 0,
       "first": [],
       "last": []
     },
     "month": {
       "title": "Month statement · Jan 2027",
-      "share": "Month statement · Jan 2027\nSales: ₹23,119\nCost of what was sold: ₹19,760\nProfit on goods: ₹3,359\nBusiness expenses: ₹16,100\nLabour cut from bills: ₹18\nDues written off: ₹0\nProfit: -₹12,723\nPersonal expenses: ₹2,000\nWithdrawals: ₹0\nKept in business: -₹14,723\nTotal in: ₹17,865\nTotal out: ₹25,544\nNet: -₹7,679\nPurchases: ₹6,740\nStock at the start: ₹8,63,662\nStock at the end: ₹8,50,661",
-      "text": "Month statement · Jan 2027Sales₹23,119− Cost of what was sold₹19,760= Profit on goods₹3,359− Business expenses₹16,100+ Labour cut from bills₹18− Dues written off₹0= Profit−₹12,723Personal expenses₹2,000Withdrawals₹0Kept in business−₹14,723Total in₹17,865Total out₹25,544Net−₹7,679Purchases₹6,740Stock at the start₹8,63,662= Stock at the end₹8,50,6611 note on these figures⚠ ₹1,050 of expenses have no type; they count as business.",
-      "rows": 16,
+      "share": "Month statement · Jan 2027\nSales: ₹23,119\nCost of what was sold: ₹19,760\nProfit on goods: ₹3,359\nBusiness expenses: ₹16,100\nLabour cut from bills: ₹18\nDues written off: ₹0\nProfit: -₹12,723\nPersonal expenses: ₹2,000\nWithdrawals: ₹0\nKept in business: -₹14,723\nTotal in: ₹17,865\nTotal out: ₹25,544\nNet: -₹7,679\nPurchases: ₹6,740\nStock at the start: ₹8,63,662\nPurchases (at line rate): ₹6,758\nCost of what was sold: ₹19,760\nStock at the end: ₹8,50,661",
+      "text": "Month statement · Jan 2027Sales₹23,119− Cost of what was sold₹19,760= Profit on goods₹3,359− Business expenses₹16,100+ Labour cut from bills₹18− Dues written off₹0= Profit−₹12,723Personal expenses₹2,000Withdrawals₹0Kept in business−₹14,723Total in₹17,865Total out₹25,544Net−₹7,679Purchases₹6,740Stock at the start₹8,63,662+ Purchases (at line rate)₹6,758− Cost of what was sold₹19,760= Stock at the end₹8,50,6611 note on these figures⚠ ₹1,050 of expenses have no type; they count as business.",
+      "rows": 18,
       "first": [
         [
           "Sales",
@@ -2951,12 +2951,12 @@
       ],
       "last": [
         [
-          "Purchases",
-          6740
+          "Purchases (at line rate)",
+          6758
         ],
         [
-          "Stock at the start",
-          863662.4
+          "Cost of what was sold",
+          19759.58
         ],
         [
           "Stock at the end",
@@ -3180,17 +3180,17 @@
     },
     "dayFeb28": {
       "title": "Day book · 28 Feb 2027",
-      "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nExpenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
-      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
+      "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nBusiness expenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
+      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Business expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
       "rows": 0,
       "first": [],
       "last": []
     },
     "month": {
       "title": "Month statement · Feb 2028",
-      "share": "Month statement · Feb 2028\nSales: ₹37,494\nCost of what was sold: ₹33,847\nProfit on goods: ₹3,647\nBusiness expenses: ₹10,750\nLabour cut from bills: ₹102\nDues written off: ₹218\nProfit: -₹7,219\nPersonal expenses: ₹1,400\nWithdrawals: ₹17,000\nKept in business: -₹25,619\nTotal in: ₹36,650\nTotal out: ₹52,910\nNet: -₹16,260\nPurchases: ₹40,760\nStock at the start: ₹11,60,466\nStock at the end: ₹11,67,481",
-      "text": "Month statement · Feb 2028Sales₹37,494− Cost of what was sold₹33,847= Profit on goods₹3,647− Business expenses₹10,750+ Labour cut from bills₹102− Dues written off₹218= Profit−₹7,219Personal expenses₹1,400Withdrawals₹17,000Kept in business−₹25,619Total in₹36,650Total out₹52,910Net−₹16,260Purchases₹40,760Stock at the start₹11,60,466= Stock at the end₹11,67,4811 note on these figures⚠ ₹250 of expenses have no type; they count as business.",
-      "rows": 16,
+      "share": "Month statement · Feb 2028\nSales: ₹37,494\nCost of what was sold: ₹33,847\nProfit on goods: ₹3,647\nBusiness expenses: ₹10,750\nLabour cut from bills: ₹102\nDues written off: ₹218\nProfit: -₹7,219\nPersonal expenses: ₹1,400\nWithdrawals: ₹17,000\nKept in business: -₹25,619\nTotal in: ₹36,650\nTotal out: ₹52,910\nNet: -₹16,260\nPurchases: ₹40,760\nStock at the start: ₹11,60,466\nPurchases (at line rate): ₹40,862\nCost of what was sold: ₹33,847\nStock at the end: ₹11,67,481",
+      "text": "Month statement · Feb 2028Sales₹37,494− Cost of what was sold₹33,847= Profit on goods₹3,647− Business expenses₹10,750+ Labour cut from bills₹102− Dues written off₹218= Profit−₹7,219Personal expenses₹1,400Withdrawals₹17,000Kept in business−₹25,619Total in₹36,650Total out₹52,910Net−₹16,260Purchases₹40,760Stock at the start₹11,60,466+ Purchases (at line rate)₹40,862− Cost of what was sold₹33,847= Stock at the end₹11,67,4811 note on these figures⚠ ₹250 of expenses have no type; they count as business.",
+      "rows": 18,
       "first": [
         [
           "Sales",
@@ -3207,12 +3207,12 @@
       ],
       "last": [
         [
-          "Purchases",
-          40760
+          "Purchases (at line rate)",
+          40862
         ],
         [
-          "Stock at the start",
-          1160466.13
+          "Cost of what was sold",
+          33846.72
         ],
         [
           "Stock at the end",
@@ -3478,9 +3478,9 @@
   "statements.mar31": {
     "day": {
       "title": "Day book · 31 Mar 2027",
-      "share": "Day book · 31 Mar 2027\n8:59 pm · Retail sale · Sharma Stores · ₹882",
-      "text": "Day book · 31 Mar 2027TimeWhatDetailsAmountDue8:59 pmRetail saleSharma Stores₹882₹304",
-      "rows": 1,
+      "share": "Day book · 31 Mar 2027\n8:59 pm · Retail sale · Sharma Stores · ₹882\n11:59 pm · Written off · राम लाल · ₹672",
+      "text": "Day book · 31 Mar 2027TimeWhatDetailsAmountDue8:59 pmRetail saleSharma Stores₹882₹30411:59 pmWritten offराम लाल₹672",
+      "rows": 2,
       "first": [
         [
           "31-Mar-2027",
@@ -3493,6 +3493,19 @@
           578,
           0,
           304,
+          0
+        ],
+        [
+          "31-Mar-2027",
+          "23:59",
+          "Written off",
+          "",
+          "राम लाल",
+          "",
+          672,
+          0,
+          0,
+          0,
           0
         ]
       ],
@@ -3509,22 +3522,35 @@
           0,
           304,
           0
+        ],
+        [
+          "31-Mar-2027",
+          "23:59",
+          "Written off",
+          "",
+          "राम लाल",
+          "",
+          672,
+          0,
+          0,
+          0,
+          0
         ]
       ]
     },
     "dayFeb28": {
       "title": "Day book · 28 Feb 2027",
-      "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nExpenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
-      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
+      "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nBusiness expenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
+      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Business expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
       "rows": 0,
       "first": [],
       "last": []
     },
     "month": {
       "title": "Month statement · Mar 2027",
-      "share": "Month statement · Mar 2027\nSales: ₹24,095\nCost of what was sold: ₹20,998\nProfit on goods: ₹3,097\nBusiness expenses: ₹16,775\nLabour cut from bills: ₹240\nDues written off: ₹0\nProfit: -₹13,438\nPersonal expenses: ₹5,400\nWithdrawals: ₹15,000\nKept in business: -₹33,838\nTotal in: ₹21,442\nTotal out: ₹1,40,242\nNet: -₹1,18,800\nPurchases: ₹1,47,446\nStock at the start: ₹6,67,244\nStock at the end: ₹7,94,101",
-      "text": "Month statement · Mar 2027Sales₹24,095− Cost of what was sold₹20,998= Profit on goods₹3,097− Business expenses₹16,775+ Labour cut from bills₹240− Dues written off₹0= Profit−₹13,438Personal expenses₹5,400Withdrawals₹15,000Kept in business−₹33,838Total in₹21,442Total out₹1,40,242Net−₹1,18,800Purchases₹1,47,446Stock at the start₹6,67,244= Stock at the end₹7,94,1011 note on these figures⚠ ₹1,000 of expenses have no type; they count as business.",
-      "rows": 16,
+      "share": "Month statement · Mar 2027\nSales: ₹24,095\nCost of what was sold: ₹20,998\nProfit on goods: ₹3,097\nBusiness expenses: ₹16,775\nLabour cut from bills: ₹240\nDues written off: ₹0\nProfit: -₹13,438\nPersonal expenses: ₹5,400\nWithdrawals: ₹15,000\nKept in business: -₹33,838\nTotal in: ₹21,442\nTotal out: ₹1,40,242\nNet: -₹1,18,800\nPurchases: ₹1,47,446\nStock at the start: ₹6,67,244\nPurchases (at line rate): ₹1,47,686\nStock corrections: ₹168\nCost of what was sold: ₹20,998\nStock at the end: ₹7,94,101",
+      "text": "Month statement · Mar 2027Sales₹24,095− Cost of what was sold₹20,998= Profit on goods₹3,097− Business expenses₹16,775+ Labour cut from bills₹240− Dues written off₹0= Profit−₹13,438Personal expenses₹5,400Withdrawals₹15,000Kept in business−₹33,838Total in₹21,442Total out₹1,40,242Net−₹1,18,800Purchases₹1,47,446Stock at the start₹6,67,244+ Purchases (at line rate)₹1,47,686± Stock corrections₹168− Cost of what was sold₹20,998= Stock at the end₹7,94,1011 note on these figures⚠ ₹1,000 of expenses have no type; they count as business.",
+      "rows": 19,
       "first": [
         [
           "Sales",
@@ -3541,12 +3567,12 @@
       ],
       "last": [
         [
-          "Purchases",
-          147446
+          "Stock corrections",
+          168.06
         ],
         [
-          "Stock at the start",
-          667244.35
+          "Cost of what was sold",
+          20997.87
         ],
         [
           "Stock at the end",
@@ -3812,9 +3838,9 @@
   "statements.jan1": {
     "day": {
       "title": "Day book · 1 Jan 2027",
-      "share": "Day book · 1 Jan 2027\n12:00 am · Expense · ₹300\n12:00 am · Expense · ₹450\n12:00 am · Withdrawal · ₹11,500\n11:05 am · Retail sale · Shyam Lal · ₹1,827",
-      "text": "Day book · 1 Jan 2027TimeWhatDetailsAmountDue12:00 amExpense₹30012:00 amExpense₹45012:00 amWithdrawal₹11,50011:05 amRetail saleShyam Lal₹1,827",
-      "rows": 4,
+      "share": "Day book · 1 Jan 2027\n12:00 am · Expense · ₹300\n12:00 am · Expense · ₹450\n12:00 am · Withdrawal · ₹11,500\n11:05 am · Retail sale · Shyam Lal · ₹1,827\n11:59 pm · Written off · Gupta Traders · ₹166",
+      "text": "Day book · 1 Jan 2027TimeWhatDetailsAmountDue12:00 amExpense₹30012:00 amExpense₹45012:00 amWithdrawal₹11,50011:05 amRetail saleShyam Lal₹1,82711:59 pmWritten offGupta Traders₹166",
+      "rows": 5,
       "first": [
         [
           "01-Jan-2027",
@@ -3850,8 +3876,8 @@
           "",
           "",
           11500,
-          11500,
           0,
+          11500,
           0,
           0
         ]
@@ -3860,26 +3886,13 @@
         [
           "01-Jan-2027",
           "00:00",
-          "Expense",
-          "",
-          "",
-          "",
-          450,
-          450,
-          0,
-          0,
-          0
-        ],
-        [
-          "01-Jan-2027",
-          "00:00",
           "Withdrawal",
           "",
           "",
           "",
           11500,
-          11500,
           0,
+          11500,
           0,
           0
         ],
@@ -3895,22 +3908,35 @@
           0,
           0,
           0
+        ],
+        [
+          "01-Jan-2027",
+          "23:59",
+          "Written off",
+          "",
+          "Gupta Traders",
+          "",
+          166,
+          0,
+          0,
+          0,
+          0
         ]
       ]
     },
     "dayFeb28": {
       "title": "Day book · 28 Feb 2027",
-      "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nExpenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
-      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
+      "share": "Day book · 28 Feb 2027\nSales: ₹0\nPurchases: ₹0\nBusiness expenses: ₹0\nWithdrawals: ₹0\nOld dues received: ₹0\nOld dues paid: ₹0",
+      "text": "Day book · 28 Feb 2027Sales (0)₹0Purchases (0)₹0Business expenses₹0Withdrawals₹0Old dues received₹0Old dues paid₹0Nothing was entered on this day",
       "rows": 0,
       "first": [],
       "last": []
     },
     "month": {
       "title": "Month statement · Jan 2027",
-      "share": "Month statement · Jan 2027\nSales: ₹0\nCost of what was sold: ₹0\nProfit on goods: ₹0\nBusiness expenses: ₹750\nLabour cut from bills: ₹0\nDues written off: ₹0\nProfit: -₹750\nPersonal expenses: ₹0\nWithdrawals: ₹11,500\nKept in business: -₹12,250\nTotal in: ₹0\nTotal out: ₹750\nNet: -₹750\nPurchases: ₹0\nStock at the start: ₹8,36,137\nStock at the end: ₹8,36,137",
-      "text": "Month statement · Jan 2027Sales₹0− Cost of what was sold₹0= Profit on goods₹0− Business expenses₹750+ Labour cut from bills₹0− Dues written off₹0= Profit−₹750Personal expenses₹0Withdrawals₹11,500Kept in business−₹12,250Total in₹0Total out₹750Net−₹750Purchases₹0Stock at the start₹8,36,137= Stock at the end₹8,36,137",
-      "rows": 16,
+      "share": "Month statement · Jan 2027\nSales: ₹0\nCost of what was sold: ₹0\nProfit on goods: ₹0\nBusiness expenses: ₹750\nLabour cut from bills: ₹0\nDues written off: ₹0\nProfit: -₹750\nPersonal expenses: ₹0\nWithdrawals: ₹11,500\nKept in business: -₹12,250\nTotal in: ₹0\nTotal out: ₹750\nNet: -₹750\nPurchases: ₹0\nStock at the start: ₹8,36,137\nPurchases (at line rate): ₹0\nCost of what was sold: ₹0\nStock at the end: ₹8,36,137",
+      "text": "Month statement · Jan 2027Sales₹0− Cost of what was sold₹0= Profit on goods₹0− Business expenses₹750+ Labour cut from bills₹0− Dues written off₹0= Profit−₹750Personal expenses₹0Withdrawals₹11,500Kept in business−₹12,250Total in₹0Total out₹750Net−₹750Purchases₹0Stock at the start₹8,36,137+ Purchases (at line rate)₹0− Cost of what was sold₹0= Stock at the end₹8,36,137",
+      "rows": 18,
       "first": [
         [
           "Sales",
@@ -3927,12 +3953,12 @@
       ],
       "last": [
         [
-          "Purchases",
+          "Purchases (at line rate)",
           0
         ],
         [
-          "Stock at the start",
-          836136.99
+          "Cost of what was sold",
+          0
         ],
         [
           "Stock at the end",

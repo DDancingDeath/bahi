@@ -8,8 +8,10 @@ import {
     computeWholesaleTotals, draftLineSum, editedPaymentSplit, editKeepsMoney, entryAmount, hasPaise, meterAmount,
     paidOnScreen, payableOnScreen, paymentSplit, settleSplit,
     prefillPayment, restInDue, roundFor, tickRest, ROUNDING, shownAmount, sumWeights, typedAmount, validateDuePayment,
-    validatePaymentSplit, weightsForEdit, wholesaleCostRate, wholesaleLiveProfit
+    validatePaymentSplit, weightsForEdit, wholesaleCostRate, wholesaleLiveProfit, editBelowLaterPayments, withClearedFromDue
 } from '../utils/calc/billing.js';
+import { saleTimePayment, paymentBreakdown, dueEvents } from '../utils/due-payments.js';
+import { outstandingDue } from '../utils/money.js';
 import * as billing from '../utils/calc/billing.js';
 import { drawerDay } from '../utils/calc/cash.js';
 import { channelSplit } from '../utils/calc/today.js';
@@ -158,10 +160,14 @@ describe('BF-PAID, BF-SAVE, BF-FILL: the payment split', () => {
         expect(prefillPayment('online', 706)).toEqual({ online: 706, cash: '0', due: '0' });
         expect(prefillPayment('due', 99.4)).toEqual({ online: '0', cash: '0', due: 99 });
     });
-    test('Rest → Due: what is left in paise; refused when more is paid than the total', () => {
-        expect(restInDue(1945.75, { cash: 1000.4, online: 500.35 })).toEqual({ ok: true, due: 445, dueTicked: true });
-        expect(restInDue(100, { cash: 100, online: 0 })).toEqual({ ok: true, due: 0, dueTicked: false });
-        expect(restInDue(1953, { cash: 2000, online: 6 })).toEqual({ ok: false, check: { ok: false, entered: 2006, difference: -53, ignored: 0 } });
+    test('Rest → Due: what is left in paise; more than the total paid is kept as an advance (D-072, M14)', () => {
+        expect(restInDue(1945.75, { cash: 1000.4, online: 500.35 })).toEqual({ ok: true, due: 445, dueTicked: true, advance: 0 });
+        expect(restInDue(100, { cash: 100, online: 0 })).toEqual({ ok: true, due: 0, dueTicked: false, advance: 0 });
+        expect(restInDue(1953, { cash: 2000, online: 6 })).toEqual({ ok: true, due: -53, dueTicked: true, advance: 53 });
+        // the advance adds up and is saved as a due below 0, never lost
+        expect(validatePaymentSplit(1953, { cash: 2000, online: 6, due: -53 }).ok).toBe(true);
+        expect(buildPaymentSplit({ cash: 2000, online: 6, due: -53 }, 1953, 5)).toEqual({ cash: 2000, online: 6, due: -53, total: 1953 });
+        expect(outstandingDue({ total: 1953, payment: { cash: 2000, online: 6, due: -53 } })).toBe(0);
     });
 });
 
@@ -320,5 +326,72 @@ describe('BF-SAVE on an edited bill (#129 review)', () => {
         // Sales have no labour; top-level-only payments are read as BILL-PAY reads them
         const sale = { items: [{ name: 'Rice', qty: 2, rate: 50.25, total: 100.5 }], total: 100.5, cashPayment: 100, dueAmount: 0.5 };
         expect(editKeepsMoney({ bill: sale, items: sale.items, typed: { cash: 100, online: 0, due: 0.5 } })).toBe(true);
+    });
+});
+
+describe('D-072: editing a bill never moves money already received (H1: billing BA-01/02/04/09, B1–B3, money-B #1, today-A #1, dues-A DA-3)', () => {
+    const at = new Date(2026, 11, 8, 10).getTime();
+    const later = new Date(2026, 11, 9, 10).getTime();
+
+    test('BA-01 / B1(a): ₹1,000 cash bill raised to ₹1,200: cash stays ₹1,000 and ₹200 is left, as on a new bill', () => {
+        const split = editedPaymentSplit({ cash: 1000, online: 0, due: 0 }, 1200, 1000);
+        expect(split).toEqual({ cash: 1000, online: 0, due: 0 });
+        expect(validatePaymentSplit(1200, split, 5)).toMatchObject({ ok: false, difference: 200 });
+        expect(restInDue(1200, split)).toMatchObject({ due: 200, advance: 0 });
+        // 400 cash + 600 online to ₹2,000: online stays ₹600
+        expect(editedPaymentSplit({ cash: 400, online: 600, due: 0 }, 2000, 1000)).toEqual({ cash: 400, online: 600, due: 0 });
+    });
+
+    test('B1(b): 700 cash + 300 due cut to ₹500: nothing is moved, the form shows ₹500 extra', () => {
+        const split = editedPaymentSplit({ cash: 700, online: 0, due: 300 }, 500, 1000);
+        expect(split).toEqual({ cash: 700, online: 0, due: 300 });
+        expect(validatePaymentSplit(500, split, 5)).toMatchObject({ ok: false, difference: -500 });
+    });
+
+    test('BA-09: an edit ₹1–₹4 short is ignored like a new bill (BF-IGNORE), not pushed into a leg', () => {
+        const split = editedPaymentSplit({ cash: 999, online: 0, due: 0 }, 1000, 1200);
+        expect(split).toEqual({ cash: 999, online: 0, due: 0 });
+        expect(buildPaymentSplit(split, 1000, 5)).toMatchObject({ cash: 999, ignoredDiff: 1 });
+        // a paise remainder still settles (#129)
+        expect(editedPaymentSplit({ cash: 487.5, online: 500, due: 0 }, 987, 987.5)).toEqual({ cash: 488, online: 499, due: 0 });
+    });
+
+    test('BA-04 / B2 / DA-3 / TA-1 (AC3): cash or online below what was paid later on the bill is blocked', () => {
+        const bill = { id: 'r', timestamp: at, total: 1000, payment: { cash: 600, online: 0, due: 400 }, payments: [{ id: 'x', cash: 600, online: 0, amount: 600, at: later }] };
+        expect(editBelowLaterPayments(bill, { cash: 0, online: 0 })).toEqual({ leg: 'cash', later: 600 });
+        expect(editBelowLaterPayments(bill, { cash: 500, online: 0 })).toEqual({ leg: 'cash', later: 600 });
+        // moving the later ₹600 from cash to online would count it twice (TA-1)
+        expect(editBelowLaterPayments(bill, { cash: 0, online: 600 })).toEqual({ leg: 'cash', later: 600 });
+        expect(editBelowLaterPayments(bill, { cash: 600, online: 0 })).toBeNull();
+        expect(editBelowLaterPayments({ ...bill, payments: [] }, { cash: 0, online: 0 })).toBeNull();
+        expect(editBelowLaterPayments({ ...bill, payment: { cash: 0, online: 600, due: 400 }, payments: [{ id: 'y', cash: 0, online: 600, at: later }] }, { cash: 600, online: 0 }))
+            .toEqual({ leg: 'online', later: 600 });
+    });
+
+    test('BA-02: an edit that leaves a due re-opens a cleared bill; nothing due keeps it cleared', () => {
+        const cleared = { cleared: true, clearedAt: 'x', clearedBy: 'u', clearedByName: 'U' };
+        const owes = withClearedFromDue({ id: 's', total: 1300, payment: { cash: 1000, online: 0, due: 300 }, ...cleared });
+        expect(owes).not.toHaveProperty('cleared');
+        expect(owes).not.toHaveProperty('clearedBy');
+        expect(outstandingDue(owes)).toBe(300);
+        const none = withClearedFromDue({ id: 's', total: 1000, payment: { cash: 1000, online: 0, due: 0 }, ...cleared });
+        expect(none.cleared).toBe(true);
+        // an old bill cleared with its due still stored stays cleared when the edit doesn't raise the due
+        const stale = { id: 's', total: 500, payment: { cash: 0, online: 0, due: 500 }, ...cleared };
+        expect(withClearedFromDue({ ...stale, customerName: 'New name' }, stale).cleared).toBe(true);
+        expect(withClearedFromDue({ ...stale, total: 600, payment: { cash: 0, online: 0, due: 600 } }, stale)).not.toHaveProperty('cleared');
+    });
+
+    test('DB-2: an old-app payment saved as `amount` on a bill paid online counts once, as online', () => {
+        // ₹1,53,760 sale; the old app added a later ₹1,53,273 to payment.online and stored payments[{amount}]
+        const bill = { id: 'old', timestamp: at, total: 153760, payment: { cash: 0, online: 153760, due: 0 }, payments: [{ amount: 153273, date: '2026-12-09T10:00:00' }] };
+        expect(saleTimePayment(bill)).toEqual({ cash: 0, online: 487 });
+        expect(paymentBreakdown(bill).later).toEqual({ cash: 0, online: 153273, total: 153273 });
+        const ev = dueEvents({ bills: { retail: [bill] }, from: at, to: later + 86400000 });
+        expect(ev).toHaveLength(1);
+        expect(ev[0]).toMatchObject({ cash: 0, online: 153273 });
+        // a pre-#107 entry whose cash is on the bill stays cash
+        const cashBill = { id: 'c', timestamp: at, total: 1000, payment: { cash: 1000, online: 0, due: 0 }, payments: [{ amount: 600, date: '2026-12-09T10:00:00' }] };
+        expect(saleTimePayment(cashBill)).toEqual({ cash: 400, online: 0 });
     });
 });

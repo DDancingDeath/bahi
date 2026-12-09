@@ -17,7 +17,7 @@ import { PrinterService } from '../services/printer.js';
 import { AuditService } from '../services/audit.js';
 import { Helpers } from '../utils/helpers.js';
 import { billLabour, isActiveBill, readPayment, sumMoney, formatRupees } from '../utils/money.js';
-import { buildPaymentSplit, computeRetailTotals, editIgnoreUnder, editKeepsMoney, ignoreDiffUnder } from '../utils/calc/billing.js';
+import { buildPaymentSplit, computeRetailTotals, editIgnoreUnder, editKeepsMoney, ignoreDiffUnder, labourWorkingParts, withClearedFromDue } from '../utils/calc/billing.js';
 import { BillChecksUI, clearFieldError, warningsNoticeHtml } from '../ui/bill-highlight.js';
 import { bindPartySuggest } from '../ui/party-suggest.js';
 import { findBillIndex } from '../utils/history-window.js';
@@ -477,7 +477,7 @@ const BillingManager = {
                 const itemId = item.itemId || item.name;
                 if (!itemId) return;
                 const baseScore = 100;
-                const quantityBonus = (item.qty || 0) / 10;
+                const quantityBonus = (Number(item.qty ?? item.quantity) || 0) / 10;
                 const recencyMultiplier = 1.0;
                 const score = (baseScore + quantityBonus) * recencyMultiplier;
                 if (!deltas[itemId]) deltas[itemId] = { score: 0, count: 0 };
@@ -1917,7 +1917,17 @@ const BillingManager = {
             // Labour and payment as BILL-PAY reads them (every stored shape), so an edit that
             // changes no money is recognised and keeps the stored figures (#129)
             const labour = billLabour(bill);
-            if (labour) document.getElementById('manualLaborCharges').value = labour;
+            const labourBox = document.getElementById('manualLaborCharges');
+            const labourTick = document.getElementById('autoLaborCharge');
+            if (labourTick) labourTick.checked = labour > 0;
+            if (labour && labourBox) labourBox.value = labour;
+            // Labour typed by hand (its saved working doesn't give it) stays as typed; else it follows the heavy bags (D-072)
+            if (labourBox) {
+                if (labour > 0 && !labourWorkingParts(bill.laborCalc, labour)) labourBox.dataset.manuallySet = 'true';
+                else delete labourBox.dataset.manuallySet;
+            }
+            PurchaseManager.editLabourBags = PurchaseManager.computeTotals(0).heavyPackets;
+            PurchaseManager.editLabour = labour;
             
             const paid = readPayment(bill);
             if (paid.online > 0) {
@@ -1928,7 +1938,8 @@ const BillingManager = {
                 showAmount(document.getElementById('cashPayment'), paid.cash);
                 document.getElementById('cashCheckbox').checked = true;
             }
-            if (paid.due > 0) {
+            // An advance is a due below 0 (D-072)
+            if (paid.due !== 0) {
                 showAmount(document.getElementById('dueAmount'), paid.due);
                 document.getElementById('dueCheckbox').checked = true;
             }
@@ -1961,7 +1972,7 @@ const BillingManager = {
             }
             
             const dueValue = paid.due;
-            if (dueValue > 0) {
+            if (dueValue !== 0) {
                 showAmount(document.getElementById('saleDueAmount'), dueValue);
                 document.getElementById('saleDueCheckbox').checked = true;
             }
@@ -2047,8 +2058,10 @@ const BillingManager = {
                 const checks = await BillChecksUI.confirmSave('purchase', editCheckContext(bill), { deferWarnings: true });
                 if (!checks.ok) return undefined;
                 
+                // The working is saved only when the labour follows it, as on a new bill (BA-10)
                 const laborCalculationSpan = document.getElementById('laborCalculation');
-                const laborCalc = laborCalculationSpan?.dataset.working || null;
+                const labourTyped = !document.getElementById('autoLaborCharge')?.checked || !!document.getElementById('manualLaborCharges')?.dataset.manuallySet;
+                const laborCalc = labourTyped ? null : laborCalculationSpan?.dataset.working || null;
 
                 const money = keepMoney ? {} : {
                     items: billItems,
@@ -2062,7 +2075,8 @@ const BillingManager = {
                     cashPayment: split.cash,
                     payment: buildPaymentSplit(split, grandTotal, editIgnoreUnder(bill, split, grandTotal, ignoreDiffUnder(AppState.settings?.checkThresholds)))
                 };
-                const updatedBill = {
+                // "Cleared" follows the new due (D-072)
+                const updatedBill = withClearedFromDue({
                     ...bill,
                     ...money,
                     customerName,
@@ -2071,7 +2085,7 @@ const BillingManager = {
                     editedAt: new Date().toISOString(),
                     editedBy: AppState.currentUser ? AppState.currentUser.uid : 'unknown',
                     ...BillChecksUI.billFields(checks, bill)
-                };
+                }, bill);
 
                 // Wait for the server: only a committed edit is printed, kept and cleared from the editor.
                 const reason = await askEditReason(bill, updatedBill, checks);
@@ -2123,7 +2137,7 @@ const BillingManager = {
                     cashPayment: saleSplit.cash,
                     payment: buildPaymentSplit(saleSplit, salesTotal, editIgnoreUnder(bill, saleSplit, salesTotal, ignoreDiffUnder(AppState.settings?.checkThresholds)))
                 };
-                const updatedSale = {
+                const updatedSale = withClearedFromDue({
                     ...bill,
                     ...saleMoney,
                     customerName: saleCustomer,
@@ -2132,7 +2146,7 @@ const BillingManager = {
                     editedAt: new Date().toISOString(),
                     editedBy: AppState.currentUser ? AppState.currentUser.uid : 'unknown',
                     ...BillChecksUI.billFields(checks, bill)
-                };
+                }, bill);
 
                 const reason = await askEditReason(bill, updatedSale, checks);
                 if (reason === null) return undefined;

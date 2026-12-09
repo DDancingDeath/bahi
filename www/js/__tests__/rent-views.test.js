@@ -223,3 +223,26 @@ test('propertyRows: A–Z, units let (active lease or the unit\'s leaseId), and 
     ]);
 });
 
+
+describe('M9 / D-074: removing a vacant unit keeps its former tenant\'s dues', () => {
+    test('Outstanding still holds ₹5,000 owed on a removed unit; it is not counted as a unit and not listed', () => {
+        const data = {
+            properties: [{ id: 'P1', name: 'Block A' }],
+            units: [{ id: 'U1', propertyId: 'P1', label: '1', rent: 5000, archived: true }, { id: 'U2', propertyId: 'P1', label: '2', rent: 4000 }],
+            tenants: [{ id: 'T1', name: 'Tenant 1' }],
+            leases: [],
+            charges: [{ id: 'L1_2026-09', leaseId: 'L1', unitId: 'U1', month: '2026-09', dueDay: 10, amount: 5000, paid: 0, tenantId: 'T1' }]
+        };
+        const rows = unitRows(data, MONTH, TODAY);
+        const all = summarize(rows);
+        expect(all).toMatchObject({ units: 1, vacant: 1, due: 5000 });
+        expect(all.due).toBe(rentTotals(data.charges, MONTH).due);
+        expect(tenantRows(data, MONTH, TODAY).reduce((s, a) => s + a.dues.total, 0)).toBe(all.due);
+        expect(groupByType(rows).flatMap(g => g.rows).map(r => r.unitId)).toEqual(['U2']);
+        // Paid off: the removed unit drops out; paid off in this month's charge, it stays until the month ends (collected kept)
+        const paid = { ...data, charges: [{ ...data.charges[0], paid: 5000 }] };
+        expect(unitRows(paid, MONTH, TODAY).map(r => r.unitId)).toEqual(['U2']);
+        const now = { ...data, charges: [{ ...data.charges[0], id: 'L1_2026-10', month: MONTH, paid: 5000 }] };
+        expect(summarize(unitRows(now, MONTH, TODAY))).toMatchObject({ units: 1, expected: 5000, collected: 5000, due: 0 });
+    });
+});

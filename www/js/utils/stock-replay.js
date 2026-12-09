@@ -16,8 +16,8 @@
 import { Helpers } from './helpers.js';
 import { countsInFigures, isOpeningRecord, toMoney } from './money.js';
 
-/** Bump when the replay rules or the checkpoint layout change. 5: purchases at their saved line amount (#129). 6: SAMPLE bills left out (D-049). */
-export const STOCK_REPLAY_FORMAT = 6;
+/** Bump when the replay rules or the checkpoint layout change. 5: purchases at their saved line amount (#129). 6: SAMPLE bills left out (D-049). 7: a "set" with a cost values only the kg added (D-073). */
+export const STOCK_REPLAY_FORMAT = 7;
 
 /**
  * One replay step: a bill line (purchase or sale; source = purchase / wholesale / retail) or a stock adjustment.
@@ -254,13 +254,17 @@ export function replayEvents(stock, events, getItemKey, resolutions) {
                     const newQty = adjQty;
                     const prevQty = stock[key].quantity;
                     const prevTotal = stock[key].totalValue;
+                    const currentAvgRate = prevQty > 0 && prevTotal > 0 ? prevTotal / prevQty : 0;
                     stock[key].quantity = newQty;
                     if (newQty <= 0) {
                         stock[key].totalValue = 0;
-                    } else if (adjRate > 0) {
+                    } else if (adjRate > 0 && (adj.reasonCode === 'opening' || prevQty <= 0)) {
+                        // Opening stock (or stock set up from nothing) is valued at its cost
                         stock[key].totalValue = newQty * adjRate;
+                    } else if (adjRate > 0 && newQty > prevQty) {
+                        // M10 (D-073): the rate is the cost of the kg added, never a revaluation of the stock on hand
+                        stock[key].totalValue = prevQty * currentAvgRate + (newQty - prevQty) * adjRate;
                     } else {
-                        const currentAvgRate = prevQty > 0 && prevTotal > 0 ? prevTotal / prevQty : 0;
                         stock[key].totalValue = newQty * currentAvgRate;
                     }
                     break;

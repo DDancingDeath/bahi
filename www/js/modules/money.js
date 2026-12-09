@@ -30,7 +30,7 @@ import {
 import { dayBars, daysMs } from '../utils/chart-window.js';
 import { insightsSettings } from '../utils/insights-config.js';
 import { getInsightsContext, setInsightsContext } from '../utils/insights-context.js';
-import { figuresFromSnapshot, rangeFigures, monthBounds, monthKeysBetween, lastMonthKeys, monthKeyOf } from '../utils/month-snapshots.js';
+import { figuresFromSnapshot, rangeFigures, monthBounds, monthKeysBetween, lastMonthKeys, monthKeyOf, isOutdated } from '../utils/month-snapshots.js';
 import { profitTakeaways, noSalesTakeaway, spendingTakeaways, caveatKey } from '../utils/takeaways.js';
 import { can, canOpenSection } from '../utils/role-access.js';
 import { Exporter } from '../services/exporter.js';
@@ -852,6 +852,12 @@ export const MoneyManager = {
         const cmpKeys = [cmpR.previous, cmpR.lastYear].filter(x => x && !this.covered(x.from)).flatMap(x => monthKeysBetween(x.from, x.to));
         const stale = [...keys, ...cmpKeys].some(k => this.snapshots[k]?.stale);
         const canBuild = this.writesSnapshots();
+        // M2: months saved by an older calculation are not shown; the owner rebuilds them (and the rate history's carried month) in one tap
+        const outdated = [...keys, ...keys.map(lyKey), ...cmpKeys].some(k => isOutdated(this.snapshots[k]));
+        if (outdated && canBuild && AppState.userRole === 'owner') {
+            this.html('moneyBuildHistory', `<button type="button" class="btn btn-ghost btn-sm" data-rebuild-history ${this.building ? 'disabled' : ''} data-onclick="money.buildHistory()">${esc(t(this.building ? 'ui.money.building' : 'ui.money.rebuild_history'))}</button>${infoTipHtml(t('ui.money.rebuild_history_help'))}`);
+            return;
+        }
         this.html('moneyBuildHistory', (missing || stale) && canBuild
             ? `${infoTipHtml(t(stale ? 'ui.money.stale_hint' : 'ui.money.build_hint'))}<button type="button" class="btn btn-sm" ${this.building ? 'disabled' : ''} data-onclick="money.buildHistory()">${esc(t(this.building ? 'ui.money.building' : 'ui.money.build_history'))}</button>`
             : '');

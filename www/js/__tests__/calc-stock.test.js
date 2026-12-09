@@ -5,7 +5,7 @@
 import fs from 'fs';
 import path from 'path';
 import { STOCK_SPEC, stockRows, itemValue, stockValue, stockSummary, adjustItemStock, adjustmentValue, deadStockValue } from '../utils/calc/stock.js';
-import { stateValue } from '../utils/stock-replay.js';
+import { stateValue, computeStock } from '../utils/stock-replay.js';
 
 const ITEMS = [
     { id: 'i-rice', name: 'Rice', hindiName: 'चावल' },
@@ -114,6 +114,24 @@ describe('adjustment form and history (S1, S2, S5)', () => {
         expect(adjustItemStock({ quantity: 4, rate: 0 })).toEqual({ quantity: 4, avgRate: null });
         expect(adjustItemStock({ quantity: -2, rate: 10 })).toEqual({ quantity: -2, avgRate: null });
         expect(adjustItemStock(undefined)).toEqual({ quantity: 0, avgRate: null });
+    });
+
+    test('M10 (D-073): a "Set" card is valued by its change, not the whole stock', () => {
+        const stock = { w: { rate: 20 } };
+        expect(adjustmentValue({ itemId: 'w', adjustType: 'set', quantity: 110, previousStock: 100, newStock: 110 }, stock)).toMatchObject({ value: 200, rounded: 200 });
+        expect(adjustmentValue({ itemId: 'w', adjustType: 'set', quantity: 95, rate: 20, previousStock: 100, newStock: 95 }, stock)).toMatchObject({ value: -100 });
+    });
+
+    test('M10 (stock-A STK-A3): "Set to" 110 kg at ₹25 over 100 kg at ₹20 values only the 10 kg added (₹2,250); opening stock values all', () => {
+        const items = [{ id: 'w', name: 'Wheat' }];
+        const purchases = [{ id: 'p', timestamp: 1, grandTotal: 2000, items: [{ itemId: 'w', name: 'Wheat', qty: 100, rate: 20, total: 2000 }] }];
+        const value = (adj) => {
+            const s = computeStock({ purchases, wholesaleSales: [], retailSales: [], stockAdjustments: [{ id: 's', itemId: 'w', itemName: 'Wheat', adjustType: 'set', previousStock: 100, timestamp: 2, ...adj }] }, items);
+            return Math.round(s.w.quantity * s.w.rate);
+        };
+        expect(value({ quantity: 110, newStock: 110, rate: 25, reasonCode: 'count' })).toBe(2250);
+        expect(value({ quantity: 110, newStock: 110, rate: 25, reasonCode: 'opening' })).toBe(2750);
+        expect(value({ quantity: 90, newStock: 90, rate: 25, reasonCode: 'count' })).toBe(1800);
     });
 
     test('adjustmentValue: its own rate, else the item\'s current rate; whole rupees shown', () => {

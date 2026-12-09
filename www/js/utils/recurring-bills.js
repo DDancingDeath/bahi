@@ -377,6 +377,23 @@ export function usualAmountKeeps(item, from, today) {
         .map(r => ({ period: r.period, amount: expected }));
 }
 
+/**
+ * Start again (RB-1, D-074): bills are due again from the period that holds this month; each period
+ * while it was stopped (after `endMonth`, before that one) with no bill entered gets a bill of 0, so
+ * the stopped months are not due and never overdue.
+ * @param {BillItem} item the stopped item
+ * @param {string} today 'YYYY-MM-DD'
+ * @returns {string[]} the periods to enter as 0, oldest first
+ */
+export function restartSkips(item, today) {
+    const end = lastMonth(item);
+    if (!end || !isDayKey(today)) return [];
+    const open = { ...item, endMonth: '' };
+    const from = periodOf(open, today.slice(0, 7));
+    const entered = new Set(entriesOf(item).filter(e => e.kind === 'bill').map(e => periodOf(open, e.period)));
+    return periodsUpTo(open, today.slice(0, 7)).filter(p => p > end && p < from && !entered.has(p));
+}
+
 /** The first bill a new usual amount is for by default: the first one not due yet (else the next period). */
 export function usualAmountFrom(/** @type {BillItem} */ item, /** @type {string} */ today) {
     const list = entryPeriods(item, today);

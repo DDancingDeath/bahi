@@ -139,22 +139,26 @@ export const MoneyMonthSnapshots = {
         // F10: the current month keeps net worth as of this save (M15-SINCE); a month already over keeps the one it had
         const worth = b.from <= now && now < b.to ? this.worthForSnapshot(m, new Date(now)) : null;
         const kept = this.snapshots?.[month]?.m;
-        if (worth !== null) Object.assign(doc.m, { W: Math.round(worth), Wt: now });
-        else if (typeof kept?.W === 'number' && typeof kept?.Wt === 'number') Object.assign(doc.m, { W: kept.W, Wt: kept.Wt });
+        if (worth !== null) Object.assign(doc.m, { W: Math.round(worth.worth), Wt: now, Wd: Math.round(worth.drawer) });
+        else if (typeof kept?.W === 'number' && typeof kept?.Wt === 'number') Object.assign(doc.m, { W: kept.W, Wt: kept.Wt, ...(typeof kept.Wd === 'number' ? { Wd: kept.Wd } : {}) });
         return doc;
     },
 
     /**
-     * M15 as Worth shows it now, for the snapshot; null unless every term is known (and the accounts may be read).
-     * Only from what Worth has already loaded: a snapshot save never costs a read.
+     * M15 as Worth shows it now, for the snapshot, with the drawer term in it; null unless every term is known,
+     * the drawer counted or open too (M2: a worth without the drawer would make "since" jump when a count
+     * arrives), and the accounts may be read. Only from what Worth has already loaded: a snapshot save never costs a read.
+     * @returns {?{worth: number, drawer: number}}
      */
     worthForSnapshot(m, now = new Date()) {
         if (!this.canSeeAccounts() || m.stockNow === null || m.stockNow === undefined) return null;
         const accounts = this.accountsTotal(now, { peek: true });
         const drawer = this.drawerNow(now, { peek: true });
-        if (accounts === null || !drawer) return null;
+        if (accounts === null || !drawer || !(drawer.state === 'counted' || drawer.state === 'open') || typeof drawer.amount !== 'number') return null;
         const dues = outstandingTotals({ purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory });
-        return netWorth({ stock: m.stockNow, receivable: dues.receivable.total, payable: dues.payable.total, accounts, drawer: drawer.amount }, this.cfg());
+        const cfg = this.cfg();
+        const worth = netWorth({ stock: m.stockNow, receivable: dues.receivable.total, payable: dues.payable.total, accounts, drawer: drawer.amount }, cfg);
+        return worth === null ? null : { worth, drawer: cfg.netWorthTerms.includes('drawer') ? drawer.amount : 0 };
     },
 
     /**
@@ -216,6 +220,15 @@ export const MoneyMonthSnapshots = {
                     this.staleSeen[k] = Date.now();
                 }
             });
+            // M5: the rate history's month carried over from the old app, with this app's bills since the cut (owner)
+            if (AppState.userRole === 'owner') {
+                try {
+                    const { RateTrendsManager } = await import('./rate-trends.js');
+                    await RateTrendsManager.rebuildCarriedMonth();
+                } catch (e) {
+                    console.warn('Money: rebuilding the carried rate month failed:', e?.code || e?.message || e);
+                }
+            }
             UIManager.showToast(tn('msg.money.history_built', written), 'success');
         } catch (e) {
             console.error('Money: building month history failed:', e);

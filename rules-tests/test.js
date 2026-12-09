@@ -1175,6 +1175,9 @@ function defineSuite(prefix) {
         await assertFails(doc('manager1').set({ accounts: { a3: { ...book, at: 'now' } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertFails(doc('manager1').set({ accounts: { a3: { ...book, adj: Array.from({ length: 25 }, () => ({ d: '2026-12-09', b: 1 })) } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertFails(doc('manager1').set({ accounts: { a3: { ...book, adj: { d: '2026-12-09' } } }, ...stamp('manager1', 'a3') }, { merge: true }));
+        // BANK-UPI (D-073): the book online money goes to carries upi: true, nothing else
+        await assertSucceeds(doc('manager1').set({ accounts: { a3: { ...book, upi: true } }, ...stamp('manager1', 'a3') }, { merge: true }));
+        await assertFails(doc('manager1').set({ accounts: { a3: { ...book, upi: 'yes' } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertSucceeds(doc('manager1').set({ accounts: { a3: FieldValue.delete() }, ...stamp('manager1', 'a3') }, { merge: true }));
         // one account per write, whole rupees, known fields, own uid, server time
         await assertFails(doc('manager1').set({ accounts: { a4: bank, a5: bank }, ...stamp('manager1') }, { merge: true }));
@@ -2655,6 +2658,28 @@ function defineSuite(prefix) {
             const pay = paid(40);
             await assertFails(ref.update({ ...pay, payment: { ...pay.payment, ignoredDiff: 50 } }));
             await assertSucceeds(ref.update({ ...pay, payment: { ...pay.payment, ignoredDiff: 2 } }));
+        }
+    });
+
+    t('bill create (D-072): money beyond the total is kept as an advance, a due below 0', async () => {
+        for (const coll of bills) {
+            const c = as('staff1').collection(coll);
+            const bill = (payment) => ({ userId: 'staff1', total: 1000, payment, clientVersion: 3, createdAt: serverTimestamp(), timestamp: Date.now() });
+            await assertSucceeds(c.doc('adv').set(bill({ cash: 1200, online: 0, due: -200, total: 1200 })));
+            await assertFails(c.doc('lost').set(bill({ cash: 1200, online: 0, due: 0, total: 1200 })));
+            await assertFails(c.doc('text').set(bill({ cash: 1000, online: 0, due: '-1', total: 1000 })));
+        }
+    });
+
+    t('bill edit (D-072): a cleared bill that owes again after an edit is open again; it is never un-cleared otherwise', async () => {
+        for (const coll of bills) {
+            const done = { userId: 'staff1', total: 1000, items: [], payment: { online: 0, cash: 1000, due: 0, total: 1000 },
+                cleared: true, clearedAt: 'x', clearedBy: 'staff1', clearedByName: 'S', clientVersion: 3, ...fresh() };
+            await seedBill(coll, 'c', done);
+            // eslint-disable-next-line no-unused-vars
+            const { cleared, clearedAt, clearedBy, clearedByName, ...open } = done;
+            await assertFails(as('staff1').collection(coll).doc('c').update({ cleared: false, clientVersion: 3 }));
+            await assertSucceeds(logged('staff1', coll, 'c', 1, { ...open, total: 1300, payment: { online: 0, cash: 1000, due: 300, total: 1000 } }, { set: true }));
         }
     });
 

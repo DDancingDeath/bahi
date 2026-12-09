@@ -3,7 +3,7 @@
  * insight callouts with their thresholds.
  */
 import {
-    DAY_MS, INSIGHT_RULES, chartPoints, chipWindow, dateDMY, dayBuckets, discountLeak, gapPct, inWindow, itemLines, kgTip, mixedPoints,
+    DAY_MS, INSIGHT_RULES, chartPoints, chipWindow, dateDMY, dayBuckets, discountLeak, discountLeakLoaded, gapPct, inWindow, itemLines, kgTip, mixedPoints,
     niceScale, pickGranularity, rangeMargin, rankInsights, rateTip, seasonTip, setRateFor, staleRate, timeTicks, tipModel,
     weightedRate, zoomWindow, panWindow, rateNow
 } from '../utils/rate-chart.js';
@@ -218,6 +218,28 @@ describe('discount leak', () => {
         expect(discountLeak(old, low, win, cutoff)).toBeNull();
         expect(discountLeak(old, low, win, 0)).toBeNull();
         expect(discountLeak([], low, win, cutoff)).toBeNull();
+    });
+
+    test('M6: a range reaching past the loaded bills is clipped to them and says since when; an older still-owing bill does not count', () => {
+        const old = istDayStartMs('2026-01-01');
+        const lowAll = { retail: rateSteps([28], [], 'retail', lowestRate), wholesale: null };
+        const lines = itemLines({
+            retail: [bill('o1', '2026-08-05', [[1000, 20]]), bill('r1', '2026-11-20', [[100, 27]]), bill('r2', '2026-12-01', [[100, 27]]), bill('r3', '2026-12-02', [[100, 27]])]
+        }, items, 'wheat');
+        const year = chipWindow('1y', NOW);
+        const loadedFrom = istDayStartMs('2026-11-01');
+        const leak = discountLeakLoaded(lines, lowAll, year, old, loadedFrom);
+        expect(leak).toMatchObject({ rupees: 300, kg: 300, since: loadedFrom });
+        // All bills loaded: the whole range, no "since"
+        expect(discountLeakLoaded(lines, lowAll, year, old, 0)).toMatchObject({ rupees: 300 + 8000, since: null });
+        // A range inside the loaded bills is unchanged
+        expect(discountLeakLoaded(lines, lowAll, { from: istDayStartMs('2026-11-15'), to: year.to }, old, loadedFrom)).toMatchObject({ rupees: 300, since: null });
+    });
+
+    test('a 10-paise gap counts (in paise, not floating point)', () => {
+        const lowP = { retail: rateSteps([20.2], [], 'retail', lowestRate), wholesale: null };
+        const lines = itemLines({ retail: ['a', 'b', 'c'].map((id, i) => bill(id, `2026-12-0${i + 1}`, [[1000, 20.1]])) }, items, 'wheat');
+        expect(discountLeak(lines, lowP, win, cutoff)).toMatchObject({ rupees: 300 });
     });
 });
 

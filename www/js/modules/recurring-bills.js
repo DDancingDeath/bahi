@@ -18,7 +18,7 @@ import { formatMonth, formatDay, todayLocalISO } from '../utils/dates.js';
 import * as repo from '../firebase/repos/recurring-bills.js';
 import {
     MAX_NAME, MAX_NOTE, MAX_DUE_DAY, CADENCES, balanceParts, billsSummary, billsDueDays, checkItem, checkEntry,
-    entryPeriods, unusualBill, billReminders, isMonthKey, periodOf, monthKeyOf, billsAfter, periodsUpTo, usualAmountFrom, usualAmountKeeps, cadenceOf, creditOf, dueDateOf, isLastDay
+    entryPeriods, unusualBill, billReminders, isMonthKey, periodOf, monthKeyOf, billsAfter, periodsUpTo, usualAmountFrom, usualAmountKeeps, restartSkips, cadenceOf, creditOf, dueDateOf, isLastDay
 } from '../utils/recurring-bills.js';
 import { saveBillsDue, billsNotified, markBillsNotified } from '../utils/pay-reminder.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
@@ -532,14 +532,21 @@ export async function saveEdit() {
     }, 'msg.rbills.saved');
 }
 
-/** Owner and managers: a stopped bill comes back; bills between are due again (a skipped one is entered as 0). */
+/** Owner and managers: a stopped bill comes back from this month's bill; the bills while it was stopped are entered as 0 (D-074). */
 export async function restart() {
     const it = openItem();
     if (!it || it.active !== false || !canManage() || Helpers.isBusy('rbills.restart')) return;
     const ok = await UIManager.showModal(t('msg.rbills.restart_confirm', { name: it.name }), t('ui.rbills.restart'), true, { confirmLabel: t('ui.rbills.restart') });
     if (!ok) return;
+    const skips = restartSkips(it, today());
     const patch = { active: true, endMonth: '' };
     await save('rbills.restart', async () => {
+        // The 0 bills go first, so the bill is never active with its stopped months due (no overdue alert for them)
+        for (const period of skips) {
+            const entry = { id: newId(), kind: 'bill', period, date: today(), amount: 0 };
+            await repo.addEntry(it.id, entry);
+            it.entries = [...(it.entries || []), entry];
+        }
         await repo.updateBillItem(it.id, patch);
         Object.assign(it, patch);
     }, 'msg.rbills.restarted', { name: it.name });

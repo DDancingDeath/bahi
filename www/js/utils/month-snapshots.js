@@ -132,15 +132,26 @@ export function buildSnapshot(month, m, src, now = Date.now()) {
 }
 
 /**
+ * A snapshot built by an older calculation version (not stale): its figures are not known until it is
+ * rebuilt (M2, D-076: "Rebuild history" in Money; before D-038 profit had no labour cut, before D-049 SAMPLE counted).
+ * @param {?Rec} doc
+ */
+export const isOutdated = (doc) => !!doc && !doc.stale && !!doc.m && doc.v !== SNAPSHOT_VERSION;
+
+/**
  * M15-SINCE (F10): net worth now against the one kept with a month's snapshot (`m.W`, worked out when the
  * snapshot was saved, at `m.Wt`). `from` is the day that worth was true; saved on a month's last day it
- * reads as the next month's 1st ("since 1 Dec").
+ * reads as the next month's 1st ("since 1 Dec"). W is kept only with the drawer counted (`m.Wd`, the drawer
+ * then, M2, D-076); when the drawer is not known now, both sides leave it out (W − Wd), so a count arriving or
+ * getting old never moves it.
  * @param {?Rec} doc the snapshot (usually last month's)
  * @param {?number} worth M15 now
+ * @param {{drawerKnown?: boolean}} [opts] whether `worth` has the drawer in it
  * @returns {?{diff: number, amount: number, from: Date}}
  */
-export function worthSince(doc, worth) {
-    const w = doc?.m?.W;
+export function worthSince(doc, worth, { drawerKnown = true } = {}) {
+    const wd = doc?.m?.Wd;
+    const w = typeof wd === 'number' && Number.isFinite(wd) && !drawerKnown ? Number(doc?.m?.W) - wd : doc?.m?.W;
     const at = doc?.m?.Wt;
     if (typeof w !== 'number' || !Number.isFinite(w) || typeof worth !== 'number' || !Number.isFinite(worth) || typeof at !== 'number' || !Number.isFinite(at)) return null;
     const d = new Date(at);
@@ -177,7 +188,7 @@ export function worthSeries(snapshots, worth, now) {
  * @returns {?Array<{key: string, name: string}>}
  */
 export function snapshotCustomers(doc) {
-    if (!doc || doc.stale || !Array.isArray(doc.customers)) return null;
+    if (!doc || doc.stale || isOutdated(doc) || !Array.isArray(doc.customers)) return null;
     const all = Number(doc.m?.Cc);
     const cut = Number.isFinite(all) ? all > doc.customers.length : doc.customers.length >= TOP_PARTIES;
     return cut ? null : doc.customers.map(p => ({ key: p.k, name: p.n }));
@@ -185,12 +196,13 @@ export function snapshotCustomers(doc) {
 
 /**
  * The figures a page compares with, from a snapshot (same names as moneySummary).
- * A stale snapshot (a bill of its month changed after it was built) gives null: not known.
+ * A stale snapshot (a bill of its month changed after it was built) or one built by an older version
+ * (isOutdated) gives null: not known.
  * @param {?Rec} doc
  * @returns {?Rec}
  */
 export function figuresFromSnapshot(doc) {
-    if (!doc || !doc.m || doc.stale) return null;
+    if (!doc || !doc.m || doc.stale || isOutdated(doc)) return null;
     const m = doc.m;
     return {
         month: doc.month,
@@ -211,7 +223,7 @@ export function figuresFromSnapshot(doc) {
  * @returns {?{M1: number, M6: ?number}}
  */
 export function partialFigures(doc, uptoDay, fromDay = 1) {
-    if (!doc || !doc.days || doc.stale) return null;
+    if (!doc || !doc.days || doc.stale || isOutdated(doc)) return null;
     let s = 0;
     let p = 0;
     Object.entries(doc.days).forEach(([d, v]) => {

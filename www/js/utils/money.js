@@ -627,13 +627,13 @@ export const NAME_REQUIRED_FOR_DUE_KEY = 'msg.money.name_required_for_due';
 
 /**
  * Whether a bill must carry a party name: anything left due must be
- * attributable to someone.
+ * attributable to someone, and so must an advance (a due below 0, D-072).
  * @param {number} due
  * @param {string} name
  * @returns {boolean} true when the save must be blocked
  */
 export function dueNeedsName(due, name) {
-    return round2(due) > 0 && !String(name ?? '').trim();
+    return round2(due) !== 0 && !String(name ?? '').trim();
 }
 
 /** Default labour charge per heavy packet (₹) and heavy-packet weight (kg). */

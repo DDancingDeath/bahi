@@ -65,6 +65,32 @@ export function dayBounds(date) {
 }
 
 /**
+ * SESSION-WINDOW (M1, D-076): the time a cash session's drawer figures cover. From its day's local midnight,
+ * or from the previous session's close when that was later (a day closed at 00:30 keeps what came before then);
+ * to the next midnight, or to its close when it closed later, or (`live`, the open session on this phone) to now
+ * while it is still open past midnight. Bills and "No bill" entries saved while it was open belong to it, once.
+ * @param {?CashSession} session
+ * @param {Array<?CashSession>} [sessions] other loaded sessions (the previous one's close)
+ * @param {{live?: boolean, now?: number}} [opts]
+ * @returns {{from: number, to: number}}
+ */
+export function sessionWindow(session, sessions = [], { live = false, now = Date.now() } = {}) {
+    const { from: dayStart, to: dayEnd } = dayBounds(session?.date);
+    if (!session || !Number.isFinite(dayStart)) return { from: dayStart, to: dayEnd };
+    let from = dayStart;
+    (sessions || []).forEach(s => {
+        if (!s || s === session || !(String(s.date || '') < String(session.date)) || !s.signedOut) return;
+        const out = Date.parse(s.signOutTime || '');
+        if (out > from && out < dayEnd) from = out;
+    });
+    let to = dayEnd;
+    const out = Date.parse(session.signOutTime || '');
+    if (session.signedOut && out > to) to = out;
+    else if (!session.signedOut && live && now >= dayEnd) to = now + 1;
+    return { from, to };
+}
+
+/**
  * C1–C6 for one day: what the drawer took in and paid out in cash.
  * @param {Object} [src]
  * @param {string} [src.date] YYYY-MM-DD
@@ -73,10 +99,11 @@ export function dayBounds(date) {
  * @param {?CashSession} [src.session] The day's cash session: its due legs (C4, C5) and deposits (C6)
  * @param {boolean} [src.personalReadable=true] This phone has the personal expense rows (#98)
  * @param {?{total?: number, count?: number, online?: number}} [src.personalDay] The day's personalExpenseDays totals, used only when not readable
+ * @param {?{from: number, to: number}} [src.window] the session's time (sessionWindow); else the day
  * @returns {{cashSales: number, cashPurchases: number, businessExpenses: number, personalExpenses: number, dueReceived: number, duePaid: number, cashDeposits: number}}
  */
-export function drawerDay({ date, bills = {}, expenses = [], session = null, personalReadable = true, personalDay = null } = {}) {
-    const { from: dateStart, to: dateEnd } = dayBounds(date);
+export function drawerDay({ date, bills = {}, expenses = [], session = null, personalReadable = true, personalDay = null, window = null } = {}) {
+    const { from: dateStart, to: dateEnd } = window && Number.isFinite(window.from) && Number.isFinite(window.to) ? window : dayBounds(date);
     const inDay = (/** @type {*} */ value) => {
         const t = billTime(value);
         return t >= dateStart && t < dateEnd;
@@ -132,7 +159,7 @@ export function drawerDay({ date, bills = {}, expenses = [], session = null, per
     transactions.dueReceived = dues.receivedCash;
     transactions.duePaid = dues.paidCash;
 
-    if (session && session.cashDeposits) {
+    if (session && Array.isArray(session.cashDeposits)) {
         session.cashDeposits.forEach(deposit => {
             transactions.cashDeposits += Number(deposit.amount) || 0;
         });
@@ -215,7 +242,7 @@ export function drawerStatus(session, transactions) {
     const cashIn = round2(sales + dueReceived);
     const totalCashIn = opening + cashAdded + cashIn;
     const totalCashOut = purchases + duePaid + totalExpenses;
-    const availableCash = totalCashIn - totalCashOut;
+    const availableCash = round2(totalCashIn - totalCashOut);
     const actual = session.closingBalance || 0;
     const diff = closed ? (Number(session.difference) || 0) : difference(actual, expected);
     return {

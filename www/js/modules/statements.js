@@ -64,6 +64,23 @@ function printTable(header, rows, numeric) {
 }
 
 
+/**
+ * The month statement's stock lines (M17, M11): start + purchases at line rate ± corrections ± the stock-check gap
+ * − cost of what was sold = end, all at line value, so they add up (the purchase bills, after the labour cut, are M16 above).
+ * @param {Object} m moneySummary()
+ * @returns {Array<[string, ?number, ?string, string]>} [label key, value, spec ID, permission]
+ */
+function stockLines(m) {
+    const s = m.M17;
+    if (!s) return [];
+    return [
+        ['ui.money.opening_stock', s.opening, null, 'stockValue'], ['ui.money.plus_bought', s.purchases, null, 'stockValue'],
+        ...(s.adjustments ? [['ui.money.corrections', s.adjustments, null, 'stockValue']] : []),
+        ...(Math.abs(s.gap) >= 0.005 ? [['ui.statements.f_stock_gap', -s.gap, null, 'stockValue']] : []),
+        ['ui.money.cogs_minus', m.M2, null, 'profit'], ['ui.money.closing_stock', s.closing, null, 'stockValue']
+    ];
+}
+
 export const StatementsManager = {
     kind: null,
     month: null,
@@ -179,11 +196,20 @@ export const StatementsManager = {
     },
 
 
-    /** Chooses the party the ledger opens on next (Dues › Statement, Insights › Parties row); Back returns to `from`. */
-    selectParty(partyKey, kind = 'customer', from = null) {
+    /** Chooses the party the ledger opens on next (Dues › Statement, Insights › Parties row); Back returns to `from`.
+     *  `scope`: 'retail' / 'wholesale' when opened from that Dues list, so the ledger shows the bills that list counts. */
+    selectParty(partyKey, kind = 'customer', from = null, scope = null) {
         this.partyKey = partyKey || null;
         this.partyKind = kind === 'supplier' ? 'supplier' : 'customer';
         this.returnTab = typeof from === 'string' && from ? from : null;
+        this.partyScope = scope === 'retail' || scope === 'wholesale' ? scope : null;
+    },
+
+    /** The customer bills the ledger reads: the Dues list's kind; retail only for a role without Wholesale (DA-4). */
+    ledgerScope() {
+        if (this.partyKind === 'supplier') return null;
+        if (!can(AppState.userRole, 'wholesale', AppState.settings?.roleAccess)) return 'retail';
+        return this.partyScope || null;
     },
 
     /** Party ledger for a party (from Insights › Parties or Dues). */
@@ -400,16 +426,20 @@ export const StatementsManager = {
         // Phones stack each row like the party ledger (N-20): time and kind, then the details, with the amount always on the right
         const dueLabel = esc(t('ui.statements.due'));
         const body = rows.map(r => `<tr><td class="st-when">${esc(timeOf(r))}</td><td class="st-what">${esc(this.kindLabel(r.kind))}</td><td class="st-detail">${esc([r.billNo, r.party, noteOf(r)].filter(Boolean).join(' · '))}</td><td class="num st-amt">${moneyHtml(r.amount)}</td><td class="num st-due" data-label="${dueLabel}">${r.due ? moneyHtml(r.due) : ''}</td></tr>`).join('');
+        // Expenses are business only (M4, as Money; the same for every role); personal and written-off dues get their own lines
         const tot = [
-            ['ui.statements.t_sales', totals.sales, totals.salesCount], ['ui.statements.t_purchases', totals.purchases, totals.purchaseCount],
-            ['ui.statements.t_expenses', totals.expenses], ['ui.statements.t_withdrawals', totals.withdrawals],
-            ['ui.statements.t_due_received', totals.dueReceived], ['ui.statements.t_due_paid', totals.duePaid],
-            ...(totals.saleDiffs ? [['ui.statements.t_sale_diffs', totals.saleDiffs]] : []), ...(totals.purchaseDiffs ? [['ui.statements.t_purchase_diffs', totals.purchaseDiffs]] : [])
+            ['ui.statements.t_sales', totals.sales, totals.salesCount, 'M1'], ['ui.statements.t_purchases', totals.purchases, totals.purchaseCount, 'M16'],
+            ['ui.statements.t_expenses', totals.expenses, undefined, 'M4'], ['ui.statements.t_withdrawals', totals.withdrawals, undefined, 'M9'],
+            ['ui.statements.t_due_received', totals.dueReceived, undefined, 'M12'], ['ui.statements.t_due_paid', totals.duePaid, undefined, 'M13'],
+            ...(totals.personal ? [['ui.money.personal_expenses', totals.personal, undefined, 'M8']] : []),
+            ...(totals.writtenOff ? [['ui.statements.t_written_off', totals.writtenOff, undefined, 'M5']] : []),
+            ...(totals.writtenOffPayable ? [['ui.statements.t_written_off_payable', totals.writtenOffPayable, undefined, '']] : []),
+            ...(totals.saleDiffs ? [['ui.statements.t_sale_diffs', totals.saleDiffs, undefined, 'M27']] : []), ...(totals.purchaseDiffs ? [['ui.statements.t_purchase_diffs', totals.purchaseDiffs, undefined, 'M27']] : [])
         ];
         // Totals first (owner, 8 Dec), then the rows
         const html = `<h3 class="st-title">${esc(title)}</h3>`
             + this.duesCaveat(sessions)
-            + (isToday ? '' : `<div class="st-totals">${tot.map(([k, v, c]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span data-metric-export="${k === 'ui.statements.t_sales' ? 'M1' : k === 'ui.statements.t_purchases' ? 'M16' : 'M4'}">${Number.isFinite(Number(v)) ? esc(formatRupees(Number(v))) : '—'}</span></div>`).join('')}</div>`)
+            + (isToday ? '' : `<div class="st-totals">${tot.map(([k, v, c, id]) => `<div class="ins-line"><span>${esc(t(k))}${c !== undefined ? ` (${c})` : ''}</span><span${id ? ` data-metric-export="${esc(id)}"` : ''}>${Number.isFinite(Number(v)) ? esc(formatRupees(Number(v))) : '—'}</span></div>`).join('')}</div>`)
             + (body ? `<div class="ins-scroll st-daybook-wrap" tabindex="0" role="region" aria-label="${esc(title)}"><table class="table st-daybook"><thead><tr><th>${esc(t('ui.statements.time'))}</th><th>${esc(t('ui.statements.what'))}</th><th>${esc(t('ui.statements.details'))}</th><th class="num">${esc(t('ui.money.amount'))}</th><th class="num">${dueLabel}</th></tr></thead><tbody>${body}</tbody></table></div>`
                 : emptyState({ icon: 'file', title: t('ui.statements.nothing_on_day') }));
         let share = [title, ...tot.map(([k, v]) => `${t(k)}: ${formatRupees(v)}`)].join('\n');
@@ -440,7 +470,7 @@ export const StatementsManager = {
             ['ui.money.personal_expenses', m.M8.total, 'M8', 'personalExpenses'], ['ui.money.withdrawals', m.M9, 'M9'],
             ['ui.money.kept', m.M10, 'M10', 'profit'], ['ui.money.money_in', m.M12.total, 'M12'], ['ui.money.money_out', m.M13.total, 'M13'],
             ['ui.money.net_money', m.M14, 'M14'], ['ui.money.bought', m.M16.total, 'M16'],
-            ...(m.M17 ? [['ui.money.opening_stock', m.M17.opening, null, 'stockValue'], ['ui.money.closing_stock', m.M17.closing, null, 'stockValue']] : [])
+            ...stockLines(m)
         ].filter(([, , , perm]) => !perm || perms[perm]);
         if (periodIsEmpty(m)) return this.noActivity(title, label);
         const notes = this.caveatNotes(perms.profit ? m.caveats : m.caveats.filter(c => c.key === 'dues'));
@@ -503,12 +533,26 @@ export const StatementsManager = {
         const span = `${formatDay(r.from, { lang })} – ${formatDay(addLocalDays(new Date(r.to), -1), { lang })}`;
         const L = (key) => (l) => t(key, null, l);
         // [label in a language, value, spec ID, permission needed, class]
-        const groups = [
-            ['ui.statements.s_trading', [
+        // Trading (M11): stock and purchases on one basis, the line value, so start + purchases ± corrections − end = cost of
+        // what was sold; the purchase bills (after the labour cut) and the labour cut are shown under the purchases
+        const trading = m.M17 && perms.stockValue
+            ? [
+                [L('ui.money.sales'), y.sales, 'M1'],
+                [L('ui.money.opening_stock'), m.M17.opening, null, 'stockValue'],
+                [L('ui.money.plus_bought'), m.M17.purchases, null, 'stockValue'],
+                [L('ui.statements.f_purchase_bills'), y.purchases, 'M16', null, 'ins-sub'],
+                ...(m.M7 ? [[L('ui.money.labour_deducted'), m.M7, 'M7', null, 'ins-sub']] : []),
+                ...(m.M17.adjustments ? [[L('ui.money.corrections'), m.M17.adjustments, null, 'stockValue']] : []),
+                ...(Math.abs(m.M17.gap) >= 0.005 ? [[L('ui.statements.f_stock_gap'), -m.M17.gap, null, 'stockValue']] : []),
+                [L('ui.statements.f_less_closing'), m.M17.closing, null, 'stockValue'],
+                [L('ui.statements.f_cogs_eq'), y.cogs, 'M2', 'profit'], [L('ui.money.gross_eq'), y.gross, 'M3', 'profit', 'ins-total']
+            ]
+            : [
                 [L('ui.money.sales'), y.sales, 'M1'], [L('ui.statements.f_purchases'), y.purchases, 'M16'],
-                [L('ui.money.opening_stock'), y.openingStock, null, 'stockValue'], [L('ui.statements.f_closing_stock'), y.closingStock, null, 'stockValue'],
                 [L('ui.money.cogs_minus'), y.cogs, 'M2', 'profit'], [L('ui.money.gross_eq'), y.gross, 'M3', 'profit', 'ins-total']
-            ]],
+            ];
+        const groups = [
+            ['ui.statements.s_trading', trading],
             ['ui.statements.s_expenses', [
                 ...y.categories.map(c => [(l) => this.categoryName(c.category, l), c.total]),
                 [L('ui.statements.f_labour'), y.labour.net, 'M21'],
@@ -551,11 +595,12 @@ export const StatementsManager = {
         const lastDay = /** @type {Date} */ (parseLocalDate(r.last));
         const period = `${formatDay(firstDay, { lang })} – ${formatDay(lastDay, { lang })}`;
         if (!this.covered(r.from)) return this.notLoaded(period, r.from);
-        const l = partyLedger(this.src(), this.partyKey, this.partyKind, { from: r.from, to: r.to });
+        const l = partyLedger(this.src(), this.partyKey, this.partyKind, { from: r.from, to: r.to, scope: this.ledgerScope() });
         const title = `${t('ui.statements.party')} · ${l.name}`;
         // The year on each date only when the period spans two years (ST-12)
         const year = r.first.slice(0, 4) !== r.last.slice(0, 4);
-        const word = (v, wl) => t(this.partyKind === 'supplier' ? 'ui.statements.to_pay' : 'ui.statements.to_receive', { amount: formatRupees(Math.abs(v)) }, wl);
+        // Below 0 the party has paid ahead: an advance, never "to receive" (D-072)
+        const word = (v, wl) => t(v < -0.005 ? 'ui.statements.advance' : this.partyKind === 'supplier' ? 'ui.statements.to_pay' : 'ui.statements.to_receive', { amount: formatRupees(Math.abs(v)) }, wl);
         const soldKey = this.partyKind === 'supplier' ? 'ui.statements.bought_col' : 'ui.statements.sold_col';
         const soldLabel = esc(t(soldKey));
         const paidLabel = esc(t('ui.statements.paid_col'));
@@ -574,7 +619,8 @@ export const StatementsManager = {
         const hero = (extra, mark = '') => `<div class="hero st-balance"><div class="hero-cap">${esc(t('ui.statements.k_closing_balance'))} · ${esc(period)}${mark}</div><div class="hero-fig display-num" data-metric-export="O4">${esc(word(l.closing))}</div>${extra}</div>`;
         // Internal checks stay on this screen, never on the customer's copy (ST-3): the Dues check only when the period reaches today
         const toToday = r.to >= Date.now();
-        const matches = Math.abs(l.closing - l.due) <= 1;
+        // The same basis as Dues: Σ BILL-DUE less the party's advances (D-072)
+        const matches = Math.abs(l.closing - (l.due - l.advance)) <= 1;
         // Matching: a small ✓ on the caption; only a difference gets a warning line
         const tick = toToday && matches ? ` <span class="tone-pos st-match" title="${esc(t('ui.statements.matches_outstanding'))}">${icon('check', 'i-sm')}<span class="sr-only">${esc(t('ui.statements.matches_outstanding'))}</span></span>` : '';
         const check = toToday && !matches ? `<div class="notice warn st-match">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(t('ui.statements.differs_outstanding', { amount: formatRupees(l.due) }))}</span></div>` : '';
@@ -582,7 +628,7 @@ export const StatementsManager = {
         const html = `<h3 class="st-title">${esc(l.name)}</h3>${hero(check, tick)}${loadedNote}${table}`;
         const shop = String(AppState.settings?.shopName || '').trim();
         const printHtml = `${shop ? `<h2>${esc(shop)}</h2>` : ''}<h3>${esc(title)}</h3>${hero('')}${table}`;
-        const share = [title, period, `${this.kindLabel('openingBalance')}: ${formatRupees(l.opening)}`, `${this.kindLabel('closingBalance')}: ${formatRupees(l.closing)}`, word(l.closing)].join('\n');
+        const share = [title, period, `${this.kindLabel('openingBalance')}: ${formatRupees(l.opening)}`, `${this.kindLabel('closingBalance')}: ${word(l.closing)}`].join('\n');
         const caption = [shop, title, period, `${t('ui.statements.k_closing_balance')}: ${word(l.closing)}`].filter(Boolean).join('\n');
         const statement = {
             shop, title, period, balance: `${t('ui.statements.k_closing_balance')}: ${word(l.closing)}`,
@@ -683,7 +729,8 @@ export const StatementsManager = {
         // Only the kinds there are: "3 bills, 1 withdrawal ready."
         const parts = [
             ['ui.statements.n_bills', count(['bill'])], ['ui.statements.n_payments', count(['payment_received', 'payment_made'])],
-            ['ui.statements.n_expenses', count(['expense', 'personal_expense'])], ['ui.statements.n_withdrawals', count(['withdrawal'])]
+            ['ui.statements.n_expenses', count(['expense', 'personal_expense'])], ['ui.statements.n_withdrawals', count(['withdrawal'])],
+            ['ui.statements.n_write_offs', count(['write_off', 'write_off_payable'])]
         ].filter(([, n]) => n > 0).map(([k, n]) => tn(k, n));
         const ready = parts.length ? t('ui.statements.accountant_ready', { list: parts.join(', ') }) : t('ui.statements.nothing');
         const html = this.duesCaveat(sessions)

@@ -238,6 +238,17 @@ describe('payment and name (moved from the save paths, behaviour unchanged)', ()
         expect(ids(evaluateBill(draft({ isEdit: true, items: [], total: 0, payment: { cash: 50 } }), ctx()))).toEqual(['payment-split']);
     });
 
+    test('AC3 (D-072): an edit cutting cash below what was received later blocks with one line; an advance needs a name', () => {
+        const editingBill = { id: 'e1', total: 1000, payment: { cash: 600, online: 0, due: 400 }, payments: [{ id: 'x', cash: 600, online: 0, amount: 600, at: 1 }] };
+        const blocked = evaluateBill(draft({ isEdit: true, id: 'e1', editingBill, total: 400, payment: { cash: 400, online: 0, due: 0 } }), ctx());
+        const issue = find(blocked, 'payment-below-later');
+        expect(issue).toMatchObject({ field: 'payment', severity: 'block' });
+        expect(issue.en).toBe("Cash can't be below ₹600: that much was received (paid) on this bill later.");
+        expect(issue.hi).toMatch(/^नकद ₹600 से कम नहीं/);
+        expect(ids(evaluateBill(draft({ isEdit: true, id: 'e1', editingBill, total: 400, payment: { cash: 600, online: 0, due: -200 }, partyName: 'Sample Buyer' }), ctx()))).toEqual([]);
+        expect(ids(evaluateBill(draft({ payment: { cash: 600, due: -200 }, partyName: '' }), ctx()))).toContain('party-required');
+    });
+
     test('Due without a name blocks with the #68 message split into EN / HI', () => {
         const issue = find(evaluateBill(draft({ payment: { due: 400 }, partyName: '  ' }), ctx()), 'party-required');
         expect(issue).toMatchObject({ field: 'party', severity: 'block', overridable: false });

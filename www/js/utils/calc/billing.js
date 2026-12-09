@@ -15,6 +15,7 @@
  */
 
 import { billIgnoredDiff, billLabour, billLineTotal, billTotal, normalizeLabourSettings, readLineItem, readPayment, round2, toMoney } from '../money.js';
+import { laterPaymentLegs } from '../due-payments.js';
 
 /**
  * How each rounding policy rounds a value. rupee is half-up on the amount in
@@ -790,16 +791,15 @@ export function validatePaymentSplit(total, { cash = 0, online = 0, due = 0 } = 
 }
 
 /**
- * BF-FILL: Rest → Due puts what is not paid yet (total − cash − online) in Due.
+ * BF-FILL: Rest → Due puts what is not paid yet (total − cash − online) in Due. When more than the
+ * total is paid, the extra is kept as the party's advance: a due below 0 (BF-ADVANCE, D-072).
  * @param {number} total - bill total
  * @param {{cash: number, online: number}} split
- * @returns {{ok: true, due: number, dueTicked: boolean}|{ok: false, check: Object}}
- *   not ok when more than the total is paid already (check: validatePaymentSplit's result)
+ * @returns {{ok: true, due: number, dueTicked: boolean, advance: number}}
  */
 export function restInDue(total, { cash, online }) {
     const rest = roundFor('restInDue', total - cash - online);
-    if (rest < 0) return { ok: false, check: validatePaymentSplit(total, { cash, online }) };
-    return { ok: true, due: rest, dueTicked: rest > 0 };
+    return { ok: true, due: rest, dueTicked: rest !== 0, advance: rest < 0 ? -rest : 0 };
 }
 
 /**
@@ -836,12 +836,14 @@ export function settleSplit(typed, target, prefer = []) {
 }
 
 /**
- * BF-SAVE on an edited bill (#129): the typed cash / online / due in
- * ROUNDING.payment. When they add up to the new total (within BF-SPLIT's ₹1) or
- * to the bill's stored total (an unchanged split of a bill saved with paise),
- * the rounding remainder goes into Due if it has an amount, else the largest
- * leg, so cash + online + due = the new total exactly. A split still being
- * changed (further off) is only rounded, so the form shows what is left.
+ * BF-SAVE on an edited bill (#129, D-072): the typed cash / online / due in
+ * ROUNDING.payment. Only a paise remainder is settled: when they add up to the
+ * new total within less than ₹1, or to the bill's stored total while the new
+ * total is less than ₹1 from it (an unchanged split of a bill saved with paise),
+ * the remainder goes into Due if it has an amount, else the largest leg, so
+ * cash + online + due = the new total exactly. Anything else is only rounded:
+ * money already received is never moved, and the form shows the gap as on a new
+ * bill (₹X left / extra, Rest → Due, BF-IGNORE).
  * @param {{online: *, cash: *, due: *}} typed
  * @param {number} total - the bill's new total (BF-PAYABLE / BF-TOTAL)
  * @param {?number} storedTotal - BILL-TOTAL of the bill as saved
@@ -850,9 +852,43 @@ export function settleSplit(typed, target, prefer = []) {
 export function editedPaymentSplit(typed, total, storedTotal) {
     const raw = { online: toMoney(typed.online) || 0, cash: toMoney(typed.cash) || 0, due: toMoney(typed.due) || 0 };
     const sum = round2(raw.online + raw.cash + raw.due);
-    const settles = Math.abs(sum - total) <= SPLIT_TOLERANCE
-        || (storedTotal !== null && storedTotal !== undefined && Math.abs(sum - storedTotal) <= 0.01);
+    const stored = storedTotal !== null && storedTotal !== undefined ? round2(storedTotal) : null;
+    const settles = Math.abs(sum - total) < SPLIT_TOLERANCE
+        || (stored !== null && Math.abs(sum - stored) <= 0.01 && Math.abs(total - stored) < SPLIT_TOLERANCE);
     return settles ? /** @type {{online: number, cash: number, due: number}} */ (settleSplit(raw, total, ['due'])) : paymentSplit(raw);
+}
+
+/**
+ * AC3 on an edit (D-072): cash / online on the bill may not go below what was received (paid) later
+ * on it (`payments[]`), or the money already counted on those days would no longer add up.
+ * @param {?Bill} bill - the bill as saved
+ * @param {{cash?: number, online?: number}} split - as it will be saved
+ * @returns {?{leg: 'cash'|'online', later: number}} the first leg below its later payments; null when fine
+ */
+export function editBelowLaterPayments(bill, split) {
+    const list = Array.isArray(bill?.payments) ? bill.payments : [];
+    if (!list.length) return null;
+    const later = laterPaymentLegs(bill);
+    if (round2(toMoney(split.cash) || 0) < later.cash - 0.005) return { leg: 'cash', later: later.cash };
+    if (round2(toMoney(split.online) || 0) < later.online - 0.005) return { leg: 'online', later: later.online };
+    return null;
+}
+
+/**
+ * BILL-CLEARED on an edit (D-072): "cleared" follows the new due. A cleared bill whose edit raises
+ * what it owes is open again (its cleared fields removed); one whose due the edit did not raise keeps
+ * how it was closed (an old bill cleared with its due still stored stays cleared).
+ * @param {Rec} bill - the bill as it will be saved (its new `payment`)
+ * @param {?Rec} [original] - the bill as saved before the edit
+ * @returns {Rec} the same bill, or a copy without `cleared`, `clearedAt`, `clearedBy` and `clearedByName`
+ */
+export function withClearedFromDue(bill, original = null) {
+    const due = readPayment(bill).due;
+    const before = original ? Math.max(0, readPayment(original).due) : 0;
+    if (!bill?.cleared || !(due > 0.005 && due > before + 0.005)) return bill;
+    // eslint-disable-next-line no-unused-vars
+    const { cleared, clearedAt, clearedBy, clearedByName, ...rest } = bill;
+    return rest;
 }
 
 /**
@@ -1091,6 +1127,8 @@ export const BILLING_SPEC = Object.freeze({
     editedPaymentSplit: 'BF-SAVE',
     editKeepsMoney: 'BF-SAVE',
     editSplitFor: 'BF-SAVE',
+    editBelowLaterPayments: 'BF-SAVE, AC3',
+    withClearedFromDue: 'BF-SAVE',
     prefillPayment: 'BF-FILL',
     tickRest: 'BF-FILL',
     restInDue: 'BF-FILL',

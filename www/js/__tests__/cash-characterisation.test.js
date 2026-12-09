@@ -120,7 +120,9 @@ async function recordCase(c) {
         id,
         exists: !!docs[id],
         data: () => { const { id: _id, ...rest } = copy(docs[id]); return rest; },
-        update: async (fields) => { writes.push({ id, fields: copy(fields) }); }
+        update: async (fields) => { writes.push({ id, fields: copy(fields) }); },
+        // Closing re-reads the session from the server first (M1)
+        get: async () => docRef(id)
     });
     jest.spyOn(FirebaseService, 'db', 'get').mockReturnValue({
         collection: () => ({ doc: docRef }),

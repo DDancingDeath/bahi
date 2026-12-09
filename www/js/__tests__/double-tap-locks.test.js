@@ -58,6 +58,19 @@ const stubDb = (methods) => jest.spyOn(FirebaseService, 'db', 'get').mockReturnV
     runTransaction: methods.runTransaction
 });
 
+/** Close cash reads the session from the server, then writes in a transaction (M1): `update` is that write. */
+const stubCloseDb = (update) => stubDb({
+    update,
+    get: async () => ({ exists: true, id: CashManagementManager.todaySession.id, data: () => ({ ...CashManagementManager.todaySession }) }),
+    runTransaction: async (fn) => {
+        let w = null;
+        const out = await fn({ get: (r) => r.get(), update: (r, fields) => { w = r.update(fields); } });
+        await w;
+        return out;
+    }
+});
+const microtasks = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+
 const goOffline = () => jest.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
 
 beforeEach(() => {
@@ -127,7 +140,7 @@ describe('cash drawer', () => {
         document.body.innerHTML = '<input id="cashSignOutAmount" value="500"><input id="cashSignOutNotes">';
         openSession();
         const write = pendingWrite();
-        stubDb({ update: write.fn });
+        stubCloseDb(write.fn);
         await doubleTap(button('data-cash-save="close"'), () => CashManagementManager.signOut(), write.fn, write.release);
         expect(UIManager.showModal).not.toHaveBeenCalled();
     });
@@ -152,9 +165,10 @@ describe('cash drawer', () => {
             document.body.innerHTML = '<input id="cashSignOutAmount" value="500"><input id="cashSignOutNotes">';
             openSession();
             const write = pendingWrite();
-            stubDb({ update: write.fn });
+            stubCloseDb(write.fn);
             const btn = button('data-cash-save="close"');
             const done = CashManagementManager.signOut();
+            await microtasks();
             jest.advanceTimersByTime(8000);
             expect(UIManager.showToast).toHaveBeenCalledWith(t('msg.cash.close_waiting'), 'warning');
             expect(btn.disabled).toBe(true);

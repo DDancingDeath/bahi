@@ -862,7 +862,9 @@ export function seasonWindow(now, months = 24) {
 
 /**
  * I5 input: kg sold (retail + wholesale) per item and 'YYYY-MM' from rateStats
- * year docs (RT4 months), only the months inside `span` when one is given.
+ * year docs (RT4 months), only the months inside `span` when one is given. With a span,
+ * every month from the item's first month in rateStats (any line, also before the span)
+ * to the span's end is present, 0 when nothing sold (M4: a month with no sale counts).
  * @param {?Array<?{itemId?: string, months?: Rec}>|undefined} docs
  * @param {?{first: string, last: string}} [span] seasonWindow()
  * @returns {Map<string, Object<string, number>>}
@@ -870,18 +872,34 @@ export function seasonWindow(now, months = 24) {
 export function soldKgByMonth(docs, span = null) {
     /** @type {Map<string, Object<string, number>>} */
     const out = new Map();
+    /** @type {Map<string, string>} */
+    const firstSeen = new Map();
     (docs || []).forEach(d => {
-        if (!d || !d.itemId) return;
+        const itemId = d?.itemId;
+        if (!d || !itemId) return;
         /** @type {Object<string, number>} */
-        const m = out.get(d.itemId) || {};
+        const m = out.get(itemId) || {};
         Object.entries(d.months || {}).forEach((/** @type {[string, *]} */ [k, b]) => {
             const key = String(k).replace(/^m/, '');
             if (!/^\d{4}-\d{2}$/.test(key)) return;
+            const seen = firstSeen.get(itemId);
+            if (!seen || key < seen) firstSeen.set(itemId, key);
             if (span && (key < span.first || key > span.last)) return;
             m[key] = (m[key] || 0) + (Number(b?.retail?.kg) || 0) + (Number(b?.wholesale?.kg) || 0);
         });
-        out.set(d.itemId, m);
+        out.set(itemId, m);
     });
+    if (span) {
+        const { first, last } = span;
+        out.forEach((m, itemId) => {
+            const from = firstSeen.get(itemId) || last;
+            for (let key = from > first ? from : first, i = 0; key <= last && i < 600; i++) {
+                if (!(key in m)) m[key] = 0;
+                const y = Number(key.slice(0, 4)); const mo = Number(key.slice(5, 7));
+                key = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
+            }
+        });
+    }
     return out;
 }
 
@@ -928,6 +946,7 @@ export function stockUpItems(rows, now = new Date(), { weeksAhead = 8 } = {}, cf
             const idx = r.index[mDate.getMonth()];
             if (idx !== null && idx >= cfg.seasonBusy) {
                 const weeksToBusy = Math.max(0, Math.round((mDate.getTime() - now.getTime()) / (7 * DAY_MS)));
+                if (weeksToBusy > weeksAhead) break;
                 const cover = r.weeklyKg > 0 ? round2(Math.max(0, r.qty) / r.weeklyKg) : null;
                 if (cover !== null && cover < weeksToBusy + 4) {
                     out.push({ ...r, busyMonth: mDate.getMonth(), weeksToBusy, coverWeeks: cover });
@@ -1370,21 +1389,23 @@ export function accountAsOf(value) {
  * `asOf` (ACC-ASOF, F1): the day the balance was true; kept only when it is a real date
  * and not after `today`. A bank book (BANK-4, `book`: an asset with a day) also keeps `at` (when the
  * balance was saved, only on that day; BANK-1) and its "adjust balance" entries `adj` ({d, b, t?}, the last
- * MAX_BANK_ADJUSTMENTS).
- * @param {{name?: *, balance?: *, type?: string, asOf?: *, book?: boolean, at?: *, adj?: *}} [input]
+ * MAX_BANK_ADJUSTMENTS); `upi` marks the one book online money goes to (BANK-UPI).
+ * @param {{name?: *, balance?: *, type?: string, asOf?: *, book?: boolean, at?: *, adj?: *, upi?: boolean}} [input]
  * @param {string} [today] 'YYYY-MM-DD'
- * @returns {?{id: string, entry: {name: string, balance: number, type: 'asset'|'liability', asOf?: string, book?: true, at?: number, adj?: Array<Rec>}}}
+ * @returns {?{id: string, entry: {name: string, balance: number, type: 'asset'|'liability', asOf?: string, book?: true, at?: number, adj?: Array<Rec>, upi?: true}}}
  */
-export function accountEntry({ name, balance, type, asOf, book, at, adj } = {}, today = toLocalISODate(new Date())) {
+export function accountEntry({ name, balance, type, asOf, book, at, adj, upi } = {}, today = toLocalISODate(new Date())) {
     const n = String(name ?? '').trim().replace(/\s+/g, ' ');
     const b = Math.round(Number(balance)) + 0; // + 0: no -0 (a decimal in Firestore)
     if (!n || n.length > ACCOUNT_NAME_MAX || balance === '' || balance === null || !Number.isFinite(b) || b < 0 || b > ACCOUNT_BALANCE_MAX) return null;
-    /** @type {{name: string, balance: number, type: 'asset'|'liability', asOf?: string, book?: true, at?: number, adj?: Array<Rec>}} */
+    /** @type {{name: string, balance: number, type: 'asset'|'liability', asOf?: string, book?: true, at?: number, adj?: Array<Rec>, upi?: true}} */
     const entry = { name: n, balance: b, type: type === 'liability' ? 'liability' : 'asset' };
     const day = accountAsOf(asOf);
     if (day && day <= today) entry.asOf = day;
     if (book && entry.asOf && entry.type === 'asset') {
         entry.book = true;
+        // BANK-UPI (D-073): the one book that online money goes to
+        if (upi) entry.upi = true;
         if (typeof at === 'number' && Number.isFinite(at) && toLocalISODate(new Date(at)) === entry.asOf) entry.at = Math.round(at);
         const list = bookAdjustments(adj).slice(-MAX_BANK_ADJUSTMENTS).map(a => (a.at === null ? { d: a.day, b: a.balance } : { d: a.day, b: a.balance, t: a.at }));
         if (list.length) entry.adj = list;
@@ -1395,7 +1416,7 @@ export function accountEntry({ name, balance, type, asOf, book, at, adj } = {}, 
 /**
  * The shared accounts map as a list for the screen and accountsTotal, sorted by
  * name; balances in whole rupees (#74), unreadable entries dropped; `asOf` null when not known.
- * @param {?Object<string, {name: *, balance: *, type?: string, asOf?: *, book?: *, at?: *, adj?: *}>} map
+ * @param {?Object<string, {name: *, balance: *, type?: string, asOf?: *, book?: *, at?: *, adj?: *, upi?: *}>} map
  * @returns {Array<{id: string, name: string, balance: number, type: string, asOf: ?string}>}
  */
 export function accountsList(map) {
@@ -1406,7 +1427,7 @@ export function accountsList(map) {
             id, name: String(a.name).trim(), balance: Math.round(Number(a.balance) || 0),
             type: a.type === 'liability' ? 'liability' : 'asset', asOf: accountAsOf(a.asOf),
             ...(a.book === true && a.type !== 'liability' && accountAsOf(a.asOf)
-                ? { book: true, at: typeof a.at === 'number' ? a.at : null, adj: Array.isArray(a.adj) ? a.adj : [] } : {})
+                ? { book: true, at: typeof a.at === 'number' ? a.at : null, adj: Array.isArray(a.adj) ? a.adj : [], ...(a.upi === true ? { upi: true } : {}) } : {})
         }))
         .sort((x, y) => x.name.localeCompare(y.name) || x.id.localeCompare(y.id));
 }
@@ -1495,15 +1516,19 @@ export function bookBoundary(day, at = null) {
 }
 
 /**
- * When an expense or withdrawal happened: its save time when that falls on its day, else the day's start.
+ * When an expense or withdrawal happened (BANK-2): its save time when that falls on its day, else the
+ * day's start (local midnight), also when its `date` carries a clock time: a back-dated entry (M3, D-076)
+ * comes before an opening or balance adjustment saved on that day, and counts after one of an earlier day.
  * @param {?Rec|undefined} rec {date, timestamp}
  * @returns {?number}
  */
-function enteredTime(rec) {
+export function enteredTime(rec) {
     const day = recordTime(rec?.date);
     const ts = typeof rec?.timestamp === 'number' && Number.isFinite(rec.timestamp) ? rec.timestamp : null;
     if (day === null) return ts;
-    return ts !== null && toLocalISODate(new Date(ts)) === toLocalISODate(new Date(day)) ? ts : day;
+    if (ts !== null && toLocalISODate(new Date(ts)) === toLocalISODate(new Date(day))) return ts;
+    const d = new Date(day);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
 /**
@@ -1592,16 +1617,32 @@ export function bookAdjustment(account, balance, day, { today, now }) {
 }
 
 /**
+ * BANK-UPI (D-073): the one bank book that online money (BANK-2) goes to, so nothing counts twice: the book
+ * marked `upi`, else the first one opened (the book that has carried it so far; then by name). The other books keep their opening and "adjust balance"
+ * entries only. `choose` asks the owner to pick one: more than one book and not exactly one marked.
+ * @param {?Array<{id: string, name?: string, asOf?: ?string, at?: ?number, book?: boolean, upi?: boolean}>} list accountsList()
+ * @returns {{id: ?string, books: number, choose: boolean}}
+ */
+export function upiBook(list) {
+    const books = (list || []).filter(a => a?.book);
+    const marked = books.filter(a => a.upi);
+    const opened = (/** @type {Rec} */ a) => bookBoundary(a.asOf ?? null, a.at ?? null) ?? Infinity;
+    const first = books.slice().sort((a, b) => opened(a) - opened(b) || String(a.name).localeCompare(String(b.name)))[0];
+    return { id: (marked[0] || first)?.id ?? null, books: books.length, choose: books.length > 1 && marked.length !== 1 };
+}
+
+/**
  * BANK-4: a bank book's running balance = the opening balance (its `balance` on `asOf`, BANK-1) + online
  * money in − online money out since then (BANK-2); an "adjust balance" entry sets the balance at its
  * own instant, and later money moves from there. Each row carries the balance after it.
  * @param {{balance: *, asOf?: ?string, at?: ?number, adj?: *}} account
  * @param {Rec} src as bankMovements
  * @param {number} [now]
+ * @param {{online?: boolean}} [opts] online: false for a book that is not the UPI one (BANK-UPI): opening and adjustments only
  * @returns {?{balance: number, from: number, opening: {day: string, balance: number},
  *   rows: Array<Rec>}} null without a readable opening day
  */
-export function bankBook(account, src, now = Date.now()) {
+export function bankBook(account, src, now = Date.now(), { online = true } = {}) {
     const from = bookBoundary(account?.asOf ?? null, account?.at ?? null);
     if (from === null) return null;
     const opening = Math.round(Number(account.balance) || 0);
@@ -1614,7 +1655,7 @@ export function bankBook(account, src, now = Date.now()) {
         rows.push({ key: `adj:${a.day}:${a.boundary}`, t: a.boundary, kind: 'adjust', amount: round2(a.balance - balance), balance: a.balance, day: a.day });
         balance = a.balance;
     };
-    bankMovements(src, from, now).forEach(m => {
+    (online ? bankMovements(src, from, now) : []).forEach(m => {
         while (next < adjustments.length && adjustments[next].boundary < m.t) adjustTo(adjustments[next++]);
         balance = round2(balance + m.amount);
         rows.push({ ...m, balance });

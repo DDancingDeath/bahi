@@ -5,10 +5,10 @@
  * (#160: these cases kill the mutants the oracle suites let through).
  */
 import {
-    bankBook, bankMovements, bookBoundary, bookAdjustment, accountEntry, accountAgeDays, oldAccounts, drawerTerm, accountId, accountsFromPhone, accountsList, accountsTotal, addsUp, belowCostSales, biggestChange,
+    bankBook, bankMovements, upiBook, bookBoundary, bookAdjustment, accountEntry, accountAgeDays, oldAccounts, drawerTerm, accountId, accountsFromPhone, accountsList, accountsTotal, addsUp, belowCostSales, biggestChange,
     billCount, billTime, change, comparisonRanges, customRangePreset, expenseCategories, itemSummary, lowProfitItems,
     MAX_WORTH_ACCOUNTS, moneySummary, netMoneyByDay, netWorth, outstandingTotals, overdueParties, partySummary, periodHasRecords,
-    periodRange, profitPerDay, purchaseItems, recordTime, seasonIndex, seasonKgTotal, sharePct, soldKgByMonth,
+    periodRange, profitPerDay, purchaseItems, recordTime, seasonIndex, seasonKgTotal, seasonWindow, sharePct, soldKgByMonth,
     stockUpItems, stoppedComingCheck, topShare, weeklyKgByItem, weeklyKgWindow
 } from '../utils/business-metrics.js';
 import { INSIGHTS_DEFAULTS } from '../utils/insights-config.js';
@@ -496,6 +496,30 @@ describe('Seasons: I5, I9', () => {
         expect(soldKgByMonth(undefined).size).toBe(0);
     });
 
+    test('M4: within the season window every month since the item\'s first line counts, 0 when nothing sold', () => {
+        const span = seasonWindow(new Date(2026, 11, 9, 16));
+        expect(span).toMatchObject({ first: '2024-12', last: '2026-11' });
+        // Sells May–Oct only, 100 kg a month and 160 kg in October; first line in Apr 2024 (a purchase)
+        const months = { 'm2024-04': { purchase: { kg: 50 } } };
+        for (const y of [2025, 2026]) for (let m = 5; m <= 10; m++) months[`m${y}-${String(m).padStart(2, '0')}`] = { retail: { kg: m === 10 ? 160 : 100 } };
+        const kg = soldKgByMonth([{ itemId: 'a', months }], span).get('a');
+        expect(Object.keys(kg)).toHaveLength(24);
+        expect(kg['2025-01']).toBe(0);
+        const idx = seasonIndex(kg);
+        // 1,320 kg over 24 months = 55 a month: October 160 ÷ 55 = 2.91 (busy); January 0 (quiet, not blank)
+        expect(idx[9]).toBe(2.91);
+        expect(idx[0]).toBe(0);
+        // An item that sells 5 months a year (10 months with sales) still gets an index
+        const five = {};
+        for (const y of [2025, 2026]) for (let m = 6; m <= 10; m++) five[`m${y}-${String(m).padStart(2, '0')}`] = { retail: { kg: 100 } };
+        five['m2024-11'] = { purchase: { kg: 10 } };
+        expect(seasonIndex(soldKgByMonth([{ itemId: 'b', months: five }], span).get('b'))[7]).toBe(2.4);
+        // An item first seen 5 months ago has 5 months: still too new for an index
+        const young = soldKgByMonth([{ itemId: 'c', months: { 'm2026-07': { retail: { kg: 10 } } } }], span).get('c');
+        expect(Object.keys(young)).toEqual(['2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
+        expect(seasonIndex(young)).toBeNull();
+    });
+
     test('seasonKgTotal: kg over all months', () => {
         expect(seasonKgTotal({ '2026-01': 10, '2026-02': 2.5 })).toBe(12.5);
         expect(seasonKgTotal(undefined)).toBe(0);
@@ -538,6 +562,12 @@ describe('Seasons: I5, I9', () => {
             { ...rows[1], busyMonth: 11, weeksToBusy: 7, coverWeeks: 10 }
         ]);
         expect(stockUpItems(undefined, NOW)).toEqual([]);
+    });
+
+    test('stockUpItems: a busy month more than 8 weeks away is not yet a card (1 Dec, February busy)', () => {
+        const rows = [{ itemKey: 'A', index: Array.from({ length: 12 }, (_, i) => (i === 1 ? 3 : 1)), qty: 0, weeklyKg: 1 }];
+        expect(stockUpItems(rows, new Date(2026, 11, 1, 9))).toEqual([]);
+        expect(stockUpItems(rows, new Date(2026, 11, 8, 9))[0]).toMatchObject({ busyMonth: 1, weeksToBusy: 8 });
     });
 
     test('stockUpItems: the busy month being this week is 0 weeks away', () => {
@@ -754,6 +784,26 @@ describe('bank book (BANK-1…BANK-4, F1)', () => {
         expect(bankBook({ balance: 10000, asOf: '2026-11-30' }, src(), at(4, 0)).balance).toBe(10000 + 500 - 800 - 150 + 400 - 2000);
     });
 
+    test('BANK-UPI (D-073, money-A MA-1): two "Bank, with UPI" books count online money once, in the default one', () => {
+        const list = accountsList({
+            a: { name: 'Axis', balance: 10000, type: 'asset', asOf: '2026-11-30', book: true },
+            b: { name: 'Bank of Baroda', balance: 20000, type: 'asset', asOf: '2026-11-30', book: true },
+            c: { name: 'AU Bank', balance: 5000, type: 'asset', asOf: '2026-12-08', book: true }
+        });
+        // unmarked: the book opened first keeps the online money, whatever the new one is called
+        expect(upiBook(list)).toEqual({ id: 'a', books: 3, choose: true });
+        const moved = 500 - 800 - 150 + 400 - 2000;
+        const balances = list.map(a => bankBook(a, src(), at(4, 0), { online: a.id === upiBook(list).id }).balance);
+        expect(list.map(a => a.id)).toEqual(['c', 'a', 'b']);
+        expect(balances).toEqual([5000, 10000 + moved, 20000]);
+        expect(balances.reduce((s, x) => s + x, 0)).toBe(35000 + moved);
+        // the one marked upi wins, and then nothing is asked
+        const marked = accountsList({ ...Object.fromEntries(list.map(a => [a.id, a])), b: { name: 'Bank of Baroda', balance: 20000, type: 'asset', asOf: '2026-11-30', book: true, upi: true } });
+        expect(upiBook(marked)).toEqual({ id: 'b', books: 3, choose: false });
+        expect(upiBook(accountsList({ a: list[0] }))).toEqual({ id: 'a', books: 1, choose: false });
+        expect(accountEntry({ name: 'Axis', balance: 1, asOf: '2026-11-30', book: true, upi: true }, '2026-12-09').entry.upi).toBe(true);
+    });
+
     test('BANK-1: a balance saved on its own day is true at that moment (later money that day counts, earlier not)', () => {
         expect(bookBoundary('2026-12-01', at(1, 9, 30))).toBe(at(1, 9, 30));
         expect(bookBoundary('2026-12-01', at(2, 9))).toBe(at(2, 0) - 1);
@@ -761,6 +811,19 @@ describe('bank book (BANK-1…BANK-4, F1)', () => {
         expect(bookBoundary('bad')).toBeNull();
         // saved at 9:30 on 1 Dec: the 9:00 wholesale bill is in it, the 10:00 retail sale is after it
         expect(bankBook({ balance: 10000, asOf: '2026-12-01', at: at(1, 9, 30) }, src(), at(4, 0)).balance).toBe(10000 + 500 - 800 - 150 + 400 - 2000);
+    });
+
+    test('M3 / BANK-2: an online expense back-dated to the opening day counts at that day\'s start: before an opening saved that day, after an earlier one', () => {
+        // Opened on 1 Dec at 12:00 with ₹5,000; on 2 Dec at 15:00 an online expense of ₹700 is entered for 1 Dec (its date carries the save's clock)
+        const back = { ...src(), retailSales: [], wholesaleSales: [], purchases: [], withdrawals: [],
+            expenses: [{ id: 'b1', date: '1/12/2026, 3:00:00 pm', timestamp: at(2, 15), amount: 700, category: 'business', paymentMode: 'online' }] };
+        expect(bankMovements(back, at(1, 0) - 1, at(4, 0)).map(r => r.t)).toEqual([at(1, 0)]);
+        expect(bankBook({ balance: 5000, asOf: '2026-12-01', at: at(1, 12) }, back, at(4, 0)).balance).toBe(5000);
+        // The book opened at the close of 30 Nov: the 1 Dec expense is after it
+        expect(bankBook({ balance: 5000, asOf: '2026-11-30' }, back, at(4, 0)).balance).toBe(4300);
+        // Saved on its own day it keeps its save time: after a 12:00 opening that day
+        const same = { ...back, expenses: [{ ...back.expenses[0], timestamp: at(1, 15) }] };
+        expect(bankBook({ balance: 5000, asOf: '2026-12-01', at: at(1, 12) }, same, at(4, 0)).balance).toBe(4300);
     });
 
     test('BANK-3: "adjust balance" sets the balance at its instant (a row with the difference); later money moves from it', () => {
