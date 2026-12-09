@@ -18,7 +18,7 @@ import { formatMonth, formatDay, todayLocalISO, daysInMonth } from '../utils/dat
 import * as repo from '../firebase/repos/workers.js';
 import {
     MAX_NAME, MAX_NOTE, MAX_PAY_STEPS, leftFrom, monthKeyOf, addMonthKey, payFor,
-    paySummary, balanceParts, checkEntry, checkWorker, isMonthKey, isDayKey, payDueMonths, joinPays, leavePays,
+    paySummary, balanceParts, checkEntry, checkWorker, isMonthKey, isDayKey, payDueMonths, joinPays, leavePays, startDayOf,
     payBeforeLeaving, monthlyPay, withPay, withStart, hasPayFrom, allocateOldestFirst
 } from '../utils/worker-pay.js';
 import { savePayDue, payDueKept } from '../utils/pay-reminder.js';
@@ -210,8 +210,12 @@ function renderEditForm(worker) {
 }
 
 function renderLeftForm(worker) {
+    // Joined after the 1st of a recent month (WP-13): the start day is shown so a leave in that month pays only D … L
+    const startDay = thisMonth() <= addMonthKey(worker.startMonth, 1) ? startDayOf(worker) : 1;
+    const startField = startDay > 1 ? `<div class="field">${labelTip('wpLeftStart', 'ui.workers.started_on', 'ui.workers.left_start_help')}<input class="input" id="wpLeftStart" type="date" value="${esc(`${worker.startMonth}-${String(startDay).padStart(2, '0')}`)}" min="${esc(`${worker.startMonth}-01`)}" max="${esc(lastDayOf(worker.startMonth))}"></div>` : '';
     return `<div class="panel panel-pad wp-form" id="wpLeftForm">
             <h3>${et('ui.workers.mark_left')}</h3>
+            ${startField}
             <div class="field">${labelTip('wpLastDay', 'ui.workers.last_day', 'ui.workers.left_help')}<input class="input" id="wpLastDay" type="date" value="${esc(lastDayOf(thisMonth()))}" min="${esc(`${worker.startMonth}-01`)}"></div>
             ${formActions('saveLeft')}
         </div>`;
@@ -566,7 +570,10 @@ export async function saveLeft() {
     const last = val('wpLastDay');
     if (!w) return;
     if (!isDayKey(last) || last.slice(0, 7) < w.startMonth) return warn('msg.workers.bad_last_day');
-    const patch = { active: false, pays: leavePays(w, last) };
+    const startIn = document.getElementById('wpLeftStart') ? val('wpLeftStart') : '';
+    const startDay = isDayKey(startIn) && startIn.slice(0, 7) === w.startMonth ? Number(startIn.slice(8, 10)) : undefined;
+    if (startDay && last.slice(0, 7) === w.startMonth && Number(last.slice(8, 10)) < startDay) return warn('msg.workers.bad_last_day');
+    const patch = { active: false, pays: leavePays(w, last, startDay) };
     if (patch.pays.length > MAX_PAY_STEPS) return warn('msg.workers.too_many_pays');
     await save('workers.left', async () => {
         await repo.updateWorker(w.id, patch);

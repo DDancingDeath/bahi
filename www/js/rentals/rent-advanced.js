@@ -169,7 +169,7 @@ function renderUnitView(d, rows) {
 function unitListHtml(d, rows) {
     const shown = filterRows(rows, c.state.filters);
     return `<div class="panel metrics rent-metrics">${totalsCards(summarize(shown))}</div>
-        ${shown.length ? `<div class="panel">${shown.map(r => unitRowHtml(r, d)).join('')}</div>` : emptyState({ icon: 'search', title: t('ui.rent.no_matching_units') })}`;
+        ${shown.some(r => !r.archived) ? `<div class="panel">${shown.filter(r => !r.archived).map(r => unitRowHtml(r, d)).join('')}</div>` : emptyState({ icon: 'search', title: t('ui.rent.no_matching_units') })}`;
 }
 
 /** Tenants who moved out and still owe rent (not on any unit any more), folded under More. */

@@ -6,7 +6,7 @@
 import fc from 'fast-check';
 import {
     payFor, workerLedger, paySummary, withPay, withStart, monthState, checkEntry, wholeRupees, payDue, payDueMonths,
-    partMonthPay, joinPays, leavePays, payBeforeLeaving, owedSince, monthlyPay, hasPayFrom, allocateOldestFirst, monthView
+    partMonthPay, joinPays, leavePays, startDayOf, payBeforeLeaving, owedSince, monthlyPay, hasPayFrom, allocateOldestFirst, monthView
 } from '../../www/js/utils/worker-pay.js';
 
 const MONTHS = ['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'];
@@ -203,9 +203,23 @@ describe('audit 2026-12-08', () => {
         expect(workerLedger(left, '2026-12').balance).toBe(3871);
         expect(payBeforeLeaving(pays)).toBe(10000);
         expect(payBeforeLeaving([{ from: '2026-09', amount: 10000 }, { from: '2026-11', amount: 0 }])).toBe(10000);
-        // Joined and left in the same month: days 1 … L of that month's pay (the owner checks it)
+        // Joined and left in the same month: only the days D … L at the full pay (D-055)
         const joined = { ...w, startMonth: '2026-11', pays: joinPays('2026-11-16', 9000) };
-        expect(leavePays(joined, '2026-11-20')).toEqual([{ from: '2026-11', amount: 3000 }, { from: '2026-12', amount: 0 }]);
+        expect(startDayOf(joined)).toBe(16);
+        expect(leavePays(joined, '2026-11-20')).toEqual([{ from: '2026-11', amount: 1500 }, { from: '2026-12', amount: 0 }]);
+        expect(leavePays(joined, '2026-11-30')).toEqual([{ from: '2026-11', amount: 4500 }, { from: '2026-12', amount: 0 }]);
+    });
+
+    test('M7 / D-055: ₹30,000 a month, joined 16 Sep, left 20 Sep → ₹5,000; joined 16 Apr, left 25 Apr → ₹10,000', () => {
+        const sep = { name: 'M', startMonth: '2026-09', active: true, pays: joinPays('2026-09-16', 30000), entries: [] };
+        expect(leavePays(sep, '2026-09-20')).toEqual([{ from: '2026-09', amount: 5000 }, { from: '2026-10', amount: 0 }]);
+        expect(workerLedger({ ...sep, active: false, pays: leavePays(sep, '2026-09-20') }, '2026-10').balance).toBe(5000);
+        const apr = { name: 'N', startMonth: '2026-04', active: true, pays: joinPays('2026-04-16', 30000), entries: [] };
+        expect(leavePays(apr, '2026-04-25')[0]).toEqual({ from: '2026-04', amount: 10000 });
+        // The start day the owner confirms on the form wins over the one read from the pay steps
+        expect(leavePays(apr, '2026-04-25', 21)[0]).toEqual({ from: '2026-04', amount: 5000 });
+        // Leaving in a later month is unchanged
+        expect(leavePays(apr, '2026-05-15')).toEqual([{ from: '2026-04', amount: 15000 }, { from: '2026-05', amount: 14516 }, { from: '2026-06', amount: 0 }]);
     });
 
     test('WP-13: Edit works on the pay steps as they are (no guessing): the row shows the pay from the next month in the start month', () => {
@@ -217,7 +231,9 @@ describe('audit 2026-12-08', () => {
         const raise = { name: 'R', startMonth: '2026-11', active: true, pays: [{ from: '2026-11', amount: 9000 }, { from: '2026-12', amount: 10000 }], entries: [] };
         expect(withPay(raise.pays, '2026-11', '2026-12', 11000)).toEqual([{ from: '2026-11', amount: 9000 }, { from: '2026-12', amount: 11000 }]);
         expect(['2026-10', '2026-11', '2026-12'].map(m => payFor({ ...raise, startMonth: '2026-10', pays: withStart(raise.pays, '2026-10') }, m))).toEqual([9000, 9000, 10000]);
-        expect(leavePays(raise, '2026-11-15')).toEqual([{ from: '2026-11', amount: 4500 }, { from: '2026-12', amount: 0 }]);
+        // A raise in the second month reads as a start day (it can't be told apart); the form shows it and the owner sets the 1st
+        expect(startDayOf(raise)).toBe(4);
+        expect(leavePays(raise, '2026-11-15', 1)).toEqual([{ from: '2026-11', amount: 4500 }, { from: '2026-12', amount: 0 }]);
     });
 
     test('owed since: the oldest month of the run still unpaid colours the tag; a paid month ends the run', () => {        const w = { name: 'R', startMonth: '2026-08', active: true, pays: [{ from: '2026-08', amount: 8000 }], entries: [e('a', '2026-08', 8000)] };
