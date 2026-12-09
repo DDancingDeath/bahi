@@ -17,20 +17,21 @@ import { FinanceBreakdownSheet } from '../ui/finance-breakdown-sheet.js';
 import { t, tn, getLang } from '../i18n/index.js';
 import { formatRupees, formatAmount, moneyText, screenMinus } from '../utils/money.js';
 import {
-    formatMonth, formatDay, toLocalISODate, monthStart, addLocalDays, periodBounds, localDayKeys, endUpToNow,
+    formatMonth, formatDay, toLocalISODate, monthStart, addLocalDays, periodBounds, endUpToNow,
     daysInMonth
 } from '../utils/dates.js';
 import { pickReplayBase } from '../utils/finance-calc.js';
 import { historyLoadedFrom, isFullHistoryLoaded, ensureHistoryFrom } from '../utils/history-window.js';
 import {
     moneySummary, periodRange, comparisonRanges, change, fiscalYearLabel, periodCompare, itemSummary,
-    biggestChange, roundTo, sharePct, addsUp, netMoneyByDay, expensePer100Sales, drawerTerm, stepDayOrWeek,
+    roundTo, sharePct, addsUp, moneyInOutByDay, salesPurchasesByDay, compareDelta, expensePer100Sales, drawerTerm, stepDayOrWeek,
     dayOrWeekSpan, periodHasRecords, DRAWER_MAX_AGE_DAYS
 } from '../utils/business-metrics.js';
+import { dayBars, daysMs } from '../utils/chart-window.js';
 import { insightsSettings } from '../utils/insights-config.js';
 import { getInsightsContext, setInsightsContext } from '../utils/insights-context.js';
 import { figuresFromSnapshot, rangeFigures, monthBounds, monthKeysBetween, lastMonthKeys, monthKeyOf } from '../utils/month-snapshots.js';
-import { profitTakeaways, noSalesTakeaway, cashTakeaways, spendingTakeaways, caveatKey } from '../utils/takeaways.js';
+import { profitTakeaways, noSalesTakeaway, spendingTakeaways, caveatKey } from '../utils/takeaways.js';
 import { can, canOpenSection } from '../utils/role-access.js';
 import { Exporter } from '../services/exporter.js';
 import { dataSignature } from '../utils/render-memo.js';
@@ -48,7 +49,9 @@ import {
     saveCurrentRange, removeCurrentRange, periodText, presetSelectValue, summaryLines, summaryText, summaryCanvas,
     toggleCompareBar
 } from '../ui/period-compare.js';
-import { esc, TM, SESSION_TTL_MS, routeAvailable, takeawayHtml, takeawayTipHtml, compareHtml, vsItem, vsB, barsSvg } from './money-view.js';
+import { infoTipHtml } from '../ui/info-tip.js';
+import { createTimeChart } from '../ui/time-chart.js';
+import { esc, TM, SESSION_TTL_MS, routeAvailable, takeawayTipHtml, deltaLineHtml, deltaPillHtml } from './money-view.js';
 import { MoneyLabour } from './money-labour.js';
 import { MoneyWithdrawals } from './money-withdrawals.js';
 import { MoneyWorthAccounts } from './money-worth-accounts.js';
@@ -61,6 +64,7 @@ export { routeAvailable, takeawayParams, takeawayHtml, compareHtml, vsItem, bars
 const SECTIONS = ['profit', 'spending', 'labour', 'worth'];
 /** Money in and out is a block of Profit (F62); 'cash' (route money-cash) opens it there. */
 const sectionOf = (s) => (s === 'cash' ? 'profit' : s);
+
 const listIds = new WeakMap();
 let nextListId = 1;
 const listId = (list) => {
@@ -117,7 +121,95 @@ export const MoneyManager = {
     },
 
     revealCash() {
-        document.getElementById('moneyCash')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+        const box = document.getElementById('moneyCash');
+        if (box) box.open = true;
+        box?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    },
+
+    /**
+     * Money's charts (D-050), one each, made on first use: Sales & purchases and Profit by month, Money in and Money
+     * out by day (cash and online stacked), all bars; Net worth over time, a line. Each has its series chips. Their data
+     * comes in with setData() on each render; no reads of their own.
+     */
+    chart(name) {
+        this.charts = this.charts || {};
+        if (this.charts[name]) return this.charts[name];
+        const lang = () => getLang();
+        const day = (p) => (p.gran === 'month' ? formatMonth(p.start, { lang: lang() })
+            : p.gran === 'week' ? t('ui.money.tip_week', { day: formatDay(p.start, { lang: lang(), year: false }) }) : formatDay(p.start, { lang: lang() }));
+        const open = (p) => (p.gran === 'month' ? this.openMonth(p.key) : this.openDays(p));
+        const cashOnline = [{ id: 'cash', labelKey: 'ui.money.series_cash', color: 'wholesale' }, { id: 'online', labelKey: 'ui.money.series_online', color: 'purchase' }];
+        const specs = {
+            sales: {
+                id: 'moneySalesChart', kind: 'group', labelKey: 'ui.money.view_sales', chips: ['3m', '6m', '1y', 'all'], defaultChip: '1y',
+                minSpan: daysMs(7), date: day, onOpen: open,
+                series: [{ id: 'sales', labelKey: 'ui.money.series_sales', color: 'retail' }, { id: 'purchases', labelKey: 'ui.money.series_purchases', color: 'purchase' }]
+            },
+            profit: {
+                id: 'moneyProfitChart', kind: 'group', labelKey: 'ui.money.profit_by_month', chips: ['3m', '6m', '1y', 'all'], defaultChip: '1y',
+                minSpan: daysMs(60), date: day, onOpen: open,
+                series: [{ id: 'profit', labelKey: 'ui.money.series_profit', color: 'sign' }, { id: 'ly', labelKey: 'ui.money.series_last_year', color: 'muted' }]
+            },
+            in: {
+                id: 'moneyInChart', kind: 'stack', labelKey: 'ui.money.view_in', chips: ['1m', '3m', '6m', '1y', 'all'], defaultChip: '3m',
+                date: day, onOpen: open, series: cashOnline
+            },
+            out: {
+                id: 'moneyOutChart', kind: 'stack', labelKey: 'ui.money.view_out', chips: ['1m', '3m', '6m', '1y', 'all'], defaultChip: '3m',
+                date: day, onOpen: open, series: cashOnline
+            },
+            worth: {
+                id: 'moneyWorthChart', kind: 'line', labelKey: 'ui.money.worth_over_time', chips: ['3m', '6m', '1y', 'all'], defaultChip: '1y',
+                minSpan: daysMs(30), onOpen: null,
+                date: (p) => (p.key === 'now' ? t('ui.money.tip_now') : formatDay(p.start, { lang: lang() })),
+                series: [{ id: 'worth', labelKey: 'ui.money.series_worth', color: 'accent' }]
+            }
+        };
+        this.charts[name] = createTimeChart(specs[name]);
+        return this.charts[name];
+    },
+
+    /** The chart a switch shows (Sales & purchases | Profit, In | Out), kept for the visit. */
+    views: { trend: 'sales', flow: 'in' },
+
+    /** A chart switch: shows that chart and draws it (a hidden canvas has no width). */
+    setView(kind, view) {
+        this.views = { ...this.views, [kind]: view };
+        this.syncViews();
+        const c = this.charts?.[view];
+        if (c?.data) c.draw();
+    },
+
+    syncViews() {
+        const profitOk = this.can('profit');
+        if (this.views.trend === 'profit' && !profitOk) this.views = { ...this.views, trend: 'sales' };
+        const show = { moneySalesChart: this.views.trend === 'sales', moneyProfitChart: this.views.trend === 'profit', moneyInChart: this.views.flow === 'in', moneyOutChart: this.views.flow === 'out' };
+        Object.entries(show).forEach(([id, on]) => { const el = document.getElementById(id); if (el) el.hidden = !on; });
+        document.querySelectorAll('#money [data-view]').forEach(b => {
+            const [kind, view] = b.dataset.view.split(':');
+            b.setAttribute('aria-pressed', String(this.views[kind] === view));
+            if (view === 'profit') b.hidden = !profitOk;
+        });
+    },
+
+    /** A month bar's "Open ›": Money for that month. */
+    openMonth(key) {
+        setInsightsContext({ preset: key === monthKeyOf(Date.now()) ? 'this-month' : `month:${key}` });
+        const sel = document.getElementById('moneyPreset');
+        if (sel) sel.value = presetSelectValue(getInsightsContext().preset);
+        this.render();
+        document.getElementById('money')?.scrollIntoView?.({ block: 'start' });
+    },
+
+    /** A day (or week) bar's "Open ›": Money for that day (or Monday to Sunday). */
+    openDays(p) {
+        const first = toLocalISODate(new Date(p.start));
+        const last = toLocalISODate(addLocalDays(new Date(p.end), -1));
+        setInsightsContext({ preset: `range:${first}:${last}` });
+        const sel = document.getElementById('moneyPreset');
+        if (sel) sel.value = presetSelectValue(getInsightsContext().preset);
+        this.render();
+        document.getElementById('money')?.scrollIntoView?.({ block: 'start' });
     },
 
     showSection(section) {
@@ -457,9 +549,11 @@ export const MoneyManager = {
         const target = compareTarget(this.cfg(), now);
         const b = target ? this.figuresFor(target.range, now) : null;
         if (target) labels.b = target.label;
-        this.renderCompare(m, b, labels);
+        // No comparison table (D-050): a period B is the baseline of Profit's ▲▼ instead
+        this.renderCompare(null, null, {});
         const ctx = { m, prev, ly, b, labels, r, now, cfg: this.cfg() };
         this.renderProfit(ctx);
+        if (this.section === 'profit') this.renderProfitRows(ctx);
         if (this.section === 'profit') this.renderCash(ctx);
         if (this.section === 'spending') this.renderSpending(ctx);
         this.renderChecks(ctx);
@@ -626,19 +720,20 @@ export const MoneyManager = {
         const vsPrev = change(m.M6.total, prev?.M6 ?? null);
         const vsLy = change(m.M6.total, ly?.M6 ?? null);
         const estimate = m.caveats.some(c => c.key === 'uncosted');
-        this.text('moneyProfitLabel', t(estimate ? 'ui.money.profit_estimate' : 'ui.money.profit'));
+        this.text('moneyProfitLabel', t(estimate ? 'ui.money.profit_earned_estimate' : 'ui.money.profit_earned'));
         this.text('moneyProfitEqLabel', t(estimate ? 'ui.money.profit_eq_estimate' : 'ui.money.profit_eq'));
         this.html('moneyProfitValue', moneyHtml(m.M6.total, TM));
-        this.html('moneyProfitCompare', compareHtml([vsItem(m.M6.total, prev?.M6, labels.prev), vsItem(m.M6.total, ly?.M6, labels.ly), vsB(m.M6.total, b?.M6, labels)]));
+        // One line under the headline (D-050): "▲ ₹42,000 (+15%) vs Nov", against the baseline; nothing without one
+        const base = this.baseline({ prev, ly, b, labels });
+        this.html('moneyProfitCompare', deltaLineHtml(compareDelta(m.M6.total, base.fig?.M6), base.label));
         const onProfit = this.section === 'profit';
-        const driverRows = onProfit ? this.itemDriver(m, r) : null;
         const noSales = noSalesTakeaway({
             count: m.M1.count, day: !!r.day, week: !!r.week,
             month: r.month ? formatMonth(r.from, { lang: getLang() }) : null, ongoing: r.to > now.getTime()
         });
-        this.html('moneyProfitTakeaway', takeawayHtml(profitTakeaways({
+        this.html('moneyProfitTakeaway', takeawayTipHtml(profitTakeaways({
             profit: m.M6.total, vsLastYear: vsLy, vsPrevious: vsPrev, lastYearLabel: labels.ly, previousLabel: labels.prev,
-            driver: driverRows,
+            driver: null,
             salesVsLastYear: change(m.M1.total, ly?.M1 ?? null),
             noSales
         })));
@@ -659,21 +754,38 @@ export const MoneyManager = {
         this.html('moneyProfitTerm', moneyHtml(m.M6.total, TM));
         this.html('moneyPurchases', `${moneyHtml(m.M16.total, TM)}${esc(` · ${tn('ui.money.bills', m.M16.count)}`)}`);
         this.renderStockMovement(m);
-        if (onProfit) this.renderProfitChart(m, r, now);
+        if (onProfit) this.renderTrendCharts(m, r, now);
     },
 
-    /** I6: the item whose profit changed most vs the previous period (loaded bills only). */
-    itemDriver(m, r) {
-        const prevR = comparisonRanges(r).previous;
-        if (!prevR || !this.covered(prevR.from) || m.M6.total === null) return null;
-        const prevM = this.summary(prevR, { detail: true });
-        if (prevM.M6.total === null) return null;
-        const key = (x) => ({ ...x, key: x.itemKey });
-        // An item whose cost is not known (UNCOSTED-MATERIAL) in either period has no profit change to tell
-        const rows = (s) => itemSummary(s).filter(x => !x.costUnknown).map(key);
-        const best = biggestChange(rows(m), rows(prevM), x => x.profit || 0);
-        if (!best || !best.key) return null;
-        return { name: getLang() === 'hi' ? best.row.itemHi || best.row.item : best.row.item, diff: best.diff };
+    /**
+     * CMP-BASE (D-050): what Profit compares with: a chosen period B; else the same period last year once there is a year
+     * of figures (last year is known: figuresFor, CMP-EMPTY); else the previous period. fig null: nothing to compare.
+     */
+    baseline({ prev, ly, b, labels }) {
+        if (labels.b) return { fig: b, label: labels.b };
+        if (ly) return { fig: ly, label: labels.ly };
+        return { fig: prev, label: labels.prev };
+    },
+
+    /**
+     * Profit's rows (D-050): Sales, Purchases, Business expenses and Money in − out, each with its ▲▼ against the
+     * baseline (none when it has no figures). A row opens its breakdown.
+     */
+    renderProfitRows({ m, prev, ly, b, labels }) {
+        const base = this.baseline({ prev, ly, b, labels }).fig;
+        const rows = [
+            { id: 'M1', key: 'ui.money.sales', value: m.M1.total, card: 'sales', tone: 1 },
+            { id: 'M16', key: 'ui.money.bought_after_labour', value: m.M16.total, card: null, tone: 0 },
+            { id: 'M4', key: 'ui.money.business_expenses', value: m.M4.total, card: 'business', tone: -1 },
+            { id: 'M14', key: 'ui.cmp.row_M14', value: m.M14, card: 'netCash', tone: 1, sub: t('ui.money.cash_bank_sub'), tip: t('ui.money.cash_change_tip'), elId: 'moneyNetCash' }
+        ];
+        this.html('moneyProfitRows', rows.map(x => {
+            const tap = x.card ? ` ins-tap" data-breakdown="${x.card}" role="button" tabindex="0` : '';
+            const delta = deltaPillHtml(compareDelta(x.value, base?.[x.id]), x.tone, x.id);
+            return `<div class="row${tap}" data-cmp-row="${x.id}"><span class="row-main"><span class="row-title">${esc(t(x.key))}${x.tip ? ` ${infoTipHtml(x.tip)}` : ''}</span>`
+                + `${x.sub ? `<span class="row-meta">${esc(x.sub)}</span>` : ''}</span>`
+                + `<span class="row-trail"><span class="row-amt"${x.elId ? ` id="${x.elId}"` : ''} data-metric-ref="${x.id}">${moneyHtml(x.value, TM)}</span>${delta}</span></div>`;
+        }).join(''));
     },
 
     renderStockMovement(m) {
@@ -699,55 +811,66 @@ export const MoneyManager = {
         return `<div class="notice warn ins-caveat ins-stock-note ins-tap" data-breakdown="stockCheck" role="button" tabindex="0">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(screenMinus(t('ui.money.caveat_gap', { amount: formatAmount(gap) })))}</span></div>`;
     },
 
-    /** M11: 13 months of profit, last year as a faint line. */
-    renderProfitChart(m, r, now) {
-        const keys = lastMonthKeys(now.getTime(), 13);
+    /**
+     * The Profit tab's chart card (D-050): Sales & purchases (M1, M16 a month; a day each when zoomed into the period) and
+     * Profit by month (M11, last year's month beside it), from the loaded months and the month snapshots (2 years back);
+     * a bar's "Open ›" opens that month or day.
+     */
+    renderTrendCharts(m, r, now) {
+        const keys = lastMonthKeys(now.getTime(), 25);
         const current = monthKeyOf(now.getTime());
-        const lang = getLang();
-        const valueOf = (k) => {
-            if (k === current && r.month === current) return m.M6.total;
+        const figs = (k) => {
+            if (k === current && r.month === current) return { M1: m.M1.total, M6: m.M6.total, M16: m.M16.total };
             const b = monthBounds(k);
-            if (this.covered(b.from)) return this.summary({ from: b.from, to: endUpToNow(b.to, now) }).M6.total;
-            return figuresFromSnapshot(this.snapshots[k])?.M6 ?? null;
+            if (b.from > now.getTime()) return null;
+            if (this.covered(b.from)) { const s = this.summary({ from: b.from, to: endUpToNow(b.to, now) }); return { M1: s.M1.total, M6: s.M6.total, M16: s.M16.total }; }
+            return figuresFromSnapshot(this.snapshots[k]);
         };
-        const vals = keys.map(valueOf);
         const lyKey = (k) => { const [y, mo] = k.split('-').map(Number); return `${y - 1}-${String(mo).padStart(2, '0')}`; };
-        const lyVals = keys.map(k => figuresFromSnapshot(this.snapshots[lyKey(k)])?.M6 ?? null);
-        const labels = keys.map((k, i) => ({ key: k, tick: i % 3 === 0 || i === keys.length - 1 ? formatMonth(monthBounds(k).from, { lang, year: false }) : '', title: `${formatMonth(monthBounds(k).from, { lang })}: ${moneyText(vals[i], 'signed')}` }));
-        this.html('moneyProfitChart', barsSvg(vals.map(v => (v === null ? NaN : v)), { faint: lyVals.map(v => (v === null ? NaN : v)), labels, onTap: 'data-month', label: t('ui.money.profit_by_month') }));
-        this.html('moneyProfitLegend', `<span class="ins-key ins-key-bar"></span> ${esc(t('ui.money.this_year'))} <span class="ins-key ins-key-line"></span> ${esc(t('ui.money.last_year'))}`);
-        const missing = keys.some((k, i) => vals[i] === null) || lyVals.every(v => v === null);
+        const all = keys.map(figs);
+        const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+        // Months before the first one with a figure are left out, so the charts start where the shop's records do
+        const first = all.findIndex(f => f && [f.M1, f.M6, f.M16].some(v => num(v) !== null && v !== 0));
+        const month = (fn) => keys.map((k, i) => ({ key: k, ...monthBounds(k), gran: 'month', values: fn(all[i], k) }))
+            .map(({ from, to, ...p }) => ({ ...p, start: from, end: to }))
+            .filter((p, i) => first !== -1 && i >= first);
+        this.chart('sales').setData({
+            points: month(f => ({ sales: num(f?.M1), purchases: num(f?.M16) })),
+            fine: dayBars(r.from, endUpToNow(r.to, now), (ks) => salesPurchasesByDay(m.detail, ks)),
+            now: now.getTime()
+        });
+        if (this.can('profit')) {
+            this.chart('profit').setData({ points: month((f, k) => ({ profit: num(f?.M6), ly: num(figuresFromSnapshot(this.snapshots[lyKey(k)])?.M6) })), now: now.getTime() });
+        }
+        this.syncViews();
+        const missing = keys.slice(-13).some((k, i) => all[all.length - 13 + i] === null) || keys.slice(-13).every(k => figuresFromSnapshot(this.snapshots[lyKey(k)])?.M6 == null);
         const cmpR = comparisonRanges(r);
         const cmpKeys = [cmpR.previous, cmpR.lastYear].filter(x => x && !this.covered(x.from)).flatMap(x => monthKeysBetween(x.from, x.to));
-        const stale = [...keys, ...keys.map(lyKey), ...cmpKeys].some(k => this.snapshots[k]?.stale);
+        const stale = [...keys, ...cmpKeys].some(k => this.snapshots[k]?.stale);
         const canBuild = this.writesSnapshots();
         this.html('moneyBuildHistory', (missing || stale) && canBuild
-            ? `<p class="ins-hint">${esc(t(stale ? 'ui.money.stale_hint' : 'ui.money.build_hint'))}</p><button type="button" class="btn btn-sm" ${this.building ? 'disabled' : ''} data-onclick="money.buildHistory()">${esc(t(this.building ? 'ui.money.building' : 'ui.money.build_history'))}</button>`
+            ? `${infoTipHtml(t(stale ? 'ui.money.stale_hint' : 'ui.money.build_hint'))}<button type="button" class="btn btn-sm" ${this.building ? 'disabled' : ''} data-onclick="money.buildHistory()">${esc(t(this.building ? 'ui.money.building' : 'ui.money.build_history'))}</button>`
             : '');
     },
 
-    renderCash({ m, prev, ly, b, labels, r }) {
-        this.html('moneyNetCash', moneyHtml(m.M14, TM));
-        this.html('moneyCashCompare', compareHtml([vsItem(m.M14, prev?.M14, labels.prev), vsItem(m.M14, ly?.M14, labels.ly), vsB(m.M14, b?.M14, labels)]));
-        this.html('moneyCashTakeaway', takeawayHtml(cashTakeaways({ net: m.M14, out: m.M13 })));
+    renderCash({ m, r, now }) {
         this.html('moneyCashCaveats', warningNotesHtml('money-cash', 'moneyCashWarn', this.caveatsHtml(m, ['M12', 'M14'])));
         this.html('moneyIn', moneyHtml(m.M12.total, TM));
         this.html('moneyOut', moneyHtml(m.M13.total, TM));
         this.html('moneyInSplit', `<span data-metric-ref="M12">${esc(t('ui.money.cash_online', { cash: formatRupees(m.M12.cash), online: formatRupees(m.M12.online) }))}</span>`);
         this.html('moneyOutSplit', `<span data-metric-ref="M13">${esc(t('ui.money.cash_online', { cash: formatRupees(m.M13.cash), online: formatRupees(m.M13.online) }))}</span>`);
-        // Day by day (net money in, M14 per day), only for a month.
-        if (!r.month) { this.html('moneyCashChart', ''); return; }
-        const keys = localDayKeys(r.from, Math.min(r.to, Date.now()));
-        const net = netMoneyByDay(m.detail, keys);
-        const lang = getLang();
-        const labelsD = keys.map((k, i) => ({ key: k, tick: i % 7 === 0 ? String(Number(k.slice(8))) : '', title: `${formatDay(k, { lang, year: false })}: ${moneyText(net[i], 'signed')}` }));
-        this.html('moneyCashChart', barsSvg(net, { labels: labelsD, onTap: 'data-day', label: t('ui.money.by_day') }));
+        const days = dayBars(r.from, endUpToNow(r.to, now), (keys) => moneyInOutByDay(m.detail, keys));
+        const side = (cash, online) => days.map(({ values: v, ...p }) => ({ ...p, values: { cash: v[cash], online: v[online] } }));
+        this.chart('in').setData({ points: side('inCash', 'inOnline'), now: now.getTime() });
+        this.chart('out').setData({ points: side('outCash', 'outOnline'), now: now.getTime() });
+        this.syncViews();
     },
 
     renderSpending({ m, prev, ly, b, labels, r }) {
         this.html('moneyBusiness', moneyHtml(m.M4.total, TM));
         const vsLy = change(m.M4.total, ly?.M4 ?? null);
-        this.html('moneySpendCompare', compareHtml([vsItem(m.M4.total, prev?.M4, labels.prev), vsItem(m.M4.total, ly?.M4, labels.ly), vsB(m.M4.total, b?.M4, labels)]));
+        // Comparisons are Profit's (D-050)
+        this.html('moneySpendCompare', '');
         const cats = m.M4.byCategory || [];
         const catName = (k) => (k === 'untagged' ? t('ui.money.untagged') : k === 'other' ? t('ui.money.other') : expenseTypeLabelKey(k) ? t(expenseTypeLabelKey(k)) : k);
         this.html('moneySpendTakeaway', takeawayTipHtml(spendingTakeaways({
@@ -757,9 +880,12 @@ export const MoneyManager = {
             per100Sales: expensePer100Sales(m, this.cfg()), nudgeAt: this.cfg().expenseNudgePer100
         })));
         this.html('moneySpendCaveats', warningNotesHtml('money-spend', 'moneySpendWarn', this.caveatsHtml(m, ['M4'])));
-        const max = Math.max(1, ...cats.map(c => c.total));
+        // Categories first, as a table (D-050): a row opens that category's expenses
         this.html('moneyCategories', cats.length
-            ? cats.map(c => `<div class="ins-barrow ins-tap" data-breakdown="business" role="button" tabindex="0"><span class="ins-barname">${esc(catName(c.category))}</span><span class="ins-bartrack"><span class="ins-barfill" style="--w:${sharePct(c.total, max)}%"></span></span><span class="ins-barval">${moneyHtml(c.total, TM)}</span></div>`).join('')
+            ? `<table class="table"><thead><tr><th scope="col">${esc(t('ui.money.col_category'))}</th><th scope="col" class="num">${esc(t('ui.money.col_amount'))}</th><th scope="col" class="num">%</th></tr></thead><tbody>`
+                + cats.map(c => `<tr class="ins-tap" data-category="${esc(c.category)}" role="button" tabindex="0"><th scope="row">${esc(catName(c.category))}</th>`
+                    + `<td class="num ins-cat-amt">${moneyHtml(c.total, TM)}</td><td class="num ins-cat-pct">${esc(String(sharePct(c.total, m.M4.total)))}%</td></tr>`).join('')
+                + '</tbody></table>'
             : emptyState({ icon: 'banknote', title: t('ui.money.no_expenses') }));
         this.html('moneyPersonal', moneyHtml(m.M8.total, TM));
         this.html('moneyWithdrawn', moneyHtml(m.M9, TM));
@@ -800,8 +926,19 @@ export const MoneyManager = {
         page.dataset.taps = '1';
         const handler = (e) => {
             if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+            // An ⓘ in a row opens its note, not the row
+            if (e.target.closest('.info-tip')) return;
             const go = e.target.closest('[data-go]');
             if (go) { e.preventDefault(); window.app?.nav?.showTab(go.dataset.go); return; }
+            if (e.target.closest('[data-open-accounts]')) { this.openAccountsBox(true); return; }
+            const view = e.target.closest('[data-view]');
+            if (view && e.type === 'click') { const [kind, v] = view.dataset.view.split(':'); this.setView(kind, v); return; }
+            const cat = e.target.closest('[data-category]');
+            if (cat) {
+                if (e.type === 'keydown') e.preventDefault();
+                this.openCategory(cat.dataset.category, cat.querySelector('th')?.textContent || cat.dataset.category);
+                return;
+            }
             const day = e.target.closest('[data-day]');
             if (day && day.dataset.day) { this.openCashDay(day.dataset.day); return; }
             const month = e.target.closest('[data-month]');
@@ -832,12 +969,18 @@ export const MoneyManager = {
             .catch(e => console.warn('Money: opening the cash day failed:', e));
     },
 
-    openBreakdown(cardId) {
+    openBreakdown(cardId, category = null) {
         const r = this.range();
         FinanceBreakdownSheet.open(cardId, {
             getSummary: () => this.summary(r, { sessions: this.sessions(r), detail: true }).finance,
-            periodLabel: this.periodLabel(r)
+            periodLabel: this.periodLabel(r),
+            category
         });
+    },
+
+    /** A Spending category row (FB-CAT): only that category's business expenses. */
+    openCategory(type, label) {
+        this.openBreakdown('business', { type, label });
     },
 
     text(id, value) {

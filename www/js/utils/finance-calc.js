@@ -543,8 +543,12 @@ export function computeFinanceSummary({
         if (detail) {
             expenseRows[personal ? 'personal' : 'business'].push({
                 key: `e:${e.id ?? idx}`, t: recordTime(e), category: personal ? 'personal' : String(e.category || ''),
+                // M4's category (expenseCategoryKey): Money › Spending opens one category's rows
+                ...(personal ? {} : { type: String(e.type || '').trim() || (e.category === 'business' ? 'other' : 'untagged') }),
                 party: String(e.personName || '').trim(),
                 note: [e.type, e.remarks].filter(Boolean).map(String).join(' · '),
+                // Cash or online (EXP-MODE): Money's money out by day splits on it
+                cash: isOnlineExpense(e) ? 0 : amount, online: isOnlineExpense(e) ? amount : 0,
                 amount
             });
         }
@@ -638,6 +642,8 @@ export function computeFinanceSummary({
                 ...wholesale.flatMap(b => saleRows(b, 'wholesale', getKey, namer)),
                 ...retail.flatMap(b => saleRows(b, 'retail', getKey, namer))
             ],
+            // Purchase bill totals (after labour) with their day: they add up to M16
+            purchases: purchases.map(b => ({ key: `pb:${b.id}`, ...billFields(b, 'purchase'), amount: billTotal(b) })),
             business: expenseRows.business,
             personal: expenseRows.personal,
             withdrawn: withdrawalList.map((w, idx) => ({

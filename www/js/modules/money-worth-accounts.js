@@ -17,14 +17,14 @@ import {
 } from '../utils/business-metrics.js';
 import { ensureHistoryFrom } from '../utils/history-window.js';
 import { moneyText } from '../utils/money.js';
-import { figuresFromSnapshot, monthKeyOf, worthSince } from '../utils/month-snapshots.js';
+import { monthKeyOf, worthSince, worthSeries } from '../utils/month-snapshots.js';
 import { worthTakeaways } from '../utils/takeaways.js';
 import { canEditWorthAccounts, canReadWorthAccounts } from '../utils/role-access.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { warningHtml, warningNotesHtml } from '../ui/disclosure.js';
 import { doubtfulRatesNoticeHtml } from '../ui/doubtful-rates.js';
-import { esc, TM, SESSION_TTL_MS, takeawayHtml, compareHtml, vsItem } from './money-view.js';
+import { esc, TM, SESSION_TTL_MS, takeawayTipHtml } from './money-view.js';
 
 const ACCOUNTS_KEY = 'financeCustomAccounts';
 
@@ -155,6 +155,7 @@ export const MoneyWorthAccounts = {
         const open = f.hidden || !!this.editingAccount;
         this.fillAccountForm(null);
         f.hidden = !open;
+        if (open) this.openAccountsBox();
         if (open) document.getElementById('moneyAccName')?.focus?.();
     },
 
@@ -165,7 +166,16 @@ export const MoneyWorthAccounts = {
         if (!a || !f || !this.canEditAccounts() || this.sharedAccounts.state !== 'ready') return;
         this.fillAccountForm(a);
         f.hidden = false;
+        this.openAccountsBox();
         document.getElementById('moneyAccBalance')?.focus?.();
+    },
+
+    /** The accounts list and its form sit behind a tap (D-050): opened when the form is needed. */
+    openAccountsBox(scroll = false) {
+        const box = document.getElementById('moneyAccountsBox');
+        if (!box) return;
+        box.open = true;
+        if (scroll) box.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
     },
 
     fillAccountForm(a, { adjust = null } = {}) {
@@ -281,6 +291,7 @@ export const MoneyWorthAccounts = {
         UIManager.closeModal?.();
         this.fillAccountForm(a, { adjust: book.balance });
         f.hidden = false;
+        this.openAccountsBox();
         document.getElementById('moneyAccBalance')?.focus?.();
     },
 
@@ -346,22 +357,23 @@ export const MoneyWorthAccounts = {
         const seeStock = this.can('stockValue');
         if (worth !== null && seeAccounts) this.keepWorth(now.getTime());
         this.html('moneyWorthValue', seeStock ? moneyHtml(worth, TM) : '—');
-        const lyMonth = monthStart(now, -12);
-        const lyClose = figuresFromSnapshot(this.snapshots[monthKeyOf(lyMonth.getTime())])?.closing;
-        const sinceLabel = formatMonth(lyMonth, { lang: getLang() });
-        // Compared on the stock + dues part only (old dues and accounts are not kept per month).
-        const cmp = vsItem(stock, lyClose, t('ui.money.stock_vs', { when: sinceLabel }));
+        const sinceLabel = formatMonth(monthStart(now, -12), { lang: getLang() });
         // F10: net worth now against the one saved with last month's snapshot (owner and managers who see the accounts)
         const since = seeStock && seeAccounts ? worthSince(this.snapshots[monthKeyOf(monthStart(now, -1).getTime())], worth) : null;
         const sinceHtml = since ? `<span class="ins-cmp ins-cmp-${since.diff > 0 ? 'up' : since.diff < 0 ? 'down' : 'same'}" data-metric="M15-SINCE">${since.diff > 0 ? '▲' : since.diff < 0 ? '▼' : '＝'} `
             + `${esc(t('ui.money.worth_since', { amount: moneyText(since.amount), day: formatDay(since.from, { lang: getLang(), year: false }) }))}</span>` : '';
-        this.html('moneyWorthCompare', seeStock && Number.isFinite(stock) ? [sinceHtml, compareHtml([cmp])].filter(Boolean).join('<span class="ins-dot"> · </span>') : '');
-        this.html('moneyWorthTakeaway', seeStock ? takeawayHtml(worthTakeaways({ worth, change: null, receivable: dues.receivable.total, sinceLabel, accountsKnown: accounts !== null || !cfg.netWorthTerms.includes('accounts') })) : '');
+        // One line under the headline (D-050): "▲ ₹x since 1 Dec"
+        this.html('moneyWorthCompare', seeStock && Number.isFinite(stock) ? sinceHtml : '');
+        this.html('moneyWorthTakeaway', seeStock ? takeawayTipHtml(worthTakeaways({ worth, change: null, receivable: dues.receivable.total, sinceLabel, accountsKnown: accounts !== null || !cfg.netWorthTerms.includes('accounts') })) : '');
         const drawerWhy = drawerKnown ? '' : t(`ui.money.drawer_${drawer.state}`, { days: DRAWER_MAX_AGE_DAYS });
         this.html('moneyWorthCaveats', warningNotesHtml('money-worth', 'moneyWorthWarn', [(seeStock && worth !== null && cfg.netWorthTerms.includes('drawer') && !drawerKnown
             ? `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(t('ui.money.worth_no_drawer', { why: drawerWhy }))}</span></div>` : ''),
             seeStock ? doubtfulRatesNoticeHtml(['purchase']) : '']));
-        const go = (link) => `<button type="button" class="btn btn-ghost btn-sm" data-go="${esc(link)}">${esc(t(`ui.money.home_${link.replace(/-/g, '_')}`))} ›</button>`;
+        // A row's › opens its home page (Stock, Dues, Today › Cash); the page's name is its label
+        const go = (link) => {
+            const name = t(`ui.money.home_${link.replace(/-/g, '_')}`);
+            return `<button type="button" class="btn btn-ghost btn-icon btn-sm" data-go="${esc(link)}" aria-label="${esc(name)}" title="${esc(name)}">${icon('chevR', 'i-sm')}</button>`;
+        };
         const term = (label, value, link, ref) => `<div class="row ins-line"><span class="row-main">${esc(t(label))}</span><span class="row-trail"><span class="row-amt"${ref ? ` data-metric-ref="${ref}"` : ''}>${moneyHtml(value, TM)}</span> ${go(link)}</span></div>`;
         // C9 not known (loading, not loaded, no count in 30 days): "—" and why, never ₹0 (#92).
         // F1/F3: while today's drawer is open it is the expected cash now (C7), the last count under it.
@@ -370,15 +382,25 @@ export const MoneyWorthAccounts = {
         const drawerRow = `<div class="row ins-line" data-drawer="${esc(drawer.state)}"><span class="row-main"><span class="row-title">${esc(t(drawer.state === 'open' ? 'ui.money.drawer_cash' : drawerKnown ? 'ui.money.drawer_last' : 'ui.money.drawer_cash'))}</span>`
             + `${drawerMeta ? `<span class="row-meta">${esc(drawerMeta)}</span>` : ''}</span>`
             + `<span class="row-trail"><span class="row-amt" data-metric-ref="${drawer.state === 'open' ? 'C7' : 'C9'}">${drawerKnown ? moneyHtml(drawer.amount, TM) : '—'}</span> ${go('cash-management')}</span></div>`;
+        // The accounts' total (bank books at their running balance); tap for the list (D-050)
+        const bankOnly = (now2?.list || []).every(a => a.type !== 'liability');
+        const accLabel = t(bankOnly ? 'ui.money.bank_upi' : 'ui.money.bank_accounts');
+        const accountsRow = `<div class="row ins-line"><span class="row-main">${esc(accLabel)}</span><span class="row-trail"><span class="row-amt" data-input>${moneyHtml(accounts, TM)}</span> `
+            + `<button type="button" class="btn btn-ghost btn-icon btn-sm" data-open-accounts aria-label="${esc(t('ui.money.other_accounts'))}" title="${esc(t('ui.money.other_accounts'))}">${icon('chevR', 'i-sm')}</button></span></div>`;
         const accountsNote = !seeAccounts && this.cfg().netWorthTerms.includes('accounts')
             ? `<div class="row ins-line"><span class="row-main">${esc(t('ui.money.other_accounts'))}</span><span class="row-meta">${esc(t('ui.money.accounts_owner_manager'))}</span></div>` : '';
         this.html('moneyWorthTerms',
             (seeStock && cfg.netWorthTerms.includes('stock') ? term('ui.money.stock_value', stock, 'stock', 'S4') : '')
             + (cfg.netWorthTerms.includes('receivable') ? term('ui.money.to_receive', dues.receivable.total, 'due', 'O4') : '')
             + (cfg.netWorthTerms.includes('drawer') ? drawerRow : '')
-            + (cfg.netWorthTerms.includes('accounts') ? `<div class="row ins-line"><span class="row-main">${esc(t('ui.money.other_accounts'))}</span><span class="row-amt" data-input>${moneyHtml(accounts, TM)}</span></div>` : accountsNote)
-            + term('ui.money.to_pay', -dues.payable.total, 'due', 'O3')
-            + (seeStock ? `<div class="row ins-line ins-total"><span class="row-main">${esc(t('ui.money.net_worth'))}</span><span class="row-amt" data-metric-ref="M15">${moneyHtml(worth, TM)}</span></div>` : ''));
+            + (cfg.netWorthTerms.includes('accounts') ? accountsRow : accountsNote)
+            + term('ui.money.to_pay', -dues.payable.total, 'due', 'O3'));
+        // Net worth over time (M15-TREND): a line from the month snapshots' net worth to now, once there are two points
+        // Only for those who see the accounts: the snapshots' net worth counts them (as M15-SINCE)
+        const series = seeStock && seeAccounts ? worthSeries(this.snapshots, worth, now.getTime()) : [];
+        const trend = document.getElementById('moneyWorthTrend');
+        if (trend) trend.hidden = series.length < 2;
+        if (series.length >= 2) this.chart('worth').setData({ points: series.map(p => ({ ...p, values: { worth: p.value } })), now: now.getTime() });
         const list = now2 ? now2.list : null;
         const state = this.sharedAccounts.state;
         const edit = this.canEditAccounts();

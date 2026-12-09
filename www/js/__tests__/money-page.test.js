@@ -10,7 +10,7 @@ import { MoneyManager, compareHtml, vsItem, barsSvg, takeawayHtml } from '../mod
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { FinanceBreakdownSheet } from '../ui/finance-breakdown-sheet.js';
 import { AppState } from '../utils/state.js';
-import { moneySummary, change, comparisonRanges, periodRange, netMoneyByDay, accountsTotal, accountEntry, accountsList, accountsFromPhone, accountId, netWorth, bankBook } from '../utils/business-metrics.js';
+import { moneySummary, change, compareDelta, comparisonRanges, periodRange, netMoneyByDay, accountsTotal, accountEntry, accountsList, accountsFromPhone, accountId, netWorth, bankBook } from '../utils/business-metrics.js';
 import {
     buildSnapshot, figuresFromSnapshot, partialFigures, sumFigures, rangeFigures, monthsToRoll, monthKeysBetween, lastMonthKeys, monthBounds, SNAPSHOT_VERSION, outdatedOlderMonths,
     snapshotCustomers
@@ -18,11 +18,12 @@ import {
 import { profitTakeaways, noSalesTakeaway, cashTakeaways, spendingTakeaways, worthTakeaways, caveatKey } from '../utils/takeaways.js';
 import { setInsightsContext, resetInsightsContextForTests, getInsightsContext, contextMonth } from '../utils/insights-context.js';
 import { t, tn, setLang } from '../i18n/index.js';
-import { billsOfLines } from '../utils/finance-breakdown.js';
-import { formatAmount, formatRupees } from '../utils/money.js';
+import { billsOfLines, buildBreakdown, categoryBreakdown } from '../utils/finance-breakdown.js';
+import { formatAmount, formatRupees, moneyText } from '../utils/money.js';
 import { runNumberChecks } from '../utils/number-checks.js';
 import { numberCheckFlags } from '../utils/number-check-flags.js';
 import { createFakeFirestore } from './__mocks__/fake-firestore.js';
+import { resetSeriesForTests } from '../ui/chart-series.js';
 import { toLocalISODate, formatDay } from '../utils/dates.js';
 import { CashManagementManager } from '../modules/cash-management.js';
 
@@ -107,7 +108,22 @@ describe('figures on screen == oracle (this month)', () => {
         expect(shown('moneyIn')).toBe(rupee(w.M12_inCash + w.M12_inOnline));
         expect(shown('moneyOut')).toBe(rupee(w.M13_outCash + w.M13_outOnline));
         expect(shown('moneyNetCash')).toBe(rupee(w.M14_net));
-        expect(document.querySelectorAll('#moneyCashChart rect.ins-bar').length).toBe(21);
+        // Money in and out by day (D-050): a bar a day, cash and online stacked; their totals are M12 / M13 split, in − out is M14
+        const m = MoneyManager.summary(MoneyManager.range(), { detail: true });
+        const sum = (chart, id) => Math.round(MoneyManager.chart(chart).data.points.reduce((a, p) => a + p.values[id], 0) * 100) / 100;
+        expect(MoneyManager.chart('in').data.points).toHaveLength(21);
+        expect(MoneyManager.chart('in').data.points.every(p => p.gran === 'day')).toBe(true);
+        expect(sum('in', 'cash')).toBe(m.M12.cash);
+        expect(sum('in', 'online')).toBe(m.M12.online);
+        expect(sum('out', 'cash')).toBe(m.M13.cash);
+        expect(sum('out', 'online')).toBe(m.M13.online);
+        expect(Math.round(sum('in', 'cash') + sum('in', 'online') - sum('out', 'cash') - sum('out', 'online'))).toBe(rupee(w.M14_net));
+        // A stacked bar's tooltip: each series shown and the total
+        const day = MoneyManager.chart('in').data.points.find(p => p.values.cash && p.values.online);
+        const tip = MoneyManager.chart('in').tipModel(day);
+        expect(tip.lines).toEqual([`Cash ${moneyText(day.values.cash, 'signed')}`, `Online / UPI ${moneyText(day.values.online, 'signed')}`,
+            `Total ${moneyText(Math.round((day.values.cash + day.values.online) * 100) / 100, 'signed')}`]);
+        expect(document.getElementById('moneyCash').open).toBe(true);
     });
 
     test('one Cash home (F62): no Cash tab; Profit shows money in and out with a link to Today › Cash; money-cash opens it there', () => {
@@ -164,7 +180,7 @@ describe('figures on screen == oracle (this month)', () => {
         expect(shown('moneyPersonal')).toBe(rupee(w.M8_personalExpenses));
         expect(shown('moneyWithdrawn')).toBe(rupee(w.M9_withdrawals));
         expect(shown('moneyKept')).toBe(rupee(w.M10_kept));
-        const cats = [...document.querySelectorAll('#moneyCategories .ins-barval')].map(el => Number(el.textContent.replace(/[^\d.-]/g, '')));
+        const cats = [...document.querySelectorAll('#moneyCategories .ins-cat-amt')].map(el => Number(el.textContent.replace(/[^\d.-]/g, '')));
         expect(cats.reduce((a, b) => a + b, 0)).toBe(rupee(w.M4_businessExpenses));
     });
 
@@ -184,7 +200,9 @@ describe('figures on screen == oracle (this month)', () => {
         const stock = O.stockReplay(data).closing;
         expect(shown('moneyWorthValue')).toBe(rupee(stock + dues.receivable + 700 + 250 - dues.payable));
         const refs = [...document.querySelectorAll('#moneyWorthTerms [data-metric-ref]')].map(el => el.dataset.metricRef);
-        expect(refs).toEqual(['S4', 'O4', 'C9', 'O3', 'M15']);
+        // The rows under the headline (D-050): stock, to receive, the drawer, bank / UPI, to pay; no second net worth
+        expect(refs).toEqual(['S4', 'O4', 'C9', 'O3']);
+        expect(document.querySelector('#moneyWorthTerms [data-input]').closest('.row').querySelector('[data-open-accounts]')).not.toBeNull();
         expect(FirebaseService.loadWorthAccounts).toHaveBeenCalledTimes(1);
     });
 
@@ -213,10 +231,10 @@ describe('comparisons and takeaways', () => {
         MoneyManager.snapshots = { '2025-10': { ...lastYear, month: '2025-10' } };
         MoneyManager.init('profit');
         const text = document.getElementById('moneyProfitCompare').textContent;
-        // 1–21 Oct last year: only day 3 counts → profit 200
+        // 1–21 Oct last year: only day 3 counts → profit 200; a year of figures, so Profit compares with last year (D-050)
         const m = moneySummary({ ...data, base: { state: {}, from: -Infinity } }, { from: OCT[0], to: OCT[1] });
-        const c = change(m.M6.total, 200);
-        expect(text).toContain(`${Math.abs(c.pct)}% vs 1–21 Oct 2025`);
+        const d = compareDelta(m.M6.total, 200);
+        expect(text).toBe(`${d.dir === 'up' ? '▲' : '▼'} ${moneyText(Math.abs(d.diff))}${d.pct === null ? '' : ` (${d.pct > 0 ? '+' : '−'}${Math.abs(d.pct)}%)`} vs 1–21 Oct 2025`);
     });
 
     test('a loss is said in words; an unknown cost is left to the caveat, said once (V2 O-18)', () => {
@@ -242,21 +260,21 @@ describe('comparisons and takeaways', () => {
         jest.spyOn(FirebaseService, 'getStockCheckpointState').mockReturnValue({ state: {}, asOf: sepStart });
         AppState.expensesHistory.push({ id: 'eSep', date: '2026-09-10', amount: 100, category: 'business', type: 'rent' });
         MoneyManager.init('profit');
-        const text = () => document.getElementById('moneyProfitCompare').textContent;
-        expect(text()).toMatch(/vs 1–21 Sep\b/);
-        // last year not loaded, no snapshot: left out
-        expect(text()).not.toContain('2025');
+        // Last year not loaded, no snapshot: Profit compares with the previous period, the same days of last month (D-050)
+        const line = () => document.getElementById('moneyProfitCompare').textContent;
+        expect(line()).toMatch(/^[▲▼＝] ₹[\d,]+( \([+−]\d+%\))? vs 1–21 Sep$/);
+        expect(document.querySelectorAll('#moneyProfitRows [data-cmp-delta]').length).toBe(4);
         setLang('hi');
         try {
             MoneyManager.render();
-            expect(text()).toContain('1–21 सितंबर से');
-            expect(text()).not.toContain('1 से 21');
+            expect(line()).toContain('1–21 सितंबर से');
         } finally {
             setLang('en');
         }
         MoneyManager.step(-1);
-        // Aug and Sep 2025 are not loaded and have no snapshot: no comparison line
-        expect(text()).toBe('');
+        // Aug is not loaded and has no snapshot (no baseline): no ▲▼ anywhere
+        expect(line()).toBe('');
+        expect(document.querySelectorAll('#money [data-cmp-delta]')).toHaveLength(0);
     });
 
     test('profit takeaways prefer last year, name the biggest item change and flag sales up / profit down', () => {
@@ -308,30 +326,76 @@ describe('comparisons and takeaways', () => {
         AppState.expensesHistory.push({ id: 'eSep', date: '2026-09-10', amount: 100, category: 'business', type: 'rent' });
         MoneyManager.init('profit');
         const text = (id) => document.getElementById(id).textContent;
+        expect(text('moneyProfitCompare')).toMatch(/vs 1–21 Sep$/);
         expect(text('moneyProfitCompare')).not.toMatch(/2025|not known/);
+        // Comparisons are Profit's (D-050)
         MoneyManager.setSection('spending');
-        expect(text('moneySpendCompare')).toMatch(/^[▲▼＝] .*(% vs 1–21 Sep|about the same as 1–21 Sep)$/);
+        expect(text('moneySpendCompare')).toBe('');
         MoneyManager.setSection('worth');
         expect(text('moneyWorthCompare')).toBe('');
     });
 
-    test('CMP-EMPTY: a period B with no bill or expense is "—", not ₹0 and a % change', () => {
+    test('CMP-EMPTY: a period B with no bill or expense gives no ▲▼ at all (not ₹0 and a % change)', () => {
+        expect(compareDelta(120, null)).toBeNull();
+        expect(compareDelta(null, 100)).toBeNull();
+        expect(compareDelta(115, 100)).toEqual({ diff: 15, dir: 'up', pct: 15 });
+        // Across a sign change or from below ₹0, a % means nothing: the ₹ change only
+        expect(compareDelta(-50, 100)).toEqual({ diff: -150, dir: 'down', pct: null });
+        expect(compareDelta(50, -100)).toEqual({ diff: 150, dir: 'up', pct: null });
+        expect(compareDelta(100, 100).dir).toBe('same');
         setInsightsContext({ preset: 'this-month', compare: 'month:2026-06' });
         MoneyManager.init('profit');
         expect(MoneyManager.figuresFor(periodRange('month:2026-06', new Date(NOW)))).toBeNull();
-        const row = (id) => [...document.querySelectorAll(`#moneyCmpTable [data-cmp-row="${id}"] td`)].map(td => td.textContent);
-        ['M1', 'M16', 'M4', 'M6', 'M14'].forEach(id => expect(row(id).slice(2)).toEqual(['—', '—', '—']));
-        expect(row('M1')[1]).not.toBe('—');
+        expect(document.getElementById('moneyProfitCompare').textContent).toBe('');
+        expect(document.querySelectorAll('#money [data-cmp-delta]')).toHaveLength(0);
+        expect(document.getElementById('moneyProfitRows').textContent).toContain('Sales');
     });
 
-    test('Today compares with yesterday and the same day last year', () => {
+    test('no comparison table (D-050): ▲▼ only on Profit, against a period B when one is chosen; Spending and Worth show none', () => {
+        setInsightsContext({ preset: 'this-month', compare: 'month:2026-09' });
+        MoneyManager.init('profit');
+        expect(document.getElementById('moneyCmpCard').hidden).toBe(true);
+        expect(document.querySelector('#money table.ins-cmp-table, #moneyProfit table')).toBeNull();
+        expect(document.getElementById('moneyProfitCompare').textContent).toMatch(/ vs Sep 2026$/);
+        expect([...document.querySelectorAll('#moneyProfitRows [data-cmp-row]')].map(r => r.dataset.cmpRow)).toEqual(['M1', 'M16', 'M4', 'M14']);
+        for (const section of ['spending', 'worth']) {
+            MoneyManager.setSection(section);
+            expect(document.getElementById('moneyCmpCard').hidden).toBe(true);
+            expect(document.querySelectorAll(`#money [data-money-pane="${section}"] [data-cmp-delta]`)).toHaveLength(0);
+            expect(document.getElementById('moneyProfitRows').closest('[hidden]')).not.toBeNull();
+        }
+        MoneyManager.setSection('spending');
+        const pane = document.getElementById('moneySpending');
+        const first = [...pane.querySelectorAll('[data-metric], #moneyCategories')].map(el => el.id);
+        expect(first.slice(0, 2)).toEqual(['moneyBusiness', 'moneyCategories']);
+        expect(pane.querySelector('table').closest('#moneyCategories')).not.toBeNull();
+        // The period row is shared by Profit and Spending; Worth has its "as of today" line instead
+        expect(document.getElementById('moneyPeriodBar').hidden).toBe(false);
+        MoneyManager.setSection('worth');
+        expect(document.getElementById('moneyPeriodBar').hidden).toBe(true);
+    });
+
+    test('Profit has no sentence about the biggest item change, not even behind the ⓘ (D-050)', () => {
+        MoneyManager.init('profit');
+        const tip = document.getElementById('moneyProfitTakeaway');
+        expect(tip.querySelectorAll('p')).toHaveLength(0);
+        expect(tip.closest('.hero-head')).not.toBeNull();
+        expect(document.getElementById('moneyProfit').textContent).not.toMatch(/Biggest (gain|drop)/);
+    });
+
+    test('the baseline: the previous period by default; last year once it has figures (Today: yesterday, then the same day last year)', () => {
         setInsightsContext({ preset: 'today' });
         MoneyManager.init('profit');
         const r = MoneyManager.range();
-        jest.spyOn(MoneyManager, 'figuresFor').mockReturnValue({ M1: 1, M4: 1, M6: 1, M14: 1, M16: 1 });
-        MoneyManager.render();
         expect(r.day).toBeTruthy();
-        expect(document.getElementById('moneyProfitCompare').textContent).toMatch(/vs yesterday.*vs same day last year/);
+        const ly = comparisonRanges(r).lastYear;
+        const figs = { M1: 1, M4: 1, M6: 1, M14: 1, M16: 1 };
+        const spy = jest.spyOn(MoneyManager, 'figuresFor').mockImplementation((x) => (x && x.from === ly.from ? null : figs));
+        MoneyManager.render();
+        expect(document.getElementById('moneyProfitCompare').textContent).toMatch(/vs yesterday$/);
+        spy.mockReturnValue(figs);
+        MoneyManager.render();
+        expect(document.getElementById('moneyProfitCompare').textContent).toMatch(/vs same day last year$/);
     });
 });
 
@@ -422,7 +486,7 @@ describe('taps, caveats and checks', () => {
         expect(document.getElementById('moneyProfitValue').textContent).toBe('—');
         expect(document.getElementById('moneyProfitTakeaway').textContent).toBe('');
         expect(document.getElementById('moneyProfitCaveats').textContent).toMatch(/Cost not known: .*Build month history/);
-        expect(document.getElementById('moneyProfitLabel').textContent).toBe('Profit');
+        expect(document.getElementById('moneyProfitLabel').textContent).toBe('Profit (earned)');
     });
 
     test('profit is "(estimate)" while some kg sold has no cost yet, and the reason is said once (O-18)', () => {
@@ -433,7 +497,7 @@ describe('taps, caveats and checks', () => {
             billTotal: 600, laborCharges: 0, grandTotal: 600, cashPayment: 600, onlinePayment: 0, dueAmount: 0, payment: { cash: 600, online: 0, due: 0, total: 600 } });
         MoneyManager.init('profit');
         const text = (id) => document.getElementById(id).textContent;
-        expect(text('moneyProfitLabel')).toBe('Profit (estimate)');
+        expect(text('moneyProfitLabel')).toBe('Profit (earned, estimate)');
         expect(text('moneyProfitEqLabel')).toBe('= Profit (estimate)');
         // One collapsed "Some items sold beyond stock: Dal": the profit estimate and the Stock check's other ₹ explained inside (D-049)
         expect(text('moneyProfitCaveats')).toMatch(/^Some items sold beyond stock: DalCost not known for 12 kg sold before it was bought; profit may be about ₹\d+ too high\.The Stock check is off by ₹\d+ for the same reason/);
@@ -445,14 +509,14 @@ describe('taps, caveats and checks', () => {
         setLang('hi');
         try {
             MoneyManager.render();
-            expect(text('moneyProfitLabel')).toBe('मुनाफ़ा (अनुमान)');
+            expect(text('moneyProfitLabel')).toBe('मुनाफ़ा (कमाया, अनुमान)');
             expect(text('moneyProfitEqLabel')).toBe('= मुनाफ़ा (अनुमान)');
         } finally {
             setLang('en');
         }
         AppState.retailSalesHistory = AppState.retailSalesHistory.filter(b => b.id !== 'rDal');
         MoneyManager.render();
-        expect(text('moneyProfitLabel')).toBe('Profit');
+        expect(text('moneyProfitLabel')).toBe('Profit (earned)');
         expect(text('moneyProfitEqLabel')).toBe('= Profit');
     });
 
@@ -520,20 +584,82 @@ describe('taps, caveats and checks', () => {
         expect(line()).toMatch(/don't add up/);
     });
 
-    test('tapping a day of the Money in and out chart opens that day\'s cash drawer', async () => {
-        const showDetails = jest.fn();
-        window.app = { nav: { showTab: jest.fn(() => Promise.resolve()) }, cashManagement: { showDetails } };
+    test('charts (D-050): a day bar and a month bar say their figures and "Open ›" opens that day or month', () => {
+        MoneyManager.init('profit');
+        const inChart = MoneyManager.chart('in');
+        const day = inChart.data.points.find(p => p.key === '2026-10-05');
+        expect(inChart.tipModel(day).date).toBe(formatDay('2026-10-05'));
+        inChart.spec.onOpen(day);
+        expect(getInsightsContext().preset).toBe('range:2026-10-05:2026-10-05');
+        expect(document.getElementById('moneyPeriodLabel').textContent).toMatch(/5 Oct/);
+        setInsightsContext({ preset: 'this-month' });
+        MoneyManager.setView('trend', 'profit');
+        expect(document.getElementById('moneyProfitChart').hidden).toBe(false);
+        expect(document.getElementById('moneySalesChart').hidden).toBe(true);
+        const profit = MoneyManager.chart('profit');
+        const sep = profit.data.points.find(p => p.key === '2026-09');
+        expect(profit.tipModel(sep).date).toBe('Sep 2026');
+        expect(profit.tipModel(sep).lines[0]).toBe(`Profit ${moneyText(sep.values.profit, 'signed')}`);
+        profit.spec.onOpen(sep);
+        expect(getInsightsContext().preset).toBe('month:2026-09');
+        expect(document.getElementById('moneyPeriodLabel').textContent).toBe('Sep 2026');
+        MoneyManager.setView('trend', 'sales');
+    });
+
+    test('Sales & purchases: a month a pair of bars (M1, M16); zoomed into the period, a day each, adding up to M1 and M16', () => {
+        MoneyManager.init('profit');
+        const chart = MoneyManager.chart('sales');
+        const m = MoneyManager.summary(MoneyManager.range(), { detail: true });
+        const oct = chart.data.points.find(p => p.key === '2026-10');
+        expect(oct.values).toEqual({ sales: m.M1.total, purchases: m.M16.total });
+        const sum = (id) => Math.round(chart.data.fine.reduce((a, p) => a + p.values[id], 0) * 100) / 100;
+        expect(chart.data.fine).toHaveLength(21);
+        expect(sum('sales')).toBe(m.M1.total);
+        expect(sum('purchases')).toBe(m.M16.total);
+        // Zoomed inside the period's days: day bars; the year view: months
+        expect(chart.points({ from: chart.data.fine[0].start, to: chart.data.fine[20].end }).every(p => p.gran === 'day')).toBe(true);
+        expect(chart.points(chart.chipWin('1y')).every(p => p.gran === 'month')).toBe(true);
+    });
+
+    test('series chips (D-050): a tap hides a series, the axis rescales to what is shown and the tooltip names only it; one always stays', () => {
+        MoneyManager.init('profit');
+        const chart = MoneyManager.chart('sales');
         try {
-            MoneyManager.init('profit');
-            const bar = document.querySelector('#moneyCashChart [data-day="2026-10-05"]');
-            bar.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            await Promise.resolve();
-            await Promise.resolve();
-            expect(window.app.nav.showTab).toHaveBeenCalledWith('cash-management');
-            expect(showDetails).toHaveBeenCalledWith('2026-10-05', { quietIfMissing: true });
+            const legend = [...document.querySelectorAll('#moneySalesChart .tc-legend [data-series]')];
+            expect(legend.map(b => [b.dataset.series, b.getAttribute('aria-pressed')])).toEqual([['sales', 'true'], ['purchases', 'true']]);
+            const pts = chart.data.points;
+            const both = chart.scaleValues(pts, chart.visible());
+            legend[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            expect([...chart.visible()]).toEqual(['purchases']);
+            expect(document.querySelector('#moneySalesChart [data-series="sales"]').getAttribute('aria-pressed')).toBe('false');
+            const only = chart.scaleValues(pts, chart.visible());
+            expect(only).toEqual(pts.map(p => p.values.purchases).filter(Number.isFinite));
+            expect(only.length).toBeLessThan(both.length);
+            const oct = pts.find(p => p.key === '2026-10');
+            expect(chart.tipModel(oct).lines).toEqual([`Purchases ${moneyText(oct.values.purchases, 'signed')}`]);
+            // The last series shown stays on
+            chart.toggle('purchases');
+            expect([...chart.visible()]).toEqual(['purchases']);
+            // Kept for the visit: the chart made again shows the same
+            MoneyManager.charts = {};
+            MoneyManager.render();
+            expect([...MoneyManager.chart('sales').visible()]).toEqual(['purchases']);
         } finally {
-            delete window.app;
+            resetSeriesForTests();
         }
+    });
+
+    test('a category row opens only that category\'s expenses (FB-CAT)', () => {
+        MoneyManager.init('spending');
+        const open = jest.spyOn(FinanceBreakdownSheet, 'open').mockImplementation(() => {});
+        const row = document.querySelector('#moneyCategories [data-category]');
+        row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect(open).toHaveBeenCalledWith('business', expect.objectContaining({ category: { type: row.dataset.category, label: row.querySelector('th').textContent } }));
+        const fin = MoneyManager.summary(MoneyManager.range(), { detail: true }).finance;
+        const b = categoryBreakdown(buildBreakdown(fin, 'business'), row.dataset.category);
+        expect(b.rows.length).toBeGreaterThan(0);
+        expect(b.rows.every(r => r.type === row.dataset.category)).toBe(true);
+        expect(b.value).toBe(Number(row.querySelector('.ins-cat-amt').textContent.replace(/[^\d.-]/g, '')));
     });
 
     test('a withdrawal saved without a purpose stores a code, shown in the app language; old "Personal Use" too', () => {
@@ -629,7 +755,6 @@ describe('#92 sign-off fixes', () => {
         expect(document.getElementById('moneyPeriodLabel').textContent).toBe('Today, 21 Oct');
         expect(shown('moneySales')).toBe(rupee(O.metrics(data, DAYS(21, 22)).M1_sales));
         expect(shown('moneyProfitValue')).toBe(rupee(O.metrics(data, DAYS(21, 22)).M6_profit));
-        expect(document.getElementById('moneyProfitCompare').textContent).toMatch(/yesterday/);
         MoneyManager.setPreset('this-week');
         // 21 Oct 2026 is a Wednesday: Monday 19 Oct to today
         expect(document.getElementById('moneyPeriodLabel').textContent).toBe('This week, 19 Oct – 21 Oct');
@@ -883,7 +1008,7 @@ describe('stale month snapshots (a bill of an older month changed after the snap
         expect(document.querySelector('#moneyBuildHistory button')).not.toBeNull();
         MoneyManager.snapshots = { '2025-10': doc };
         MoneyManager.render();
-        expect(text('moneyProfitCompare')).toMatch(/% vs 1–21 Oct 2025/);
+        expect(text('moneyProfitCompare')).toMatch(/ vs 1–21 Oct 2025$/);
         expect(text('moneyBuildHistory')).not.toContain(t('ui.money.stale_hint'));
     });
 
@@ -897,7 +1022,7 @@ describe('stale month snapshots (a bill of an older month changed after the snap
         MoneyManager.staleSeen = {};
         MoneyManager.listenSnapshots();
         MoneyManager.init('profit');
-        expect(document.getElementById('moneyProfitCompare').textContent).toMatch(/% vs 1–21 Oct 2025/);
+        expect(document.getElementById('moneyProfitCompare').textContent).toMatch(/ vs 1–21 Oct 2025$/);
         window.dispatchEvent(new CustomEvent('aadhat:monthstale', { detail: { months: ['2025-10'], at: 77 } }));
         expect(MoneyManager.snapshots['2025-10']).toMatchObject({ stale: true, staleAt: 77, m: doc.m });
         expect(MoneyManager.staleSeen['2025-10']).toBe(NOW);
@@ -1083,12 +1208,18 @@ describe('what each role sees (Roles & access)', () => {
         expect(spendText()).toMatch(/for every ₹100 of sales/);
         expect(spendText()).not.toMatch(/personal|profit/i);
     });
-    test('the cash takeaway never compares with the profit (O-3), for the owner or without profit', () => {
+    test('no sentences about money in and out on the page (D-050); without profit, no profit row in the table', () => {
         MoneyManager.init('cash');
-        expect(document.getElementById('moneyCashTakeaway').textContent).not.toMatch(/profit|still owed/i);
+        expect(document.getElementById('moneyCashTakeaway')).toBeNull();
+        expect(document.getElementById('moneyCash').textContent).not.toMatch(/Biggest|Tap a day/);
+        expect(document.querySelector('#money [data-view="trend:profit"]').hidden).toBe(false);
         asMember({ profit: false });
-        MoneyManager.render();
-        expect(document.getElementById('moneyCashTakeaway').textContent).not.toMatch(/profit/i);
+        MoneyManager.setView('trend', 'profit');
+        // Without the profit switch: no Profit view, Sales & purchases stays; the rows stay
+        expect(document.querySelector('#money [data-view="trend:profit"]').hidden).toBe(true);
+        expect(document.getElementById('moneySalesChart').hidden).toBe(false);
+        expect(document.querySelector('#moneyProfitRows [data-cmp-row="M14"]')).not.toBeNull();
+        MoneyManager.views = { trend: 'sales', flow: 'in' };
     });
     test('Worth without stock value: no stock row (S4), no net worth (M15)', async () => {
         jest.spyOn(FirebaseService, 'loadCashSessionsBetween').mockResolvedValue([]);
@@ -1105,7 +1236,8 @@ describe('what each role sees (Roles & access)', () => {
         AppState.settings = { roleAccess: { staff: { finance: true, stockValue: true } } };
         MoneyManager.render();
         const again = [...document.querySelectorAll('#moneyWorthTerms [data-metric-ref]')].map(el => el.dataset.metricRef);
-        expect(again).toEqual(expect.arrayContaining(['S4', 'M15']));
+        expect(again).toEqual(expect.arrayContaining(['S4']));
+        expect(document.getElementById('moneyWorthValue').textContent).not.toBe('—');
     });
 });
 
@@ -1637,6 +1769,31 @@ describe('Money › Worth bank book (BANK-1…BANK-4) and net worth since last m
         MoneyManager.render();
         const line = document.querySelector('#moneyWorthCompare [data-metric="M15-SINCE"]');
         expect(line.textContent).toBe('▲ ' + t('ui.money.worth_since', { amount: formatRupees(2500), day: formatDay(new Date(new Date(NOW).getFullYear(), new Date(NOW).getMonth(), 1), { year: false }) }));
+    });
+
+    test('M15-TREND: net worth over time, a line from the snapshots\' net worth to now; not for those who don\'t see the accounts', async () => {
+        await openWorth({ a1: { name: 'Bank', balance: 100, type: 'asset', asOf: TODAY } });
+        const at = (m) => new Date(new Date(NOW).getFullYear(), new Date(NOW).getMonth() - m, 0, 20).getTime();
+        const key = (ms) => toLocalISODate(new Date(ms)).slice(0, 7);
+        MoneyManager.snapshots = { [key(at(2))]: { m: { W: 1000, Wt: at(2) } }, [key(at(1))]: { m: { W: 1500, Wt: at(1) } } };
+        MoneyManager.render();
+        const worth = shown('moneyWorthValue');
+        expect(document.getElementById('moneyWorthTrend').hidden).toBe(false);
+        const chart = MoneyManager.chart('worth');
+        expect(chart.data.points.map(p => p.values.worth)).toEqual([1000, 1500, worth]);
+        expect(chart.tipModel(chart.data.points[2])).toEqual({ date: 'Now', lines: [`Net worth ${moneyText(worth, 'signed')}`] });
+        // ← → step through the points of a line (new objects on each call) by key
+        chart.win = chart.chipWin('all');
+        chart.hover = null;
+        chart.onKey({ key: 'ArrowLeft', preventDefault() {} });
+        expect(chart.hoverPoint().key).toBe('now');
+        chart.onKey({ key: 'ArrowLeft', preventDefault() {} });
+        expect(chart.hoverPoint().key).toBe(key(at(1)));
+        // A role with stock value but not the accounts: the snapshots' net worth counts the accounts, so no line
+        AppState.userRole = 'staff';
+        AppState.settings = { roleAccess: { staff: { finance: true, stockValue: true } } };
+        MoneyManager.render();
+        expect(document.getElementById('moneyWorthTrend').hidden).toBe(true);
     });
 
     test('F10: the current month\'s snapshot keeps net worth as of its save; an older month keeps the one it had', async () => {

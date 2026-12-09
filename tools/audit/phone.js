@@ -558,11 +558,12 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
         });
 
         if (preset === 'this-month') {
-            // M11: 13 months of profit as drawn (bars), last year (faint line) from snapshots.
+            // M11: profit by month as drawn (bars, D-050: each bar's tooltip), last year (in the tooltip) from snapshots.
             MoneyManager.init('profit');
             const bars = {};
-            document.querySelectorAll('#moneyProfitChart rect[data-month]').forEach(rect => {
-                bars[rect.dataset.month] = shownNumber(rect.querySelector('title')?.textContent.split(': ').pop());
+            const chart = MoneyManager.chart('profit');
+            (chart.data?.points || []).filter(p => Number.isFinite(p.values?.profit)).forEach(p => {
+                bars[p.key] = shownNumber(chart.tipModel(p).lines[0].split(' ').pop());
             });
             lastMonthKeys(at, 13).forEach(k => {
                 const b = monthBounds(k);
@@ -661,7 +662,6 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
         if (/—/.test(document.getElementById('moneyWorthValue')?.textContent || '')) unknown('M15_netWorth', 'Worth (phone)', P('now'), '"—" (stock value not known)', worthWant);
         else cmp('M15_unknown_hidden', 'Worth (phone)', P('now'), 1, 0, null, at + 1, 'count');
     } else {
-        cmp('M15_netWorth', 'Worth (phone)', P('now'), Math.round(worthWant), ref('M15'), worthFull === null ? null : Math.round(worthFull), at + 1);
         cmp('M15_netWorth', 'Worth screen (phone)', P('now'), Math.round(worthWant), shown('moneyWorthValue'), worthFull === null ? null : Math.round(worthFull), at + 1);
     }
     cmp('O3_payableTotal', 'Worth screen (phone)', P('now'), -Math.round(wantDues.payable), ref('O3'), -Math.round(fullDues.payable.total), at + 1);

@@ -149,3 +149,29 @@ test('chart greys come from the theme tokens and are redrawn when the theme or m
         root.removeProperty('--line');
     }
 });
+describe('the item rate chart legend (D-050)', () => {
+    test('"Your rate now" is one line above the chart, only the kinds with a rate; the legend chips carry no ₹; a style key names the lines', () => {
+        const html = fs.readFileSync(path.join(__dirname, '../../templates/rate-trends.html'), 'utf8');
+        document.body.innerHTML = html;
+        RateTrendsManager.series = { purchase: { current: 20 }, retail: { current: null }, wholesale: { current: 21.84 } };
+        RateTrendsManager.renderCurrentRates();
+        const line = document.getElementById('rtRateNow');
+        expect(line.hidden).toBe(false);
+        expect(line.textContent).toBe('Your rate now: Purchase ₹20 · Wholesale ₹21.8');
+        expect([...document.querySelectorAll('[data-rt-group="kinds"]')].map(b => b.textContent.trim())).toEqual(['Purchase', 'Retail', 'Wholesale']);
+        expect(document.querySelector('[data-rt-group="lines"]')).toBeNull();
+        expect(document.querySelector('.rt-style-key').textContent.replace(/\s+/g, ' ').trim()).toBe('From bills · Your rate');
+        setLang('hi');
+        try {
+            applyTranslations(document.body);
+            RateTrendsManager.renderCurrentRates();
+            expect(document.querySelector('.rt-style-key').textContent.replace(/\s+/g, ' ').trim()).toBe('बिल से · आपका रेट');
+            expect(line.textContent).toMatch(/^आपका रेट अभी: /);
+        } finally {
+            setLang('en');
+        }
+        RateTrendsManager.series = { purchase: { current: null } };
+        RateTrendsManager.renderCurrentRates();
+        expect(line.hidden).toBe(true);
+    });
+});

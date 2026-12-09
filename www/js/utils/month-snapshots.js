@@ -150,6 +150,27 @@ export function worthSince(doc, worth) {
 }
 
 /**
+ * M15-TREND (D-050): net worth over time for its line chart: the net worth each month's snapshot kept (`m.W`, true at
+ * `m.Wt`; a month over keeps the last one saved in it), oldest first, then the one now. Only what is already loaded.
+ * @param {?Object<string, ?Rec>} snapshots month key → snapshot
+ * @param {?number} worth M15 now (null: not known, left out)
+ * @param {number} now
+ * @returns {Array<{key: string, start: number, end: number, value: number}>}
+ */
+export function worthSeries(snapshots, worth, now) {
+    const known = typeof worth === 'number' && Number.isFinite(worth);
+    const out = Object.entries(snapshots || {})
+        .map(([k, doc]) => ({ k, w: doc?.m?.W, at: doc?.m?.Wt }))
+        .filter(x => typeof x.w === 'number' && Number.isFinite(x.w) && typeof x.at === 'number' && Number.isFinite(x.at) && x.at < now)
+        // This month's point is the one now
+        .filter(x => !known || monthKeyOf(x.at) !== monthKeyOf(now))
+        .sort((a, b) => a.at - b.at)
+        .map(x => ({ key: x.k, start: x.at, end: x.at, value: x.w }));
+    if (known) out.push({ key: 'now', start: now, end: now, value: Math.round(/** @type {number} */ (worth)) });
+    return out;
+}
+
+/**
  * Every customer of a snapshot's month, or null when the stored list was cut to the top
  * TOP_PARTIES (m.Cc = how many there were; older snapshots without it count as cut when full).
  * @param {?Rec} doc

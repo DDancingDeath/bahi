@@ -84,7 +84,8 @@
 .rt-tip .rt-sw-retail { background: var(--chart-retail); }
 .rt-tip .rt-sw-wholesale { background: var(--chart-wholesale); }
 .rt-tip .rt-sw-year { background: var(--c); }
-.rt-cur { font-weight: var(--w-strong); }
+.rt-rate-now { margin: 0 0 var(--sp-2); }
+.rt-style-key { margin: var(--sp-1) 0 0; font-size: var(--fs-caption); }
 .rt-line-solid { border-top-width: 3px; }
 .rt-line-thin { border-top-width: 1px; }
 

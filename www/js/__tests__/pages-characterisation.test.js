@@ -377,8 +377,13 @@ describe('Money screen, pinned (M1–M18, net worth, day chart)', () => {
             MoneyManager.render();
         }
         got.texts = leafTexts(document.getElementById('money'));
-        got.cashChart = document.getElementById('moneyCashChart').innerHTML;
-        got.profitChart = squash(document.getElementById('moneyProfitChart').textContent);
+        // The charts (D-050) are canvas: their bars, as each one's tooltip says them
+        const tips = (name) => (MoneyManager.chart(name).data?.points || []).map(p => squash([MoneyManager.chart(name).tipModel(p).date, ...MoneyManager.chart(name).tipModel(p).lines].join(' ')));
+        got.inChart = tips('in');
+        got.outChart = tips('out');
+        got.salesChart = tips('sales');
+        got.profitChart = tips('profit');
+        got.worthChart = tips('worth');
         got.accountsTotal = MoneyManager.accountsTotal();
         got.sessionsAsked = asked;
         pin(`money.${name}`, got);
@@ -394,7 +399,7 @@ describe('Money screen, pinned (M1–M18, net worth, day chart)', () => {
             got.presets[preset] = {
                 label: document.getElementById('moneyPeriodLabel').textContent,
                 net: document.getElementById('moneyNetCash').textContent,
-                chart: squash(document.getElementById('moneyCashChart').textContent)
+                chart: ['in', 'out'].map(c => (MoneyManager.chart(c).data?.points || []).map(p => `${p.key} ${p.values.cash} ${p.values.online}`).join(' ')).join(' | ')
             };
         }
         setInsightsContext({ preset: 'this-month' });

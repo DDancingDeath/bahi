@@ -1,24 +1,31 @@
 /**
  * @fileoverview Rate trends charts (D-043): the rate chart and the kg chart on one time axis, drawn on canvas.
- * Range chips, pinch / drag / Ctrl+wheel / drag-select zoom, and one tooltip and crosshair shared by both charts.
- * A vertical swipe on a phone still scrolls the page (touch-action: pan-y); a sideways drag pans.
+ * Range chips, pinch / drag / Ctrl+wheel / drag-select zoom (ui/chart-gestures.js, shared with Money's charts), and one
+ * tooltip and crosshair shared by both charts.
  * Data and maths are in utils/rate-chart.js.
  * @module ui/rate-chart-view
  */
 
 import {
-    DAY_MS, chipWindow, clampWindow, inWindow, mixedPoints, niceScale, panWindow, pickGranularity, timeTicks, tipModel, zoomWindow
+    DAY_MS, chipWindow, clampWindow, inWindow, mixedPoints, niceScale, pickGranularity, timeTicks, tipModel
 } from '../utils/rate-chart.js';
 import { Helpers } from '../utils/helpers.js';
 import { formatRupees } from '../utils/money.js';
 import { t, getLang } from '../i18n/index.js';
+import { ChartGestures } from './chart-gestures.js';
+import { visibleSeries, toggleSeries } from './chart-series.js';
 
 const esc = (v) => Helpers.escapeHtml(v == null ? '' : String(v));
 const token = (name) => (typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue(name).trim() : '');
 const KINDS = ['purchase', 'retail', 'wholesale'];
 const KIND_KEYS = { purchase: 'ui.trends.purchase', retail: 'ui.trends.retail', wholesale: 'ui.trends.wholesale' };
-const LONG_PRESS_MS = 350;
-const SLOP_PX = 8;
+/** The series chips (D-050): which rates (Purchase | Retail | Wholesale) and kg (Bought | Sold); one of each group stays on. */
+const SERIES = {
+    kinds: [{ id: 'purchase' }, { id: 'retail' }, { id: 'wholesale' }],
+    kg: [{ id: 'bought' }, { id: 'sold' }]
+};
+/** Both line styles are always drawn: from bills (thick) and your rate (thin); the legend's style key says which is which. */
+const BOTH_LINES = new Set(['actual', 'set']);
 const MIN_SPAN = { day: 5 * DAY_MS, other: 14 * DAY_MS };
 const PAD = { right: 10, lineTop: 10, barTop: 12, bottom: 22 };
 
@@ -28,6 +35,7 @@ const kgAxis = (v) => (v >= 100000 ? `${(v / 100000).toLocaleString('en-IN', { m
 const rateAxisFor = (scale) => (v) => formatRupees(v, scale.decimals ? { decimals: scale.decimals } : {});
 
 export const RateChartView = {
+    ...ChartGestures,
     /** @type {?Object} */ data: null,
     chip: null,
     win: null,
@@ -45,6 +53,14 @@ export const RateChartView = {
      */
     setData(data) {
         this.data = data;
+        this.syncSeries();
+        if (!this.seriesBound && typeof document !== 'undefined') {
+            this.seriesBound = true;
+            document.addEventListener('click', (e) => {
+                const b = e.target.closest?.('[data-rt-series]');
+                if (b) this.toggleSeries(b.dataset.rtGroup, b.dataset.rtSeries);
+            });
+        }
         if (!this.chip) this.chip = isDesktop() ? '1y' : '6m';
         this.hover = null;
         this.pinned = false;
@@ -159,11 +175,14 @@ export const RateChartView = {
     rateValues(pts) {
         const d = this.data;
         const vals = [];
-        pts.forEach(p => KINDS.forEach(k => {
-            if (p.actual[k] !== null) vals.push(p.actual[k]);
-            if (p.set[k] !== null) vals.push(p.set[k]);
+        const lines = BOTH_LINES;
+        const kinds = this.kinds();
+        pts.forEach(p => kinds.forEach(k => {
+            if (lines.has('actual') && p.actual[k] !== null) vals.push(p.actual[k]);
+            if (lines.has('set') && p.set[k] !== null) vals.push(p.set[k]);
         }));
-        KINDS.forEach(k => (d?.steps?.[k] || []).forEach((s, i, arr) => {
+        if (!lines.has('set')) return vals;
+        kinds.forEach(k => (d?.steps?.[k] || []).forEach((s, i, arr) => {
             const end = i + 1 < arr.length ? arr[i + 1].at : d.now;
             if (s.rate !== null && end > Math.max(this.win.from, d.cutoffMs) && s.at < this.win.to && d.cutoffMs > 0) vals.push(s.rate);
         }));
@@ -180,7 +199,8 @@ export const RateChartView = {
         if (!rate || !kg) return;
         const vals = this.rateValues(pts);
         if (!vals.length) this.noData(rc, 'ui.trends.no_data');
-        const kgMax = Math.max(0, ...pts.map(p => Math.max(p.kgBought, p.kgSold)));
+        const kgOn = this.shown('kg');
+        const kgMax = Math.max(0, ...pts.map(p => Math.max(kgOn.has('bought') ? p.kgBought : 0, kgOn.has('sold') ? p.kgSold : 0)));
         if (!(kgMax > 0)) this.noData(kc, this.data.kgNote || 'ui.trends.no_data');
         if (!vals.length && !(kgMax > 0)) return this.renderTip();
         const lo = Math.min(...vals, Infinity);
@@ -244,8 +264,10 @@ export const RateChartView = {
         const d = this.data;
         const { y, plotH } = this.axes(c, L, scale, PAD.lineTop, rateAxisFor(scale));
         this.clip(ctx, L, PAD.lineTop, plotH);
-        // The margin band between the actual buy and sell rates: green while selling above cost, red below
-        for (let i = 0; i + 1 < pts.length; i++) {
+        const lines = BOTH_LINES;
+        const kinds = this.kinds();
+        // The margin band between the actual buy and sell rates: green while selling above cost, red below (all actual rates shown)
+        for (let i = 0; lines.has('actual') && kinds.length === KINDS.length && i + 1 < pts.length; i++) {
             const a = pts[i];
             const b = pts[i + 1];
             if (b.start !== a.end || a.sell === null || b.sell === null || a.actual.purchase === null || b.actual.purchase === null) continue;
@@ -261,8 +283,8 @@ export const RateChartView = {
             ctx.fill();
         }
         // Set rate (Items & rates): a thin step line from when Bahi started recording it
-        if (d.cutoffMs > 0) {
-            KINDS.forEach(k => {
+        if (d.cutoffMs > 0 && lines.has('set')) {
+            kinds.forEach(k => {
                 const steps = d.steps?.[k] || [];
                 ctx.strokeStyle = d.colors[k];
                 ctx.lineWidth = 1.25;
@@ -282,7 +304,7 @@ export const RateChartView = {
         }
         // Actual rate from bills: the main line, a gap where a period has no bills
         const spacing = pts.length > 1 ? L.plotW / pts.length : L.plotW;
-        KINDS.forEach(k => {
+        (lines.has('actual') ? kinds : []).forEach(k => {
             ctx.strokeStyle = d.colors[k];
             ctx.fillStyle = d.colors[k];
             ctx.lineWidth = 2.25;
@@ -309,7 +331,7 @@ export const RateChartView = {
         // Sold below cost: a small red mark at the foot of the plot
         ctx.fillStyle = token('--negative');
         pts.forEach(p => {
-            if (!(p.margin < 0)) return;
+            if (!(p.margin < 0) || !lines.has('actual') || kinds.length < KINDS.length) return;
             const x = L.x(this.mid(p));
             const base = PAD.lineTop + plotH;
             ctx.beginPath();
@@ -319,7 +341,7 @@ export const RateChartView = {
             ctx.closePath();
             ctx.fill();
         });
-        this.drawOverlay(ctx, L, PAD.lineTop, plotH, (p) => KINDS.map(k => [p.actual[k], d.colors[k]]).filter(([v]) => v !== null).map(([v, col]) => [y(v), col]));
+        this.drawOverlay(ctx, L, PAD.lineTop, plotH, (p) => (lines.has('actual') ? kinds : []).map(k => [p.actual[k], d.colors[k]]).filter(([v]) => v !== null).map(([v, col]) => [y(v), col]));
         ctx.restore();
     },
 
@@ -335,10 +357,16 @@ export const RateChartView = {
             const slot = x1 - x0;
             const barW = Math.max(1, Math.min(18, slot * 0.4));
             const cx = (x0 + x1) / 2;
-            ctx.fillStyle = d.colors.bought;
-            ctx.fillRect(cx - barW - 0.5, y(p.kgBought), barW, base - y(p.kgBought));
-            ctx.fillStyle = d.colors.sold;
-            ctx.fillRect(cx + 0.5, y(p.kgSold), barW, base - y(p.kgSold));
+            const kg = this.shown('kg');
+            const both = kg.size === 2;
+            if (kg.has('bought')) {
+                ctx.fillStyle = d.colors.bought;
+                ctx.fillRect(both ? cx - barW - 0.5 : cx - barW / 2, y(p.kgBought), barW, base - y(p.kgBought));
+            }
+            if (kg.has('sold')) {
+                ctx.fillStyle = d.colors.sold;
+                ctx.fillRect(both ? cx + 0.5 : cx - barW / 2, y(p.kgSold), barW, base - y(p.kgSold));
+            }
         });
         this.drawOverlay(ctx, L, PAD.barTop, plotH, () => []);
         ctx.restore();
@@ -393,15 +421,21 @@ export const RateChartView = {
             return;
         }
         const m = tipModel(p, getLang());
-        const rows = m.rows.filter(r => r.set || r.actual).map(r => {
+        const lines = BOTH_LINES;
+        const kinds = this.kinds();
+        const kgOn = this.shown('kg');
+        // Only the series shown (D-050)
+        const rows = m.rows.filter(r => kinds.includes(r.kind)).map(r => ({ ...r, set: lines.has('set') ? r.set : null, actual: lines.has('actual') ? r.actual : null }))
+            .filter(r => r.set || r.actual).map(r => {
+            // "Purchase: bills ₹21.4 · your rate ₹20.0"
             const parts = [];
-            if (r.set) parts.push(esc(t('ui.trends.tip_set', { rate: r.set })));
-            if (r.actual) parts.push(esc(t('ui.trends.tip_actual', { rate: r.actual })) + (r.gap ? ` <span class="rt-tip-gap">(${esc(r.gap)})</span>` : ''));
-            return `<div class="rt-tip-line"><i class="rt-sw-${esc(r.kind)}"></i><span class="rt-tip-kind">${esc(t(KIND_KEYS[r.kind]))}</span> <span>${parts.join(' · ')}</span></div>`;
+            if (r.actual) parts.push(t('ui.trends.tip_actual', { rate: r.actual }));
+            if (r.set) parts.push(t('ui.trends.tip_set', { rate: r.set }));
+            return `<div class="rt-tip-line"><i class="rt-sw-${esc(r.kind)}"></i>${esc(t('ui.trends.tip_kind', { kind: t(KIND_KEYS[r.kind]), parts: parts.join(' · ') }))}</div>`;
         }).join('');
         tip.innerHTML = `<div class="rt-tip-date">${esc(m.date)}</div>${rows}
-            ${m.margin ? `<div class="rt-tip-line rt-tip-margin${p.margin < 0 ? ' rt-neg' : ''}">${esc(t('ui.trends.tip_margin', { rate: m.margin }))}</div>` : ''}
-            <div class="rt-tip-line rt-tip-kg">${esc(t('ui.trends.bought'))} ${esc(m.bought)} · ${esc(t('ui.trends.sold'))} ${esc(m.sold)}</div>`;
+            ${m.margin && lines.has('actual') && kinds.length === KINDS.length ? `<div class="rt-tip-line rt-tip-margin${p.margin < 0 ? ' rt-neg' : ''}">${esc(t('ui.trends.tip_margin', { rate: m.margin }))}</div>` : ''}
+            <div class="rt-tip-line rt-tip-kg">${[kgOn.has('bought') ? `${esc(t('ui.trends.bought'))} ${esc(m.bought)}` : '', kgOn.has('sold') ? `${esc(t('ui.trends.sold'))} ${esc(m.sold)}` : ''].filter(Boolean).join(' · ')}</div>`;
         tip.hidden = false;
         const wrap = tip.parentElement;
         const canvas = document.getElementById('rtRateChart');
@@ -414,196 +448,31 @@ export const RateChartView = {
         tip.style.setProperty('--tip-y', `${Math.round((canvas?.offsetTop || 0) + 4)}px`);
     },
 
-    // ---------- gestures ----------
-
-    bind() {
-        if (this.bound) return;
-        const wrap = document.getElementById('rtZoom');
-        if (!wrap) return;
-        this.bound = true;
-        this.canvases().forEach(c => {
-            if (!c) return;
-            c.addEventListener('pointerdown', (e) => this.onDown(e, c));
-            c.addEventListener('pointermove', (e) => this.onMove(e, c));
-            c.addEventListener('pointerup', (e) => this.onUp(e, c));
-            c.addEventListener('pointercancel', (e) => this.onCancel(e));
-            c.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !this.gesture && !this.pinned) this.setHover(null); });
-            c.addEventListener('wheel', (e) => this.onWheel(e, c), { passive: false });
-            c.addEventListener('dblclick', () => this.reset());
-            c.addEventListener('keydown', (e) => this.onKey(e));
-        });
-        document.addEventListener('pointerdown', (e) => {
-            if (this.pinned && !wrap.contains(e.target)) { this.pinned = false; this.setHover(null); }
-        });
+    zoomWrap() {
+        return document.getElementById('rtZoom');
     },
 
-    localX(e, c) {
-        return e.clientX - c.getBoundingClientRect().left;
+    /** The series shown in a group (kinds, lines, kg), kept for the visit. */
+    shown(group) {
+        return visibleSeries(`rt-${group}`, SERIES[group]);
     },
 
-    timeAt(e, c) {
-        const L = this.lastLayout;
-        return L ? L.t(this.localX(e, c)) : null;
+    /** A series chip: hides or shows that series; the axes rescale and the tooltip follows. */
+    toggleSeries(group, id) {
+        if (!SERIES[group]) return;
+        toggleSeries(`rt-${group}`, SERIES[group], id);
+        this.syncSeries();
+        this.draw();
     },
 
-    setHover(tm) {
-        this.hover = tm;
-        this.schedule();
+    syncSeries() {
+        document.querySelectorAll('[data-rt-series]').forEach(b => b.setAttribute('aria-pressed', String(this.shown(b.dataset.rtGroup).has(b.dataset.rtSeries))));
     },
 
-    onDown(e, c) {
-        this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (this.pointers.size === 2) {
-            clearTimeout(this.gesture?.timer);
-            const [a, b] = [...this.pointers.values()];
-            this.gesture = { mode: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y), win: { ...this.win }, at: this.timeAt({ clientX: (a.x + b.x) / 2 }, c) };
-            return;
-        }
-        if (this.pointers.size > 2) return;
-        const g = { mode: null, x: e.clientX, y: e.clientY, t0: Date.now(), win: { ...this.win }, type: e.pointerType, x0: this.localX(e, c), x1: this.localX(e, c), c };
-        if (e.pointerType === 'mouse') {
-            if (e.button !== 0) return;
-            g.mode = 'press';
-        } else {
-            g.timer = setTimeout(() => {
-                if (this.gesture === g && !g.mode) {
-                    g.mode = 'scrub';
-                    this.pinned = true;
-                    this.setHover(this.timeAt(e, c));
-                }
-            }, LONG_PRESS_MS);
-        }
-        this.gesture = g;
-    },
-
-    onMove(e, c) {
-        if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        const g = this.gesture;
-        if (!g) {
-            if (e.pointerType === 'mouse' && !this.pinned) this.setHover(this.timeAt(e, c));
-            return;
-        }
-        if (g.mode === 'pinch') {
-            const [a, b] = [...this.pointers.values()];
-            if (!a || !b) return;
-            const dist = Math.hypot(a.x - b.x, a.y - b.y);
-            if (dist > 10 && g.dist > 10) this.setWindow(zoomWindow(g.win, g.dist / dist, g.at, this.bounds()));
-            e.preventDefault();
-            return;
-        }
-        const dx = e.clientX - g.x;
-        const dy = e.clientY - g.y;
-        if (g.mode === 'press' && Math.abs(dx) > SLOP_PX) {
-            g.mode = 'select';
-            c.setPointerCapture?.(e.pointerId);
-        }
-        if (g.mode === 'select') {
-            g.x1 = this.localX(e, c);
-            this.setHover(this.timeAt(e, c));
-            return;
-        }
-        if (e.pointerType === 'mouse') {
-            if (!this.pinned) this.setHover(this.timeAt(e, c));
-            return;
-        }
-        if (!g.mode && (Math.abs(dx) > SLOP_PX || Math.abs(dy) > SLOP_PX)) {
-            clearTimeout(g.timer);
-            if (Math.abs(dx) > Math.abs(dy)) {
-                g.mode = 'pan';
-                c.setPointerCapture?.(e.pointerId);
-            } else {
-                this.gesture = null;
-                return;
-            }
-        }
-        if (g.mode === 'pan') {
-            const L = this.lastLayout;
-            if (!L) return;
-            const span = g.win.to - g.win.from;
-            this.setWindow(panWindow(g.win, -(dx / L.plotW) * span, this.bounds()));
-        } else if (g.mode === 'scrub') {
-            this.setHover(this.timeAt(e, c));
-        }
-    },
-
-    onUp(e, c) {
-        this.pointers.delete(e.pointerId);
-        const g = this.gesture;
-        if (!g) return;
-        clearTimeout(g.timer);
-        if (g.mode === 'pinch') {
-            if (this.pointers.size === 0) this.gesture = null;
-            return;
-        }
-        this.gesture = null;
-        if (g.mode === 'select') {
-            const L = this.lastLayout;
-            if (L && Math.abs(g.x1 - g.x0) > 10) {
-                const a = L.t(Math.min(g.x0, g.x1));
-                const b = L.t(Math.max(g.x0, g.x1));
-                this.setWindow({ from: a, to: b });
-            }
-            this.schedule();
-            return;
-        }
-        if (!g.mode && e.pointerType !== 'mouse') {
-            // A tap shows the values there; a second tap on the same point hides them
-            const tm = this.timeAt(e, c);
-            const before = this.hoverPoint();
-            this.hover = tm;
-            const now = this.hoverPoint();
-            if (this.pinned && before && now && before.key === now.key) {
-                this.pinned = false;
-                this.setHover(null);
-            } else {
-                this.pinned = true;
-                this.setHover(tm);
-            }
-        } else if (g.mode === 'press') {
-            this.pinned = !this.pinned;
-            this.setHover(this.timeAt(e, c));
-        }
-    },
-
-    onCancel(e) {
-        this.pointers.delete(e.pointerId);
-        clearTimeout(this.gesture?.timer);
-        this.gesture = null;
-        this.schedule();
-    },
-
-    onWheel(e, c) {
-        // Plain wheel scrolls the page; Ctrl / ⌘ + wheel (and a trackpad pinch) zooms; a sideways scroll pans
-        if (e.ctrlKey || e.metaKey) {
-            e.preventDefault();
-            const at = this.timeAt(e, c);
-            if (at !== null) this.setWindow(zoomWindow(this.win, Math.exp(e.deltaY * 0.01), at, this.bounds()));
-        } else if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && this.lastLayout) {
-            e.preventDefault();
-            const span = this.win.to - this.win.from;
-            this.setWindow(panWindow(this.win, (e.deltaX / this.lastLayout.plotW) * span, this.bounds()));
-        }
-    },
-
-    onKey(e) {
-        const pts = this.points();
-        if (!pts.length) return;
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-            e.preventDefault();
-            const cur = this.hoverPoint();
-            let i = cur ? pts.indexOf(cur) : pts.length - 1;
-            if (cur) i += e.key === 'ArrowLeft' ? -1 : 1;
-            i = Math.max(0, Math.min(pts.length - 1, i));
-            this.pinned = true;
-            this.setHover(this.mid(pts[i]));
-        } else if (e.key === '+' || e.key === '=' || e.key === '-') {
-            e.preventDefault();
-            const at = this.hover ?? (this.win.from + this.win.to) / 2;
-            this.setWindow(zoomWindow(this.win, e.key === '-' ? 1.5 : 1 / 1.5, at, this.bounds()));
-        } else if (e.key === 'Escape') {
-            this.pinned = false;
-            this.setHover(null);
-        }
+    /** The rate kinds drawn: those shown. */
+    kinds() {
+        const on = this.shown('kinds');
+        return KINDS.filter(k => on.has(k));
     },
 
     /** Shows the values at an instant (a callout was tapped). */
