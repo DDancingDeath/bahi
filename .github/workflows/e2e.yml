@@ -4,8 +4,13 @@
 # Required status check for branch protection: "Playwright E2E (emulators)"
 # (the `e2e` job below). It passes when the shards passed, or when the PR does
 # not change the app (docs-only / tools-only PRs skip the shards), so it can be
-# required on every PR. The shard jobs ("E2E shard N/3") are not stable names to
+# required on every PR. The shard jobs ("E2E shard N/6") are not stable names to
 # require.
+#
+# Shards are balanced by run time (tools/ci/e2e-shard.js, times in
+# tests/e2e/shard-timings.json), not Playwright's equal-count --shard. The
+# browser, the emulator jars and npm are cached, and apt runs only when a system
+# package Chromium needs is missing from the runner.
 #
 # App paths (keep in sync with AGENTS.md): www/**, firestore.rules,
 # firestore.indexes.json, firebase.json, scripts/happa-config.js, tests/e2e/**,
@@ -65,15 +70,15 @@ jobs:
           fi
 
   shard:
-    name: E2E shard ${{ matrix.shard }}/3
+    name: E2E shard ${{ matrix.shard }}/6
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -98,10 +103,16 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.v.outputs.playwright }}-chromium-shell
       - name: Install Playwright browser
         if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps --only-shell chromium
-      - name: Install Playwright system packages
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: npx playwright install --only-shell chromium
+      # The runner image usually has every package already; apt-get update alone
+      # can take minutes on a slow mirror, so only install what's missing.
+      - name: Playwright system packages (apt only if missing)
+        run: |
+          if npx playwright install-deps --dry-run chromium; then
+            echo "All system packages present: no apt."
+          else
+            npx playwright install-deps chromium
+          fi
       - name: Cache firebase-tools and the emulator jars
         uses: actions/cache@v4
         with:
@@ -109,10 +120,14 @@ jobs:
             ~/.npm/_npx
             ~/.cache/firebase/emulators
           key: firebase-tools-${{ runner.os }}-${{ steps.v.outputs.firebase }}
-      - name: E2E against Firebase emulators (shard ${{ matrix.shard }}/3)
+      - name: E2E against Firebase emulators (shard ${{ matrix.shard }}/6)
         env:
           FIREBASE_TOOLS_VERSION: ${{ steps.v.outputs.firebase }}
-        run: npx playwright test --shard=${{ matrix.shard }}/3
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.shard }}.zip
+        run: |
+          npx playwright test --list --reporter=json > "$RUNNER_TEMP/e2e-list.json"
+          node tools/ci/e2e-shard.js split ${{ matrix.shard }} 6 "$RUNNER_TEMP/e2e-list.json" "$RUNNER_TEMP/shard.txt"
+          npx playwright test --test-list "$RUNNER_TEMP/shard.txt"
       - name: Upload blob report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -162,6 +177,7 @@ jobs:
         run: |
           npx playwright merge-reports --reporter=html,json all-blob-reports
           node tools/ci/e2e-summary.js e2e-results.json >> "$GITHUB_STEP_SUMMARY"
+          node tools/ci/e2e-shard.js timings e2e-results.json > e2e-timings.json
       - name: Upload Playwright report
         if: needs.changes.outputs.run == 'true'
         uses: actions/upload-artifact@v4
@@ -170,6 +186,7 @@ jobs:
           path: |
             playwright-report/
             e2e-results.json
+            e2e-timings.json
           retention-days: 7
       - name: Result
         # Runs even when the run was cancelled, so the required check fails instead of being skipped.
