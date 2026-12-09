@@ -8,17 +8,19 @@ by name (kept on this phone). Renaming an item asks first and is kept in the rat
 
 **Layout (owner decision, 9 Dec 2026).** It looks and works like Insights › Items. One control row: search, **⋯** with **Show archived**,
 **A–Z order**, **Export** and **Import** (a dot on ⋯ while an option is on), and **+** to add an item. Then
-Insights' table: **Item ₹/kg | Buy | Retail | Wholesale**, one line a row, no coloured columns, the item column stays in view
-when the table scrolls sideways. A cell shows the first preset rate (the one Billing fills in) and **+N** for the others
-(all of them on the item page); numbers only, thousands with commas, paise only when the rate has them, "—" when there is
+Insights' table: **Item ₹/kg | Buy | Retail | Wholesale**, no coloured columns, the item column stays in view
+when the table scrolls sideways. A cell lists every preset rate, one per line, in their saved order (the first is the one
+Billing fills in; owner decision, 10 Dec 2026); a row is only as tall as its longest list; numbers only, thousands with commas, paise only when the rate has them, "—" when there is
 none. A long name is cut short with "…". Archived items show greyed with an **Archived** tag. Search finds an item by its
 English or Hindi name.
 
-**One item page (owner decision, 9 Dec 2026).** Tapping an item, or Enter on it, opens its page, the same page as Insights › Items › item: the
+**Rates one tap away (owner decision, 10 Dec 2026).** Tapping an item, or Enter on it, opens the item sheet straight away to change
+its rates; its **Item details ›** opens the item's page. A role that may not change rates goes straight to the page.
+
+**One item page (owner decision, 9 Dec 2026).** The item's page is the same page as Insights › Items › item: the
 figures of the period, then **Rates (₹/kg)** with every preset of Buy, Retail and Wholesale (a small dot in the rate chart's
 colour), **Edit rate ›**, then the rate chart, profit by month, buyers and suppliers, Stock history and Bills. ‹ goes back to
-Items & rates. **Edit rate** and **Stock history** open the item sheet over the page. A role that may not open the item page
-gets the sheet straight away.
+Items & rates. **Edit rate** and **Stock history** open the item sheet over the page.
 **Item sheet (owner decision, 2026-12-04 and 9 Dec 2026).** Adding or editing an item shows the rates' unit once, in a small
 **Rates (₹/kg)** line above the three groups **Purchase**, **Retail** and **Wholesale** (a small dot each; the boxes are plain fields); a rate box
 holds only the number (a screen reader still says "Purchase rate 1, ₹ per kg"). The last box, **Notes**, is a short

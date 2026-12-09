@@ -4618,8 +4618,8 @@ body:not(.biz-rentals) .bottom-nav-item[data-rent-bar],
 
 
 /* The rates table is Insights' table (.ins-tbl, insights.css): one line a row, header and row height as there, no
-   column fills, the item column stays in view when the table scrolls sideways. A cell shows the first preset rate
-   (Billing's default) and "+N" for the others; the item page lists them all. */
+   column fills, the item column stays in view when the table scrolls sideways. A cell lists every preset rate, one per
+   line, in their saved order (the first is Billing's default); a row grows only as far as its longest cell. */
 .rates-table .rates-col-name,
 .rates-table .rates-name {
   position: sticky;
@@ -4642,10 +4642,15 @@ body:not(.biz-rentals) .bottom-nav-item[data-rent-bar],
   font-weight: var(--w-regular);
 }
 
-.rates-plus {
-  margin-left: var(--sp-1);
-  color: var(--ink-3);
-  font-size: var(--fs-caption);
+.rates-table .rate-line {
+  display: block;
+  line-height: 1.25;
+}
+
+/* A cell with several presets grows the row; the name and the other cells stay at its top */
+.rates-page .rates-table td.rates-figs,
+.rates-page .rates-table td.rates-name {
+  vertical-align: top;
 }
 
 .rates-table td[colspan] {
@@ -4672,6 +4677,14 @@ body:not(.biz-rentals) .bottom-nav-item[data-rent-bar],
   overflow-x: auto;
   border-radius: inherit;
   overscroll-behavior-x: contain;
+}
+
+/* The item sheet's title row: the title and, from Items & rates, "Item details ›" to the item's page */
+.item-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
 }
 
 /* ---- css/billing.css ---- */

@@ -2325,6 +2325,7 @@ export default {
     'ui.items.archived_chip': "आर्काइव",
     'ui.items.item_name': "आइटम का नाम",
     'ui.items.purchase_rates': "ख़रीद रेट",
+    'ui.items.item_details': "आइटम का पेज",
     'ui.items.short_buy': "ख़रीद",
     'ui.items.per_kg_caption': "₹/kg",
     'ui.items.short_retail': "फुटकर",

@@ -686,11 +686,19 @@ const ItemsManager = {
         return !!window.app?.insights?.openItem && canOpenSection('insights', 'item', AppState.userRole, AppState.settings?.roleAccess);
     },
 
-    /** A tap on an item: its one page (rates, chart, profit, stock); without it, the edit sheet. */
+    /** A tap on an item (owner, 10 Dec: rates one tap away): the edit sheet with "Item details ›" to its page; a role that can't edit gets the page. */
     openItem(id) {
+        if (AppState.userRole !== 'staff') return this.openEditModal(id, { details: true });
         if (this.mayOpenItemPage()) return window.app.insights.openItem(id, 'rates');
-        if (AppState.userRole === 'staff') return undefined;
-        return this.openEditModal(id);
+        return undefined;
+    },
+
+    /** "Item details ›" in the sheet: closes it and opens the item's page (Insights › item; ‹ returns to Items & rates). */
+    openDetails() {
+        const id = this.currentEditingItemId;
+        if (!id || !this.mayOpenItemPage()) return undefined;
+        this.closeItemModal();
+        return window.app.insights.openItem(id, 'rates');
     },
 
     // Render items table view
@@ -740,13 +748,11 @@ const ItemsManager = {
                 ? item.hindiName 
                 : item.name;
             
-            // Numbers only (the header says ₹/kg once): the first preset and "+N" for the others, one line
+            // Numbers only (the header says ₹/kg once): every preset, one per line, in their saved order (the first is Billing's default)
             const rateList = (list) => {
-                const { main, more, all } = rateSummary(list);
-                if (main === null) return Helpers.escapeHtml(UNKNOWN_AMOUNT);
-                const title = all.map(r => formatAmount(r, 'rate')).join(' · ');
-                return `<span class="rate-line" title="${Helpers.escapeHtml(title)}">${Helpers.escapeHtml(formatAmount(main, 'rate'))}</span>`
-                    + (more ? `<span class="rates-plus" title="${Helpers.escapeHtml(title)}">+${Helpers.escapeHtml(String(more))}</span>` : '');
+                const { all } = rateSummary(list);
+                if (!all.length) return Helpers.escapeHtml(UNKNOWN_AMOUNT);
+                return all.map(r => `<span class="rate-line">${Helpers.escapeHtml(formatAmount(r, 'rate'))}</span>`).join('');
             };
             const purchaseRates = rateList(item.rates);
             const wholesaleRates = rateList(item.wholesaleRates);
@@ -855,6 +861,8 @@ const ItemsManager = {
     // Open modal to add new item
     openAddModal() {
         this.currentEditingItemId = null;
+        const link = document.getElementById('itemModalDetailsLink');
+        if (link) link.hidden = true;
         this.modalRates = { purchase: [], wholesale: [], sale: [] };
         
         document.getElementById('itemModalName').value = '';
@@ -872,10 +880,12 @@ const ItemsManager = {
     },
     
     // Open modal to edit existing item
-    openEditModal(id) {
+    openEditModal(id, { details = false } = {}) {
         const item = this.requireItem(id);
         if (!item) return;
         this.currentEditingItemId = id;
+        const link = document.getElementById('itemModalDetailsLink');
+        if (link) link.hidden = !(details && this.mayOpenItemPage());
         
         document.getElementById('itemModalName').value = item.name || '';
         document.getElementById('itemModalHindiName').value = item.hindiName || '';
