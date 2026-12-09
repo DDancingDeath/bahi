@@ -6,7 +6,7 @@
 import fc from 'fast-check';
 import {
     payFor, workerLedger, paySummary, withPay, withStart, monthState, checkEntry, wholeRupees, payDue, payDueMonths,
-    partMonthPay, joinPays, leavePays, payBeforeLeaving, owedSince, monthlyPay, hasPayFrom
+    partMonthPay, joinPays, leavePays, payBeforeLeaving, owedSince, monthlyPay, hasPayFrom, allocateOldestFirst
 } from '../../www/js/utils/worker-pay.js';
 
 const MONTHS = ['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'];
@@ -229,5 +229,51 @@ describe('audit 2026-12-08', () => {
         const f = { amount: '500', month: '2026-06', date: '2026-06-20', kind: 'pay', mode: 'cash' };
         expect(checkEntry(f, '2026-06', '2026-06-10').error).toBe('msg.workers.bad_date');
         expect(checkEntry(f, '2026-06', '2026-06-20').entry).toMatchObject({ date: '2026-06-20' });
+    });
+});
+
+describe('WP-14: Month by month, oldest unpaid month first (display only)', () => {
+    const m = (month, pay, paid = 0) => ({ month, pay, paid });
+    const view = (rows) => rows.map(r => [r.month, r.allocated, r.state, r.from.map(f => `${f.amount}@${f.month}`).join(',')]);
+
+    test('a later pay that exactly clears the older month: Nov paid "in Dec", Dec paid, no advance', () => {
+        const { rows, advance } = allocateOldestFirst([m('2026-11', 12000), m('2026-12', 12000, 24000)]);
+        expect(view(rows)).toEqual([['2026-11', 12000, 'paid', '12000@2026-12'], ['2026-12', 12000, 'paid', '']]);
+        expect(advance).toBe(0);
+    });
+
+    test('partial: the older month is cleared first, the paying month keeps only what is left', () => {
+        const { rows, advance } = allocateOldestFirst([m('2026-11', 12000), m('2026-12', 12000, 15000)]);
+        expect(view(rows)).toEqual([['2026-11', 12000, 'paid', '12000@2026-12'], ['2026-12', 3000, 'part', '']]);
+        expect(rows[1].left).toBe(9000);
+        expect(advance).toBe(0);
+    });
+
+    test('excess beyond every month is the advance; an advance carried forward says where it was paid', () => {
+        const a = allocateOldestFirst([m('2026-11', 10000), m('2026-12', 10000, 25000)]);
+        expect(a.advance).toBe(5000);
+        const b = allocateOldestFirst([m('2026-11', 10000, 15000), m('2026-12', 10000)]);
+        expect(view(b.rows)).toEqual([['2026-11', 10000, 'paid', ''], ['2026-12', 5000, 'part', '5000@2026-11']]);
+        expect(b.advance).toBe(0);
+    });
+
+    test('multiple months: oldest first across several payments; a month paid from two others lists both', () => {
+        const { rows, advance } = allocateOldestFirst([m('2026-09', 8000), m('2026-10', 8000, 4000), m('2026-11', 8000, 6000), m('2026-12', 8000, 10000)]);
+        expect(view(rows)).toEqual([
+            ['2026-09', 8000, 'paid', '4000@2026-10,4000@2026-11'],
+            ['2026-10', 8000, 'paid', '2000@2026-11,6000@2026-12'],
+            ['2026-11', 4000, 'part', '4000@2026-12'],
+            ['2026-12', 0, 'due', '']
+        ]);
+        expect(advance).toBe(0);
+    });
+
+    test('totals stay the ledger\'s: Σ left − advance = the balance (WP-5) for any member', () => {
+        fc.assert(fc.property(workerArb, (w) => {
+            const { months, balance } = workerLedger(w, NOW);
+            const { rows, advance } = allocateOldestFirst(months);
+            expect(rows.reduce((s, r) => s + r.left, 0) - advance).toBe(balance);
+            expect(rows.reduce((s, r) => s + r.allocated, 0) + advance).toBe(months.reduce((s, r) => s + r.paid, 0));
+        }));
     });
 });

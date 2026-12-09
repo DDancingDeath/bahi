@@ -19,7 +19,7 @@ import * as repo from '../firebase/repos/workers.js';
 import {
     MAX_NAME, MAX_NOTE, MAX_PAY_STEPS, leftFrom, monthKeyOf, addMonthKey, payFor,
     paySummary, balanceParts, checkEntry, checkWorker, isMonthKey, isDayKey, payDueMonths, joinPays, leavePays,
-    payBeforeLeaving, owedSince, monthlyPay, withPay, withStart, hasPayFrom
+    payBeforeLeaving, owedSince, monthlyPay, withPay, withStart, hasPayFrom, allocateOldestFirst
 } from '../utils/worker-pay.js';
 import { savePayDue, payDueKept } from '../utils/pay-reminder.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
@@ -57,8 +57,8 @@ const state = {
     form: '',
     seq: 0,
     rejoining: false,
-    /** The pay form's choices: mode '' until picked (never a silent cash), in 'new' | 'have', the picked expense. */
-    pay: { mode: '', inExp: 'new', expenseId: '', amount: '', kind: 'pay', month: '', date: '', note: '' }
+    /** The pay form's choices: mode (Cash to start with, owner 9 Dec), in 'new' | 'have', the picked expense. */
+    pay: { mode: 'cash', inExp: 'new', expenseId: '', amount: '', kind: 'pay', month: '', date: '', note: '' }
 };
 
 /** Days since a month's pay fell due (the 1st of the next month); 0 until then. */
@@ -109,8 +109,8 @@ function renderSummary(sum) {
         <div class="panel metrics wp-metrics">
             ${metric('WP-7', 'ui.workers.pay_month', sum.pay)}
             ${metric('WP-8', 'ui.workers.paid_out_month', sum.paidOut)}
-            ${metric('WP-9', 'ui.workers.to_pay', sum.toPay, !(sum.advances > 0))}
-            ${sum.advances > 0 ? metric('WP-10', 'ui.workers.advances', sum.advances) : ''}
+            ${metric('WP-9', 'ui.workers.to_pay', sum.toPay)}
+            ${metric('WP-10', 'ui.workers.advances', sum.advances)}
         </div>
         <div class="wp-actions wp-list-head">
             <p class="wp-counts">${counts}</p>
@@ -176,7 +176,7 @@ function renderPayForm(item) {
     const have = p.inExp === 'have';
     const amount = p.amount !== '' ? p.amount : (balanceParts(item.balance).left || '');
     return `<div class="panel panel-pad wp-form" id="wpPayForm">
-            <h3>${et('ui.workers.record', { name: item.worker.name })}</h3>
+            <div class="wp-label wp-form-head"><h3>${et('ui.workers.record', { name: item.worker.name })}</h3>${infoTipHtml(t(have ? 'ui.workers.counts_once_have' : 'ui.workers.counts_once_new'))}</div>
             <div class="field">${label('wpAmount', 'ui.workers.amount')}<div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input class="input" id="wpAmount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" type="number" min="1" step="1" value="${esc(amount)}" data-onchange="workers.keep()"></div></div>
             <div class="field">${label('wpKind', 'ui.workers.kind')}<select class="input" id="wpKind">${options(KIND_KEYS, p.kind)}</select></div>
             <div class="field">${label('wpForMonth', 'ui.workers.for_month')}<input class="input" id="wpForMonth" type="month" value="${esc(p.month || state.month)}" max="${esc(thisMonth())}"></div>
@@ -184,7 +184,6 @@ function renderPayForm(item) {
             ${seg('ui.workers.in_expenses', 'inExp', [['new', 'ui.workers.add_to_expenses'], ['have', 'ui.workers.already_in_expenses']], p.inExp)}
             ${have ? expenseChoices(p) : seg('ui.workers.mode', 'mode', Object.entries(MODE_KEYS), p.mode)}
             <div class="field">${label('wpNote', 'ui.workers.note')}<input class="input" id="wpNote" maxlength="${esc(MAX_NOTE)}" autocomplete="off" value="${esc(p.note)}"></div>
-            <div class="tone-muted wp-hint">${et('ui.workers.counts_once')} ${infoTipHtml(t(have ? 'ui.workers.counts_once_have' : 'ui.workers.counts_once_new'))}</div>
             ${formActions('savePay')}
         </div>`;
 }
@@ -218,20 +217,24 @@ function renderLeftForm(worker) {
         </div>`;
 }
 
+/** Month by month (WP-14, display only): what was paid settles the oldest unpaid month first; "in Dec" says where. */
 function renderMonths(months) {
-    const shown = months.map((r, i) => ({ r, since: owedSince(months.slice(0, i + 1)) }))
-        .filter(({ r }) => r.state || r.paid > 0).slice(-24).reverse();
+    const { rows: all, advance } = allocateOldestFirst(months);
+    const since = all.find(r => r.left > 0)?.month || null;
+    const last = all.length - 1;
+    const shown = all.map((r, i) => ({ r, i })).filter(({ r, i }) => r.pay > 0 || months[i].paid > 0 || (i === last && advance > 0)).slice(-24).reverse();
     if (!shown.length) return '';
-    const sub = (cls, key, amount) => `<span class="wp-sub ${esc(cls)}">${et(key, { amount: formatRupees(amount) })}</span>`;
-    const carried = (r) => {
-        const { left, advance } = balanceParts(r.closing);
-        return left > 0 && (r.state === 'part' || r.opening > 0) ? sub('tone-muted', 'ui.workers.left_short', left) : advance > 0 ? sub('tone-info', 'ui.workers.advance_short', advance) : '';
+    const sub = (cls, key, params) => `<span class="wp-sub ${esc(cls)}">${et(key, params)}</span>`;
+    const where = (r) => {
+        if (!r.from.length) return '';
+        if (r.from.length === 1 && r.from[0].amount === r.allocated) return sub('tone-muted', 'ui.workers.paid_in', { month: monthShort(r.from[0].month) });
+        return r.from.map(f => sub('tone-muted', 'ui.workers.amount_paid_in', { amount: formatRupees(f.amount), month: monthShort(f.month) })).join('');
     };
-    const rows = shown.map(({ r, since }) => `<tr data-month="${esc(r.month)}">
+    const rows = shown.map(({ r, i }) => `<tr data-month="${esc(r.month)}">
             <td>${esc(monthShort(r.month))}</td>
             <td class="num">${moneyText(r.pay)}</td>
-            <td class="num">${moneyText(r.paid)}${r.recovered > 0 ? sub('tone-info', 'ui.workers.from_advance', r.recovered) : ''}</td>
-            <td>${r.state ? shortTag(r, since) : ''}${carried(r)}</td>
+            <td class="num">${moneyText(r.allocated)}${where(r)}</td>
+            <td>${r.state ? shortTag(r, r.state === 'paid' ? null : since) : ''}${r.state === 'part' ? sub('tone-muted', 'ui.workers.left_short', { amount: formatRupees(r.left) }) : ''}${i === last && advance > 0 ? sub('tone-info', 'ui.workers.advance_short', { amount: formatRupees(advance) }) : ''}</td>
         </tr>`).join('');
     return `<div class="scroll-cue"><div class="scroll-cue-inner"><table class="table wp-months">
             <thead><tr><th>${et('ui.workers.month')}</th><th class="num">${et('ui.workers.col_pay')}</th><th class="num">${et('ui.workers.col_paid')}</th><th>${et('ui.workers.col_state')}</th></tr></thead>
@@ -413,7 +416,7 @@ export function open(id) {
 export function showForm(kind, rejoining = false) {
     state.form = kind;
     state.rejoining = rejoining;
-    if (kind === 'pay') state.pay = { mode: '', inExp: 'new', expenseId: '', amount: '', kind: 'pay', month: '', date: '', note: '' };
+    if (kind === 'pay') state.pay = { mode: 'cash', inExp: 'new', expenseId: '', amount: '', kind: 'pay', month: '', date: '', note: '' };
     render();
     byId(kind === 'pay' ? 'wpAmount' : kind === 'left' ? 'wpLastDay' : rejoining ? 'wpPay' : 'wpName')?.focus?.();
 }

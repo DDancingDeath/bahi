@@ -24,7 +24,7 @@ what is still owed, or an advance, stays), **Working again** (the pay before lea
 either way fold into one closed **Members who left** row. The open member's details sit right under their row.
 
 **Recording pay.** Open a member and tap **Record pay or advance**: the amount (what is still to pay, to start with), Pay or Advance, the
-month's pay it counts towards (this month by default), the date it was given, **Cash** or **Online** (always pick one; nothing is chosen for you) and an optional note. A month can
+month's pay it counts towards (this month by default), the date it was given, **Cash** or **Online** (Cash to start with: the crew are paid in cash) and an optional note. A month can
 have several entries (an advance mid-month, a part, the rest); each counts towards its month (WP-2).
 
 **In Money and Today (WP-12).** Each pay or advance is one expense, counted once. **Add a new expense**
@@ -43,16 +43,17 @@ Today at once. Crew pay is never Labour (मज़दूरी): it is the Salar
 pay plus anything still owed from earlier months (WP-3), and X what is covered: paid this month plus
 any advance carried in (WP-4). What is left carries to the next month (WP-5): "₹X still to pay" when
 less was paid, "Advance ₹X carried to next month" when more was paid; that advance pays the next
-month's pay first. **Month by month** lists each month's pay, what was paid, the advance used, the
-state in a word, with what is left or carried under it; **Payments and advances** lists every entry. The
+month's pay first. **Month by month** lists each month's pay, what was paid towards it and the state in a word,
+with what is left under it; what was paid settles the oldest unpaid month first (WP-14, display only): ₹24,000
+paid in Dec for Nov and Dec shows Nov ₹12,000 Paid "in Dec" and Dec ₹12,000 Paid, and anything beyond shows as Advance on the latest month; **Payments and advances** lists every entry. The
 state's colour: green paid; amber or red when the oldest unpaid month is over 30 or 90 days old (WP-6).
 
 **Share** sends the month shown as WhatsApp text: the pay, anything owed from before or taken from an advance,
 each payment with its date, and what is left or carried on.
 
 **The cards** for the month shown (‹ › change the month): pay for the month (WP-7), paid out in the month,
-the money given in the month whatever month it was for (WP-8), still to pay (WP-9) and, when there are any,
-advances carried (WP-10), and how many members are due, part-paid and paid (only the states there are).
+the money given in the month whatever month it was for (WP-8), still to pay (WP-9) and the advance
+(WP-10, ₹0 too, so the four cards stay two by two), and how many members are due, part-paid and paid (only the states there are).
 
 **On Today.** A month's pay counts as due from the 1st of that month: from then on, while someone is
 still to be paid, Today shows **Salaries due** with the total and how many crew members (WP-11), and

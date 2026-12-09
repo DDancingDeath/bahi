@@ -22,7 +22,7 @@ test('the owner records an advance and the rest; the month goes part-paid, then 
     await expect(row(page, name)).toContainText('₹9,000 a month');
 
     await page.click('#wpDetail [data-onclick="workers.showForm(\'pay\')"]');
-    await expect(page.locator('#wpPayForm [data-wp-seg="mode"] [aria-pressed="true"]')).toHaveCount(0);
+    await expect(page.locator('#wpPayForm [data-wp-seg="mode"] [aria-pressed="true"]')).toHaveText('Cash');
     await page.click(`#wpPayForm [data-onclick="workers.pick('mode', 'cash')"]`);
     await page.fill('#wpAmount', '3000');
     await page.selectOption('#wpKind', 'advance');

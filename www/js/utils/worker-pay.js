@@ -236,6 +236,39 @@ export function workerLedger(worker, upto) {
 }
 
 /**
+ * WP-14, for the Month by month table only (display; WP-2 … WP-10 and every total are unchanged):
+ * all that was paid, in the order of the months it was recorded for, settles the oldest unpaid
+ * month first. Each month gets the part that applies to it (`allocated`), `from` lists the other
+ * months that part was recorded in (a later pay clearing an older month, or an advance carried
+ * forward), `left` is what stays unpaid, and what is paid beyond every month up to the last is
+ * the advance. Σ left − advance = the ledger's balance (WP-5).
+ * @param {{month: string, pay: number, paid: number}[]} months the ledger's rows, oldest first
+ * @returns {{rows: {month: string, pay: number, allocated: number, left: number, from: {month: string, amount: number}[], state: ?string}[], advance: number}}
+ */
+export function allocateOldestFirst(months) {
+    const pool = (months || []).filter(r => r.paid > 0).map(r => ({ month: r.month, amount: r.paid }));
+    let at = 0;
+    const rows = (months || []).map((r) => {
+        let need = Math.max(0, r.pay);
+        /** @type {Map<string, number>} */
+        const by = new Map();
+        while (need > 0 && at < pool.length) {
+            const take = Math.min(need, pool[at].amount);
+            by.set(pool[at].month, (by.get(pool[at].month) || 0) + take);
+            pool[at].amount -= take;
+            need -= take;
+            if (pool[at].amount <= 0) at++;
+        }
+        const allocated = Math.max(0, r.pay) - need;
+        const from = [...by].filter(([m]) => m !== r.month).map(([month, amount]) => ({ month, amount }));
+        const state = r.pay > 0 ? (need === 0 ? 'paid' : allocated > 0 ? 'part' : 'due') : null;
+        return { month: r.month, pay: r.pay, allocated, left: need, from, state };
+    });
+    const advance = pool.slice(at).reduce((s, p) => s + p.amount, 0);
+    return { rows, advance };
+}
+
+/**
  * WP-6: paid (nothing left: closing ≤ 0), part-paid (X of Y) or due (Y). Y = owed = the month's
  * pay + what was still owed from before; X = covered = Y − closing (paid this month plus advance
  * recovered). No state when nothing is owed for the month (Y = 0).
