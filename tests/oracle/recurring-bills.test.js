@@ -6,7 +6,7 @@
 import fc from 'fast-check';
 import {
     periodsUpTo, billLedger, itemView, billsSummary, billsDue, billsDueDays, checkEntry, checkItem, unusualBill, entryPeriods, dueDateOf, billsAfter,
-    usualAmountKeeps, usualAmountFrom, billReminders
+    usualAmountKeeps, usualAmountFrom, billReminders, restartSkips
 } from '../../www/js/utils/recurring-bills.js';
 
 const MONTHS = [];
@@ -502,5 +502,38 @@ describe('RB-13 phone reminders (2026-12-08): 3 days before and overdue, once pe
                 else expect([r.days <= 3, r.due >= day, r.due <= oPlusDays(day, 3), r.due === oPlusDays(day, r.days)]).toEqual([true, true, true, true]);
             }
         }), { numRuns: 200 });
+    });
+});
+
+describe('M8 / D-055: Start again brings back only the bills from the restart on', () => {
+    const pay = (period, amount, date) => ({ id: `p${period}`, kind: 'pay', period, date, amount, mode: 'cash' });
+    const stopped = () => ({
+        id: 'e1', name: 'Electricity', cadence: 1, dueDay: 10, startMonth: '2026-01', expected: 3000, active: false, endMonth: '2026-02', entries: [pay('2026-01', 3000, '2026-01-08'), pay('2026-02', 3000, '2026-02-08')]
+    });
+    const restartOn = (item, day) => {
+        const zeros = restartSkips(item, day).map((period, i) => ({ id: `z${i}`, kind: 'bill', period, date: day, amount: 0 }));
+        return { ...item, active: true, endMonth: '', entries: [...item.entries, ...zeros] };
+    };
+
+    test('stopped after Feb, started again on 15 Jun: Mar–May are ₹0, only June is due, nothing overdue for the stopped months', () => {
+        const item = stopped();
+        expect(restartSkips(item, '2026-06-15')).toEqual(['2026-03', '2026-04', '2026-05']);
+        const back = restartOn(item, '2026-06-15');
+        expect(billsSummary([back], '2026-06-15').dueNow).toBe(3000);
+        expect(billReminders([back], '2026-06-15').filter(r => r.stage === 'overdue').map(r => r.amount)).toEqual([3000]);
+        expect(billReminders([back], '2026-06-08')).toEqual([expect.objectContaining({ stage: 'soon', amount: 3000, period: '2026-06' })]);
+        // Without the ₹0 bills (before the fix) all four months came back due
+        expect(billsSummary([{ ...item, active: true, endMonth: '' }], '2026-06-15').dueNow).toBe(12000);
+    });
+
+    test('a bill already entered for a stopped month is kept; restarting in the stop month or the next one adds nothing; quarterly', () => {
+        const item = stopped();
+        item.entries.push({ id: 'b4', kind: 'bill', period: '2026-04', date: '2026-04-02', amount: 500 });
+        expect(restartSkips(item, '2026-06-01')).toEqual(['2026-03', '2026-05']);
+        expect(restartSkips(stopped(), '2026-02-20')).toEqual([]);
+        expect(restartSkips(stopped(), '2026-03-02')).toEqual([]);
+        expect(restartSkips({ ...stopped(), active: true, endMonth: '' }, '2026-06-15')).toEqual([]);
+        const q = { ...stopped(), cadence: 3, endMonth: '2026-01' };
+        expect(restartSkips(q, '2026-11-05')).toEqual(['2026-04', '2026-07']);
     });
 });

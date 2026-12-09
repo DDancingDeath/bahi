@@ -2361,6 +2361,7 @@ exports[`the figures behind the pages (unit rows, totals, per-tenant dues, month
   ],
   "rows": [
     {
+      "archived": false,
       "area": 650,
       "collected": 0,
       "due": 8280,
@@ -2380,6 +2381,7 @@ exports[`the figures behind the pages (unit rows, totals, per-tenant dues, month
       "unitId": "U1",
     },
     {
+      "archived": false,
       "area": null,
       "collected": 2500,
       "due": 4500,
@@ -2399,6 +2401,7 @@ exports[`the figures behind the pages (unit rows, totals, per-tenant dues, month
       "unitId": "U2",
     },
     {
+      "archived": false,
       "area": null,
       "collected": 12000,
       "due": 0,
@@ -2418,6 +2421,7 @@ exports[`the figures behind the pages (unit rows, totals, per-tenant dues, month
       "unitId": "U3",
     },
     {
+      "archived": false,
       "area": null,
       "collected": 0,
       "due": 4494,
@@ -2437,6 +2441,7 @@ exports[`the figures behind the pages (unit rows, totals, per-tenant dues, month
       "unitId": "U4",
     },
     {
+      "archived": false,
       "area": null,
       "collected": 4000.25,
       "due": 5432,
@@ -2456,6 +2461,7 @@ exports[`the figures behind the pages (unit rows, totals, per-tenant dues, month
       "unitId": "U5",
     },
     {
+      "archived": false,
       "area": null,
       "collected": 0,
       "due": 11000,

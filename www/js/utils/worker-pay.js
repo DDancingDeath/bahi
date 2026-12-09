@@ -155,18 +155,43 @@ export function joinPays(startDay, pay) {
 }
 
 /**
+ * WP-13: the day of the start month a member started on, as `joinPays` saved it: a start month
+ * paid less than the pay step right after it is a part month of D … its last day, so D = days −
+ * round(part × days ÷ full) + 1; else 1. Nothing stores the day, so Mark as left shows it to check.
+ * @param {Worker} worker
+ * @returns {number}
+ */
+export function startDayOf(worker) {
+    const month = worker?.startMonth;
+    if (!isMonthKey(month)) return 1;
+    const part = payFor(worker, month);
+    const full = monthlyPay(worker, month);
+    if (!(full > part) || !hasPayFrom(worker, addMonthKey(month, 1))) return 1;
+    const dim = daysInMonth(`${month}-01`);
+    return Math.min(dim, Math.max(2, dim - Math.round((part * dim) / full) + 1));
+}
+
+/**
  * WP-13: pay steps of a member whose last day worked is `lastDay`: the month's days up to it
- * (the whole month on its last day), then 0. Later steps are replaced.
+ * (the whole month on its last day), then 0. Later steps are replaced. Joined on day D after the
+ * 1st of that same month (`startDay`, else `startDayOf`): only days D … L at the full monthly
+ * pay (D-055; ₹30,000, 16–20 Sep → ₹5,000).
  * @param {Worker} worker
  * @param {string} lastDay 'YYYY-MM-DD'
+ * @param {number} [startDay]
  * @returns {PayStep[]}
  */
-export function leavePays(worker, lastDay) {
+export function leavePays(worker, lastDay, startDay) {
     const [month, day] = splitDay(lastDay) || [String(lastDay).slice(0, 7), 31];
     const next = addMonthKey(month, 1);
-    if (day >= daysInMonth(`${month}-01`)) return withPay(worker.pays, worker.startMonth, next, 0);
-    const full = payFor(worker, month);
-    return withPay(withPay(worker.pays, worker.startMonth, month, partMonthPay(full, month, day)), worker.startMonth, next, 0);
+    const dim = daysInMonth(`${month}-01`);
+    const from = month === worker.startMonth ? Math.min(dim, Math.max(1, Math.floor(Number(startDay ?? startDayOf(worker))) || 1)) : 1;
+    if (from > 1) {
+        const full = monthlyPay(worker, month);
+        return withPay(withPay(worker.pays, worker.startMonth, month, partMonthPay(full, month, Math.max(0, day - from + 1))), worker.startMonth, next, 0);
+    }
+    if (day >= dim) return withPay(worker.pays, worker.startMonth, next, 0);
+    return withPay(withPay(worker.pays, worker.startMonth, month, partMonthPay(payFor(worker, month), month, day)), worker.startMonth, next, 0);
 }
 
 /**
