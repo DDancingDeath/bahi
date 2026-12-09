@@ -1,4 +1,4 @@
-# Money (Profit, Spending, Worth)
+# Money (Worth, Profit, Spending)
 
 Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [money.hi.md](money.hi.md). The codes in brackets are spec IDs in [calculations.md](../calculations.md).
 
@@ -12,7 +12,9 @@ home, the Today page (your decision, 8 Dec 2026); a day chosen with "Choose date
 Net money in; the day-by-day chart one tap below), and the profit steps behind one tap, **How we got here ▾**. Spending
 shows the categories right under its total; the sentences about it are behind the ⓘ of **By category**. Money has no
 Labour tab: the labour day by day opens from Today › Labour (its ‹ goes back), as do old Money › Labour links.
-**Worth** is where things stand today: it has no period and always shows.
+**Worth** is where things stand today: it has no period and always shows. The tabs are **Worth · Profit · Spending**, and
+Money opens on Worth; the tab you last opened stays open until the app is closed, and links such as Money › Profit still
+open their tab (your decision, 9 Dec 2026).
 
 The period sits on one row, even on a small phone: ‹ the period › (the dates never wrap), the period menu (calendar icon)
 and **Compare & share** (sliders icon). Notes that only explain a figure are behind an ⓘ next to it: how profit is

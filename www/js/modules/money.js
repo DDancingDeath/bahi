@@ -74,7 +74,8 @@ export const MoneyManager = {
     ...MoneyWithdrawals,
     ...MoneyWorthAccounts,
     ...MoneyMonthSnapshots,
-    section: 'profit',
+    /** Worth opens first (owner, 9 Dec); the last section stays open for the rest of the visit. */
+    section: 'worth',
     snapshots: {},
     snapshotsLoaded: false,
     staleSeen: {},
@@ -87,11 +88,14 @@ export const MoneyManager = {
     lastSummary: null,
     summaryCache: { sig: null, map: new Map(), computed: 0 },
     checksCache: null,
+    /** Set by the first init(): a data refresh before it (the page's first open) would draw the default tab, not the route's. */
+    opened: false,
 
     /** Opens the page (from the side menu or a route like money-cash). */
     init(section) {
+        this.opened = true;
         if (section && SECTIONS.includes(sectionOf(section))) this.section = sectionOf(section);
-        if (this.section === 'labour' && !this.labourAllowed()) this.section = 'profit';
+        if (this.section === 'labour' && !this.labourAllowed()) this.section = 'worth';
         this.setupTaps();
         this.sharedAccounts = { ...this.sharedAccounts, stale: true };
         const sel = document.getElementById('moneyPreset');
@@ -408,7 +412,7 @@ export const MoneyManager = {
     /** Renders the open section. */
     render() {
         const page = document.getElementById('money');
-        if (!page) return;
+        if (!page || !this.opened) return;
         const now = new Date();
         if (this.section === 'worth') {
             this.renderWorthNow(now);

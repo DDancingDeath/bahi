@@ -386,8 +386,8 @@ they have no season view (C17) and only "previous month" comparisons (C4).
 
 ### 5.2 Money (💰 Money / हिसाब)
 
-Route `money` with sections `money-profit` (default), `money-cash`,
-`money-spending`, `money-worth`. Four segmented tabs that fit at 390 px.
+Route `money` with sections `money-worth` (default since 9 Dec 2026, D-047), `money-profit`, `money-cash`,
+`money-spending`. Four segmented tabs that fit at 390 px.
 
 | Section | Decision it supports | Contents | Takeaway pattern | Correctness proof |
 |---|---|---|---|---|

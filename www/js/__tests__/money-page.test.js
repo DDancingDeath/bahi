@@ -36,6 +36,7 @@ const data = {
     stockAdjustments: FIX.stockAdjustments, expenses: FIX.expenses, withdrawals: FIX.withdrawals
 };
 const TEMPLATE = fs.readFileSync(path.join(ROOT, 'www/templates/money.html'), 'utf8');
+const FIRST_SECTION = MoneyManager.section;
 
 /** Number in an element's text: "₹1,274" / "-₹90.96" / "₹6,712 · 2 bills" → number. */
 function shown(id) {
@@ -128,6 +129,32 @@ describe('figures on screen == oracle (this month)', () => {
         expect(MoneyManager.section).toBe('profit');
         expect(document.getElementById('moneyProfit').hidden).toBe(false);
         expect(scroll).toHaveBeenCalled();
+    });
+
+    test('tabs are Worth · Profit · Spending; Worth opens first, a route opens its tab, the last tab is kept', () => {
+        const tabs = () => [...document.querySelectorAll('#money [data-money-section]')];
+        expect(tabs().map(b => b.dataset.moneySection)).toEqual(['worth', 'profit', 'spending']);
+        setLang('hi');
+        try {
+            expect(tabs().map(b => t(b.dataset.i18n))).toEqual(['कुल पूंजी', 'मुनाफ़ा', 'खर्च']);
+        } finally { setLang('en'); }
+        expect(FIRST_SECTION).toBe('worth');
+        MoneyManager.section = FIRST_SECTION;
+        // A data refresh before the first open draws nothing (the route's tab is not known yet; Worth would read accounts)
+        MoneyManager.opened = false;
+        MoneyManager.render();
+        expect(FirebaseService.loadWorthAccounts).not.toHaveBeenCalled();
+        MoneyManager.init();
+        expect(FirebaseService.loadWorthAccounts).toHaveBeenCalled();
+        expect(document.getElementById('moneyWorth').hidden).toBe(false);
+        expect(document.getElementById('moneyProfit').hidden).toBe(true);
+        expect(tabs().filter(b => b.getAttribute('aria-selected') === 'true').map(b => b.dataset.moneySection)).toEqual(['worth']);
+        MoneyManager.init('profit');
+        expect(document.getElementById('moneyProfit').hidden).toBe(false);
+        MoneyManager.init();
+        expect(MoneyManager.section).toBe('profit');
+        MoneyManager.init('spending');
+        expect(document.getElementById('moneySpending').hidden).toBe(false);
     });
 
     test('Spending section: M4, M8, M9, M10 and categories adding up to M4', () => {
