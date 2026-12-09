@@ -42,7 +42,7 @@
     {"metric":"idSelector","file":"www/css/totals.css","count":35,"list":"cascade","reason":":is(#billing, .bill-page) totals and payment layer"},
     {"metric":"inlineStyle","file":"www/templates/billing.html","count":3,"list":"js-state","reason":"#purchaseSection / #saleSection display (billing.js toggles it, keyboard-shortcuts reads it, desktop.css matches [style*=\"none\"]) and the hidden receipt preview image"},
     {"metric":"inlineStyle","file":"www/templates/day.html","count":2,"list":"js-state","reason":"#dayReportCard and #dayCashContent start hidden; anomalies.js and day.js read and set style.display"},
-    {"metric":"inlineStyle","file":"www/templates/rate-trends.html","count":4,"list":"js-state","reason":"#rate-trends, #rtDenied, #rtTableView and #rtTrafficSection start hidden; rate-trends.js sets style.display"},
+    {"metric":"inlineStyle","file":"www/templates/rate-trends.html","count":3,"list":"js-state","reason":"#rate-trends, #rtDenied, #rtTableView and #rtTrafficSection start hidden; rate-trends.js sets style.display"},
     {"metric":"emoji","file":"www/js/i18n/en.js#ui.remind","count":2,"list":"share-text","reason":"ui.remind.greeting / greeting_name open the WhatsApp due reminder with 🙏"},
     {"metric":"emoji","file":"www/js/i18n/en.js#ui.rent","count":3,"list":"visible-fix","reason":"ui.rent.elec_tag_* show ⚡ in the electricity tag on rental rows; swapping it for a sprite icon is a visible change"},
     {"metric":"emoji","file":"www/js/i18n/hi.js#ui.remind","count":2,"list":"share-text","reason":"ui.remind.greeting / greeting_name open the WhatsApp due reminder with 🙏"},

@@ -18,6 +18,7 @@ www/js/modules/cash-management.js: SyncStatus.chipHtml(session.id)
 www/js/modules/cash-management.js: date ← (parseAnyBillDate(session.date) || new Date(NaN)).toLocaleDateString(displayLoca
 www/js/modules/cash-management.js: warningHtml({ key: 'cash-duplicates', id: 'cashDuplicates', tone: 'neg', cls: 'cash-history-notice', summary: Helpers.escapeHtml(tn('ui.cash (sink)
 www/js/modules/cash-management.js: warningHtml({ key: 'cash-uncounted', id: 'cashUncounted', cls: 'cash-history-notice', summary: Helpers.escapeHtml(tn('ui.cash.days_not_count (sink)
+www/js/modules/day.js: NA_ICONS[r.kind] ← NA_ICONS = { below: icon('alert'), low: icon('coins'), stock: icon('wheat'), dead: icon('bo
 www/js/modules/day.js: REMINDER_ICONS[kind] ← REMINDER_ICONS = { collect: icon('arrIn'), collect_wholesale: icon('truck'), pay: icon('arrOut'),
 www/js/modules/day.js: disclosureHtml({ key: TODAY_DUES_KEY, id: 'todayDues', line: true, title: e(t('ui.today.dues_today')), summary: `<span>${e(t('ui.today.dues_
 www/js/modules/day.js: disclosureHtml({ key: TODAY_LABOUR_KEY, id: 'todayLabour', line: true, title: e(t('ui.today.labor')), summary: `<span>${e(t('ui.today.labour
@@ -26,6 +27,7 @@ www/js/modules/day.js: dot
 www/js/modules/day.js: first ← first from shown (markup via block)
 www/js/modules/day.js: firstRunSteps({ shopName: AppState.settings?.shopName, itemCount: (AppState.items || []).length, teamSeen: read(FIRST_RUN_TEAM_KEY) === '1', (markup via map(s => `<li class="first-run-step${s.done ? ' done' : ''}">${s.done ? icon('check', 'i-sm') : ''}<span>${e(t(`ui.firstrun.step_${s.id}`))}</sp) .route)
 www/js/modules/day.js: html (sink)
+www/js/modules/day.js: i
 www/js/modules/day.js: id
 www/js/modules/day.js: ids ? ` id="${id}"` : '' ← id
 www/js/modules/day.js: ids[type] ← ids = { purchase: 'todayPurchaseItems', retail: 'todayRetailItems', wholesale: 'todayW
@@ -36,9 +38,11 @@ www/js/modules/day.js: lead
 www/js/modules/day.js: lead[dir] ← lead = { in: icon('arrIn', 'i-sm tone-pos'), out: icon('arrOut', 'i-sm tone-out') }
 www/js/modules/day.js: open
 www/js/modules/day.js: open (markup via block)
+www/js/modules/day.js: parts[k] ← parts = { below: '', low: '', stock: '', dead: '' } | `<button type="button" class="row today-na-row" data-onclick="day.openAttention( (sink)
 www/js/modules/day.js: rest ← rest from shown (markup via map(block))
 www/js/modules/day.js: s.route
 www/js/modules/day.js: shown.length ? disclosureHtml({ key: TODAY_ITEMS_KEY, id: 'todayItems', line: true, title: e(t('ui.today.items')), summary: `<span>${e(t('ui ← disclosureHtml({ key: TODAY_ITEMS_KEY, id: 'todayItems', line: true, title: e(t(
+www/js/modules/day.js: this.attentionOpen
 www/js/modules/day.js: tone ? ` ${tone}` : '' ← tone
 www/js/modules/day.js: tone ← { match: 'tone-pos', short: 'tone-neg', extra: 'tone-warn' }[count.kind]
 www/js/modules/day.js: type
@@ -50,17 +54,19 @@ www/js/modules/history.js: editsRowHtml(bill, 'history.showEdits()')
 www/js/modules/history.js: shownDate.bad ? badDateBadgeHtml() : '' ← badDateBadgeHtml()
 www/js/modules/history.js: toMoney(item.rate) === null ? '—' : formatAmount(item.rate, 'rate') ← formatAmount(item.rate, 'rate')
 www/js/modules/history.js: voidedBannerHtml(bill)
+www/js/modules/insights.js: action
+www/js/modules/insights.js: barsSvg(vals.map(v => (v === null ? NaN : v)), { labels, onTap: 'data-month', label: t('ui.insights.profit_by_month') }) (sink via this.html)
+www/js/modules/insights.js: d.rows ← d = this.partiesData (markup via map(p => `<tr data-party="${esc(p.key)}"><td class="ins-name">${esc(p.name || t('ui.insights.walk_in'))}</td>` + `<td class="num">${p.count}</td) .count)
 www/js/modules/insights.js: extra
-www/js/modules/insights.js: i
-www/js/modules/insights.js: icon
-www/js/modules/insights.js: list (markup via map(p => `<tr data-party="${esc(p.key)}"><td>${esc(p.name || t('ui.insights.walk_in'))}</td><td class="num">${moneyHtml(p.total, TM)}</td><td cl) .count)
+www/js/modules/insights.js: extra
+www/js/modules/insights.js: extra
 www/js/modules/insights.js: p.count
-www/js/modules/insights.js: partySummary(src, kind, r) (markup via table)
-www/js/modules/insights.js: pct(m.M1.retail.total) ← sharePct(v, total)
-www/js/modules/insights.js: pct(m.M1.wholesale.total) ← sharePct(v, total)
+www/js/modules/insights.js: value
+www/js/modules/insights.js: value
+www/js/modules/insights.js: value
 www/js/modules/insights.js: value (sink)
-www/js/modules/insights.js: warningNotesHtml('insights-items', 'insightsItemsWarn', [unc ? `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class=" (sink via this.html)
-www/js/modules/insights.js: warningNotesHtml('insights-stopped', 'insightsStoppedWarn', [`<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="gr (concatenated)
+www/js/modules/insights.js: warningNotesHtml('insights-checks', 'insightsChecksWarn', [ `<button type="button" class="notice warn ins-checkline" data-go="diagnostics">$ (sink via this.html)
+www/js/modules/insights.js: warningNotesHtml('insights-items', 'insightsItemsWarn', [unc && this.may('profit') ? `<div class="notice warn ins-caveat">${icon('triangle', (sink via this.html)
 www/js/modules/items.js: idx
 www/js/modules/items.js: idx
 www/js/modules/items.js: idx
@@ -128,32 +134,14 @@ www/js/modules/purchase.js: index
 www/js/modules/purchase.js: lineNameHtml(lineLabel(item), item.weights)
 www/js/modules/rate-trends.js: READ_BUDGET_OPTIONS (markup via map(v => `<option value="${v}"${v === budget ? ' selected' : ''}>${v.toLocaleString('en-IN')}</option>`))
 www/js/modules/rate-trends.js: YEAR_COLORS[i] ← YEAR_COLORS = ['#dc2626', '#2563eb', '#059669', '#7c3aed', '#d97706']
-www/js/modules/rate-trends.js: d.days ← d = dailyTraffic(loadedBills(), AppState.items || [], itemId, month) (markup via map(x => `<tr><td>${esc(`${Number(x.day.slice(8, 10))} ${monthLabel(month, lang, false)}`)}</td>${cells(x)}</tr>`))
-www/js/modules/rate-trends.js: d.total ← d = dailyTraffic(loadedBills(), AppState.items || [], itemId, month) (markup via cells)
-www/js/modules/rate-trends.js: d.weeks ← d = dailyTraffic(loadedBills(), AppState.items || [], itemId, month) (markup via map(w => `<tr class="rt-week"><td>${esc(t('ui.trends.week_n', { n: w.week, from: w.from, to: w.to }))}</td>${cells(w)}</tr>`))
-www/js/modules/rate-trends.js: d[k].bills
-www/js/modules/rate-trends.js: kgText(d[k].kg) ← Math.round(Number(n) || 0).toLocaleString('en-IN')
-www/js/modules/rate-trends.js: kgText(r.kg) ← Math.round(Number(n) || 0).toLocaleString('en-IN')
-www/js/modules/rate-trends.js: kgText(r.kg) ← Math.round(Number(n) || 0).toLocaleString('en-IN')
 www/js/modules/rate-trends.js: kgText(r?.kgBought) ← Math.round(Number(n) || 0).toLocaleString('en-IN')
 www/js/modules/rate-trends.js: kgText(r?.kgSold) ← Math.round(Number(n) || 0).toLocaleString('en-IN')
-www/js/modules/rate-trends.js: kgText(s.kg) ← Math.round(Number(n) || 0).toLocaleString('en-IN')
-www/js/modules/rate-trends.js: kgText(s.kg) ← Math.round(Number(n) || 0).toLocaleString('en-IN')
-www/js/modules/rate-trends.js: n
 www/js/modules/rate-trends.js: new Set(Object.keys(series).map(m => Number(m.slice(0, 4)))) (markup via map((y, i) => `<span><i class="rt-sw-year" style="--c:${YEAR_COLORS[i]}"></i>${y}</span>`))
 www/js/modules/rate-trends.js: o.confidence ← o = outlooks[i]
 www/js/modules/rate-trends.js: o.direction ← o = outlooks[i]
 www/js/modules/rate-trends.js: r ? r.bills : 0 ← r.bills {r = byPeriod.get(p)}
-www/js/modules/rate-trends.js: r.bills
-www/js/modules/rate-trends.js: r[k] (markup via cell .bills)
-www/js/modules/rate-trends.js: s.bills
-www/js/modules/rate-trends.js: this.traffic.rows.find(r => r.itemId === itemId) (markup via cells)
-www/js/modules/rate-trends.js: tr.rows ← tr = this.traffic (markup via map(r => `<tr class="rt-click${r.itemId === this.trafficItemId ? ' rt-selected' : ''}" data-item="${esc(r.itemId)}" data-onclick="rateTrends.set) .bills)
 www/js/modules/rate-trends.js: v
 www/js/modules/rate-trends.js: v.toLocaleString('en-IN')
-www/js/modules/rate-trends.js: w (markup via cells)
-www/js/modules/rate-trends.js: weeklyItemRows(weekBuckets(docs), weeksBackStart(now, this.trafficWeeks), istWeekStart(now)) (markup via map(r => `<tr><td>${esc(t('ui.trends.week_of', { date: label(r.week) }))}</td><td>${r.kg > 0 ? `<strong>${kgText(r.kg)}</strong>` : '—'}</td> ${))
-www/js/modules/rate-trends.js: x (markup via cells)
 www/js/modules/rate-trends.js: y
 www/js/modules/recurring-bills.js: disclosureHtml({ key: 'rb-stopped', id: 'rbStopped', line: true, title: et('ui.rbills.stopped_list'), summary: `<strong>${esc(done.length)}<
 www/js/modules/retail-sale.js: i

@@ -57,10 +57,6 @@
 .rt-line-dashed { border-top-style: dashed; }
 .rt-warn-inline { color: var(--warning); }
 .rt-src { font-size: var(--fs-caption); color: var(--ink-2); text-align: left !important; }
-.rt-click { cursor: pointer; }
-.rt-selected td { background: var(--info-soft); }
-.rt-week td { background: var(--surface-2); font-weight: var(--w-strong); }
-.rt-total td { font-weight: var(--w-strong); border-top: 2px solid var(--line-strong); }
 
 /* Rate chart (D-041): range chips + Reset on one row, insight callouts, the shared tooltip; a vertical swipe still scrolls */
 .rt-range-bar { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
@@ -91,3 +87,7 @@
 .rt-cur { font-weight: var(--w-strong); }
 .rt-line-solid { border-top-width: 3px; }
 .rt-line-thin { border-top-width: 1px; }
+
+/* Insights item page (D-048): the chart and its callouts only; the picker, Weekly / monthly, estimates and the same-months chart stay out */
+.rt-embed .rt-embed-hide { display: none; }
+

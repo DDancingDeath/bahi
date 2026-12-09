@@ -1,105 +1,180 @@
 /**
- * @fileoverview Insights page (docs/insights-redesign.md §5.3): a short to-do
- * list, items, parties and seasons. Seasons hosts the Rate trends and Product
- * traffic views (the same module as Reports › Trends, moved here with mount()).
- * Every figure comes from utils/business-metrics.js; this module only renders.
+ * @fileoverview Insights page (D-048): looking things up. Two tabs, Items and Parties, each a one-line control
+ * row and a table; a tap opens the item's page (its rate chart, kg bought and sold, profit by month, busy months,
+ * buyers and suppliers, links) or the party's page. Actions live on Today (Needs attention), documents in
+ * Statements. Every figure comes from utils/business-metrics.js; this module only renders.
  * @module modules/insights
  */
 
 import { AppState } from '../utils/state.js';
 import { Helpers } from '../utils/helpers.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
-import { t, tn, getLang } from '../i18n/index.js';
-import { formatRupees, formatAmount, formatKg, moneyText, screenMinus } from '../utils/money.js';
+import { t, getLang } from '../i18n/index.js';
+import { formatKg, moneyText, screenMinus, formatAmount } from '../utils/money.js';
 import { caveatKey } from '../utils/takeaways.js';
-import { formatMonth, formatDay, monthStart, latestMonthStart } from '../utils/dates.js';
+import { formatMonth, formatDay, monthStart, endUpToNow } from '../utils/dates.js';
 import { pickReplayBase } from '../utils/finance-calc.js';
-import { historyLoadedFrom, isFullHistoryLoaded, ensureHistoryFrom } from '../utils/history-window.js';
+import { historyLoadedFrom, isFullHistoryLoaded } from '../utils/history-window.js';
 import { findDeadStock } from '../utils/dead-stock.js';
 import { can, canOpenTab, canOpenSection } from '../utils/role-access.js';
 import {
-    moneySummary, periodRange, comparisonRanges, change, itemSummary, belowCostCheck, lowProfitItems,
-    purchaseItems, partySummary, stoppedComingCheck, overdueParties, seasonIndex, seasonWindow, stockUpItems,
-    soldKgByMonth, seasonKgTotal, weeklyKgWindow, weeklyKgByItem, roundTo, sharePct,     topShare, addsUp, fiscalYearLabel, stepDayOrWeek
+    moneySummary, periodRange, comparisonRanges, change, itemSummary, belowCostCheck, partySummary, seasonIndex, seasonWindow,
+    soldKgByMonth, roundTo, addsUp, fiscalYearLabel, stepDayOrWeek, itemsKg, itemsProfit, perKg, itemParties, partyItems, partyProfit,
+    partyDues, averageDaysToPay, busyMonths
 } from '../utils/business-metrics.js';
 import { insightsSettings } from '../utils/insights-config.js';
-import { OVERDUE_DAYS } from '../utils/aging.js';
-import { getInsightsContext, setInsightsContext, contextMonth } from '../utils/insights-context.js';
-import { figuresFromSnapshot, monthKeyOf, monthKeysBetween, snapshotCustomers as customersOfSnapshot, snapshotItemSales } from '../utils/month-snapshots.js';
+import { getInsightsContext, setInsightsContext } from '../utils/insights-context.js';
+import { figuresFromSnapshot, monthKeyOf, monthBounds, lastMonthKeys } from '../utils/month-snapshots.js';
+import { seasonTip } from '../utils/rate-chart.js';
+import { partyNameKey } from '../utils/parties.js';
 import { MoneyManager } from './money.js';
-import { moneyHtml, emptyState, skeleton } from '../ui/components.js';
+import { barsSvg } from './money-view.js';
+import { moneyHtml } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { warningNotesHtml } from '../ui/disclosure.js';
 import { attachScrollCue } from '../ui/scroll-cue.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { STORAGE_FULL_KEY } from '../utils/storage-full.js';
 import {
-    compareBarHtml, writeBar, compareTarget, choosePreset, chooseCompare, applyDates, applySaved, saveCurrentRange,     removeCurrentRange, periodText, presetSelectValue, toggleCompareBar
+    compareBarHtml, writeBar, compareTarget, choosePreset, chooseCompare, applyDates, applySaved, saveCurrentRange,
+    removeCurrentRange, periodText, presetSelectValue, toggleCompareBar
 } from '../ui/period-compare.js';
 
 const esc = (s) => Helpers.escapeHtml(String(s ?? ''));
 /** Insights' on-screen minus is the true minus (−₹500). */
 const TM = { trueMinus: true };
-const SECTIONS = ['actions', 'items', 'parties', 'seasons'];
-const ROUTE_SECTION = { trends: ['seasons', 'trends'], traffic: ['seasons', 'traffic'] };
+/** ₹ per kg on screen: at most one decimal, the true minus. */
+const PER_KG = { upTo: 1, trueMinus: true };
+const SECTIONS = ['items', 'parties', 'item', 'party'];
+const LIST_SORTS = ['profit', 'kg', 'sales', 'margin'];
+const PARTY_SORTS = ['amount', 'profit', 'due', 'last'];
+const CHIPS = ['retail', 'wholesale', 'losing', 'dead'];
+/** Old sections (To do, Seasons, Rate trends, Product traffic) and where they open now. */
+const OLD_SECTIONS = { actions: 'items', seasons: 'items', trends: 'item', traffic: 'item' };
+const NOT_SELLING_DAYS = 30;
 
 /** Display name of an item row in the chosen language. */
 const nameOf = (r) => (getLang() === 'hi' ? r.itemHi || r.item : r.item) || t('ui.insights.bill_adjustments');
-
-/** kg sold per item and month from rateStats docs (I5 input; moved to utils/business-metrics.js). */
-export { soldKgByMonth };
-
-/** Heat level 0–4 of a season index. */
-export const heatLevel = (v) => (v === null || v === undefined ? 0 : v >= 1.5 ? 4 : v >= 1.15 ? 3 : v >= 0.85 ? 2 : 1);
+const catalogueName = (item) => (item ? (getLang() === 'hi' ? item.hindiName || item.name : item.name) : '');
+const arrowText = (c) => (c ? `${c.dir === 'up' ? '▲' : c.dir === 'down' ? '▼' : '＝'}${Math.abs(c.pct)}%` : '');
+const arrowHtml = (c) => (c ? `<span class="ins-cmp ins-cmp-${esc(c.dir)}">${esc(arrowText(c))}</span>` : '');
+const matches = (text, q) => !q || String(text || '').toLowerCase().includes(q);
+const byNumber = (field, dir = -1) => (a, b) => {
+    const x = a[field];
+    const y = b[field];
+    if (x === null || x === undefined) return y === null || y === undefined ? 0 : 1;
+    if (y === null || y === undefined) return -1;
+    return dir * (x - y);
+};
 
 export const InsightsManager = {
-    section: 'actions',
-    seasonView: 'calendar',
-    itemsType: 'both',
-    partyKind: 'sales',
-    seasonDocs: null,
-    seasonLoading: null,
+    section: 'items',
+    /** Items: search text, sort and one chip (retail | wholesale | losing | dead, '' = all). */
+    search: '',
+    sort: 'profit',
+    chip: '',
+    /** Parties: customers or suppliers, search and sort. */
+    partyKind: 'customers',
+    partySearch: '',
+    partySort: 'amount',
+    /** The party page's party: { key, kind, name }. */
+    party: null,
+    /** Where ‹ goes back to from an item or party page (the sections they were opened from). */
+    trail: [],
     rateTrends: null,
-    /** To do waits for its inputs (stock, month snapshots, season calendar) before its first draw. */
-    todoReady: false,
-    todoLoading: null,
-    seasonRetry: null,
 
     init(route) {
-        const [section, view] = ROUTE_SECTION[route] || [route];
-        if (SECTIONS.includes(section)) this.section = section;
-        if (view) this.seasonView = view;
-        if (!this.mayOpen(this.section)) this.section = SECTIONS.find(s => this.mayOpen(s)) || 'actions';
+        const old = OLD_SECTIONS[route];
+        let section = old || route;
+        if (!SECTIONS.includes(section)) section = this.section && SECTIONS.includes(this.section) ? this.section : 'items';
+        if (section === 'item' && !this.currentItem() && this.mayOpen('items')) section = 'items';
+        if (section === 'party' && !this.party) section = 'parties';
+        this.section = section;
+        // Only the old Reports switch (no Insights switch): the item page alone
+        if (!this.mayOpen(this.section)) this.section = this.mayOpen('items') ? 'items' : 'item';
+        if (this.section === 'items' || this.section === 'parties') this.trail = [];
+        if (this.section !== 'item' && this.rateTrends) this.rateTrends.home();
         this.setupTaps();
         const sel = document.getElementById('insightsPreset');
         const { preset } = getInsightsContext();
         if (sel) sel.value = presetSelectValue(preset);
-        this.showSection();
         this.render();
         MoneyManager.loadSnapshots().then(() => { if (this.isOpen()) this.render(); })
             .catch(e => console.error('Insights: month snapshots failed:', e));
     },
 
     setSection(section) {
-        if (!SECTIONS.includes(section) || !this.mayOpen(section)) return;
+        if (!['items', 'parties'].includes(section) || !this.mayOpen(section)) return;
         this.section = section;
-        this.showSection();
+        if (this.rateTrends) this.rateTrends.home();
         this.render();
     },
 
-    setItemsType(type) {
-        this.itemsType = ['both', 'retail', 'wholesale'].includes(type) ? type : 'both';
+    /** Opens a section through the app's navigation (history, Back), or draws it here when there is none (tests). */
+    go(section) {
+        this.section = section;
+        if (window.app?.nav?.showTab) return window.app.nav.showTab(`insights-${section}`);
+        this.render();
+        return undefined;
+    },
+
+    /** Item page (tap on an item anywhere): its rate chart and figures for the period. */
+    openItem(itemId, from = null) {
+        if (!itemId) return undefined;
+        setInsightsContext({ itemId });
+        this.remember(from);
+        return this.go('item');
+    },
+
+    /** Party page: kind 'customers' or 'suppliers'. */
+    openParty(key, kind = 'customers', from = null) {
+        this.party = { key: partyNameKey(key || ''), kind: kind === 'suppliers' ? 'suppliers' : 'customers' };
+        this.remember(from);
+        return this.go('party');
+    },
+
+    remember(from) {
+        this.trail.push(from || this.section);
+        if (this.trail.length > 10) this.trail.shift();
+    },
+
+    /** ‹ on an item or party page: the page it was opened from (a list, or the other page). */
+    back() {
+        let to = this.trail.pop();
+        if (!SECTIONS.includes(to) || to === this.section || (to === 'item' && !this.currentItem()) || (to === 'party' && !this.party)) to = this.section === 'party' ? 'parties' : 'items';
+        return this.go(to);
+    },
+
+    setSearch(value) {
+        this.search = String(value || '').trim().toLowerCase();
+        this.renderItemsTable();
+    },
+
+    setSort(value) {
+        this.sort = LIST_SORTS.includes(value) ? value : 'profit';
+        this.renderItemsTable();
+    },
+
+    /** A chip toggles; `on` sets it (Today's "not selling" line). */
+    setChip(chip, on = false) {
+        this.chip = CHIPS.includes(chip) && (on || this.chip !== chip) ? chip : '';
         this.render();
     },
 
     setPartyKind(kind) {
-        this.partyKind = kind === 'purchases' ? 'purchases' : 'sales';
+        this.partyKind = kind === 'suppliers' ? 'suppliers' : 'customers';
+        if (this.partyKind === 'suppliers' && this.partySort === 'profit') this.partySort = 'amount';
         this.render();
     },
 
-    setSeasonView(view) {
-        this.seasonView = ['calendar', 'trends', 'traffic'].includes(view) ? view : 'calendar';
-        this.render();
+    setPartySearch(value) {
+        this.partySearch = String(value || '').trim().toLowerCase();
+        this.renderPartiesTable();
+    },
+
+    setPartySort(value) {
+        this.partySort = PARTY_SORTS.includes(value) ? value : 'amount';
+        this.renderPartiesTable();
     },
 
     setPreset(preset) {
@@ -163,8 +238,7 @@ export const InsightsManager = {
             setInsightsContext({ preset: key === monthKeyOf(now.getTime()) ? 'this-month' : `month:${key}` });
         }
         const sel = document.getElementById('insightsPreset');
-        const p = getInsightsContext().preset;
-        if (sel) sel.value = presetSelectValue(p);
+        if (sel) sel.value = presetSelectValue(getInsightsContext().preset);
         this.render();
     },
 
@@ -173,18 +247,31 @@ export const InsightsManager = {
     /** Section permission (Roles & access), e.g. 'profit'. */
     may(permission) { return can(AppState.userRole, permission, AppState.settings?.roleAccess); },
 
-    /** Seasons hosts Rate trends / Product traffic: their role rule applies. */
-    maySeasons() { return canOpenSection('insights', 'seasons', AppState.userRole, AppState.settings?.roleAccess); },
+    /** The item page hosts the Rate trends view: its role rule applies (or the old Reports switch). */
+    mayItem() { return canOpenSection('insights', 'item', AppState.userRole, AppState.settings?.roleAccess); },
 
-    /** Without Insights' own switch only Seasons may open (the old Reports switch, for Trends / Product traffic). */
+    /** Without Insights' own switch only the item page may open (the old Reports switch, for Rate trends). */
     mayOpen(section) {
-        if (section === 'seasons') return this.maySeasons();
-        return canOpenTab('insights', AppState.userRole, AppState.settings?.roleAccess);
+        const page = canOpenTab('insights', AppState.userRole, AppState.settings?.roleAccess);
+        if (section === 'item') return page || this.mayItem();
+        return page;
     },
+
     range() { return periodRange(getInsightsContext().preset, new Date(), this.cfg()); },
+
+    currentItem() {
+        const { itemId } = getInsightsContext();
+        if (!itemId) return null;
+        return (AppState.items || []).find(i => i.id === itemId) || { id: itemId, name: itemId, hindiName: '' };
+    },
 
     showSection() {
         document.querySelectorAll('#insights [data-insights-pane]').forEach(el => { el.hidden = el.dataset.insightsPane !== this.section; });
+        const list = this.section === 'items' || this.section === 'parties';
+        const tabs = document.getElementById('insightsTabs');
+        if (tabs) tabs.hidden = !list;
+        const bar = document.getElementById('insightsBackBar');
+        if (bar) bar.hidden = list;
         const mark = (sel, attr, value, aria = 'aria-pressed') => document.querySelectorAll(sel).forEach(b => {
             const on = b.dataset[attr] === value;
             b.classList.toggle('active', on);
@@ -192,9 +279,16 @@ export const InsightsManager = {
         });
         mark('#insights [data-insights-section]', 'insightsSection', this.section, 'aria-selected');
         document.querySelectorAll('#insights [data-insights-section]').forEach(b => { b.hidden = !this.mayOpen(b.dataset.insightsSection); });
-        mark('#insights [data-items-type]', 'itemsType', this.itemsType);
+        mark('#insights [data-ins-chip]', 'insChip', this.chip);
         mark('#insights [data-party-kind]', 'partyKind', this.partyKind);
-        mark('#insights [data-season-view]', 'seasonView', this.seasonView);
+        const sort = /** @type {?HTMLSelectElement} */ (document.getElementById('insightsSort'));
+        if (sort) sort.value = this.sort;
+        const psort = /** @type {?HTMLSelectElement} */ (document.getElementById('insightsPartySort'));
+        if (psort) {
+            const profit = psort.querySelector('option[value="profit"]');
+            if (profit) profit.hidden = this.partyKind !== 'customers' || !this.may('profit');
+            psort.value = this.partySort;
+        }
     },
 
     covered(from) {
@@ -215,6 +309,19 @@ export const InsightsManager = {
         };
     },
 
+    /** Detailed summary of a range, or null when its bills are not on the phone. */
+    summaryOf(range) {
+        if (!range || !this.covered(range.from)) return null;
+        return moneySummary(this.input(range.from), range, { detail: true });
+    },
+
+    /** The baseline of the ▲▼: period B when one is chosen, else the period before (CMP). */
+    baseline(r) {
+        const target = compareTarget(this.cfg());
+        const range = target ? target.range : comparisonRanges(r).previous;
+        return { m: this.summaryOf(range), label: target ? target.label : null };
+    },
+
     isOpen() {
         const el = document.getElementById('insights');
         return !!el && el.classList.contains('active');
@@ -222,31 +329,25 @@ export const InsightsManager = {
 
     render() {
         if (!document.getElementById('insights')) return;
+        if (this.section === 'item' && !this.currentItem() && this.mayOpen('items')) this.section = 'items';
+        if (this.section === 'party' && !this.party) this.section = 'parties';
         this.showSection();
         const r = this.range();
         const label = document.getElementById('insightsPeriodLabel');
         if (label) label.textContent = this.periodLabel(r);
-        // The period does nothing on Seasons › Calendar and Rate trends; compare (B) is used only by Items.
-        const periodOn = this.section !== 'seasons' || this.seasonView === 'traffic';
-        const cmpOn = periodOn && this.section === 'items';
+        // Compare (period B) moves the ▲▼ of Items only.
+        const cmpOn = this.section === 'items';
         const show = (id, on) => { const el = document.getElementById(id); if (el) el.hidden = !on; };
-        show('insightsPeriodBar', periodOn);
-        show('insightsCmpBar', periodOn);
         show('insightsCmpToggle', cmpOn);
+        show('insightsCmpBar', true);
         writeBar('insightsCmpBar', compareBarHtml('insights', { compare: cmpOn }));
-        const title = document.getElementById('insightsActionsTitle');
-        if (title) title.textContent = t('ui.insights.todo_for', { period: this.periodLabel(r) });
-        const ok = this.covered(r.from);
-        const waiting = this.section === 'actions' && this.todoWaiting();
-        const m = ok && !waiting ? moneySummary(this.input(r.from), r, { detail: true }) : null;
-        if (this.section === 'actions') {
-            if (waiting) this.renderActionsLoading();
-            else this.renderActions(m, r);
-        }
+        const m = this.covered(r.from) ? moneySummary(this.input(r.from), r, { detail: true }) : null;
+        this.current = { m, r };
         if (this.section === 'items') this.renderItems(m, r);
-        if (this.section === 'parties') this.renderParties(r);
-        if (this.section === 'seasons') this.renderSeasons(r);
-        this.renderChecks(waiting ? null : m);
+        if (this.section === 'parties') this.renderParties(m, r);
+        if (this.section === 'item') this.renderItem(m, r);
+        if (this.section === 'party') this.renderParty(m, r);
+        this.renderChecks(this.section === 'items' || this.section === 'parties' ? m : null);
     },
 
     /** Same label as Money's period: this month so far reads "1–8 Dec 2026". */
@@ -265,386 +366,374 @@ export const InsightsManager = {
         return String(new Date(r.from).getFullYear());
     },
 
-    actionCard(icon, text, go, button, extra = '') {
-        return `<div class="row ins-action"><span class="lead-icon">${icon}</span><div class="row-main"><div class="row-title">${esc(text)}</div>`
-            + `${extra}${go ? `<button type="button" class="btn btn-sm" data-go="${esc(go)}">${esc(button)} ›</button>` : ''}</div></div>`;
+    notLoadedHtml(r) {
+        return `<p class="empty">${esc(t('ui.money.older_not_loaded', { period: this.periodLabel(r) }))}</p>`;
     },
 
-    /**
-     * INS-1: true while To do's inputs are not all in (stock, month snapshots and, for stock-up, the season
-     * calendar), so no "stock lasts about 0 weeks" or missing loss card shows before they arrive. Starts loading them.
-     * @returns {boolean}
-     */
-    todoWaiting() {
-        if (!this.todoReady) {
-            this.loadTodoInputs();
-            return true;
-        }
-        return AppState.stockReady === false;
-    },
+    // ---- Items
 
-    loadTodoInputs() {
-        if (this.todoLoading) return this.todoLoading;
-        const jobs = [Promise.resolve().then(() => FirebaseService.getStock()), Promise.resolve().then(() => MoneyManager.loadSnapshots())];
-        if (this.maySeasons()) jobs.push(this.loadSeasons());
-        this.todoLoading = Promise.allSettled(jobs).then(results => {
-            results.forEach(x => { if (x.status === 'rejected') console.warn('Insights: a To do input did not load:', x.reason?.message || x.reason); });
-            this.todoReady = true;
-            this.todoLoading = null;
-            if (this.isOpen() && this.section === 'actions') this.render();
-        });
-        return this.todoLoading;
-    },
+    itemType() { return this.chip === 'retail' || this.chip === 'wholesale' ? this.chip : 'both'; },
 
-    renderActionsLoading() {
-        this.html('insightsActionsDues', skeleton({ rows: 3, label: t('ui.insights.loading_todo'), panel: false }));
-        ['insightsActionsBelow', 'insightsActionsLow', 'insightsActionsStock', 'insightsActionsLinks'].forEach(id => this.html(id, ''));
-    },
-
-    renderActions(m) {
-        const now = new Date();
-        const cfg = this.cfg();
-        const sales = [...(AppState.retailSalesHistory || []), ...(AppState.salesHistory || [])];
-        const owed = overdueParties(sales, now);
-        const owe = overdueParties(AppState.purchaseHistory || [], now);
-        let duesHtml = '';
-        if (owed.parties > 0) duesHtml += this.actionCard(icon('arrIn'), t(owed.parties === 1 ? 'ui.insights.act_overdue_one' : 'ui.insights.act_overdue', { n: owed.parties, amount: formatRupees(owed.total), days: OVERDUE_DAYS }), 'due', t('ui.insights.open_outstanding'));
-        if (owe.parties > 0) duesHtml += this.actionCard(icon('arrOut'), t(owe.parties === 1 ? 'ui.insights.act_you_owe_one' : 'ui.insights.act_you_owe', { n: owe.parties, amount: formatRupees(owe.total), days: OVERDUE_DAYS }), 'due', t('ui.insights.open_outstanding'));
-        this.html('insightsActionsDues', duesHtml);
-        if (!m) {
-            this.html('insightsActionsBelow', `<p class="empty">${esc(t('ui.money.older_not_loaded', { period: this.periodLabel(this.range()) }))}</p>`);
-            ['insightsActionsLow', 'insightsActionsStock'].forEach(id => this.html(id, ''));
-        } else {
-            // ₹ lost and ₹ per ₹100 are profit figures: not built for roles without 'profit'.
-            const showProfit = this.may('profit');
-            const check = showProfit ? belowCostCheck(m) : { sure: [], uncertain: [] };
-            const below = check.sure.slice(0, 3);
-            this.html('insightsActionsBelow', below.map(b => this.actionCard(icon('alert'),
-                tn('ui.insights.act_below_cost', b.times, { item: nameOf(b), times: b.times, kg: formatKg(b.qty), amount: formatRupees(b.lost) }), null, '',
-                `<button type="button" class="btn btn-sm" data-item="${esc(b.itemKey)}">${esc(t('ui.insights.see_trend'))} ›</button>`)).join('')
-                + this.costUncertainCard(check.uncertain));
-            const low = showProfit ? lowProfitItems(itemSummary(m), cfg).slice(0, 3) : [];
-            this.html('insightsActionsLow', low.map(x => this.actionCard(icon('coins'),
-                screenMinus(t(x.per100 < 0 ? 'ui.insights.act_loss_item' : 'ui.insights.act_low_profit', { item: nameOf(x), value: formatAmount(roundTo(x.per100, 1), 'per100'), sales: formatRupees(x.sales) })),
-                'insights-items', t('ui.insights.see_items'))).join(''));
-            if (this.maySeasons()) this.renderStockUp();
-            else this.html('insightsActionsStock', '');
-        }
-        const deadCount = this.deadStockCount(now);
-        this.html('insightsActionsLinks',
-            (deadCount > 0 ? this.actionCard(icon('box'), tn('ui.insights.act_dead_stock', deadCount), 'stock', t('ui.insights.open_stock')) : '')
-            + this.actionCard(icon('flag'), t('ui.insights.act_anomalies'), 'anomalies', t('ui.insights.open_anomalies')));
-        const any = ['insightsActionsDues', 'insightsActionsBelow', 'insightsActionsLow', 'insightsActionsStock']
-            .some(id => (document.getElementById(id)?.innerHTML || '').trim());
-        if (!any) this.html('insightsActionsDues', `<div class="notice pos">${icon('check', 'i-sm')}<span class="grow"><span class="sr-only">✓ </span>${esc(t('ui.insights.nothing_urgent'))}</span></div>`);
-    },
-
-    /**
-     * I8-DOUBT: one card for the items that look sold below cost while their cost is in
-     * doubt (no ₹ loss is claimed). One doubtful purchase bill behind them all: a button
-     * opens it; otherwise Stock (its "Needs attention" row lists the doubtful bills).
-     * @param {Array<{item: string, itemHi: string, billId: ?string, billNo: string}>} list
-     * @returns {string}
-     */
-    costUncertainCard(list) {
-        if (!list || !list.length) return '';
-        const bills = [...new Set(list.map(x => x.billId).filter(Boolean))];
-        const text = tn('ui.insights.act_cost_uncertain', list.length, { n: formatAmount(list.length), item: nameOf(list[0]) });
-        if (bills.length === 1 && list.every(x => x.billId)) {
-            const label = t('ui.doubtful.open', { no: list[0].billNo || '' }).trim();
-            return this.actionCard(icon('alert'), text, null, '',
-                `<button type="button" class="btn btn-sm" data-onclick="history.viewBill('id:${Helpers.escapeJsAttr(bills[0])}', 'purchase')">${esc(label)} ›</button>`);
-        }
-        return this.actionCard(icon('alert'), text, 'stock', t('ui.insights.open_stock'));
-    },
-
-    deadStockCount(now) {
-        try {
-            const rows = findDeadStock({
-                stock: AppState.stock || {}, items: AppState.items || [],
-                sources: { purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory },
-                now: now.getTime(), minDays: 30, windowStart: isFullHistoryLoaded() ? 0 : historyLoadedFrom()
-            });
-            return rows.length;
-        } catch (e) {
-            console.warn('Insights: dead stock not worked out:', e);
-            return 0;
-        }
-    },
-
-    /** I9 needs the season calendar (rateStats, loaded before To do draws) and stock that is not still updating. */
-    renderStockUp() {
-        if (!this.seasonDocs && this.maySeasons() && !this.seasonRetry) {
-            // The first load failed (offline): try again (or wait for a load already running), then draw the cards.
-            const pending = this.seasonLoading ? this.seasonLoading : this.loadSeasons();
-            this.seasonRetry = Promise.resolve(pending)
-                .then(() => { if (this.isOpen() && this.section === 'actions') this.render(); })
-                .catch(() => {})
-                .finally(() => { this.seasonRetry = null; });
-        }
-        if (!this.seasonDocs || AppState.stockReady === false) {
-            this.html('insightsActionsStock', '');
-            return;
-        }
-        const now = new Date();
-        const weekly = this.weeklySoldKg(now);
-        if (!weekly) { this.html('insightsActionsStock', ''); return; }
-        const rows = this.seasonRows().map(r => {
-            const st = AppState.stock?.[r.itemKey];
-            return { ...r, qty: Number(st?.quantity) || 0, weeklyKg: weekly.byItem.get(r.itemKey) || 0 };
-        });
-        const list = stockUpItems(rows, now, {}, this.cfg()).slice(0, 3);
-        const lang = getLang();
-        // Under 8 weeks of bills loaded the weekly sale is an estimate from those weeks: say so (#164).
-        const basis = weekly.weeks < 8 ? ` ${t('ui.insights.act_stock_up_basis', { weeks: roundTo(weekly.weeks) })}` : '';
-        this.html('insightsActionsStock', list.map(x => this.actionCard(icon('wheat'), t('ui.insights.act_stock_up', {
-            item: x.name, month: formatMonth(new Date(now.getFullYear(), x.busyMonth, 1), { lang, year: false }), weeks: x.weeksToBusy, cover: roundTo(x.coverWeeks, 1)
-        }) + basis, null, '', `<button type="button" class="btn btn-sm" data-item="${esc(x.itemKey)}">${esc(t('ui.insights.see_trend'))} ›</button>`)).join(''));
-    },
-
-    /**
-     * kg sold per week over the last 8 weeks (or the weeks of bills loaded, if fewer),
-     * per item key: one summary for all items. null under 2 loaded weeks (I9).
-     * @returns {?{byItem: Map<string, number>, weeks: number}} weeks: the weeks of bills used (≤ 8)
-     */
-    weeklySoldKg(now) {
-        const w = weeklyKgWindow(now.getTime(), isFullHistoryLoaded() ? -Infinity : historyLoadedFrom());
-        if (!w) return null;
-        const m = moneySummary(this.input(w.from), { from: w.from, to: w.to }, { detail: true });
-        return { byItem: weeklyKgByItem(itemSummary(m), w.weeks), weeks: w.weeks };
+    /** Headline: Sales ₹ · Profit ₹ · Kg, each ▲▼ against the baseline (hidden when the baseline has no data). */
+    headline(m, rows, base, baseRows) {
+        const type = this.itemType();
+        const sales = (x) => (type === 'both' ? x.M1.total : x.M1[type].total);
+        const profit = (x, list) => {
+            if (type === 'both') return x.M3.total;
+            return itemsProfit(list);
+        };
+        const now = { sales: sales(m), profit: m.M2 === null ? null : profit(m, rows), kg: itemsKg(rows) };
+        const then = base ? { sales: sales(base), profit: base.M2 === null ? null : profit(base, baseRows), kg: itemsKg(baseRows) } : null;
+        const c = (k) => (then ? change(now[k], then[k]) : null);
+        const tile = (labelKey, value, cmp, extra = '') => `<div class="metric ins-fig"${extra}><div class="metric-label">${esc(t(labelKey))}</div>`
+            + `<div class="metric-value">${value}</div><div class="ins-head-cmp">${arrowHtml(cmp)}</div></div>`;
+        return tile('ui.money.sales', moneyHtml(now.sales, TM), c('sales'))
+            + (this.may('profit') ? tile('ui.money.profit', moneyHtml(now.profit, TM), c('profit'),
+                ' data-perm="profit" data-metric-ref="M3" data-go="money-profit" role="button" tabindex="0"') : '')
+            + tile('ui.insights.kg_sold', esc(formatKg(roundTo(now.kg))), c('kg'), ' data-metric-ref="I1"');
     },
 
     renderItems(m, r) {
         if (!m) {
-            this.html('insightsItemsTable', `<tr><td>${esc(t('ui.money.older_not_loaded', { period: this.periodLabel(r) }))}</td></tr>`);
+            this.html('insightsHeadline', '');
+            this.html('insightsItemsCaveats', '');
+            this.html('insightsItemsTable', `<tbody><tr><td>${this.notLoadedHtml(r)}</td></tr></tbody>`);
+            this.itemsData = null;
             return;
         }
-        const rows = itemSummary(m, { type: this.itemsType });
-        const ly = this.lastYearItems(r);
-        const lyByKey = new Map((ly || []).map(x => [x.key, x]));
-        const target = compareTarget(this.cfg());
-        const bItems = target ? this.itemsFor(r, target.range) : null;
-        const bByKey = new Map((bItems || []).map(x => [x.key, x]));
-        const arrow = (c) => (c ? `${c.dir === 'up' ? '▲' : c.dir === 'down' ? '▼' : '＝'} ${Math.abs(c.pct)}%` : '—');
-        const profitKnown = m.M2 !== null;
-        const head = `<thead><tr><th>${esc(t('ui.insights.item'))}</th><th class="num">${esc(t('ui.money.sales'))}</th>`
-            + `${profitKnown ? `<th class="num" data-perm="profit">${esc(t('ui.money.profit'))}</th><th class="num" data-perm="profit">${esc(t('ui.insights.per100'))}</th>` : ''}`
-            + `<th class="num ins-ly">${esc(t('ui.insights.vs_last_year'))}</th>`
-            + (target ? `<th class="num">${esc(t('ui.cmp.vs', { period: target.label }))}</th>` : '') + '</tr></thead>';
-        const body = rows.map(x => {
-            const cmp = arrow(change(x.sales, lyByKey.get(x.itemKey)?.sales ?? null));
-            const cmpB = target ? arrow(bItems ? change(x.sales, bByKey.get(x.itemKey)?.sales ?? null) : null) : null;
-            return `<tr data-item="${esc(x.itemKey)}"><td>${esc(nameOf(x))}</td><td class="num">${moneyHtml(x.sales, TM)}</td>`
-                + `${profitKnown ? `<td class="num" data-perm="profit">${x.costUnknown ? `<span class="ins-hint">${esc(t('ui.money.cost_unknown'))}</span>` : moneyHtml(x.profit, TM)}</td><td class="num" data-perm="profit">${moneyHtml(x.per100 === null ? null : roundTo(x.per100, 1), 'per100')}</td>` : ''}`
-                + `<td class="num ins-ly">${esc(cmp)}</td>`
-                + (cmpB === null ? '' : `<td class="num">${esc(cmpB)}</td>`) + '</tr>';
-        }).join('');
-        this.html('insightsItemsTable', rows.length ? head + `<tbody>${body}</tbody>` : `<tr><td>${esc(t('ui.insights.no_sales'))}</td></tr>`);
-        attachScrollCue(document.getElementById('insightsItemsTable')?.parentElement);
-        const known = rows.filter(x => x.itemKey && x.profit !== null);
-        const best = known.slice().sort((a, b) => b.profit - a.profit)[0];
-        const weak = known.filter(x => x.sales >= this.cfg().lowMarginMinSales).sort((a, b) => a.per100 - b.per100)[0];
-        let tk = '';
-        if (best) tk += `<p data-perm="profit">${esc(t('ui.insights.tk_best_item', { item: nameOf(best), amount: moneyText(best.profit) }))}</p>`;
-        if (weak && weak !== best) tk += `<p data-perm="profit">${esc(screenMinus(t('ui.insights.tk_weak_item', { item: nameOf(weak), value: formatAmount(roundTo(weak.per100, 1), 'per100') })))}</p>`;
-        if (!profitKnown) tk += `<p>${esc(t('ui.tk.profit_unknown'))}</p>`;
-        this.html('insightsItemsTakeaway', tk);
+        const type = this.itemType();
+        const rows = itemSummary(m, { type });
+        const base = this.baseline(r);
+        const baseRows = base.m ? itemSummary(base.m, { type }) : [];
+        this.html('insightsHeadline', this.headline(m, rows, base.m, baseRows));
+        const below = new Set(this.may('profit') ? belowCostCheck(m).sure.map(b => b.itemKey) : []);
+        this.itemsData = { m, rows, below, baseByKey: base.m ? new Map(baseRows.map(x => [x.itemKey, x])) : null, baseLabel: base.label };
         const unc = m.caveats.find(c => c.key === 'uncosted');
-        this.html('insightsItemsCaveats', warningNotesHtml('insights-items', 'insightsItemsWarn', [unc ? `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(screenMinus(t(`ui.money.caveat_${caveatKey({ key: 'uncosted', estimate: unc.estimate })}`, { qty: unc.qty, amount: formatAmount(unc.estimate) })))}</span></div>` : '']));
-        const total = m.M1.total || 0;
-        const pct = (v) => sharePct(v, total);
-        this.html('insightsSplit', `<div class="row ins-line"><span class="row-main">${esc(t('ui.insights.retail'))}</span><span class="row-amt">${esc(formatRupees(m.M1.retail.total, TM))} · ${pct(m.M1.retail.total)}%</span></div>`
-            + `<div class="row ins-line"><span class="row-main">${esc(t('ui.insights.wholesale'))}</span><span class="row-amt">${esc(formatRupees(m.M1.wholesale.total, TM))} · ${pct(m.M1.wholesale.total)}%</span></div>`);
-    },
-
-    /** Item rows of the same period last year: computed when loaded, else from snapshots (whole months). */
-    lastYearItems(r) {
-        return this.itemsFor(r, comparisonRanges(r).lastYear);
-    },
-
-    /** Item sales of another period `ly` (last year, or period B of #140) for the `r` items table. */
-    itemsFor(r, ly) {
-        if (!ly) return null;
-        if (this.covered(ly.from)) {
-            return itemSummary(moneySummary(this.input(ly.from), ly, { detail: true }), { type: this.itemsType }).map(x => ({ key: x.itemKey, sales: x.sales }));
+        this.html('insightsItemsCaveats', warningNotesHtml('insights-items', 'insightsItemsWarn', [unc && this.may('profit') ? `<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(screenMinus(t(`ui.money.caveat_${caveatKey({ key: 'uncosted', estimate: unc.estimate })}`, { qty: unc.qty, amount: formatAmount(unc.estimate) })))}</span></div>` : '']));
+        this.renderItemsTable();
+        // Rate trends' stale-rate / discount marks need its code (no reads: memory and this phone's cache only)
+        if (!this.rateTrends && this.mayItem()) {
+            this.loadRateTrends().then(() => { if (this.section === 'items') this.renderItemsTable(); })
+                .catch(e => console.warn('Insights: rate marks not loaded:', e?.message || e));
         }
-        // Month snapshots don't split item sales by bill type
-        if (this.itemsType !== 'both') return null;
-        const snaps = MoneyManager.snapshots || {};
-        const keys = monthKeysBetween(ly.from, ly.to);
-        // Snapshots keep items per whole month only: a part period (e.g. 1–3 Oct) has no fair comparison.
-        const whole = (ms) => { const d = new Date(ms); return d.getDate() === 1 && d.getHours() === 0 && d.getMinutes() === 0; };
-        if (!whole(r.from) || !whole(r.to) || !whole(ly.from) || !whole(ly.to)) return null;
-        const docs = keys.map(k => figuresFromSnapshot(snaps[k]));
-        if (!docs.length || docs.some(d => !d)) return null;
-        return snapshotItemSales(docs);
     },
 
-    /** I11: the period's purchases by item (kg, and ₹ with purchaseRates). */
-    renderBought(r) {
-        const bought = purchaseItems(AppState.purchaseHistory || [], AppState.items || [], r);
-        const paid = this.may('purchaseRates');
-        this.html('insightsBoughtTable', bought.length
-            ? `<thead><tr><th>${esc(t('ui.insights.item'))}</th><th class="num">${esc(t('ui.insights.kg'))}</th>${paid ? `<th class="num" data-perm="purchaseRates">${esc(t('ui.insights.bought_for'))}</th>` : ''}</tr></thead><tbody>`
-                + bought.map(x => `<tr data-item="${esc(x.itemKey)}"><td>${esc(nameOf(x))}</td><td class="num">${formatKg(roundTo(x.qty))}</td>${paid ? `<td class="num" data-perm="purchaseRates">${moneyHtml(x.amount, TM)}</td>` : ''}</tr>`).join('') + '</tbody>'
-            : `<tr><td>${esc(t('ui.insights.no_purchases'))}</td></tr>`);
+    /** An item's profit, or "Cost not known" when some of its kg were sold beyond stock (I1 costUnknown). */
+    profitCell(x) {
+        return x.costUnknown ? `<span class="ins-hint">${esc(t('ui.money.cost_unknown'))}</span>` : moneyHtml(x.profit, TM);
     },
 
-    renderParties(r) {
-        const src = { purchases: AppState.purchaseHistory || [], wholesaleSales: AppState.salesHistory || [], retailSales: AppState.retailSalesHistory || [] };
-        if (!this.covered(r.from)) {
-            this.html('insightsPartiesTakeaway', `<p>${esc(t('ui.money.older_not_loaded', { period: this.periodLabel(r) }))}</p>`);
-            ['insightsCustomersTable', 'insightsSuppliersTable', 'insightsStopped', 'insightsBoughtTable'].forEach(id => this.html(id, ''));
+    /** ⚠ / ▲ / ▼ beside an item: sold below cost this period, or Rate trends' stale rate / discount (memory only, no reads). */
+    itemFlag(itemKey) {
+        if (this.itemsData?.below.has(itemKey)) return { mark: '⚠', title: t('ui.insights.flag_below_cost') };
+        const RT = this.rateTrends;
+        const item = (AppState.items || []).find(i => i.id === itemKey);
+        if (!RT || !item || !RT.meta) return null;
+        try {
+            const f = RT.itemFlag(item);
+            if (f === '⚠') return { mark: '⚠', title: t('ui.insights.flag_discount') };
+            if (f) return { mark: '⚠', title: t('ui.insights.flag_stale') };
+        } catch (_) { /* a flag is a hint only */ }
+        return null;
+    },
+
+    deadRows() {
+        try {
+            return findDeadStock({
+                stock: AppState.stock || {}, items: AppState.items || [],
+                sources: { purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory },
+                now: Date.now(), minDays: NOT_SELLING_DAYS, windowStart: isFullHistoryLoaded() ? 0 : historyLoadedFrom()
+            });
+        } catch (e) {
+            console.warn('Insights: not selling not worked out:', e);
+            return [];
+        }
+    },
+
+    renderItemsTable() {
+        const d = this.itemsData;
+        const table = document.getElementById('insightsItemsTable');
+        if (!d || !table) return;
+        const q = this.search;
+        const profitOn = d.m.M2 !== null && this.may('profit');
+        const cmpOn = !!d.baseByKey;
+        const cmpTitle = d.baseLabel ? t('ui.cmp.vs', { period: d.baseLabel }) : t('ui.insights.vs_before');
+        const head = `<thead><tr><th>${esc(t('ui.insights.item'))}</th><th class="num">${esc(t('ui.insights.kg'))}</th>`
+            + `<th class="num">${esc(t('ui.money.sales'))}</th>`
+            + (profitOn ? `<th class="num" data-perm="profit">${esc(t('ui.money.profit'))}</th>` : '')
+            + `<th class="num">${esc(t('ui.insights.per_kg'))}</th>`
+            + (cmpOn ? `<th class="num" title="${esc(cmpTitle)}"><span aria-hidden="true">▲▼</span><span class="sr-only">${esc(cmpTitle)}</span></th>` : '')
+            + '</tr></thead>';
+        const nameCell = (key, name) => {
+            const flag = key ? this.itemFlag(key) : null;
+            return `<td class="ins-name">${flag ? `<span class="ins-flag" title="${esc(flag.title)}" aria-label="${esc(flag.title)}">${esc(flag.mark)}</span> ` : ''}${esc(name)}</td>`;
+        };
+        let body;
+        if (this.chip === 'dead') {
+            const lang = getLang();
+            const list = this.deadRows().filter(x => matches(x.name, q) || matches(x.hindiName, q));
+            body = list.map(x => `<tr data-item="${esc(x.itemId)}">${nameCell('', lang === 'hi' ? x.hindiName || x.name : x.name)}`
+                + `<td class="num">${esc(formatKg(roundTo(x.quantity)))}</td><td class="num">—</td>${profitOn ? '<td class="num" data-perm="profit">—</td>' : ''}<td class="num">—</td>`
+                + (cmpOn ? `<td class="num">${esc(x.daysSinceSale === null ? t('ui.insights.days_over', { n: NOT_SELLING_DAYS }) : t('ui.insights.days_short', { n: x.daysSinceSale }))}</td>` : '')
+                + '</tr>').join('');
+            if (!list.length) body = `<tr><td colspan="6">${esc(t('ui.insights.none_not_selling'))}</td></tr>`;
+            this.html('insightsItemsTable', head + `<tbody>${body}</tbody>`);
             return;
         }
-        const kind = this.partyKind;
-        const rows = partySummary(src, kind, r);
-        const lang = getLang();
-        const table = (list) => (list.length
-            ? `<thead><tr><th>${esc(t('ui.insights.party'))}</th><th class="num">${esc(t(kind === 'sales' ? 'ui.money.sales' : 'ui.insights.bought_for'))}</th><th class="num">${esc(t('ui.insights.bills'))}</th><th class="num">${esc(t('ui.insights.last_bill'))}</th></tr></thead><tbody>`
-                + list.map(p => `<tr data-party="${esc(p.key)}"><td>${esc(p.name || t('ui.insights.walk_in'))}</td><td class="num">${moneyHtml(p.total, TM)}</td><td class="num">${p.count}</td><td class="num">${esc(p.last ? formatDay(p.last, { lang, year: false }) : '—')}</td></tr>`).join('') + '</tbody>'
-            : `<tr><td>${esc(t('ui.insights.no_parties'))}</td></tr>`);
+        let rows = d.rows.filter(x => matches(x.item, q) || matches(x.itemHi, q) || (!q && !x.itemKey));
+        if (this.chip === 'losing') rows = rows.filter(x => x.itemKey && ((x.profit !== null && x.profit < 0) || d.below.has(x.itemKey)));
+        const sortField = { profit: 'profit', kg: 'qty', sales: 'sales', margin: 'per100' }[this.sort];
+        rows = rows.slice().sort(byNumber(this.sort === 'profit' && !profitOn ? 'sales' : sortField));
+        body = rows.map(x => {
+            const c = cmpOn ? change(x.sales, d.baseByKey.get(x.itemKey)?.sales ?? null) : null;
+            return `<tr${x.itemKey ? ` data-item="${esc(x.itemKey)}"` : ''}>${nameCell(x.itemKey, nameOf(x))}`
+                + `<td class="num">${esc(formatKg(roundTo(x.qty)))}</td><td class="num">${moneyHtml(x.sales, TM)}</td>`
+                + (profitOn ? `<td class="num" data-perm="profit">${this.profitCell(x)}</td>` : '')
+                + `<td class="num">${moneyHtml(perKg(x.sales, x.qty), PER_KG)}</td>`
+                + (cmpOn ? `<td class="num">${arrowHtml(c)}</td>` : '') + '</tr>';
+        }).join('');
+        if (!rows.length) body = `<tr><td colspan="6">${esc(t(d.rows.length ? 'ui.insights.no_match' : 'ui.insights.no_sales'))}</td></tr>`;
+        this.html('insightsItemsTable', head + `<tbody>${body}</tbody>`);
+        attachScrollCue(table.parentElement);
+    },
+
+    // ---- Parties
+
+    partyRows(m, r) {
+        const src = { purchases: AppState.purchaseHistory || [], wholesaleSales: AppState.salesHistory || [], retailSales: AppState.retailSalesHistory || [] };
+        const customers = this.partyKind === 'customers';
+        const rows = partySummary(src, customers ? 'sales' : 'purchases', r);
+        const profits = customers && this.may('profit') ? partyProfit(m) : null;
+        const dues = partyDues(customers ? [...src.retailSales, ...src.wholesaleSales] : src.purchases);
+        return rows.map(p => ({ ...p, profit: profits ? (profits.get(p.key) ?? null) : null, due: dues.get(p.key) || 0 }));
+    },
+
+    /** Customers (I3) and suppliers (I4) each have their own table; one shows. */
+    partyTableId() { return this.partyKind === 'customers' ? 'insightsCustomersTable' : 'insightsSuppliersTable'; },
+
+    showPartyTable() {
         const cust = document.getElementById('insightsCustomersTable');
         const sup = document.getElementById('insightsSuppliersTable');
-        if (cust) cust.hidden = kind !== 'sales';
-        if (sup) sup.hidden = kind !== 'purchases';
-        // Purchases in one place (owner, 8 Dec 2026): what was bought, by item, under the suppliers
-        const boughtCard = document.getElementById('insightsBoughtCard');
-        if (boughtCard) boughtCard.hidden = kind !== 'purchases';
-        if (kind === 'purchases') this.renderBought(r);
-        this.html(kind === 'sales' ? 'insightsCustomersTable' : 'insightsSuppliersTable', table(rows));
-        const share = topShare(rows, 5);
-        const lyCheck = kind === 'sales' ? this.stoppedCheck(src, new Date()) : { list: [], known: true };
-        const stopped = lyCheck.list;
-        let tk = share.pct !== null ? `<p>${esc(t(kind === 'sales' ? 'ui.insights.tk_top5_customers' : 'ui.insights.tk_top5_suppliers', { pct: share.pct }))}</p>` : '';
-        if (stopped.length) tk += `<p>${esc(tn('ui.insights.tk_stopped', stopped.length, { days: this.cfg().stoppedComingDays }))}</p>`;
-        this.html('insightsPartiesTakeaway', tk);
-        const card = document.getElementById('insightsStoppedCard');
-        if (card) card.hidden = kind !== 'sales';
-        let stoppedHtml;
-        if (!lyCheck.known) {
-            stoppedHtml = warningNotesHtml('insights-stopped', 'insightsStoppedWarn', [`<div class="notice warn ins-caveat">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(t('ui.insights.stopped_unknown'))}</span></div>`])
-                + `<button type="button" class="btn btn-sm" data-onclick="insights.loadOlder()">${esc(t('ui.money.load_older'))}</button>`;
-        } else if (stopped.length) {
-            stoppedHtml = stopped.slice(0, 20).map(p => `<div class="row"><span class="row-main">${esc(p.name)}</span><span class="row-meta">${esc(p.last
-                ? t('ui.insights.last_on', { date: formatDay(p.last, { lang }) })
-                : t('ui.insights.last_before', { date: formatDay(historyLoadedFrom(), { lang }) }))}</span></div>`).join('');
-        } else {
-            stoppedHtml = emptyState({ icon: 'users', title: t('ui.insights.none_stopped') });
+        if (cust) cust.hidden = this.partyKind !== 'customers';
+        if (sup) sup.hidden = this.partyKind !== 'suppliers';
+    },
+
+    renderParties(m, r) {
+        if (!m) {
+            this.partiesData = null;
+            this.showPartyTable();
+            this.html(this.partyTableId(), `<tbody><tr><td>${this.notLoadedHtml(r)}</td></tr></tbody>`);
+            return;
         }
-        this.html('insightsStopped', stoppedHtml);
+        this.partiesData = { rows: this.partyRows(m, r), profitOn: this.partyKind === 'customers' && m.M2 !== null && this.may('profit') };
+        this.renderPartiesTable();
     },
 
-    /** I4 using the loaded bills and, for months not loaded, last year's month snapshots. */
-    stoppedCheck(src, now) {
-        const snaps = MoneyManager.snapshots || {};
-        const snapshotCustomers = {};
-        Object.entries(snaps).forEach(([k, doc]) => { if (doc) snapshotCustomers[k] = customersOfSnapshot(doc); });
-        return stoppedComingCheck(src, now, this.cfg(), {
-            loadedFrom: isFullHistoryLoaded() ? 0 : historyLoadedFrom(),
-            snapshotCustomers
-        });
+    renderPartiesTable() {
+        const d = this.partiesData;
+        this.showPartyTable();
+        const table = document.getElementById(this.partyTableId());
+        if (!d || !table) return;
+        const lang = getLang();
+        const q = this.partySearch;
+        const sortField = { amount: 'total', profit: 'profit', due: 'due', last: 'last' }[this.partySort];
+        const rows = d.rows.filter(p => matches(p.name || t('ui.insights.walk_in'), q)).sort(byNumber(sortField === 'profit' && !d.profitOn ? 'total' : sortField));
+
+        const head = `<thead><tr><th>${esc(t('ui.insights.party'))}</th><th class="num">${esc(t('ui.insights.bills'))}</th><th class="num">${esc(t('ui.insights.kg'))}</th>`
+            + `<th class="num">${esc(t('ui.insights.amount'))}</th>${d.profitOn ? `<th class="num" data-perm="profit">${esc(t('ui.money.profit'))}</th>` : ''}`
+            + `<th class="num">${esc(t('ui.insights.due'))}</th><th class="num">${esc(t('ui.insights.last_bill'))}</th></tr></thead>`;
+        const body = rows.map(p => `<tr data-party="${esc(p.key)}"><td class="ins-name">${esc(p.name || t('ui.insights.walk_in'))}</td>`
+            + `<td class="num">${p.count}</td><td class="num">${esc(formatKg(roundTo(p.qty)))}</td><td class="num">${moneyHtml(p.total, TM)}</td>`
+            + (d.profitOn ? `<td class="num" data-perm="profit">${moneyHtml(p.profit, TM)}</td>` : '')
+            + `<td class="num">${p.due > 0 ? moneyHtml(p.due, TM) : '—'}</td>`
+            + `<td class="num">${esc(p.last ? formatDay(p.last, { lang, year: false }) : '—')}</td></tr>`).join('');
+        this.html(this.partyTableId(), head + `<tbody>${body || `<tr><td colspan="7">${esc(t(d.rows.length ? 'ui.insights.no_match' : 'ui.insights.no_parties'))}</td></tr>`}</tbody>`);
+        attachScrollCue(table.parentElement);
     },
 
-    async loadOlder() {
-        const now = new Date();
-        try {
-            await ensureHistoryFrom(monthStart(now, -13));
-        } catch (e) {
-            console.error('Insights: loading older bills failed:', e);
-        }
-        this.render();
-    },
-
-    // ---- seasons
-
-    async loadSeasons() {
-        if (this.seasonDocs) return this.seasonDocs;
-        if (this.seasonLoading) return this.seasonLoading;
-        this.seasonLoading = (async () => {
-            const RT = await this.loadRateTrends();
-            await RT.loadMeta();
-            const years = seasonWindow(new Date()).years;
-            const all = [];
-            for (const year of years) {
-                const res = await RT.yearStats(year);
-                all.push(...(res.docs || []));
-            }
-            this.seasonDocs = all;
-            return all;
-        })().finally(() => { this.seasonLoading = null; });
-        return this.seasonLoading;
-    },
+    // ---- Item page
 
     async loadRateTrends() {
         if (!this.rateTrends) this.rateTrends = (await import('./rate-trends.js')).RateTrendsManager;
         return this.rateTrends;
     },
 
-    /** Items with a season index (the last 24 whole months), most kg first. */
-    seasonRows() {
-        const byItem = soldKgByMonth(this.seasonDocs || [], seasonWindow(new Date()));
-        const items = new Map((AppState.items || []).map(i => [i.id, i]));
-        const lang = getLang();
-        return [...byItem.entries()].map(([itemKey, kg]) => {
-            const it = items.get(itemKey);
-            const total = seasonKgTotal(kg);
-            const name = it ? (lang === 'hi' ? it.hindiName || it.name : it.name) : itemKey;
-            return { itemKey, name, total, index: seasonIndex(kg) };
-        }).filter(r => r.index && r.total > 0).sort((a, b) => b.total - a.total);
-    },
-
-    renderSeasons(r) {
-        const cal = document.getElementById('insightsCalendarCard');
+    renderItem(m, r) {
+        const item = this.currentItem();
+        if (!item) return;
+        const id = item.id;
+        this.html('insightsBackTitle', esc(catalogueName(item) || id));
+        const row = m ? itemSummary(m).find(x => x.itemKey === id) : null;
+        const profitOn = !!m && m.M2 !== null && this.may('profit');
+        const tile = (labelKey, value, extra = '') => `<div class="metric ins-fig"${extra}><div class="metric-label">${esc(t(labelKey))}</div><div class="metric-value">${value}</div></div>`;
+        // Profit, margin/kg and kg; a role without profit sees kg and sales
+        const tiles = !m ? [this.notLoadedHtml(r)] : [
+            profitOn ? tile('ui.money.profit', row ? this.profitCell(row) : moneyHtml(0, TM), ' data-perm="profit"') : '',
+            profitOn ? tile('ui.insights.margin_kg', moneyHtml(row ? perKg(row.profit, row.qty) : null, PER_KG), ' data-perm="profit"') : '',
+            tile('ui.insights.kg_sold', esc(formatKg(roundTo(row ? row.qty : 0)))),
+            profitOn ? '' : tile('ui.money.sales', moneyHtml(row ? row.sales : 0, TM))
+        ];
+        this.html('insightsItemHead', tiles.join(''));
+        this.renderItemProfit(id);
+        this.renderItemParties(m, id);
+        this.renderItemLinks(id);
         const host = document.getElementById('insightsTrendsHost');
-        if (this.seasonView !== 'calendar') {
-            if (cal) cal.hidden = true;
-            const { itemId } = getInsightsContext();
-            this.loadRateTrends().then(RT => RT.mount(host, {
-                section: this.seasonView === 'traffic' ? 'traffic' : 'rates',
-                itemId,
-                month: contextMonth(getInsightsContext().preset)
+        if (this.mayItem()) {
+            this.loadRateTrends().then(RT => RT.mount(host, { section: 'rates', itemId: id, embed: true }).then(() => {
+                if (this.section === 'item' && getInsightsContext().itemId === id) this.renderBusy(RT, id);
             })).catch(e => console.warn('Insights: rate trends not loaded:', e?.message || e));
-            return;
+        } else {
+            this.html('insightsItemBusy', '');
         }
-        if (cal) cal.hidden = false;
-        // The Rate trends view goes back to its own page while the calendar shows.
-        if (this.rateTrends) this.rateTrends.home();
-        if (!this.seasonDocs) {
-            this.html('insightsCalendar', `<p class="empty">${esc(t('ui.insights.loading_seasons'))}</p>`);
-            this.loadSeasons().then(() => { if (this.isOpen() && this.section === 'seasons') this.renderSeasons(r); })
-                .catch(e => {
-                    console.warn('Insights: seasons not loaded:', e?.message || e);
-                    this.html('insightsCalendar', `<p class="empty">${esc(t('ui.insights.seasons_unavailable'))}</p>`);
-                });
-            return;
-        }
-        const rows = this.seasonRows().slice(0, 15);
-        if (!rows.length) {
-            this.html('insightsCalendar', `<p class="empty">${esc(t('ui.insights.seasons_need_year'))}</p>`);
-            this.html('insightsSeasonTakeaway', '');
-            return;
-        }
-        const lang = getLang();
-        const months = Array.from({ length: 12 }, (_, i) => formatMonth(new Date(2000, i, 1), { lang, year: false }));
-        const now = new Date();
-        const head = `<thead><tr><th></th>${months.map((m, i) => `<th${i === now.getMonth() ? ' class="ins-now"' : ''}>${esc(m.slice(0, 3))}</th>`).join('')}</tr></thead>`;
-        const body = rows.map(x => `<tr><th scope="row">${esc(x.name)}</th>${x.index.map((v, i) => `<td class="h${heatLevel(v)}" data-item="${esc(x.itemKey)}" data-cal-month="${i}" title="${esc(`${x.name} · ${months[i]}: ${v === null ? '—' : `${v}×`}`)}"></td>`).join('')}</tr>`).join('');
-        this.html('insightsCalendar', `<table class="ins-heat">${head}<tbody>${body}</tbody></table>`);
-        const next = [1, 2].map(k => monthStart(now, k).getMonth());
-        const busy = rows.map(x => ({ x, v: Math.max(...next.map(m => x.index[m] ?? 0)), m: next.find(m => (x.index[m] ?? 0) === Math.max(...next.map(mm => x.index[mm] ?? 0))) }))
-            .filter(b => b.v >= this.cfg().seasonBusy).sort((a, b) => b.v - a.v)[0];
-        this.html('insightsSeasonTakeaway', busy
-            ? `<p>${esc(t('ui.insights.tk_season', { item: busy.x.name, times: roundTo(busy.v, 1), month: months[busy.m] }))}</p>`
-            : `<p>${esc(t('ui.insights.tk_no_season'))}</p>`);
     },
 
+    /** I13: the item's profit by month, as bars: loaded months from the bills, older ones from month snapshots (no reads of their own). */
+    renderItemProfit(id) {
+        const panel = document.getElementById('insightsItemProfitCard');
+        if (!this.may('profit')) { if (panel) panel.hidden = true; return; }
+        const now = new Date();
+        const keys = lastMonthKeys(now.getTime(), 13);
+        const lang = getLang();
+        const snaps = MoneyManager.snapshots || {};
+        const valueOf = (k) => {
+            const b = monthBounds(k);
+            if (this.covered(b.from)) {
+                const m = moneySummary(this.input(b.from), { from: b.from, to: endUpToNow(b.to, now) }, { detail: true });
+                if (m.M2 === null) return null;
+                const row = itemSummary(m).find(x => x.itemKey === id);
+                return row ? row.profit : 0;
+            }
+            const f = figuresFromSnapshot(snaps[k]);
+            if (!f) return null;
+            const row = f.items.find(x => x.key === id);
+            return row ? row.profit : 0;
+        };
+        const vals = keys.map(valueOf);
+        if (panel) panel.hidden = vals.every(v => v === null || v === 0);
+        const labels = keys.map((k, i) => ({ key: k, tick: i % 3 === 0 || i === keys.length - 1 ? formatMonth(monthBounds(k).from, { lang, year: false }) : '',
+            title: `${formatMonth(monthBounds(k).from, { lang })}: ${vals[i] === null ? '—' : moneyText(vals[i], 'signed')}` }));
+        this.html('insightsItemProfit', barsSvg(vals.map(v => (v === null ? NaN : v)), { labels, onTap: 'data-month', label: t('ui.insights.profit_by_month') }));
+    },
+
+    /** I5: "Busy: Apr–May · Cheapest: Mar" from the item's own year docs (already read for its chart), with ≥ 12 whole months. */
+    renderBusy(RT, id) {
+        const docs = RT.statsByItem?.get(id) || [];
+        const now = new Date();
+        const index = seasonIndex(soldKgByMonth(docs, seasonWindow(now)).get(id) || {});
+        const el = document.getElementById('insightsItemBusy');
+        if (!el) return;
+        if (!index) { el.innerHTML = ''; el.hidden = true; return; }
+        const lang = getLang();
+        const name = (m0) => formatMonth(new Date(2000, m0, 1), { lang, year: false });
+        const span = (list) => {
+            const runs = [];
+            list.forEach(m0 => {
+                const last = runs[runs.length - 1];
+                if (last && last[1] === m0 - 1) last[1] = m0; else runs.push([m0, m0]);
+            });
+            return runs.map(([a, b]) => (a === b ? name(a) : `${name(a)}–${name(b)}`)).join(', ');
+        };
+        const busy = busyMonths(index, this.cfg().seasonBusy);
+        const cheap = seasonTip(RT.chartData?.points?.month || []);
+        const parts = [];
+        if (busy.length) parts.push(t('ui.insights.busy', { months: span(busy) }));
+        if (cheap) parts.push(t('ui.insights.cheapest', { months: span(cheap.months.map(x => x - 1)) }));
+        el.hidden = !parts.length;
+        el.innerHTML = parts.length ? `${icon('calendar', 'i-sm')} <span>${esc(parts.join(' · '))}</span>` : '';
+    },
+
+    renderItemParties(m, id) {
+        const list = (kind) => (m ? itemParties(m, id, kind).slice(0, 3) : []);
+        const block = (kind, titleKey) => {
+            const rows = list(kind);
+            if (!rows.length) return '';
+            const paid = kind === 'sales' || this.may('purchaseRates');
+            return `<h3 class="section-title">${esc(t(titleKey))}</h3><table class="table ins-mini"><tbody>`
+                + rows.map(p => `<tr data-party="${esc(p.key)}" data-party-kind="${kind === 'sales' ? 'customers' : 'suppliers'}"><td class="ins-name">${esc(p.name || t('ui.insights.walk_in'))}</td>`
+                    + `<td class="num">${esc(formatKg(roundTo(p.kg)))}</td>${paid ? `<td class="num">${moneyHtml(p.amount, TM)}</td>` : ''}</tr>`).join('')
+                + '</tbody></table>';
+        };
+        const html = block('sales', 'ui.insights.top_buyers') + block('purchases', 'ui.insights.top_suppliers');
+        const card = document.getElementById('insightsItemPartiesCard');
+        if (card) card.hidden = !html;
+        this.html('insightsItemParties', html);
+    },
+
+    renderItemLinks(id) {
+        const link = (action, key) => `<button type="button" class="btn btn-ghost btn-sm" data-onclick="${action}">${esc(t(key))} ›</button>`;
+        const jsId = Helpers.escapeJsAttr(id);
+        const stock = canOpenTab('statements', AppState.userRole, AppState.settings?.roleAccess) ? link(`insights.itemLink('stock', '${jsId}')`, 'ui.insights.link_stock') : '';
+        this.html('insightsItemLinks', stock + link(`insights.itemLink('rate', '${jsId}')`, 'ui.insights.link_rate') + link(`insights.itemLink('bills', '${jsId}')`, 'ui.insights.link_bills'));
+    },
+
+    /** Stock history (#616), Edit rate (Items & rates) and Bills (History searched for the item). */
+    async itemLink(kind, id) {
+        const nav = window.app?.nav;
+        if (kind === 'stock') return window.app?.statements?.itemHistory?.(id);
+        if (kind === 'rate') {
+            await nav?.showTab?.('rates');
+            return window.app?.items?.openEditModal?.(id);
+        }
+        const item = (AppState.items || []).find(i => i.id === id);
+        await nav?.showTab?.('history');
+        const name = item?.name || '';
+        const input = /** @type {?HTMLInputElement} */ (document.getElementById('historySearch'));
+        if (input) input.value = name;
+        return window.app?.history?.searchHistory?.(name);
+    },
+
+    // ---- Party page
+
+    renderParty(m, r) {
+        const p = this.party;
+        if (!p) return;
+        const customers = p.kind === 'customers';
+        const src = { purchases: AppState.purchaseHistory || [], wholesaleSales: AppState.salesHistory || [], retailSales: AppState.retailSalesHistory || [] };
+        const bills = customers ? [...src.retailSales, ...src.wholesaleSales] : src.purchases;
+        const row = m ? partySummary(src, customers ? 'sales' : 'purchases', r).find(x => x.key === p.key) : null;
+        const name = row?.name || p.name || (p.key ? p.key : t('ui.insights.walk_in'));
+        p.name = name;
+        this.html('insightsBackTitle', esc(name));
+        const profit = customers && m && m.M2 !== null && this.may('profit') ? (partyProfit(m)?.get(p.key) ?? 0) : undefined;
+        const due = partyDues(bills).get(p.key) || 0;
+        const days = averageDaysToPay(bills, p.key);
+        const tile = (labelKey, value, extra = '') => `<div class="metric ins-fig"${extra}><div class="metric-label">${esc(t(labelKey))}</div><div class="metric-value">${value}</div></div>`;
+        this.html('insightsPartyHead', (!m ? this.notLoadedHtml(r) : tile('ui.insights.amount', moneyHtml(row ? row.total : 0, TM)) + tile('ui.insights.bills', esc(row ? row.count : 0)))
+            + (profit !== undefined ? tile('ui.money.profit', moneyHtml(profit, TM), ' data-perm="profit"') : '')
+            + tile('ui.insights.due', due > 0 ? moneyHtml(due, TM) : '—')
+            + (days ? tile('ui.insights.days_to_pay', esc(t('ui.insights.days_short', { n: days.days })), ` title="${esc(t('ui.insights.days_to_pay_tip', { n: days.bills }))}"`) : ''));
+        const items = m ? partyItems(m, p.key, customers ? 'sales' : 'purchases') : [];
+        const paid = customers || this.may('purchaseRates');
+        this.html('insightsPartyItemsTitle', esc(t(customers ? 'ui.insights.items_they_buy' : 'ui.insights.items_they_sell')));
+        this.html('insightsPartyItems', items.length
+            ? `<tbody>${items.map(x => `<tr data-item="${esc(x.itemKey)}"><td class="ins-name">${esc(nameOf(x))}</td><td class="num">${esc(formatKg(roundTo(x.kg)))}</td>${paid ? `<td class="num">${moneyHtml(x.amount, TM)}</td>` : ''}</tr>`).join('')}</tbody>`
+            : `<tbody><tr><td>${esc(t('ui.insights.no_parties'))}</td></tr></tbody>`);
+        const key = Helpers.escapeJsAttr(p.key);
+        const statements = canOpenTab('statements', AppState.userRole, AppState.settings?.roleAccess);
+        this.html('insightsPartyLinks', statements && p.key
+            ? `<button type="button" class="btn btn-ghost btn-sm" data-onclick="insights.partyLink('ledger', '${key}')">${esc(t('ui.insights.link_ledger'))} ›</button>`
+                + (AppState.userRole === 'owner' ? `<button type="button" class="btn btn-ghost btn-sm" data-onclick="insights.partyLink('share', '${key}')">${esc(t('ui.insights.link_share'))} ›</button>` : '')
+            : '');
+    },
+
+    /** The party ledger (#611 / #616) or its statement shared on WhatsApp; Back returns to this page. */
+    async partyLink(kind, key) {
+        const st = window.app?.statements;
+        if (!st) return undefined;
+        const ledgerKind = this.party?.kind === 'suppliers' ? 'supplier' : 'customer';
+        await st.selectParty(key, ledgerKind, 'insights-party');
+        await window.app.nav.showTab('statements-party');
+        return kind === 'share' ? st.shareWhatsApp() : undefined;
+    },
+
+    /** "Items and parties add up to Money's sales": only when they don't, as a closed warning. */
     renderChecks(m) {
         if (!m) { this.html('insightsChecks', ''); return; }
         const items = itemSummary(m);
         const parties = partySummary({ purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory }, 'sales', m.range);
         const ok = addsUp(items, 'sales', m.M1.total) && addsUp(parties, 'total', m.M1.total);
-        this.html('insightsChecks', `<button type="button" class="notice ins-checkline ${ok ? 'pos ok' : 'warn'}" data-go="diagnostics">${ok ? icon('check', 'i-sm') : icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">${ok ? '✓' : '⚠'} </span>${esc(t(ok ? 'ui.insights.checks_ok' : 'ui.money.checks_warn'))}</span></button>`);
+        this.html('insightsChecks', ok ? '' : warningNotesHtml('insights-checks', 'insightsChecksWarn', [
+            `<button type="button" class="notice warn ins-checkline" data-go="diagnostics">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(t('ui.money.checks_warn'))}</span></button>`]));
     },
 
     setupTaps() {
@@ -654,33 +743,14 @@ export const InsightsManager = {
         page.addEventListener('click', (e) => {
             const go = e.target.closest('[data-go]');
             if (go) { e.preventDefault(); window.app?.nav?.showTab(go.dataset.go); return; }
-            const cell = e.target.closest('[data-cal-month]');
-            if (cell) {
-                const now = new Date();
-                const m = Number(cell.dataset.calMonth);
-                const key = monthKeyOf(latestMonthStart(m, now).getTime());
-                setInsightsContext({ itemId: cell.dataset.item, preset: key === monthKeyOf(now.getTime()) ? 'this-month' : `month:${key}` });
-            const presetSel = document.getElementById('insightsPreset');
-            if (presetSel) presetSel.value = presetSelectValue(getInsightsContext().preset);
-                this.seasonView = 'traffic';
-                this.section = 'seasons';
-                this.render();
-                return;
-            }
             const party = e.target.closest('[data-party]');
-            if (party && party.dataset.party && window.app?.statements) {
-                Promise.resolve(window.app.statements.selectParty(party.dataset.party, this.partyKind === 'purchases' ? 'supplier' : 'customer', 'insights-parties'))
-                    .then(() => window.app.nav.showTab('statements-party'))
-                    .catch(err => console.warn('Insights: party ledger not opened:', err?.message || err));
+            if (party) {
+                const kind = party.dataset.partyKind || (this.section === 'parties' ? this.partyKind : 'customers');
+                this.openParty(party.dataset.party, kind, this.section);
                 return;
             }
             const item = e.target.closest('[data-item]');
-            if (item && item.dataset.item) {
-                setInsightsContext({ itemId: item.dataset.item });
-                this.section = 'seasons';
-                this.seasonView = 'trends';
-                this.render();
-            }
+            if (item && item.dataset.item) this.openItem(item.dataset.item, this.section);
         });
     },
 

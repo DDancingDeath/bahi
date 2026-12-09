@@ -109,6 +109,10 @@
 .today-stack > [hidden] + *, .today-stack > [style*="none"] + * { border-top: 0; }
 .today-stack .disclosure-toggle { border-radius: 0; }
 .today-stack > button.row:not(:first-child) { border-top: 1px var(--rule-style) var(--line); }
+/* Needs attention's item lines (D-048): one tappable line each, the top 3 then "+N more" */
+.today-na-tap { width: 100%; min-height: var(--tap-min); padding-block: var(--sp-2); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.today-na-tap[hidden] { display: none; }
+.today-na-more { margin: 0 var(--sp-2) var(--sp-2); }
 .today-stack .disclosure-body .row, .today-side .panel-float > .row { min-height: var(--tap-min); padding-block: var(--sp-2); }
 .today-side .panel-float { padding-top: var(--sp-3); }
 .today-attention:not(:has(.day-report[style*="block"], .today-reminders:not([hidden]))) { display: none; }

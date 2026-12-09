@@ -10282,6 +10282,10 @@ body.no-perm-contacts [data-perm~="contacts"] {
 .today-stack > [hidden] + *, .today-stack > [style*="none"] + * { border-top: 0; }
 .today-stack .disclosure-toggle { border-radius: 0; }
 .today-stack > button.row:not(:first-child) { border-top: 1px var(--rule-style) var(--line); }
+/* Needs attention's item lines (D-048): one tappable line each, the top 3 then "+N more" */
+.today-na-tap { width: 100%; min-height: var(--tap-min); padding-block: var(--sp-2); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.today-na-tap[hidden] { display: none; }
+.today-na-more { margin: 0 var(--sp-2) var(--sp-2); }
 .today-stack .disclosure-body .row, .today-side .panel-float > .row { min-height: var(--tap-min); padding-block: var(--sp-2); }
 .today-side .panel-float { padding-top: var(--sp-3); }
 .today-attention:not(:has(.day-report[style*="block"], .today-reminders:not([hidden]))) { display: none; }
@@ -10997,10 +11001,6 @@ body.no-perm-contacts [data-perm~="contacts"] {
 .rt-line-dashed { border-top-style: dashed; }
 .rt-warn-inline { color: var(--warning); }
 .rt-src { font-size: var(--fs-caption); color: var(--ink-2); text-align: left !important; }
-.rt-click { cursor: pointer; }
-.rt-selected td { background: var(--info-soft); }
-.rt-week td { background: var(--surface-2); font-weight: var(--w-strong); }
-.rt-total td { font-weight: var(--w-strong); border-top: 2px solid var(--line-strong); }
 
 /* Rate chart (D-041): range chips + Reset on one row, insight callouts, the shared tooltip; a vertical swipe still scrolls */
 .rt-range-bar { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
@@ -11031,6 +11031,9 @@ body.no-perm-contacts [data-perm~="contacts"] {
 .rt-cur { font-weight: var(--w-strong); }
 .rt-line-solid { border-top-width: 3px; }
 .rt-line-thin { border-top-width: 1px; }
+
+/* Insights item page (D-048): the chart and its callouts only; the picker, Weekly / monthly, estimates and the same-months chart stay out */
+.rt-embed .rt-embed-hide { display: none; }
 
 /* ---- css/health.css ---- */
 /* App health / test in production (#217; 5.8a) */
@@ -11617,7 +11620,7 @@ body.no-perm-contacts [data-perm~="contacts"] {
         display: contents;
     }
 
-    .ins-head > .tabs {
+    .ins-head > .ins-tabrow {
         position: sticky;
         top: 0;
         z-index: var(--z-sticky);
@@ -11741,35 +11744,53 @@ div.ins-wide,
 .ins-page .table tr[data-item], .ins-page .table tr[data-party] { cursor: pointer; }
 .ins-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
-/* Items table on phone: tighter columns and a wrapping header; "vs last year" is left out so Profit per ₹100 fits (F25) */
+/* Insights (D-048): the tab row (or ‹ and the item / party name), a headline of three, one control row, chips,
+   compact one-line tables */
+.ins-tabrow { display: flex; align-items: center; gap: var(--sp-2); }
+.ins-tabrow > .tabs { flex: 1 1 auto; min-width: 0; }
+.ins-backbar { display: flex; flex: 1 1 auto; align-items: center; gap: var(--sp-1); min-width: 0; }
+.ins-backtitle { margin: 0; overflow: hidden; color: var(--ink); font-size: var(--fs-lead); font-weight: var(--w-strong); white-space: nowrap; text-overflow: ellipsis; }
+.ins-headline { grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); margin: var(--sp-2) 0 var(--sp-3); }
+.ins-headline > .metric { padding: var(--sp-2) var(--sp-3); }
+.ins-headline .metric-value { font-size: var(--fs-lead); }
+.ins-headline > .metric[role="button"] { cursor: pointer; }
+.ins-headline > .metric[role="button"]:focus-visible { outline: none; box-shadow: var(--focus-inset); }
+.ins-head-cmp { min-height: 1.2em; font-size: var(--fs-caption); }
+.ins-page .ins-cmp-up { color: var(--positive); }
+.ins-page .ins-cmp-down { color: var(--negative); }
+.ins-controls { display: flex; flex-wrap: var(--ins-controls-wrap, wrap); align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
+.ins-controls > .ins-search { flex: 1 1 auto; min-width: 0; }
+.ins-controls > .ins-sort:not([multiple]):not([size]) { flex: 0 0 auto; width: auto; max-width: 38%; min-height: var(--tap-min); }
+.ins-controls > .ins-kind { flex: 0 0 auto; }
+.ins-chips { display: flex; flex: var(--ins-chips-flex, 1 1 100%); flex-wrap: nowrap; gap: var(--sp-2); overflow-x: auto; }
+.ins-chips > .chip { flex: none; }
+.ins-page .ins-tbl { font-size: var(--fs-sm); }
+.ins-page .ins-tbl th,
+.ins-page .ins-tbl td { height: auto; padding: var(--sp-2); vertical-align: middle; white-space: nowrap; }
+.ins-page .ins-tbl .ins-name { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; }
+.ins-page .ins-tbl .ins-cmp { font-size: var(--fs-caption); }
 @media (max-width: 599.98px) {
-  .ins-items-table th,
-  .ins-items-table td { padding-left: var(--sp-2); padding-right: var(--sp-2); }
-  .ins-page .ins-items-table th.num { white-space: normal; }
-  .ins-items-table .ins-ly { display: none; }
+  .ins-page .ins-tbl th,
+  .ins-page .ins-tbl td { padding-inline: var(--sp-1); }
+  .ins-page .ins-tbl th:first-child,
+  .ins-page .ins-tbl td:first-child { padding-left: var(--sp-2); }
+  .ins-page .ins-tbl .ins-name { max-width: 6.5rem; }
+  .ins-controls > .ins-sort:not([multiple]):not([size]) { max-width: 32%; }
 }
-
-/* Insights "To do": a row with an icon tile and its action */
-.ins-action { align-items: flex-start; }
-.ins-action .btn { margin-top: var(--sp-2); }
-
-.ins-heat { border-collapse: separate; border-spacing: 2px; font-size: var(--fs-caption); }
-.ins-heat th { padding: 0 var(--sp-1); color: var(--ink-3); font-weight: var(--w-label); }
-.ins-heat td { width: 24px; height: 24px; border-radius: var(--r-xs); cursor: pointer; }
-.ins-heat .h0 { background: var(--surface-2); }
-.ins-heat .h1 { background: var(--accent-soft); }
-.ins-heat .h2 { background: var(--accent); opacity: 0.4; }
-.ins-heat .h3 { background: var(--accent); opacity: 0.7; }
-.ins-heat .h4 { background: var(--accent); }
-.ins-heat th[scope="row"] { padding-right: var(--sp-2); color: var(--ink); font-size: var(--fs-sm); text-align: left; white-space: nowrap; }
-.ins-heat .ins-now { color: var(--accent-text); text-decoration: underline; }
+.ins-flag { color: var(--warning); }
+.ins-busy { display: flex; align-items: center; gap: var(--sp-1); margin: 0 0 var(--sp-3); color: var(--ink-2); font-size: var(--fs-sm); }
+.ins-page .ins-mini { margin-bottom: var(--sp-3); font-size: var(--fs-sm); }
+.ins-page .ins-mini td { padding: var(--sp-2) 0; vertical-align: middle; }
+.ins-page .ins-mini .ins-name { width: 100%; }
+.ins-page .ins-mini .num { padding-left: var(--sp-3); }
+.ins-links { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0 0 var(--sp-4); }
 
 @media print {
     .ins-head, .ins-checks, .ins-page .btn-block, .ins-form { display: none !important; }
     .ins-page .panel { box-shadow: none; border: 1px solid #ccc; }
 }
 
-/* Insights: hosted Rate trends / Product traffic (same view as on the Rates page) */
+/* Insights: the item page hosts the Rate trends view (its picker, status and estimates stay out: rt-embed) */
 .ins-host .rt-page { padding: 0; }
 .ins-takeaway-dark { margin: 0 0 var(--sp-3); }
 
@@ -12758,6 +12779,10 @@ div.ins-wide,
 
   .ins-section > .hero { grid-column: 1 / -1; }
   .ins-section > .ins-wide { grid-column: 1 / -1; }
+  /* Insights: one column of controls and tables; the item page's profit by month and buyers side by side */
+  .ins-insights .ins-section > :not(.ins-half) { grid-column: 1 / -1; }
+  /* One control row: search, sort and the chips (tokens read by insights.css) */
+  .ins-insights { --ins-controls-wrap: nowrap; --ins-chips-flex: 0 0 auto; }
 }
 
 /* Phone bottom bar and its settings (#142): the sidebar is permanent here */

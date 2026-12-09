@@ -207,31 +207,30 @@ describe('See purchase rates permission (F36)', () => {
 });
 
 describe('page sections that host another page', () => {
-    test('Insights › Seasons / Trends / Traffic keep the Rate trends rule (owner, manager)', () => {
+    test('the Insights item page keeps the Rate trends rule (owner, manager; D-048)', () => {
         const raw = { staff: { analytics: true }, manager: { analytics: true } };
         expect(canOpenSection('insights', 'items', 'staff', raw)).toBe(true);
-        ['seasons', 'trends', 'traffic'].forEach(s => {
-            expect(canOpenSection('insights', s, 'staff', raw)).toBe(false);
-            expect(canOpenSection('insights', s, 'manager', raw)).toBe(true);
-        });
+        expect(canOpenSection('insights', 'party', 'staff', raw)).toBe(true);
+        expect(canOpenSection('insights', 'item', 'staff', raw)).toBe(false);
+        expect(canOpenSection('insights', 'item', 'manager', raw)).toBe(true);
         expect(canOpenSection('insights', 'items', 'staff', { staff: { analytics: false } })).toBe(false);
     });
 
-    test('Trends / Product traffic open with EITHER the old Reports switch or the Insights switch (back-compat)', () => {
+    test('the item page (the old Trends / Product traffic) opens with EITHER the old Reports switch or the Insights switch (back-compat)', () => {
         const reportsOnly = { manager: { reports: true, analytics: false } };
-        ['seasons', 'trends', 'traffic'].forEach(s => {
+        ['item'].forEach(s => {
             expect(canOpenSection('insights', s, 'manager', reportsOnly)).toBe(true);
             expect(canOpenSection('insights', s, 'manager', { manager: { reports: false, analytics: true } })).toBe(true);
             expect(canOpenSection('insights', s, 'manager', { manager: { reports: false, analytics: false } })).toBe(false);
             expect(canOpenSection('insights', s, 'staff', { staff: { reports: true } })).toBe(false);
         });
-        ['actions', 'items', 'parties'].forEach(s => expect(canOpenSection('insights', s, 'manager', reportsOnly)).toBe(false));
+        ['items', 'parties', 'party'].forEach(s => expect(canOpenSection('insights', s, 'manager', reportsOnly)).toBe(false));
         expect(canOpenPage('insights', 'manager', reportsOnly)).toBe(true);
         expect(canOpenPage('insights', 'manager', { manager: { reports: false, analytics: false } })).toBe(false);
         expect(canOpenPage('insights', 'staff', { staff: { reports: true } })).toBe(false);
     });
 
-    test('a manager with only Reports opens the old Trends link on Insights › Seasons, and no other section', async () => {
+    test('a manager with only Reports opens the old Trends link on the item page, and no other section', async () => {
         const { InsightsManager } = await import('../modules/insights.js');
         const { MoneyManager } = await import('../modules/money.js');
         jest.spyOn(MoneyManager, 'loadSnapshots').mockResolvedValue();
@@ -239,7 +238,8 @@ describe('page sections that host another page', () => {
         AppState.userRole = 'manager';
         AppState.settings = { roleAccess: { manager: { reports: true, analytics: false } } };
         document.body.innerHTML = '<div id="day" class="tab"></div><div id="insights" class="tab">'
-            + ['actions', 'items', 'parties', 'seasons'].map(s => `<button data-insights-section="${s}"></button><div data-insights-pane="${s}"></div>`).join('') + '</div>';
+            + ['items', 'parties'].map(s => `<button data-insights-section="${s}"></button><div data-insights-pane="${s}"></div>`).join('')
+            + '<div data-insights-pane="item"></div><div data-insights-pane="party"></div></div>';
         const init = jest.spyOn(InsightsManager, 'init').mockImplementation(() => {});
         window.app = { ...(window.app || {}), insights: { init: (r) => InsightsManager.init(r) } };
         NavigationManager.showTab('reports-trends');
@@ -248,12 +248,13 @@ describe('page sections that host another page', () => {
         jest.spyOn(InsightsManager, 'render').mockImplementation(() => {});
         jest.spyOn(InsightsManager, 'setupTaps').mockImplementation(() => {});
         InsightsManager.init('items');
-        expect(InsightsManager.section).toBe('seasons');
+        expect(InsightsManager.section).toBe('item');
         InsightsManager.setSection('parties');
-        expect(InsightsManager.section).toBe('seasons');
+        expect(InsightsManager.section).toBe('item');
         InsightsManager.showSection();
         const shown = [...document.querySelectorAll('[data-insights-section]')].filter(b => !b.hidden).map(b => b.dataset.insightsSection);
-        expect(shown).toEqual(['seasons']);
+        expect(shown).toEqual([]);
+        expect(document.querySelector('[data-insights-pane="items"]').hidden).toBe(true);
         window.app = savedApp;
         jest.restoreAllMocks();
     });

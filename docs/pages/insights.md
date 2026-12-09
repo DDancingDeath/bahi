@@ -1,22 +1,22 @@
-# Insights (To do, Items, Parties, Seasons)
+# Insights (Items, Parties)
 
 Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [insights.hi.md](insights.hi.md). The codes in brackets are spec IDs in [calculations.md](../calculations.md).
 
-The **To do** list is headed with the chosen period ("To do: 1–8 Dec 2026"): its low-profit and
-sold-below-cost cards are for that period; overdue dues and stock-up are for now. It shows grey rows
-until stock, month snapshots and the season calendar have loaded, so no card changes after it opens.
-The period row matches Money's (‹ period › 📅); it is hidden on Seasons › Calendar and Rate trends,
-where it does nothing. "Compare with…" and saved ranges sit behind the ⚙ button, on Items only.
+Insights is for looking things up (your decision, 9 Dec 2026): what to act on is on **Today › Needs
+attention**, documents are in **Statements**. Two tabs, **Items** (first) and **Parties**, under one period row,
+the same as Money's (‹ period › 📅 and ⚙ for "Compare with…"). Each tab has one control row and a table; tap a
+row for the item's or the party's page. ‹ there goes back. The line "Items and parties add up to Money's sales"
+shows only when they don't, as a closed warning. Ask is the 💬 in the bar at the top.
 
 | On screen | How it is worked out |
 |---|---|
-| Item sales and profit (I1, I2) | Per item: sales, cost, profit, profit per ₹100 (at most one decimal, ₹8.9); split retail / wholesale. On a phone the "vs last year" column is left out so the table fits. An item with any kg sold beyond its stock shows **Cost not known** instead of a profit, and "—" per ₹100. |
-| Sales by customer, purchases by customer ("Purchase customers") (I3, I4) | Per party: totals, bills, last bill. "Stopped coming": bought in each of the same 3 months last year, and no bill for 60 days. |
-| Season index (I5) | Kg sold in a month ÷ the item's average monthly kg, over the last 24 whole months (the running month is left out); 1.5 or more is busy. |
-| Low-profit items (I7) | Sales of ₹5,000 or more with under ₹3 profit per ₹100, or a loss. |
-| Sold below cost (I8) | Sales whose value was below their cost. When the cost may be mistyped (a purchase rate 5× the Rates page or more, stock added without a rate, or sold beyond stock), no loss is shown: one card says "Cost uncertain for …" with a button to the doubtful bill or to Stock (2026-12-04). |
-| Stock up before the season (I9) | Busy month within 8 weeks and stock that won't last until then + 4 weeks. |
-| Purchases by item (I11) | Under Parties › Purchase customers, **By item** (your decision, 8 Dec 2026: purchases in one place; Items is sales only): per item, kg and **Purchases**, the purchase value after labour, paid or not. The Purchase customers table uses the same "Purchases", the one name for it on Money, Insights and Statements. |
-| Overdue parties (I10) | Parties with bills **more than 30 days old** still owing, and the ₹ on those bills only (OVERDUE, owner decision, 8 Nov 2026); the same ₹ as "Overdue (> 30 days)" on Dues. |
-| Top-5 share (I12) | The five biggest parties' share of the period's total. |
-| Trends, Product traffic (RT, PT) | The actual rate from bills (solid line) and the rate set on Items & rates (thin line), with kg bought and sold, per day, week or month. Tap, or hover, for the values; range chips 1M–All, pinch or drag to zoom. Up to three one-line callouts: margin per kg, sold below your rate, buying rate moved since the rate was set, cheapest months (RT1–RT4, RT-INS). Product traffic compares the running month on the same days ("vs 1–8 Nov"), as on Money; a column is left out when that month's bills are not on the phone. |
+| Items: Sales · Profit · Kg (I2) | Money's sales and profit on goods for the period, kg sold; each with ▲▼ against period B, else the period before (CMP), left out when that period's bills are not on the phone. Tap Profit for Money. |
+| Items table (I1) | Item, kg, Sales, Profit, ₹/kg (sales ÷ kg, I13), ▲▼ of sales. An item with any kg sold beyond its stock shows **Cost not known** instead of a profit. ⚠ = sold below cost this period (I8), or Rate trends found it sold below your rate or a rate that looks out of date (RT-INS; only from what the phone already has). Search, sort (Profit, kg, Sales, Margin) and the chips **Retail**, **Wholesale** (I2), **Losing** (a loss or a sale below cost) and **Not selling** (in stock, no sale for 30 days, as on Stock). |
+| Item page (I13, I5) | Profit, margin/kg, kg and sales of the period, then the rate chart: the actual rate from bills (solid) and the rate set on Items & rates (thin), with zoom, values on tap and up to three one-line callouts (RT1–RT4, RT-INS), and kg bought and sold under it. Then **Profit by month** (bars, the last 13 months: months on the phone from the bills, older ones from the month summaries), "Busy: Apr–May · Cheapest: Mar" (only with 12 whole months of history, I5), who it was sold to and bought from most (**Sold to**, **Bought from**), and **Stock history ›**, **Edit rate ›**, **Bills ›** (History searched for the item). |
+| Parties (I3, I4, I14) | **Sales** (the customers you sell to) or **Purchases** (the customers you buy from; one word for both, owner, v730): Party, Bills, kg, Amount, Profit (sales only), Due (what they owe now, as on Dues) and Last bill. Search and sort (Amount, Profit, Due, Last bill). |
+| Party page (I14) | Amount, bills, profit, due, "Pays in N d" (the average days from a bill to the payment that cleared it, over the bills on the phone that were paid later), the items they buy or sell, **Ledger ›** and **Share statement ›** (the party ledger in Statements). |
+
+What moved (9 Dec 2026): the **To do** tab is Today's Needs attention (I7, I8, I9, I10); **Seasons** is gone (busy
+months are on each item page, stock-up reminders on Today); **Rate trends** and **Product traffic** are the item
+page (old links open it, or Items when no item is chosen); the "By item" table of purchases is gone (each item
+page lists who it was bought from). A sale whose cost may be mistyped (I8) is listed with the Anomalies, not as an action.

@@ -23,7 +23,7 @@ import path from 'path';
 import * as O from './oracle.js';
 import { Collector } from '../../tools/audit/audit-lib.js';
 import { auditPhone, billAt, dataAt, phoneDates, PHONE_PASSES } from '../../tools/audit/phone.js';
-import { phonePathHistory, IDS, STOPPED_CUSTOMER } from '../fixtures/calculations/phone-path-history.js';
+import { phonePathHistory, IDS } from '../fixtures/calculations/phone-path-history.js';
 
 const CORE = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../fixtures/calculations/phone-path.json'), 'utf8'));
 const HISTORY = phonePathHistory();
@@ -113,7 +113,7 @@ describe('phone path (windowed history) on the fixture', () => {
     test('every page is audited', () => {
         const pages = new Set(Object.keys(C.checked).map(k => k.split('|')[2]));
         ['Money (phone)', 'Money screen (phone)', 'Statements day book (phone)', 'Today (phone)', 'Worth (phone)', 'Worth screen (phone)',
-            'Month snapshot (monthStats)', 'Insights items (phone)', 'Insights to-do (phone)', 'Insights parties (phone)']
+            'Month snapshot (monthStats)', 'Insights items (phone)', 'Today needs attention (phone)', 'Insights parties (phone)']
             .forEach(p => expect(pages.has(p)).toBe(true));
     });
 
@@ -150,16 +150,10 @@ describe('last year from whole-month snapshots (13+ months of history)', () => {
         expect(compared('CMP_M6_profit', 'Money vs last year (phone, snapshots)')).toBeGreaterThan(0);
     });
 
-    test('item "vs last year", the M11 last-year line and stopped coming from snapshot customer lists are compared', () => {
-        expect(compared('I1_vsLastYear', 'Insights items (phone)')).toBeGreaterThan(0);
+    test('the M11 last-year line is compared from snapshots; Insights item ▲▼ uses the period before, from bills only', () => {
         expect(compared('M11_lastYearLine', 'Money chart M11 (phone, snapshots)')).toBeGreaterThanOrEqual(3);
-        expect(O.stoppedComing(data(), NOW, 60)).toEqual([STOPPED_CUSTOMER.toLowerCase()]);
-        // Bills from 60 days back are needed: the owner with the month-end checkpoint on the 2nd has them (from 1 Aug) and
-        // takes last Sep–Nov from the snapshots; a window from the 1st of last month can't tell, nor the member (no snapshots).
-        expect(pass(MONTH_END, '2026-10-02').stopped).toEqual({ known: true, from: 'snapshots', found: 1 });
-        expect(pass('owner', '2026-10-02').stopped.known).toBe(false);
-        expect(pass(MEMBER, '2026-10-02').stopped.known).toBe(false);
-        expect(of(/^I3_stoppedComing/)).toEqual([]);
+        expect(compared('I1_vsBefore', 'Insights items (phone)') + C.unknowns.filter(u => u.spec === 'I1_vsBefore').length).toBeGreaterThan(0);
+        expect(of(/^I1_vsBefore/)).toEqual([]);
     });
 });
 
@@ -218,7 +212,7 @@ describe('figures the phone path used to skip', () => {
 
     test('Insights I2 (retail / wholesale per item), I7 (low profit), I8 (below cost), I11 (purchases by item)', () => {
         ['I2_itemRetail', 'I2_itemWholesale', 'I11_amount', 'I11_labour', 'I11_kg'].forEach(s => expect(compared(s, 'Insights items (phone)')).toBeGreaterThan(0));
-        ['I7_lowProfitItems', 'I8_belowCostTimes', 'I8_belowCostLost'].forEach(s => expect(compared(s, 'Insights to-do (phone)')).toBeGreaterThan(0));
+        ['I7_lowProfitItems', 'I8_belowCostTimes', 'I8_belowCostLost'].forEach(s => expect(compared(s, 'Today needs attention (phone)')).toBeGreaterThan(0));
         // The data has them: mustard sells at about cost this month, some lines below cost, labour on purchases.
         const oct = [new Date(2026, 9, 1).getTime(), NOW + 1];
         expect(O.lowProfitItems(data(), oct)).toContain('mustard');

@@ -5,7 +5,7 @@
             <div id="rtRatesSection">
                 <div class="panel panel-pad rt-panel" id="rtStatus"></div>
 
-                <div class="panel panel-pad rt-panel">
+                <div class="panel panel-pad rt-panel rt-embed-hide">
                     <div class="rt-controls">
                         <label><span data-i18n="ui.trends.item">Item</span>
                             <select id="rtItem" data-onchange="rateTrends.selectItem(this.value)"></select>
@@ -26,7 +26,7 @@
                     <div id="rtSourceNote" class="rt-muted"></div>
                 </div>
 
-                <div class="panel panel-pad rt-panel" id="rtOutlookCard">
+                <div class="panel panel-pad rt-panel rt-embed-hide" id="rtOutlookCard">
                     <div class="rt-head">
                         <h3 data-i18n="ui.trends.next_weeks">Next weeks (estimate)</h3>
                         <select id="rtWeeks" data-onchange="rateTrends.setWeeks(this.value)" aria-label="Weeks" data-i18n-aria-label="ui.trends.weeks">
@@ -72,7 +72,7 @@
                         </div>
                     </div>
 
-                    <div class="panel panel-pad rt-panel">
+                    <div class="panel panel-pad rt-panel rt-embed-hide">
                         <div class="rt-head">
                             <h3 data-i18n="ui.trends.same_months">Same months in earlier years (from bills)</h3>
                             <select id="rtCompareKind" data-onchange="rateTrends.setCompareKind(this.value)" aria-label="Rate" data-i18n-aria-label="ui.trends.rate">
@@ -99,34 +99,6 @@
                 </div>
             </div>
 
-            <div id="rtTrafficSection" style="display: none;">
-                <div class="panel panel-pad rt-panel">
-                    <div class="rt-controls">
-                        <label><span data-i18n="ui.trends.month">Month</span>
-                            <select id="rtTrafficMonth" data-onchange="rateTrends.setTrafficMonth(this.value)"></select>
-                        </label>
-                    </div>
-                    <h3 class="rt-sub"><span data-i18n="ui.trends.traffic_title">Items moved in the month</span> <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.trends.traffic_note">From bills: kg = purchase + wholesale + retail kg; amount = kg × bill rate. Tap an item for day-by-day detail.</div></details></h3>
-                    <div class="rt-scroll" id="rtTrafficTable"></div>
-                </div>
-                <div class="panel panel-pad rt-panel">
-                    <h3 data-i18n="ui.trends.within_month">Day by day in the month</h3>
-                    <div class="rt-controls">
-                        <label><span data-i18n="ui.trends.item">Item</span>
-                            <select id="rtTrafficItem" data-onchange="rateTrends.setTrafficItem(this.value)"></select>
-                        </label>
-                    </div>
-                    <div class="rt-scroll" id="rtDaily"></div>
-                </div>
-                <div class="panel panel-pad rt-panel">
-                    <div class="rt-head">
-                        <h3 data-i18n="ui.trends.weekly_title">Week by week</h3>
-                        <select id="rtTrafficWeeks" data-onchange="rateTrends.setTrafficWeeks(this.value)" aria-label="Weeks" data-i18n-aria-label="ui.trends.weeks"></select>
-                    </div>
-                    <div class="rt-scroll" id="rtWeekly"></div>
-                    <div class="rt-muted" data-i18n="ui.trends.weekly_note">Weeks run Monday to Sunday. Each cell: kg (number of bills).</div>
-                </div>
-            </div>
         </div>
     </div>
 </div>

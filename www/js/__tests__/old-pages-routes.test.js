@@ -156,12 +156,18 @@ describe('old routes redirect', () => {
         ['reports', 'statements', 'statements', null],
         ['reports-overview', 'statements', 'statements', null],
         ['analytics', 'insights', 'insights', null],
-        ['reports-trends', 'insights-trends', 'insights', 'trends'],
-        ['reports-traffic', 'insights-traffic', 'insights', 'traffic'],
-        ['rate-trends', 'insights-trends', 'insights', 'trends'],
-        ['rates-trends', 'insights-trends', 'insights', 'trends'],
-        ['rates-traffic', 'insights-traffic', 'insights', 'traffic'],
-        ['insights-seasons', 'insights-seasons', 'insights', 'seasons'],
+        // D-048: Rate trends and Product traffic are an item's page; Seasons and To do are gone (Items, Today)
+        ['reports-trends', 'insights-item', 'insights', 'item'],
+        ['reports-traffic', 'insights-item', 'insights', 'item'],
+        ['rate-trends', 'insights-item', 'insights', 'item'],
+        ['rates-trends', 'insights-item', 'insights', 'item'],
+        ['rates-traffic', 'insights-item', 'insights', 'item'],
+        ['insights-trends', 'insights-item', 'insights', 'item'],
+        ['insights-traffic', 'insights-item', 'insights', 'item'],
+        ['insights-seasons', 'insights-items', 'insights', 'items'],
+        ['insights-actions', 'day', 'day', null],
+        ['insights-item', 'insights-item', 'insights', 'item'],
+        ['insights-party', 'insights-party', 'insights', 'party'],
         ['rates', 'rates', 'items', null],
         ['wholesale-history', 'wholesale-history', 'history', 'wholesale'],
         ['wholesale-outstanding', 'wholesale-outstanding', 'due', 'wholesale'],
@@ -185,14 +191,21 @@ describe('old routes redirect', () => {
             expect(window.app[page].init).toHaveBeenCalled();
         });
 
-    test.each([['reports-trends', 'trends'], ['rate-trends', 'trends'], ['rates-trends', 'trends'], ['reports-traffic', 'traffic'], ['rates-traffic', 'traffic']])(
-        'old id %s opens Insights › Seasons (%s)', (id, section) => {
+    test.each(['reports-trends', 'rate-trends', 'rates-trends', 'reports-traffic', 'rates-traffic', 'insights-trends', 'insights-traffic'])(
+        'old id %s opens the item page of Insights (the list when no item is chosen: InsightsManager)', (id) => {
             open(id);
             expect(activeTab()).toBe('insights');
             expect(activeNav()).toBe('Insights');
-            expect(history.state.happaTab).toBe(`insights-${section}`);
-            expect(window.app.insights.init).toHaveBeenCalledWith(section);
+            expect(history.state.happaTab).toBe('insights-item');
+            expect(window.app.insights.init).toHaveBeenCalledWith('item');
         });
+
+    test('the old To do link opens Today (Needs attention)', () => {
+        open('insights-actions');
+        expect(activeTab()).toBe('day');
+        expect(history.state.happaTab).toBe('day');
+        expect(window.app.insights.init).not.toHaveBeenCalled();
+    });
 
     test('the old Day book link opens History (D-044) and keeps History in history', () => {
         document.body.insertAdjacentHTML('beforeend', '<div class="tab" id="history"></div>');
@@ -212,21 +225,20 @@ describe('old routes redirect', () => {
         NavigationManager.handlePopState({ state: { happaTab: 'insights' } });
         jest.runAllTimers();
         expect(window.app.insights.init).toHaveBeenLastCalledWith(null);
-        NavigationManager.handlePopState({ state: { happaTab: 'insights-trends' } });
+        NavigationManager.handlePopState({ state: { happaTab: 'insights-item' } });
         jest.runAllTimers();
-        expect(window.app.insights.init).toHaveBeenLastCalledWith('trends');
+        expect(window.app.insights.init).toHaveBeenLastCalledWith('item');
     });
 });
 
 describe('roles', () => {
-    test.each(['reports-trends', 'reports-traffic', 'rate-trends'])('a member with Insights on opening %s gets Insights without Seasons', (id) => {
+    test.each(['reports-trends', 'reports-traffic', 'rate-trends'])('a member with Insights on opening %s gets Insights without the item page', (id) => {
         AppState.userRole = 'staff';
         AppState.settings = { roleAccess: { staff: { analytics: true } } };
         open(id);
         expect(activeTab()).toBe('insights');
         expect(toast).toHaveBeenCalledWith(en['msg.roles.tab_role_only']);
-        expect(window.app.insights.init).not.toHaveBeenCalledWith('trends');
-        expect(window.app.insights.init).not.toHaveBeenCalledWith('traffic');
+        expect(window.app.insights.init).not.toHaveBeenCalledWith('item');
     });
 
     test('a member without Insights opening an old Trends link goes to Today', () => {
@@ -243,10 +255,10 @@ describe('roles', () => {
         expect(toast).toHaveBeenCalledWith(en['msg.roles.page_not_allowed']);
     });
 
-    test('a manager opens Product traffic', () => {
+    test('a manager opens the old Product traffic link on the item page', () => {
         AppState.userRole = 'manager';
         open('reports-traffic');
-        expect(window.app.insights.init).toHaveBeenCalledWith('traffic');
+        expect(window.app.insights.init).toHaveBeenCalledWith('item');
     });
 });
 

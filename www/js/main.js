@@ -79,7 +79,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261209e-auth-domain';
+const BUILD_ID = '20261209f-insights-redesign';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -95,7 +95,7 @@ InstallManager.init();
 // #124: writes refused by the rules leave a small audit entry for the owner's review
 SecurityMonitor.start();
 
-// Rate trends code (Insights › Seasons: Trends / Product traffic) is imported only when needed
+// Rate trends code (the rate chart of an Insights item page) is imported only when needed
 let rateTrendsLoading = null;
 function loadRateTrends() {
     if (!rateTrendsLoading) {
@@ -1595,8 +1595,8 @@ window.app = {
     insights: {
         init: (route) => loadInsights().then(m => m.init(route))
             .catch(e => console.warn('Insights not loaded:', e?.message || e)),
-        ...Object.fromEntries(['setSection', 'setPreset', 'step', 'setItemsType', 'setPartyKind', 'setSeasonView', 'render', 'loadOlder',
-            'setCompare', 'applyDates', 'applySaved', 'saveRange', 'removeRange', 'toggleCompare']
+        ...Object.fromEntries(['setSection', 'setPreset', 'step', 'setPartyKind', 'render', 'setSearch', 'setSort', 'setChip', 'setPartySearch', 'setPartySort',
+            'openItem', 'openParty', 'back', 'itemLink', 'partyLink', 'setCompare', 'applyDates', 'applySaved', 'saveRange', 'removeRange', 'toggleCompare']
             .map(name => [name, (...args) => loadInsights().then(m => m[name](...args))]))
     },
 
@@ -1624,12 +1624,12 @@ window.app = {
             .map(name => [name, (...args) => loadStatements().then(m => m[name](...args))]))
     },
 
-    // Insights › Seasons: Trends / Product traffic (rate-trends.js is imported on first use)
+    // The rate chart of an item's page in Insights (rate-trends.js is imported on first use)
     rateTrends: {
         open: (section) => loadRateTrends().then(m => m.open(section))
             .catch(e => console.warn('Rate trends not loaded:', e?.message || e)),
         ...Object.fromEntries(['selectItem', 'setChip', 'resetZoom', 'insightTap', 'openItemRates', 'setPeriod', 'setView', 'setWeeks', 'setCompareKind', 'setBudget',
-            'startBackfill', 'continueBackfill', 'setTrafficMonth', 'setTrafficItem', 'setTrafficWeeks']
+            'startBackfill', 'continueBackfill']
             .map(name => [name, (...args) => loadRateTrends().then(m => m[name](...args))]))
     },
 
@@ -1650,6 +1650,8 @@ window.app = {
         showLabourBreakdown: () => DayManager.showLabourBreakdown(),
         showSplit: (kind) => DayManager.showSplit(kind),
         showInOut: () => DayManager.showInOut(),
+        openAttention: (i) => DayManager.openAttention(i),
+        toggleAttention: () => DayManager.toggleAttention(),
         refresh: () => DayManager.refresh(),
         returnCashBody: () => DayManager.returnCashBody(),
         reminderForm: (open) => ManualReminders.form(open),

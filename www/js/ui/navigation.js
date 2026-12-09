@@ -51,12 +51,21 @@ const ROUTES = Object.freeze({
     reports: { tab: 'statements', id: 'statements' },
     analytics: { tab: 'insights', id: 'insights' },
 
-    // Trends / Product traffic live in Insights › Seasons, owner/manager. Old ids from Rates and Reports.
-    'reports-trends': { tab: 'insights', section: 'trends', needs: 'rate-trends', id: 'insights-trends' },
-    'reports-traffic': { tab: 'insights', section: 'traffic', needs: 'rate-trends', id: 'insights-traffic' },
-    'rate-trends': { tab: 'insights', section: 'trends', needs: 'rate-trends', id: 'insights-trends' },
-    'rates-trends': { tab: 'insights', section: 'trends', needs: 'rate-trends', id: 'insights-trends' },
-    'rates-traffic': { tab: 'insights', section: 'traffic', needs: 'rate-trends', id: 'insights-traffic' },
+    // Insights (D-048): Items and Parties; an item's page (its rate chart, kg bought and sold) and a party's page.
+    // Their ‹ returns to the list. To do moved to Today › Needs attention; Seasons, Rate trends and Product
+    // traffic to the item page (its rate chart: owner/manager, 'rate-trends'): their old ids open the item page
+    // (the list when no item is chosen).
+    'insights-item': { tab: 'insights', section: 'item', needs: 'rate-trends' },
+    'insights-party': { tab: 'insights', section: 'party' },
+    'insights-actions': { tab: 'day', id: 'day', nav: 'day' },
+    'insights-seasons': { tab: 'insights', section: 'items', id: 'insights-items' },
+    'insights-trends': { tab: 'insights', section: 'item', needs: 'rate-trends', id: 'insights-item' },
+    'insights-traffic': { tab: 'insights', section: 'item', needs: 'rate-trends', id: 'insights-item' },
+    'reports-trends': { tab: 'insights', section: 'item', needs: 'rate-trends', id: 'insights-item' },
+    'reports-traffic': { tab: 'insights', section: 'item', needs: 'rate-trends', id: 'insights-item' },
+    'rate-trends': { tab: 'insights', section: 'item', needs: 'rate-trends', id: 'insights-item' },
+    'rates-trends': { tab: 'insights', section: 'item', needs: 'rate-trends', id: 'insights-item' },
+    'rates-traffic': { tab: 'insights', section: 'item', needs: 'rate-trends', id: 'insights-item' },
 
     // Wholesale's old History and Outstanding tabs (F14) open History and Outstanding with the Wholesale filter.
     'wholesale-history': { tab: 'history', section: 'wholesale', needs: 'wholesale-sales', nav: 'history' },
@@ -94,7 +103,7 @@ const ROUTES = Object.freeze({
 // Money / Insights / Statements (redesign): '<page>-<section>' opens a section, e.g. 'money-cash'.
 const SECTION_PAGES = Object.freeze({
     money: ['profit', 'cash', 'spending', 'labour', 'worth'],
-    insights: ['actions', 'items', 'parties', 'seasons', 'trends', 'traffic'],
+    insights: ['items', 'parties'],
     statements: ['month', 'fy', 'party', 'export', 'csv', 'accountant']
 });
 

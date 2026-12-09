@@ -56,6 +56,8 @@ const REMINDER_ICONS = {
     collect: icon('arrIn'), collect_wholesale: icon('truck'), pay: icon('arrOut'),
     salaries: icon('users'), bills: icon('receipt'), backup: icon('clipCheck'), join: icon('user'), writeoff: icon('alert'), firstrun: icon('clipCheck'), lock: icon('lock')
 };
+/** Needs attention's item lines (D-048): below cost, low profit, stock up, not selling. */
+const NA_ICONS = { below: icon('alert'), low: icon('coins'), stock: icon('wheat'), dead: icon('box') };
 /** Opens a Today reminder: its icon tile and body (the caller closes both divs). */
 const reminderOpen = (kind) => `<div class="today-reminder" data-reminder="${kind}"><span class="lead-icon">${REMINDER_ICONS[kind]}</span><div class="today-reminder-body">`;
 
@@ -74,6 +76,16 @@ export function loadAnomalies() {
             .catch(e => { anomaliesLoading = null; throw e; });
     }
     return anomaliesLoading;
+}
+let needsAttentionLoading = null;
+/** needs-attention.js (Today's item lines, D-048) is imported when the phone is idle after Today draws. */
+function loadNeedsAttention() {
+    if (!needsAttentionLoading) {
+        needsAttentionLoading = import('./needs-attention.js')
+            .then(m => m.NeedsAttention)
+            .catch(e => { needsAttentionLoading = null; throw e; });
+    }
+    return needsAttentionLoading;
 }
 /** AnomaliesManager once imported, else null (for callers that can't wait). */
 export const loadedAnomalies = () => anomaliesManager;
@@ -249,6 +261,7 @@ export const DayManager = {
         const { labour } = s;
         this.lastSummary = s;
         this.renderReminders();
+        this.scheduleAttention();
         this.placeDayDetails();
         const wide = this.isWide();
 
@@ -485,6 +498,81 @@ export const DayManager = {
         });
         refocusDisclosure('todayReminders', hadFocus);
         ManualReminders.restoreFocus();
+    },
+
+    /** The item lines of Needs attention (D-048), worked out when the phone is idle; one run at a time. */
+    attentionTimer: null,
+    attentionRows: [],
+    attentionOpen: false,
+
+    scheduleAttention() {
+        const host = document.getElementById('todayInsightAttention');
+        if (!host) return;
+        if (!canOpenPage('insights', AppState.userRole, AppState.settings?.roleAccess)) {
+            host.hidden = true;
+            return;
+        }
+        if (this.attentionTimer) return;
+        const idle = typeof window.requestIdleCallback === 'function' ? (fn) => window.requestIdleCallback(fn, { timeout: 2000 }) : (fn) => setTimeout(fn, 300);
+        this.attentionTimer = true;
+        idle(() => {
+            this.attentionTimer = null;
+            loadNeedsAttention().then(NA => {
+                this.renderAttention(NA);
+                if (NA.maySeasons() && !NA.seasonDocs) {
+                    NA.loadSeasons().then(docs => { if (docs) this.renderAttention(NA); }).catch(() => {});
+                }
+            }).catch(e => console.warn('Needs attention not worked out:', e?.message || e));
+        });
+    },
+
+    /** Draws the lines: the top ATTENTION_TOP, the rest behind "+N more"; data problems go to Anomalies. */
+    renderAttention(NA) {
+        const host = document.getElementById('todayInsightAttention');
+        if (!host) return;
+        let res;
+        try {
+            res = NA.compute(new Date());
+        } catch (e) {
+            console.warn('Needs attention not worked out:', e);
+            return;
+        }
+        if (AppState.userRole === 'owner' || AppState.userRole === 'manager') {
+            loadAnomalies().then(m => m.setDataProblems(res.problems)).catch(e => console.warn('Data problems not listed:', e?.message || e));
+        }
+        const rows = res.rows;
+        this.attentionRows = rows;
+        host.hidden = !rows.length;
+        const e = Helpers.escapeHtml;
+        const top = this.attentionOpen ? rows.length : NA.ATTENTION_TOP;
+        const ids = { below: 'todayNaBelow', low: 'todayNaLow', stock: 'todayNaStock', dead: 'todayNaDead' };
+        const parts = { below: '', low: '', stock: '', dead: '' };
+        rows.forEach((r, i) => {
+            parts[r.kind] += `<button type="button" class="row today-na-tap" data-onclick="day.openAttention(${i})"${i >= top ? ' hidden' : ''}>`
+                + `<span class="lead-icon">${NA_ICONS[r.kind]}</span><span class="row-main row-title">${e(r.text)}</span>${icon('chevR', 'i-sm')}</button>`;
+        });
+        Object.entries(ids).forEach(([k, id]) => { const el = document.getElementById(id); if (el) el.innerHTML = parts[k]; });
+        const more = document.getElementById('todayNaMore');
+        if (more) {
+            const extra = rows.length - NA.ATTENTION_TOP;
+            more.innerHTML = extra > 0
+                ? `<button type="button" class="btn btn-ghost btn-sm today-na-more" aria-expanded="${this.attentionOpen}" data-onclick="day.toggleAttention()">${e(this.attentionOpen ? t('ui.today.na_less') : t('ui.today.na_more', { n: extra }))}</button>`
+                : '';
+        }
+    },
+
+    toggleAttention() {
+        this.attentionOpen = !this.attentionOpen;
+        return loadNeedsAttention().then(NA => this.renderAttention(NA));
+    },
+
+    /** A line's ›: the item's page in Insights; "not selling" opens Insights › Items on Not selling. */
+    async openAttention(i) {
+        const row = this.attentionRows[i];
+        if (!row) return undefined;
+        if (row.itemKey) return window.app?.insights?.openItem(row.itemKey, 'items');
+        await window.app?.nav?.showTab('insights-items');
+        return window.app?.insights?.setChip('dead', true);
     },
 
     /**

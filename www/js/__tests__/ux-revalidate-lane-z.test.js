@@ -77,10 +77,10 @@ test('F07: on desktop the Day report buttons take the row, so "I corrected" is n
     expect(read('css/surfaces.css')).toMatch(/\.menu-list \{[^}]*position: absolute/);
 });
 
-test('F25: on a phone the items table leaves out "vs last year" so Profit per ₹100 fits', () => {
-    const phone = read('css/insights.css').match(/@media \(max-width: 599\.98px\) \{([\s\S]*?)\n\}/);
-    expect(phone[1]).toMatch(/\.ins-items-table \.ins-ly \{ display: none; \}/);
-    expect(read('js/modules/insights.js').match(/class="num ins-ly"/g)).toHaveLength(2);
+test('F25 (D-048): on a phone the items table is one line a row, numbers never wrap, the name cut short', () => {
+    const css = read('css/insights.css');
+    expect(css).toMatch(/\.ins-page \.ins-tbl td \{[^}]*white-space: nowrap/);
+    expect(css).toMatch(/\.ins-page \.ins-tbl \.ins-name \{[^}]*text-overflow: ellipsis/);
 });
 
 describe('F63: skeleton()', () => {

@@ -75,12 +75,13 @@ const STEPS = [
     // Labour day by day: owner and manager, from the bills and expenses already loaded (no reads of its own)
     { name: 'Money › Labour', route: 'money-labour', page: 'money', roles: OM, expect: '#moneyLabourHistory:not([hidden]) #lhBalance strong' },
     { name: 'Money › Compare with last month', route: 'money-profit', page: 'money', act: "window.app.money.setCompare('last-month')", roles: OM, expect: '#moneyCmpCard:not([hidden]) [data-cmp-row="M1"]' },
-    { name: 'Insights › Actions', route: 'insights-actions', page: 'insights', roles: OM, expect: '#insights [data-insights-pane="actions"]' },
-    { name: 'Insights › Items', route: 'insights-items', page: 'insights', roles: OM, expect: '#insights [data-insights-pane="items"]' },
-    { name: 'Insights › Parties', route: 'insights-parties', page: 'insights', roles: OM, expect: '#insights [data-insights-pane="parties"]' },
-    { name: 'Insights › Seasons', route: 'insights-seasons', page: 'insights', roles: OM, expect: '#insights [data-insights-pane="seasons"]' },
-    { name: 'Insights › Seasons › Trends', route: 'insights-trends', page: 'insights', roles: OM, expect: '#insights #rtRatesSection' },
-    { name: 'Insights › Seasons › Product traffic', route: 'insights-traffic', page: 'insights', roles: OM, expect: '#insights #rtTrafficSection' },
+    // D-048: Items and Parties; a tap opens the item page (the rate chart inside it) or the party page. To do is Today › Needs attention.
+    { name: 'Insights › Items', route: 'insights-items', page: 'insights', roles: OM, expect: '#insights [data-insights-pane="items"] #insightsHeadline .metric' },
+    { name: 'Insights › Items › Not selling', route: 'insights-items', page: 'insights', act: "window.app.insights.setChip('dead', true)", roles: OM, expect: '#insights [data-ins-chip="dead"][aria-pressed="true"]' },
+    { name: 'Insights › Parties', route: 'insights-parties', page: 'insights', roles: OM, expect: '#insights [data-insights-pane="parties"] #insightsCustomersTable' },
+    { name: 'Insights › Parties › Purchases', route: 'insights-parties', page: 'insights', act: "window.app.insights.setPartyKind('suppliers')", roles: OM, expect: '#insights #insightsSuppliersTable:not([hidden])' },
+    { name: 'Insights › item page', route: 'insights-items', page: 'insights', act: "window.app.insights.openItem('itm_wheat')", roles: OM, expect: '#insights [data-insights-pane="item"] #insightsTrendsHost #rtRatesSection' },
+    { name: 'Insights › party page', route: 'insights-parties', page: 'insights', act: "window.app.insights.openParty('', 'customers')", roles: OM, expect: '#insights [data-insights-pane="party"] #insightsPartyHead .metric' },
     { name: 'Statements', route: 'statements', page: 'statements', roles: OM, expect: '#statementsList' },
     // D-044: the old Day book and Item ledger links open History (its Print or share is the owner's) and Items & rates
     { name: 'Statements › Day (old link)', route: 'statements-day', page: 'history', roles: O, expect: '#historyExportMenu' },
@@ -149,13 +150,14 @@ const ROUTE_READY = {
 const BLOCKED = {
     manager: [['admin', 'admin'], ['workers', 'workers']],
     staff: [['wholesale-sales', 'wholesale-sales'], ['money', 'money'], ['money-cash', 'money'], ['money-labour', 'money'],
-        ['insights', 'insights'], ['insights-seasons', 'insights'], ['insights-trends', 'insights'], ['rate-trends', 'insights'],
+        ['insights', 'insights'], ['insights-items', 'insights'], ['insights-item', 'insights'], ['rate-trends', 'insights'],
         ['statements', 'statements'], ['anomalies', 'anomalies'], ['health', 'health'], ['admin', 'admin'], ['diagnostics', 'diagnostics'], ['workers', 'workers']]
 };
 
 // Old page ids (owner): where each one lands now.
 const OLD_IDS = [['items', 'items'], ['finance', 'money'], ['reports', 'statements'], ['analytics', 'insights'], ['rate-trends', 'insights'],
     ['rates-trends', 'insights'], ['rates-traffic', 'insights'], ['reports-trends', 'insights'], ['reports-traffic', 'insights'],
+    ['insights-actions', 'day'], ['insights-seasons', 'insights'], ['insights-trends', 'insights'], ['insights-traffic', 'insights'],
     ['settings-aadhat', 'settings'], ['admin-configure', 'settings']];
 
 /** In the page: findings for the visible screen (active page + open sheets), in `lang`. */
@@ -294,18 +296,18 @@ for (const role of A) {
                             expect(await activeTab(page)).toBe(tab);
                         });
                     }
-                    await test.step('Items & rates has no Trends; Insights › Seasons hosts it', async () => {
+                    await test.step('Items & rates has no Trends; the Insights item page hosts it', async () => {
                         const nav = await page.locator('.nav-menu').first().textContent();
                         expect(nav).toContain('Items & rates');
                         expect(nav).not.toContain('Rate trends');
                         await expect(page.locator('#items .rates-subtabs')).toHaveCount(0);
                         await expect(page.locator('#insights #rate-trends')).toHaveCount(1);
                         await expect(page.locator('#finance, #reports, #analytics')).toHaveCount(0);
-                        await showTab(page, 'reports-traffic');
-                        await expect(page.locator('#rtTrafficSection')).toBeVisible();
+                        await page.evaluate(() => window.app.insights.openItem('itm_wheat'));
+                        await expect(page.locator('#insightsTrendsHost #rtRatesSection')).toBeVisible();
                         await showTab(page, 'rates');
                         await expect(page.locator('#items')).toBeVisible();
-                        await expect(page.locator('#rtTrafficSection')).toBeHidden();
+                        await expect(page.locator('#rtRatesSection')).toBeHidden();
                     });
                     await test.step('Items & rates: search and ⋯ on one line; the ⋯ holds Show archived and A–Z order', async () => {
                         const search = await page.locator('#items .rates-tools > .search-field').boundingBox();

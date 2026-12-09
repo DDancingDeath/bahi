@@ -247,23 +247,22 @@ test('migrated owner: original password, carried dues, periods, rates, seasons, 
         expected.items.forEach(i => expect(text).toContain(i.name));
     });
 
-    await test.step('Insights › Seasons: the carried weekly patterns, no Rebuild', async () => {
+    await test.step('Insights item page: the carried weekly patterns, no Rebuild', async () => {
         if (!expected.hasRateStats) return; // no items, no rate patterns
-        await showTab(page, 'insights-trends');
-        await expect(page.locator('#rtStatus')).toBeHidden();
-        await expect(page.locator('#insights button', { hasText: 'Rebuild' })).toHaveCount(0);
-        await expect(page.locator('#rtPeriod')).toHaveValue('week');
-        await showTab(page, 'insights-traffic');
-        const weekly = page.locator('#rtWeekly');
-        const options = await page.locator('#rtTrafficItem option').evaluateAll(os => os.map(o => o.value).filter(Boolean));
+        const items = expected.items.map(i => i.id).filter(Boolean);
         let weeksWithKg = 0;
-        for (const v of options) {
-            await page.selectOption('#rtTrafficItem', v);
-            await expect(weekly.locator('table, .empty, .rt-warn').first()).toBeVisible();
-            weeksWithKg = await weekly.locator('tbody tr').filter({ has: page.locator('strong') }).count();
+        for (const id of items) {
+            await page.evaluate((itemId) => window.app.insights.openItem(itemId), id);
+            await expect(page.locator('#insightsTrendsHost #rtRatesSection')).toBeVisible();
+            await expect(page.locator('#rtStatus')).toBeHidden();
+            await expect(page.locator('#insights button', { hasText: 'Rebuild' })).toHaveCount(0);
+            await page.evaluate(() => window.app.rateTrends.setView('table'));
+            await expect(page.locator('#rtTable table, #rtTable .empty').first()).toBeAttached();
+            weeksWithKg = await page.locator('#rtTable tbody tr').count();
+            await page.evaluate(() => window.app.rateTrends.setView('chart'));
             if (weeksWithKg) break;
         }
-        expect(weeksWithKg, 'weeks with kg in Week by week').toBeGreaterThan(0);
+        expect(weeksWithKg, 'weeks with rates in the item page\'s table').toBeGreaterThan(0);
     });
 
     await test.step('a new bill continues the bill-number sequence', async () => {
