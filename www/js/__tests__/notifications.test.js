@@ -29,6 +29,8 @@ import { ItemsManager } from '../modules/items.js';
 import { createFakeFirestore } from './__mocks__/fake-firestore.js';
 import { saveRentReminder, saveLeaseReminders } from '../utils/reminders.js';
 import { toLocalISODate } from '../utils/dates.js';
+import { recordQuotaAlert, QUOTA_ALERT_KEY } from '../utils/quota-guard.js';
+import { emit, REMINDERS_CHANGED } from '../utils/events.js';
 import {
     describeNotification, notificationText, formatWhen, badgeText, idsToMarkRead,
     prepareList, newArrivals, planNotificationDocs, createRateEditTracker,
@@ -495,6 +497,43 @@ describe('Firestore paths (fake Firestore)', () => {
             expect(document.getElementById('notifBadge').hidden).toBe(true);
             delete window.app;
             AppState.rentRole = null;
+            localStorage.clear();
+        });
+
+        test("today's data limit (D-071): one bell row for owners and managers, counted once, no toast, gone once cleared", async () => {
+            localStorage.clear();
+            AppState.userRole = 'staff';
+            NotificationsManager.start('owner1');
+            await fake.settle();
+            const badge = () => document.getElementById('notifBadge');
+            recordQuotaAlert(localStorage);
+            emit(REMINDERS_CHANGED);
+            expect(badge().hidden).toBe(true);
+
+            AppState.userRole = 'owner';
+            emit(REMINDERS_CHANGED);
+            expect(badge().textContent).toBe('1');
+            expect(recordQuotaAlert(localStorage).added).toBe(false);
+            emit(REMINDERS_CHANGED);
+            expect(badge().textContent).toBe('1');
+
+            await NotificationsManager.openInbox();
+            await fake.settle();
+            const rows = () => document.querySelectorAll('#notifList [data-owner-alert="quota"]');
+            expect(rows()).toHaveLength(1);
+            expect(rows()[0].textContent).toContain('Data limit reached today');
+            expect(rows()[0].textContent).toMatch(/until (\d{1,2}:\d\d [ap]m|tomorrow)/);
+            expect(rows()[0].querySelector('.lead-icon use').getAttribute('href')).toBe('#i-triangle');
+            expect(badge().hidden).toBe(true);
+            NotificationsManager.openOwnerItem(rows()[0].dataset.onclick.match(/'(quota:[^']+)'/)[1]);
+            expect(document.getElementById('notifPanel').hidden).toBe(true);
+            expect(UIManager.showToast).not.toHaveBeenCalledWith(expect.stringMatching(/limit/i), expect.anything());
+
+            const kept = JSON.parse(localStorage.getItem(QUOTA_ALERT_KEY));
+            localStorage.setItem(QUOTA_ALERT_KEY, JSON.stringify({ ...kept, until: Date.now() - 1 }));
+            await NotificationsManager.openInbox();
+            await fake.settle();
+            expect(rows()).toHaveLength(0);
             localStorage.clear();
         });
 

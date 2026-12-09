@@ -1,15 +1,12 @@
 // @ts-check
 /**
  * @fileoverview Firestore quota guards (#194): detects "daily free limit
- * reached" (resource-exhausted) errors, shows one clear banner (app language) per
- * session, and keeps an estimated per-session document-read counter for
- * Diagnostics. Pure parts are exported for tests; firebase/firestore-meter.js
+ * reached" (resource-exhausted) errors, keeps today's data-limit alert on this
+ * phone for the bell (D-071: no banner on the pages), and keeps an estimated
+ * per-session document-read counter for Diagnostics. Pure parts are exported for tests; firebase/firestore-meter.js
  * feeds them from the SDK.
  * @module utils/quota-guard
  */
-
-import { t, LANG_CHANGE_EVENT } from '../i18n/index.js';
-import { icon } from '../ui/icons.js';
 
 /** Warn once when a single app session has read more documents than this. */
 export const HEAVY_SESSION_READS = 3000;
@@ -38,15 +35,90 @@ export function isQuotaExhaustedError(err) {
     return QUOTA_TEXT_PATTERN.test(String(err.message || ''));
 }
 
-/**
- * Quota banner text in the app language.
- * @param {'en'|'hi'} [lang]
- * @returns {string}
- */
-export const quotaBannerText = (lang) => (lang ? t('ui.quota.banner', null, lang) : t('ui.quota.banner'));
+/** localStorage key of today's data-limit alert (one per day, shown in the bell). */
+export const QUOTA_ALERT_KEY = 'aadhat.quotaAlert';
 
-const BANNER_ID = 'quotaBanner';
-const DISMISS_KEY = 'aadhatQuotaBannerDismissed';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Local calendar day (YYYY-MM-DD) of a time.
+ * @param {number} ms
+ */
+function localDay(ms) {
+    const d = new Date(ms);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * When Firestore's daily free quota next resets after `at`: midnight Pacific time
+ * (13:30 IST in winter, 12:30 IST in summer); 08:00 UTC without time-zone data.
+ * @param {number} at
+ * @returns {number}
+ */
+export function quotaResetAfter(at) {
+    /** @param {number} ms @returns {?Record<string, string>} Pacific wall-clock parts */
+    const pacific = (ms) => {
+        try {
+            const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+                timeZone: 'America/Los_Angeles', hourCycle: 'h23',
+                year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric'
+            }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+            return p.year ? p : null;
+        } catch (_) { return null; }
+    };
+    const p = pacific(at);
+    if (!p) {
+        const d = new Date(at);
+        const reset = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 8);
+        return reset > at ? reset : reset + DAY_MS;
+    }
+    const y = Number(p.year), m = Number(p.month) - 1, d = Number(p.day);
+    const offset = Date.UTC(y, m, d, Number(p.hour) % 24, Number(p.minute)) - Math.floor(at / 60000) * 60000;
+    const reset = Date.UTC(y, m, d + 1) - offset;
+    // The offset changes at 02:00 on a daylight-saving day: move to that midnight's own offset
+    const r = pacific(reset);
+    const mins = r ? (Number(r.hour) % 24) * 60 + Number(r.minute) : 0;
+    return reset - (mins >= 12 * 60 ? mins - 24 * 60 : mins) * 60000;
+}
+
+/**
+ * When an alert raised at `at` clears: the quota reset or the end of the local day, whichever is first.
+ * @param {number} at
+ * @returns {number}
+ */
+export function quotaAlertUntil(at) {
+    const d = new Date(at);
+    return Math.min(quotaResetAfter(at), new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime());
+}
+
+/**
+ * Today's data-limit alert on this phone, or null when there is none or it has cleared.
+ * @param {?Storage} store
+ * @param {number} [now]
+ * @returns {?{day: string, at: number, until: number}}
+ */
+export function activeQuotaAlert(store, now = Date.now()) {
+    try {
+        const a = JSON.parse(store?.getItem(QUOTA_ALERT_KEY) || 'null');
+        const at = Number(a?.at), until = Number(a?.until);
+        if (typeof a?.day === 'string' && at <= now + DAY_MS && now < until && until - at <= DAY_MS) return { day: a.day, at, until };
+    } catch (_) { /* unreadable: no alert */ }
+    return null;
+}
+
+/**
+ * Keeps the alert for a quota error at `now`; an alert still showing is kept as it is.
+ * @param {?Storage} store
+ * @param {number} [now]
+ * @returns {{alert: {day: string, at: number, until: number}, added: boolean}}
+ */
+export function recordQuotaAlert(store, now = Date.now()) {
+    const active = activeQuotaAlert(store, now);
+    if (active) return { alert: active, added: false };
+    const alert = { day: localDay(now), at: now, until: quotaAlertUntil(now) };
+    try { store?.setItem(QUOTA_ALERT_KEY, JSON.stringify(alert)); } catch (_) { /* private mode: kept in memory */ }
+    return { alert, added: true };
+}
 
 /**
  * Per-session estimate of billed document reads, grouped by source label.
@@ -140,15 +212,16 @@ export function readsForDocSnapshot(snap, state) {
 
 /**
  * Session-wide guard state: read counter + quota events. One per page load.
- * @param {{doc?: ?Document, storage?: ?Storage, log?: {warn: Function}, onQuota?: Function, onHeavy?: Function, cap?: number, threshold?: number}} [env]
+ * @param {{alertStore?: ?Storage, now?: () => number, log?: {warn: Function}, onQuota?: Function, onAlert?: Function, onHeavy?: Function, cap?: number, threshold?: number}} [env]
  */
 export function createQuotaGuard(env = {}) {
-    const doc = env.doc !== undefined ? env.doc : (typeof document !== 'undefined' ? document : null);
-    const storage = env.storage !== undefined ? env.storage : (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
+    const alertStore = env.alertStore !== undefined ? env.alertStore : (typeof localStorage !== 'undefined' ? localStorage : null);
+    const now = env.now || (() => Date.now());
     const log = env.log || console;
     const quota = { count: 0, firstAt: 0, lastAt: 0, lastSource: '' };
     const cap = env.cap || SESSION_READ_CAP;
-    let bannerShown = false;
+    /** @type {?{day: string, at: number, until: number}} */
+    let alert = null;
     let backgroundPaused = false;
     let capNoted = false;
 
@@ -161,57 +234,11 @@ export function createQuotaGuard(env = {}) {
         }
     });
 
-    const dismissed = () => {
-        try { return storage?.getItem(DISMISS_KEY) === '1'; } catch (_) { return false; }
-    };
-
-    // A .notice.warn under the app bar; --shell-notice-h pushes the pages down by its height (NEW-02)
-    function showBanner() {
-        if (bannerShown || !doc?.body || dismissed()) return false;
-        bannerShown = true;
-        const root = doc.documentElement;
-        const el = doc.createElement('div');
-        el.id = BANNER_ID;
-        el.className = 'notice warn solid shell-notice';
-        el.setAttribute('role', 'alert');
-        const lead = doc.createElement('span');
-        lead.className = 'shell-notice-icon';
-        lead.innerHTML = icon('triangle');
-        const text = doc.createElement('span');
-        text.className = 'grow';
-        text.textContent = quotaBannerText();
-        const close = doc.createElement('button');
-        close.type = 'button';
-        close.className = 'btn btn-ghost btn-icon';
-        close.setAttribute('aria-label', t('ui.kbd.close'));
-        close.innerHTML = icon('x');
-        const fit = () => root.style.setProperty('--shell-notice-h', `${el.offsetHeight}px`);
-        const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
-        const relabel = () => {
-            text.textContent = quotaBannerText();
-            close.setAttribute('aria-label', t('ui.kbd.close'));
-        };
-        const view = doc.defaultView;
-        close.addEventListener('click', () => {
-            watch?.disconnect();
-            view?.removeEventListener(LANG_CHANGE_EVENT, relabel);
-            el.remove();
-            root.style.removeProperty('--shell-notice-h');
-            try { storage?.setItem(DISMISS_KEY, '1'); } catch (_) { /* private mode */ }
-        });
-        view?.addEventListener(LANG_CHANGE_EVENT, relabel);
-        el.append(lead, text, close);
-        doc.body.appendChild(el);
-        fit();
-        watch?.observe(el);
-        return true;
-    }
-
     return {
         reads,
-        /** Records a quota error; shows the banner the first time in this session. */
+        /** Records a quota error; the first one while no alert shows adds today's bell alert. */
         noteQuotaExhausted(source = 'unknown') {
-            const t = Date.now();
+            const t = now();
             quota.count++;
             quota.lastAt = t;
             quota.lastSource = String(source).slice(0, 80);
@@ -222,10 +249,22 @@ export function createQuotaGuard(env = {}) {
                     try { env.onQuota(quota.lastSource); } catch (_) { /* logging must never throw */ }
                 }
             }
-            showBanner();
+            if (!alert || t >= alert.until) {
+                const rec = recordQuotaAlert(alertStore, t);
+                alert = rec.alert;
+                if (rec.added && env.onAlert) {
+                    try { env.onAlert(alert); } catch (_) { /* never break a read */ }
+                }
+            }
         },
-        /** Retries the banner (e.g. once document.body exists). */
-        showBanner,
+        /**
+         * Today's data-limit alert (this session's, or one kept earlier today), null once cleared.
+         * @param {number} [at]
+         */
+        alert(at = now()) {
+            if (alert && at < alert.until) return { ...alert };
+            return activeQuotaAlert(alertStore, at);
+        },
         /**
          * Whether optional background reads (scans, roll-forwards) may run now:
          * not while the owner's kill switch is on (settings/app.pauseBackgroundReads),

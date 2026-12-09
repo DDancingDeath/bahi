@@ -23,6 +23,10 @@ below, adds bell updates pushed to a closed app, also free):
 | Send test notification (Members) | one now + one 10 s later (close the app or lock the phone to try it) | ✔ | ✔ | one now |
 | Test notifications panel (owner, managers): see [How to test](#how-to-test) | push test ✔ (~30 s) | ✔ | ✔ | ✔ (push test needs a VAPID key) |
 
+**Data limit reached today** (owner, managers; D-071) is a bell row only, worked out on the phone that met the
+Firestore daily limit: one a day (badge once), no toast, banner or phone notification; it clears at the quota
+reset (13:30 IST in winter, 12:30 in summer) or at midnight.
+
 Tapping a notification opens the app on the bell (bell updates; Today › Cash for a single cash opened / closed; Recurring bills at that bill for a single bill due), Today's Reminders (To do),
 Outstanding (Udhaar), Rentals › Rent, or Admin › Data (backup check). In the browser the service
 worker focuses the open tab and tells it where to go, or opens `/?notify=<page>`.
