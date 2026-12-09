@@ -562,7 +562,7 @@ a.row:active {
 /* One-line row (D-063): the title, its muted detail on the same line, the trail (amount, tag) at the right */
 .row.row-1 {
   min-height: var(--tap-min);
-  padding-block: 6px;
+  padding-block: var(--sp-1);
 }
 
 .row-1 > .row-main {

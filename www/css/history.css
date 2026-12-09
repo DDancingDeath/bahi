@@ -714,8 +714,8 @@
   min-width: 0;
 }
 
-/* A sheet is hidden until it opens (.app-scrim); the form inside keeps its own gaps */
-.exp-sheet .exp-form {
+/* In its sheet the form keeps its own gaps */
+.form-sheet .exp-form {
   margin-bottom: 0;
 }
 

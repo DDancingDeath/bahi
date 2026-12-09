@@ -440,10 +440,7 @@ export class StockManager {
                 { quantity: plan.quantity, rawQuantity: full, newStock: plan.newStock, reason: t('ui.stock.reason_reverse') },
                 plan.previousStock, { adjustType: plan.adjustType, rate, reasonCode: 'reverse', reversesId: String(adj.id) });
         });
-        if (saved) {
-            this.closeAdjustForm();
-            await this.refreshAfterAdjustment();
-        }
+        if (saved) await this.refreshAfterAdjustment();
     }
 
     /** @private Cost per kg for kg put back or counted up from nothing (restockCost). */
@@ -919,7 +916,10 @@ export class StockManager {
             if (!ok) return;
         }
         const saved = await Helpers.runExclusive('stock-adjust', '[data-stock-adjust]', () => this._saveAdjustment(item, plan, currentStock, { adjustType, rate, reasonCode }));
-        if (saved) await this.refreshAfterAdjustment();
+        if (saved) {
+            this.closeAdjustForm();
+            await this.refreshAfterAdjustment();
+        }
     }
 
     static _saveAdjustment(item, plan, currentStock, { adjustType, rate, reasonCode, reversesId, quiet = false }) {

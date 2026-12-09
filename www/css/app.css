@@ -2952,7 +2952,7 @@ a.row:active {
 /* One-line row (D-063): the title, its muted detail on the same line, the trail (amount, tag) at the right */
 .row.row-1 {
   min-height: var(--tap-min);
-  padding-block: 6px;
+  padding-block: var(--sp-1);
 }
 
 .row-1 > .row-main {
@@ -8059,8 +8059,8 @@ tr.bill-check-line .bill-check-msg {
   min-width: 0;
 }
 
-/* A sheet is hidden until it opens (.app-scrim); the form inside keeps its own gaps */
-.exp-sheet .exp-form {
+/* In its sheet the form keeps its own gaps */
+.form-sheet .exp-form {
   margin-bottom: 0;
 }
 

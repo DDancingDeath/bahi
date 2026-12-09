@@ -154,8 +154,8 @@ function renderTenant(d, id) {
     const several = new Set(due.charges.map(x => x.leaseId)).size > 1;
     const months = due.charges.map(x => monthLine(x, lang, several ? c.placeOf(ix, x.unitId, x.unitLabel || '') : '')).join('');
     const first = owing[0];
-    const iconBtn = (cls, fn, args, key, ic, attrs = '') => `<button type="button" class="btn btn-icon${cls}"${attrs} aria-label="${et(key)}" data-onclick="rentals.${fn}(${args})">${icon(ic)}</button>`;
-    const barActs = first ? `${iconBtn(' btn-ghost', 'remindTenant', `'${tid}'`, 'ui.rent.whatsapp', 'wa')}${w ? iconBtn(' btn-tonal', 'pay', `'${js(first.leaseId)}'`, 'ui.rent.record_payment', 'plus', ' data-rent-pay') : ''}` : '';
+    const iconBtn = (cls, fn, args, key, ic, attrs = '') => `<button type="button" class="btn btn-icon${cls}"${attrs} aria-label="${et(key)}" data-onclick="rentals.${fn}(${args})">${ic}</button>`;
+    const barActs = first ? `${iconBtn(' btn-ghost', 'remindTenant', `'${tid}'`, 'ui.rent.whatsapp', icon('wa'))}${w ? iconBtn(' btn-tonal', 'pay', `'${js(first.leaseId)}'`, 'ui.rent.record_payment', icon('plus'), ' data-rent-pay') : ''}` : '';
     const payActs = first && w ? owing.slice(1).map(r => `<button type="button" class="btn btn-sm" data-rent-pay data-onclick="rentals.pay('${js(r.leaseId)}')">${et('ui.rent.collect_at', { place: c.placeOf(ix, r.unitId, r.unitLabel || '') })}</button>`).join('') : '';
     const current = lease ? d.charges.find(x => x.leaseId === lease.id && x.month === c.state.month) : null;
     const inc = lease ? increaseDue(lease, c.state.month) : { due: false };

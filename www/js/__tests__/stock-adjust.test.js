@@ -183,9 +183,13 @@ describe('StockManager.applyStockAdjustment', () => {
         expect(note.hasAttribute('aria-invalid')).toBe(false);
         StockManager.setReason('other');
         note.value = 'spoiled';
+        const close = jest.spyOn(StockManager, 'closeAdjustForm');
         await StockManager.applyStockAdjustment();
         expect(note.hasAttribute('aria-invalid')).toBe(false);
         expect(FirebaseService.startSaveStockAdjustment).toHaveBeenCalledWith(expect.objectContaining({ reasonCode: 'other' }));
+        // D-063: a saved adjustment closes its sheet
+        expect(close).toHaveBeenCalledTimes(1);
+        close.mockRestore();
         StockManager.setReason('');
         select.setAttribute('aria-invalid', 'true');
         StockManager.setReason('count');

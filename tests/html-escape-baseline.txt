@@ -377,6 +377,7 @@ www/js/rentals/rent-tenants.js: field
 www/js/rentals/rent-tenants.js: field
 www/js/rentals/rent-tenants.js: fn
 www/js/rentals/rent-tenants.js: fn
+www/js/rentals/rent-tenants.js: ic
 www/js/rentals/rent-tenants.js: icon
 www/js/rentals/rent-tenants.js: k
 www/js/rentals/rent-tenants.js: list (markup via map(k => `<button type="button" class="chip" aria-pressed="${k === v[field]}" data-onclick="rentals.tenantList('${field}', '${k}')">${et(`ui.ren))
