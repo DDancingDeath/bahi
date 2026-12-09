@@ -122,7 +122,7 @@ offline and sent later).
   bill again.
 - "Save failed — storage full": free space on the phone; until then nothing new
   is saved.
-- "Daily free data limit reached": the free plan's reads or writes for the day are
+- "Data limit reached today" (in the 🔔 bell, owner and managers): the free plan's reads or writes for the day are
   used up. Bills saved now stay on the phone and sync after the limit resets (about
   12:30–13:30 IST). Tell the developer if it happens often.
 - If one phone stays stuck for hours, close and reopen the app with internet on;

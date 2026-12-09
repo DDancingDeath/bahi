@@ -61,7 +61,6 @@
     ".notif-sheet",
     ".page-head",
     ".pull-refresh",
-    ".shell-notice",
     ".side-nav",
     ".st-list",
     ".tab",
@@ -224,7 +223,6 @@
       "printer-perm-notice",
       "rent-notice-bar",
       "rh-banner",
-      "shell-notice",
       "stock-alert-link"
     ]
   }

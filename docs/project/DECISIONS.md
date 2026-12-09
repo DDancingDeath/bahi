@@ -82,6 +82,7 @@ this repo.
 | D-065 | Money charts: Profit by month on its own card, Out first, Spending by month by category | Accepted |
 | D-067 | Ask is Gemini only and online only: the app's own cards as tools, figures only as references, Gemini's mic and voice | Accepted |
 | D-070 | Photo of weights: Camera or Gallery, crop before reading, photo closed to a thumbnail | Accepted |
+| D-071 | The daily data limit is one 🔔 bell alert a day, never a banner on the page | Accepted |
 
 ---
 
@@ -529,3 +530,10 @@ this repo.
 - **Decision** Every device asks **Camera | Gallery** (file inputs with and without `capture`; no `@capacitor/camera`, no media permission: the WebView uses the system camera and photo picker). Then a **Crop** step: a box to drag or resize (touch and mouse), Turn 90°, Retake, Use; the box and turn are remembered per phone. Only the cropped part, at most 1600 px, is sent, as a canvas JPEG with no EXIF or location (D-033). In the check sheet the weights come first and the photo is a 56 px thumbnail beside "Photo ›", opening to at most 40% of the screen high.
 - **Consequences** Web code only: the current APK gets it with the web update, no new APK. One reading has one photo, so there is no list of photos to lay out.
 - **Confirmation** `photo-weights.test.js` (PW-4 maths, Camera / Gallery inputs, only the crop reaches the reader, the photo closed after a result).
+
+### D-071 — The daily data limit is one 🔔 bell alert a day, never a banner on the page
+- **Status** Accepted · **Date** 2026-12-10 · **Decider** Owner (10 Dec: "remove this data limit notification from the top"; then "show it only in the Alerts (bell) list, one alert for today") · **Related** #194 (quota guards), [notifications.md](../notifications.md), [read-budget.md](../read-budget.md)
+- **Context** When Firestore refused a request because the free daily quota was used up, a yellow strip ("Daily free data limit reached. Saving works; some lists may be out of date.") sat under the app bar on every page, for every role, and pushed the pages down.
+- **Decision** No banner, toast or phone notification for it. The detection stays (`isQuotaExhaustedError`, the read meter, background reads stop, telemetry). The phone that meets the limit keeps one alert for today (`aadhat.quotaAlert` in localStorage); the owner's and managers' bell lists it as one row, "Data limit reached today · Saving works; lists may be out of date until 1:30 pm" (Hindi too). One alert a day: its bell key is the local day, so a second limit the same day adds no badge. It clears at the quota reset (midnight Pacific: 13:30 IST in winter, 12:30 in summer) or at midnight, whichever is first. Saving and every other error message are unchanged. No App health line (the bell is enough).
+- **Consequences** No reads or writes added (nothing goes to Firestore). Members see nothing. The `.shell-notice` style and `--shell-notice-h` offset are gone.
+- **Confirmation** `quota-guards.test.js` (reset time, one alert a day, no banner), `notifications.test.js` (owner/manager row, badge once, no toast, clears).

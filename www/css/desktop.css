@@ -295,19 +295,13 @@
   }
 
   .tab {
-    margin: calc(var(--desktop-header-h) + var(--shell-notice-h, 0px)) 0 0 var(--desktop-nav-width);
+    margin: calc(var(--desktop-header-h)) 0 0 var(--desktop-nav-width);
     max-width: none;
     padding: var(--sp-6) var(--desktop-gutter) var(--desktop-tab-end);
     /* The page scrolls under the header; dynamic viewport height where supported (navigation.css keeps 100vh for phones). */
     min-height: 0;
-    height: calc(100vh - var(--desktop-header-h) - var(--shell-notice-h, 0px));
-    height: calc(100dvh - var(--desktop-header-h) - var(--shell-notice-h, 0px));
-  }
-
-  .shell-notice {
-    top: var(--desktop-header-h);
-    left: var(--desktop-nav-width);
-    padding-inline: var(--desktop-gutter);
+    height: calc(100vh - var(--desktop-header-h));
+    height: calc(100dvh - var(--desktop-header-h));
   }
 
   /* A page's head (<div class="page-head"><h2>Title</h2>[<div class="page-head-actions">…</div>]</div>; surfaces.css hides it

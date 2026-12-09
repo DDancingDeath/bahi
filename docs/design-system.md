@@ -50,7 +50,7 @@ the stacking order stays exact. `ds-guard` counts any numeric `z-index`.
 | `--z-dialog` (`--z-auth`) | 10000 | page dialogs (`.app-scrim.page-sheet`, + `--sheet-layer`, the stack depth), the sign-in screen, Rentals sheets |
 | `--z-busy` | 15000 | the saving spinner: above any stack of page dialogs, below the confirms |
 | `--z-modal` | 20000 | confirms and alerts (`.app-scrim`, + `--sheet-layer`) over any of the above |
-| `--z-toast` | 100000 | toasts; −2 the storage-full banner (`quota-guard.js`) |
+| `--z-toast` | 100000 | toasts |
 | `--z-max` | 2147483647 | reserved: nothing may sit above it |
 
 **One name per token.** The old aliases (`--primary-color`, `--card-bg`, `--text-secondary`, `--border-color`,
@@ -387,7 +387,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   unit and receipt-list dialogs use `.metrics`, `.table`, `.field`s, `.btn`s, `.tag` and `.notice`, with `moneyHtml()`
   figures; the receipt itself, its title and its share text are unchanged. The tenant's `/r/<token>` page is standalone
   like `/download`: `www/r/rent-history.css` copies the tokens it uses into `:root` (same test).
-- **Notices and empty states (C4b)**: the old banners are notices: unsaved bill `.autosave-notice` (warn), live bill checks `.bill-check-notice` (neg / warn, solid, sticky), wrong clock `.clock-notice` and printer permission `.printer-perm-notice` (float), the Android update `.app-update` (info, in the page at the top of Today), a voided bill `.bill-voided-notice`, the bill being edited `#billEditNotice` (info, "Editing #P12" on Billing until it is saved), the daily data limit `.shell-notice` (warn, solid, a full-width strip under the app bar or desktop header; the pages move down by its height, `--shell-notice-h`, so it never covers a title) and History's older-bills line `.history-range-note` (info, warn on error). Every page's empty list is an `emptyState()`.
+- **Notices and empty states (C4b)**: the old banners are notices: unsaved bill `.autosave-notice` (warn), live bill checks `.bill-check-notice` (neg / warn, solid, sticky), wrong clock `.clock-notice` and printer permission `.printer-perm-notice` (float), the Android update `.app-update` (info, in the page at the top of Today), a voided bill `.bill-voided-notice`, the bill being edited `#billEditNotice` (info, "Editing #P12" on Billing until it is saved) and History's older-bills line `.history-range-note` (info, warn on error). Every page's empty list is an `emptyState()`.
 - **Feedback** `.notice` (`.pos/.neg/.warn/.info`; `.solid` puts the tint on an opaque surface for a notice that sticks or floats, `.float` pins it to the top of the screen, `.notice-actions` holds its buttons; `[hidden]` always hides it), `.empty` (write it with `emptyState({ icon, title, text, action, tone })` from `ui/components.js`: the icon tile, a title, an optional line and an optional button; error lines stay a plain `<p class="empty">`), `.skel` (a page's first load is `skeleton({ label, rows, panel })` from `ui/components.js`: shimmering bars in a panel, the label for screen readers, not a "Loading…" line), `.toast` (near-black; light in the
   Dark theme), `.dialog` / `.sheet` / `.scrim` (old `.modal-overlay > .modal-box`), `.spinner` (blocking
   saves only). Dialog buttons: Cancel (ghost) on the left, one primary on the right, labelled with a verb; a destructive
@@ -562,7 +562,7 @@ The lists (`"lists"` in the file) say which kinds of exception are legitimate:
 | `print` | thermal-printer and printable-image canvases (black on white), like `@media print` and the receipt files the guards skip |
 | `canvas` | chart colours drawn on `<canvas>` and the legend swatches that key them |
 | `share-text` | text that leaves the app (WhatsApp day report, due reminders) where an emoji is part of the message |
-| `standalone` | output that can't load `app.css` tokens: the exported HTML file, DevTools console styles, the self-styled quota banner |
+| `standalone` | output that can't load `app.css` tokens: the exported HTML file, DevTools console styles |
 | `js-state` | a template's initial `style="display:…"` that JS and tests read through `element.style` (the remaining test hooks) |
 | `proper-noun` | Title Case that names a page or a theme |
 | `off-scale` | a raw value with no exact token: a nearer token would change the look, so it waits for the page PR that owns the screen |
