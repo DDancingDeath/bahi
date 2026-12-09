@@ -2104,6 +2104,12 @@ input[type="checkbox"].switch:focus-visible,
   box-shadow: none;
 }
 
+/* In a form's .field the control keeps its full height and clears the next field's label (its chosen ring and focus outline included) */
+.field > .seg {
+  flex: none;
+  margin-bottom: var(--sp-1);
+}
+
 /* These set display, which would otherwise beat the hidden attribute */
 .btn[hidden],
 .seg[hidden],

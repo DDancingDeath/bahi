@@ -20,12 +20,11 @@
 
 @media (min-width: 1024px) {
     .wp-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .wp-form h3, .wp-form .wp-actions, .wp-form p, .wp-form .wp-hint { grid-column: 1 / -1; }
+    .wp-form .wp-form-head, .wp-form .wp-actions, .wp-form p { grid-column: 1 / -1; }
 }
 .wp-pick-label { color: var(--ink-2); font-size: var(--fs-sm); font-weight: var(--w-label); }
 .wp-exp-list { max-height: 18rem; overflow-y: auto; }
 .wp-exp-list .row { cursor: pointer; }
-.wp-hint { display: flex; align-items: center; gap: var(--sp-1); margin: 0; }
 /* A label with its ⓘ on one line */
 .wp-label { display: flex; align-items: center; gap: var(--sp-1); }
 /* Month by month: what is left or carried, and the advance used, under the cell's main figure */

@@ -69,21 +69,18 @@ test('the owner reads once per open; the month shows part-paid and the cards', a
     expect(body().querySelector('[data-worker="w1"] .tone-neg')).toBeNull();
     const card = (id) => body().querySelector(`[data-wp="${id}"]`).textContent;
     expect([card('WP-7'), card('WP-8'), card('WP-9')]).toEqual(['₹9,000', '₹3,000', '₹6,000']);
-    expect(body().querySelector('[data-wp="WP-10"]')).toBeNull();
+    expect(body().querySelector('[data-wp="WP-10"]').textContent).toBe('₹0');
+    expect(body().querySelectorAll('.wp-metrics .metric')).toHaveLength(4);
     W.step(-1);
     expect(card('WP-8')).toBe('₹9,000');
     expect(body().querySelector('[data-worker="w1"] [data-wp-state]').textContent).toBe('Paid');
 });
 
-test('recording pay saves one Salaries expense with the entry in one batch; nothing without cash / online or with a bad amount', async () => {
+test('recording pay saves one Salaries expense with the entry in one batch; Cash to start with; nothing with a bad amount', async () => {
     await W.init();
     W.open('w1');
     W.showForm('pay');
-    expect(body().querySelectorAll('[data-wp-seg="mode"] [aria-pressed="true"]')).toHaveLength(0);
-    document.getElementById('wpAmount').value = '6000';
-    await W.savePay();
-    expect(UIManager.showToast).toHaveBeenLastCalledWith('Choose Cash or Online.', 'warning');
-    W.pick('mode', 'cash');
+    expect([...body().querySelectorAll('[data-wp-seg="mode"] [aria-pressed="true"]')].map(b => b.textContent)).toEqual(['Cash']);
     document.getElementById('wpAmount').value = '6000.5';
     await W.savePay();
     expect(FirebaseService.startSaveExpense).not.toHaveBeenCalled();
@@ -263,14 +260,15 @@ describe('audit 2026-12-08', () => {
         expect(body().querySelector('[data-worker="w2"]')).toBeNull();
     });
 
-    test('the row shows the state once (no repeated "still to pay"); the pay form starts at what is left and its ⓘ stays on the line', async () => {
+    test('the row shows the state once (no repeated "still to pay"); the pay form starts at what is left, its ⓘ by the title', async () => {
         await W.init();
         const trail = body().querySelector('[data-worker="w1"] .row-trail');
         expect(trail.textContent.trim()).toBe('Part-paid, ₹3,000 of ₹9,000');
         W.open('w1');
         W.showForm('pay');
         expect(document.getElementById('wpAmount').value).toBe('6000');
-        expect(body().querySelector('#wpPayForm .wp-hint .info-tip')).not.toBeNull();
+        expect(body().querySelector('#wpPayForm .wp-form-head h3 + .info-tip')).not.toBeNull();
+        expect(body().querySelector('#wpPayForm').textContent).not.toContain('Counts once');
         expect(body().querySelector('#wpPayForm p details')).toBeNull();
     });
 
@@ -360,5 +358,57 @@ describe('audit 2026-12-08', () => {
         repo.loadWorkers.mockResolvedValue([{ id: 'w4', name: 'Raju', startMonth: old, active: true, pays: [{ from: old, amount: 5000 }], entries: [] }]);
         await W.init();
         expect(body().querySelector('[data-worker="w4"] [data-wp-state]').classList.contains('neg')).toBe(true);
+    });
+});
+
+describe('owner, 9 Dec 2026', () => {
+    test('a pay or an advance starts at Cash; Online once picked stays through a redraw', async () => {
+        await W.init();
+        W.open('w1');
+        W.showForm('pay');
+        document.getElementById('wpKind').value = 'advance';
+        W.pick('mode', 'online');
+        W.pick('inExp', 'have');
+        W.pick('inExp', 'new');
+        expect([...body().querySelectorAll('[data-wp-seg="mode"] [aria-pressed="true"]')].map(b => b.textContent)).toEqual(['Online']);
+        expect(document.getElementById('wpKind').value).toBe('advance');
+        W.cancel();
+        W.showForm('pay');
+        expect([...body().querySelectorAll('[data-wp-seg="mode"] [aria-pressed="true"]')].map(b => b.textContent)).toEqual(['Cash']);
+    });
+
+    test('Month by month: a later pay shows on the older month it cleared ("in …"); the cards stay the same', async () => {
+        repo.loadWorkers.mockResolvedValue([{ id: 'w5', name: 'Ramesh', startMonth: PREV, active: true, pays: [{ from: PREV, amount: 12000 }], entries: [
+            { id: 'r1', month: NOW, date: todayLocalISO(), amount: 24000, kind: 'pay', mode: 'cash', expenseId: 'x' }] }]);
+        await W.init();
+        const card = (id) => body().querySelector(`[data-wp="${id}"]`).textContent;
+        expect([card('WP-9'), card('WP-10')]).toEqual(['₹0', '₹0']);
+        W.open('w5');
+        const prev = body().querySelector(`#wpDetail tr[data-month="${PREV}"]`);
+        const now = body().querySelector(`#wpDetail tr[data-month="${NOW}"]`);
+        expect(prev.querySelector('[data-wp-state]').dataset.wpState).toBe('paid');
+        expect(prev.cells[2].firstChild.textContent).toBe('₹12,000');
+        expect(prev.cells[2].querySelector('.wp-sub').textContent).toMatch(/^in \S+/);
+        expect(now.cells[2].textContent).toBe('₹12,000');
+        expect(now.querySelector('[data-wp-state]').dataset.wpState).toBe('paid');
+        expect(body().querySelector('#wpDetail .wp-months').textContent).not.toContain('Advance');
+    });
+
+    test('CB-2: owed only part of last month, the row is due since last month (no red), as Month by month shows it', async () => {
+        const m = (n) => addMonthKey(NOW, n);
+        const pay = (id, month, amount) => ({ id, month, date: `${month}-28`, amount, kind: 'pay', mode: 'cash', expenseId: `x${id}` });
+        repo.loadWorkers.mockResolvedValue([{ id: 'w6', name: 'Raju', startMonth: m(-4), active: true, pays: [{ from: m(-4), amount: 10000 }],
+            entries: [pay('a', m(-3), 15000), pay('b', m(-2), 10000), pay('c', PREV, 10000)] }]);
+        await W.init();
+        const tag = body().querySelector('[data-worker="w6"] [data-wp-state]');
+        expect(tag.dataset.wpState).toBe('due');
+        expect(tag.textContent).toBe('₹15,000 due');
+        expect(tag.classList.contains('neg')).toBe(false);
+        expect(tag.classList.contains('warn')).toBe(false);
+        expect(body().querySelector('[data-wp-count="due"]')).not.toBeNull();
+        expect(body().querySelector('[data-wp="WP-9"]').textContent).toBe('₹15,000');
+        W.open('w6');
+        expect(body().querySelector(`#wpDetail tr[data-month="${PREV}"] [data-wp-state]`).dataset.wpState).toBe('part');
+        expect(body().querySelector(`#wpDetail tr[data-month="${m(-4)}"] [data-wp-state]`).dataset.wpState).toBe('paid');
     });
 });
