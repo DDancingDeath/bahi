@@ -2911,7 +2911,7 @@ a.row:active {
   gap: var(--sp-2);
 }
 
-/* ---------- Page control row (D-063): as Insights and Items & rates, one line on every page: a search (or the
+/* ---------- Page control row (D-078): as Insights and Items & rates, one line on every page: a search (or the
    period, or the page's switch), then ⓘ, ⋯ and a compact tonal ＋; never a row of big buttons ---------- */
 .page-tools {
   display: flex;
@@ -2949,7 +2949,7 @@ a.row:active {
   text-overflow: ellipsis;
 }
 
-/* One-line row (D-063): the title, its muted detail on the same line, the trail (amount, tag) at the right */
+/* One-line row (D-078): the title, its muted detail on the same line, the trail (amount, tag) at the right */
 .row.row-1 {
   min-height: var(--tap-min);
   padding-block: var(--sp-1);
@@ -2986,7 +2986,7 @@ a.row:active {
   white-space: nowrap;
 }
 
-/* A page's form in a bottom sheet (ui/form-sheet.js, D-063): the form keeps its fields, the sheet is its frame */
+/* A page's form in a bottom sheet (ui/form-sheet.js, D-078): the form keeps its fields, the sheet is its frame */
 .form-sheet .dialog-body > .panel {
   margin: 0;
   padding: 0;
@@ -8047,7 +8047,7 @@ tr.bill-check-line .bill-check-msg {
   font-size: var(--fs-sm);
 }
 
-/* One control row (D-063): search with Filters, then the compact + that opens the form's sheet */
+/* One control row (D-078): search with Filters, then the compact + that opens the form's sheet */
 /* (.history-controls wraps on History: two classes so this row stays one line) */
 .history-controls.exp-tools {
   flex-wrap: nowrap;
@@ -9014,7 +9014,7 @@ tr.bill-check-line .bill-check-msg {
   padding: 0;
 }
 
-/* Item row, one line (D-063): name (and the owner's 32 px alert bell), ₹/kg; kg and ≈₹ on the right */
+/* Item row, one line (D-078): name (and the owner's 32 px alert bell), ₹/kg; kg and ≈₹ on the right */
 .stock-name {
   display: flex;
   flex: 0 1 auto;
@@ -9068,7 +9068,7 @@ tr.bill-check-line .bill-check-msg {
   width: auto;
 }
 
-/* Adjustment: the control row (title, ⋯ Count stock, +), its history; the form opens in a sheet (D-063) */
+/* Adjustment: the control row (title, ⋯ Count stock, +), its history; the form opens in a sheet (D-078) */
 .stock-adjust-tools > .stock-title {
   margin: 0;
 }
@@ -9487,7 +9487,7 @@ body:has(.tab.sale-theme.active) .dialog-actions > .btn-primary {
   font-weight: var(--w-strong);
 }
 
-/* A card's title on one line with its ⓘ and ⋯ (D-063): the help and the less used actions behind a tap */
+/* A card's title on one line with its ⓘ and ⋯ (D-078): the help and the less used actions behind a tap */
 .set-head {
   display: flex;
   align-items: center;

@@ -521,7 +521,7 @@ a.row:active {
   gap: var(--sp-2);
 }
 
-/* ---------- Page control row (D-063): as Insights and Items & rates, one line on every page: a search (or the
+/* ---------- Page control row (D-078): as Insights and Items & rates, one line on every page: a search (or the
    period, or the page's switch), then ⓘ, ⋯ and a compact tonal ＋; never a row of big buttons ---------- */
 .page-tools {
   display: flex;
@@ -559,7 +559,7 @@ a.row:active {
   text-overflow: ellipsis;
 }
 
-/* One-line row (D-063): the title, its muted detail on the same line, the trail (amount, tag) at the right */
+/* One-line row (D-078): the title, its muted detail on the same line, the trail (amount, tag) at the right */
 .row.row-1 {
   min-height: var(--tap-min);
   padding-block: var(--sp-1);
@@ -596,7 +596,7 @@ a.row:active {
   white-space: nowrap;
 }
 
-/* A page's form in a bottom sheet (ui/form-sheet.js, D-063): the form keeps its fields, the sheet is its frame */
+/* A page's form in a bottom sheet (ui/form-sheet.js, D-078): the form keeps its fields, the sheet is its frame */
 .form-sheet .dialog-body > .panel {
   margin: 0;
   padding: 0;

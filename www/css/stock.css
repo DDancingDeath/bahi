@@ -155,7 +155,7 @@
   padding: 0;
 }
 
-/* Item row, one line (D-063): name (and the owner's 32 px alert bell), ₹/kg; kg and ≈₹ on the right */
+/* Item row, one line (D-078): name (and the owner's 32 px alert bell), ₹/kg; kg and ≈₹ on the right */
 .stock-name {
   display: flex;
   flex: 0 1 auto;
@@ -209,7 +209,7 @@
   width: auto;
 }
 
-/* Adjustment: the control row (title, ⋯ Count stock, +), its history; the form opens in a sheet (D-063) */
+/* Adjustment: the control row (title, ⋯ Count stock, +), its history; the form opens in a sheet (D-078) */
 .stock-adjust-tools > .stock-title {
   margin: 0;
 }

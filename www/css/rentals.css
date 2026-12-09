@@ -28,7 +28,7 @@
 /* Record payment sits in the page under the month summary, not stuck over the list (N-19) */
 .rent-pay-any { margin-bottom: var(--sp-4); }
 
-/* Phone (U-65): the pages are on the bottom bar; the settings ⋯ keeps a slim row of its own (D-063) */
+/* Phone (U-65): the pages are on the bottom bar; the settings ⋯ keeps a slim row of its own (D-078) */
 @media (max-width: 1023.98px) {
     .rent-nav > .tabs { display: none; }
     .rent-nav:not(:has(> :not(.tabs, [hidden]))) { display: none; }
@@ -59,7 +59,7 @@ button.rent-tap { cursor: pointer; }
 .rent-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0; }
 .rent-tenant-list { margin-bottom: var(--sp-4); }
 .rent-detail-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp-2); }
-/* The tenant's bar on one line (D-063): ‹ Tenants, then WhatsApp, a compact + (Record payment) and ⋯ */
+/* The tenant's bar on one line (D-078): ‹ Tenants, then WhatsApp, a compact + (Record payment) and ⋯ */
 .rent-bar-acts { display: flex; align-items: center; gap: var(--sp-1); }
 .rent-box-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .rent-box-head > .rent-section-title { margin: 0; }

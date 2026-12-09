@@ -702,7 +702,7 @@
   font-size: var(--fs-sm);
 }
 
-/* One control row (D-063): search with Filters, then the compact + that opens the form's sheet */
+/* One control row (D-078): search with Filters, then the compact + that opens the form's sheet */
 /* (.history-controls wraps on History: two classes so this row stays one line) */
 .history-controls.exp-tools {
   flex-wrap: nowrap;

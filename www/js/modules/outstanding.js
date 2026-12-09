@@ -493,7 +493,7 @@ export class OutstandingManager {
             </div>`;
         }).join('');
 
-        // The parties' order is the control row's select (D-063)
+        // The parties' order is the control row's select (D-078)
         const sortSelect = document.getElementById('dueSort');
         if (sortSelect) sortSelect.value = this.agingSort;
 

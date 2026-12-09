@@ -102,7 +102,7 @@ const COUNT_KEYS = [['overdue', 'ui.rbills.n_overdue'], ['due', 'ui.rbills.n_due
 function renderSummary(sum) {
     const counts = COUNT_KEYS.filter(([k]) => sum.counts[k] > 0)
         .map(([k, key]) => `<span class="tone-${esc(STATE_TAGS[k])}" data-rb-count="${esc(k)}">${et(key, { n: sum.counts[k] })}</span>`).join(' · ');
-    // One control row (D-063): the bills' counts, ⓘ (what the page is) and a compact + (Add bill)
+    // One control row (D-078): the bills' counts, ⓘ (what the page is) and a compact + (Add bill)
     return `<div class="page-tools rb-tools">
             <p class="page-tools-main page-sum rb-counts">${counts}</p>
             ${infoTipHtml(t('ui.rbills.info'))}

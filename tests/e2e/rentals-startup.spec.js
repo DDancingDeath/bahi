@@ -137,7 +137,7 @@ test('owner adds a property, unit and tenant, moves them in, records a part paym
     await expect(tenantPage.locator('#rh')).toContainText('3,400');
     expect(tenantReads).toHaveLength(1);
 
-    // The tenancy's actions are under its ⋯ (D-063)
+    // The tenancy's actions are under its ⋯ (D-078)
     await row.locator('.rent-lease-menu summary').click();
     await row.locator('.rent-lease-menu button', { hasText: 'Move out' }).click();
     await page.click('#rentDialogSave');

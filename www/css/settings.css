@@ -43,7 +43,7 @@
   font-weight: var(--w-strong);
 }
 
-/* A card's title on one line with its ⓘ and ⋯ (D-063): the help and the less used actions behind a tap */
+/* A card's title on one line with its ⓘ and ⋯ (D-078): the help and the less used actions behind a tap */
 .set-head {
   display: flex;
   align-items: center;

@@ -285,7 +285,7 @@ describe('Tenants and the tenant screen', () => {
         let root = document.getElementById('rentalsBody');
         expect(root.querySelector('#rentDetailTitle').textContent).toBe('Shyam');
         const menu = () => [...document.querySelectorAll('.rent-detail-bar .rent-menu-list button')].map(b => b.getAttribute('data-onclick').match(/rentals\.(\w+)/)[1]);
-        // D-063: Receipts and Deposit are under the bar's ⋯; the tenancy's actions under its own ⋯; Record payment is the bar's +
+        // D-078: Receipts and Deposit are under the bar's ⋯; the tenancy's actions under its own ⋯; Record payment is the bar's +
         expect(menu()).toEqual(['receipts', 'deposit', 'editTenant', 'agreement', 'shareLink', 'changeUnit']);
         expect([...root.querySelectorAll('.rent-lease-menu button')].map(b => b.getAttribute('data-onclick').match(/rentals\.(\w+)/)[1])).toEqual(['editLease', 'meter', 'moveOut']);
         expect(root.querySelector('[data-onclick^="rentals.moveOut"]').className).toContain('tone-neg');

@@ -209,7 +209,7 @@ test('a background refresh still in flight when the page loads and saves never o
     AppState.currentUser = null;
 });
 
-test('F63/F39, D-063: a skeleton while loading; then one control row (month, ⓘ, compact + Add member), the counts above the list; forms open in a sheet', async () => {
+test('F63/F39, D-078: a skeleton while loading; then one control row (month, ⓘ, compact + Add member), the counts above the list; forms open in a sheet', async () => {
     let done;
     repo.loadWorkers.mockReturnValue(new Promise(r => { done = r; }));
     const open = W.init();

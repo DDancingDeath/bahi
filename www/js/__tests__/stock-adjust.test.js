@@ -187,7 +187,7 @@ describe('StockManager.applyStockAdjustment', () => {
         await StockManager.applyStockAdjustment();
         expect(note.hasAttribute('aria-invalid')).toBe(false);
         expect(FirebaseService.startSaveStockAdjustment).toHaveBeenCalledWith(expect.objectContaining({ reasonCode: 'other' }));
-        // D-063: a saved adjustment closes its sheet
+        // D-078: a saved adjustment closes its sheet
         expect(close).toHaveBeenCalledTimes(1);
         close.mockRestore();
         StockManager.setReason('');
@@ -208,7 +208,7 @@ describe('StockManager.applyStockAdjustment', () => {
         expect(document.querySelector('[data-reason]')).toBeNull();
         StockManager.startOpeningStock();
         expect(select.value).toBe('opening');
-        // D-063: the form is a sheet; Adjust shows its history under one control row (⋯ Count stock, compact +)
+        // D-078: the form is a sheet; Adjust shows its history under one control row (⋯ Count stock, compact +)
         const sheet = document.getElementById('stockAdjustSheet');
         expect(sheet.contains(select)).toBe(true);
         expect(sheet.classList.contains('active')).toBe(true);

@@ -344,7 +344,7 @@ export class ExpensesManager {
     }
 
     /**
-     * Opens a section's form in its bottom sheet (a dialog from 600 px, D-063): the control row's +, or an Edit.
+     * Opens a section's form in its bottom sheet (a dialog from 600 px, D-078): the control row's +, or an Edit.
      * @param {'business'|'personal'} category
      */
     static openForm(category) {
@@ -641,7 +641,7 @@ export class ExpensesManager {
             const voided = !isActiveExpense(payment);
             // An Edit's old entry says "Edited", not "Voided"; the entry that replaced it has a small "Edited" too
             const chipKey = voided ? (isEditedExpense(payment) ? 'ui.expenses.edited_chip' : 'ui.void.chip') : payment.replacesId ? 'ui.expenses.edited_chip' : '';
-            // One line (D-063): type · person, when · mode, the chips and amount at the right; remarks in its details
+            // One line (D-078): type · person, when · mode, the chips and amount at the right; remarks in its details
             const who = payment.personName ? ` · ${Helpers.escapeHtml(payment.personName)}` : '';
             return `
             <div class="row row-1 exp-row${voided ? ' is-voided' : ''}" data-onclick="expenses.viewExpenseDetails('${Helpers.escapeJsAttr(payment.id)}', '${category}')">

@@ -291,7 +291,7 @@ test('every page template has one page head: a translated h2 without emoji (V1)'
     }
 });
 
-test('Recurring bills and Crew explain themselves with one ⓘ in the control row (D-063), no "About this page" block', () => {
+test('Recurring bills and Crew explain themselves with one ⓘ in the control row (D-078), no "About this page" block', () => {
     for (const [f, mod, key] of [['recurring.html', 'recurring-bills.js', 'ui.rbills.info'], ['workers.html', 'workers.js', 'ui.workers.info']]) {
         const html = fs.readFileSync(path.resolve(__dirname, '../../templates', f), 'utf8');
         expect([f, html.includes('page-help'), html.includes('notice info'), html.includes('page-info')]).toEqual([f, false, false, false]);

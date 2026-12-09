@@ -353,7 +353,7 @@ test('a background refresh still in flight when the page loads and saves never o
     expect(billsDueReminder(localStorage, 'o1', TODAY)).toBeNull();
 });
 
-test('F63/F39, D-063: a skeleton while loading; then one control row (counts, ⓘ, compact + Add bill) above the figures; forms open in a sheet', async () => {
+test('F63/F39, D-078: a skeleton while loading; then one control row (counts, ⓘ, compact + Add bill) above the figures; forms open in a sheet', async () => {
     let done;
     repo.loadBillItems.mockReturnValue(new Promise(r => { done = r; }));
     const open = R.init();

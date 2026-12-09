@@ -102,7 +102,7 @@ function renderSummary(sum) {
     const latest = state.month >= thisMonth();
     const counts = COUNT_KEYS.filter(([k]) => sum.counts[k] > 0)
         .map(([k, key, tone]) => `<span class="tone-${esc(tone)}" data-wp-count="${esc(k)}">${et(key, { n: sum.counts[k] })}</span>`).join(' · ');
-    // One control row (D-063): the month, ⓘ (what the page is) and a compact + (Add member)
+    // One control row (D-078): the month, ⓘ (what the page is) and a compact + (Add member)
     return `<div class="page-tools wp-tools">
             <div class="page-tools-main wp-month">
                 <button type="button" class="btn btn-icon btn-ghost" data-onclick="workers.step(-1)" aria-label="${et('ui.workers.prev_month')}">${icon('chevL')}</button>

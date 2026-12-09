@@ -170,7 +170,7 @@ export class StockManager {
         stockWithDetails.forEach(item => {
             const displayName = (AppState.settings.showHindi && item.hindiName) ? item.hindiName : item.name;
             const div = document.createElement("div");
-            // One line (D-063): name (and its alert bell), ₹/kg, then kg and ≈₹ at the right
+            // One line (D-078): name (and its alert bell), ₹/kg, then kg and ≈₹ at the right
             div.className = "row row-1";
             div.dataset.stockItem = '';
             const rateLine = `<span class="row-meta stock-rate" data-perm="profit">${figHtml(item.rate, 'avgRate')}/kg</span>`;
@@ -548,7 +548,7 @@ export class StockManager {
         if (target) document.getElementById(target)?.focus();
     }
 
-    /** The adjustment form's bottom sheet (a dialog from 600 px, D-063): Adjust's + opens it. */
+    /** The adjustment form's bottom sheet (a dialog from 600 px, D-078): Adjust's + opens it. */
     static openAdjustForm() {
         const sheet = document.getElementById('stockAdjustSheet');
         if (sheet && !sheet.classList.contains('active')) openSheet(sheet);
