@@ -532,8 +532,9 @@ in `.github/review-rules-examples/`.
   `node tools/ci/e2e-shard.js timings e2e-results.json > tests/e2e/shard-timings.json`
   (`e2e-timings.json` in the `playwright-report` artifact is the same file). 1 retry
   on CI; the job summary lists flaky tests (failed, then passed on retry) and the
-  reads per page. Browsers, firebase-tools, the emulator jars and npm are cached;
-  apt runs only when a system package Chromium needs is missing on the runner.
+  reads per page. Browsers, firebase-tools, the emulator jars and npm are cached,
+  and so are the few system packages (fonts) the runner image lacks, as .deb files
+  installed with dpkg: apt runs only on a cache miss (a new image or Playwright).
   About 10 minutes per PR (it was ~18 with three equal-count shards).
   On failure, download the `test-results-N` (traces) or `playwright-report`
   artifacts.

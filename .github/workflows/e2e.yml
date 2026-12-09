@@ -9,8 +9,8 @@
 #
 # Shards are balanced by run time (tools/ci/e2e-shard.js, times in
 # tests/e2e/shard-timings.json), not Playwright's equal-count --shard. The
-# browser, the emulator jars and npm are cached, and apt runs only when a system
-# package Chromium needs is missing from the runner.
+# browser, the emulator jars, npm and the few system packages the runner lacks
+# (.deb files, installed with dpkg) are cached, so apt runs only on a cache miss.
 #
 # App paths (keep in sync with AGENTS.md): www/**, firestore.rules,
 # firestore.indexes.json, firebase.json, scripts/happa-config.js, tests/e2e/**,
@@ -95,6 +95,7 @@ jobs:
         run: |
           echo "playwright=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
           echo "firebase=$(npm view firebase-tools version)" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browser
         id: pw-cache
         uses: actions/cache@v4
@@ -104,14 +105,32 @@ jobs:
       - name: Install Playwright browser
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install --only-shell chromium
-      # The runner image usually has every package already; apt-get update alone
-      # can take minutes on a slow mirror, so only install what's missing.
-      - name: Playwright system packages (apt only if missing)
+      # The runner image lacks only a few font packages Playwright wants; apt-get
+      # update for them took 1.5-2.5 min a shard (slow mirror), so the .deb files
+      # are cached per runner image and installed with dpkg. apt runs only on a
+      # cache miss or when the cached files no longer cover what's missing.
+      - name: Cache Playwright system packages
+        id: deb-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pw-debs
+          key: pw-debs-${{ runner.os }}-${{ steps.v.outputs.image }}-${{ steps.v.outputs.playwright }}
+      - name: Playwright system packages (apt only if needed)
         run: |
-          if npx playwright install-deps --dry-run chromium; then
-            echo "All system packages present: no apt."
-          else
-            npx playwright install-deps chromium
+          if npx playwright install-deps --dry-run chromium > "$RUNNER_TEMP/deps.txt"; then
+            echo "All system packages present: no apt."; exit 0
+          fi
+          cat "$RUNNER_TEMP/deps.txt"
+          dir="$HOME/.cache/pw-debs"
+          if ls "$dir"/*.deb > /dev/null 2>&1 && sudo dpkg -i "$dir"/*.deb > /dev/null \
+              && npx playwright install-deps --dry-run chromium; then
+            echo "Installed from the cached .deb files: no apt."; exit 0
+          fi
+          npx playwright install-deps chromium
+          missing=$(sed -n 's/^  \([a-z0-9][a-z0-9.+-]*\)$/\1/p' "$RUNNER_TEMP/deps.txt")
+          rm -rf "$dir"; mkdir -p "$dir"
+          if [ -n "$missing" ]; then
+            (cd "$dir" && apt-get download $missing) || { echo "::warning::Could not keep the .deb files"; rm -rf "$dir"; }
           fi
       - name: Cache firebase-tools and the emulator jars
         uses: actions/cache@v4
