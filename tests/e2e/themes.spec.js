@@ -104,7 +104,7 @@ for (const [theme, appearance, lang = 'en'] of COMBOS) {
                 for (const n of v.nodes) found.push(`${name}: ${n.target.join(' ')} — ${(n.any[0]?.message || v.help).replace(/\s+/g, ' ')}`);
             }
         }
-        // Crew / Salaries (#373): the open row, and each row's name above its details
+        // Crew / Salaries (#373): the open row, one line (D-078): the name, then its details beside it, inside the screen
         await commit([['dev_workers', 'e2e-theme-worker', THEME_WORKER]]);
         await showTab(page, 'workers');
         const worker = page.locator('#workersBody .row[data-worker="e2e-theme-worker"]');
@@ -113,9 +113,9 @@ for (const [theme, appearance, lang = 'en'] of COMBOS) {
         await expect(worker.locator('[data-wp-state]')).toBeVisible();
         const box = await worker.evaluate(r => {
             const [title, meta] = [...r.querySelector('.row-main').children].map(c => c.getBoundingClientRect());
-            return { below: meta.top >= title.bottom - 1, fits: r.getBoundingClientRect().right <= innerWidth };
+            return { beside: meta.left >= title.right - 1 && meta.top < title.bottom, fits: r.getBoundingClientRect().right <= innerWidth };
         });
-        expect(box, 'details sit below the name, and the row fits the screen').toEqual({ below: true, fits: true });
+        expect(box, 'details sit beside the name on one line, and the row fits the screen').toEqual({ beside: true, fits: true });
         const workers = await new AxeBuilder({ page }).include('#workersBody .wp-list').withRules(['color-contrast']).analyze();
         for (const v of workers.violations) {
             for (const n of v.nodes) found.push(`Crew: ${n.target.join(' ')} — ${(n.any[0]?.message || v.help).replace(/\s+/g, ' ')}`);
