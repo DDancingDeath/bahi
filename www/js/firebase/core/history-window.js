@@ -298,8 +298,7 @@ export function noteRateWrite(collKey, oldRec, newRec) {
         const meta = metaSnap.exists ? metaSnap.data() : null;
         if (!meta) return;
         const win = u.clampWindowToMigration(base, meta);
-        const at = Number(meta.backfillAt);
-        const cut = u.isCarriedHistory(meta) && at > 0 ? { month: u.istMonthKey(at), week: u.istWeekStart(at) } : null;
+        const cut = u.carriedCutOf(meta);
         await db.runTransaction(async (tx) => {
             const snaps = await Promise.all(ids.map(id => tx.get(ref.doc(id))));
             const stored = snaps.filter(s => s.exists).map(s => ({ id: s.id, ...s.data() }));

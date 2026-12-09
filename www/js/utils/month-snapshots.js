@@ -151,7 +151,7 @@ export const isOutdated = (doc) => !!doc && !doc.stale && !!doc.m && doc.v !== S
  */
 export function worthSince(doc, worth, { drawerKnown = true } = {}) {
     const wd = doc?.m?.Wd;
-    const w = typeof wd === 'number' && Number.isFinite(wd) && !drawerKnown ? doc.m.W - wd : doc?.m?.W;
+    const w = typeof wd === 'number' && Number.isFinite(wd) && !drawerKnown ? Number(doc?.m?.W) - wd : doc?.m?.W;
     const at = doc?.m?.Wt;
     if (typeof w !== 'number' || !Number.isFinite(w) || typeof worth !== 'number' || !Number.isFinite(worth) || typeof at !== 'number' || !Number.isFinite(at)) return null;
     const d = new Date(at);

@@ -23,7 +23,7 @@ import {
     DEFAULT_DAILY_READ_BUDGET, DIRECTION_KEYS, CONFIDENCE_KEYS, READ_BUDGET_OPTIONS,
     addMonths, addWeeks, aggregateBills, backfillDays, clampWindowToMigration, isCarriedHistory, estimateBackfillReads, explainOutlook, finalizeStats,
     istDayStartMs, istMonthKey, istMonthStartMs, istWeekStart, itemsByUsage, monthBuckets, monthLabel, monthSeries,
-    newCursor, parseCursor, billChangedSince, planCarriedRebuild, planRollForward, rollForwardWeekGap, rollForwardWindow, runBackfillReads, seasonalOutlookCombined,
+    newCursor, parseCursor, billChangedSince, carriedCutOf, planCarriedRebuild, planRollForward, rollForwardWeekGap, rollForwardWindow, runBackfillReads, seasonalOutlookCombined,
     trendRows, weekBuckets, yearOverlay
 } from '../utils/rate-trends.js';
 import { ITEM_RATE_KINDS, cutoffMonth, cutoffWeek, itemRateSeries, lowestRate, mergeHistoryEntries, rateChangeRows, rateSteps } from '../utils/item-rate-series.js';
@@ -131,15 +131,9 @@ export const RateTrendsManager = {
      */
     async rebuildCarriedMonth() {
         if (!isOwner() || !FirebaseService.loadRateStatsMeta) return 0;
-        const meta = await FirebaseService.loadRateStatsMeta({ server: true });
-        const at = Number(meta?.backfillAt);
-        if (!isCarriedHistory(meta) || !(at > 0)) return 0;
-        const cut = { month: istMonthKey(at), week: istWeekStart(at) };
-        const end = Math.max(istMonthStartMs(/** @type {string} */ (addMonths(cut.month, 1))), istDayStartMs(/** @type {string} */ (addWeeks(cut.week, 1))));
-        const all = loadedBills();
-        const inCut = (b) => { const ms = Number(b?.timestamp); return !Number.isFinite(ms) || (ms >= at && ms < end + 86400000); };
-        const sources = { purchase: all.purchase.filter(inCut), retail: all.retail.filter(inCut), wholesale: all.wholesale.filter(inCut) };
-        const computed = finalizeStats(aggregateBills(sources, AppState.items || [], { fromMs: at }));
+        const cut = carriedCutOf(await FirebaseService.loadRateStatsMeta({ server: true }));
+        if (!cut) return 0;
+        const computed = finalizeStats(aggregateBills(loadedBills(), AppState.items || [], { fromMs: cut.at }));
         const years = [...new Set([cut.month.slice(0, 4), cut.week.slice(0, 4)])].sort();
         const fresh = Object.fromEntries(Object.entries(computed).filter(([, d]) => years.includes(String(d.year))));
         // Each item's own year docs are read first, so a doc is never written over without its stored weeks and months

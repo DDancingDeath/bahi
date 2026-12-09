@@ -882,24 +882,33 @@ export class CashManagementManager {
             if (!go) return;
         }
 
+        await withCashLock('close', () => this._checkAndClose(actualAmount, closingNotes));
+    }
+
+    /** Reads the session again, checks the count against it (asks when off) and closes (M1). */
+    static async _checkAndClose(actualAmount, closingNotes) {
         // M1: count against the session as it is on the server now (deposits and "No bill" entries from other phones)
+        const waiting = setTimeout(() => UIManager.showToast(t('msg.cash.close_waiting'), 'warning'), CLOSE_WAIT_MS);
+        let fresh = null;
         try {
-            const fresh = this.todaySession?.id ? await readSessionFresh(this.todaySession.id) : null;
-            if (fresh) {
-                this.todaySession = { ...this.todaySession, ...fresh };
-                this.cacheSession(this.todaySession);
-                await this.calculateTodayTransactions();
-                this.updateUI();
-                if (fresh.signedOut) {
-                    this.renderHistory();
-                    UIManager.showToast(t('msg.cash.already_closed'), 'warning');
-                    return;
-                }
-            }
+            fresh = this.todaySession?.id ? await readSessionFresh(this.todaySession.id) : null;
         } catch (error) {
             console.warn('Cash close: could not re-read the session:', error?.message || error);
             UIManager.showToast(t('msg.cash.close_needs_internet'), 'warning');
             return;
+        } finally {
+            clearTimeout(waiting);
+        }
+        if (fresh) {
+            this.todaySession = { ...this.todaySession, ...fresh };
+            this.cacheSession(this.todaySession);
+            await this.calculateTodayTransactions();
+            this.updateUI();
+            if (fresh.signedOut) {
+                this.renderHistory();
+                UIManager.showToast(t('msg.cash.already_closed'), 'warning');
+                return;
+            }
         }
         const expected = this.calculateExpectedCash();
         const check = closeCheck(actualAmount, expected, AppState.settings?.checkThresholds);
@@ -914,7 +923,7 @@ export class CashManagementManager {
             if (!confirmed) return;
         }
 
-        await withCashLock('close', () => this._closeSession(actualAmount, closingNotes, expected, check));
+        await this._closeSession(actualAmount, closingNotes, expected, check);
     }
 
     static async _closeSession(actualAmount, closingNotes, expectedShown, checkShown) {

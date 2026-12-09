@@ -159,7 +159,7 @@ export function drawerDay({ date, bills = {}, expenses = [], session = null, per
     transactions.dueReceived = dues.receivedCash;
     transactions.duePaid = dues.paidCash;
 
-    if (session && session.cashDeposits) {
+    if (session && Array.isArray(session.cashDeposits)) {
         session.cashDeposits.forEach(deposit => {
             transactions.cashDeposits += Number(deposit.amount) || 0;
         });

@@ -591,6 +591,16 @@ export function carriedBucket(storedBucket, fresh) {
 }
 
 /**
+ * The month and week a carried history was cut in (`rateStats/_meta.backfillAt`), or null when it isn't carried.
+ * @param {?Rec|undefined} meta
+ * @returns {?{at: number, month: string, week: string}}
+ */
+export function carriedCutOf(meta) {
+    const at = Number(meta?.backfillAt);
+    return isCarriedHistory(meta) && at > 0 ? { at, month: istMonthKey(at), week: istWeekStart(at) } : null;
+}
+
+/**
  * Writes that rebuild a carried history's cut month and week (carriedBucket) from this app's bills since the cut.
  * @param {Array<Rec>} stored year docs of the cut's year(s) ({id, ...data})
  * @param {Object<string, Rec>} computed finalizeStats() of this app's bills from `backfillAt` to the end of the cut month / week
