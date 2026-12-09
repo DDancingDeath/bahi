@@ -148,11 +148,11 @@ a.row:active {
   width: 8px;
   height: 8px;
   border-radius: var(--r-round);
-  background: var(--mode-purchase);
+  background: var(--kind-purchase);
 }
 
-.mode-dot.sale { background: var(--mode-sale); }
-.mode-dot.wholesale { background: var(--mode-wholesale); }
+.mode-dot.sale { background: var(--kind-retail); }
+.mode-dot.wholesale { background: var(--kind-wholesale); }
 
 /* ---------- Metrics, hero figure, meter ---------- */
 /* Each figure draws its own top and left hairline (the grid clips the outer ones), so the grid holds whichever

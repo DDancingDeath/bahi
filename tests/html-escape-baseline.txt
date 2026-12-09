@@ -417,7 +417,6 @@ www/js/ui/bill-row.js: onclickFor(bill)
 www/js/ui/bill-row.js: opening ? '' : SyncStatus.chipHtml(bill?.id) ← SyncStatus.chipHtml(bill?.id)
 www/js/ui/bill-row.js: opening ? '' : SyncStatus.chipHtml(bill?.id) ← SyncStatus.chipHtml(bill?.id)
 www/js/ui/bill-row.js: st.s ← st = printStatusOf(bill)
-www/js/ui/bill-row.js: tag.cls ← tag = TYPE_TAGS[type]
 www/js/ui/bill-status.js: REASON_MAX
 www/js/ui/bill-status.js: leadHtml
 www/js/ui/bill-status.js: onclick

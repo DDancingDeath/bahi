@@ -49,7 +49,7 @@ const ROLL_SERVER_MAX = 300;
 const HISTORY_MAX = 500;
 const YEAR_MAX = 300;
 const META_TTL_MS = 5 * 60 * 1000;
-const COLORS = { purchase: '#2563eb', retail: '#059669', wholesale: '#d97706', bought: '#93c5fd', sold: '#6ee7b7' };
+const COLORS = { purchase: '#4e72b0', retail: '#3f8a68', wholesale: '#a8782f', bought: '#93c5fd', sold: '#6ee7b7' };
 const YEAR_COLORS = ['#dc2626', '#2563eb', '#059669', '#7c3aed', '#d97706'];
 /** Grid, axis text and marker greys come from the theme tokens, read at draw time (light: the same greys as before). */
 const token = (name) => (typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue(name).trim() : '');

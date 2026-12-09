@@ -797,7 +797,7 @@ label {
 }
 
 /* Print (save, then print) is the screen's one primary button (Save is outlined; Add to bill, Rest → due are tonal); the sale
-   screen gives both its mode's colour, Wholesale keeps Billing's indigo (its violet is the mode dot only, NEW-04) */
+   screen gives both its mode's colour, Wholesale keeps Billing's indigo (its kind colour is the dot only, NEW-04, D-077) */
 .bill-sale .btn-primary {
   background-color: var(--btn-sale-bg);
   color: var(--btn-sale-ink);
@@ -873,12 +873,12 @@ label {
   height: 8px;
   margin-right: var(--sp-2);
   border-radius: var(--r-full);
-  background: var(--mode-purchase);
+  background: var(--kind-purchase);
   vertical-align: 0.1em;
 }
 
 .bill-weights-sale .bill-weights-title::before {
-  background: var(--mode-sale);
+  background: var(--kind-retail);
 }
 
 .bill-weights-list {
@@ -948,7 +948,7 @@ label {
   gap: var(--sp-1);
 }
 
-/* ---------- Wholesale (5.5): Billing's components as they are; violet only for the mode dot (NEW-04) ---------- */
+/* ---------- Wholesale (5.5): Billing's components as they are; its amber kind colour only for the dot (NEW-04, D-077) ---------- */
 /* The action bar's "Receivable" carries the wholesale dot, as Billing's mode switch carries its own */
 .bill-page .bill-bar-label::before {
   content: '';
@@ -957,7 +957,7 @@ label {
   height: 8px;
   margin-right: var(--sp-1);
   border-radius: var(--r-round);
-  background: var(--mode-wholesale);
+  background: var(--kind-wholesale);
   vertical-align: 0.1em;
 }
 

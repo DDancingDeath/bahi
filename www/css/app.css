@@ -216,11 +216,27 @@
   }
 }
 
+/* Bill kinds (D-077): one muted colour each, the same in every theme: Purchase blue, Retail green, Wholesale amber.
+   Small accents only (.mode-dot, .kind-dot, a chart line and its swatch), never a fill. */
+:root {
+  --kind-purchase: #4e72b0;
+  --kind-retail: #3f8a68;
+  --kind-wholesale: #a8782f;
+}
+
+@media screen {
+  [data-mode="dark"] {
+    --kind-purchase: #8eaad6;
+    --kind-retail: #84bfa1;
+    --kind-wholesale: #d2ad6e;
+  }
+}
+
 /* Rate trends chart series (canvas lines and volume bars, and their legend swatches; rate-trends.js reads them) */
 :root {
-  --chart-purchase: #2563eb;
-  --chart-retail: #059669;
-  --chart-wholesale: #d97706;
+  --chart-purchase: var(--kind-purchase);
+  --chart-retail: var(--kind-retail);
+  --chart-wholesale: var(--kind-wholesale);
   --chart-bought: #93c5fd;
   --chart-sold: #6ee7b7;
   /* Money › Spending by month (SP-CHART): top categories, Other, Labour, Crew pay, Personal, Withdrawals (outlined) */
@@ -238,9 +254,6 @@
 
 @media screen {
   [data-mode="dark"] {
-    --chart-purchase: #60a5fa;
-    --chart-retail: #34d399;
-    --chart-wholesale: #fbbf24;
     --chart-bought: #1e40af;
     --chart-sold: #047857;
     --chart-c1: #a78bfa;
@@ -2525,11 +2538,11 @@ a.row:active {
   width: 8px;
   height: 8px;
   border-radius: var(--r-round);
-  background: var(--mode-purchase);
+  background: var(--kind-purchase);
 }
 
-.mode-dot.sale { background: var(--mode-sale); }
-.mode-dot.wholesale { background: var(--mode-wholesale); }
+.mode-dot.sale { background: var(--kind-retail); }
+.mode-dot.wholesale { background: var(--kind-wholesale); }
 
 /* ---------- Metrics, hero figure, meter ---------- */
 /* Each figure draws its own top and left hairline (the grid clips the outer ones), so the grid holds whichever
@@ -5457,7 +5470,7 @@ label {
 }
 
 /* Print (save, then print) is the screen's one primary button (Save is outlined; Add to bill, Rest → due are tonal); the sale
-   screen gives both its mode's colour, Wholesale keeps Billing's indigo (its violet is the mode dot only, NEW-04) */
+   screen gives both its mode's colour, Wholesale keeps Billing's indigo (its kind colour is the dot only, NEW-04, D-077) */
 .bill-sale .btn-primary {
   background-color: var(--btn-sale-bg);
   color: var(--btn-sale-ink);
@@ -5533,12 +5546,12 @@ label {
   height: 8px;
   margin-right: var(--sp-2);
   border-radius: var(--r-full);
-  background: var(--mode-purchase);
+  background: var(--kind-purchase);
   vertical-align: 0.1em;
 }
 
 .bill-weights-sale .bill-weights-title::before {
-  background: var(--mode-sale);
+  background: var(--kind-retail);
 }
 
 .bill-weights-list {
@@ -5608,7 +5621,7 @@ label {
   gap: var(--sp-1);
 }
 
-/* ---------- Wholesale (5.5): Billing's components as they are; violet only for the mode dot (NEW-04) ---------- */
+/* ---------- Wholesale (5.5): Billing's components as they are; its amber kind colour only for the dot (NEW-04, D-077) ---------- */
 /* The action bar's "Receivable" carries the wholesale dot, as Billing's mode switch carries its own */
 .bill-page .bill-bar-label::before {
   content: '';
@@ -5617,7 +5630,7 @@ label {
   height: 8px;
   margin-right: var(--sp-1);
   border-radius: var(--r-round);
-  background: var(--mode-wholesale);
+  background: var(--kind-wholesale);
   vertical-align: 0.1em;
 }
 
@@ -7249,6 +7262,11 @@ tr.bill-check-line .bill-check-msg {
   color: var(--ink-2);
   font-size: var(--fs-sm);
   margin-bottom: var(--sp-2);
+}
+
+/* Retail / Wholesale on History › Sale: a plain tag with the kind's dot (D-077) */
+.bill-type-tag {
+  gap: var(--sp-1);
 }
 
 .bill-row__items {
@@ -9934,11 +9952,11 @@ body.no-perm-contacts [data-perm~="contacts"] {
   width: var(--sp-2);
   height: var(--sp-2);
   border-radius: var(--r-round);
-  background: var(--mode-purchase);
+  background: var(--kind-purchase);
 }
 
 .tcp-dot-sale {
-  background: var(--mode-sale);
+  background: var(--kind-retail);
 }
 
 .tcp-card {

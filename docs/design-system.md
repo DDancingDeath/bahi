@@ -201,7 +201,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   tabindex (only the selected tab is a Tab stop) and Left / Right / Home / End select a tab through its own
   click handler, also for tablists drawn later.
 - **Money direction** `.tone-pos` in (green, with ↙ `arrIn`), `.tone-out` out (indigo `--accent-text`, with ↗ `arrOut`), `.tone-warn` a due (amber), `.tone-neg` short (red): always beside an arrow, a sign or a word, never colour alone.
-- **Mode dot** `.mode-dot` (`.sale`, `.wholesale`): 8 px identity dot beside a purchase / sale / wholesale label, never a status.
+- **Mode dot** `.mode-dot` (`.sale`, `.wholesale`): 8 px identity dot beside a purchase / sale / wholesale label, never a status; its colour is the kind's `--kind-*` token (blue / green / amber, D-077).
 - **Panel with a legend** `.panel.panel-float > .panel-legend` (`surfaces.css`): the panel's title sits on its top
   border like a `.field-float` label (14 px `--fs-label`, `--ink-2`, its lower half `--panel-bg` cuts the border), so the
   title needs no row of its own; leave about `--sp-3` above. Used by Today › Labour.
@@ -296,7 +296,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
 - **Wholesale (5.5)**: Billing's components (customer field, line panel, row-list bill lines, totals panel with "Fill", Notes |
   Date, the phone action bar) on the page's `.bill-page` class: Billing's `#billing` rules read `:is(#billing, .bill-page)`,
   so it looks like Purchase: indigo Save, accent Fill and Change date, Cash / Online / Total / Due always shown (owner), the line entry
-  in floating-label fields. Violet is only the wholesale `.mode-dot` (beside the action bar's total; NEW-04, decision 3).
+  in floating-label fields. Its amber (`--kind-wholesale`) is only the wholesale dot (beside the action bar's total; NEW-04, decision 3; D-077).
   Its bills and dues open History and Dues on their Wholesale filter; stock and average rate are `.metrics`.
   `moneyInText(text, amounts, opts)` (`components.js`) draws the figure (or an array of figures, found in order) inside a
   translated sentence with `moneyHtml` (`opts` as `formatRupees`, e.g. the preset `'rate'`; a missing amount
@@ -313,12 +313,14 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   page's Rates panel lists every preset per kind in a `.table.ins-mini` with **Edit rate ›**, which, like Stock history,
   opens the same sheet over the page (without the details link). The sheet's rate boxes are plain input-coloured fields (`.rate-group`: `--input-bg`,
   `--input-border`, focus ring); only the label carries the kind's dot.
-  **Kind colours (one source).** Buy / Retail / Wholesale on data (rate chart lines and their legend, the item page's
-  and item sheet's `.kind-dot`) are `--chart-purchase` / `--chart-retail` / `--chart-wholesale` (`variables.css`, light and
-  dark). They are small accents only: a dot or a chart line, never a column, cell or panel fill. The bill mode's identity in
-  Billing, History and Today stays the `.mode-dot` (`--mode-purchase` / `--mode-sale` / `--mode-wholesale`; their `-soft`
-  tints are pale, used only for a selected mode). Purchase and Retail agree in hue (blue / green); Wholesale is amber on data
-  and violet as a mode: an open owner question (D-059).
+  **Kind colours (one source, D-077).** Purchase / Retail / Wholesale have one muted colour each, the same on every screen
+  and in every theme: `--kind-purchase` (blue), `--kind-retail` (green), `--kind-wholesale` (amber) in `variables.css`
+  (light and dark; themes don't set them). The rate chart's and Money / Insights charts' `--chart-purchase` /
+  `--chart-retail` / `--chart-wholesale` are those tokens, and so are Billing's, History's, Today's and Dues' `.mode-dot`,
+  the item page's and item sheet's `.kind-dot`, Billing's weights title dot and Wholesale's action-bar dot. They are small
+  accents only: a dot or a chart line, never a column, cell, panel or tab fill. The per-theme `--mode-sale` /
+  `--mode-purchase` stay the Retail sale screen's button fill and the `-soft` tints of a selected mode; `--mode-wholesale`
+  is no longer drawn.
   Stock: Stock | Adjust | Not selling is a `.seg` (short names, one line at 320 px); then one summary line (items · kg ·
   ≈₹, ⓘ for how the value is worked out), one row with the `.search-field` and a compact ghost chip "⚠ N ▾" (only when
   N > 0; red with an item below zero, else amber; `aria-expanded` / `aria-controls`, as History's search + Filters) that
@@ -327,7 +329,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   left, kg at one decimal in ink / amber when low / red below zero and ≈₹ right; an unmatched bucket takes a tone on its
   note and kg); the adjustment form is a panel of `.field`s with kg and ₹ … /kg as `.adorn`, the reason a `<select>` on one row with the note, current stock and average
   rate as `.metrics`; adjustments are panels (`[data-history-item]` hook). Sections switch with `hidden`.
-- **History (5.4a, C4)**: a bill is a `.row` (`[data-history-item][data-bill-row]` is the hook, also on Wholesale's recent bills); consecutive rows join into one panel with hairlines. The bill number has its `.mode-dot` (no side stripe), number and amount in ink; online / cash / due are `.tag`s (the Due tag ages with `dueTone`). Table View and the other desktop lists (Day labour, Rate trends, Recurring bills, Crew) are `.table`s. Bill details are one `.panel`: the head (party, total, then Paid / Due as plain `--ink-2` text, never tinted chips), then weights, items, totals (Labour in ink) and payment as `.bill-view-sec` sections under hairlines; item names follow the item-name language (`lineItemIdentity`), and a weight never wraps inside its number.
+- **History (5.4a, C4)**: a bill is a `.row` (`[data-history-item][data-bill-row]` is the hook, also on Wholesale's recent bills); consecutive rows join into one panel with hairlines. The bill number has its `.mode-dot` (no side stripe), number and amount in ink; online / cash / due are `.tag`s (the Due tag ages with `dueTone`); on Sale with Type All, Retail / Wholesale is a plain `.tag.bill-type-tag` with the kind's dot (D-077), never a coloured badge. Table View and the other desktop lists (Day labour, Rate trends, Recurring bills, Crew) are `.table`s. Bill details are one `.panel`: the head (party, total, then Paid / Due as plain `--ink-2` text, never tinted chips), then weights, items, totals (Labour in ink) and payment as `.bill-view-sec` sections under hairlines; item names follow the item-name language (`lineItemIdentity`), and a weight never wraps inside its number.
 - **Expenses (5.4b)**: Business | Personal is a `.seg`; each form is a `.panel` of `.field`s (₹ as an `.adorn`): type, name,
   amount, then Date / Paid by / Remarks closed in one `.disclosure` row (`.exp-details`, summary "Today · Cash", not
   remembered per device; opens itself for a day / mode error or a re-entry that isn't today and cash or has remarks;

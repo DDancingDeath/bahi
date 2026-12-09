@@ -567,11 +567,11 @@ body.no-perm-contacts [data-perm~="contacts"] {
   width: var(--sp-2);
   height: var(--sp-2);
   border-radius: var(--r-round);
-  background: var(--mode-purchase);
+  background: var(--kind-purchase);
 }
 
 .tcp-dot-sale {
-  background: var(--mode-sale);
+  background: var(--kind-retail);
 }
 
 .tcp-card {
