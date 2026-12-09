@@ -165,6 +165,7 @@ const STATIC_ASSETS = [
     '/js/ui/disclosure.js',
     '/js/ui/filter-panel.js',
     '/js/ui/info-tip.js',
+    '/js/ui/form-sheet.js',
     '/js/ui/rate-chart-view.js',
     '/js/ui/chart-gestures.js',
     '/js/ui/time-chart.js',
