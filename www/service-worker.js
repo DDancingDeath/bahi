@@ -3,7 +3,7 @@
  * Provides offline functionality and caching
  */
 
-const CACHE_NAME = 'happa-v844';
+const CACHE_NAME = 'happa-v845';
 // Generated/verified by scripts/check-sw-assets.js (npm run check:sw).
 // Every entry must exist: a 404 here used to make the whole precache fail.
 const STATIC_ASSETS = [
@@ -351,6 +351,12 @@ const STATIC_ASSETS = [
 const LAZY_ASSETS = [
     '/js/modules/ask.js',
     '/js/utils/ask-speech.js',
+    '/js/utils/ask-tools.js',
+    '/js/utils/ask-grounding.js',
+    '/js/services/ask.js',
+    '/js/services/ask-data.js',
+    '/js/services/ask-voice.js',
+    '/js/utils/wav.js',
     '/js/utils/ask.js',
     '/js/utils/ask-report.js',
     '/js/utils/cash-gap.js',

@@ -108,6 +108,15 @@ No build step and no renames: existing util files keep their names (inline
 handlers, Stryker and the oracle import them by path); new calculation files go
 in `www/js/utils/calc/`.
 
+**Ask follows these layers (D-067):** `modules/ask.js` (controller: submit, cancel, render, focus, the
+app's cards) → `services/ask.js` (use case: identity taken once, one deadline and cancellation scope,
+allowances, the shared Gemini request budget) and `services/ask-data.js` (role-scoped snapshot, bounded
+cash-day reads, no Firestore call) → pure `utils/ask-tools.js` (one tool registry), `utils/ask-grounding.js`
+(typed evidence: figures only as references), `utils/ask-ai.js` (prompt, loop, checks), `utils/ask.js`
+(the app's own answers) and `utils/ask-report.js`; `firebase/ask-ai.js` is the transport (generation, writing down a spoken
+question, speech, App Check) and `services/ask-voice.js` records the mic's clip (Web Audio, 16 kHz WAV via
+`utils/wav.js`, in memory only) and plays the voice. Ask has no offline answerer.
+
 ### Dependency rules
 
 | Rule | Checked by |

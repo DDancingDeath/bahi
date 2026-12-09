@@ -26,7 +26,7 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   rupees 1–100; the owner, or a manager allowed in Roles & access, changes it for everyone; off = Cash + Online + Due must
   match the bill), Voice billing and Beep after listening (per device), and **Photo of weights**
   (on or off for everyone; only the owner switches it). The owner also sees
-  **AI answers in Ask** (ASK-9): AI answers on this phone (off by default) and Allow AI on all phones; see [Ask](ask.md).
+  **Ask** (ASK-9, owner): Allow Ask on all phones (on at first; off stops Ask on every phone at once). Ask has no switch per phone any more: it works whenever the phone is online; see [Ask](ask.md).
 - **Settings › Aadhat** (owner and managers; a manager changes them only when Roles & access allows): business name
   and details, UPI ID (name@handle, checked by the app and the rules), labour rate and package weight, bill checks, bill numbers and this phone's code, opening stock.
   Each change saves for everyone when you leave the box ("Saved for everyone at …" under the title); the UPI ID in

@@ -29,6 +29,19 @@ const UPI = /[\p{L}\p{N}._-]{2,}@[\p{L}]{2,}\b/gu;
 // numbers typed without a format). Dates (24-11-2026) and amounts with commas are not matched.
 const PHONE = /(?:\+\s*9\s*1|\b0)?[\s().-]*\b[6-9](?:[\s().-]*\d){9}\b|\+\s*\d(?:[\s().-]*\d){7,13}|\d{7,}/g;
 
+// Addresses (D-067): a house / flat / plot / shop number, a PIN code with "pin" or after a comma, a road
+// or lane named with its word ("MG Road", "Station Rd", "गली 4"), and village / post office / district /
+// tehsil / police station with the name after it. Area words that are often in shop names ("nagar",
+// "bazar") are left alone.
+const ADDRESS = [
+    /\b(?:h\.?\s*no\.?|house\s*(?:no\.?|number)?|flat\s*(?:no\.?)?|plot\s*(?:no\.?)?|door\s*no\.?|shop\s*no\.?|khasra\s*(?:no\.?)?)\s*[:#.-]?\s*\d[\w/-]*/giu,
+    /(?:मकान|फ्लैट|प्लॉट|प्लाट|दुकान|खसरा)\s*(?:नं\.?|नंबर|संख्या)?\s*[:#.-]?\s*\d[\w/-]*/gu,
+    /\b(?:pin(?:\s*code)?|पिन(?:\s*कोड)?)\s*[:#-]?\s*\d{6}\b|,\s*\d{6}\b/giu,
+    /[\p{L}\p{M}\d.'-]+\s+(?:road|rd\.?|marg|street|lane|gali)(?![\p{L}])/giu,
+    /[\p{L}\p{M}\d.'-]+\s+(?:रोड|मार्ग|गली)(?![\p{L}\p{M}])|(?:गली|लेन)\s*(?:नं\.?|नंबर)?\s*\d+/gu,
+    /\b(?:vill(?:age)?|gram|gaon|p\.o\.|post\s*office|dist(?:rict)?|tehsil|thana)\.?\s*[:-]?\s+[\p{L}\p{M}]+/giu,
+    /(?:गांव|गाँव|ग्राम|पोस्ट|डाकघर|जिला|ज़िला|तहसील|थाना)\s*[:-]?\s*[\p{L}\p{M}]+/gu
+];
 /**
  * Text with contact info removed. A name with a number glued on ("Maahi - 8298681024") keeps the name.
  * @param {*} value
@@ -41,7 +54,7 @@ export function scrubText(value) {
     const digits = maskBills(asciiDigits(raw));
     /** @type {Array<[number, number]>} */
     const cuts = [];
-    for (const re of [LINK, EMAIL, UPI, PHONE]) {
+    for (const re of [LINK, EMAIL, UPI, PHONE, ...ADDRESS]) {
         re.lastIndex = 0;
         let m;
         while ((m = re.exec(digits)) !== null) {
@@ -81,6 +94,7 @@ export function scrubPayload(value, depth = 0) {
         const out = {};
         for (const [k, v] of Object.entries(value)) {
             if (CONTACT_FIELD.test(k)) continue;
+            // An id-like field keeps its letters and digits only when it holds no contact info (a phone typed as a bill number is not an id)
             out[k] = SAFE_FIELD.test(k) && (typeof v === 'string' || Array.isArray(v)) ? safeId(v) : scrubPayload(v, depth + 1);
         }
         return out;
@@ -90,7 +104,7 @@ export function scrubPayload(value, depth = 0) {
 
 /** An id-like value: kept, but only letters, digits and - _ / : . (never an e-mail or a link). */
 /** @type {(v: *) => *} */
-const safeId = (v) => (Array.isArray(v) ? v.map(safeId) : String(v).replace(/[^\p{L}\p{N}_\-/:.~]/gu, '').slice(0, 80));
+const safeId = (v) => (Array.isArray(v) ? v.map(safeId) : hasContact(v) ? scrubText(v) : String(v).replace(/[^\p{L}\p{N}_\-/:.~]/gu, '').slice(0, 80));
 
 /**
  * Does a text still hold something that looks like contact info? (Tests and the output check.)
@@ -99,5 +113,5 @@ const safeId = (v) => (Array.isArray(v) ? v.map(safeId) : String(v).replace(/[^\
  */
 export function hasContact(value) {
     const digits = maskBills(asciiDigits(String(value ?? '')));
-    return [LINK, EMAIL, UPI, PHONE].some(re => { re.lastIndex = 0; return re.test(digits); });
+    return [LINK, EMAIL, UPI, PHONE, ...ADDRESS].some(re => { re.lastIndex = 0; return re.test(digits); });
 }

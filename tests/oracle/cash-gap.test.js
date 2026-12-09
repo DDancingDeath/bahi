@@ -8,7 +8,7 @@
 import { buildCase, purchase, sale, DATE } from '../fixtures/cash-gap/nov24-case.js';
 import { investigateCashGap, explainGap } from '../../www/js/utils/cash-gap.js';
 import { drawerDay } from '../../www/js/utils/calc/cash.js';
-import { answerQuestion, parseQuestion } from '../../www/js/utils/ask.js';
+import { answerQuestion } from '../../www/js/utils/ask.js';
 
 const run = (c = buildCase(), extra = {}) => investigateCashGap({ ...c, ...extra });
 const NOON = new Date(2026, 10, 24, 20, 0);
@@ -73,18 +73,16 @@ describe('ASK-8 golden: the 24 Nov case', () => {
         expect(run().causes.some(c => c.check === 'changed')).toBe(false);
     });
 
-    test('Ask answers it for the owner, in Hinglish, English and Hindi', () => {
+    test('Ask answers it for the owner, that day and the next', () => {
         const c = buildCase();
         const src = {
             bills: { purchases: c.bills.purchase, retailSales: c.bills.retail, wholesaleSales: [] },
             expenses: c.expenses, sessions: [c.session], voided: c.voided
         };
-        ['aaj cash kam kyun hai', "why is today's cash short?", 'आज नकद कम क्यों है'].forEach(text => {
-            const a = answerQuestion(parseQuestion(text), src, { role: 'owner', today: NOON });
-            expect(a).toEqual(expect.objectContaining({ intent: 'cash_gap', spec: 'ASK-8', status: 'gap', difference: -4061 }));
-            expect(a.causes[0].billNumber).toBe('P20261124-085');
-        });
-        const next = answerQuestion(parseQuestion('kal ka cash kyon nahi mila'), src, { role: 'owner', today: new Date(2026, 10, 25, 9, 0) });
+        const a = answerQuestion({ intent: 'cash_gap', date: DATE }, src, { role: 'owner', today: NOON });
+        expect(a).toEqual(expect.objectContaining({ intent: 'cash_gap', spec: 'ASK-8', status: 'gap', difference: -4061 }));
+        expect(a.causes[0].billNumber).toBe('P20261124-085');
+        const next = answerQuestion({ intent: 'cash_gap', date: DATE }, src, { role: 'owner', today: new Date(2026, 10, 25, 9, 0) });
         expect(next.causes[0].billNumber).toBe('P20261124-085');
     });
 });

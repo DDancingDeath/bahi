@@ -12,6 +12,22 @@ const fs = require('fs');
 const { test, expect, login, showTab } = require('./support/app');
 const { commit, deleteAll, deleteDocs } = require('./support/emulator');
 const { XLSX_URL } = require('./support/xlsx-url');
+/**
+ * Ask works only through Gemini (D-067): the suite's scripted Gemini (only honoured on an emulator
+ * "demo-" project) picks the tool for each question, as a good model would, and adds no points of its own.
+ */
+const fakeGemini = (page, routes) => page.addInitScript((r) => {
+    window.__happaAskAiFake = {
+        send: async (contents) => {
+            if (contents.some(c => c.role === 'function')) return { calls: [], text: JSON.stringify({ bullets: [], links: [], spoken: '' }) };
+            const q = contents[0].parts[0].text.replace(/^\[Opened from: [^\]]*\] /, '');
+            const route = r[q];
+            return route ? { calls: [{ name: route[0], args: route[1] }], text: '' } : { calls: [], text: JSON.stringify({ bullets: ['?'], links: [] }) };
+        },
+        speak: async () => ({ mimeType: 'audio/wav', data: '' })
+    };
+}, routes);
+const LAH_ALL = ['itemReport', { billType: 'purchase', item: 'lah', period: 'all' }];
 
 const DAY = 86400000;
 const ITEMS = [
@@ -98,6 +114,7 @@ for (const c of CASES) {
             await target.screenshot({ path: testInfo.outputPath(`${testInfo.project.name}-${c.lang}-${name}.png`) });
         };
         if (c.lang === 'hi') await page.addInitScript(() => localStorage.setItem('aadhat.lang', 'hi'));
+        await fakeGemini(page, { [c.question]: ['itemReport', { billType: 'purchase', item: c.lang === 'hi' ? 'लाह' : 'lah', period: 'all' }] });
         await login(page, 'owner');
         await showTab(page, 'ask');
         await page.fill('#askInput', c.question);
@@ -158,6 +175,7 @@ test('owner: Lah till today answers at once from the item stats (ASK-7); the bil
         const writer = [];
         await page.route('https://cdn.sheetjs.com/**', (route) => { cdn.push(route.request().url()); return route.abort(); });
         page.on('request', (r) => { if (r.url().includes('/vendor/sheetjs/')) writer.push(r.url()); });
+        await fakeGemini(page, { 'What all kinds of Lah were bought till today, as an Excel sheet': LAH_ALL });
         await login(page, 'owner');
         await showTab(page, 'ask');
         await page.fill('#askInput', 'What all kinds of Lah were bought till today, as an Excel sheet');
@@ -211,6 +229,7 @@ for (const c of SALES) {
             await target.screenshot({ path: testInfo.outputPath(`${testInfo.project.name}-${c.lang}-sales-${name}.png`) });
         };
         if (c.lang === 'hi') await page.addInitScript(() => localStorage.setItem('aadhat.lang', 'hi'));
+        await fakeGemini(page, { [c.question]: ['itemReport', { billType: 'sale', item: c.lang === 'hi' ? 'लाह' : 'lah', period: 'since-last-month', groupBy: 'party' }] });
         await login(page, 'owner');
         await showTab(page, 'ask');
         await page.fill('#askInput', c.question);
@@ -251,6 +270,7 @@ for (const c of SALES) {
 }
 
 test('a manager: kg only, no Excel, and no read of older bills', async ({ page }) => {
+    await fakeGemini(page, { 'lah kitna kharida ab tak': LAH_ALL, 'pichle mahine se lah kitna kharida ab tak': ['itemReport', { billType: 'purchase', item: 'lah', period: 'since-last-month' }] });
     await login(page, 'manager');
     await showTab(page, 'ask');
     await page.fill('#askInput', 'lah kitna kharida ab tak');

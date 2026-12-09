@@ -6,14 +6,35 @@ www/js/modules/anomalies.js: colorOf(ty) ← TYPE_COLORS[Math.max(0, p.types.ind
 www/js/modules/anomalies.js: disclosureHtml({ key: DAY_REPORT_KEY, id: 'dayReport', line: true, title: `<span class="anom-card-title">${esc(t('ui.anom.day_report'))}</sp (sink)
 www/js/modules/anomalies.js: title
 www/js/modules/ask.js: AI_LINKS[l][0] ← AI_LINKS = { today: ["nav.showTab('day', event)", 'ui.nav.today'], cash: ['ask.openCash()',
-www/js/modules/ask.js: a.answer (markup via this.answerHtml .page)
+www/js/modules/ask.js: AppState.currentUser?.uid (markup via this.run)
+www/js/modules/ask.js: a (markup via this.entryHtml .answer)
+www/js/modules/ask.js: a (markup via this.entryNodeHtml)
 www/js/modules/ask.js: a.page
+www/js/modules/ask.js: byVoice (markup via this.run)
+www/js/modules/ask.js: e.answer (markup via this.answerHtml .page)
+www/js/modules/ask.js: entry (markup via this.cardAnswer)
+www/js/modules/ask.js: entry (markup via this.entryNodeHtml)
+www/js/modules/ask.js: entry (markup via this.renderEntry)
+www/js/modules/ask.js: entry (markup via this.renderEntry)
+www/js/modules/ask.js: entry (markup via this.renderEntry)
+www/js/modules/ask.js: entry (markup via this.renderEntry)
+www/js/modules/ask.js: entry (markup via this.renderEntry)
+www/js/modules/ask.js: entry (markup via this.reportAnswer)
+www/js/modules/ask.js: entry (markup via this.reportAnswer)
 www/js/modules/ask.js: html ← line(t('ui.ask.report_head', { type: t(`ui.ask.type_${a.billType}`), period: thi | line(t('ui.ask.report_party', { name: a.party })) | line(t('ui.ask.report_retail_only')) | line(t('ui.ask.report_all_items')) | line(t('ui.ask.report_kinds', { names: a.kinds.map(named).join(', ') })) | line(t(a.no (concatenated)
+www/js/modules/ask.js: input?.value ← input = document.getElementById('askInput') (markup via this.ask)
 www/js/modules/ask.js: line(t(a.failed ? 'ui.ask.report_load_failed' : 'ui.ask.report_needs_older', { date: formatDay(a.windowFrom, { lang }) })) (concatenated)
 www/js/modules/ask.js: quickHtml ? line(t('ui.ask.quick_exact')) : '' ← line(t('ui.ask.quick_exact')) (concatenated)
 www/js/modules/ask.js: quickHtml ← line(t(a.billType === 'purchase' ? 'ui.ask.quick_head_purchase' : 'ui.ask.quick_ | line(t('ui.ask.report_kind', { name: label(g), ...figures(g.totals), bills: bill | line(t('ui.ask.report_none')) | line(t('ui.ask.quick_total', { name: t('ui.ask.total_kinds'), ...figures(q.total | line(t('ui.ask.q (concatenated)
-www/js/modules/ask.js: this.answerHtml(a.answer, a.id) ← line(t('ui.ask.report_not_allowed')) | line(t('ui.ask.report_head', { type: t(`ui.ask.type_${a.billType}`), period: thi | line(t('ui.ask.report_party', { name: a.party })) | line(t('ui.ask.report_retail_only')) | line(t('ui.ask.report_all_items')) | line(t('ui.ask.report_kinds', { names: a.kinds.
-www/js/modules/ask.js: this.answers (markup via map(a => `<div class="ask-answer" data-ask-id="${esc(a.id)}"><div class="ask-question">${esc(a.question)}</div>${this.answerHtml(a.answer, a.id)) .answer)
+www/js/modules/ask.js: text (markup via this.run)
+www/js/modules/ask.js: this.answers (markup via map(a => this.entryNodeHtml(a)))
+www/js/modules/ask.js: this.entryHtml(a) ← line(t('ui.ask.report_not_allowed')) | line(t('ui.ask.report_head', { type: t(`ui.ask.type_${a.billType}`), period: thi | line(t('ui.ask.report_party', { name: a.party })) | line(t('ui.ask.report_retail_only')) | line(t('ui.ask.report_all_items')) | line(t('ui.ask.report_kinds', { names: a.kinds.
+www/js/modules/ask.js: this.mine().find(e => e.id === id) (markup via this.renderEntry)
+www/js/modules/ask.js: this.mine().find(e => e.id === id) (markup via this.reportAnswer)
+www/js/modules/ask.js: this.mine().find(e => e.id === id) (markup via this.rerun)
+www/js/modules/ask.js: this.mine().find(e => e.id === id) (markup via this.rerun)
+www/js/modules/ask.js: this.mine().find(e => e.id === id) (markup via this.run)
+www/js/modules/ask.js: transcribeQuestion({ audio, lang: getLang(), uid, signal: ctrl.signal, live: current, transcribe: this.aiTranscribe || undefined }) (markup via this.ask)
 www/js/modules/cash-management.js: SyncStatus.chipHtml(session.id)
 www/js/modules/cash-management.js: date ← (parseAnyBillDate(session.date) || new Date(NaN)).toLocaleDateString(displayLoca
 www/js/modules/cash-management.js: warningHtml({ key: 'cash-duplicates', id: 'cashDuplicates', tone: 'neg', cls: 'cash-history-notice', summary: Helpers.escapeHtml(tn('ui.cash (sink)

@@ -10372,13 +10372,18 @@ body.no-perm-contacts [data-perm~="contacts"] {
 .ask-change-field { display: flex; flex: 1 1 140px; min-width: 0; flex-direction: column; gap: 2px; font-size: var(--fs-sm); color: var(--ink-2); }
 .ask-change-field select { width: 100%; min-height: 44px; font-size: var(--fs-body); }
 .ask-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--sp-2); }
-/* Ask by voice (D-055): the mic red while it listens, the speaker switch, an answer's Listen / Stop */
+/* Ask's mic and speaker (D-067): the mic, its hint and state, the switch and an answer's Listen / Stop */
 .ask-form .ask-mic { flex: none; }
-.ask-mic[hidden], .ask-speaker[hidden] { display: none; }
+.ask-mic[hidden], .ask-mic-hint[hidden], .ask-mic-state[hidden], .ask-speaker[hidden] { display: none; }
 .ask-mic.voice-listening { background-color: var(--negative-soft); color: var(--negative); }
-.ask-voice-tools { display: flex; justify-content: flex-end; }
+.ask-voice-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
+.ask-mic-hint { margin: var(--sp-2) auto 0 0; color: var(--ink-2); font-size: var(--fs-sm); }
+.ask-mic-state { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }
 .ask-speaker { margin-top: var(--sp-2); }
 .ask-answer .ask-speak { margin-top: var(--sp-1); }
+/* Ask online only (D-067): why it can't answer now, and an answer it couldn't give */
+.ask-state { margin: var(--sp-2) 0 0; color: var(--ink-2); font-size: var(--fs-sm); }
+.ask-failed { color: var(--ink-2); }
 
 /* Cash › history (5.2b): each day is a row, its figures two columns; it lights up under the pointer (#89) */
 .cash-history-list .row.cash-day { align-items: flex-start; padding: var(--sp-3) 0; cursor: pointer; transition: background var(--dur-1) var(--ease); }

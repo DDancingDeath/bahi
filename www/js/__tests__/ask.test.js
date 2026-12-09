@@ -1,9 +1,10 @@
 /**
- * Ask (#88): the word matcher and the answers' edge cases (names matching
- * several parties, Hindi ↔ Latin spellings, members' stock limit, archived
- * items). The figures themselves are checked against the oracle in tests/oracle/ask.test.js.
+ * Ask's own cards (#88, D-067): the typed questions Gemini's tools give and the answers' edge cases
+ * (names matching several parties, Hindi ↔ Latin spellings, members' stock limit, archived items),
+ * and the Ask page's report cards (ASK-5 … ASK-7) reached through a scripted Gemini that picks the
+ * tool. The figures themselves are checked against the oracle in tests/oracle/ask.test.js.
  */
-import { answerQuestion, parseQuestion, exampleNames } from '../utils/ask.js';
+import { answerQuestion } from '../utils/ask.js';
 import { AskManager } from '../modules/ask.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { AppState } from '../utils/state.js';
@@ -13,78 +14,45 @@ import { AuditService } from '../services/audit.js';
 import * as meter from '../firebase/firestore-meter.js';
 import { ensureXLSXWriter } from '../utils/lazy-scripts.js';
 import { setLang } from '../i18n/index.js';
+import { _resetAskService } from '../services/ask.js';
+import { AskAiSetting } from '../ui/ask-ai-setting.js';
 
 jest.mock('../utils/lazy-scripts.js', () => ({ ensureXLSX: jest.fn(async () => {}), ensureXLSXWriter: jest.fn(async () => {}) }));
 
-describe('parseQuestion', () => {
-    test.each([
-        ['aaj ki bikri', { intent: 'sales_today' }],
-        ['Aaj kitna becha?', { intent: 'sales_today' }],
-        ['आज की बिक्री', { intent: 'sales_today' }],
-        ["What's today's purchase", { intent: 'purchases_today' }],
-        ['aaj ka kharcha kitna hai', { intent: 'expenses_today' }],
-        ['Ramesh ka baaki', { intent: 'party_due', subject: 'ramesh' }],
-        ['how much does Ram Lal owe?', { intent: 'party_due', subject: 'ram lal' }],
-        ['रमेश का उधार', { intent: 'party_due', subject: 'रमेश' }],
-        ['kul baaki', { intent: 'total_due' }],
-        ['chawal ka stock', { intent: 'item_stock', subject: 'chawal' }],
-        ['चावल कितना बचा है', { intent: 'item_stock', subject: 'चावल' }],
-        ['stock', { intent: 'item_stock', subject: '' }],
-        ['help', { intent: 'help' }],
-        ['   ', { intent: 'help' }],
-        ['weather kal', { intent: 'unknown' }],
-        ["Ramesh's due", { intent: 'party_due', subject: 'ramesh' }],
-        ['Ramesh ji ka kitna paisa baaki hai', { intent: 'party_due', subject: 'ramesh' }],
-        ['रमेश जी का बाकी', { intent: 'party_due', subject: 'रमेश' }],
-        ['bikri ka baaki', { intent: 'today_only' }],
-        ['Abhi ka baaki', { intent: 'party_due', subject: 'abhi' }],
-        ['Sara ka baaki', { intent: 'party_due', subject: 'sara' }],
-        ['kal ki bikri', { intent: 'today_only' }],
-        ['chawal kitna becha', { intent: 'item_report', billType: 'sale', subject: 'chawal' }],
-        ['Ramesh ko kitna becha', { intent: 'item_report', billType: 'sale', subject: 'ramesh' }],
-        ['wholesale ki bikri', { intent: 'today_only' }],
-        ['१० तारीख की बिक्री', { intent: 'today_only' }],
-        ['abhi tak ka baaki', { intent: 'total_due' }],
-        ['ab tak ka baaki', { intent: 'total_due' }],
-        ['अभी तक का बाकी', { intent: 'total_due' }],
-        ['abhi tak ka kul baaki', { intent: 'total_due' }],
-        ['kal ka baaki', { intent: 'today_only' }],
-        ['कल का स्टॉक', { intent: 'today_only' }],
-        ['Abhi ji ka kul baaki', { intent: 'party_due', subject: 'abhi' }],
-        ['Sara ka total baaki', { intent: 'party_due', subject: 'sara' }],
-        ['aaj ki udhaar bikri', { intent: 'today_only' }],
-        ['kitna stock baaki hai', { intent: 'item_stock', subject: '' }],
-        ['stock balance', { intent: 'item_stock', subject: '' }],
-        ['maal kitna baaki hai', { intent: 'item_stock', subject: '' }],
-        ['बाकी स्टॉक कितना है', { intent: 'item_stock', subject: '' }],
-        ['chawal ka stock kitna baaki', { intent: 'item_stock', subject: 'chawal' }],
-        ['aaj kitna udhaar hua', { intent: 'today_only' }],
-        ['aaj tak ka baaki', { intent: 'total_due' }],
-        ['kitna udhaar becha', { intent: 'today_only' }],
-        ['kitna kharcha baaki hai', { intent: 'today_only' }],
-        ['cash balance', { intent: 'unknown' }],
-        ['Ramesh ka maal baaki', { intent: 'party_due', subject: 'ramesh' }],
-        ['aaj to kitni bikri hui', { intent: 'sales_today' }],
-        ['aaj kitna maal becha', { intent: 'sales_today' }],
-        ['abhi chawal ka stock', { intent: 'item_stock', subject: 'chawal' }],
-        ['chawal ka maal', { intent: 'item_stock', subject: 'chawal' }]
-    ])('%s', (text, want) => expect(parseQuestion(text)).toMatchObject(want));
-
-    test.each([
-        ['abhi kitna baaki hai', { intent: 'total_due' }],
-        ['अभी कितना बाकी है', { intent: 'total_due' }],
-        ['sara baaki', { intent: 'total_due' }],
-        ['Sara ji ka baaki', { intent: 'party_due', subject: 'sara' }],
-        ['abhi stock kitna hai', { intent: 'item_stock', subject: '' }],
-        ['aaj ki bikri kitni rahi', { intent: 'sales_today' }],
-        ['आज की बिक्री कितनी रही', { intent: 'sales_today' }],
-        ["today's sales so far", { intent: 'sales_today' }],
-        ['abhi tak ki bikri', { intent: 'sales_today' }],
-        ['aaj abhi tak kitna kharcha hua', { intent: 'expenses_today' }],
-        ['pichle hafte ki bikri', { intent: 'today_only' }],
-        ['1 tarikh ki bikri', { intent: 'today_only' }]
-    ])('now / all / today phrasings: %s', (text, want) => expect(parseQuestion(text)).toMatchObject(want));
-});
+/** The tool a scripted Gemini picks for each question these tests ask. */
+const ROUTES = {
+    'kul baaki': ['dueTotals', {}],
+    'rice stock': ['itemStock', { item: 'rice' }],
+    'is mahine lah kitna kharida': ['itemReport', { billType: 'purchase', item: 'lah', period: 'this-month' }],
+    'is mahine lah kitna kharida excel': ['itemReport', { billType: 'purchase', item: 'lah', period: 'this-month' }],
+    'is mahine lahs kitna kharida': ['itemReport', { billType: 'purchase', item: 'lahs', period: 'this-month' }],
+    'lah kitna becha ab tak': ['itemReport', { billType: 'sale', item: 'lah', period: 'all' }],
+    'lah kitna kharida ab tak': ['itemReport', { billType: 'purchase', item: 'lah', period: 'all' }],
+    'chawal kitna kharida ab tak': ['itemReport', { billType: 'purchase', item: 'chawal', period: 'all' }],
+    'लाह कितना खरीदा अब तक': ['itemReport', { billType: 'purchase', item: 'लाह', period: 'all' }],
+    'Mohan se lah kitna kharida ab tak': ['itemReport', { billType: 'purchase', item: 'lah', party: 'mohan', period: 'all' }],
+    'lah kitna kharida ab tak mahine wise': ['itemReport', { billType: 'purchase', item: 'lah', period: 'all', groupBy: 'month' }]
+};
+/** A scripted Gemini: the question's tool first, then a short reply with no figures of its own. */
+async function router(contents) {
+    if (contents.some(c => c.role === 'function')) return { calls: [], text: JSON.stringify({ bullets: ['Here it is.'], links: [], spoken: 'Here it is.' }) };
+    const question = contents[0].parts[0].text.replace(/^\[Opened from: [^\]]*\] /, '');
+    const route = ROUTES[question];
+    if (!route) throw new Error(`no route for ${question}`);
+    return { calls: [{ name: route[0], args: route[1] }], text: '' };
+}
+/** Ask on: a Bahi build with App Check, the kill switch read as off, the scripted Gemini. */
+function geminiOn() {
+    window.firebase = { app: () => ({ options: { projectId: 'bahi-happa' } }) };
+    window.APP_CHECK_SITE_KEY = 'site-key';
+    localStorage.clear();
+    _resetAskService();
+    AskAiSetting.setShared(null);
+    AskManager.aiSend = router;
+    jest.spyOn(FirebaseService, 'loadAppSettings').mockResolvedValue({});
+    jest.spyOn(FirebaseService, 'loadCashSessionsForDate').mockResolvedValue([]);
+    if (!jest.isMockFunction(FirebaseService.getStock)) jest.spyOn(FirebaseService, 'getStock').mockResolvedValue({});
+}
 
 const TODAY = new Date(2026, 10, 15, 12, 0);
 const sale = (id, name, due) => ({ id, customerName: name, date: '10/11/2026', grandTotal: due, payment: { cash: 0, online: 0, due } });
@@ -97,64 +65,59 @@ const src = {
     items: [{ id: 'i1', name: 'Rice', hindiName: 'चावल' }, { id: 'i2', name: 'Old Dal', hindiName: '', archived: true }],
     stock: { i1: { quantity: 150, rate: 30 } }
 };
-const ask = (text, opts) => answerQuestion(parseQuestion(text), src, { role: 'owner', wholesale: true, today: TODAY, ...opts });
+const ask = (q, opts) => answerQuestion(q, src, { role: 'owner', wholesale: true, today: TODAY, ...opts });
+const due = (subject) => ({ intent: 'party_due', subject });
+const stock = (subject) => ({ intent: 'item_stock', subject });
 
-describe('answerQuestion', () => {
+describe('answerQuestion (typed questions)', () => {
     test('an exact name wins over a longer one starting with it; wholesale counts with Wholesale on', () => {
-        expect(ask('ramesh ka baaki')).toMatchObject({ name: 'Ramesh', receive: { total: 1500, count: 2 }, pay: null });
-        expect(ask('ramesh ka baaki', { wholesale: false }).receive).toMatchObject({ total: 500, count: 1 });
+        expect(ask(due('ramesh'))).toMatchObject({ name: 'Ramesh', receive: { total: 1500, count: 2 }, pay: null });
+        expect(ask(due('ramesh'), { wholesale: false }).receive).toMatchObject({ total: 500, count: 1 });
     });
     test('a name typed in Devanagari finds the Latin one', () => {
-        expect(ask('सुरेश का बाकी')).toMatchObject({ name: 'Suresh', receive: { total: 200 }, pay: { total: 700 } });
+        expect(ask(due('सुरेश'))).toMatchObject({ name: 'Suresh', receive: { total: 200 }, pay: { total: 700 } });
     });
     test('a partial name matching several parties offers them, no figure', () => {
-        const a = ask('ram due');
+        const a = ask(due('ram'));
         expect(a.name).toBeUndefined();
         expect(a.matches.sort()).toEqual(['Ramesh', 'Ramesh Kumar']);
     });
     test('no match', () => {
-        expect(ask('Mohan ka baaki')).toMatchObject({ matches: [], more: 0 });
+        expect(ask(due('mohan'))).toMatchObject({ matches: [], more: 0 });
     });
     test('stock: romanised Hindi name; members see "available" above 100 kg', () => {
-        expect(ask('chawal ka stock')).toMatchObject({ name: 'Rice', quantity: 150, limited: false });
-        expect(ask('chawal ka stock', { role: 'staff' }).limited).toBe(true);
-    });
-    test('one item\'s sales are an item report, not today\'s total', () => {
-        expect(ask('chawal kitna becha').intent).toBe('item_report');
-        expect(ask('aaj ki sale kaisi rahi').intent).toBe('sales_today');
-    });
-    test('sign-out clears the answers on the page', async () => {
-        AppState.currentUser = { uid: 'owner1' };
-        document.body.innerHTML = '<div id="askAnswers"></div>';
-        Object.assign(AppState, { purchaseHistory: [], retailSalesHistory: [], salesHistory: [], expensesHistory: [] });
-        await AskManager.ask('kul baaki');
-        AskManager.reset();
-        expect(document.getElementById('askAnswers').innerHTML).toBe('');
-        expect(AskManager.answers).toEqual([]);
+        expect(ask(stock('chawal'))).toMatchObject({ name: 'Rice', quantity: 150, limited: false });
+        expect(ask(stock('chawal'), { role: 'staff' }).limited).toBe(true);
     });
     test('stock: archived items are not offered; still updating says so', () => {
-        expect(ask('dal ka stock').matches).toEqual([]);
-        expect(ask('rice stock', { stockReady: false }).updating).toBe(true);
+        expect(ask(stock('dal')).matches).toEqual([]);
+        expect(ask(stock('rice'), { stockReady: false }).updating).toBe(true);
     });
 });
 
 describe('Ask page', () => {
     beforeEach(() => {
+        jest.restoreAllMocks();
         document.body.innerHTML = '<div id="askExamples"></div><div id="askAnswers"></div>';
-        AskManager.answers = [];
-        Object.assign(AppState, { purchaseHistory: [], retailSalesHistory: [], salesHistory: [], expensesHistory: [], items: [{ id: 'i1', name: 'Rice', hindiName: '' }], stock: { i1: { quantity: 20, rate: 30 } }, userRole: 'owner', stockReady: true, stockApprox: null });
+        AskManager.reset();
+        Object.assign(AppState, { currentUser: { uid: 'owner1' }, purchaseHistory: [], retailSalesHistory: [], salesHistory: [], expensesHistory: [], items: [{ id: 'i1', name: 'Rice', hindiName: '' }], stock: { i1: { quantity: 20, rate: 30 } }, userRole: 'owner', settings: {}, stockReady: true, stockApprox: null });
+        geminiOn();
     });
     test('answers stay with the person who asked: another sign-in on this phone sees none', async () => {
-        AppState.currentUser = { uid: 'owner1' };
         await AskManager.ask('kul baaki');
         expect(document.querySelectorAll('.ask-answer')).toHaveLength(1);
         AppState.currentUser = { uid: 'member1' };
         AskManager.init();
         expect(document.querySelectorAll('.ask-answer')).toHaveLength(0);
     });
+    test('sign-out clears the answers on the page', async () => {
+        await AskManager.ask('kul baaki');
+        AskManager.reset();
+        expect(document.getElementById('askAnswers').innerHTML).toBe('');
+        expect(AskManager.answers).toEqual([]);
+    });
     test('stock that could not be worked out is not shown as "no stock"', async () => {
-        AppState.currentUser = { uid: 'owner1' };
-        jest.spyOn(FirebaseService, 'getStock').mockRejectedValueOnce(new Error('offline'));
+        jest.spyOn(FirebaseService, 'getStock').mockRejectedValue(new Error('offline'));
         jest.spyOn(console, 'warn').mockImplementation(() => {});
         await AskManager.ask('rice stock');
         expect(document.getElementById('askAnswers').textContent).toContain('could not be worked out');
@@ -184,6 +147,7 @@ describe('Ask page: item reports (ASK-5)', () => {
         jest.spyOn(FirebaseService, 'reportItemStats').mockResolvedValue(null);
         jest.spyOn(AuditService, 'note').mockImplementation(() => {});
         jest.spyOn(console, 'warn').mockImplementation(() => {});
+        geminiOn();
     });
 
     test('inside the loaded window: the figures at once, with Excel and CSV', async () => {
@@ -222,8 +186,6 @@ describe('Ask page: item reports (ASK-5)', () => {
         expect(answers()).toContain('Which one? Garlic');
         await AskManager.toggleKind(AskManager.answers[0].id, 'g');
         expect(answers()).toContain('Garlic: 10 kg · average ₹90/kg · ₹900 (1 bill)');
-        await AskManager.ask('help');
-        expect(answers()).toContain('I can tell you');
     });
 
     test('a kind chip keeps the keyboard focus after it is turned on or off', async () => {
@@ -375,7 +337,7 @@ describe('Ask page: item reports (ASK-5)', () => {
         expect(await AskManager.download(AskManager.answers[0].id, 'xlsx')).toBe(false);
         AppState.settings = { roleAccess: { manager: { reports: false } } };
         await AskManager.ask('is mahine lah kitna kharida');
-        expect(answers()).toContain('Item reports are for the owner');
+        // Without Statements the report tool is not even offered: no card, no read
         expect(FirebaseService.oldestBillTime).not.toHaveBeenCalled();
         expect(FirebaseService.readReportBills).not.toHaveBeenCalled();
     });
@@ -401,20 +363,3 @@ describe('Ask page: item reports (ASK-5)', () => {
     });
 });
 
-test('U-96: example chips name the customer who owes most and the item with most stock (not archived)', () => {
-    const ts = Date.now();
-    const src = {
-        retailSales: [
-            { id: 'a', customerName: 'Mohan', timestamp: ts, total: 300, payment: { cash: 0, online: 0, due: 300 } },
-            { id: 'b', customerName: 'Sita', timestamp: ts, total: 500, payment: { cash: 0, online: 0, due: 500 } },
-            { id: 'c', customerName: 'Sita', timestamp: ts, total: 50, payment: { cash: 50, online: 0, due: 0 } }
-        ],
-        items: [{ id: 'w', name: 'Wheat', hindiName: 'गेहूं' }, { id: 'r', name: 'Rice' }, { id: 'x', name: 'Old', archived: true }],
-        stock: { w: { quantity: 80, rate: 20 }, r: { quantity: 30, rate: 40 }, x: { quantity: 900, rate: 1 } }
-    };
-    expect(exampleNames(src)).toEqual({ party: 'Sita', item: 'Wheat' });
-    expect(exampleNames(src, { hindi: true }).item).toBe('गेहूं');
-    expect(exampleNames({})).toEqual({ party: null, item: null });
-    expect(parseQuestion('Sita due')).toEqual({ intent: 'party_due', subject: 'sita' });
-    expect(parseQuestion('Wheat stock')).toMatchObject({ intent: parseQuestion('Rice stock').intent, subject: 'wheat' });
-});
