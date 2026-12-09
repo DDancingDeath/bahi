@@ -4034,7 +4034,8 @@ function defineReadMatrix(prefix) {
         get: (db) => db.collection(c(name)).doc('d1').get(), getAllowed: APPROVED,
         list: (db) => db.collection(c(name)).get(), listAllowed: APPROVED
     }));
-    const personalRow = [`${c('personalExpenses')}/d1`, { userId: 'manager1', timestamp: 1, date: '2026-10-01', category: 'personal' }];
+    // someone else's row: Add own personal expenses (D-068, on by default) lets each read only their own
+    const personalRow = [`${c('personalExpenses')}/d1`, { userId: 'someoneElse', timestamp: 1, date: '2026-10-01', category: 'personal' }];
     const chosen = (on) => ({ personalExpenses: on, personalExpensesChosen: true });
     add('personalExpenses (default: owner only, #98)', {
         seed: [personalRow],
