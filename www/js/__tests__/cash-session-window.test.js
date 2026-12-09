@@ -46,3 +46,15 @@ describe('SESSION-WINDOW: a session open past midnight', () => {
         expect(sessionWindow(next, [{ ...open, signedOut: true, signOutTime: new Date(at(D, 21)).toISOString() }]).from).toBe(at(N, 0));
     });
 });
+
+describe('Lows (calc review TA-6, TB-6, TA-8): paise and an empty day', () => {
+    test('expected cash on the status card is rounded to paise like C7; expenses and dues on Today too; an empty day is not an outflow', async () => {
+        const { drawerStatus } = await import('../utils/calc/cash.js');
+        const { todaySummary } = await import('../utils/calc/today.js');
+        expect(drawerStatus({ openingBalance: 0.1, signedOut: false }, { cashDeposits: 0.2 }).availableCash).toBe(0.3);
+        const day = new Date(at(D, 12));
+        const s = todaySummary({ expenses: [{ id: 'a', date: D, amount: 0.1, category: 'business' }, { id: 'b', date: D, amount: 0.2, category: 'business' }], today: day });
+        expect(s.businessExpenses).toBe(0.3);
+        expect(todaySummary({ today: day }).isOutflow).toBe(false);
+    });
+});

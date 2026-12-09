@@ -242,7 +242,7 @@ export function drawerStatus(session, transactions) {
     const cashIn = round2(sales + dueReceived);
     const totalCashIn = opening + cashAdded + cashIn;
     const totalCashOut = purchases + duePaid + totalExpenses;
-    const availableCash = totalCashIn - totalCashOut;
+    const availableCash = round2(totalCashIn - totalCashOut);
     const actual = session.closingBalance || 0;
     const diff = closed ? (Number(session.difference) || 0) : difference(actual, expected);
     return {
