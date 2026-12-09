@@ -158,7 +158,9 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   `type="number"`, where the browser hands it an empty value instead.
   `ui/number-input.js` makes `type="number"` ignore `e` / `+` and a mouse wheel. Text that may hold numbers (search,
   bill number, meter number, floor) stays a text field. `tests/ci/number-keyboard.test.js` checks every `<input>` in
-  `www/templates/` and `www/js/`, and a list of the known number fields.
+  `www/templates/` and `www/js/`, and a list of the known number fields. A number field with presets (the bill's Rate)
+  never takes `list=` (Android draws its own arrow beside the chevron): it names its datalist in
+  `data-pick-list="<id>"`, and `ui/pick-list.js` shows the presets in the app's own list on a tap (D-069).
 - **Floating-label field** `.field-float > label[for] + control` (the control is an `.input`, an `.adorn`, or a wrapper
   holding one, like Billing's `.bill-party` with its contact button): a compact field whose label sits on the
   control's top border and **stays there**, with or without a value, so no extra row is spent on labels. It is a real

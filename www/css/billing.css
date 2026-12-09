@@ -719,8 +719,13 @@ label {
   flex: 1 1 0;
 }
 
+/* Item is still the wider; Rate keeps room for a 4-digit rate with paise (1475.50) beside ₹ and its chevron */
 .bill-entry-row > .bill-entry-item {
-  flex-grow: 1.6;
+  flex-grow: 1.25;
+}
+
+.bill-entry-row > .bill-entry-rate {
+  min-width: 7.5rem;
 }
 
 .bill-entry-row .input {
@@ -735,11 +740,15 @@ label {
   padding: 0 var(--sp-2);
 }
 
-/* The right padding is the chevron's room (forms.css, as Item's select) */
+/* The right padding is the chevron's room (forms.css, as Item's select), trimmed to 8px of air past the chevron */
 .bill-entry-rate .input {
   padding-block: 0;
   padding-left: var(--sp-2);
   text-overflow: ellipsis;
+}
+
+.bill-entry-rate .input[data-pick-list] {
+  padding-right: var(--sp-8);
 }
 
 .bill-entry-row > .bill-entry-tool {

@@ -610,6 +610,7 @@ export default {
     'ui.billing.party_we_owe': "We owe {amount} on {bills} ({oldest})",
     'ui.billing.party_due_under_name': "“{name}” (older bills): {text}",
     'ui.billing.name_suggestions': "Names used on bills",
+    'ui.billing.rate_presets': "Set rates",
     'ui.billing.suggest_owes': "owes {amount}",
     'ui.billing.suggest_we_owe': "we owe {amount}",
     'ui.billing.suggest_no_due': "no dues",

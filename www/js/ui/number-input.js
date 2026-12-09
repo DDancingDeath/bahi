@@ -6,12 +6,13 @@
  * Values are read with Helpers.getInputNumber (utils/number-text.js), which reads both.
  * - a type="number" box ignores "e" / "+" keys, and a mouse wheel over it while typed in leaves it
  *   (blur) instead of stepping the number (docs/design-system.md, "Number fields").
- * - a rate box with a list of rates (`data-pick-list`) opens that list when tapped anywhere: its chevron
- *   is drawn at the right edge like a select's, not the browser's own list button.
+ * - a rate box with presets (`data-pick-list`) opens the app's own list when tapped (ui/pick-list.js): its chevron
+ *   is drawn at the right edge like a select's, and the browser draws no list arrow of its own.
  * @module ui/number-input
  */
 
 import { groupIndianText, hasDevanagariDigit, normalizeNumberText } from '../utils/number-text.js';
+import './pick-list.js';
 
 const isNumberBox = (/** @type {*} */ el) => typeof HTMLInputElement !== 'undefined' && el instanceof HTMLInputElement
     && (el.type === 'number' || el.inputMode === 'decimal' || el.inputMode === 'numeric' || el.hasAttribute('data-money'));
@@ -79,11 +80,6 @@ export function installNumberInputs() {
     document.addEventListener('focusout', (e) => {
         const el = /** @type {HTMLInputElement} */ (e.target);
         if (isMoneyBox(el) && el.value) el.value = groupIndianText(el.value);
-    });
-    document.addEventListener('click', (e) => {
-        const el = /** @type {HTMLInputElement} */ (e.target);
-        if (!(el instanceof HTMLInputElement) || !el.hasAttribute('data-pick-list') || el.disabled || el.readOnly) return;
-        try { el.showPicker?.(); } catch { /* no list picker here: typing still shows the list */ }
     });
 }
 
