@@ -875,23 +875,25 @@ export function soldKgByMonth(docs, span = null) {
     /** @type {Map<string, string>} */
     const firstSeen = new Map();
     (docs || []).forEach(d => {
-        if (!d || !d.itemId) return;
+        const itemId = d?.itemId;
+        if (!d || !itemId) return;
         /** @type {Object<string, number>} */
-        const m = out.get(d.itemId) || {};
+        const m = out.get(itemId) || {};
         Object.entries(d.months || {}).forEach((/** @type {[string, *]} */ [k, b]) => {
             const key = String(k).replace(/^m/, '');
             if (!/^\d{4}-\d{2}$/.test(key)) return;
-            const seen = firstSeen.get(d.itemId);
-            if (!seen || key < seen) firstSeen.set(d.itemId, key);
+            const seen = firstSeen.get(itemId);
+            if (!seen || key < seen) firstSeen.set(itemId, key);
             if (span && (key < span.first || key > span.last)) return;
             m[key] = (m[key] || 0) + (Number(b?.retail?.kg) || 0) + (Number(b?.wholesale?.kg) || 0);
         });
-        out.set(d.itemId, m);
+        out.set(itemId, m);
     });
     if (span) {
+        const { first, last } = span;
         out.forEach((m, itemId) => {
-            const from = /** @type {string} */ (firstSeen.get(itemId) || span.last);
-            for (let key = from > span.first ? from : span.first, i = 0; key <= span.last && i < 600; i++) {
+            const from = firstSeen.get(itemId) || last;
+            for (let key = from > first ? from : first, i = 0; key <= last && i < 600; i++) {
                 if (!(key in m)) m[key] = 0;
                 const y = Number(key.slice(0, 4)); const mo = Number(key.slice(5, 7));
                 key = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
