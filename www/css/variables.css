@@ -214,7 +214,7 @@
   }
 }
 
-/* Bill kinds (D-062): one muted colour each, the same in every theme: Purchase blue, Retail green, Wholesale amber.
+/* Bill kinds (D-077): one muted colour each, the same in every theme: Purchase blue, Retail green, Wholesale amber.
    Small accents only (.mode-dot, .kind-dot, a chart line and its swatch), never a fill. */
 :root {
   --kind-purchase: #4e72b0;

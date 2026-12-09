@@ -168,7 +168,7 @@ export function buildBillRow(bill, { onclick, kind, rowTap = false, typeTag = fa
     return div;
 }
 
-/** Retail / Wholesale: a plain tag with the kind's dot (D-062: one muted colour per kind, never a coloured fill). */
+/** Retail / Wholesale: a plain tag with the kind's dot (D-077: one muted colour per kind, never a coloured fill). */
 const TYPE_TAGS = Object.freeze({
     retail: { key: 'ui.history.tag_retail', dot: 'sale' },
     wholesale: { key: 'ui.history.tag_wholesale', dot: 'wholesale' }

@@ -216,7 +216,7 @@
   }
 }
 
-/* Bill kinds (D-062): one muted colour each, the same in every theme: Purchase blue, Retail green, Wholesale amber.
+/* Bill kinds (D-077): one muted colour each, the same in every theme: Purchase blue, Retail green, Wholesale amber.
    Small accents only (.mode-dot, .kind-dot, a chart line and its swatch), never a fill. */
 :root {
   --kind-purchase: #4e72b0;
@@ -5470,7 +5470,7 @@ label {
 }
 
 /* Print (save, then print) is the screen's one primary button (Save is outlined; Add to bill, Rest → due are tonal); the sale
-   screen gives both its mode's colour, Wholesale keeps Billing's indigo (its kind colour is the dot only, NEW-04, D-062) */
+   screen gives both its mode's colour, Wholesale keeps Billing's indigo (its kind colour is the dot only, NEW-04, D-077) */
 .bill-sale .btn-primary {
   background-color: var(--btn-sale-bg);
   color: var(--btn-sale-ink);
@@ -5621,7 +5621,7 @@ label {
   gap: var(--sp-1);
 }
 
-/* ---------- Wholesale (5.5): Billing's components as they are; its amber kind colour only for the dot (NEW-04, D-062) ---------- */
+/* ---------- Wholesale (5.5): Billing's components as they are; its amber kind colour only for the dot (NEW-04, D-077) ---------- */
 /* The action bar's "Receivable" carries the wholesale dot, as Billing's mode switch carries its own */
 .bill-page .bill-bar-label::before {
   content: '';
@@ -7264,7 +7264,7 @@ tr.bill-check-line .bill-check-msg {
   margin-bottom: var(--sp-2);
 }
 
-/* Retail / Wholesale on History › Sale: a plain tag with the kind's dot (D-062) */
+/* Retail / Wholesale on History › Sale: a plain tag with the kind's dot (D-077) */
 .bill-type-tag {
   gap: var(--sp-1);
 }

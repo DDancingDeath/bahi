@@ -269,7 +269,7 @@ describe('one field style, and Billing\'s look on Wholesale (NEW-04, NEW-10)', (
         expect($('printWholesaleBtn').className).toBe('btn btn-primary bill-print');
     });
 
-    test('the wholesale colour (one muted amber, D-062) is only a dot: no Wholesale button, link or Fill takes it', () => {
+    test('the wholesale colour (one muted amber, D-077) is only a dot: no Wholesale button, link or Fill takes it', () => {
         const all = fs.readdirSync(path.join(WWW, 'css')).filter(n => n.endsWith('.css') && n !== 'app.css' && !n.startsWith('variables'))
             .map(css).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
         expect(all).not.toMatch(/--bill-tone/);
@@ -278,7 +278,7 @@ describe('one field style, and Billing\'s look on Wholesale (NEW-04, NEW-10)', (
         expect(all).toMatch(/\.bill-page \.bill-bar-label::before \{[^}]*background: var\(--kind-wholesale\)/);
     });
 
-    test('bill kinds have one colour each everywhere (D-062): mode dots, kind dots and charts read the --kind-* tokens', () => {
+    test('bill kinds have one colour each everywhere (D-077): mode dots, kind dots and charts read the --kind-* tokens', () => {
         const all = fs.readdirSync(path.join(WWW, 'css')).filter(n => n.endsWith('.css') && n !== 'app.css')
             .map(css).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
         expect(all).toMatch(/\.mode-dot \{[^}]*background: var\(--kind-purchase\)/);
