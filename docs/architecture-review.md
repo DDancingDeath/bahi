@@ -7,6 +7,7 @@
 | **Review type** | Independent, code-only, read-only. No Firebase console, production data, GCP IAM or Apps Script console access |
 | **Inputs** | Six specialist lane reviews: architecture (ARCH-n), data (DATA-n), security (SEC-n), reliability (REL-n), DevOps (OPS-n), performance (PERF-n), consolidated and deduplicated here |
 | **Date** | 26 Nov 2026 |
+| **Revalidation** | Revalidated against main 84d60b1 on 2026-12-09; see §20. |
 | **Finding IDs** | `F-01` … `F-57`. Each one lists its source lane IDs under **Sources** |
 | **Severity scale** | P0 = stop the line (confirmed catastrophic loss or exposure) · P1 = high, fix in weeks · P2 = significant, fix this quarter · P3 = moderate, plan it · P4 = low, preference or future |
 | **Finding types** | **Defect** (wrong today), **Architectural risk** (a design that makes failures likely), **Scale limit** (fine now, breaks with growth), **Future consideration**, **Preference** |
@@ -30,7 +31,7 @@ The main weaknesses are not in the code structure. They come from **the operatin
 - **unguarded production governance**: an unprotected `main` that deploys about 7–10 times a day, about half during assumed shop hours (U33);
 - a few **silent-failure paths** where data or signals vanish without anyone being told.
 
-**No P0 finding.** No lane found confirmed catastrophic data loss or exposure. **Two P1 findings** (F-01 quota failure domain, F-03 silent loss of refused offline bills) need action within weeks. Several P2 and P3 items are also in the "Now" roadmap because their fixes are small: F-02 push-sender caps, F-04 branch protection, F-05 SW install, the rules fixes F-09/F-11, and the P3 items F-21 (client edit-conflict fix) and F-17 (document the release rollback lever).
+**Totals: P0 0 · P1 2 · P2 15 · P3 30 · P4 10 (57 findings).** **No P0 finding.** No lane found confirmed catastrophic data loss or exposure. **Two P1 findings** (F-01 quota failure domain, F-03 silent loss of refused offline bills) need action within weeks. Several P2 and P3 items are also in the "Now" roadmap because their fixes are small: F-02 push-sender caps, F-04 branch protection, F-05 SW install, the rules fixes F-09/F-11, and the P3 items F-21 (client edit-conflict fix) and F-17 (document the release rollback lever).
 
 **Overall maturity: 3 / 5 ("defined, partly managed").** The engineering practice is ahead of the operational envelope (§17).
 
@@ -99,6 +100,7 @@ All capacity numbers in this report are **estimates** built on these assumptions
   - F-57 and F-21 were overstated and were downgraded.
   - F-17, F-19 and F-23 were downgraded.
   - Six recommendations already existed or would have been harmful, and were rewritten (F-07, F-14 `init()`, F-41 screenshots, F-35, F-37, F-48). Details are in §14.6.
+- Revalidated against main 84d60b1 on 2026-12-09; see §20.
 
 - **Code at `ce2207f`**, read in a local checkout. `file:line` references point at that commit.
 - **Read-only GitHub API** (DevOps lane): Actions run history for 14–26 Nov 2026 (~2,000 runs), branch protection (`main` → `protected: false`, rulesets `[]`, re-verified for this report), and secret *names*.
@@ -223,7 +225,7 @@ flowchart TB
 | Google Apps Script push sender (D-024) | FCM for closed apps without Blaze | A clever free-plan workaround | Anonymous endpoint, owner's personal OAuth, hard-coded projects, manual deploy (CI deploy is a no-op), no heartbeat (F-02, F-14, F-45) | A Firestore-trigger Cloud Function (Blaze, cents per month) | **Harden now; replace on Blaze** |
 | Hand-written service worker | Offline shell, precache, push display | Needed | Non-atomic install, forced reload, full re-download per deploy (F-05) | Workbox-style generated manifest through the stamp step | **Keep; harden** |
 | Vendored Firebase compat 10.7.1 + modular 13.2.0 | SDK | Vendoring is right for offline use and the CSP | About 3 years old; workarounds depend on SDK internals (`target-heal.js`, `firestore-meter.js`); two majors ship (F-38) | Upgrade compat, then move the repos to the modular SDK | **Keep vendoring; schedule an upgrade** |
-| `data-on*` interpreter | CSP-safe declarative handlers | Sound | Entrenches the string-typed `window.app`; no resolution check (F-36) | Per-page `addEventListener` | **Keep; add a resolver test** |
+| `data-on*` interpreter | CSP-safe declarative handlers | Sound | Entrenches the string-typed `window.app`; bindings are already statically checked by `window-app-registry.test.js` (F-36) | Per-page `addEventListener` | **Keep** |
 | Jest + Playwright + Stryker + ratchet + review rules | Quality gates | Strong; rare at this scale | Not enforced (no required checks, F-04); mutation testing is non-blocking and weakest on `billing.js` (F-43) | — | **Keep; make them gate** |
 | TypeScript `checkJs` through JSDoc | Opt-in type safety | Reasonable without a build | Only 124 of 305 files have `@ts-check`; `window.app` is untyped | Ratchet coverage, `firebase/` and `utils/calc` first | **Keep** |
 
@@ -247,7 +249,7 @@ flowchart TB
 
 **Over-engineered relative to scale:** the Spark-driven checkpoint, lease and rebuild machinery, read metering by patching SDK prototypes, and 46 KB of architecture prose plus an 882-line AGENTS.md (808 non-blank).
 
-**Under-engineered:** the use-case layer, state ownership, the import-direction check, asset versioning, an atomic SW install, and a resolution check for `window.app` bindings.
+**Under-engineered:** the use-case layer, state ownership, the import-direction check, asset versioning, and an atomic SW install.
 
 ---
 
@@ -874,7 +876,7 @@ This table merges the generic scenarios (G) with the app-specific ones (S) from 
 
 ### 14.1 Summary of all consolidated findings
 
-**Totals: P0 0 · P1 2 · P2 15 · P3 31 · P4 9 = 57 findings**, consolidated from 86 lane findings (ARCH 15, DATA 14, SEC 16, REL 12, OPS 16, PERF 13) plus lane scenario rows. Revised after an independent critic review (F-02 and F-04 moved from P1 to P2; F-23 raised to P2) and two verification rounds (round 1: F-21 back to P3, F-57 to P4, F-07/F-25/F-35 corrected; round 2: F-17, F-19 and F-23 to P3).
+**Totals: P0 0 · P1 2 · P2 15 · P3 30 · P4 10 = 57 findings**, consolidated from 86 lane findings (ARCH 15, DATA 14, SEC 16, REL 12, OPS 16, PERF 13) plus lane scenario rows. Revised after an independent critic review (F-02 and F-04 moved from P1 to P2; F-23 raised to P2) and two verification rounds (round 1: F-21 back to P3, F-57 to P4, F-07/F-25/F-35 corrected; round 2: F-17, F-19 and F-23 to P3). The 2026-12-09 revalidation (§20) moved F-36 from P3 to P4 as a false positive.
 
 "Immediate?" = Y means start within 0–2 weeks (§18 "Now").
 
@@ -915,7 +917,6 @@ This table merges the generic scenarios (G) with the app-specific ones (S) from 
 | F-33 | P3 | Clock / consistency | `utils/helpers.js`, rules | Day keys from device clock and timezone; no upper bound on bill time | N |
 | F-34 | P3 | Fault tolerance | `core/listeners.js` | Listeners that fail after startup are never resubscribed | N |
 | F-35 | P3 | Consistency | cash days | Close-time drawer figures shown by design; AC6 mismatch check covers only today's session | N |
-| F-36 | P3 | Coupling | `main.js`, `ui/actions.js` | String-typed `window.app` API with no resolution check and dead references | Y (test) |
 | F-37 | P3 | Layering | `firebase/*`, `utils/*` | Import direction unchecked: several upward edges, 3 cycles; `utils/` exempt by folder | N |
 | F-38 | P3 | Tech currency | `www/vendor/firebase` | Firebase SDK pinned at 10.7.1 compat, workarounds coupled to internals | N |
 | F-39 | P3 | Multi-tenancy ops | targets, push sender, workflows | Project-per-shop is implicit; onboarding manual and hard-coded | N |
@@ -928,6 +929,7 @@ This table merges the generic scenarios (G) with the app-specific ones (S) from 
 | F-46 | P3 | Rollback | release checklist | Rollback runbooks asymmetric; no deploy-freeze switch | N |
 | F-47 | P3 | Memory | `modules/photo-weights.js` | Photo-of-weights decodes the full-resolution image first | N |
 | F-48 | P3 | Validation gap | `tests/bench/*` | Bench covers one data size on a co-located emulator; no 10×, memory or network | Y |
+| F-36 | P4 | Coupling | `modules/billing.js`, `main.js` | Dead, typeof-guarded `window.app.finance` calls and sideways page-to-page `window.app` calls (registry test exists) | N |
 | F-49 | P4 | Interface design | `firestore-service.js` | Wide mixin facade (~198 methods), silent key-override risk | N |
 | F-50 | P4 | Process | `AGENTS.md`, docs | Process and documentation weight out of proportion | N |
 | F-51 | P4 | Dead code | `repos/cash-days.js` | Unused whole-collection read and whole-document overwrite APIs | N |
@@ -1794,16 +1796,6 @@ Each entry carries all nine fields: Current design · Problem · Evidence · Why
 - **Alternatives:** Refuse legs on closed days for non-owners (pushes the problem into F-03 recovery); accept as is.
 - **Complexity:** S · **Immediate action:** No (Next, X16)
 
-#### F-36 · P3 · String-typed `window.app` API with no resolution check and dead references (ARCH-3)
-- **Current design:** ~690 lines of `window.app` wrappers; 384 `data-on*` bindings plus JS-generated ones; ~120–130 `window.app` accesses outside `main.js` and tests (131 raw matches including comments); rentals mutates the global later.
-- **Problem:** `inline-handlers.test.js` checks that every binding parses, and an unresolved binding is reported at runtime via `reportError` (`actions.test.js:89-98`), so failures aren't silent. The gap is a **static** existence check. The dead `window.app.finance` calls are `typeof`-guarded no-ops.
-- **Evidence:** `main.js:1088-1775`; `modules/billing.js:2209` (`window.app.finance.calculateOverview()` for a retired page; verified); `modules/miscellaneous.js:317-318`; `ui/business-switcher.js:59`.
-- **Why:** A rename breaks a button, and that is discovered only at runtime (reported, not prevented).
-- **Impact:** Latent dead buttons; fear of refactoring.
-- **Recommendation:** A Jest test resolving every literal `data-on*` path against `window.app`; replace sideways calls with imports or events; delete the dead calls.
-- **Alternatives:** Per-page `addEventListener` binding.
-- **Complexity:** S (test) / M (sideways calls) · **Immediate action:** **Yes** (test, N16)
-
 #### F-37 · P3 · Import direction unchecked: several upward edges and 3 cycles; `utils/` exempt by folder (ARCH-4, ARCH-13)
 - **Current design:** The architecture guard counts Firestore calls and money/date maths per file, but not import direction. `__tests__/data-layer-load-order.test.js` (acorn) already guards the 12-file facade cycle against load-time (TDZ) use. `utils/**` is exempt from the moneyMath/dateMath checks by folder.
 - **Problem:**
@@ -1926,6 +1918,16 @@ Each entry carries all nine fields: Current design · Problem · Evidence · Why
 - **Recommendation:** `BENCH_YEARS`/`BENCH_ACTIVITY` already exist (`tests/bench/global-setup.js:4,15-16`; `dataset.js:36`): expose them as `bench.yml` inputs and add a weekly 10× run (report-only); add memory, long tasks and Fast-3G; tighten `firstTodayMs` toward 4 s; pin versions; add the quota-reset/resume simulation from F-06.
 - **Alternatives:** A manual quarterly scale test.
 - **Complexity:** S–M · **Immediate action:** **Yes** (N17)
+
+#### F-36 · P4 · Dead, typeof-guarded `window.app.finance` calls and sideways page-to-page `window.app` calls (registry test exists) (ARCH-3; corrected from P3 at the §20 revalidation: false positive)
+- **Current design:** ~690 lines of `window.app` wrappers; 384 `data-on*` bindings plus JS-generated ones; ~120–130 `window.app` accesses outside `main.js` and tests (131 raw matches including comments); rentals mutates the global later. `www/js/__tests__/window-app-registry.test.js` (added in `0a48a6b5`, #89, an ancestor of `ce2207f`) already statically checks that every `onclick`/`data-on*` binding names a registered `window.app` method; `inline-handlers.test.js` checks that bindings parse, and an unresolved binding is reported at runtime via `reportError`.
+- **Problem:** The original claim (no static resolution check) was a **false positive**. What remains is minor: dead `window.app.finance` calls for a retired page, which are `typeof`-guarded no-ops, and pages calling each other sideways through `window.app` instead of imports or events.
+- **Evidence:** `modules/billing.js:2209` (`window.app.finance.calculateOverview()`, `typeof`-guarded); `www/js/__tests__/window-app-registry.test.js` (the existing static registry check).
+- **Why:** Dead calls mislead readers; sideways calls hide page-to-page coupling behind the global.
+- **Impact:** Low: no broken buttons (the registry test catches renames); some maintainability cost.
+- **Recommendation:** Delete the dead `window.app.finance` calls; replace sideways page-to-page calls with imports or events (Later, L3). No new test is needed.
+- **Alternatives:** Per-page `addEventListener` binding.
+- **Complexity:** S (dead calls) / M (sideways calls) · **Immediate action:** No (Later, L3)
 
 #### F-49 · P4 · Wide mixin facade (ARCH-12)
 - **Current design:** 23 method objects are spread into one `FirebaseService` (~198 methods, 125 used outside `firebase/`).
@@ -2180,7 +2182,7 @@ The target is **the same architecture style, hardened and right-sized**: a clien
 | Heartbeats + an independently delivered stale alert (scheduled job or external dead-man's switch), shown also on the owner Health page | Out-of-band detection (the Firestore-backed page alone is not out-of-band) | F-14 |
 | Release channel file (`/release.json`) | Staged APK rollout | F-17 |
 | Stamp-only build step (hash, manifest, minify per file, prune) | Removes manual cache bumps and merge conflicts | F-41, F-42 |
-| Import-direction / cycle check and `window.app` resolver test | Keeps the layering honest | F-36, F-37 |
+| Import-direction / cycle check | Keeps the layering honest | F-37 |
 | Privacy notice + retention table | DPDP | F-31 |
 
 ### F. Defer until scale requires (explicitly not recommended now)
@@ -2332,7 +2334,7 @@ Effort: **S** ≤ 2 days · **M** ≤ 2 weeks · **L** > 2 weeks (one developer 
 | N13 | Hosting `ignore`: `**/__tests__/**`, `spike/**` (keep `screenshots/`, used by the PWA manifest); APK `ignoreAssetsPattern` in aapt syntax: `<dir>__tests__:<dir>spike` | F-41 | S |
 | N14 | Release checklist: document the rollback lever `gh release edit <previous-tag> --latest` (stops new installs at once) | F-17 | S |
 | N15 | Owner confirms #101 in the old project console | F-32 | S |
-| N16 | `window.app` resolver test; fix AGENTS.md rules 3/4/7 and the DECISIONS index | F-36, F-40 | S |
+| N16 | Fix AGENTS.md rules 3/4/7 and the DECISIONS index | F-40 | S |
 | N17 | Bench: expose the existing `BENCH_YEARS`/`BENCH_ACTIVITY` as `bench.yml` inputs; start a weekly 10× report; pin `firebase-tools` | F-48 | S |
 | N18 | **Owner decision record: Spark vs Blaze** (using N1 data), including explicit acceptance that Blaze budgets do not cap spending | F-01 | S |
 | N19 | **Durable bill journal**: persist each new bill to IndexedDB *before* releasing the form or printing; reconcile against the server on online start; automatic retry (same id) for transient failures; "not reached the server" list + TIP failure; 48 h-offline warning | F-03, F-16 | M |
@@ -2458,4 +2460,72 @@ These are deduplicated across all six lanes. **Owner** = the shop owner or repo 
 | U35 | Will the owner accept Blaze, knowing budgets alert but do not cap spending? | The F-01 path | Owner |
 | U36 | How many shops or tenants are planned? | F-39 urgency | Owner |
 | U37 | Required retention for books and audit trails (6–8 years under Indian law, to confirm) | F-13, F-30, F-31 | Owner / accountant |
+
+---
+
+## 20. Revalidation at 84d60b1 (2026-12-09)
+
+**Method:** five independent agents re-checked every finding's evidence against current `main` (`84d60b1`, 164 commits after `ce2207f`).
+**Result:** 56 findings are still open, 0 are fixed, and 1 is corrected (F-36, a false positive at review time, now P4).
+**Totals after revalidation:** P0 0 · P1 2 · P2 15 · P3 30 · P4 10 (57).
+
+| ID | Sev | Status | Note |
+|---|---|---|---|
+| F-01 | P1 | STILL OPEN | Still Spark; unbounded `openDue` query at `listeners.js:395` |
+| F-02 | P2 | STILL OPEN | No relevant change since `ce2207f` |
+| F-03 | P1 | STILL OPEN | No journal; receipt still prints before acknowledgement |
+| F-04 | P2 | STILL OPEN | `main` still unprotected (no ruleset or environments) |
+| F-05 | P2 | STILL OPEN | SW cache v780→v834 during the window, so deploys are still frequent |
+| F-06 | P2 | STILL OPEN | No relevant change since `ce2207f` |
+| F-07 | P2 | STILL OPEN | No relevant change since `ce2207f` |
+| F-08 | P2 | STILL OPEN | No relevant change since `ce2207f` |
+| F-09 | P2 | STILL OPEN | Rules commits #621/#613 added no role check |
+| F-10 | P2 | STILL OPEN | Only `settings/accounts`, `withdrawals`, `personalExpenses` and `cashSessions` gated |
+| F-11 | P2 | STILL OPEN | Rules unchanged; App Check still monitor-only |
+| F-12 | P2 | STILL OPEN | No workflow changes; the retired key is still present |
+| F-13 | P2 | STILL OPEN | `tools/backup` unchanged |
+| F-14 | P2 | STILL OPEN | No relevant change since `ce2207f` |
+| F-15 | P2 | STILL OPEN | No relevant change since `ce2207f` |
+| F-16 | P2 | STILL OPEN | No relevant change since `ce2207f` |
+| F-17 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-18 | P2 | STILL OPEN | **Worse:** rules 125,981 B = 99.98% of the 126,000 B budget (19 B headroom); `dev_` on 174 lines |
+| F-19 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-20 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-21 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-22 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-23 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-24 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-25 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-26 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-27 | P3 | STILL OPEN | Google sign-in added (#575), but email/password sign-up is still unverified |
+| F-28 | P3 | STILL OPEN | D-048 (#621) adds a client-set `ignoredDiff` (<100), slightly widening client-controlled cash values |
+| F-29 | P3 | STILL OPEN | D-051 (#625) moved `authDomain` to `firebaseapp.com`, so the wildcard stays relevant |
+| F-30 | P3 | STILL OPEN | The UI now labels unverified names (display only) |
+| F-31 | P3 | STILL OPEN | Nothing implemented; DPDP deadline 13 May 2027 |
+| F-32 | P3 | STILL OPEN | #101 still open, unverified |
+| F-33 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-34 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-35 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-36 | P4 | CORRECTED → P4 | False positive: `window-app-registry.test.js` (`0a48a6b5`, #89) already checked bindings at `ce2207f`; only dead and sideways calls remain |
+| F-37 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-38 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-39 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-40 | P3 | STILL OPEN | Docs grew (AGENTS.md 886 lines, ARCHITECTURE.md 48 KB) |
+| F-41 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-42 | P3 | STILL OPEN | Non-test JS now 5.2 MB |
+| F-43 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-44 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-45 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-46 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-47 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-48 | P3 | STILL OPEN | No relevant change since `ce2207f` |
+| F-49 | P4 | STILL OPEN | No relevant change since `ce2207f` |
+| F-50 | P4 | STILL OPEN | Docs grew (AGENTS.md 886 lines, ARCHITECTURE.md 48 KB) |
+| F-51 | P4 | STILL OPEN | No relevant change since `ce2207f` |
+| F-52 | P4 | STILL OPEN | No relevant change since `ce2207f` |
+| F-53 | P4 | STILL OPEN | No relevant change since `ce2207f` |
+| F-54 | P4 | STILL OPEN | No relevant change since `ce2207f` |
+| F-55 | P4 | STILL OPEN | No relevant change since `ce2207f` |
+| F-56 | P4 | STILL OPEN | #437 added recurring-bill pushes with the same at-most-once logic |
+| F-57 | P4 | STILL OPEN | Doc fix N20 not done (`docs/project/ARCHITECTURE.md:277`) |
 
