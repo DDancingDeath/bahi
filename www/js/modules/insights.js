@@ -118,9 +118,9 @@ export const InsightsManager = {
         return undefined;
     },
 
-    /** Item page (tap on an item anywhere): its rate chart and figures for the period. */
+    /** Item page (tap on an item anywhere): its rate chart and figures for the period (roles that may see Rate trends). */
     openItem(itemId, from = null) {
-        if (!itemId) return undefined;
+        if (!itemId || !this.mayItem()) return undefined;
         setInsightsContext({ itemId });
         this.remember(from);
         return this.go('item');
@@ -666,13 +666,13 @@ export const InsightsManager = {
         this.html('insightsItemLinks', stock + link(`insights.itemLink('rate', '${jsId}')`, 'ui.insights.link_rate') + link(`insights.itemLink('bills', '${jsId}')`, 'ui.insights.link_bills'));
     },
 
-    /** Stock history (#616), Edit rate (Items & rates) and Bills (History searched for the item). */
+    /** Stock history (#616: on the item's dialog in Items & rates), Edit rate (that dialog) and Bills (History searched for the item). */
     async itemLink(kind, id) {
         const nav = window.app?.nav;
-        if (kind === 'stock') return window.app?.statements?.itemHistory?.(id);
-        if (kind === 'rate') {
+        if (kind === 'stock' || kind === 'rate') {
             await nav?.showTab?.('rates');
-            return window.app?.items?.openEditModal?.(id);
+            await window.app?.items?.openEditModal?.(id);
+            return kind === 'stock' ? window.app?.items?.showStockHistory?.() : undefined;
         }
         const item = (AppState.items || []).find(i => i.id === id);
         await nav?.showTab?.('history');
@@ -723,7 +723,10 @@ export const InsightsManager = {
         const ledgerKind = this.party?.kind === 'suppliers' ? 'supplier' : 'customer';
         await st.selectParty(key, ledgerKind, 'insights-party');
         await window.app.nav.showTab('statements-party');
-        return kind === 'share' ? st.shareWhatsApp() : undefined;
+        if (kind !== 'share') return undefined;
+        // The page's own open runs a moment later: draw this party's ledger now, so the share is its statement
+        await st.open('party');
+        return st.shareWhatsApp();
     },
 
     /** "Items and parties add up to Money's sales": only when they don't, as a closed warning. */
@@ -750,7 +753,7 @@ export const InsightsManager = {
                 return;
             }
             const item = e.target.closest('[data-item]');
-            if (item && item.dataset.item) this.openItem(item.dataset.item, this.section);
+            if (item && item.dataset.item && this.mayItem()) this.openItem(item.dataset.item, this.section);
         });
     },
 

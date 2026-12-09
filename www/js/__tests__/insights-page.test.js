@@ -245,6 +245,37 @@ describe('party page (D-048)', () => {
     });
 });
 
+describe('item and party links (D-048)', () => {
+    afterEach(() => { delete window.app; });
+
+    test('Share statement draws this party\'s ledger before sharing it; Stock history opens the item\'s dialog', async () => {
+        const calls = [];
+        const rec = (name) => jest.fn(async (...a) => { calls.push([name, ...a]); });
+        window.app = {
+            nav: { showTab: rec('showTab') },
+            statements: { selectParty: rec('selectParty'), open: rec('open'), shareWhatsApp: rec('share') },
+            items: { openEditModal: rec('openEditModal'), showStockHistory: rec('showStockHistory') }
+        };
+        InsightsManager.party = { key: 'hotel k', kind: 'customers' };
+        await InsightsManager.partyLink('share', 'hotel k');
+        expect(calls.map(c => c[0])).toEqual(['selectParty', 'showTab', 'open', 'share']);
+        expect(calls[0]).toEqual(['selectParty', 'hotel k', 'customer', 'insights-party']);
+        calls.length = 0;
+        await InsightsManager.itemLink('stock', rice.id);
+        expect(calls).toEqual([['showTab', 'rates'], ['openEditModal', rice.id], ['showStockHistory']]);
+    });
+
+    test('a role that may not see Rate trends does not open an item page from a row', () => {
+        AppState.userRole = 'staff';
+        AppState.settings = { roleAccess: { staff: { analytics: true } } };
+        InsightsManager.init('items');
+        rows('insightsItemsTable').find(tr => tr.dataset.item)?.click();
+        expect(InsightsManager.section).toBe('items');
+        expect(InsightsManager.openItem(rice.id)).toBeUndefined();
+        expect(InsightsManager.section).toBe('items');
+    });
+});
+
 describe('Today › Needs attention (the old To do, D-048)', () => {
     beforeEach(() => {
         document.body.innerHTML = DAY_TEMPLATE;
