@@ -114,7 +114,7 @@ test('paying the rest saves one expense with the payment in one batch, and the b
     await payForm();
     expect(document.getElementById('rbAmount').value).toBe('250');
     expect(document.getElementById('rbPeriod').value).toBe(NOW);
-    expect(body().querySelectorAll('[data-rb-seg="mode"] [aria-pressed="true"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-rb-seg="mode"] [aria-pressed="true"]')).toHaveLength(0);
     await R.savePay();
     expect(UIManager.showToast).toHaveBeenLastCalledWith('Choose Cash or Online.', 'warning');
     R.pick('mode', 'online');
@@ -141,7 +141,7 @@ test('"Already entered in Expenses": the expense picked (same amount first, with
     ];
     await payForm();
     R.pick('inExp', 'have');
-    const offered = [...body().querySelectorAll('input[name="rbExpense"]')].map(i => i.value);
+    const offered = [...document.querySelectorAll('input[name="rbExpense"]')].map(i => i.value);
     expect(offered).toEqual(['w', 'tea']);
     await R.savePay();
     expect(UIManager.showToast).toHaveBeenLastCalledWith('Pick the expense this payment is.', 'warning');
@@ -314,8 +314,8 @@ test('"Link to a recurring bill" from an expense opens the payment form with it 
     R.render();
     expect(body().querySelector('#rbLinkPick').textContent).toContain('₹250');
     R.open('b1');
-    expect(body().querySelector('#rbPayForm')).not.toBeNull();
-    expect(body().querySelector('input[name="rbExpense"][value="w"]').checked).toBe(true);
+    expect(document.querySelector('#rbPayForm')).not.toBeNull();
+    expect(document.querySelector('input[name="rbExpense"][value="w"]').checked).toBe(true);
     await R.savePay();
     expect(FirebaseService.linkExpense).toHaveBeenCalledWith('w', expect.objectContaining({ recurringBillId: 'b1' }), expect.anything());
 });
@@ -353,7 +353,7 @@ test('a background refresh still in flight when the page loads and saves never o
     expect(billsDueReminder(localStorage, 'o1', TODAY)).toBeNull();
 });
 
-test('F63/F39: a skeleton while loading; then Add bill sits on the right of the counts, above the list', async () => {
+test('F63/F39, D-063: a skeleton while loading; then one control row (counts, ⓘ, compact + Add bill) above the figures; forms open in a sheet', async () => {
     let done;
     repo.loadBillItems.mockReturnValue(new Promise(r => { done = r; }));
     const open = R.init();
@@ -361,10 +361,21 @@ test('F63/F39: a skeleton while loading; then Add bill sits on the right of the 
     expect(body().querySelector('p.empty')).toBeNull();
     done([water()]);
     await open;
-    const head = body().querySelector('.rb-list-head');
-    expect(head.querySelector('.rb-counts')).not.toBeNull();
-    expect(head.lastElementChild.matches('button.rb-add[data-onclick="recurring.showForm(\'add\')"]')).toBe(true);
-    expect(head.nextElementSibling.classList.contains('rb-list')).toBe(true);
+    const row = body().querySelector('.page-tools');
+    expect(row.querySelector('.rb-counts')).not.toBeNull();
+    expect(row.querySelector('details.info-tip .info-pop').textContent).toMatch(/bills that repeat/);
+    const add = row.lastElementChild;
+    expect(add.matches('button.btn-icon.rb-add[data-onclick="recurring.showForm(\'add\')"]')).toBe(true);
+    expect(add.getAttribute('aria-label')).toBe('Add bill');
+    expect(row.nextElementSibling.classList.contains('rb-metrics')).toBe(true);
+    expect(body().querySelector('.rb-list .row.row-1')).not.toBeNull();
+    R.showForm('add');
+    const sheet = document.getElementById('rbSheet');
+    expect(sheet.classList.contains('active')).toBe(true);
+    expect(sheet.querySelector('#rbAddForm [data-dismiss][data-onclick="recurring.cancel()"]')).not.toBeNull();
+    expect(body().querySelector('#rbAddForm')).toBeNull();
+    R.cancel();
+    expect(sheet.classList.contains('active')).toBe(false);
 });
 
 describe('audit 2026-12-07', () => {

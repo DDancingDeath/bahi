@@ -74,8 +74,9 @@ test('owner adds a property, unit and tenant, moves them in, records a part paym
     };
     const row = page.locator('#rentalsBody');
     const menu = async (name) => {
-        if (!(await row.locator('.rent-menu').evaluate(e => e.open))) await row.locator('.rent-menu summary').click();
-        await row.locator('.rent-menu-list button', { hasText: name }).click();
+        const bar = row.locator('.rent-detail-bar .rent-menu');
+        if (!(await bar.evaluate(e => e.open))) await bar.locator('summary').click();
+        await bar.locator('.rent-menu-list button', { hasText: name }).click();
     };
     await openRam();
     await row.locator('button', { hasText: 'Let out a unit' }).click();
@@ -136,7 +137,9 @@ test('owner adds a property, unit and tenant, moves them in, records a part paym
     await expect(tenantPage.locator('#rh')).toContainText('3,400');
     expect(tenantReads).toHaveLength(1);
 
-    await row.locator('button', { hasText: 'Move out' }).click();
+    // The tenancy's actions are under its ⋯ (D-063)
+    await row.locator('.rent-lease-menu summary').click();
+    await row.locator('.rent-lease-menu button', { hasText: 'Move out' }).click();
     await page.click('#rentDialogSave');
     await expect(row).toContainText('Not living in a unit');
     await tenantPage.reload();

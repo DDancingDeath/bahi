@@ -284,13 +284,16 @@ describe('Tenants and the tenant screen', () => {
         RentalsModule.api.openTenant('T2');
         let root = document.getElementById('rentalsBody');
         expect(root.querySelector('#rentDetailTitle').textContent).toBe('Shyam');
-        const menu = () => [...document.querySelectorAll('.rent-menu-list button')].map(b => b.getAttribute('data-onclick').match(/rentals\.(\w+)/)[1]);
-        expect(menu()).toEqual(['editTenant', 'agreement', 'shareLink', 'changeUnit']);
+        const menu = () => [...document.querySelectorAll('.rent-detail-bar .rent-menu-list button')].map(b => b.getAttribute('data-onclick').match(/rentals\.(\w+)/)[1]);
+        // D-063: Receipts and Deposit are under the bar's ⋯; the tenancy's actions under its own ⋯; Record payment is the bar's +
+        expect(menu()).toEqual(['receipts', 'deposit', 'editTenant', 'agreement', 'shareLink', 'changeUnit']);
+        expect([...root.querySelectorAll('.rent-lease-menu button')].map(b => b.getAttribute('data-onclick').match(/rentals\.(\w+)/)[1])).toEqual(['editLease', 'meter', 'moveOut']);
         expect(root.querySelector('[data-onclick^="rentals.moveOut"]').className).toContain('tone-neg');
-        expect(root.querySelectorAll('.btn-primary').length).toBe(1);
+        expect(root.querySelectorAll('.btn-primary').length).toBe(0);
+        for (const pay of root.querySelectorAll('[data-rent-pay]')) expect([pay.closest('.rent-detail-bar') !== null, pay.getAttribute('aria-label')]).toEqual([true, 'Record payment']);
         rentalsRole.mockReturnValue('member');
         _test.render();
-        expect(menu()).toEqual(['editTenant', 'changeUnit']);
+        expect(menu()).toEqual(['receipts', 'deposit', 'editTenant', 'changeUnit']);
         RentalsModule.api.back();
         // Back re-renders asynchronously; a fixed 20 ms wait flaked on loaded CI runners.
         for (let i = 0; i < 100 && document.querySelector('#rentalsBody #rentDetailTitle'); i++) {

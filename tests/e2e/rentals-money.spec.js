@@ -4,7 +4,7 @@
  * a property expense (RENT-17) in the yearly report and its CSV (RENT-19).
  */
 const { test, expect, login } = require('./support/app');
-const { button, dialog, dialogButton, closeDialog, toastHas, showPage, openTenant, rentRow, setUpTenant, pay, openProperty, receiptMore } = require('./support/rentals');
+const { button, dialog, dialogButton, closeDialog, toastHas, showPage, openTenant, tenantMenu, rentRow, setUpTenant, pay, openProperty, receiptMore } = require('./support/rentals');
 
 test('a payment over the due carries an advance; its receipt is cancelled with a reason', async ({ page, problems }) => {
     await login(page, 'owner');
@@ -19,8 +19,8 @@ test('a payment over the due carries an advance; its receipt is cancelled with a
     await closeDialog(page);
     await expect(await rentRow(page, tenant)).toContainText('Paid');
 
-    const screen = await openTenant(page, tenant);
-    await button(screen, 'Receipts').click();
+    await openTenant(page, tenant);
+    await tenantMenu(page, 'Receipts');
     await expect(box).toContainText(`Receipts: ${tenant}`);
     await expect(box).toContainText(no);
     await button(box, 'View').click();
@@ -33,7 +33,7 @@ test('a payment over the due carries an advance; its receipt is cancelled with a
     await save.click();
     await toastHas(page, `Receipt ${no} cancelled`);
 
-    await button(screen, 'Receipts').click();
+    await tenantMenu(page, 'Receipts');
     await expect(box).toContainText('CANCELLED');
     await closeDialog(page);
     expect(problems.pageErrors).toEqual([]);
@@ -45,7 +45,8 @@ test('the deposit ledger: received, refunded, and the deposits-held list', async
     const { tenant } = await setUpTenant(page, { units: [['A', 4000]], deposit: 10000 });
     const box = dialog(page);
 
-    await button(await openTenant(page, tenant), 'Deposit').click();
+    await openTenant(page, tenant);
+    await tenantMenu(page, 'Deposit');
     await expect(box).toContainText(`Security deposit: ${tenant}`);
     await expect(box).toContainText(/Agreed deposit\s*₹10,000/);
     await expect(box).toContainText(/Deposit held\s*₹0/);

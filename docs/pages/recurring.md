@@ -70,3 +70,5 @@ with Phone notifications on a phone notification, when a bill is due in 3 days (
 ₹3,700") and again when it is overdue ("… overdue · ₹3,700"), once each for every bill (RB-13). It is sent by the
 first phone that brings the bills up to date (this page or the once-a-day Today line), so someone has to open the app
 that day. Tapping it opens this page at that bill. Settings › Notifications › **Bills due** turns it off.
+
+**Layout.** One control row at the top: the counts, ⓘ and a compact **＋** (Add bill). Each bill is one line (name, how often and when next, the state). An open bill's line: the name, ⋯ (Enter bill amount, Edit, Stop, Delete) and **＋** (Record payment). Every form opens in a bottom sheet; Cancel, Esc or a tap outside closes it.

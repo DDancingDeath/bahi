@@ -32,3 +32,5 @@ the search box and a **Filters** button. Filters opens a panel under the row wit
 **Type** (All types by default) and **Show voided (n)** (off by default); the button's badge counts
 the filters that are not at their default. Owner decision 2026-12-04: search and Filters on one row,
 as on History.
+
+**Layout.** Business | Personal, then one row: search with Filters and a compact **＋** that opens the expense form in a bottom sheet (Quick fill, type, person, amount, Today · Cash, Save expense, Print expense). × or Esc closes it and keeps what was typed for the next **＋**; Edit opens it filled. Each expense is one line: type · person, when · how paid, the amount; remarks are in its details.

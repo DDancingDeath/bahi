@@ -3,16 +3,25 @@
 
     <section class="settings-section" id="settingsHome" data-settings-section="home">
         <div class="panel panel-pad set-panel" id="languageSettingsCard">
-            <h3 class="set-title" data-i18n="ui.settings.language">Language</h3>
+            <div class="set-head"><h3 class="set-title" data-i18n="ui.settings.language">Language</h3><details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.settings.language_hint">App text and messages. Saved for you, on any phone you sign in to.</div></details></div>
             <div class="seg lang-switch" role="group" aria-label="Language" data-i18n-aria-label="ui.settings.language">
                 <button type="button" data-lang-option="en" lang="en" aria-pressed="true" data-onclick="i18n.choose('en')">English</button>
                 <button type="button" data-lang-option="hi" lang="hi" aria-pressed="false" data-onclick="i18n.choose('hi')">हिंदी</button>
             </div>
-            <p class="setting-description" data-i18n="ui.settings.language_hint">App text and messages. Saved for you, on any phone you sign in to.</p>
         </div>
 
         <div class="panel panel-pad set-panel" id="accountCard">
-            <h3 class="set-title" data-i18n="ui.settings.account">Account</h3>
+            <!-- One line (D-063): the title, ⓘ and ⋯ (Change password, Switch user, Log out) -->
+            <div class="set-head"><h3 class="set-title" data-i18n="ui.settings.account">Account</h3><details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.settings.change_password_hint">We email you a link to set a new password.</div></details>
+                <details class="menu set-account-more">
+                    <summary class="btn btn-ghost btn-icon" aria-label="More options" title="More options" data-i18n-aria-label="ui.items.more_options" data-i18n-title="ui.items.more_options"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-dots"/></svg></summary>
+                    <div class="panel menu-list">
+                        <button class="btn btn-ghost" type="button" data-onclick="settings.changePassword()" data-i18n="ui.settings.change_password">Change password</button>
+                        <button class="btn btn-ghost" type="button" id="switchUserBtn" data-onclick="auth.switchUser()" data-i18n="ui.settings.switch_user">Switch user</button>
+                        <button class="btn btn-ghost" type="button" data-onclick="auth.logout()" data-i18n="ui.settings.logout">Log out</button>
+                    </div>
+                </details>
+            </div>
             <div class="field">
                 <label for="settingUserName" data-i18n="ui.settings.your_name">Your name</label>
                 <div class="set-inline">
@@ -21,33 +30,26 @@
                 </div>
             </div>
             <div class="set-kv"><span data-i18n="ui.settings.email">Email</span> <span id="userEmail">-</span></div>
-            <div class="set-actions">
-                <button class="btn" type="button" data-onclick="settings.changePassword()" data-i18n="ui.settings.change_password">Change password</button>
-                <button class="btn" type="button" id="switchUserBtn" data-onclick="auth.switchUser()" data-i18n="ui.settings.switch_user">Switch user</button>
-                <button class="btn" type="button" data-onclick="auth.logout()" data-i18n="ui.settings.logout">Log out</button>
-            </div>
-            <p class="setting-description" data-i18n="ui.settings.change_password_hint">We email you a link to set a new password.</p>
         </div>
 
         <!-- Phone lock (U-55): owner and managers; off until a PIN is set -->
         <div class="panel panel-pad set-panel" id="appLockCard" hidden>
-            <h3 class="set-title" data-i18n="ui.applock.title">Lock this phone</h3>
+            <div class="set-head"><h3 class="set-title" data-i18n="ui.applock.title">Lock this phone</h3><details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.applock.hint">For a phone others also use: after some minutes without use, the app asks for your PIN.</div></details></div>
             <div class="set-kv"><span data-i18n="ui.applock.status">Lock</span> <span id="appLockState" data-i18n="ui.applock.off">Off</span></div>
             <div class="set-actions">
                 <button class="btn" type="button" id="appLockSetup" data-onclick="appLock.setup()" data-i18n="ui.applock.set_up">Set up</button>
                 <button class="btn btn-ghost" type="button" id="appLockOff" hidden data-onclick="appLock.turnOff()" data-i18n="ui.applock.turn_off">Turn off</button>
             </div>
-            <p class="setting-description" data-i18n="ui.applock.hint">For a phone others also use: after some minutes without use, the app asks for your PIN.</p>
         </div>
 
         <div class="panel set-groups" id="settingsGroups">
-            <button type="button" class="row" data-settings-open="appearance" data-onclick="settings.openGroup('appearance')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-palette"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.appearance">Appearance</span><span class="row-meta" data-i18n="ui.settings.group_appearance_hint">Light or dark, theme, Hindi item names</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
-            <button type="button" class="row" data-settings-open="printing" data-onclick="settings.openGroup('printing')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-printer"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_printing">Printing &amp; receipts</span><span class="row-meta" data-i18n="ui.settings.group_printing_hint">Bluetooth printer and the printed bill</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
-            <button type="button" class="row" data-settings-open="billing" data-onclick="settings.openGroup('billing')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-mic"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_billing">Billing tools</span><span class="row-meta" data-i18n="ui.settings.group_billing_hint">Voice billing, photo of weights</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
-            <button type="button" class="row" data-settings-open="shop" hidden data-onclick="settings.openGroup('shop')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-wheat"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.biz.shop">Aadhat</span><span class="row-meta" data-i18n="ui.settings.group_shop_hint">Business name, UPI, labour, bill checks</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
-            <button type="button" class="row" data-settings-open="rentals" hidden data-onclick="settings.openGroup('rentals')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-home"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.biz.rentals">Rentals</span><span class="row-meta" data-i18n="ui.settings.group_rentals_hint">Rent due day, yearly increase, electricity rate</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
-            <button type="button" class="row" data-settings-open="team" hidden data-onclick="settings.openGroup('team')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-users"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_team">Team</span><span class="row-meta" data-i18n="ui.settings.group_team_hint">Roles &amp; access, people</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
-            <button type="button" class="row" data-settings-open="help" data-onclick="settings.openGroup('help')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chat"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_help">Help &amp; about</span><span class="row-meta" data-i18n="ui.settings.group_help_hint">Install, updates, about, usage</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
+            <button type="button" class="row row-1" data-settings-open="appearance" data-onclick="settings.openGroup('appearance')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-palette"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.appearance">Appearance</span><span class="row-meta" data-i18n="ui.settings.group_appearance_hint">Light or dark, theme, Hindi item names</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
+            <button type="button" class="row row-1" data-settings-open="printing" data-onclick="settings.openGroup('printing')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-printer"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_printing">Printing &amp; receipts</span><span class="row-meta" data-i18n="ui.settings.group_printing_hint">Bluetooth printer and the printed bill</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
+            <button type="button" class="row row-1" data-settings-open="billing" data-onclick="settings.openGroup('billing')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-mic"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_billing">Billing tools</span><span class="row-meta" data-i18n="ui.settings.group_billing_hint">Voice billing, photo of weights</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
+            <button type="button" class="row row-1" data-settings-open="shop" hidden data-onclick="settings.openGroup('shop')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-wheat"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.biz.shop">Aadhat</span><span class="row-meta" data-i18n="ui.settings.group_shop_hint">Business name, UPI, labour, bill checks</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
+            <button type="button" class="row row-1" data-settings-open="rentals" hidden data-onclick="settings.openGroup('rentals')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-home"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.biz.rentals">Rentals</span><span class="row-meta" data-i18n="ui.settings.group_rentals_hint">Rent due day, yearly increase, electricity rate</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
+            <button type="button" class="row row-1" data-settings-open="team" hidden data-onclick="settings.openGroup('team')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-users"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_team">Team</span><span class="row-meta" data-i18n="ui.settings.group_team_hint">Roles &amp; access, people</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
+            <button type="button" class="row row-1" data-settings-open="help" data-onclick="settings.openGroup('help')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chat"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_help">Help &amp; about</span><span class="row-meta" data-i18n="ui.settings.group_help_hint">Install, updates, about, usage</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
         </div>
     </section>
 

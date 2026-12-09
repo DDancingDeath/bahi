@@ -5,13 +5,8 @@
 /* The open member is marked with a bar: on the soft accent fill some themes' meta text loses contrast */
 .wp-list .row.selected { background: none; box-shadow: var(--stripe-sm) var(--accent); }
 .wp-month { display: flex; align-items: center; gap: var(--sp-2); }
-.wp-counts { margin: 0; font-size: var(--fs-sm); }
+.wp-month > b { flex: 1; text-align: center; }
 .wp-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-/* Counts on the left, Add member on the right above the list (as Rentals' toolbars) */
-.wp-list-head { align-items: center; justify-content: space-between; }
-.wp-list-head .wp-add { margin-left: auto; }
-.wp-list .row-trail { display: grid; justify-items: end; gap: var(--sp-1); }
-.wp-list .row-trail .row-meta, .wp-detail .row-meta { white-space: normal; }
 .wp-form, .wp-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
 .workers-page .table { font-size: var(--fs-sm); }
 .workers-page .table th, .workers-page .table td { white-space: nowrap; }
@@ -31,7 +26,10 @@
 .wp-sub { display: block; font-size: var(--fs-caption); white-space: normal; }
 .workers-page .wp-months td:last-child { white-space: normal; }
 .wp-months .tag { white-space: nowrap; }
-.wp-detail-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.wp-detail-head { display: flex; align-items: center; gap: var(--sp-2); }
+.wp-detail-head > h3 { flex: 1; min-width: 0; }
 /* An entry's buttons go under its text on a phone, never squeezing the text to nothing */
 .wp-entries .row { flex-wrap: wrap; }
 .wp-entries .row-main { flex: 1 1 12rem; }
+/* The page is a grid with its own gap */
+.workers-page .page-tools, .workers-page .page-sum { margin: 0; }

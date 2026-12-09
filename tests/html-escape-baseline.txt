@@ -139,12 +139,10 @@ www/js/modules/money.js: x.elId ? ` id="${x.elId}"` : '' ← x.elId
 www/js/modules/money.js: x.id
 www/js/modules/money.js: x.id
 www/js/modules/outstanding.js: Helpers.formatDate(transaction.date)
-www/js/modules/outstanding.js: by
 www/js/modules/outstanding.js: chaseFirst(aging.parties) (markup via map(p => ` <li class="row aging-b${p.bucket}"><button type="button" class="aging-chase-tap" data-onclick="${esc(chaseTap(p))}"><span class="row-) .bucket)
 www/js/modules/outstanding.js: disclosureHtml({ key: 'dues-chase', id: 'dueChase', line: true, title: tt('ui.outstanding.who_to_chase', { count: chase.length }), summary: 
 www/js/modules/outstanding.js: i
 www/js/modules/outstanding.js: i
-www/js/modules/outstanding.js: label
 www/js/modules/outstanding.js: p.bucket
 www/js/modules/outstanding.js: p.bucket
 www/js/modules/outstanding.js: p.bucket
@@ -365,16 +363,19 @@ www/js/rentals/rent-report.js: y
 www/js/rentals/rent-settings.js: MAX_RECEIPT_ADDRESS
 www/js/rentals/rent-settings.js: MAX_RECEIPT_HEADER
 www/js/rentals/rent-tenants.js: args
+www/js/rentals/rent-tenants.js: args
+www/js/rentals/rent-tenants.js: attrs
 www/js/rentals/rent-tenants.js: attrs
 www/js/rentals/rent-tenants.js: c.badge(s.status === 'partial' ? 'partial' : 'due', s.status === 'partial' ? 'ui.rent.status_partial' : 'ui.rent.status_due')
 www/js/rentals/rent-tenants.js: c.elecFieldsHtml(elecMode(lease), lease.meterNo || '')
 www/js/rentals/rent-tenants.js: c.elecTag(lease)
-www/js/rentals/rent-tenants.js: c.receiptsBtn(id)
+www/js/rentals/rent-tenants.js: cls
 www/js/rentals/rent-tenants.js: cls
 www/js/rentals/rent-tenants.js: field
 www/js/rentals/rent-tenants.js: field
 www/js/rentals/rent-tenants.js: field
 www/js/rentals/rent-tenants.js: field
+www/js/rentals/rent-tenants.js: fn
 www/js/rentals/rent-tenants.js: fn
 www/js/rentals/rent-tenants.js: icon
 www/js/rentals/rent-tenants.js: k

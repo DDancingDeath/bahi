@@ -27,7 +27,9 @@ test('the owner adds bimonthly electricity, enters a bill, part-pays, then pays 
     await expect(row(page, name)).toContainText('Every 2 months');
     await expect(state(page, name)).toHaveText('Amount not entered yet');
 
+    await page.click('#rbDetail .rb-more > summary');
     await page.click('#rbDetail [data-onclick="recurring.showForm(\'bill\')"]');
+    await expect(page.locator('#rbSheet.active #rbBillForm')).toBeVisible();
     await page.fill('#rbAmount', '1240');
     await clickAfterTyping(page, '#rbSave');
     await expect(state(page, name)).toHaveText(dayOne ? '₹1,240 due' : 'Overdue, ₹1,240', { timeout: 30000 });

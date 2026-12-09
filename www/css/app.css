@@ -2911,12 +2911,107 @@ a.row:active {
   gap: var(--sp-2);
 }
 
-/* A page's ⓘ (Recurring bills, Crew): what the page is, behind one tap at the top right. Outside .page-head, which
-   is hidden on phones (the app bar holds the title there) */
-.page-info {
+/* ---------- Page control row (D-063): as Insights and Items & rates, one line on every page: a search (or the
+   period, or the page's switch), then ⓘ, ⋯ and a compact tonal ＋; never a row of big buttons ---------- */
+.page-tools {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap-min);
+  margin-bottom: var(--sp-3);
+}
+
+.page-tools > .search-field,
+.page-tools > .page-tools-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.page-tools > .page-tools-main {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.page-tools > .btn,
+.page-tools > .menu,
+.page-tools > .info-tip {
+  flex: none;
+}
+
+/* The list's counts or totals: one muted line, no sentence */
+.page-sum {
   margin: 0 0 var(--sp-2);
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* One-line row (D-063): the title, its muted detail on the same line, the trail (amount, tag) at the right */
+.row.row-1 {
+  min-height: var(--tap-min);
+  padding-block: 6px;
+}
+
+.row-1 > .row-main {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.row-1 .row-title,
+.row-1 .row-meta {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.row-1 .row-title {
+  flex: 0 1 auto;
+  font-weight: var(--w-regular);
+}
+
+.row-1 .row-meta {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.row-1 > .row-trail {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  white-space: nowrap;
+}
+
+/* A page's form in a bottom sheet (ui/form-sheet.js, D-063): the form keeps its fields, the sheet is its frame */
+.form-sheet .dialog-body > .panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.form-sheet .dialog-body > .panel > h3:first-child,
+.form-sheet .dialog-body > .panel > :first-child > h3 {
+  margin-top: 0;
+}
+
+/* A sheet's title with its × (Close: data-dismiss, so Esc, Back and a tap outside press it) */
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+.sheet-head > h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
 }
 
 /* Money figure: the ₹ sign smaller and muted beside the digits (<span class="cur">₹</span>) */
@@ -7946,15 +8041,27 @@ tr.bill-check-line .bill-check-msg {
   flex: 1;
 }
 
-.exp-title {
-  margin: var(--sp-5) 0 var(--sp-2);
-  font-size: var(--fs-lead);
-}
-
 .exp-totals {
   margin-bottom: var(--sp-2);
   color: var(--ink-2);
   font-size: var(--fs-sm);
+}
+
+/* One control row (D-063): search with Filters, then the compact + that opens the form's sheet */
+/* (.history-controls wraps on History: two classes so this row stays one line) */
+.history-controls.exp-tools {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.history-controls.exp-tools > .history-search {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* A sheet is hidden until it opens (.app-scrim); the form inside keeps its own gaps */
+.exp-sheet .exp-form {
+  margin-bottom: 0;
 }
 
 .exp-templates {
@@ -7985,7 +8092,6 @@ tr.bill-check-line .bill-check-msg {
 }
 
 .exp-row {
-  align-items: flex-start;
   cursor: pointer;
 }
 
@@ -7993,22 +8099,6 @@ tr.bill-check-line .bill-check-msg {
   background: var(--surface-2);
 }
 
-.exp-row-type {
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-}
-
-.exp-row-note {
-  font-style: italic;
-}
-
-.exp-row .row-meta > .i {
-  vertical-align: -2px;
-}
-
-.exp-row-amt {
-  font-size: var(--fs-lead);
-}
 
 /* Voided expenses (#99): kept in the list, struck through */
 .exp-row.is-voided {
@@ -8219,7 +8309,13 @@ tr.bill-check-line .bill-check-msg {
 
 .due-search {
     position: relative;
-    margin-bottom: var(--sp-3);
+    flex: 1;
+    min-width: 0;
+}
+
+.due-sort {
+    flex: none;
+    width: auto;
 }
 
 .due-search > .i {
@@ -8421,15 +8517,6 @@ tr.bill-check-line .bill-check-msg {
 
 .aging-parties > summary {
     cursor: pointer;
-}
-
-.aging-sort {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    margin-bottom: var(--sp-2);
-    color: var(--ink-3);
-    font-size: var(--fs-sm);
 }
 
 .aging-party {
@@ -8906,18 +8993,8 @@ tr.bill-check-line .bill-check-msg {
   margin-bottom: var(--sp-4);
 }
 
-.stock-rows > .row {
-  align-items: flex-start;
-}
-
 .stock-rows .row-amt {
-  font-size: var(--fs-lead);
   white-space: nowrap;
-}
-
-.stock-rows .row-title {
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 /* A stock bucket with no catalogue item: its tone (tone-neg / tone-warn) marks the note and kg, not the title */
@@ -8937,12 +9014,17 @@ tr.bill-check-line .bill-check-msg {
   padding: 0;
 }
 
-/* Item row: name (and the owner's 32 px alert bell) over ₹/kg; kg and ≈₹ on the right */
+/* Item row, one line (D-063): name (and the owner's 32 px alert bell), ₹/kg; kg and ≈₹ on the right */
 .stock-name {
   display: flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: var(--sp-1);
   min-width: 0;
+}
+
+.row-1 > .row-main > .stock-name {
+  align-self: center;
 }
 
 .stock-act {
@@ -8986,11 +9068,9 @@ tr.bill-check-line .bill-check-msg {
   width: auto;
 }
 
-/* Adjustment: the form, then its history */
-.stock-count-bar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: var(--sp-3);
+/* Adjustment: the control row (title, ⋯ Count stock, +), its history; the form opens in a sheet (D-063) */
+.stock-adjust-tools > .stock-title {
+  margin: 0;
 }
 
 .stock-title {
@@ -9004,10 +9084,9 @@ tr.bill-check-line .bill-check-msg {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
-  margin-bottom: var(--sp-6);
 }
 
-.stock-adjust-form > .stock-title {
+.stock-adjust-form .stock-title {
   margin: 0;
 }
 
@@ -9082,26 +9161,6 @@ tr.bill-check-line .bill-check-msg {
   width: 110px;
 }
 
-/* Desktop: the adjustment form on the left, its history on the right */
-@media (min-width: 1024px) {
-  .stock-adjust-layout:not([hidden]) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto 1fr;
-    column-gap: var(--sp-6);
-    align-items: start;
-  }
-
-  .stock-adjust-layout > .stock-adjust-form {
-    grid-column: 1;
-    grid-row: 1 / span 4;
-    margin-bottom: 0;
-  }
-
-  .stock-adjust-layout > :not(.stock-adjust-form) {
-    grid-column: 2;
-  }
-}
 /* Members: one choice left, so no switch (U-87) */
 .stock-seg[hidden] {
   display: none;
@@ -9421,10 +9480,23 @@ body:has(.tab.sale-theme.active) .dialog-actions > .btn-primary {
   display: none;
 }
 
-.set-panel > .set-title {
+.set-panel > .set-title,
+.set-head > .set-title {
   margin: 0;
   font-size: var(--fs-lead);
   font-weight: var(--w-strong);
+}
+
+/* A card's title on one line with its ⓘ and ⋯ (D-063): the help and the less used actions behind a tap */
+.set-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.set-head > .set-title {
+  flex: 1;
+  min-width: 0;
 }
 
 .set-subtitle {
@@ -9778,7 +9850,7 @@ body.no-perm-contacts [data-perm~="contacts"] {
 }
 
 .set-groups > .row {
-  min-height: 64px;
+  min-height: var(--tap-min);
 }
 
 .set-groups > .row > .i {
@@ -9789,6 +9861,11 @@ body.no-perm-contacts [data-perm~="contacts"] {
 .set-groups .row-title,
 .set-groups .row-meta {
   display: block;
+}
+
+.set-groups > .row-1 > .lead-icon {
+  width: 32px;
+  height: 32px;
 }
 
 /* Your name and its Save on one line */

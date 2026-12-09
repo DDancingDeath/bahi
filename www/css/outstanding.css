@@ -13,7 +13,13 @@
 
 .due-search {
     position: relative;
-    margin-bottom: var(--sp-3);
+    flex: 1;
+    min-width: 0;
+}
+
+.due-sort {
+    flex: none;
+    width: auto;
 }
 
 .due-search > .i {
@@ -215,15 +221,6 @@
 
 .aging-parties > summary {
     cursor: pointer;
-}
-
-.aging-sort {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    margin-bottom: var(--sp-2);
-    color: var(--ink-3);
-    font-size: var(--fs-sm);
 }
 
 .aging-party {

@@ -143,6 +143,8 @@ function renderTenant(d, id) {
     const lid = lease ? js(lease.id) : '';
     const linked = lease || d.linked.find(l => l.tenantId === id) || null;
     const menu = [
+        btn(' btn-ghost', 'receipts', `'${tid}'`, 'ui.rcpt.receipts', icon('receipt', 'i-sm')),
+        btn(' btn-ghost', 'deposit', `'${tid}'`, 'ui.rent.dep_btn', icon('coins', 'i-sm')),
         w ? btn(' btn-ghost', 'editTenant', `'${tid}'`, 'ui.rent.edit') : '',
         lease && c.isManager ? btn(' btn-ghost', 'agreement', `'${lid}'`, 'ui.rent.agr_btn') : '',
         linked && c.isManager ? btn(' btn-ghost', 'shareLink', `'${js(linked.id)}'`, isShareToken(linked.shareToken) ? 'ui.rent.link_on' : 'ui.rent.link_make') : '',
@@ -152,26 +154,26 @@ function renderTenant(d, id) {
     const several = new Set(due.charges.map(x => x.leaseId)).size > 1;
     const months = due.charges.map(x => monthLine(x, lang, several ? c.placeOf(ix, x.unitId, x.unitLabel || '') : '')).join('');
     const first = owing[0];
-    const payActs = first ? `${w ? btn(' btn-primary', 'pay', `'${js(first.leaseId)}'`, 'ui.rent.record_payment', '', ' data-rent-pay') : ''}
-        ${w ? owing.slice(1).map(r => `<button type="button" class="btn" data-rent-pay data-onclick="rentals.pay('${js(r.leaseId)}')">${et('ui.rent.collect_at', { place: c.placeOf(ix, r.unitId, r.unitLabel || '') })}</button>`).join('') : ''}
-        ${btn(' btn-success', 'remindTenant', `'${tid}'`, 'ui.rent.whatsapp', icon('wa', 'i-sm'))}` : '';
+    const iconBtn = (cls, fn, args, key, ic, attrs = '') => `<button type="button" class="btn btn-icon${cls}"${attrs} aria-label="${et(key)}" data-onclick="rentals.${fn}(${args})">${icon(ic)}</button>`;
+    const barActs = first ? `${iconBtn(' btn-ghost', 'remindTenant', `'${tid}'`, 'ui.rent.whatsapp', 'wa')}${w ? iconBtn(' btn-tonal', 'pay', `'${js(first.leaseId)}'`, 'ui.rent.record_payment', 'plus', ' data-rent-pay') : ''}` : '';
+    const payActs = first && w ? owing.slice(1).map(r => `<button type="button" class="btn btn-sm" data-rent-pay data-onclick="rentals.pay('${js(r.leaseId)}')">${et('ui.rent.collect_at', { place: c.placeOf(ix, r.unitId, r.unitLabel || '') })}</button>`).join('') : '';
     const current = lease ? d.charges.find(x => x.leaseId === lease.id && x.month === c.state.month) : null;
     const inc = lease ? increaseDue(lease, c.state.month) : { due: false };
     const meterBtn = lease && w && current && elecMode(lease) === 'meter' && (!current.electricity || c.isManager)
-        ? btn('', 'meter', `'${lid}'`, 'ui.rent.meter_reading', icon('bolt', 'i-sm')) : '';
+        ? btn(' btn-ghost', 'meter', `'${lid}'`, 'ui.rent.meter_reading', icon('bolt', 'i-sm')) : '';
+    const leaseMenu = [w ? btn(' btn-ghost', 'editLease', `'${lid}'`, 'ui.rent.update_rent') : '', meterBtn,
+        w ? btn(' btn-ghost tone-neg', 'moveOut', `'${lid}'`, 'ui.rent.move_out') : ''].filter(Boolean);
     const leaseCard = lease ? `<section class="panel panel-pad rent-box">
-            <h4 class="rent-section-title">${et('ui.rent.lease')}</h4>
+            <div class="rent-box-head"><h4 class="rent-section-title">${et('ui.rent.lease')}</h4>${leaseMenu.length ? `<details class="rent-menu rent-lease-menu"><summary class="btn btn-ghost btn-icon" aria-label="${et('ui.rent.more_actions')}">${icon('dots')}</summary><div class="panel rent-menu-list">${leaseMenu.join('')}</div></details>` : ''}</div>
             <div>${moneyInText(t('ui.rent.rent_terms', { amount: formatRupees(lease.rent), day: lease.dueDay }), lease.rent)} ${c.elecTag(lease)}</div>
             ${lease.startDate ? `<div class="rent-sub">${esc(c.sinceText(lease))}</div>` : ''}
             ${isMonth(lease.agreementEnd) ? `<div class="rent-sub">${et('ui.rent.agr_till', { month: monthLabel(lease.agreementEnd, lang) })}</div>` : ''}
             ${inc.due ? `<div class="notice info rent-increase">${icon('trend', 'i-sm')}<span class="grow">${moneyInText(t('ui.rent.increase_due', { pct: inc.pct, amount: formatRupees(inc.newRent) }), inc.newRent)}</span></div>` : ''}
-            <div class="rent-actions">${w ? btn('', 'editLease', `'${lid}'`, 'ui.rent.update_rent') : ''}${meterBtn}
-                ${w ? btn(' btn-ghost tone-neg', 'moveOut', `'${lid}'`, 'ui.rent.move_out') : ''}</div>
         </section>`
         : `<section class="panel panel-pad rent-box">${emptyState({ icon: 'home', title: `${t('ui.rent.no_unit')}.` })}${w ? btn('', 'moveIn', `'${tid}'`, 'ui.rent.let_unit') : ''}</section>`;
     return `<div class="rent-detail" data-tenant-detail="${esc(id)}">
         <div class="rent-detail-bar">${btn(' btn-ghost btn-sm', 'back', '', 'ui.nav.tenants', icon('chevL', 'i-sm'))}
-            ${menu.length ? `<details class="rent-menu"><summary class="btn btn-ghost btn-icon" aria-label="${et('ui.rent.more_actions')}">${icon('dots')}</summary><div class="panel rent-menu-list">${menu.join('')}</div></details>` : ''}</div>
+            <span class="rent-bar-acts">${barActs}${menu.length ? `<details class="rent-menu"><summary class="btn btn-ghost btn-icon" aria-label="${et('ui.rent.more_actions')}">${icon('dots')}</summary><div class="panel rent-menu-list">${menu.join('')}</div></details>` : ''}</span></div>
         <h3 class="rent-detail-title" id="rentDetailTitle" tabindex="-1">${esc(tn.name)}</h3>
         <div class="rent-sub">${tn.phone ? `${phones(tn)} · ` : ''}${lease ? esc(c.placeOf(ix, lease.unitId)) : et('ui.rent.no_unit')}</div>
         ${tn.notes ? `<div class="rent-sub">${esc(tn.notes)}</div>` : ''}
@@ -179,7 +181,7 @@ function renderTenant(d, id) {
             ${due.total > 0 ? `<div class="rent-entry-head"><span class="rent-owes">${moneyInText(t('ui.rent.owes', { amount: formatRupees(due.total) }), due.total)}</span><span>${statusOf(due)}</span></div>
                 <ul class="rent-months">${months}</ul>` : emptyState({ icon: 'check', tone: 'pos', title: t('ui.rent.no_rent_due') })}
             ${current?.adv > 0 ? `<div class="rent-sub">${moneyInText(t('ui.rent.adv_next', { amount: formatRupees(current.adv) }), current.adv)}</div>` : ''}
-            <div class="rent-actions">${payActs}${c.receiptsBtn(id)}${btn('', 'deposit', `'${tid}'`, 'ui.rent.dep_btn', icon('coins', 'i-sm'))}</div>
+            ${payActs ? `<div class="rent-actions">${payActs}</div>` : ''}
         </section>
         ${leaseCard}
     </div>`;
