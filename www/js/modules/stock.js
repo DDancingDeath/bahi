@@ -193,9 +193,9 @@ export class StockManager {
             }
 
             const catalogueItem = AppState.items.find(i => i.id === item.itemId);
-            // kg colour: red below zero (U-12, its words for screen readers), amber below the item's alert level, else green
+            // kg colour: red below zero (U-12, its words for screen readers), amber below the item's alert level, else plain ink (muted app palette)
             const low = lowKeys.has(item.itemId);
-            const tone = item.belowZero ? 'tone-neg' : low ? 'tone-warn' : 'tone-pos';
+            const tone = item.belowZero ? 'tone-neg' : low ? 'tone-warn' : '';
             const state = item.belowZero ? ` <span class="sr-only">${tx('ui.stock.below_zero_tag')}</span>`
                 : low ? ` <span class="sr-only">${tx('ui.stock.low_tag')}</span>` : '';
             if (item.belowZero) div.classList.add('stock-below-zero');

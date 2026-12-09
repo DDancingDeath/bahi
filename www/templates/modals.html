@@ -76,7 +76,7 @@
                 <p class="rates-unit-head" data-i18n="ui.items.rates_unit_heading">Rates (₹/kg)</p>
 
                 <div class="field" data-perm="purchaseRates">
-                    <label data-i18n="ui.modals.purchase_rates_kg">Purchase</label>
+                    <label class="kind-label"><span class="kind-dot kind-purchase" aria-hidden="true"></span><span data-i18n="ui.modals.purchase_rates_kg">Purchase</span></label>
                     <div class="item-modal-rates">
                         <div id="itemModalPurchaseRates" class="rates-container"></div>
                         <button type="button" class="btn btn-tonal btn-icon" data-onclick="items.addModalRate('purchase')" aria-label="Add rate" data-i18n-aria-label="ui.items.add_item"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
@@ -84,18 +84,18 @@
                 </div>
 
                 <div class="field">
-                    <label data-i18n="ui.modals.wholesale_rates_kg">Wholesale</label>
+                    <label class="kind-label"><span class="kind-dot kind-retail" aria-hidden="true"></span><span data-i18n="ui.modals.retail_sale_rates_kg">Retail</span></label>
                     <div class="item-modal-rates">
-                        <div id="itemModalWholesaleRates" class="rates-container"></div>
-                        <button type="button" class="btn btn-tonal btn-icon" data-onclick="items.addModalRate('wholesale')" aria-label="Add rate" data-i18n-aria-label="ui.items.add_item"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
+                        <div id="itemModalSaleRates" class="rates-container"></div>
+                        <button type="button" class="btn btn-tonal btn-icon" data-onclick="items.addModalRate('sale')" aria-label="Add rate" data-i18n-aria-label="ui.items.add_item"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
                     </div>
                 </div>
 
                 <div class="field">
-                    <label data-i18n="ui.modals.retail_sale_rates_kg">Retail</label>
+                    <label class="kind-label"><span class="kind-dot kind-wholesale" aria-hidden="true"></span><span data-i18n="ui.modals.wholesale_rates_kg">Wholesale</span></label>
                     <div class="item-modal-rates">
-                        <div id="itemModalSaleRates" class="rates-container"></div>
-                        <button type="button" class="btn btn-tonal btn-icon" data-onclick="items.addModalRate('sale')" aria-label="Add rate" data-i18n-aria-label="ui.items.add_item"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
+                        <div id="itemModalWholesaleRates" class="rates-container"></div>
+                        <button type="button" class="btn btn-tonal btn-icon" data-onclick="items.addModalRate('wholesale')" aria-label="Add rate" data-i18n-aria-label="ui.items.add_item"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
                     </div>
                 </div>
 

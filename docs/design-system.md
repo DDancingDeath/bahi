@@ -299,14 +299,29 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   `moneyInText(text, amounts, opts)` (`components.js`) draws the figure (or an array of figures, found in order) inside a
   translated sentence with `moneyHtml` (`opts` as `formatRupees`, e.g. the preset `'rate'`; a missing amount
   leaves its text as it is).
-- **Rates and Stock (5.6)**: Rates is a `.table` in a panel (purchase / retail / wholesale headers carry their `.mode-dot`,
-  rates in ink), Export / Import / Add item as buttons (Add item primary), a `.search-field`, archived items a `.tag` (row greyed, `.is-archived`). Since 2026-12-04 the Rates `.table` is the same on phones (Item | Buy | Retail | Wholesale, rate cells and their headers on the `--mode-*-soft` tints, sticky header row; it fits a 360 px phone: `table-layout: fixed` 34/22/22/22 %, numbers only with "₹/kg" once under Item (`.rates-unit-cap`), one `.rate-line` per rate, names clamped to two lines (`.rates-name-text`); only below ~340 px it scrolls sideways inside `.rates-scroll`; rows focusable with Enter); Show archived and A–Z order are checkboxes in a `details.menu` ⋯ beside the search (dot while on).
+- **Rates and Stock (5.6)**: Items & rates looks and works like Insights › Items (D-059, 9 Dec 2026): one control row
+  (`.search-field`, a `details.menu` ⋯ with Show archived, A–Z order, Export and Import, a dot on ⋯ while an option is on,
+  and a tonal `+` icon button for Add item; no row of big buttons), then Insights' own table (`.table.ins-tbl` in a panel;
+  `.rates-page` shares the `.ins-tbl` rules in `insights.css`): one line a row, no column fills, the item column sticky
+  (`.rates-name`), numbers only with "₹/kg" once beside Item (`.rates-unit-cap`); a rate cell is the first preset rate
+  (Billing's default) and a muted `+N` (`.rates-plus`, `rateSummary()` in `utils/item-catalog.js`), "—" for none; archived
+  items a `.tag` (row greyed, `.is-archived`); rows focusable with Enter. A tap opens the item's one page (Insights › item,
+  `insights.openItem(id, 'rates')`; ‹ returns to Items & rates): its Rates panel lists every preset per kind in a
+  `.table.ins-mini` with **Edit rate ›**, which, like Stock history, opens the item sheet over the page. A role without the
+  item page gets the sheet. The sheet's rate boxes are plain input-coloured fields (`.rate-group`: `--input-bg`,
+  `--input-border`, focus ring); only the label carries the kind's dot.
+  **Kind colours (one source).** Buy / Retail / Wholesale on data (rate chart lines and their legend, the item page's
+  and item sheet's `.kind-dot`) are `--chart-purchase` / `--chart-retail` / `--chart-wholesale` (`variables.css`, light and
+  dark). They are small accents only: a dot or a chart line, never a column, cell or panel fill. The bill mode's identity in
+  Billing, History and Today stays the `.mode-dot` (`--mode-purchase` / `--mode-sale` / `--mode-wholesale`; their `-soft`
+  tints are pale, used only for a selected mode). Purchase and Retail agree in hue (blue / green); Wholesale is amber on data
+  and violet as a mode: an open owner question (D-059).
   Stock: Stock | Adjust | Not selling is a `.seg` (short names, one line at 320 px); then one summary line (items · kg ·
   ≈₹, ⓘ for how the value is worked out), one row with the `.search-field` and a compact ghost chip "⚠ N ▾" (only when
   N > 0; red with an item below zero, else amber; `aria-expanded` / `aria-controls`, as History's search + Filters) that
   opens the Needs attention panel full width below the row, closed by default (the doubtful-rate line with ⓘ and Open ›,
   then the low / below-zero items with kg right-aligned, the alert level once behind ⓘ), then the list; items and dead stock are `.row`s in a panel (`[data-stock-item]` is the hook; name and ₹/kg
-  left, kg at one decimal in green / amber when low / red below zero and ≈₹ right; an unmatched bucket takes a tone on its
+  left, kg at one decimal in ink / amber when low / red below zero and ≈₹ right; an unmatched bucket takes a tone on its
   note and kg); the adjustment form is a panel of `.field`s with kg and ₹ … /kg as `.adorn`, the reason a `<select>` on one row with the note, current stock and average
   rate as `.metrics`; adjustments are panels (`[data-history-item]` hook). Sections switch with `hidden`.
 - **History (5.4a, C4)**: a bill is a `.row` (`[data-history-item][data-bill-row]` is the hook, also on Wholesale's recent bills); consecutive rows join into one panel with hairlines. The bill number has its `.mode-dot` (no side stripe), number and amount in ink; online / cash / due are `.tag`s (the Due tag ages with `dueTone`). Table View and the other desktop lists (Day labour, Rate trends, Recurring bills, Crew) are `.table`s. Bill details are one `.panel`: the head (party, total, then Paid / Due as plain `--ink-2` text, never tinted chips), then weights, items, totals (Labour in ink) and payment as `.bill-view-sec` sections under hairlines; item names follow the item-name language (`lineItemIdentity`), and a weight never wraps inside its number.

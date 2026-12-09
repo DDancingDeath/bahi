@@ -79,6 +79,14 @@
     <!-- Item page: headline, the Rate trends view (actual vs set rate, kg bought and sold), profit by month, busy months, buyers and suppliers, links -->
     <section class="ins-section" data-insights-pane="item" hidden>
         <div class="panel metrics ins-headline" id="insightsItemHead" data-metric="I13"></div>
+        <!-- The item's preset rates (Items & rates): every preset per kind, Edit rate opens the item sheet -->
+        <div class="panel panel-pad ins-rates" id="insightsItemRatesCard" hidden>
+            <div class="ins-rates-head">
+                <h3 class="section-title" data-i18n="ui.items.rates_unit_heading">Rates (₹/kg)</h3>
+                <button type="button" class="btn btn-ghost btn-sm" id="insightsItemEditRates" data-onclick="insights.editRates()"><span data-i18n="ui.insights.link_rate">Edit rate</span> ›</button>
+            </div>
+            <table class="table ins-mini ins-rates-tbl" id="insightsItemRates"></table>
+        </div>
         <p class="ins-busy" id="insightsItemBusy" data-metric="I5" hidden></p>
         <div class="ins-host" id="insightsTrendsHost"></div>
         <div class="panel panel-pad ins-half" id="insightsItemProfitCard" data-perm="profit">

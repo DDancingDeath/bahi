@@ -984,3 +984,10 @@ body:has(> .auth-screen:not([style*="none"])) .shell-notice {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Kind dot: Buy / Retail / Wholesale as the rate chart draws them (--chart-purchase|retail|wholesale), on the item
+   page and the item sheet; a small accent, never a fill. (.mode-dot is the bill mode's identity in Billing / History.) */
+.kind-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: var(--r-round); background: var(--ink-3); }
+.kind-dot.kind-purchase { background: var(--chart-purchase); }
+.kind-dot.kind-retail { background: var(--chart-retail); }
+.kind-dot.kind-wholesale { background: var(--chart-wholesale); }

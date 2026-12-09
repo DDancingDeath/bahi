@@ -22,7 +22,7 @@ import { FirebaseService } from './firebase/firestore-service.js';
 import { userProfile, saveOwnSavedRanges, saveOwnLang, pendingProfileCount } from './firebase/repos/users.js';
 import { setPendingJoins, resetOwnerAlerts } from './utils/owner-alerts.js';
 import { syncSavedRangesOnSignIn } from './utils/saved-ranges.js';
-import { on, REFRESH, READS_ALERT } from './utils/events.js';
+import { on, REFRESH, READS_ALERT, ITEMS_EDITED } from './utils/events.js';
 import { backgroundReadsAllowed, getQuotaStatus } from './firebase/firestore-meter.js';
 import { ItemsManager } from './modules/items.js';
 import { PrinterService, printerManager, loadReceiptDrawing } from './services/printer.js';
@@ -234,6 +234,8 @@ function scheduleOwnerReminders() {
 // here because their modules are imported only on first use.
 on(REFRESH.money, () => loadMoney().then(m => m.render()));
 on(REFRESH.insights, () => loadInsights().then(m => m.render()));
+// An item saved from its page's sheet: that page redraws its rates (only when Insights is already loaded)
+on(ITEMS_EDITED, () => insights?.renderItemRates());
 on(REFRESH.statements, () => loadStatements().then(m => m.render()));
 
 // Read meter alerts (#159) become TIP SessionReads failures, which reach the daily tip-auto issues.
@@ -1596,7 +1598,7 @@ window.app = {
         init: (route) => loadInsights().then(m => m.init(route))
             .catch(e => console.warn('Insights not loaded:', e?.message || e)),
         ...Object.fromEntries(['setSection', 'setPreset', 'step', 'setPartyKind', 'render', 'setSearch', 'setSort', 'setChip', 'setPartySearch', 'setPartySort',
-            'openItem', 'openParty', 'back', 'itemLink', 'partyLink', 'setCompare', 'applyDates', 'applySaved', 'saveRange', 'removeRange', 'toggleCompare']
+            'openItem', 'openParty', 'back', 'itemLink', 'editRates', 'partyLink', 'setCompare', 'applyDates', 'applySaved', 'saveRange', 'removeRange', 'toggleCompare']
             .map(name => [name, (...args) => loadInsights().then(m => m[name](...args))]))
     },
 

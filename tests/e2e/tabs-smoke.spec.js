@@ -309,7 +309,7 @@ for (const role of A) {
                         await expect(page.locator('#items')).toBeVisible();
                         await expect(page.locator('#rtRatesSection')).toBeHidden();
                     });
-                    await test.step('Items & rates: search and ⋯ on one line; the ⋯ holds Show archived and A–Z order', async () => {
+                    await test.step('Items & rates: search, ⋯ and + on one line; the ⋯ holds Show archived, A–Z order, Export and Import (D-059)', async () => {
                         const search = await page.locator('#items .rates-tools > .search-field').boundingBox();
                         const more = page.locator('#itemsOptionsMenu > summary');
                         const moreBox = await more.boundingBox();
@@ -319,6 +319,7 @@ for (const role of A) {
                         await expect(more).toHaveAttribute('aria-expanded', 'true');
                         await expect(page.locator('#itemsShowArchived')).toBeVisible();
                         await expect(page.locator('#itemsSortAz')).toBeVisible();
+                        await expect(page.locator('#itemsActionButtons button')).toHaveCount(2);
                         await page.keyboard.press('Escape');
                         await expect(page.locator('#itemsShowArchived')).toBeHidden();
                     });

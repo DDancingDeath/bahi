@@ -3340,6 +3340,13 @@ body:has(> .auth-screen:not([style*="none"])) .shell-notice {
   white-space: nowrap;
 }
 
+/* Kind dot: Buy / Retail / Wholesale as the rate chart draws them (--chart-purchase|retail|wholesale), on the item
+   page and the item sheet; a small accent, never a fill. (.mode-dot is the bill mode's identity in Billing / History.) */
+.kind-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: var(--r-round); background: var(--ink-3); }
+.kind-dot.kind-purchase { background: var(--chart-purchase); }
+.kind-dot.kind-retail { background: var(--chart-retail); }
+.kind-dot.kind-wholesale { background: var(--chart-wholesale); }
+
 /* ---- css/loading.css ---- */
 /* The full-screen spinner, for blocking saves only: above any stack of page dialogs, below the confirms */
 .app-loading {
@@ -4393,21 +4400,8 @@ body:not(.biz-rentals) .bottom-nav-item[data-rent-bar],
 }
 
 /* ---- css/items.css ---- */
-/* Rates page (5.6): actions, search and options, the rates table */
-.rates-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  margin-bottom: var(--sp-4);
-}
-
-.rates-actions > .btn {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-}
-
-/* Search and its ⋯ (Show archived, A–Z order) on one line (2026-12-04) */
+/* Rates page (5.6): one control row, then the rates table */
+/* Search, ⋯ (Show archived, A–Z order, Export, Import) and + on one line, as Insights › Items */
 .rates-tools {
   display: flex;
   align-items: center;
@@ -4439,6 +4433,22 @@ body:not(.biz-rentals) .bottom-nav-item[data-rent-bar],
   display: none;
 }
 
+.rates-menu-actions {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--sp-1);
+  border-top: 1px solid var(--line);
+  padding-top: var(--sp-1);
+}
+
+.rates-menu-actions > .btn {
+  justify-content: flex-start;
+}
+
+.rates-menu-actions[hidden] {
+  display: none;
+}
+
 .rates-option {
   display: flex;
   align-items: center;
@@ -4457,10 +4467,6 @@ body:not(.biz-rentals) .bottom-nav-item[data-rent-bar],
 .rates-unit {
   color: var(--ink-2);
   font-weight: var(--w-regular);
-}
-
-.rates-table .rates-name {
-  font-weight: var(--w-strong);
 }
 
 .rates-table .rates-figs {
@@ -4524,23 +4530,12 @@ body:not(.biz-rentals) .bottom-nav-item[data-rent-bar],
   gap: var(--sp-1);
   padding: 0 0 0 var(--sp-2);
   border-radius: var(--r-control);
-  border: 2px solid;
-  transition: all var(--dur-2) var(--ease);
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
 }
 
-.rate-group:has(.rate-input.purchase) {
-  border-color: var(--accent-text);
-  background: var(--mode-purchase-soft);
-}
-
-.rate-group:has(.rate-input.wholesale) {
-  border-color: var(--mode-wholesale);
-  background: var(--mode-wholesale-soft);
-}
-
-.rate-group:has(.rate-input.sale) {
-  border-color: var(--positive);
-  background: var(--mode-sale-soft);
+.rate-group:focus-within {
+  border-color: var(--focus-ring);
 }
 
 .rates-container .rate-group > .rate-input {
@@ -4569,7 +4564,7 @@ body:not(.biz-rentals) .bottom-nav-item[data-rent-bar],
 
 /* Remove (ghost ×) inside a rate chip; Add (+) is a tonal icon button after the chips */
 .rate-group > .btn-icon {
-  color: var(--negative);
+  color: var(--ink-3);
 }
 
 /* The rates' unit, said once above the rate groups */
@@ -4600,126 +4595,62 @@ body:not(.biz-rentals) .bottom-nav-item[data-rent-bar],
   display: none;
 }
 
-/* The rates table (2026-12-04): Item | Buy | Retail | Wholesale fits a 360 px phone. Fixed columns (34/22/22/22 %),
-   numbers only (₹/kg said once, under "Item"), one rate per line, names wrap to two lines; the header row stays in
-   view. Below ~340 px the table keeps 310 px and scrolls sideways inside its panel (touch, trackpad, Shift+wheel),
-   never the page. */
-.rates-scroll {
-  max-height: 70vh;
-  overflow: auto;
-  overscroll-behavior-x: contain;
-  touch-action: pan-x pan-y;
-}
 
-.rates-table {
-  width: 100%;
-  min-width: 310px;
-  table-layout: fixed;
-}
-
-.rates-table .rates-col-name { width: 34%; }
-
-.rates-table .rates-col-buy,
-.rates-table .rates-col-retail,
-.rates-table .rates-col-wholesale {
-  width: 22%;
-  text-align: right;
-}
-
-.rates-table th,
-.rates-table td {
-  height: auto;
-  padding: var(--sp-2) var(--sp-1);
-  white-space: normal;
-  overflow-wrap: anywhere;
-  vertical-align: top;
-}
-
+/* The rates table is Insights' table (.ins-tbl, insights.css): one line a row, header and row height as there, no
+   column fills, the item column stays in view when the table scrolls sideways. A cell shows the first preset rate
+   (Billing's default) and "+N" for the others; the item page lists them all. */
 .rates-table .rates-col-name,
-.rates-table .rates-name {
-  padding-left: var(--sp-2);
-}
-
-/* Each rate header is tinted as its column (no dot: the label must fit 22 %) */
-.rates-table thead .rates-col-buy,
-.rates-table thead .rates-col-retail,
-.rates-table thead .rates-col-wholesale {
-  white-space: nowrap;
-  overflow-wrap: normal;
-}
-
-.rates-unit-cap {
-  display: block;
-  color: var(--ink-3);
-  font-size: var(--fs-caption);
-  font-weight: var(--w-regular);
-}
-
-/* One rate per line, tight */
-.rates-table .rate-line {
-  display: block;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-
-/* The name: at most two lines (the full name is its title) */
-.rates-name-text {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-/* The empty / no-match row wraps */
-.rates-table td[colspan] {
-  white-space: normal;
-}
-
-.rates-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-raised);
-  background: var(--panel-bg);
-}
-
 .rates-table .rates-name {
   position: sticky;
   left: 0;
   z-index: var(--z-base);
   background: var(--panel-bg);
-  color: var(--ink);
-  font-size: var(--fs-body);
-  white-space: normal;
-  border-bottom: 1px var(--rule-style) var(--line);
 }
 
 .rates-table thead .rates-col-name {
-  left: 0;
-  z-index: var(--z-sticky);
+  z-index: var(--z-raised);
 }
 
 .rates-table tbody tr:hover > .rates-name {
   background: var(--surface-2);
 }
 
-.rates-table .rates-col-buy { background: var(--mode-purchase-soft); }
-.rates-table .rates-col-retail { background: var(--mode-sale-soft); }
-.rates-table .rates-col-wholesale { background: var(--mode-wholesale-soft); }
+.rates-unit-cap {
+  color: var(--ink-3);
+  font-size: var(--fs-caption);
+  font-weight: var(--w-regular);
+}
 
-/* Header cells: the same tint over the panel colour (a dark theme's tint is see-through; the header is sticky) */
-.rates-table thead .rates-col-buy { background: linear-gradient(var(--mode-purchase-soft), var(--mode-purchase-soft)), var(--panel-bg); }
-.rates-table thead .rates-col-retail { background: linear-gradient(var(--mode-sale-soft), var(--mode-sale-soft)), var(--panel-bg); }
-.rates-table thead .rates-col-wholesale { background: linear-gradient(var(--mode-wholesale-soft), var(--mode-wholesale-soft)), var(--panel-bg); }
+.rates-plus {
+  margin-left: var(--sp-1);
+  color: var(--ink-3);
+  font-size: var(--fs-caption);
+}
 
-.rates-table tr.is-archived > .rates-name,
-.rates-table tr.is-archived > .rates-figs {
+.rates-table td[colspan] {
+  white-space: normal;
+}
+
+.rates-table tr.is-archived > td {
   color: var(--ink-3);
 }
 
 .rates-table tr.is-clickable:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
+}
+
+/* The item sheet's rate labels: the kind's .kind-dot (as the item page and its rate chart), the boxes stay neutral */
+.kind-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.rates-scroll {
+  overflow-x: auto;
+  border-radius: inherit;
+  overscroll-behavior-x: contain;
 }
 
 /* ---- css/billing.css ---- */
@@ -11818,17 +11749,17 @@ div.ins-wide,
 .ins-controls > .ins-kind { flex: 0 0 auto; }
 .ins-chips { display: flex; flex: var(--ins-chips-flex, 1 1 100%); flex-wrap: nowrap; gap: var(--sp-2); overflow-x: auto; }
 .ins-chips > .chip { flex: none; }
-.ins-page .ins-tbl { font-size: var(--fs-sm); }
-.ins-page .ins-tbl th,
-.ins-page .ins-tbl td { height: auto; padding: var(--sp-2); vertical-align: middle; white-space: nowrap; }
-.ins-page .ins-tbl .ins-name { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; }
-.ins-page .ins-tbl .ins-cmp { font-size: var(--fs-caption); }
+:is(.ins-page, .rates-page) .ins-tbl { font-size: var(--fs-sm); }
+:is(.ins-page, .rates-page) .ins-tbl th,
+:is(.ins-page, .rates-page) .ins-tbl td { height: auto; padding: var(--sp-2); vertical-align: middle; white-space: nowrap; }
+:is(.ins-page, .rates-page) .ins-tbl .ins-name { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; }
+:is(.ins-page, .rates-page) .ins-tbl .ins-cmp { font-size: var(--fs-caption); }
 @media (max-width: 599.98px) {
-  .ins-page .ins-tbl th,
-  .ins-page .ins-tbl td { padding-inline: var(--sp-1); }
-  .ins-page .ins-tbl th:first-child,
-  .ins-page .ins-tbl td:first-child { padding-left: var(--sp-2); }
-  .ins-page .ins-tbl .ins-name { max-width: 6.5rem; }
+  :is(.ins-page, .rates-page) .ins-tbl th,
+  :is(.ins-page, .rates-page) .ins-tbl td { padding-inline: var(--sp-1); }
+  :is(.ins-page, .rates-page) .ins-tbl th:first-child,
+  :is(.ins-page, .rates-page) .ins-tbl td:first-child { padding-left: var(--sp-2); }
+  :is(.ins-page, .rates-page) .ins-tbl .ins-name { max-width: 6.5rem; }
   .ins-controls > .ins-sort:not([multiple]):not([size]) { max-width: 32%; }
 }
 .ins-flag { color: var(--warning); }
@@ -11982,6 +11913,16 @@ div.ins-wide,
 .bank-book tbody tr[role="button"] { cursor: pointer; }
 .ins-tick-first { text-anchor: start; }
 .ins-tick-last { text-anchor: end; }
+
+/* Item page: the item's preset rates, one line per kind; the kind's colour only as a .kind-dot (the rate chart's line colour) */
+.ins-rates-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.ins-rates-head > .section-title { margin: 0; }
+.ins-page .ins-rates-tbl { margin: 0; }
+.ins-page .ins-rates-tbl .ins-ratekind { width: 1%; padding-right: var(--sp-4); color: var(--ink-2); white-space: nowrap; }
+.ins-page .ins-rates-tbl .ins-ratekind > .kind-dot { margin-right: var(--sp-2); }
+.ins-page .ins-rates-tbl tr:last-child > td { border-bottom: 0; }
+.ins-page .ins-rates-tbl .ins-ratevals { white-space: normal; font-variant-numeric: tabular-nums; }
+.ins-ratevals > span + span::before { content: ' · '; color: var(--ink-3); }
 
 /* ---- css/desktop.css ---- */
 /* ==================== DESKTOP LAYOUT (wide screens only) ====================

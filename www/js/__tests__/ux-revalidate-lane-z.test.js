@@ -79,8 +79,8 @@ test('F07: on desktop the Day report buttons take the row, so "I corrected" is n
 
 test('F25 (D-052): on a phone the items table is one line a row, numbers never wrap, the name cut short', () => {
     const css = read('css/insights.css');
-    expect(css).toMatch(/\.ins-page \.ins-tbl td \{[^}]*white-space: nowrap/);
-    expect(css).toMatch(/\.ins-page \.ins-tbl \.ins-name \{[^}]*text-overflow: ellipsis/);
+    expect(css).toMatch(/:is\(\.ins-page, \.rates-page\) \.ins-tbl td \{[^}]*white-space: nowrap/);
+    expect(css).toMatch(/:is\(\.ins-page, \.rates-page\) \.ins-tbl \.ins-name \{[^}]*text-overflow: ellipsis/);
 });
 
 describe('F63: skeleton()', () => {
