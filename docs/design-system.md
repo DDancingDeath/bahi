@@ -426,7 +426,10 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   series with its swatch (`.tc-sw-<colour>`); a tap shows or hides it (one always stays on, `aria-pressed`), the value axis
   rescales to the series shown, the tooltip names only them, and the choice is kept per chart for the visit. Several
   amounts of one period are bars side by side (Sales | Purchases) or stacked when they add up (Cash | Online; the tooltip
-  adds the total). Two views of one card are a `.seg` switch beside its title (Sales & purchases | Profit, In | Out).
+  adds the total). Two views of one card are a `.seg` switch beside its title (Out | In); a figure the owner reads on its own
+  gets its own card instead (Profit by month, Sales & purchases by month, D-065). A stack with many parts (Spending by
+  month) shows the top 5 + Other as chips; a series that is not part of the total (`apart`, Withdrawals) is drawn outlined
+  (`outline`) and listed after the tooltip's Total. A series may carry its own `label` (a category name) instead of a `labelKey`.
 - **Tones** for text written by scripts: `.tone-pos`, `.tone-neg`, `.tone-warn`, `.tone-info`,
   `.tone-muted`, instead of inline colours.
 

@@ -149,6 +149,17 @@ div.ins-wide,
 .tc-sw-sign { background: var(--positive); }
 .tc-sw-muted { background: var(--ink-3); }
 .tc-sw-accent { background: var(--accent); }
+.tc-sw-c1 { background: var(--chart-c1); }
+.tc-sw-c2 { background: var(--chart-c2); }
+.tc-sw-c3 { background: var(--chart-c3); }
+.tc-sw-c4 { background: var(--chart-c4); }
+.tc-sw-c5 { background: var(--chart-c5); }
+.tc-sw-other { background: var(--chart-other); }
+.tc-sw-labour { background: var(--chart-labour); }
+.tc-sw-crew { background: var(--chart-crew); }
+.tc-sw-personal { background: var(--chart-personal); }
+/* Withdrawals are not spending: outlined, as on the chart */
+.tc-sw-withdrawal { background: transparent; border: 1.5px solid var(--chart-withdrawal); box-sizing: border-box; }
 
 /* Money (D-050): the label and its ⓘ on one line over the headline; tables of figures; collapsed blocks */
 .hero-head { display: flex; align-items: center; gap: var(--sp-1); }

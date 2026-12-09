@@ -53,29 +53,28 @@
             <!-- The period's figures with ▲▼ against the previous period (or last year, or a period B); no table (D-050) -->
             <div class="panel mp-deltas" id="moneyProfitRows"></div>
             <div class="ins-caveats" id="moneyCashCaveats"></div>
-            <!-- One chart card, two views: Sales & purchases | Profit (D-050) -->
+            <!-- Two chart cards (D-065): Profit by month, then Sales & purchases by month; one Build month history prompt under both -->
+            <div data-perm="profit" id="moneyProfitCard">
+                <h3 class="section-title" data-i18n="ui.money.profit_by_month">Profit by month</h3>
+                <div class="panel panel-pad"><div class="tc" id="moneyProfitChart" data-metric="M11"></div></div>
+            </div>
             <div>
-                <div class="mp-chart-head"><h3 class="section-title" data-i18n="ui.money.trend_title">By month</h3>
-                    <div class="seg mp-switch" role="group" aria-label="Chart" data-i18n-aria-label="ui.money.chart_view">
-                        <button type="button" data-view="trend:sales" aria-pressed="true" data-i18n="ui.money.view_sales">Sales &amp; purchases</button>
-                        <button type="button" data-view="trend:profit" aria-pressed="false" data-i18n="ui.money.view_profit">Profit</button>
-                    </div></div>
+                <h3 class="section-title" data-i18n="ui.money.sales_by_month">Sales &amp; purchases by month</h3>
                 <div class="panel panel-pad">
                     <div class="tc" id="moneySalesChart" data-metric-ref="M16"></div>
-                    <div class="tc" id="moneyProfitChart" data-metric="M11" hidden></div>
                     <div class="ins-build" id="moneyBuildHistory"></div>
                 </div>
             </div>
-            <!-- Money in and out by day, cash and online stacked: In | Out (D-050) -->
+            <!-- Money in and out by day, cash and online stacked: Out | In, Out first (D-050, D-065) -->
             <div>
                 <div class="mp-chart-head"><h3 class="section-title" data-i18n="ui.money.cash_by_day">Money in and out by day</h3>
                     <div class="seg mp-switch" role="group" aria-label="Chart" data-i18n-aria-label="ui.money.chart_view">
-                        <button type="button" data-view="flow:in" aria-pressed="true" data-i18n="ui.money.view_in">In</button>
-                        <button type="button" data-view="flow:out" aria-pressed="false" data-i18n="ui.money.view_out">Out</button>
+                        <button type="button" data-view="flow:out" aria-pressed="true" data-i18n="ui.money.view_out">Out</button>
+                        <button type="button" data-view="flow:in" aria-pressed="false" data-i18n="ui.money.view_in">In</button>
                     </div></div>
                 <div class="panel panel-pad">
-                    <div class="tc" id="moneyInChart" data-metric="M14"></div>
-                    <div class="tc" id="moneyOutChart" data-metric-ref="M13" hidden></div>
+                    <div class="tc" id="moneyOutChart" data-metric-ref="M13"></div>
+                    <div class="tc" id="moneyInChart" data-metric="M14" hidden></div>
                 </div>
             </div>
             <!-- How we got here (owner, 8 Dec): the profit ladder behind one tap; its rows still open their sheets -->
@@ -120,6 +119,11 @@
             <div>
                 <h3 class="section-title" data-i18n="ui.money.by_category">By category</h3>
                 <div class="panel mp-figs" data-metric-ref="M4" id="moneyCategories"></div>
+            </div>
+            <!-- Spending by month, stacked by category (SP-CHART, D-065) -->
+            <div>
+                <h3 class="section-title" data-i18n="ui.money.spending_by_month">Spending by month</h3>
+                <div class="panel panel-pad"><div class="tc" id="moneySpendChart" data-metric-ref="M4"></div></div>
             </div>
             <div data-perm="personalExpenses">
                 <div class="panel">

@@ -26,11 +26,14 @@ const isDesktop = () => typeof matchMedia === 'function' && matchMedia('(min-wid
 const COLOR_TOKENS = { pos: '--positive', neg: '--negative', muted: '--ink-3', accent: '--accent' };
 const colorOf = (name, v) => token(name === 'sign' ? (v < 0 ? '--negative' : '--positive') : COLOR_TOKENS[name] || `--chart-${name}`);
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+/** A series' name: its own (a category's) or its catalogue key's. */
+const seriesName = (s) => s.label ?? t(s.labelKey);
 
 /**
  * A chart in `spec.id` (an element id). A point: {key, start, end, gran, values: {seriesId: ?number}} (bars over
  * [start, end)); for a line, start = end = the instant.
- * @param {{id: string, kind: 'group'|'stack'|'line', labelKey: string, series: Array<{id: string, labelKey: string, color: string, off?: boolean}>,
+ * A series has a catalogue `labelKey` or its own `label`; `apart` keeps it out of a stack's total, `outline` draws it outlined.
+ * @param {{id: string, kind: 'group'|'stack'|'line', labelKey: string, series: Array<{id: string, labelKey?: string, label?: string, color: string, off?: boolean, apart?: boolean, outline?: boolean}>,
  *   chips?: Array<string>, defaultChip?: string, minSpan?: number, date: (p: Object) => string,
  *   onOpen?: ?((p: Object) => void)}} spec
  */
@@ -233,11 +236,15 @@ export function createTimeChart(spec) {
         tipModel(p) {
             const visible = this.visible();
             const shown = spec.series.filter(s => visible.has(s.id) && finite(p.values?.[s.id]));
-            const lines = shown.map(s => `${t(s.labelKey)} ${moneyText(p.values[s.id], 'signed')}`);
-            if (spec.kind === 'stack' && shown.length > 1) {
-                const total = stackTotal(shown.map(s => p.values[s.id]));
+            const line = (s) => `${seriesName(s)} ${moneyText(p.values[s.id], 'signed')}`;
+            // A series kept apart (Withdrawals on Spending) is not in the stack's total; its line comes after it
+            const inTotal = shown.filter(s => !s.apart);
+            const lines = inTotal.map(line);
+            if (spec.kind === 'stack' && inTotal.length > 1) {
+                const total = stackTotal(inTotal.map(s => p.values[s.id]));
                 lines.push(t('ui.money.tip_total', { amount: moneyText(total, 'signed') }));
             }
+            lines.push(...shown.filter(s => s.apart).map(line));
             return { date: spec.date(p), lines };
         },
 
@@ -378,7 +385,20 @@ export function createTimeChart(spec) {
                         const side = v >= 0 ? 0 : 1;
                         const from = stackEnds(series.slice(0, i).map(x => p.values?.[x.id]))[side];
                         const end = stackEnds(series.slice(0, i + 1).map(x => p.values?.[x.id]))[side];
-                        ctx.fillRect(left, Math.min(y(from), y(end)), barW, Math.max(1, Math.abs(y(end) - y(from))));
+                        const top = Math.min(y(from), y(end));
+                        const hgt = Math.max(1, Math.abs(y(end) - y(from)));
+                        if (s.outline) {
+                            // Outlined, a faint fill: not counted with the rest (Withdrawals)
+                            const alpha = ctx.globalAlpha;
+                            ctx.globalAlpha = alpha * 0.2;
+                            ctx.fillRect(left, top, barW, hgt);
+                            ctx.globalAlpha = alpha;
+                            ctx.strokeStyle = ctx.fillStyle;
+                            ctx.lineWidth = 1.5;
+                            ctx.strokeRect(left + 0.75, top + 0.75, Math.max(0, barW - 1.5), Math.max(0, hgt - 1.5));
+                        } else {
+                            ctx.fillRect(left, top, barW, hgt);
+                        }
                     } else {
                         ctx.fillRect(left + i * barW + (n > 1 ? 0.5 : 0), Math.min(y(v), base), Math.max(1, barW - (n > 1 ? 1 : 0)), Math.max(1, Math.abs(y(v) - base)));
                     }

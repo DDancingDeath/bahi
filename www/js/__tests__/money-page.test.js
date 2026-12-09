@@ -23,7 +23,7 @@ import { formatAmount, formatRupees, moneyText } from '../utils/money.js';
 import { runNumberChecks } from '../utils/number-checks.js';
 import { numberCheckFlags } from '../utils/number-check-flags.js';
 import { createFakeFirestore } from './__mocks__/fake-firestore.js';
-import { resetSeriesForTests } from '../ui/chart-series.js';
+import { resetSeriesForTests, visibleSeries, toggleSeries } from '../ui/chart-series.js';
 import { toLocalISODate, formatDay } from '../utils/dates.js';
 import { CashManagementManager } from '../modules/cash-management.js';
 
@@ -593,9 +593,18 @@ describe('taps, caveats and checks', () => {
         expect(getInsightsContext().preset).toBe('range:2026-10-05:2026-10-05');
         expect(document.getElementById('moneyPeriodLabel').textContent).toMatch(/5 Oct/);
         setInsightsContext({ preset: 'this-month' });
-        MoneyManager.setView('trend', 'profit');
+        // Two cards (D-065): Profit by month first, then Sales & purchases by month, both shown; no switch between them
+        const cards = [...document.querySelectorAll('#moneyProfit .tc')].map(el => el.id);
+        expect(cards.slice(0, 2)).toEqual(['moneyProfitChart', 'moneySalesChart']);
         expect(document.getElementById('moneyProfitChart').hidden).toBe(false);
-        expect(document.getElementById('moneySalesChart').hidden).toBe(true);
+        expect(document.getElementById('moneySalesChart').hidden).toBe(false);
+        expect(document.querySelector('#money [data-view^="trend:"]')).toBeNull();
+        expect(document.querySelectorAll('#money #moneyBuildHistory').length).toBe(1);
+        // Out | In, Out first and shown (D-065)
+        expect([...document.querySelectorAll('#money [data-view^="flow:"]')].map(b => [b.dataset.view, b.getAttribute('aria-pressed')]))
+            .toEqual([['flow:out', 'true'], ['flow:in', 'false']]);
+        expect(document.getElementById('moneyOutChart').hidden).toBe(false);
+        expect(document.getElementById('moneyInChart').hidden).toBe(true);
         const profit = MoneyManager.chart('profit');
         const sep = profit.data.points.find(p => p.key === '2026-09');
         expect(profit.tipModel(sep).date).toBe('Sep 2026');
@@ -603,7 +612,6 @@ describe('taps, caveats and checks', () => {
         profit.spec.onOpen(sep);
         expect(getInsightsContext().preset).toBe('month:2026-09');
         expect(document.getElementById('moneyPeriodLabel').textContent).toBe('Sep 2026');
-        MoneyManager.setView('trend', 'sales');
     });
 
     test('Sales & purchases: a month a pair of bars (M1, M16); zoomed into the period, a day each, adding up to M1 and M16', () => {
@@ -660,6 +668,76 @@ describe('taps, caveats and checks', () => {
         expect(b.rows.length).toBeGreaterThan(0);
         expect(b.rows.every(r => r.type === row.dataset.category)).toBe(true);
         expect(b.value).toBe(Number(row.querySelector('.ins-cat-amt').textContent.replace(/[^\d.-]/g, '')));
+    });
+
+    test('Spending by month (SP-CHART): the month\'s stacked business series add up to the By category table; top 5 + Other, Labour, Crew pay; Withdrawals apart', () => {
+        ['rent', 'power', 'tea', 'repairs', 'fuel', 'phone', 'rope'].forEach((type, i) => AppState.expensesHistory.push({ id: `eSp${i}`, date: '2026-10-08', amount: 700 - i * 50, category: 'business', type }));
+        AppState.expensesHistory.push({ id: 'eSpL', date: '2026-10-09', amount: 300, category: 'business', type: 'Labour' });
+        AppState.expensesHistory.push({ id: 'eSpS', date: '2026-10-09', amount: 900, category: 'business', type: 'Salaries' });
+        MoneyManager.init('spending');
+        const chart = MoneyManager.chart('spend');
+        try {
+            const m = MoneyManager.summary(MoneyManager.range(), { detail: true });
+            const oct = chart.data.points.find(p => p.key === '2026-10');
+            const ids = chart.spec.series.map(s => s.id);
+            expect(ids.filter(id => id.startsWith('cat:'))).toHaveLength(5);
+            expect(ids).toEqual(expect.arrayContaining(['other', 'labour', 'crew', 'personal', 'withdrawn']));
+            const business = chart.spec.series.filter(s => !['personal', 'withdrawn'].includes(s.id));
+            const sum = (vals) => Math.round(vals.reduce((a, v) => a + v, 0) * 100) / 100;
+            expect(sum(business.map(s => oct.values[s.id]))).toBe(m.M4.total);
+            // Each category of the table: its own series, Labour, Crew pay or Other, never twice
+            const table = Object.fromEntries(m.M4.byCategory.map(c => [c.category, c.total]));
+            ids.filter(id => id.startsWith('cat:')).forEach(id => expect(oct.values[id]).toBe(table[id.slice(4)]));
+            expect(oct.values.labour).toBe(table.Labour);
+            expect(oct.values.crew).toBe(table.Salaries);
+            expect(oct.values.personal ?? 0).toBe(m.M8.total);
+            expect(oct.values.withdrawn ?? 0).toBe(m.M9);
+            // The tooltip: the split, the total of the spending, then Withdrawals (not in the total)
+            const tip = chart.tipModel(oct).lines;
+            expect(tip[tip.length - 2]).toBe(`Total ${moneyText(sum(business.map(s => oct.values[s.id])) + m.M8.total, 'signed')}`);
+            expect(tip[tip.length - 1]).toBe(`Withdrawals ${moneyText(m.M9, 'signed')}`);
+            expect(chart.spec.series.find(s => s.id === 'withdrawn')).toEqual(expect.objectContaining({ apart: true, outline: true }));
+            // Zoomed into the month: a day each, adding up to the month
+            expect(sum(chart.data.fine.map(p => p.values.crew))).toBe(table.Salaries);
+            expect(sum(chart.data.fine.map(p => p.values.other))).toBe(oct.values.other);
+            // Chips: a tap hides a series and the axis rescales; one always stays on
+            const legend = [...document.querySelectorAll('#moneySpendChart .tc-legend [data-series]')];
+            expect(legend.map(b => b.dataset.series)).toEqual(ids);
+            const before = chart.scaleValues(chart.data.points, chart.visible());
+            document.querySelector('#moneySpendChart [data-series="crew"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            expect(chart.visible().has('crew')).toBe(false);
+            expect(chart.tipModel(oct).lines.some(l => l.startsWith('Crew pay'))).toBe(false);
+            expect(Math.max(...chart.scaleValues(chart.data.points, chart.visible()))).toBeLessThan(Math.max(...before));
+            ids.forEach(id => chart.toggle(id));
+            expect(chart.visible().size).toBeGreaterThanOrEqual(1);
+            // "Open ›" on a month opens that month here, with its By category table
+            chart.spec.onOpen(oct);
+            expect(MoneyManager.section).toBe('spending');
+            expect(getInsightsContext().preset).toBe('this-month');
+        } finally {
+            resetSeriesForTests();
+        }
+    });
+
+    test('series chips: a series that appears after a tap (a new top category) starts shown; a hidden one stays hidden', () => {
+        try {
+            const a = [{ id: 'cat:rent' }, { id: 'other' }];
+            toggleSeries('tcTest', a, 'other');
+            expect([...visibleSeries('tcTest', a)]).toEqual(['cat:rent']);
+            const b = [{ id: 'cat:rent' }, { id: 'cat:tea' }, { id: 'other' }];
+            expect([...visibleSeries('tcTest', b)]).toEqual(['cat:rent', 'cat:tea']);
+            expect([...visibleSeries('tcTest', [{ id: 'x', off: true }, { id: 'y' }])]).toEqual(['y']);
+        } finally {
+            resetSeriesForTests();
+        }
+    });
+    test('Spending by month without Personal expenses: no Personal or Withdrawals series', () => {
+        AppState.userRole = 'staff';
+        AppState.settings = { roleAccess: { staff: { finance: true, profit: true, personalExpenses: false, personalExpensesChosen: true, stockValue: true } } };
+        MoneyManager.init('spending');
+        const ids = MoneyManager.chart('spend').spec.series.map(s => s.id);
+        expect(ids).not.toContain('personal');
+        expect(ids).not.toContain('withdrawn');
     });
 
     test('a withdrawal saved without a purpose stores a code, shown in the app language; old "Personal Use" too', () => {
@@ -1212,14 +1290,21 @@ describe('what each role sees (Roles & access)', () => {
         MoneyManager.init('cash');
         expect(document.getElementById('moneyCashTakeaway')).toBeNull();
         expect(document.getElementById('moneyCash').textContent).not.toMatch(/Biggest|Tap a day/);
-        expect(document.querySelector('#money [data-view="trend:profit"]').hidden).toBe(false);
         asMember({ profit: false });
-        MoneyManager.setView('trend', 'profit');
-        // Without the profit switch: no Profit view, Sales & purchases stays; the rows stay
-        expect(document.querySelector('#money [data-view="trend:profit"]').hidden).toBe(true);
+        MoneyManager.render();
+        // Without profit: the Profit by month card is hidden by its data-perm; Sales & purchases by month stays; the rows stay
+        expect(document.getElementById('moneyProfitChart').closest('[data-perm="profit"]')).not.toBeNull();
+        expect(document.getElementById('moneySalesChart').closest('[data-perm]')).toBeNull();
         expect(document.getElementById('moneySalesChart').hidden).toBe(false);
         expect(document.querySelector('#moneyProfitRows [data-cmp-row="M14"]')).not.toBeNull();
-        MoneyManager.views = { trend: 'sales', flow: 'in' };
+    });
+    test('Out | In keeps the last choice for the visit (D-065)', () => {
+        MoneyManager.init('profit');
+        MoneyManager.setView('flow', 'in');
+        MoneyManager.render();
+        expect(document.getElementById('moneyInChart').hidden).toBe(false);
+        expect(document.getElementById('moneyOutChart').hidden).toBe(true);
+        MoneyManager.views = { flow: 'out' };
     });
     test('Worth without stock value: no stock row (S4), no net worth (M15)', async () => {
         jest.spyOn(FirebaseService, 'loadCashSessionsBetween').mockResolvedValue([]);
@@ -1348,12 +1433,15 @@ describe('labour on Money › Labour, one line in the profit ladder (T-LAB-1, T-
 });
 
 describe('render cost', () => {
-    test('a tab switch reuses the summaries; the chart and item driver are worked out on Profit only', () => {
-        MoneyManager.init('spending');
+    test('a tab switch reuses the summaries; Profit\'s and Spending\'s month charts share the month summaries (D-065)', () => {
+        MoneyManager.init('worth');
+        const onWorth = MoneyManager.summaryCache.computed;
+        MoneyManager.setSection('spending');
         const onSpending = MoneyManager.summaryCache.computed;
+        expect(onSpending).toBeGreaterThan(onWorth);
         MoneyManager.setSection('profit');
         const afterProfit = MoneyManager.summaryCache.computed;
-        expect(afterProfit).toBeGreaterThan(onSpending);
+        expect(afterProfit).toBe(onSpending);
         ['cash', 'spending', 'worth', 'profit', 'cash', 'profit'].forEach(s => MoneyManager.setSection(s));
         expect(MoneyManager.summaryCache.computed).toBe(afterProfit);
         AppState.dataVersion = (AppState.dataVersion || 0) + 1;

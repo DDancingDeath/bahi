@@ -9,19 +9,20 @@ import { Helpers } from '../utils/helpers.js';
 import { t } from '../i18n/index.js';
 
 const esc = (v) => Helpers.escapeHtml(v == null ? '' : String(v));
-/** Chart id → the series ids shown, for this visit. */
+/** Chart id → the series turned on and off this visit; a series never tapped keeps its default (shown unless `off`). */
 const chosen = new Map();
 
 /**
- * The series a chart shows: its choice this visit, else every series not marked `off`.
+ * The series a chart shows: its choices this visit, else every series not marked `off`. A series that appears later
+ * (Spending's categories change with the data) starts with its default, not hidden.
  * @param {string} chartId
  * @param {Array<{id: string, off?: boolean}>} series
  * @returns {Set<string>}
  */
 export function visibleSeries(chartId, series) {
     const ids = series.map(s => s.id);
-    const kept = chosen.get(chartId);
-    const set = new Set((kept || series.filter(s => !s.off).map(s => s.id)).filter(id => ids.includes(id)));
+    const kept = chosen.get(chartId) || { on: [], off: [] };
+    const set = new Set(series.filter(s => kept.on.includes(s.id) || (!kept.off.includes(s.id) && !s.off)).map(s => s.id));
     if (!set.size && ids.length) set.add(ids[0]);
     return set;
 }
@@ -40,7 +41,8 @@ export function toggleSeries(chartId, series, id) {
     } else if (series.some(s => s.id === id)) {
         set.add(id);
     }
-    chosen.set(chartId, [...set]);
+    const ids = series.map(s => s.id);
+    chosen.set(chartId, { on: ids.filter(x => set.has(x)), off: ids.filter(x => !set.has(x)) });
     return set;
 }
 
@@ -52,7 +54,7 @@ export function toggleSeries(chartId, series, id) {
  */
 export function seriesChipsHtml(series, visible) {
     return series.map(s => `<button type="button" class="chip tc-key" data-series="${esc(s.id)}" aria-pressed="${esc(String(visible.has(s.id)))}">`
-        + `<i class="tc-sw tc-sw-${esc(s.color)}" aria-hidden="true"></i>${esc(t(s.labelKey))}</button>`).join('');
+        + `<i class="tc-sw tc-sw-${esc(s.color)}" aria-hidden="true"></i>${esc(s.label ?? t(s.labelKey))}</button>`).join('');
 }
 
 /** Test helper. */
