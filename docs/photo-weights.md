@@ -9,16 +9,23 @@ switched on in the Firebase project first (console steps below). Purchase bills 
 When on, Purchase billing shows the **Photo of weights** camera button beside the weight box, for everyone:
 owner, managers and members. One tap:
 
-1. opens the phone's camera (`<input type="file" accept="image/*" capture="environment">`; in the Android app
-   the tap first offers **Take photo** or **Choose photo**, a second input without `capture`, since the WebView opens
-   only the camera for a capture input;
-   a computer opens the file picker). Offline, it says "No internet. Please type the
-   weights." and puts the cursor in the weight box instead;
-2. makes the photo upright and smaller on the phone (at most 1600 px on the long side,
-   JPEG 0.8) and sends only that to Gemini through Firebase AI Logic, with the prompt and
-   answer schema of the accuracy spike (`www/js/utils/photo-weights.js`);
-3. shows a **check sheet** (the shared app sheet): the photo with a numbered box on each
-   weight, then the weights in the same order, column by column and top to bottom.
+1. asks **Camera** or **Gallery** (one row, on every device). Camera is
+   `<input type="file" accept="image/*" capture="environment">`, Gallery the same input without `capture`; each
+   is clicked from the tap on the choice, so the browser allows it. In the Android app the WebView opens the system
+   camera for the first and the system photo picker for the second, so **no plugin and no permission** is added
+   (no `@capacitor/camera`, no `READ_MEDIA_IMAGES`; the photo picker needs none). A computer opens the file picker
+   for both. Offline, the button says "No internet. Please type the weights." and puts the cursor in the weight
+   box instead;
+2. **Crop** (PW-4): the photo upright (EXIF orientation applied, at most 2400 px kept) with a box to drag, or to
+   resize by a corner (pointer events: touch and mouse), **Turn 90°**, **Retake photo** and **Use**. The box
+   starts where it was last time on this phone (`localStorage` `happa.photoWeights.crop`: box and turn, no
+   image), since the sheet or the scale is usually in the same place. Only the box, turned as shown, is made a
+   JPEG (at most 1600 px on the long side, 0.8) and sent to Gemini through Firebase AI Logic, with the prompt
+   and answer schema of the accuracy spike (`www/js/utils/photo-weights.js`). The JPEG is drawn on a canvas, so
+   it carries **no EXIF or location**; the photo file itself is never sent or kept;
+3. shows a **check sheet** (the shared app sheet): the weights first, with the photo closed to a 56 px
+   thumbnail beside **Photo ›** (a tap opens it, at most 40% of the screen high, with a numbered box on each
+   weight; **Photo ⌄** closes it), then the weights in the same order, column by column and top to bottom.
    Unclear readings are yellow (the cursor starts on the first one); crossed-out entries
    are listed apart and left out unless put back (**Add back**). Each weight can be changed
    or removed and more added. The bag count and total are shown, and checked against a
@@ -50,15 +57,16 @@ free tier's own limit is the cap.
 | File | Role |
 |---|---|
 | `www/js/ui/photo-weights.js` | The button and the owner's switch (start-up code, small). Opens the camera from the tap itself. `PHOTO_FORMS` lists the forms: add Retail / Wholesale there later |
-| `www/js/modules/photo-weights.js` | Imported on the first photo: shrinks it, calls the reader, the check sheet, the hand-off to `PurchaseManager.addWeights` (`TARGETS` per form) |
-| `www/js/utils/photo-weights.js` | Pure: the model name (`PHOTO_WEIGHTS_MODEL`), prompt, schema, reading the answer (PW-1), count / total / sheet check, box rotation, the message for an error |
+| `www/js/modules/photo-weights.js` | Imported on the first photo: loads it (`loadPhoto`), the crop step (`showCrop`, `cropPhoto`), calls the reader, the check sheet, the hand-off to `PurchaseManager.addWeights` (`TARGETS` per form) |
+| `www/js/utils/photo-weights.js` | Pure: the model name (`PHOTO_WEIGHTS_MODEL`), prompt, schema, reading the answer (PW-1), count / total / sheet check, box rotation, the crop maths (PW-4: `cropRegion`, `dragCropBox`, `turnCropBox`, `croppedSize`), the message for an error |
 | `www/js/firebase/photo-weights-ai.js` | Firebase AI Logic: imports the vendored modular SDK (`vendor/firebase/13.2.0`, the compat SDK has no AI) on the first photo, starts it as a second Firebase app **with the running app's own config** (no project id in the code), App Check when a site key is set, `getAI(…, GoogleAIBackend)` and `generateContent` with JSON output |
 
 - **Model:** `gemini-3.5-flash-lite` (the current stable Flash-Lite on Firebase AI Logic,
   billing not required). The spike used the `gemini-flash-lite-latest` alias, which Firebase
   advises against in production. Change the one constant when Google retires the model.
 - **Photos are never stored:** not in Firestore, Storage or on the phone. The full photo is
-  dropped as soon as it is shrunk; the small one lives in memory while the sheet is open.
+  dropped as soon as it is loaded; the crop lives in memory while the sheet is open. What is sent
+  is a canvas JPEG of the crop only: no EXIF, no location (D-033 privacy).
   Only the weights the user adds end up in the bill, as when typed.
 - **App Check (required):** AI Logic enforces App Check (since 2 Nov 2026), so
   `PHOTO_APP_CHECK_REQUIRED` is true: without `appCheck.siteKey` in `happa.config.json`, or when
@@ -77,8 +85,10 @@ free tier's own limit is the cap.
   with `capture` opens the phone's own camera app and is not governed by the `camera`
   feature (that covers `getUserMedia`), so `camera=()` would most likely not have blocked
   it; `(self)` keeps an in-page camera possible later. Check on a real phone.
-- **Android app:** Capacitor opens the system camera (`ACTION_IMAGE_CAPTURE`) for this input
-  (`accept` must be exactly `image/*`). No CAMERA permission is needed or added.
+- **Android app:** Capacitor opens the system camera (`ACTION_IMAGE_CAPTURE`) for the Camera input
+  and the system picker for the Gallery input (`accept` must be exactly `image/*`). No CAMERA or
+  media permission is needed or added, so Camera | Gallery and the crop work in the APK as it is
+  (web code only).
 - **Usage counters (on the phone only):** `photo_weights.read`, `photo_weights.added`,
   `photo_weights.edited` (Settings › Help & about › Usage on this phone): how often a reading needed a change.
 

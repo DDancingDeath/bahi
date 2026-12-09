@@ -13,9 +13,10 @@ import { SettingsManager } from '../modules/settings.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { AuditService } from '../services/audit.js';
 import { PhotoWeights, canPickPhoto } from '../ui/photo-weights.js';
-import { PhotoWeightsFlow } from '../modules/photo-weights.js';
+import { PhotoWeightsFlow, cropPhoto, savedCrop } from '../modules/photo-weights.js';
 import { readWeightsPhoto, _resetPhotoWeightsAi } from '../firebase/photo-weights-ai.js';
 import {
+    clampCropBox, cropRegion, croppedSize, dragCropBox, turnCropBox,
     fitWithin, isOverloadError, isQuotaError, normaliseReading, normaliseRotation, parseModelJson, parseWeightText, photoErrorKey,
     reviewSummary, rotateBox, PHOTO_WEIGHTS_MODEL, PHOTO_WEIGHTS_SCHEMA
 } from '../utils/photo-weights.js';
@@ -334,23 +335,32 @@ describe('who sees it: the owner switch, every role, devices that can take a pho
         expect(document.getElementById('photoWeightsNeedsSetup').hidden).toBe(true);
     });
 
-    test('Android app: the tap offers Take photo or Choose photo (a gallery input without capture)', async () => {
-        window.Capacitor = { isNativePlatform: () => true };
+    test.each([['web', false], ['Android app', true]])('%s: the tap offers Camera (capture input) or Gallery (an input without capture)', (_, native) => {
+        if (native) window.Capacitor = { isNativePlatform: () => true };
         PhotoWeights.setShared({ enabled: true });
-        const ask = jest.spyOn(UIManager, 'showCustomModal').mockResolvedValueOnce('gallery').mockResolvedValueOnce('camera');
         const camera = jest.spyOn(document.getElementById('photoWeightsInput'), 'click').mockImplementation(() => {});
-        const gallery = jest.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+        const clicks = jest.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+        const choose = () => document.getElementById('photoWeightsSource');
         expect(PhotoWeights.pick('purchase')).toBe(true);
-        await tick();
+        expect([...choose().querySelectorAll('.pw-sources [data-source]')].map(b => b.textContent)).toEqual(['Camera', 'Gallery']);
+        choose().querySelector('[data-source="gallery"]').click();
+        expect(choose()).toBeNull();
         const picker = document.getElementById('photoWeightsInputGallery');
         expect(picker.type).toBe('file');
+        expect(picker.accept).toBe('image/*');
         expect(picker.hasAttribute('capture')).toBe(false);
-        expect(gallery.mock.contexts).toContain(picker);
+        expect(clicks.mock.contexts).toContain(picker);
+        expect(camera).not.toHaveBeenCalled();
+
         PhotoWeights.pick('purchase');
-        await tick();
+        choose().querySelector('[data-source="camera"]').click();
         expect(camera).toHaveBeenCalledTimes(1);
-        expect(ask).toHaveBeenCalledTimes(2);
-        gallery.mockRestore();
+
+        PhotoWeights.pick('purchase');
+        choose().querySelector('[data-dismiss]').click();
+        expect(choose()).toBeNull();
+        expect(camera).toHaveBeenCalledTimes(1);
+        clicks.mockRestore();
     });
 
     test('off by default: the button stays hidden and a tap opens nothing', () => {
@@ -371,6 +381,7 @@ describe('who sees it: the owner switch, every role, devices that can take a pho
         expect(document.getElementById('photoWeightsOwnerOnly').hidden).toBe(role === 'owner');
         const click = jest.spyOn(document.getElementById('photoWeightsInput'), 'click').mockImplementation(() => {});
         expect(PhotoWeights.pick('purchase')).toBe(true);
+        document.querySelector('#photoWeightsSource [data-source="camera"]').click();
         expect(click).toHaveBeenCalled();
     });
 
@@ -417,8 +428,12 @@ describe('who sees it: the owner switch, every role, devices that can take a pho
 });
 
 describe('check sheet', () => {
-    const prepare = async () => ({ canvas: document.createElement('canvas'), blob: new Blob(['jpeg'], { type: 'image/jpeg' }) });
-    const answer = (raw) => ({ prepare, read: jest.fn().mockResolvedValue(raw) });
+    const prepare = {
+        load: async () => ({ width: 2000, height: 1000 }),
+        askCrop: async () => ({ box: [0, 0, 1, 1], rotation: 0 }),
+        crop: async () => ({ canvas: document.createElement('canvas'), blob: new Blob(['jpeg'], { type: 'image/jpeg' }) })
+    };
+    const answer = (raw) => ({ ...prepare, read: jest.fn().mockResolvedValue(raw) });
 
     beforeEach(() => {
         setLang('en');
@@ -498,7 +513,7 @@ describe('check sheet', () => {
 
     test('free limit used up: a clear message, typing stays open, no retry', async () => {
         const read = jest.fn().mockRejectedValue(Object.assign(new Error('quota'), { customErrorData: { status: 429 } }));
-        const done = PhotoWeightsFlow.read(new Blob(['x']), 'purchase', { prepare, read });
+        const done = PhotoWeightsFlow.read(new Blob(['x']), 'purchase', { ...prepare, read });
         await tick();
         expect(sheet().querySelector('[data-photo-error]').textContent).toBe('Photo reading limit reached for today — please type the weights.');
         expect(read).toHaveBeenCalledTimes(1);
@@ -513,7 +528,7 @@ describe('check sheet', () => {
             opts.onRetry(1);
             go = () => resolve({ weights: [entry(20, '20', 1, 1)], crossed_out: [] });
         }));
-        const done = PhotoWeightsFlow.read(new Blob(['x']), 'purchase', { prepare, read });
+        const done = PhotoWeightsFlow.read(new Blob(['x']), 'purchase', { ...prepare, read });
         await tick();
         const status = sheet().querySelector('.pw-status');
         expect(status.textContent).toBe('Busy, trying again…');
@@ -528,7 +543,7 @@ describe('check sheet', () => {
     test('offline when the photo comes back: nothing is sent', async () => {
         const online = jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
         const read = jest.fn();
-        PhotoWeightsFlow.read(new Blob(['x']), 'purchase', { prepare, read });
+        PhotoWeightsFlow.read(new Blob(['x']), 'purchase', { ...prepare, read });
         await tick();
         expect(sheet().querySelector('[data-photo-error]').dataset.photoError).toBe('msg.photo_weights.offline');
         expect(read).not.toHaveBeenCalled();
@@ -542,7 +557,7 @@ describe('check sheet', () => {
             signal = opts.signal;
             opts.signal.addEventListener('abort', () => reject(Object.assign(new Error('cancelled'), { name: 'AbortError' })));
         }));
-        const done = PhotoWeightsFlow.read(new Blob(['x']), 'purchase', { prepare, read });
+        const done = PhotoWeightsFlow.read(new Blob(['x']), 'purchase', { ...prepare, read });
         await tick();
         sheet().querySelector('[data-dismiss]').click();
         await expect(done).resolves.toBe(false);
@@ -561,5 +576,140 @@ describe('check sheet', () => {
         await tick();
         expect(PurchaseManager.getWeights()).toEqual([]);
         expect(busy).toHaveBeenCalledWith('purchase');
+    });
+});
+
+describe('PW-4: crop box maths', () => {
+    const near = (a, b) => a.forEach((n, i) => expect(n).toBeCloseTo(b[i], 6));
+
+    test('box → pixels on the photo as loaded, for every turn', () => {
+        // 2000 × 1000 photo; the box is the top-left quarter of the photo as shown
+        const box = [0, 0, 0.5, 0.5];
+        expect(cropRegion(box, 0, 2000, 1000)).toEqual({ sx: 0, sy: 0, sw: 1000, sh: 500 });
+        // Turned 90° clockwise the shown top-left is the loaded bottom-left
+        expect(cropRegion(box, 90, 2000, 1000)).toEqual({ sx: 0, sy: 500, sw: 1000, sh: 500 });
+        expect(cropRegion(box, 180, 2000, 1000)).toEqual({ sx: 1000, sy: 500, sw: 1000, sh: 500 });
+        expect(cropRegion(box, 270, 2000, 1000)).toEqual({ sx: 1000, sy: 0, sw: 1000, sh: 500 });
+        expect(cropRegion([0.1, 0.2, 0.4, 0.9], 0, 2000, 1000)).toEqual({ sx: 200, sy: 200, sw: 600, sh: 700 });
+    });
+
+    test('turning keeps the same part chosen; four turns are no turn', () => {
+        const box = [0.1, 0.2, 0.4, 0.9];
+        const once = turnCropBox(box);
+        near(once, [0.1, 0.1, 0.8, 0.4]);
+        expect(cropRegion(once, 90, 2000, 1000)).toEqual(cropRegion(box, 0, 2000, 1000));
+        near(turnCropBox(turnCropBox(turnCropBox(once))), box);
+    });
+
+    test('the picture sent: turned size, long side at most 1600 px', () => {
+        expect(croppedSize({ sw: 2000, sh: 1000 }, 0)).toEqual({ width: 1600, height: 800 });
+        expect(croppedSize({ sw: 2000, sh: 1000 }, 90)).toEqual({ width: 800, height: 1600 });
+        expect(croppedSize({ sw: 400, sh: 300 }, 270)).toEqual({ width: 300, height: 400 });
+    });
+
+    test('drag: move stays inside, a corner never passes the other one, junk is the whole photo', () => {
+        near(dragCropBox([0.2, 0.2, 0.6, 0.6], 'move', 0.9, -0.5), [0.6, 0, 1, 0.4]);
+        near(dragCropBox([0.2, 0.2, 0.6, 0.6], 'se', 0.1, 0.2), [0.2, 0.2, 0.7, 0.8]);
+        near(dragCropBox([0.2, 0.2, 0.6, 0.6], 'nw', 0.9, 0.9), [0.52, 0.52, 0.6, 0.6]);
+        near(dragCropBox([0.2, 0.2, 0.6, 0.6], 'ne', 1, -1), [0.2, 0, 1, 0.6]);
+        expect(clampCropBox('x')).toEqual([0, 0, 1, 1]);
+        near(clampCropBox([0.99, 0.5, 0.995, 0.5]), [0.92, 0.5, 1, 0.58]);
+    });
+
+    test('cropPhoto draws only the chosen region, turned, and sends the canvas JPEG (no file, no EXIF)', async () => {
+        const calls = [];
+        const ctx = { translate: (...a) => calls.push(['translate', ...a]), rotate: (a) => calls.push(['rotate', a]), drawImage: (...a) => calls.push(['draw', ...a.slice(1)]) };
+        const jpeg = new Blob(['jpeg'], { type: 'image/jpeg' });
+        const canvas = { getContext: () => ctx, toBlob: (cb, type) => { calls.push(['blob', type]); cb(jpeg); } };
+        const source = { width: 2000, height: 1000 };
+        const out = await cropPhoto(source, [0, 0, 0.5, 0.5], 90, () => canvas);
+        expect(out).toEqual({ canvas, blob: jpeg });
+        expect([canvas.width, canvas.height]).toEqual([500, 1000]);
+        expect(calls).toEqual([
+            ['translate', 250, 500], ['rotate', Math.PI / 2], ['draw', 0, 500, 1000, 500, -500, -250, 1000, 500], ['blob', 'image/jpeg']
+        ]);
+    });
+});
+
+describe('crop step and the photo under the weights', () => {
+    beforeEach(() => {
+        setLang('en');
+        document.body.innerHTML = DOM;
+        localStorage.clear();
+        jest.spyOn(UIManager, 'showToast').mockImplementation(() => {});
+        AppState.items = [{ id: 'r', name: 'Rice', rates: [30] }];
+        BillingManager.init();
+        PurchaseManager.setWeights([]);
+        PhotoWeightsFlow.open = null;
+    });
+
+    test('Use: only the cropped picture is read, never the photo file; the box is kept for next time', async () => {
+        const file = new Blob(['original with EXIF'], { type: 'image/jpeg' });
+        const source = { width: 2000, height: 1000 };
+        const cropped = new Blob(['cropped'], { type: 'image/jpeg' });
+        const crop = jest.fn(async () => ({ canvas: document.createElement('canvas'), blob: cropped }));
+        const read = jest.fn().mockResolvedValue({ weights: [entry(20, '20', 1, 1)], crossed_out: [] });
+        const askCrop = jest.fn(async () => ({ box: [0.1, 0.2, 0.6, 0.7], rotation: 90 }));
+        const done = PhotoWeightsFlow.read(file, 'purchase', { load: async () => source, askCrop, crop, read });
+        await tick();
+        expect(crop).toHaveBeenCalledWith(source, [0.1, 0.2, 0.6, 0.7], 90);
+        expect(read).toHaveBeenCalledTimes(1);
+        expect(read.mock.calls[0][0]).toBe(cropped);
+        expect(savedCrop()).toEqual({ box: [0.1, 0.2, 0.6, 0.7], rotation: 90 });
+        sheet().querySelector('.pw-add').click();
+        await expect(done).resolves.toBe(true);
+    });
+
+    test('the crop step starts from this device\'s last box; Turn turns the box with the photo; Use hands it on', async () => {
+        localStorage.setItem('happa.photoWeights.crop', JSON.stringify({ box: [0.1, 0.2, 0.4, 0.9], rotation: 0 }));
+        const crop = jest.fn(async () => ({ canvas: document.createElement('canvas'), blob: new Blob(['c']) }));
+        const read = jest.fn().mockResolvedValue({ weights: [entry(20, '20', 1, 1)], crossed_out: [] });
+        PhotoWeightsFlow.read(new Blob(['x']), 'purchase', { load: async () => ({ width: 2000, height: 1000 }), crop, read });
+        await tick();
+        expect(sheet().querySelector('.dialog-title').textContent).toBe('Crop');
+        const box = sheet().querySelector('.pw-crop-sel');
+        expect(box.style.getPropertyValue('--pw-left')).toBe('10%');
+        expect(box.querySelectorAll('[data-handle]').length).toBe(4);
+        expect([...sheet().querySelectorAll('.dialog-actions button:not([hidden])')].map(b => b.textContent || b.getAttribute('aria-label')))
+            .toEqual(['Retake', 'Turn 90°', 'Use']);
+        sheet().querySelector('.pw-turn').click();
+        sheet().querySelector('.pw-use').click();
+        await tick();
+        expect(crop.mock.calls[0][2]).toBe(90);
+        crop.mock.calls[0][1].forEach((n, i) => expect(n).toBeCloseTo([0.1, 0.1, 0.8, 0.4][i], 6));
+        expect(read).toHaveBeenCalledTimes(1);
+    });
+
+    test('closing the crop step reads nothing', async () => {
+        const read = jest.fn();
+        const done = PhotoWeightsFlow.read(new Blob(['x']), 'purchase', { load: async () => ({ width: 10, height: 10 }), read });
+        await tick();
+        sheet().querySelector('[data-dismiss]').click();
+        await expect(done).resolves.toBe(false);
+        expect(read).not.toHaveBeenCalled();
+    });
+
+    test('after a result the photo is collapsed to a thumbnail row; "Photo" opens and closes it', async () => {
+        PhotoWeightsFlow.read(new Blob(['x']), 'purchase', {
+            load: async () => ({ width: 10, height: 10 }),
+            askCrop: async () => ({ box: [0, 0, 1, 1], rotation: 0 }),
+            crop: async () => ({ canvas: document.createElement('canvas'), blob: new Blob(['c']) }),
+            read: jest.fn().mockResolvedValue({ weights: [entry(20, '20', 1, 1)], crossed_out: [] })
+        });
+        await tick();
+        const wrap = sheet().querySelector('.pw-photo-wrap');
+        const toggle = wrap.querySelector('.pw-photo-open');
+        expect(wrap.classList.contains('is-open')).toBe(false);
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(toggle.textContent).toBe('Photo');
+        expect(sheet().querySelector('.dialog-body').firstElementChild).toBe(wrap);
+        expect(sheet().querySelector('#pwWeight0').value).toBe('20');
+        toggle.click();
+        expect(wrap.classList.contains('is-open')).toBe(true);
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        toggle.click();
+        expect(wrap.classList.contains('is-open')).toBe(false);
+        wrap.querySelector('.pw-photo').click();
+        expect(wrap.classList.contains('is-open')).toBe(true);
     });
 });

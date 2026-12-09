@@ -20,9 +20,16 @@ import { PhotoWeights, PHOTO_FORMS } from '../ui/photo-weights.js';
 import { readWeightsPhoto } from '../firebase/photo-weights-ai.js';
 import { PurchaseManager } from './purchase.js';
 import {
-    PHOTO_JPEG_QUALITY, READ_TIMEOUT_MS, fitWithin, normaliseReading, parseWeightText, photoErrorKey, reviewSummary, rotateBox
+    CROP_SOURCE_MAX_SIDE, FULL_CROP, PHOTO_JPEG_QUALITY, READ_TIMEOUT_MS, clampCropBox, cropRegion, croppedSize, dragCropBox,
+    fitWithin, normaliseReading, normaliseRotation, parseWeightText, photoErrorKey, reviewSummary, rotateBox, turnCropBox
 } from '../utils/photo-weights.js';
 import { BAG_WEIGHT_LIMIT_KG, heavyBag } from '../utils/calc/billing.js';
+import { safeSetItem } from '../utils/storage-full.js';
+
+/** This device's last crop box and turn (the scale or sheet is usually in the same place). */
+const CROP_KEY = 'happa.photoWeights.crop';
+/** Long side of the photo drawn in the crop step, in px. */
+const CROP_VIEW_MAX_SIDE = 1200;
 
 /** Per form: where the weights go and the save lock that must be free. */
 const TARGETS = {
@@ -45,24 +52,79 @@ const button = (cls, text, onClick) => {
 
 const online = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false);
 
+const makeCanvas = () => document.createElement('canvas');
+
 /**
- * The photo upright as the camera meant it, at most PHOTO_MAX_SIDE px: a canvas (shown in the
- * sheet) and the JPEG sent. The full-size file is not kept.
+ * The photo upright as the camera meant it (EXIF orientation applied), at most CROP_SOURCE_MAX_SIDE px,
+ * as a canvas: only pixels are kept, never the file or its metadata (EXIF, location).
  * @param {Blob} file
- * @returns {Promise<{canvas: HTMLCanvasElement, blob: Blob}>}
+ * @returns {Promise<HTMLCanvasElement>}
  */
-export async function preparePhoto(file) {
+export async function loadPhoto(file) {
     const image = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const { width, height } = fitWithin(image.width, image.height);
-    const canvas = document.createElement('canvas');
+    const { width, height } = fitWithin(image.width, image.height, CROP_SOURCE_MAX_SIDE);
+    const canvas = makeCanvas();
     canvas.width = width;
     canvas.height = height;
     canvas.getContext('2d').drawImage(image, 0, 0, width, height);
     image.close?.();
+    return canvas;
+}
+
+/**
+ * A region of `source` turned `rotation` clockwise, the long side at most `max`, on a new canvas.
+ * @param {HTMLCanvasElement} source
+ * @param {{sx: number, sy: number, sw: number, sh: number}} region
+ * @param {0|90|180|270} rotation
+ * @param {number} [max]
+ * @param {() => HTMLCanvasElement} [createCanvas]
+ * @returns {HTMLCanvasElement}
+ */
+export function renderRegion(source, region, rotation, max = undefined, createCanvas = makeCanvas) {
+    const { sx, sy, sw, sh } = region;
+    const size = croppedSize(region, rotation, max);
+    const sideways = rotation === 90 || rotation === 270;
+    const scale = size.width / (sideways ? sh : sw);
+    const canvas = createCanvas();
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return canvas;
+    ctx.translate(size.width / 2, size.height / 2);
+    if (rotation) ctx.rotate((rotation * Math.PI) / 180);
+    ctx.drawImage(source, sx, sy, sw, sh, (-sw * scale) / 2, (-sh * scale) / 2, sw * scale, sh * scale);
+    return canvas;
+}
+
+/**
+ * PW-4: only the chosen box, turned as shown and at most PHOTO_MAX_SIDE px, as the canvas shown in the
+ * check sheet and the JPEG sent to the reader. A canvas JPEG carries no EXIF or location.
+ * @param {HTMLCanvasElement} source - from loadPhoto
+ * @param {import('../utils/photo-weights.js').CropBox} box
+ * @param {0|90|180|270} rotation
+ * @param {() => HTMLCanvasElement} [createCanvas]
+ * @returns {Promise<{canvas: HTMLCanvasElement, blob: Blob}>}
+ */
+export async function cropPhoto(source, box, rotation, createCanvas = makeCanvas) {
+    const canvas = renderRegion(source, cropRegion(box, rotation, source.width, source.height), rotation, undefined, createCanvas);
     const blob = await new Promise((resolve, reject) => {
         canvas.toBlob(b => (b ? resolve(b) : reject(new Error('photo not made'))), 'image/jpeg', PHOTO_JPEG_QUALITY);
     });
     return { canvas, blob };
+}
+
+/** This device's last crop (box and turn); the whole photo the first time. */
+export function savedCrop(store = undefined) {
+    try {
+        const raw = JSON.parse((store || localStorage).getItem(CROP_KEY) || 'null');
+        return { box: clampCropBox(raw?.box), rotation: normaliseRotation(raw?.rotation) };
+    } catch {
+        return { box: [...FULL_CROP], rotation: 0 };
+    }
+}
+
+export function saveCrop({ box, rotation }, store = undefined) {
+    safeSetItem(CROP_KEY, JSON.stringify({ box: clampCropBox(box), rotation }), store);
 }
 
 /** The photo turned so the writing is upright (the model says how far). */
@@ -84,13 +146,14 @@ export const PhotoWeightsFlow = {
     open: null,
 
     /**
-     * Reads a photo and shows the check sheet.
+     * Loads a photo, asks for the part to read (crop and turn), reads only that part and shows the check sheet.
      * @param {Blob} file
      * @param {'purchase'} mode
-     * @param {{prepare?: typeof preparePhoto, read?: typeof readWeightsPhoto}} [deps] tests
+     * @param {{load?: typeof loadPhoto, askCrop?: (state: Object, source: HTMLCanvasElement) => Promise<?{box: number[], rotation: 0|90|180|270}>,
+     *   crop?: typeof cropPhoto, read?: typeof readWeightsPhoto}} [deps] tests
      * @returns {Promise<boolean>} true when weights were added to the form
      */
-    async read(file, mode, { prepare = preparePhoto, read = readWeightsPhoto } = {}) {
+    async read(file, mode, { load = loadPhoto, askCrop = (s, src) => this.showCrop(s, src), crop = cropPhoto, read = readWeightsPhoto } = {}) {
         if (!TARGETS[mode] || this.open) return false;
         const sheet = this.buildSheet(mode);
         const state = { mode, sheet, rows: [], crossed: [], reading: null, canvas: null, abort: new AbortController(), done: null };
@@ -101,10 +164,21 @@ export const PhotoWeightsFlow = {
             this.showError(state, 'msg.photo_weights.offline');
             return finished;
         }
-        const timer = setTimeout(() => state.abort.abort(), READ_TIMEOUT_MS);
+        let timer = null;
         try {
-            const { canvas, blob } = await prepare(file);
+            const source = await load(file);
             if (this.open !== state) return finished;
+            const chosen = await askCrop(state, source);
+            if (this.open !== state || !chosen) return finished;
+            saveCrop(chosen);
+            this.showReading(state);
+            const { canvas, blob } = await crop(source, chosen.box, chosen.rotation);
+            if (this.open !== state) return finished;
+            if (!online()) {
+                this.showError(state, 'msg.photo_weights.offline');
+                return finished;
+            }
+            timer = setTimeout(() => state.abort.abort(), READ_TIMEOUT_MS);
             const raw = await read(blob, { signal: state.abort.signal, onRetry: () => this.showBusy(state) });
             if (this.open !== state) return finished;
             track('photo_weights.read');
@@ -142,6 +216,7 @@ export const PhotoWeightsFlow = {
         if (!state || this.open !== state) return;
         this.open = null;
         state.abort.abort();
+        state.cropResolve?.(null);
         closeSheet(state.sheet.overlay);
         state.sheet.overlay.remove();
         state.canvas = null;
@@ -171,6 +246,93 @@ export const PhotoWeightsFlow = {
         cancel.dataset.dismiss = '';
         footer.replaceChildren(cancel);
         openSheet(overlay, { focus: cancel });
+    },
+
+    /**
+     * PW-4: the crop step. The photo with a box to move (drag inside) or resize (drag a corner), Turn 90°,
+     * Retake and Use. Starts from this device's last box and turn. Touch and mouse (pointer events).
+     * @param {Object} state
+     * @param {HTMLCanvasElement} source
+     * @returns {Promise<?{box: import('../utils/photo-weights.js').CropBox, rotation: 0|90|180|270}>} null when closed or retaken
+     */
+    showCrop(state, source) {
+        const { body, footer, overlay, title } = state.sheet;
+        title.textContent = t('ui.photo_weights.crop_title');
+        const last = savedCrop();
+        const crop = { box: last.box, rotation: last.rotation };
+        const stage = el('div', 'pw-crop');
+        const frame = el('div', 'pw-crop-frame');
+        const boxEl = el('div', 'pw-crop-sel');
+        boxEl.setAttribute('aria-hidden', 'true');
+        ['nw', 'ne', 'sw', 'se'].forEach(h => {
+            const handle = el('span', `pw-crop-handle is-${h}`);
+            handle.dataset.handle = h;
+            boxEl.append(handle);
+        });
+        let view = null;
+        const draw = () => {
+            view = renderRegion(source, { sx: 0, sy: 0, sw: source.width, sh: source.height }, crop.rotation, CROP_VIEW_MAX_SIDE);
+            view.className = 'pw-crop-img';
+            view.setAttribute('role', 'img');
+            view.setAttribute('aria-label', t('ui.photo_weights.crop_title'));
+            frame.replaceChildren(view, boxEl);
+            place();
+        };
+        const place = () => {
+            const [x0, y0, x1, y1] = crop.box;
+            boxEl.style.setProperty('--pw-left', `${x0 * 100}%`);
+            boxEl.style.setProperty('--pw-top', `${y0 * 100}%`);
+            boxEl.style.setProperty('--pw-w', `${(x1 - x0) * 100}%`);
+            boxEl.style.setProperty('--pw-h', `${(y1 - y0) * 100}%`);
+        };
+        let drag = null;
+        frame.addEventListener('pointerdown', (e) => {
+            const handle = /** @type {HTMLElement} */ (e.target).closest?.('[data-handle]')?.dataset.handle
+                || (/** @type {HTMLElement} */ (e.target).closest?.('.pw-crop-sel') ? 'move' : null);
+            if (!handle) return;
+            e.preventDefault();
+            const rect = frame.getBoundingClientRect();
+            drag = { id: e.pointerId, handle, x: e.clientX, y: e.clientY, w: rect.width || 1, h: rect.height || 1, box: crop.box };
+            frame.setPointerCapture?.(e.pointerId);
+        });
+        frame.addEventListener('pointermove', (e) => {
+            if (!drag || e.pointerId !== drag.id) return;
+            e.preventDefault();
+            crop.box = dragCropBox(drag.box, drag.handle, (e.clientX - drag.x) / drag.w, (e.clientY - drag.y) / drag.h);
+            place();
+        });
+        const end = (e) => {
+            if (drag && e.pointerId === drag.id) drag = null;
+        };
+        frame.addEventListener('pointerup', end);
+        frame.addEventListener('pointercancel', end);
+        stage.append(frame);
+        body.replaceChildren(stage);
+
+        return new Promise((resolve) => {
+            state.cropResolve = (value) => {
+                state.cropResolve = null;
+                title.textContent = t('ui.photo_weights.title');
+                resolve(value);
+            };
+            const retake = button('btn btn-ghost', t('ui.photo_weights.retake_short'), () => this.retake(state));
+            // Esc, Back and a scrim tap close without opening the camera again
+            const cancel = button('btn btn-ghost', t('ui.modals.cancel'), () => this.close(state));
+            cancel.dataset.dismiss = '';
+            cancel.hidden = true;
+            const turn = button('btn btn-tonal btn-icon pw-turn', '', () => {
+                crop.rotation = /** @type {0|90|180|270} */ ((crop.rotation + 90) % 360);
+                crop.box = turnCropBox(crop.box);
+                draw();
+            });
+            turn.innerHTML = icon('refresh');
+            turn.setAttribute('aria-label', t('ui.photo_weights.turn'));
+            turn.title = t('ui.photo_weights.turn');
+            const use = button('btn btn-primary pw-use', t('ui.photo_weights.use'), () => state.cropResolve?.({ box: clampCropBox(crop.box), rotation: crop.rotation }));
+            footer.replaceChildren(cancel, retake, turn, use);
+            draw();
+            openSheet(overlay, { focus: use });
+        });
     },
 
     /** Gemini is overloaded and the read is tried again by itself (Cancel still stops it). */
@@ -203,6 +365,19 @@ export const PhotoWeightsFlow = {
         const boxes = el('ol', 'pw-boxes');
         boxes.setAttribute('aria-hidden', 'true');
         photo.append(canvas, boxes);
+        // The weights come first: the photo is a thumbnail until opened (at most 40% of the screen high)
+        const photoWrap = el('div', 'pw-photo-wrap');
+        const toggle = button('btn btn-ghost btn-sm pw-photo-open', '', () => setPhotoOpen(toggle.getAttribute('aria-expanded') !== 'true'));
+        toggle.innerHTML = `<span>${Helpers.escapeHtml(t('ui.photo_weights.photo'))}</span><span class="pw-chev">${icon('chevR', 'i-sm')}</span>`;
+        photo.id = 'pwPhoto';
+        toggle.setAttribute('aria-controls', photo.id);
+        photo.addEventListener('click', () => { if (toggle.getAttribute('aria-expanded') !== 'true') setPhotoOpen(true); });
+        const setPhotoOpen = (open) => {
+            toggle.setAttribute('aria-expanded', String(open));
+            photoWrap.classList.toggle('is-open', open);
+        };
+        setPhotoOpen(false);
+        photoWrap.append(toggle, photo);
 
         const hint = el('p', 'notice warn pw-unclear-hint', t('ui.photo_weights.unclear_hint'));
         const list = el('ol', 'panel pw-list');
@@ -219,12 +394,12 @@ export const PhotoWeightsFlow = {
         const existing = TARGETS[state.mode].manager.getWeights().length;
         const adds = el('p', 'setting-description', existing ? tn('ui.photo_weights.adds_to', existing) : '');
         adds.hidden = !existing;
-        body.replaceChildren(photo, hint, list, addRow, crossedWrap, summary, checks, adds);
+        body.replaceChildren(photoWrap, hint, list, addRow, crossedWrap, summary, checks, adds);
         state.ui = { photo: boxes, hint, list, crossedWrap, summary, checks };
 
         const cancel = button('btn btn-ghost', t('ui.modals.cancel'), () => this.close(state));
         cancel.dataset.dismiss = '';
-        const retake = button('btn btn-tonal', t('ui.photo_weights.retake'), () => this.retake(state));
+        const retake = button('btn btn-tonal', t('ui.photo_weights.retake_short'), () => this.retake(state));
         const add = button('btn btn-primary pw-add', '', () => this.addToForm(state));
         state.ui.add = add;
         footer.replaceChildren(cancel, retake, add);
