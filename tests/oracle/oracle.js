@@ -240,7 +240,7 @@ export function today(data, nowMs, session = null) {
     };
 }
 
-/** T18: per bill type, today's count, value, cash and online at save, paid later, written off and still due (they add up to the value). T19: those bills newest first. */
+/** T18: per bill type, today's count, value, cash and online at save, paid later, written off, still due and differences ignored at the save (they add up to the value). T19: those bills newest first. */
 export function todayChannels(data, nowMs) {
     const range = dayRange(nowMs);
     const split = (bills) => ({
@@ -250,7 +250,8 @@ export function todayChannels(data, nowMs) {
         online: r2(sum(bills, b => paidAtSave(b).online)),
         paidLater: r2(sum(bills, b => sum(laterPayments(b), p => p.cash + p.online))),
         writtenOff: r2(sum(bills, b => sum(laterPayments(b), p => p.writeOff))),
-        due: r2(sum(bills, openDue))
+        due: r2(sum(bills, openDue)),
+        diff: r2(sum(bills, b => Number(b.payment?.ignoredDiff) || 0))
     });
     const retail = dayBills(data.retailSales, range);
     const wholesale = dayBills(data.wholesaleSales, range);

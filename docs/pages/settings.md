@@ -22,7 +22,9 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   access, changes them (others see them). The printer and paper width stay on each phone. A saved printer that is
   in use but not connected (after the app restarts) has **Connect**. The same Bluetooth printer controls open from
   the printer button next to the bell on Billing ([billing.md](billing.md)).
-- **Settings › Billing tools** (everyone): Voice billing and Beep after listening (per device), and **Photo of weights**
+- **Settings › Billing tools** (everyone): **Ignore differences under ₹[5]** (BF-IGNORE; on by default; whole
+  rupees 1–100; the owner, or a manager allowed in Roles & access, changes it for everyone; off = Cash + Online + Due must
+  match the bill), Voice billing and Beep after listening (per device), and **Photo of weights**
   (on or off for everyone; only the owner switches it). The owner also sees
   **AI answers in Ask** (ASK-9): AI answers on this phone (off by default) and Allow AI on all phones; see [Ask](ask.md).
 - **Settings › Aadhat** (owner and managers; a manager changes them only when Roles & access allows): business name

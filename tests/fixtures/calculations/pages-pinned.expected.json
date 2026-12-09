@@ -722,6 +722,7 @@
       "moneyBusinessTerm": "₹0",
       "moneyLabourCut": "₹0",
       "moneyBadDebts": "₹0",
+      "moneyDiffs": "₹0",
       "moneyProfitEqLabel": "= Profit",
       "moneyProfitTerm": "₹0",
       "moneyProfitChart": "Nov 2025: −₹6,487Dec 2025: −₹11,328Jan 2026: −₹6,921Feb 2026: −₹11,980Mar 2026: −₹9,391Apr 2026: −₹12,080May 2026: −₹13,362Jun 2026: −₹8,911Jul 2026: −₹12,433Aug 2026: −₹7,748Sep 2026: −₹8,231Oct 2026: −₹11,392Nov 2026: ₹0NovFebMayAugNov",
@@ -793,6 +794,7 @@
       "moneyBusinessTerm": "₹16,100",
       "moneyLabourCut": "₹18",
       "moneyBadDebts": "₹444",
+      "moneyDiffs": "₹0",
       "moneyProfitEqLabel": "= Profit",
       "moneyProfitTerm": "−₹13,167",
       "moneyProfitChart": "Jan 2026: −₹10,481Feb 2026: −₹11,524Mar 2026: −₹10,084Apr 2026: −₹9,404May 2026: −₹10,423Jun 2026: −₹7,521Jul 2026: −₹6,225Aug 2026: −₹9,407Sep 2026: −₹10,017Oct 2026: −₹9,037Nov 2026: −₹11,196Dec 2026: −₹10,940Jan 2027: −₹13,167JanAprJulOctJan",
@@ -866,6 +868,7 @@
       "moneyBusinessTerm": "₹10,750",
       "moneyLabourCut": "₹102",
       "moneyBadDebts": "₹218",
+      "moneyDiffs": "₹0",
       "moneyProfitEqLabel": "= Profit",
       "moneyProfitTerm": "−₹7,162",
       "moneyProfitChart": "Feb 2027: −₹3,758Mar 2027: −₹11,301Apr 2027: −₹11,135May 2027: −₹5,799Jun 2027: −₹7,058Jul 2027: −₹7,398Aug 2027: −₹8,289Sep 2027: −₹8,839Oct 2027: −₹9,249Nov 2027: −₹10,192Dec 2027: −₹11,281Jan 2028: −₹9,192Feb 2028: −₹7,162FebMayAugNovFeb",
@@ -937,6 +940,7 @@
       "moneyBusinessTerm": "₹16,775",
       "moneyLabourCut": "₹240",
       "moneyBadDebts": "₹672",
+      "moneyDiffs": "₹0",
       "moneyProfitEqLabel": "= Profit",
       "moneyProfitTerm": "−₹14,016",
       "moneyProfitChart": "Mar 2026: −₹5,889Apr 2026: −₹5,063May 2026: −₹11,104Jun 2026: −₹4,164Jul 2026: −₹8,832Aug 2026: −₹10,654Sep 2026: −₹7,131Oct 2026: −₹13,961Nov 2026: −₹4,028Dec 2026: −₹8,951Jan 2027: −₹10,097Feb 2027: −₹6,293Mar 2027: −₹14,016MarJunSepDecMar",
@@ -1008,6 +1012,7 @@
       "moneyBusinessTerm": "₹750",
       "moneyLabourCut": "₹0",
       "moneyBadDebts": "₹166",
+      "moneyDiffs": "₹0",
       "moneyProfitEqLabel": "= Profit",
       "moneyProfitTerm": "−₹643",
       "moneyProfitChart": "Jan 2026: −₹14,212Feb 2026: −₹10,370Mar 2026: −₹5,407Apr 2026: −₹10,987May 2026: −₹5,729Jun 2026: −₹12,308Jul 2026: −₹9,096Aug 2026: −₹7,744Sep 2026: −₹9,835Oct 2026: −₹8,959Nov 2026: −₹9,994Dec 2026: −₹8,401Jan 2027: −₹643JanAprJulOctJan",
@@ -2381,6 +2386,7 @@
           288,
           288,
           0,
+          0,
           0
         ]
       ],
@@ -2394,6 +2400,7 @@
           "",
           288,
           288,
+          0,
           0,
           0
         ]
@@ -2479,7 +2486,8 @@
           1518,
           1074,
           0,
-          444
+          444,
+          0
         ]
       ],
       "last": [
@@ -2493,7 +2501,8 @@
           1518,
           1074,
           0,
-          444
+          444,
+          0
         ]
       ]
     },
@@ -2707,6 +2716,7 @@
           575,
           575,
           0,
+          0,
           0
         ],
         [
@@ -2718,6 +2728,7 @@
           "",
           406,
           406,
+          0,
           0,
           0
         ]
@@ -2733,6 +2744,7 @@
           575,
           575,
           0,
+          0,
           0
         ],
         [
@@ -2744,6 +2756,7 @@
           "",
           406,
           406,
+          0,
           0,
           0
         ]
@@ -3063,7 +3076,8 @@
           882,
           578,
           0,
-          304
+          304,
+          0
         ]
       ],
       "last": [
@@ -3077,7 +3091,8 @@
           882,
           578,
           0,
-          304
+          304,
+          0
         ]
       ]
     },
@@ -3395,6 +3410,7 @@
           300,
           300,
           0,
+          0,
           0
         ],
         [
@@ -3407,6 +3423,7 @@
           450,
           450,
           0,
+          0,
           0
         ],
         [
@@ -3418,6 +3435,7 @@
           "",
           11500,
           11500,
+          0,
           0,
           0
         ]
@@ -3433,6 +3451,7 @@
           450,
           450,
           0,
+          0,
           0
         ],
         [
@@ -3445,6 +3464,7 @@
           11500,
           11500,
           0,
+          0,
           0
         ],
         [
@@ -3456,6 +3476,7 @@
           "",
           1827,
           1827,
+          0,
           0,
           0
         ]

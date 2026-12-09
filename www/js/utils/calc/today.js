@@ -74,9 +74,9 @@ export function itemRows(bills, items = [], showHindi = false) {
 /**
  * T18 one bill type's split, adding up to its total: bills, BILL-TOTAL, cash and
  * online paid at save (BILL-AT-SAVE), paid later today (due payments on these
- * bills, cash + online), written off and the due still open (BILL-DUE).
+ * bills, cash + online), written off, the due still open (BILL-DUE) and differences ignored at the save (BILL-IGNORED).
  * @param {Bill[]} bills today's bills of one type
- * @returns {{count: number, total: number, cash: number, online: number, paidLater: number, writtenOff: number, due: number}}
+ * @returns {{count: number, total: number, cash: number, online: number, paidLater: number, writtenOff: number, due: number, diff: number}}
  */
 export function channelSplit(bills) {
     const parts = bills.map(b => paymentBreakdown(b));
@@ -87,7 +87,8 @@ export function channelSplit(bills) {
         online: round2(sumOf(parts, p => p.atSave.online)),
         paidLater: round2(sumOf(parts, p => p.later.total)),
         writtenOff: round2(sumOf(parts, p => p.writtenOff)),
-        due: round2(sumOf(parts, p => p.due))
+        due: round2(sumOf(parts, p => p.due)),
+        diff: round2(sumOf(parts, p => p.diff))
     };
 }
 /**

@@ -18,7 +18,7 @@
 import {
     billTotal, dueNeedsName, NAME_REQUIRED_FOR_DUE_KEY, paymentSplitMessage, readLineItem, round2, toMoney, formatKg, formatRupees
 } from './money.js';
-import { billRateIndex, rateConfirmed, todaysRates, unitSlip, usualRateFor, validatePaymentSplit, wholesaleCostRate } from './calc/billing.js';
+import { billRateIndex, editIgnoreUnder, IGNORE_DIFF_DEFAULT, ignoreDiffUnder, rateConfirmed, todaysRates, unitSlip, usualRateFor, validatePaymentSplit, wholesaleCostRate } from './calc/billing.js';
 import { parseAnyBillDate, startOfLocalDay } from './dates.js';
 import { t } from '../i18n/index.js';
 import { computeShortfallsFrom, stockKeyFor, stockWarnOnlyNote, stockedItemKeys } from './stock-check.js';
@@ -48,7 +48,9 @@ export const DEFAULT_THRESHOLDS = Object.freeze({
     /** #124: this many refused changes by one person … */
     deniedCount: 3,
     /** … within this many minutes raise a review flag. */
-    deniedWindowMin: 10
+    deniedWindowMin: 10,
+    /** BF-IGNORE (D-048): a payment difference under this many rupees is ignored (whole rupees 1–100; `ignoreDiffOn: false` = off). */
+    ignoreDiffRs: IGNORE_DIFF_DEFAULT
 });
 
 /** Rule ids an owner/manager may never override: saving them would corrupt money/stock. */
@@ -58,16 +60,18 @@ const normalize = (/** @type {*} */ s) => (s == null ? '' : String(s).trim().toL
 const fmtKg = (/** @type {number} */ n) => formatKg(n);
 
 /**
- * Thresholds with blank / invalid / non-positive values replaced by the defaults.
+ * Thresholds with blank / invalid / non-positive values replaced by the defaults. The ignore-differences
+ * setting (BF-IGNORE) keeps its switch (`ignoreDiffOn`, on unless false) and takes whole rupees 1–100.
  * @param {Rec} [raw]
- * @returns {typeof DEFAULT_THRESHOLDS}
+ * @returns {typeof DEFAULT_THRESHOLDS & {ignoreDiffOn: boolean}}
  */
 export function normalizeThresholds(raw = {}) {
-    const out = { ...DEFAULT_THRESHOLDS };
+    const out = { ...DEFAULT_THRESHOLDS, ignoreDiffOn: raw?.ignoreDiffOn !== false };
     for (const key of Object.keys(DEFAULT_THRESHOLDS)) {
         const n = toMoney(raw?.[key]);
         if (n !== null && n > 0) /** @type {Rec} */ (out)[key] = n;
     }
+    /** @type {Rec} */ (out).ignoreDiffRs = ignoreDiffUnder({ ignoreDiffRs: out.ignoreDiffRs });
     return out;
 }
 
@@ -361,9 +365,10 @@ function dateIssues(draft, ctx) {
 
 /**
  * @param {Rec} draft
+ * @param {Rec} [thresholds] normalizeThresholds() (BF-IGNORE)
  * @returns {Array<Rec>}
  */
-function paymentIssues(draft) {
+function paymentIssues(draft, thresholds) {
     const cash = round2(draft.payment?.cash);
     const online = round2(draft.payment?.online);
     const due = round2(draft.payment?.due);
@@ -381,7 +386,12 @@ function paymentIssues(draft) {
         out.push(issue('party-required', 'party', 'block', en, hi));
     }
     if (!out.some(i => i.id === 'payment-none')) {
-        const split = validatePaymentSplit(draft.total, { cash, online, due });
+        const typed = { cash, online, due };
+        // A saved bill re-checked (anomalies) brings its stored difference: part of the split, not of the due
+        const stored = round2(toMoney(draft.ignoredDiff) || 0);
+        const split = stored
+            ? validatePaymentSplit(draft.total, { cash, online, due: round2(due + stored) })
+            : validatePaymentSplit(draft.total, typed, editIgnoreUnder(draft.editingBill, typed, draft.total, ignoreDiffUnder(thresholds)));
         if (!split.ok) {
             const en = paymentSplitMessage(split, 'en');
             const hi = paymentSplitMessage(split, 'hi');
@@ -414,6 +424,7 @@ function sameEntryLine(line, entry) {
  * @param {number} draft.total - bill total (purchase: after labour)
  * @param {{cash?: number, online?: number, due?: number}} draft.payment
  * @param {string} [draft.partyName]
+ * @param {number} [draft.ignoredDiff] - a saved bill's stored difference (BILL-IGNORED), when re-checked
  * @param {*} [draft.date] - bill date (any stored shape)
  * @param {number} [draft.enteredAt] - when the bill was entered (ms); defaults to ctx.now
  * @param {{itemId?: string, name?: string, rate?: (number|string|null), qty?: (number|string|null)}|null} [draft.entry] typed values may still be text
@@ -454,7 +465,7 @@ export function evaluateBill(draft, ctx) {
         out.push(...dateIssues(draft, c));
     }
     // An edit is checked even with no lines (the save path always checked payments)
-    if (items.length > 0 || draft.isEdit) out.push(...paymentIssues(draft));
+    if (items.length > 0 || draft.isEdit) out.push(...paymentIssues(draft, c.thresholds));
 
     const entryQty = toMoney(entry?.qty);
     if (entry && /** @type {number} */ (entryQty) > 0 && c.kind === 'wholesale') {

@@ -26,9 +26,9 @@
       "cleared": true, "payments": [ { "id": "p-pu1", "kind": "writeOff", "amount": 600, "at": 1793538000000 } ] }
   ],
   "expected": {
-    "retail": { "count": 2, "total": 500, "cash": 150, "online": 50, "paidLater": 300, "writtenOff": 0, "due": 0 },
-    "wholesale": { "count": 1, "total": 5000, "cash": 1000, "online": 0, "paidLater": 2000, "writtenOff": 0, "due": 2000 },
-    "purchase": { "count": 1, "total": 1000, "cash": 400, "online": 0, "paidLater": 0, "writtenOff": 600, "due": 0 }
+    "retail": { "count": 2, "total": 500, "cash": 150, "online": 50, "paidLater": 300, "writtenOff": 0, "due": 0, "diff": 0 },
+    "wholesale": { "count": 1, "total": 5000, "cash": 1000, "online": 0, "paidLater": 2000, "writtenOff": 0, "due": 2000, "diff": 0 },
+    "purchase": { "count": 1, "total": 1000, "cash": 400, "online": 0, "paidLater": 0, "writtenOff": 600, "due": 0, "diff": 0 }
   }
 }
 

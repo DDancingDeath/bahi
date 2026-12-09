@@ -13,7 +13,7 @@ import { AuditService } from '../services/audit.js';
 import { Helpers } from '../utils/helpers.js';
 import { KEPT_SERVER_PAYMENT_KEY, paymentSplitMessage, formatRate, formatRupees, formatKg, formatWeight, formatAmount } from '../utils/money.js';
 import {
-    bagChecks, buildPaymentSplit, computeLine, computeRetailTotals, editSplitFor, paidOnScreen, paymentSplit, pendingLine, prefillPayment, restInDue,
+    bagChecks, buildPaymentSplit, computeLine, computeRetailTotals, editSplitFor, ignoreDiffUnder, paidOnScreen, paymentSplit, pendingLine, prefillPayment, restInDue,
     shownAmount, sumWeights, tickRest, validatePaymentSplit, weightsForEdit, withLineRate
 } from '../utils/calc/billing.js';
 import { showAmount } from '../ui/number-input.js';
@@ -454,7 +454,7 @@ const RetailSaleManager = {
             totalReceivedEl.textContent = formatAmount(paidOnScreen(split), 'exact');
         }
         Helpers.syncPaymentTicks(PAY_IDS);
-        Helpers.showSplitRemaining('saleSplitRemaining', validatePaymentSplit(computeRetailTotals(saleItems).total, split));
+        Helpers.showSplitRemaining('saleSplitRemaining', validatePaymentSplit(computeRetailTotals(saleItems).total, split, ignoreDiffUnder(AppState.settings?.checkThresholds)));
         BillChecksUI.schedule('retail');
     },
 
@@ -622,7 +622,7 @@ const RetailSaleManager = {
                 userName: AppState.userName || 'User',
                 timestamp: pending.timestamp,
                 enteredAt: pending.enteredAt || pending.timestamp,
-                payment: buildPaymentSplit(split),
+                payment: buildPaymentSplit(split, salesTotal, ignoreDiffUnder(AppState.settings?.checkThresholds)),
                 ...BillChecksUI.billFields(checks)
             };
             

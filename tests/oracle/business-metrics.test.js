@@ -60,6 +60,19 @@ describe('hand-worked example (docs/calculations.md, Worked example)', () => {
         expect(m.M6.total).toBeCloseTo(-104.96, 2);
     });
 
+    test('M27 (D-048): payment differences ignored at the save, + on purchases, − on sales, in M6 and never in money or dues', () => {
+        const inOct = (b) => { const t = O.timeOf(b.timestamp ?? b.date); return t >= OCT.from && t < OCT.to && b.payment && typeof b.payment.due === 'number'; };
+        const withDiff = (list, d) => { let done = false; return list.map(b => (!done && inOct(b) ? (done = true, { ...b, payment: { ...b.payment, ignoredDiff: d } }) : b)); };
+        const base = moneySummary(input, OCT);
+        const m = moneySummary({ ...input, purchases: withDiff(data.purchases, 4), retailSales: withDiff(data.retailSales, 3) }, OCT);
+        expect(base.M27).toBe(0);
+        expect(m.M27).toBe(1);
+        expect(m.M6.total).toBeCloseTo(base.M6.total + 1, 2);
+        expect(m.M12.total).toBe(base.M12.total);
+        expect(m.M13.total).toBe(base.M13.total);
+        expect(outstandingTotals({ ...data, purchases: withDiff(data.purchases, 4) })).toEqual(outstandingTotals(data));
+    });
+
     test('labour for a period: M7 = T-LAB-1 summed, M18 = each day\'s ⌈kg ÷ package⌉ × rate summed (utils/labour.js)', async () => {
         const { labourSummary, labourToPayByDay } = await import('../../www/js/utils/labour.js');
         const { billsInRange } = await import('../../www/js/utils/finance-calc.js');

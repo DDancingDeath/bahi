@@ -4,13 +4,15 @@
  * bill-forms-characterisation.test.js; the oracle is tests/oracle/billing.test.js.
  */
 import {
-    autoLabour, BILLING_SPEC, buildPaymentSplit, computeLine, computePurchaseTotals, computeRetailTotals,
+    autoLabour, BILLING_SPEC, buildPaymentSplit, editIgnoreUnder, IGNORE_DIFF_DEFAULT, ignoreDiffUnder, computeLine, computePurchaseTotals, computeRetailTotals,
     computeWholesaleTotals, draftLineSum, editedPaymentSplit, editKeepsMoney, entryAmount, hasPaise, meterAmount,
     paidOnScreen, payableOnScreen, paymentSplit, settleSplit,
     prefillPayment, restInDue, roundFor, tickRest, ROUNDING, shownAmount, sumWeights, typedAmount, validateDuePayment,
     validatePaymentSplit, weightsForEdit, wholesaleCostRate, wholesaleLiveProfit
 } from '../utils/calc/billing.js';
 import * as billing from '../utils/calc/billing.js';
+import { drawerDay } from '../utils/calc/cash.js';
+import { channelSplit } from '../utils/calc/today.js';
 
 describe('ROUNDING: one named policy per figure (MONEY-ROUND, #129)', () => {
     test('the owner\'s decision: every money amount a whole rupee, half-up', () => {
@@ -65,7 +67,7 @@ describe('BF-TOTAL, BF-LAB, BF-PAYABLE: purchase (#26)', () => {
         expect(totals).toMatchObject({ billTotal: 1000, laborCharges: 13, grandTotal: 987 });
         expect(payableOnScreen(1000, 12.5)).toBe(987);
         expect(prefillPayment('cash', totals.grandTotal).cash).toBe(987);
-        expect(validatePaymentSplit(totals.grandTotal, { cash: 987 })).toEqual({ ok: true, entered: 987, difference: 0 });
+        expect(validatePaymentSplit(totals.grandTotal, { cash: 987 })).toEqual({ ok: true, entered: 987, difference: 0, ignored: 0 });
     });
     test('heavy packets use the threshold; no labour / junk labour → 0', () => {
         expect(computePurchaseTotals(items, undefined, 36)).toMatchObject({ heavyPackets: 1, laborCharges: 0, grandTotal: 2605 });
@@ -159,18 +161,87 @@ describe('BF-PAID, BF-SAVE, BF-FILL: the payment split', () => {
     test('Rest → Due: what is left in paise; refused when more is paid than the total', () => {
         expect(restInDue(1945.75, { cash: 1000.4, online: 500.35 })).toEqual({ ok: true, due: 445, dueTicked: true });
         expect(restInDue(100, { cash: 100, online: 0 })).toEqual({ ok: true, due: 0, dueTicked: false });
-        expect(restInDue(1953, { cash: 2000, online: 6 })).toEqual({ ok: false, check: { ok: false, entered: 2006, difference: -53 } });
+        expect(restInDue(1953, { cash: 2000, online: 6 })).toEqual({ ok: false, check: { ok: false, entered: 2006, difference: -53, ignored: 0 } });
     });
 });
 
 describe('BF-SPLIT: validatePaymentSplit (#23)', () => {
     test('match, short, over and rounding within ₹1', () => {
-        expect(validatePaymentSplit(1000, { cash: 600, online: 100, due: 300 })).toEqual({ ok: true, entered: 1000, difference: 0 });
-        expect(validatePaymentSplit(5000, { cash: 500 })).toEqual({ ok: false, entered: 500, difference: 4500 });
-        expect(validatePaymentSplit(5000, { cash: 50000 })).toEqual({ ok: false, entered: 50000, difference: -45000 });
+        expect(validatePaymentSplit(1000, { cash: 600, online: 100, due: 300 })).toEqual({ ok: true, entered: 1000, difference: 0, ignored: 0 });
+        expect(validatePaymentSplit(5000, { cash: 500 })).toEqual({ ok: false, entered: 500, difference: 4500, ignored: 0 });
+        expect(validatePaymentSplit(5000, { cash: 50000 })).toEqual({ ok: false, entered: 50000, difference: -45000, ignored: 0 });
         expect(validatePaymentSplit(2567.5, { cash: 2568 }).ok).toBe(true);
         expect(validatePaymentSplit(100, { cash: 0.1, online: 0.2, due: 98.7 })).toMatchObject({ ok: true, entered: 99 });
         expect(validatePaymentSplit(100, { cash: 98.9 }).ok).toBe(false);
+    });
+});
+
+describe('BF-IGNORE: payment differences under the shop\'s amount are ignored (D-048)', () => {
+    test('the amount: ₹5 by default, the shop\'s whole rupees 1–100, 0 when switched off', () => {
+        expect(IGNORE_DIFF_DEFAULT).toBe(5);
+        expect(ignoreDiffUnder(undefined)).toBe(5);
+        expect(ignoreDiffUnder({ ignoreDiffRs: 10 })).toBe(10);
+        expect(ignoreDiffUnder({ ignoreDiffRs: 0 })).toBe(5);
+        expect(ignoreDiffUnder({ ignoreDiffRs: 101 })).toBe(5);
+        expect(ignoreDiffUnder({ ignoreDiffRs: 2.5 })).toBe(5);
+        expect(ignoreDiffUnder({ ignoreDiffOn: false, ignoreDiffRs: 10 })).toBe(0);
+    });
+
+    test('paid ₹4 less or ₹4 more on ₹3,019: accepted, the signed difference kept', () => {
+        expect(validatePaymentSplit(3019, { cash: 3015 }, 5)).toEqual({ ok: true, entered: 3015, difference: 4, ignored: 4 });
+        expect(validatePaymentSplit(3019, { cash: 3020, online: 3 }, 5)).toEqual({ ok: true, entered: 3023, difference: -4, ignored: -4 });
+        expect(validatePaymentSplit(3019, { cash: 3015, due: 2 }, 5)).toMatchObject({ ok: true, ignored: 2 });
+    });
+
+    test('at the amount or over it still blocks (strictly under); off blocks as before', () => {
+        expect(validatePaymentSplit(3019, { cash: 3014 }, 5)).toEqual({ ok: false, entered: 3014, difference: 5, ignored: 0 });
+        expect(validatePaymentSplit(3019, { cash: 3024 }, 5).ok).toBe(false);
+        expect(validatePaymentSplit(3019, { cash: 2000 }, 5).ok).toBe(false);
+        expect(validatePaymentSplit(3019, { cash: 3015 }, 0)).toMatchObject({ ok: false, difference: 4, ignored: 0 });
+        expect(validatePaymentSplit(3019, { cash: 3015 }, ignoreDiffUnder({ ignoreDiffOn: false }))).toMatchObject({ ok: false });
+    });
+
+    test('a custom amount: under ₹10 lets ₹9 through, not ₹10', () => {
+        expect(validatePaymentSplit(3019, { cash: 3010 }, 10)).toMatchObject({ ok: true, ignored: 9 });
+        expect(validatePaymentSplit(3019, { cash: 3009 }, 10)).toMatchObject({ ok: false, ignored: 0 });
+    });
+
+    test('the saved payment carries ignoredDiff only when one was ignored: paid + due + difference = total', () => {
+        const p = buildPaymentSplit({ online: 0, cash: 3015, due: 0 }, 3019, 5);
+        expect(p).toEqual({ online: 0, cash: 3015, due: 0, total: 3015, ignoredDiff: 4 });
+        expect(p.cash + p.online + p.due + p.ignoredDiff).toBe(3019);
+        expect(buildPaymentSplit({ online: 0, cash: 3019, due: 0 }, 3019, 5)).not.toHaveProperty('ignoredDiff');
+        expect(buildPaymentSplit({ online: 0, cash: 3015, due: 0 }, 3019, 0)).not.toHaveProperty('ignoredDiff');
+        expect(buildPaymentSplit({ online: 0, cash: 3015, due: 0 })).not.toHaveProperty('ignoredDiff');
+    });
+
+    test('an edit keeping the total and split keeps the stored difference, even switched off or lowered', () => {
+        const bill = { total: 3019, payment: { cash: 3015, online: 0, due: 0, ignoredDiff: 4 } };
+        const same = { cash: 3015, online: 0, due: 0 };
+        expect(buildPaymentSplit(same, 3019, editIgnoreUnder(bill, same, 3019, 0))).toMatchObject({ ignoredDiff: 4 });
+        expect(buildPaymentSplit(same, 3019, editIgnoreUnder(bill, same, 3019, 3))).toMatchObject({ ignoredDiff: 4 });
+        expect(editIgnoreUnder(bill, { cash: 3014 }, 3019, 0)).toBe(0);
+        expect(editIgnoreUnder(bill, same, 3020, 0)).toBe(0);
+        expect(editIgnoreUnder(null, same, 3019, 5)).toBe(5);
+    });
+
+    test('Today by bill type (T18): cash + online + paid later + written off + due + differences = the total', () => {
+        const at = new Date(2026, 11, 9, 10).getTime();
+        const bills = [
+            { id: 'a', timestamp: at, total: 3019, payment: buildPaymentSplit({ online: 0, cash: 3015, due: 0 }, 3019, 5) },
+            { id: 'b', timestamp: at, total: 1000, payment: buildPaymentSplit({ online: 500, cash: 503, due: 0 }, 1000, 5) },
+            { id: 'c', timestamp: at, total: 400, payment: buildPaymentSplit({ online: 0, cash: 100, due: 300 }, 400, 5) }
+        ];
+        const c = channelSplit(bills);
+        expect(c.diff).toBe(1);
+        expect(c.cash + c.online + c.paidLater + c.writtenOff + c.due + c.diff).toBe(c.total);
+    });
+
+    test('the drawer counts the cash typed, not the total: ₹3,015 out for a ₹3,019 purchase, ₹3,023 in for a ₹3,019 sale', () => {
+        const at = new Date(2026, 11, 9, 10).getTime();
+        const purchase = { id: 'p', timestamp: at, grandTotal: 3019, payment: buildPaymentSplit({ online: 0, cash: 3015, due: 0 }, 3019, 5) };
+        const sale = { id: 'r', timestamp: at, total: 3019, payment: buildPaymentSplit({ online: 0, cash: 3023, due: 0 }, 3019, 5) };
+        expect(drawerDay({ date: '2026-12-09', bills: { purchase: [purchase], retail: [sale] } })).toMatchObject({ cashPurchases: 3015, cashSales: 3023 });
     });
 });
 

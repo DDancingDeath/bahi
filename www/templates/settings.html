@@ -201,6 +201,15 @@
             <button type="button" class="btn btn-icon" data-onclick="settings.back()" aria-label="Back to the list" data-i18n-aria-label="ui.settings.back"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevL"/></svg></button>
             <h2 class="set-group-title" id="settingsBillingTitle" tabindex="-1" data-i18n="ui.settings.group_billing">Billing tools</h2>
         </div>
+        <div class="panel panel-pad set-panel" id="ignoreDiffCard">
+            <div class="set-toggle">
+                <span><label for="settingIgnoreDiffRs" data-i18n="ui.settings.ignore_diff">Ignore differences under</label></span>
+                <div class="adorn"><span class="adorn-pre" aria-hidden="true">₹</span><input type="number" class="input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="1" max="100" step="1" id="settingIgnoreDiffRs" placeholder="5" disabled data-onchange="settings.saveIgnoreDiff()" /></div>
+                <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.settings.ignore_diff_help">When Cash + Online + Due is off from the bill total by less than this, the bill saves and prints as it is.</div></details>
+                <input type="checkbox" class="switch" id="settingIgnoreDiffOn" aria-label="Ignore differences under" data-i18n-aria-label="ui.settings.ignore_diff" disabled data-onchange="settings.saveIgnoreDiff()">
+            </div>
+        </div>
+
         <div class="panel panel-pad set-panel" id="voiceBillingCard">
             <h3 class="set-title" data-i18n="ui.settings.voice_billing">Voice billing</h3>
             <label class="set-toggle">

@@ -15,7 +15,7 @@
  */
 
 import { detectAnomalies, billTime } from './anomalies.js';
-import { activeExpenses, activityBills, billTotal, isOnlineExpense, isPersonalExpense, outstandingDue, readPayment, round2, toMoney } from './money.js';
+import { activeExpenses, activityBills, billIgnoredDiff, billTotal, isOnlineExpense, isPersonalExpense, outstandingDue, readPayment, round2, toMoney } from './money.js';
 import { validatePaymentSplit } from './calc/billing.js';
 import { billDayTime, dayBounds, drawerDay, WARN_FROM } from './calc/cash.js';
 import { isNotCounted, sessionTotals } from './cash-session.js';
@@ -289,7 +289,7 @@ export function investigateCashGap({ date, session, bills = {}, voided = {}, exp
         if (a.type === 'payment-split' || a.type === 'payment-none') {
             const pay = readPayment(bill);
             const writtenOff = toMoney(bill.payment?.writtenOff) || 0;
-            const unassigned = validatePaymentSplit(billTotal(bill), { cash: pay.cash, online: pay.online, due: round2(pay.due + writtenOff) }).difference;
+            const unassigned = validatePaymentSplit(billTotal(bill), { cash: pay.cash, online: pay.online, due: round2(pay.due + writtenOff + billIgnoredDiff(bill)) }).difference;
             add(billCause('split', kind, bill, drawerSign(kind) * unassigned, difference));
         } else if (a.type === 'duplicate') {
             add(billCause('duplicate', kind, bill, -drawerSign(kind) * readPayment(bill).cash, difference));

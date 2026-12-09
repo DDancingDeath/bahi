@@ -30,7 +30,8 @@ While a bill is being typed:
 - **Labour** (BF-LAB) = labour rate × heavy packets (above 30 kg by default),
   unless typed by hand. **Payable** (BF-PAYABLE) = bill total − labour.
 - **Cash / Online / Due** (BF-SPLIT): must add up to the payable (purchase) or
-  total (sale) within ₹1, or the bill is not saved. Ticking a row's box puts what the
+  total (sale) within ₹1, or the bill is not saved. A difference under ₹5 (BF-IGNORE, Settings › Billing tools)
+  is let through silently: the bill saves and prints, and the due stays as typed. Ticking a row's box puts what the
   other rows leave unpaid in it (the whole bill when they are empty; nothing when it is all paid),
   unticking it puts 0 there; a row with an amount is ticked. "Rest → Due" puts what is left in Due.
 - **Wholesale profit** (WS-PROFIT) = total − cost (kg × the item's current
