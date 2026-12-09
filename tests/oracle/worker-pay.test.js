@@ -6,7 +6,7 @@
 import fc from 'fast-check';
 import {
     payFor, workerLedger, paySummary, withPay, withStart, monthState, checkEntry, wholeRupees, payDue, payDueMonths,
-    partMonthPay, joinPays, leavePays, payBeforeLeaving, owedSince, monthlyPay, hasPayFrom, allocateOldestFirst
+    partMonthPay, joinPays, leavePays, payBeforeLeaving, owedSince, monthlyPay, hasPayFrom, allocateOldestFirst, monthView
 } from '../../www/js/utils/worker-pay.js';
 
 const MONTHS = ['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'];
@@ -83,7 +83,8 @@ describe('WP-7 … WP-10: the page cards', () => {
             expect(s.paidOut).toBe(list.reduce((t, w) => t + w.entries.filter(e => e.date.startsWith(m)).reduce((x, e) => x + e.amount, 0), 0));
             expect(s.toPay).toBe(balances.filter(b => b > 0).reduce((t, b) => t + b, 0));
             expect(s.advances).toBe(balances.filter(b => b < 0).reduce((t, b) => t - b, 0));
-            const states = list.map(w => oracleMonth(w, m).state);
+            // The counts follow the list rows (WP-14, oldest unpaid month first): what is left is the newest pay unpaid
+            const states = list.map((w) => { const left = Math.max(0, oracleBalance(w, m)); const pay = oraclePay(w, m); return left === 0 ? (pay > 0 ? 'paid' : null) : left < pay ? 'part' : 'due'; });
             expect(s.counts).toEqual({ paid: states.filter(x => x === 'paid').length, part: states.filter(x => x === 'part').length, due: states.filter(x => x === 'due').length });
         }), { numRuns: 200 });
     });
@@ -275,5 +276,27 @@ describe('WP-14: Month by month, oldest unpaid month first (display only)', () =
             expect(rows.reduce((s, r) => s + r.left, 0) - advance).toBe(balance);
             expect(rows.reduce((s, r) => s + r.allocated, 0) + advance).toBe(months.reduce((s, r) => s + r.paid, 0));
         }));
+    });
+});
+
+describe('CB-2: the row and its colour follow Month by month (oldest unpaid month first)', () => {
+    const p = (id, month, amount) => ({ id, month, date: `${month}-28`, amount, kind: 'pay', mode: 'cash' });
+    test('owed only ₹5,000 of Nov: the row is due since Nov (8 days on 9 Dec), not since Aug', () => {
+        const w = { name: 'R', startMonth: '2026-08', active: true, pays: [{ from: '2026-08', amount: 10000 }],
+            entries: [p('s', '2026-09', 15000), p('o', '2026-10', 10000), p('n', '2026-11', 10000)] };
+        const { months, balance } = workerLedger(w, '2026-12');
+        expect(owedSince(months)).toBe('2026-11');
+        expect(monthView(months)).toEqual({ state: 'due', owed: 15000, covered: 0, since: '2026-11' });
+        expect(balance).toBe(15000);
+        expect(paySummary([w], '2026-12').counts).toEqual({ paid: 0, part: 0, due: 1 });
+    });
+
+    test('a pay recorded for this month that clears last month: due this month (₹12,000), not part-paid of ₹24,000', () => {
+        const w = { name: 'R', startMonth: '2026-11', active: true, pays: [{ from: '2026-11', amount: 12000 }], entries: [p('d', '2026-12', 12000)] };
+        expect(monthView(workerLedger(w, '2026-12').months)).toEqual({ state: 'due', owed: 12000, covered: 0, since: '2026-12' });
+        const part = { ...w, entries: [p('d', '2026-12', 20000)] };
+        expect(monthView(workerLedger(part, '2026-12').months)).toEqual({ state: 'part', owed: 12000, covered: 8000, since: '2026-12' });
+        const paid = { ...w, entries: [p('d', '2026-12', 24000)] };
+        expect(monthView(workerLedger(paid, '2026-12').months)).toMatchObject({ state: 'paid', since: null });
     });
 });

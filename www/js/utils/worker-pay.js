@@ -184,15 +184,33 @@ export function monthlyPay(worker, month) {
 export const hasPayFrom = (worker, month) => steps(worker?.pays).some(p => p.from === month);
 
 /**
- * The oldest month whose pay is still owed: the first month of the run of months, ending with the
- * last one, whose balance (WP-5) stays above 0; null when nothing is owed. Its age colours "due".
+ * The oldest month whose pay is still owed, paying the oldest month first (WP-14, as Month by
+ * month shows it); null when nothing is owed. Its age colours "due" and "part-paid".
  * @param {MonthRow[]} months
  * @returns {?string}
  */
 export function owedSince(months) {
-    let since = null;
-    for (const r of months || []) since = r.closing > 0 ? (since || r.month) : null;
-    return since;
+    return allocateOldestFirst(months).rows.find(r => r.left > 0)?.month || null;
+}
+
+/**
+ * The member's state for the last month of `months` (the list row's tag and the page's counts),
+ * by the same oldest-first allocation as Month by month (WP-14), so the row and the table agree:
+ * paid when nothing is left; part-paid ("X of Y") when only that month is partly unpaid; due
+ * (Y = everything still owed) otherwise; no state when nothing was owed. Display only: the
+ * ledger (WP-2 … WP-13) and every total are unchanged.
+ * @param {MonthRow[]} months
+ * @returns {{state: ?string, owed: number, covered: number, since: ?string}}
+ */
+export function monthView(months) {
+    const { rows } = allocateOldestFirst(months);
+    const last = rows[rows.length - 1];
+    const since = rows.find(r => r.left > 0)?.month || null;
+    const left = rows.reduce((s, r) => s + r.left, 0);
+    if (!last) return { state: null, owed: 0, covered: 0, since };
+    if (left === 0) return last.pay > 0 ? { state: 'paid', owed: last.pay, covered: last.pay, since } : { state: null, owed: 0, covered: 0, since };
+    if (since === last.month && last.allocated > 0) return { state: 'part', owed: last.pay, covered: last.allocated, since };
+    return { state: 'due', owed: left, covered: 0, since };
 }
 
 /** @param {Worker} worker @returns {PayEntry[]} */
@@ -289,7 +307,8 @@ export function monthState(pay, opening, closing) {
  * Page summary for `month` (WP-7 … WP-10) and each worker's row for it.
  * WP-7 pay this month = Σ WP-1 of every worker; WP-8 paid out this month = Σ every entry whose
  * `date` is in the month, whatever month it pays (money out, as OD-07); WP-9 still to pay =
- * Σ positive balances (WP-5) at the end of the month; WP-10 advances carried = Σ negative ones.
+ * Σ positive balances (WP-5) at the end of the month; WP-10 advances carried = Σ negative ones. Each row's
+ * `view` (its tag) and the counts are by monthView (WP-14, display only).
  * @param {Worker[]} workers
  * @param {string} month
  */
@@ -306,8 +325,9 @@ export function paySummary(workers, month) {
         for (const e of entriesOf(w)) if (String(e.date || '').slice(0, 7) === month) paidOut += Number(e.amount);
         if (balance > 0) toPay += balance;
         else advances -= balance;
-        if (row?.state) counts[/** @type {'paid'|'part'|'due'} */ (row.state)]++;
-        return { worker: w, row, balance, months };
+        const view = monthView(months);
+        if (view.state) counts[/** @type {'paid'|'part'|'due'} */ (view.state)]++;
+        return { worker: w, row, balance, months, view };
     });
     return { pay, paidOut, toPay, advances, counts, rows };
 }

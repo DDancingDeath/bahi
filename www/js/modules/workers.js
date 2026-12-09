@@ -19,7 +19,7 @@ import * as repo from '../firebase/repos/workers.js';
 import {
     MAX_NAME, MAX_NOTE, MAX_PAY_STEPS, leftFrom, monthKeyOf, addMonthKey, payFor,
     paySummary, balanceParts, checkEntry, checkWorker, isMonthKey, isDayKey, payDueMonths, joinPays, leavePays,
-    payBeforeLeaving, owedSince, monthlyPay, withPay, withStart, hasPayFrom, allocateOldestFirst
+    payBeforeLeaving, monthlyPay, withPay, withStart, hasPayFrom, allocateOldestFirst
 } from '../utils/worker-pay.js';
 import { savePayDue, payDueKept } from '../utils/pay-reminder.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
@@ -119,15 +119,15 @@ function renderSummary(sum) {
 }
 
 /** The list row: the month's state; a second line only for an advance carried (the tag holds what is owed). */
-function renderRow({ worker, row, balance, months }) {
+function renderRow({ worker, balance, view }) {
     const meta = worker.active === false ? t('ui.workers.left') : t('ui.workers.pay_a_month', { amount: formatRupees(monthlyPay(worker, state.month)) });
     const open = state.open === worker.id;
     const { advance } = balanceParts(balance);
     const credit = advance > 0 ? `<span class="row-meta"><span class="tone-info">${et('ui.workers.advance_short', { amount: formatRupees(advance) })}</span></span>` : '';
-    const ended = !row?.state && !credit ? `<span class="row-meta tone-muted">${et('ui.workers.nothing_left')}</span>` : '';
+    const ended = !view.state && !credit ? `<span class="row-meta tone-muted">${et('ui.workers.nothing_left')}</span>` : '';
     return `<button type="button" class="row${open ? ' selected' : ''}" data-worker="${esc(worker.id)}" aria-expanded="${open}" data-onclick="workers.open('${js(worker.id)}')">
             <span class="row-main"><span class="row-title">${esc(worker.name)}</span><span class="row-meta">${esc(meta)}</span></span>
-            <span class="row-trail">${stateTag(row, owedSince(months))}${credit}${ended}</span>
+            <span class="row-trail">${stateTag(view, view.since)}${credit}${ended}</span>
         </button>`;
 }
 

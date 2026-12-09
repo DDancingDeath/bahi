@@ -393,4 +393,22 @@ describe('owner, 9 Dec 2026', () => {
         expect(now.querySelector('[data-wp-state]').dataset.wpState).toBe('paid');
         expect(body().querySelector('#wpDetail .wp-months').textContent).not.toContain('Advance');
     });
+
+    test('CB-2: owed only part of last month, the row is due since last month (no red), as Month by month shows it', async () => {
+        const m = (n) => addMonthKey(NOW, n);
+        const pay = (id, month, amount) => ({ id, month, date: `${month}-28`, amount, kind: 'pay', mode: 'cash', expenseId: `x${id}` });
+        repo.loadWorkers.mockResolvedValue([{ id: 'w6', name: 'Raju', startMonth: m(-4), active: true, pays: [{ from: m(-4), amount: 10000 }],
+            entries: [pay('a', m(-3), 15000), pay('b', m(-2), 10000), pay('c', PREV, 10000)] }]);
+        await W.init();
+        const tag = body().querySelector('[data-worker="w6"] [data-wp-state]');
+        expect(tag.dataset.wpState).toBe('due');
+        expect(tag.textContent).toBe('₹15,000 due');
+        expect(tag.classList.contains('neg')).toBe(false);
+        expect(tag.classList.contains('warn')).toBe(false);
+        expect(body().querySelector('[data-wp-count="due"]')).not.toBeNull();
+        expect(body().querySelector('[data-wp="WP-9"]').textContent).toBe('₹15,000');
+        W.open('w6');
+        expect(body().querySelector(`#wpDetail tr[data-month="${PREV}"] [data-wp-state]`).dataset.wpState).toBe('part');
+        expect(body().querySelector(`#wpDetail tr[data-month="${m(-4)}"] [data-wp-state]`).dataset.wpState).toBe('paid');
+    });
 });

@@ -46,7 +46,8 @@ less was paid, "Advance ₹X carried to next month" when more was paid; that adv
 month's pay first. **Month by month** lists each month's pay, what was paid towards it and the state in a word,
 with what is left under it; what was paid settles the oldest unpaid month first (WP-14, display only): ₹24,000
 paid in Dec for Nov and Dec shows Nov ₹12,000 Paid "in Dec" and Dec ₹12,000 Paid, and anything beyond shows as Advance on the latest month; **Payments and advances** lists every entry. The
-state's colour: green paid; amber or red when the oldest unpaid month is over 30 or 90 days old (WP-6).
+state's colour: green paid; amber or red when the oldest unpaid month is over 30 or 90 days old (WP-6). The member's row
+and the counts follow the same oldest-first view, so they agree with Month by month.
 
 **Share** sends the month shown as WhatsApp text: the pay, anything owed from before or taken from an advance,
 each payment with its date, and what is left or carried on.
