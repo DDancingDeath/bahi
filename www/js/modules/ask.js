@@ -86,6 +86,8 @@ export const AskManager = {
     session: null,
     micBusy: false,
     micCancelled: false,
+    /** Counts leaving the Ask page: an answer that comes after the person left is not said. */
+    leaves: 0,
 
     init() {
         this.renderChips();
@@ -335,9 +337,10 @@ export const AskManager = {
         this.stopSpeaking();
         // Both answer paths add their entry with the next id before their first wait
         const id = `a${seq + 1}`;
+        const leaves = this.leaves;
         const answer = askAiOn() ? await this.aiAnswer(question) : await this.localAnswer(question);
         // Said only while it is still the newest answer: a slower earlier one never talks over a later question
-        if (shouldSpeak({ byVoice, speaker: this.speakerOn() }) && this.mine()[0]?.id === id) this.speak(id);
+        if (shouldSpeak({ byVoice, speaker: this.speakerOn() }) && this.leaves === leaves && this.mine()[0]?.id === id) this.speak(id);
         return answer;
     },
 
@@ -985,6 +988,7 @@ export const AskManager = {
 if (typeof window !== 'undefined') {
     window.addEventListener('aadhat:tabshown', (e) => {
         if (e?.detail?.tabId === 'ask') return;
+        AskManager.leaves++;
         AskManager.cancelMic();
         AskManager.stopSpeaking();
     });

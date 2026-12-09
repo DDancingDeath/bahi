@@ -116,6 +116,14 @@ describe('Ask page: mic and speaker', () => {
         expect(spoken).toHaveLength(2);
     });
 
+    test('an answer that comes after leaving Ask is not said', async () => {
+        localStorage.setItem(SPEAKER_KEY, '1');
+        const asked = AskManager.ask('kul baaki');
+        window.dispatchEvent(new CustomEvent('aadhat:tabshown', { detail: { tabId: 'billing' } }));
+        await asked;
+        expect(spoken).toHaveLength(0);
+    });
+
     test('a stopped utterance ending late does not clear the one now being said', async () => {
         localStorage.setItem(SPEAKER_KEY, '1');
         await AskManager.ask('kul baaki');
