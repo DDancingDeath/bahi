@@ -6,13 +6,13 @@
  */
 
 import { AppState } from '../utils/state.js';
-import { on, REFRESH } from '../utils/events.js';
+import { on, emit, REFRESH, ITEMS_EDITED } from '../utils/events.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { AuditService } from '../services/audit.js';
 import { Helpers } from '../utils/helpers.js';
 import { ensureXLSX } from '../utils/lazy-scripts.js';
-import { findItemById, findDuplicateItem, duplicateItemMessage, itemUsageFrequency, sortItemsByUsage, sortItemsByName, itemToSheetRow, planItemImport, isArchivedItem, visibleItems, itemMatchesSearch } from '../utils/item-catalog.js';
+import { findItemById, findDuplicateItem, duplicateItemMessage, itemUsageFrequency, sortItemsByUsage, sortItemsByName, itemToSheetRow, planItemImport, isArchivedItem, visibleItems, itemMatchesSearch, rateSummary } from '../utils/item-catalog.js';
 import { adjustItemStock } from '../utils/calc/stock.js';
 import { todayLocalISO, formatDateTimeIN, formatDay } from '../utils/dates.js';
 import {
@@ -35,7 +35,7 @@ import { moneyHtml, emptyState } from '../ui/components.js';
  * @namespace ItemsManager
  */
 import { safeSetItem } from '../utils/storage-full.js';
-import { canOpenTab } from '../utils/role-access.js';
+import { canOpenTab, canOpenSection } from '../utils/role-access.js';
 
 const SORT_KEY = 'happa.itemsSort';
 
@@ -545,6 +545,7 @@ const ItemsManager = {
     /** Re-renders the Items table keeping the search filter. */
     refreshTable() {
         this.renderItemsTable(this.currentSearchQuery());
+        emit(ITEMS_EDITED);
     },
 
     /**
@@ -680,6 +681,26 @@ const ItemsManager = {
         this.renderItemsTable('');
     },
 
+    /** The item page (Insights › item) may open for this role. */
+    mayOpenItemPage() {
+        return !!window.app?.insights?.openItem && canOpenSection('insights', 'item', AppState.userRole, AppState.settings?.roleAccess);
+    },
+
+    /** A tap on an item (owner, 10 Dec: rates one tap away): the edit sheet with "Item details ›" to its page; a role that can't edit gets the page. */
+    openItem(id) {
+        if (AppState.userRole !== 'staff') return this.openEditModal(id, { details: true });
+        if (this.mayOpenItemPage()) return window.app.insights.openItem(id, 'rates');
+        return undefined;
+    },
+
+    /** "Item details ›" in the sheet: closes it and opens the item's page (Insights › item; ‹ returns to Items & rates). */
+    openDetails() {
+        const id = this.currentEditingItemId;
+        if (!id || !this.mayOpenItemPage()) return undefined;
+        this.closeItemModal();
+        return window.app.insights.openItem(id, 'rates');
+    },
+
     // Render items table view
     renderItemsTable(searchQuery = '') {
         const tbody = document.getElementById('itemsViewTableBody');
@@ -699,8 +720,11 @@ const ItemsManager = {
         });
         
         if (actionButtons) {
-            actionButtons.style.display = isStaff ? 'none' : 'flex';
+            actionButtons.style.display = isStaff ? 'none' : '';
         }
+        const addBtn = document.getElementById('itemsAddBtn');
+        if (addBtn) addBtn.hidden = isStaff;
+        const openPage = this.mayOpenItemPage();
         
         // Calculate frequency for sorting
         const frequency = this.calculateItemFrequency();
@@ -724,10 +748,12 @@ const ItemsManager = {
                 ? item.hindiName 
                 : item.name;
             
-            // Numbers only (the header says ₹/kg once), one rate per line
-            const rateList = (list) => (Array.isArray(list) && list.length
-                ? list.map(r => `<span class="rate-line">${Helpers.escapeHtml(formatAmount(r, 'rate'))}</span>`).join('')
-                : Helpers.escapeHtml(UNKNOWN_AMOUNT));
+            // Numbers only (the header says ₹/kg once): every preset, one per line, in their saved order (the first is Billing's default)
+            const rateList = (list) => {
+                const { all } = rateSummary(list);
+                if (!all.length) return Helpers.escapeHtml(UNKNOWN_AMOUNT);
+                return all.map(r => `<span class="rate-line">${Helpers.escapeHtml(formatAmount(r, 'rate'))}</span>`).join('');
+            };
             const purchaseRates = rateList(item.rates);
             const wholesaleRates = rateList(item.wholesaleRates);
             const saleRates = rateList(item.saleRates);
@@ -750,24 +776,24 @@ const ItemsManager = {
             
             const shown = displayName || item.name || '-';
             const nameHtml = `<span class="rates-name-text" title="${Helpers.escapeHtml(shown)}">${Helpers.escapeHtml(shown)}</span>${archivedChip}`;
-            if (!isStaff) {
+            if (!isStaff || openPage) {
                 row.classList.add('is-clickable');
                 row.tabIndex = 0;
-                row.onclick = () => this.openEditModal(item.id);
+                row.onclick = () => this.openItem(item.id);
                 row.onkeydown = (e) => {
                     if (e.target === row && (e.key === 'Enter' || e.key === ' ')) {
                         e.preventDefault();
-                        this.openEditModal(item.id);
+                        this.openItem(item.id);
                     }
                 };
             }
             
             // Staff: name, buy, retail. Others: name, buy, retail, wholesale
             row.innerHTML = `
-                    <th scope="row" class="rates-name">${nameHtml}</th>
-                    <td data-perm="purchaseRates" class="rates-figs rates-col-buy">${purchaseRates}</td>
-                    <td class="rates-figs rates-col-retail">${saleRates}</td>${isStaff ? '' : `
-                    <td class="wholesale-column rates-figs rates-col-wholesale">${wholesaleRates}</td>`}
+                    <td class="ins-name rates-name">${nameHtml}</td>
+                    <td data-perm="purchaseRates" class="num rates-figs rates-col-buy">${purchaseRates}</td>
+                    <td class="num rates-figs rates-col-retail">${saleRates}</td>${isStaff ? '' : `
+                    <td class="num wholesale-column rates-figs rates-col-wholesale">${wholesaleRates}</td>`}
                 `;
             tbody.appendChild(row);
         });
@@ -835,6 +861,8 @@ const ItemsManager = {
     // Open modal to add new item
     openAddModal() {
         this.currentEditingItemId = null;
+        const link = document.getElementById('itemModalDetailsLink');
+        if (link) link.hidden = true;
         this.modalRates = { purchase: [], wholesale: [], sale: [] };
         
         document.getElementById('itemModalName').value = '';
@@ -852,10 +880,12 @@ const ItemsManager = {
     },
     
     // Open modal to edit existing item
-    openEditModal(id) {
+    openEditModal(id, { details = false } = {}) {
         const item = this.requireItem(id);
         if (!item) return;
         this.currentEditingItemId = id;
+        const link = document.getElementById('itemModalDetailsLink');
+        if (link) link.hidden = !(details && this.mayOpenItemPage());
         
         document.getElementById('itemModalName').value = item.name || '';
         document.getElementById('itemModalHindiName').value = item.hindiName || '';

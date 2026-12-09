@@ -3,7 +3,7 @@
  * Provides offline functionality and caching
  */
 
-const CACHE_NAME = 'happa-v837';
+const CACHE_NAME = 'happa-v845';
 // Generated/verified by scripts/check-sw-assets.js (npm run check:sw).
 // Every entry must exist: a 404 here used to make the whole precache fail.
 const STATIC_ASSETS = [
@@ -172,6 +172,7 @@ const STATIC_ASSETS = [
     '/js/ui/themes.js',
     '/js/ui/ui-manager.js',
     '/js/ui/voice-mic.js',
+    '/js/ui/local-voice.js',
     '/js/ui/photo-weights.js',
     '/js/ui/printer-shortcut.js',
     '/js/ui/ask-shortcut.js',
@@ -283,6 +284,7 @@ const STATIC_ASSETS = [
     '/js/utils/rate-trends.js',
     '/js/utils/rate-chart.js',
     '/js/utils/chart-window.js',
+    '/js/utils/spending-chart.js',
     '/js/utils/stock-check.js',
     '/js/utils/stock-replay.js',
     '/js/utils/finance-calc.js',
@@ -348,6 +350,13 @@ const STATIC_ASSETS = [
 // the precached files) are there offline right after a deploy.
 const LAZY_ASSETS = [
     '/js/modules/ask.js',
+    '/js/utils/ask-speech.js',
+    '/js/utils/ask-tools.js',
+    '/js/utils/ask-grounding.js',
+    '/js/services/ask.js',
+    '/js/services/ask-data.js',
+    '/js/services/ask-voice.js',
+    '/js/utils/wav.js',
     '/js/utils/ask.js',
     '/js/utils/ask-report.js',
     '/js/utils/cash-gap.js',

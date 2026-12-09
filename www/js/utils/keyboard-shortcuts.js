@@ -12,14 +12,14 @@ export const DESKTOP_QUERY = '(min-width: 1024px)';
 
 // Alt+1..9 -> first nine side-nav tabs, in navigation.html order.
 export const TAB_SHORTCUTS = [
-    { tabId: 'day', en: 'Today', hi: 'आज' },
     { tabId: 'billing', en: 'Billing', hi: 'बिलिंग' },
+    { tabId: 'day', en: 'Today', hi: 'आज' },
+    { tabId: 'history', en: 'History', hi: 'इतिहास' },
+    { tabId: 'rates', en: 'Items & rates', hi: 'आइटम और रेट' },
+    { tabId: 'due', en: 'Dues', hi: 'बकाया' },
     { tabId: 'wholesale-sales', en: 'Wholesale', hi: 'थोक' },
     { tabId: 'expenses', en: 'Expenses', hi: 'खर्च' },
-    { tabId: 'rates', en: 'Items & rates', hi: 'आइटम और रेट' },
-    { tabId: 'history', en: 'History', hi: 'इतिहास' },
     { tabId: 'stock', en: 'Stock', hi: 'स्टॉक' },
-    { tabId: 'due', en: 'Dues', hi: 'बकाया' },
     { tabId: 'money', en: 'Money', hi: 'हिसाब' }
 ];
 

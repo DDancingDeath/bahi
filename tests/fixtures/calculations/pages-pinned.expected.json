@@ -184,7 +184,8 @@
       "insightsHeadline": "Sales₹0▼100%Profit₹0▼100%Kg sold0▼100%",
       "insightsSort": "Profit kg Sales Margin",
       "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNo sales in this period.",
-      "insightsPartySort": "Amount Profit Due Last bill"
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsItemEditRates": "Edit rate ›"
     },
     "itemsRetail": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNo sales in this period.",
     "itemsLosing": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNo sales in this period.",
@@ -197,7 +198,8 @@
       "insightsSort": "Profit kg Sales Margin",
       "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNo sales in this period.",
       "insightsPartySort": "Amount Profit Due Last bill",
-      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billNo bills in this period."
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billNo bills in this period.",
+      "insightsItemEditRates": "Edit rate ›"
     },
     "suppliers": "PartyBillskgAmountDueLast billNo bills in this period.",
     "item": {
@@ -212,8 +214,10 @@
       "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billNo bills in this period.",
       "insightsSuppliersTable": "PartyBillskgAmountDueLast billNo bills in this period.",
       "insightsItemHead": "Profit₹0Margin/kg—Kg sold0",
+      "insightsItemEditRates": "Edit rate ›",
+      "insightsItemRates": "Buy—Retail—Wholesale—",
       "insightsItemProfit": "Nov 2025: ₹261Dec 2025: ₹465Jan 2026: ₹295Feb 2026: ₹313Mar 2026: ₹323Apr 2026: ₹1,069May 2026: ₹219Jun 2026: ₹252Jul 2026: ₹414Aug 2026: ₹371Sep 2026: ₹58Oct 2026: ₹297Nov 2026: ₹0NovFebMayAugNov",
-      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›"
+      "insightsItemLinks": "Stock history ›Bills ›"
     },
     "items.last-30": {
       "label": "Last 30 days",
@@ -240,7 +244,8 @@
       "insightsHeadline": "Sales₹23,119▲86%Profit₹3,359▲65%Kg sold632▲121%",
       "insightsSort": "Profit kg Sales Margin",
       "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeMustard91₹5,914₹921₹65＝1%Wheat283₹7,704₹892₹27.2▲439%Rice92₹3,582₹632₹39.2▲146%Gram65₹3,524₹460₹54.6▲84%Maize102₹2,395₹455₹23.5▲46%",
-      "insightsPartySort": "Amount Profit Due Last bill"
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsItemEditRates": "Edit rate ›"
     },
     "itemsRetail": "ItemkgSalesProfit₹/kg▲▼vs the period beforeMustard91₹5,914₹921₹65＝1%Rice92₹3,582₹632₹39.2▲146%Gram65₹3,524₹460₹54.6▲84%Maize102₹2,395₹455₹23.5▲46%Wheat71₹2,086₹377₹29.4▲46%",
     "itemsLosing": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNothing matches.",
@@ -253,7 +258,8 @@
       "insightsSort": "Profit kg Sales Margin",
       "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeMustard91₹5,914₹921₹65＝1%Wheat283₹7,704₹892₹27.2▲439%Rice92₹3,582₹632₹39.2▲146%Gram65₹3,524₹460₹54.6▲84%Maize102₹2,395₹455₹23.5▲46%",
       "insightsPartySort": "Amount Profit Due Last bill",
-      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billSita4273₹7,980₹853₹13,61724 JanMohan287₹3,999₹569₹5,27618 JanShyam Lal263₹2,808₹521₹3,89515 JanKamla Devi245₹2,499₹337₹8,08230 JanGupta Traders261₹2,360₹381₹4,65712 Janराम लाल249₹1,633₹316₹3,05027 JanRavi131₹1,215₹235₹7,86721 JanSharma Stores125₹625₹149₹7,00022 Jan"
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billSita4273₹7,980₹853₹13,61724 JanMohan287₹3,999₹569₹5,27618 JanShyam Lal263₹2,808₹521₹3,89515 JanKamla Devi245₹2,499₹337₹8,08230 JanGupta Traders261₹2,360₹381₹4,65712 Janराम लाल249₹1,633₹316₹3,05027 JanRavi131₹1,215₹235₹7,86721 JanSharma Stores125₹625₹149₹7,00022 Jan",
+      "insightsItemEditRates": "Edit rate ›"
     },
     "suppliers": "PartyBillskgAmountDueLast billMohan2153₹6,740₹31,37721 Jan",
     "item": {
@@ -268,9 +274,11 @@
       "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billSita4273₹7,980₹853₹13,61724 JanMohan287₹3,999₹569₹5,27618 JanShyam Lal263₹2,808₹521₹3,89515 JanKamla Devi245₹2,499₹337₹8,08230 JanGupta Traders261₹2,360₹381₹4,65712 Janराम लाल249₹1,633₹316₹3,05027 JanRavi131₹1,215₹235₹7,86721 JanSharma Stores125₹625₹149₹7,00022 Jan",
       "insightsSuppliersTable": "PartyBillskgAmountDueLast billMohan2153₹6,740₹31,37721 Jan",
       "insightsItemHead": "Profit₹921Margin/kg₹10.1Kg sold91",
+      "insightsItemEditRates": "Edit rate ›",
+      "insightsItemRates": "Buy—Retail—Wholesale—",
       "insightsItemProfit": "Jan 2026: ₹801Feb 2026: ₹461Mar 2026: ₹1,456Apr 2026: ₹866May 2026: ₹950Jun 2026: ₹972Jul 2026: ₹646Aug 2026: ₹1,234Sep 2026: ₹1,815Oct 2026: ₹646Nov 2026: ₹1,451Dec 2026: ₹1,054Jan 2027: ₹921JanAprJulOctJan",
       "insightsItemParties": "Sold toMohan43₹2,663Kamla Devi22₹1,430Shyam Lal17₹1,190Bought fromMohan61₹3,538",
-      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›"
+      "insightsItemLinks": "Stock history ›Bills ›"
     },
     "party": {
       "insightsTabs": "Items Parties",
@@ -284,13 +292,15 @@
       "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billSita4273₹7,980₹853₹13,61724 JanMohan287₹3,999₹569₹5,27618 JanShyam Lal263₹2,808₹521₹3,89515 JanKamla Devi245₹2,499₹337₹8,08230 JanGupta Traders261₹2,360₹381₹4,65712 Janराम लाल249₹1,633₹316₹3,05027 JanRavi131₹1,215₹235₹7,86721 JanSharma Stores125₹625₹149₹7,00022 Jan",
       "insightsSuppliersTable": "PartyBillskgAmountDueLast billMohan2153₹6,740₹31,37721 Jan",
       "insightsItemHead": "Profit₹921Margin/kg₹10.1Kg sold91",
+      "insightsItemEditRates": "Edit rate ›",
+      "insightsItemRates": "Buy—Retail—Wholesale—",
       "insightsItemProfit": "Jan 2026: ₹801Feb 2026: ₹461Mar 2026: ₹1,456Apr 2026: ₹866May 2026: ₹950Jun 2026: ₹972Jul 2026: ₹646Aug 2026: ₹1,234Sep 2026: ₹1,815Oct 2026: ₹646Nov 2026: ₹1,451Dec 2026: ₹1,054Jan 2027: ₹921JanAprJulOctJan",
       "insightsItemParties": "Sold toMohan43₹2,663Kamla Devi22₹1,430Shyam Lal17₹1,190Bought fromMohan61₹3,538",
-      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›",
+      "insightsItemLinks": "Stock history ›Bills ›",
       "insightsPartyHead": "Amount₹3,999Bills2Profit₹569Due₹5,276Pays in45 d",
       "insightsPartyItemsTitle": "Items they buy",
       "insightsPartyItems": "Mustard43₹2,663Wheat43₹1,277Rice2₹59",
-      "insightsPartyLinks": "Ledger ›Share statement ›"
+      "insightsPartyLinks": "Ledger ›Share statement ›Dues ›"
     },
     "items.last-30": {
       "label": "Last 30 days",
@@ -317,7 +327,8 @@
       "insightsHeadline": "Sales₹37,900▲88%Profit₹3,704＝0%Kg sold917▲88%",
       "insightsSort": "Profit kg Sales Margin",
       "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeMustard345₹20,710₹1,645₹60.1▲383%Rice161₹5,788₹690₹36▲85%Gram68₹3,886₹598₹57.2▼44%Maize294₹6,117₹574₹20.8▲104%Wheat50₹1,399₹196₹28▼51%",
-      "insightsPartySort": "Amount Profit Due Last bill"
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsItemEditRates": "Edit rate ›"
     },
     "itemsRetail": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram68₹3,886₹598₹57.2▼44%Maize96₹2,157₹354₹22.6▼2%Rice31₹1,238₹256₹39.9▼60%Wheat50₹1,399₹196₹28▼51%Mustard15₹985₹183₹67.9▼77%",
     "itemsLosing": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNothing matches.",
@@ -330,7 +341,8 @@
       "insightsSort": "Profit kg Sales Margin",
       "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeMustard345₹20,710₹1,645₹60.1▲383%Rice161₹5,788₹690₹36▲85%Gram68₹3,886₹598₹57.2▼44%Maize294₹6,117₹574₹20.8▲104%Wheat50₹1,399₹196₹28▼51%",
       "insightsPartySort": "Amount Profit Due Last bill",
-      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billMohan3233₹12,976₹771₹6,38326 FebRavi3148₹8,531₹1,014₹2,14628 FebKamla Devi2149₹5,531₹521₹5,80516 Febराम लाल1198₹3,960₹221₹2,74219 FebSharma Stores262₹2,371₹390₹12,2415 FebSita375₹2,227₹358₹4,27829 FebShyam Lal129₹1,351₹231₹1,62122 FebGupta Traders225₹953₹198₹2,45723 Feb"
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billMohan3233₹12,976₹771₹6,38326 FebRavi3148₹8,531₹1,014₹2,14628 FebKamla Devi2149₹5,531₹521₹5,80516 Febराम लाल1198₹3,960₹221₹2,74219 FebSharma Stores262₹2,371₹390₹12,2415 FebSita375₹2,227₹358₹4,27829 FebShyam Lal129₹1,351₹231₹1,62122 FebGupta Traders225₹953₹198₹2,45723 Feb",
+      "insightsItemEditRates": "Edit rate ›"
     },
     "suppliers": "PartyBillskgAmountDueLast billराम लाल1444₹22,146₹14,9634 FebSharma Stores1237₹13,361₹21,4271 FebGupta Traders186₹4,331₹25,16916 FebMohan153₹922₹2,2212 Feb",
     "item": {
@@ -345,9 +357,11 @@
       "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billMohan3233₹12,976₹771₹6,38326 FebRavi3148₹8,531₹1,014₹2,14628 FebKamla Devi2149₹5,531₹521₹5,80516 Febराम लाल1198₹3,960₹221₹2,74219 FebSharma Stores262₹2,371₹390₹12,2415 FebSita375₹2,227₹358₹4,27829 FebShyam Lal129₹1,351₹231₹1,62122 FebGupta Traders225₹953₹198₹2,45723 Feb",
       "insightsSuppliersTable": "PartyBillskgAmountDueLast billराम लाल1444₹22,146₹14,9634 FebSharma Stores1237₹13,361₹21,4271 FebGupta Traders186₹4,331₹25,16916 FebMohan153₹922₹2,2212 Feb",
       "insightsItemHead": "Profit₹1,645Margin/kg₹4.8Kg sold345",
+      "insightsItemEditRates": "Edit rate ›",
+      "insightsItemRates": "Buy—Retail—Wholesale—",
       "insightsItemProfit": "Feb 2027: ₹800Mar 2027: ₹852Apr 2027: ₹852May 2027: ₹881Jun 2027: ₹2,813Jul 2027: ₹1,423Aug 2027: ₹1,745Sep 2027: ₹1,830Oct 2027: ₹429Nov 2027: ₹934Dec 2027: ₹838Jan 2028: ₹767Feb 2028: ₹1,645FebMayAugNovFeb",
       "insightsItemParties": "Sold toMohan210₹12,285Ravi120₹7,440Gupta Traders7₹497Bought fromराम लाल444₹22,200Sharma Stores237₹13,391",
-      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›"
+      "insightsItemLinks": "Stock history ›Bills ›"
     },
     "party": {
       "insightsTabs": "Items Parties",
@@ -361,13 +375,15 @@
       "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billMohan3233₹12,976₹771₹6,38326 FebRavi3148₹8,531₹1,014₹2,14628 FebKamla Devi2149₹5,531₹521₹5,80516 Febराम लाल1198₹3,960₹221₹2,74219 FebSharma Stores262₹2,371₹390₹12,2415 FebSita375₹2,227₹358₹4,27829 FebShyam Lal129₹1,351₹231₹1,62122 FebGupta Traders225₹953₹198₹2,45723 Feb",
       "insightsSuppliersTable": "PartyBillskgAmountDueLast billराम लाल1444₹22,146₹14,9634 FebSharma Stores1237₹13,361₹21,4271 FebGupta Traders186₹4,331₹25,16916 FebMohan153₹922₹2,2212 Feb",
       "insightsItemHead": "Profit₹1,645Margin/kg₹4.8Kg sold345",
+      "insightsItemEditRates": "Edit rate ›",
+      "insightsItemRates": "Buy—Retail—Wholesale—",
       "insightsItemProfit": "Feb 2027: ₹800Mar 2027: ₹852Apr 2027: ₹852May 2027: ₹881Jun 2027: ₹2,813Jul 2027: ₹1,423Aug 2027: ₹1,745Sep 2027: ₹1,830Oct 2027: ₹429Nov 2027: ₹934Dec 2027: ₹838Jan 2028: ₹767Feb 2028: ₹1,645FebMayAugNovFeb",
       "insightsItemParties": "Sold toMohan210₹12,285Ravi120₹7,440Gupta Traders7₹497Bought fromराम लाल444₹22,200Sharma Stores237₹13,391",
-      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›",
+      "insightsItemLinks": "Stock history ›Bills ›",
       "insightsPartyHead": "Amount₹12,976Bills3Profit₹771Due₹6,383Pays in25 d",
       "insightsPartyItemsTitle": "Items they buy",
       "insightsPartyItems": "Mustard210₹12,285Rice10₹380Maize14₹311",
-      "insightsPartyLinks": "Ledger ›Share statement ›"
+      "insightsPartyLinks": "Ledger ›Share statement ›Dues ›"
     },
     "items.last-30": {
       "label": "Last 30 days",
@@ -394,7 +410,8 @@
       "insightsHeadline": "Sales₹24,977▲36%Profit₹3,191▲12%Kg sold553▲28%",
       "insightsSort": "Profit kg Sales Margin",
       "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram149₹8,166₹1,128₹54.8▲156%Mustard144₹8,873₹963₹61.6▲18%Rice117₹4,242₹496₹36.4▲76%Wheat63₹1,826₹315₹29▼56%Maize81₹1,870₹289₹23.2▲66%",
-      "insightsPartySort": "Amount Profit Due Last bill"
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsItemEditRates": "Edit rate ›"
     },
     "itemsRetail": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram105₹5,922₹946₹56.4▲85%Mustard59₹3,858₹617₹65.4▼49%Rice117₹4,242₹496₹36.4▲76%Wheat63₹1,826₹315₹29▲49%Maize81₹1,870₹289₹23.2▲66%",
     "itemsLosing": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNothing matches.",
@@ -407,7 +424,8 @@
       "insightsSort": "Profit kg Sales Margin",
       "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram149₹8,166₹1,128₹54.8▲156%Mustard144₹8,873₹963₹61.6▲18%Rice117₹4,242₹496₹36.4▲76%Wheat63₹1,826₹315₹29▼56%Maize81₹1,870₹289₹23.2▲66%",
       "insightsPartySort": "Amount Profit Due Last bill",
-      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billSharma Stores4155₹7,983₹718₹7,44631 MarKamla Devi5127₹5,338₹898₹4,41230 Marराम लाल4119₹4,889₹499₹6,19321 MarShyam Lal352₹2,124₹297₹6,94829 MarRavi138₹2,000₹339₹5,10915 MarSita228₹1,068₹173₹13,36922 MarMohan121₹1,035₹210₹3,07217 MarGupta Traders115₹540₹58₹2,80119 Mar"
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billSharma Stores4155₹7,983₹718₹7,44631 MarKamla Devi5127₹5,338₹898₹4,41230 Marराम लाल4119₹4,889₹499₹6,19321 MarShyam Lal352₹2,124₹297₹6,94829 MarRavi138₹2,000₹339₹5,10915 MarSita228₹1,068₹173₹13,36922 MarMohan121₹1,035₹210₹3,07217 MarGupta Traders115₹540₹58₹2,80119 Mar",
+      "insightsItemEditRates": "Edit rate ›"
     },
     "suppliers": "PartyBillskgAmountDueLast billSharma Stores31,129₹61,458₹37,92427 MarMohan2671₹26,989₹28,34423 MarGupta Traders1494₹25,935₹6,3395 Marराम लाल1371₹18,137₹3003 MarShyam Lal1279₹14,927₹48,64130 Mar",
     "item": {
@@ -422,9 +440,11 @@
       "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billSharma Stores4155₹7,983₹718₹7,44631 MarKamla Devi5127₹5,338₹898₹4,41230 Marराम लाल4119₹4,889₹499₹6,19321 MarShyam Lal352₹2,124₹297₹6,94829 MarRavi138₹2,000₹339₹5,10915 MarSita228₹1,068₹173₹13,36922 MarMohan121₹1,035₹210₹3,07217 MarGupta Traders115₹540₹58₹2,80119 Mar",
       "insightsSuppliersTable": "PartyBillskgAmountDueLast billSharma Stores31,129₹61,458₹37,92427 MarMohan2671₹26,989₹28,34423 MarGupta Traders1494₹25,935₹6,3395 Marराम लाल1371₹18,137₹3003 MarShyam Lal1279₹14,927₹48,64130 Mar",
       "insightsItemHead": "Profit₹1,128Margin/kg₹7.6Kg sold149",
+      "insightsItemEditRates": "Edit rate ›",
+      "insightsItemRates": "Buy—Retail—Wholesale—",
       "insightsItemProfit": "Mar 2026: ₹1,226Apr 2026: ₹2,199May 2026: ₹117Jun 2026: ₹1,037Jul 2026: ₹1,316Aug 2026: ₹538Sep 2026: ₹496Oct 2026: ₹132Nov 2026: ₹531Dec 2026: ₹639Jan 2027: ₹1,118Feb 2027: ₹569Mar 2027: ₹1,128MarJunSepDecMar",
       "insightsItemParties": "Sold toराम लाल65₹3,378Shyam Lal25₹1,357Sharma Stores24₹1,316Bought fromGupta Traders494₹25,935Mohan579₹25,187Sharma Stores189₹9,072",
-      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›"
+      "insightsItemLinks": "Stock history ›Bills ›"
     },
     "party": {
       "insightsTabs": "Items Parties",
@@ -438,13 +458,15 @@
       "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billSharma Stores4155₹7,983₹718₹7,44631 MarKamla Devi5127₹5,338₹898₹4,41230 Marराम लाल4119₹4,889₹499₹6,19321 MarShyam Lal352₹2,124₹297₹6,94829 MarRavi138₹2,000₹339₹5,10915 MarSita228₹1,068₹173₹13,36922 MarMohan121₹1,035₹210₹3,07217 MarGupta Traders115₹540₹58₹2,80119 Mar",
       "insightsSuppliersTable": "PartyBillskgAmountDueLast billSharma Stores31,129₹61,458₹37,92427 MarMohan2671₹26,989₹28,34423 MarGupta Traders1494₹25,935₹6,3395 Marराम लाल1371₹18,137₹3003 MarShyam Lal1279₹14,927₹48,64130 Mar",
       "insightsItemHead": "Profit₹1,128Margin/kg₹7.6Kg sold149",
+      "insightsItemEditRates": "Edit rate ›",
+      "insightsItemRates": "Buy—Retail—Wholesale—",
       "insightsItemProfit": "Mar 2026: ₹1,226Apr 2026: ₹2,199May 2026: ₹117Jun 2026: ₹1,037Jul 2026: ₹1,316Aug 2026: ₹538Sep 2026: ₹496Oct 2026: ₹132Nov 2026: ₹531Dec 2026: ₹639Jan 2027: ₹1,118Feb 2027: ₹569Mar 2027: ₹1,128MarJunSepDecMar",
       "insightsItemParties": "Sold toराम लाल65₹3,378Shyam Lal25₹1,357Sharma Stores24₹1,316Bought fromGupta Traders494₹25,935Mohan579₹25,187Sharma Stores189₹9,072",
-      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›",
+      "insightsItemLinks": "Stock history ›Bills ›",
       "insightsPartyHead": "Amount₹4,889Bills4Profit₹499Due₹6,193Pays in42 d",
       "insightsPartyItemsTitle": "Items they buy",
       "insightsPartyItems": "Gram65₹3,378Rice23₹828Maize31₹683",
-      "insightsPartyLinks": "Ledger ›Share statement ›"
+      "insightsPartyLinks": "Ledger ›Share statement ›Dues ›"
     },
     "items.last-30": {
       "label": "Last 30 days",
@@ -471,7 +493,8 @@
       "insightsHeadline": "Sales₹1,827▲152%Profit₹273▲119%Kg sold45▲62%",
       "insightsSort": "Profit kg Sales Margin",
       "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram22₹1,183₹177₹55Wheat23₹644₹96₹28",
-      "insightsPartySort": "Amount Profit Due Last bill"
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsItemEditRates": "Edit rate ›"
     },
     "itemsRetail": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram22₹1,183₹177₹55Wheat23₹644₹96₹28",
     "itemsLosing": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNothing matches.",
@@ -484,7 +507,8 @@
       "insightsSort": "Profit kg Sales Margin",
       "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram22₹1,183₹177₹55Wheat23₹644₹96₹28",
       "insightsPartySort": "Amount Profit Due Last bill",
-      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billShyam Lal145₹1,827₹273₹5,3601 Jan"
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billShyam Lal145₹1,827₹273₹5,3601 Jan",
+      "insightsItemEditRates": "Edit rate ›"
     },
     "suppliers": "PartyBillskgAmountDueLast billNo bills in this period.",
     "item": {
@@ -499,9 +523,11 @@
       "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billShyam Lal145₹1,827₹273₹5,3601 Jan",
       "insightsSuppliersTable": "PartyBillskgAmountDueLast billNo bills in this period.",
       "insightsItemHead": "Profit₹177Margin/kg₹8.2Kg sold22",
+      "insightsItemEditRates": "Edit rate ›",
+      "insightsItemRates": "Buy—Retail—Wholesale—",
       "insightsItemProfit": "Jan 2026: ₹905Feb 2026: ₹980Mar 2026: ₹912Apr 2026: ₹559May 2026: ₹795Jun 2026: ₹562Jul 2026: ₹245Aug 2026: ₹1,219Sep 2026: ₹1,040Oct 2026: ₹1,493Nov 2026: ₹1,220Dec 2026: ₹660Jan 2027: ₹0JanAprJulOctJan",
       "insightsItemParties": "Sold toShyam Lal22₹1,183",
-      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›"
+      "insightsItemLinks": "Stock history ›Bills ›"
     },
     "party": {
       "insightsTabs": "Items Parties",
@@ -515,13 +541,15 @@
       "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billShyam Lal145₹1,827₹273₹5,3601 Jan",
       "insightsSuppliersTable": "PartyBillskgAmountDueLast billNo bills in this period.",
       "insightsItemHead": "Profit₹177Margin/kg₹8.2Kg sold22",
+      "insightsItemEditRates": "Edit rate ›",
+      "insightsItemRates": "Buy—Retail—Wholesale—",
       "insightsItemProfit": "Jan 2026: ₹905Feb 2026: ₹980Mar 2026: ₹912Apr 2026: ₹559May 2026: ₹795Jun 2026: ₹562Jul 2026: ₹245Aug 2026: ₹1,219Sep 2026: ₹1,040Oct 2026: ₹1,493Nov 2026: ₹1,220Dec 2026: ₹660Jan 2027: ₹0JanAprJulOctJan",
       "insightsItemParties": "Sold toShyam Lal22₹1,183",
-      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›",
+      "insightsItemLinks": "Stock history ›Bills ›",
       "insightsPartyHead": "Amount₹1,827Bills1Profit₹273Due₹5,360Pays in59 d",
       "insightsPartyItemsTitle": "Items they buy",
       "insightsPartyItems": "Gram22₹1,183Wheat23₹644",
-      "insightsPartyLinks": "Ledger ›Share statement ›"
+      "insightsPartyLinks": "Ledger ›Share statement ›Dues ›"
     },
     "items.last-30": {
       "label": "Last 30 days",
@@ -635,11 +663,11 @@
       "moneyProfitValue": "₹0",
       "moneyProfitCompare": "▲ ₹350 vs 1 Nov 2025",
       "moneyNetCash": "₹0",
-      "moneySalesChart": "3M6M1YAllResetSalesPurchases",
       "moneyProfitChart": "3M6M1YAllResetProfitLast year",
+      "moneySalesChart": "3M6M1YAllResetSalesPurchases",
       "moneyBuildHistory": "Older months are not saved yet, so comparisons with last year are missing.Build month history",
-      "moneyInChart": "AllResetCashOnline / UPI",
       "moneyOutChart": "AllResetCashOnline / UPI",
+      "moneyInChart": "AllResetCashOnline / UPI",
       "moneyProfitCaption": "Profit counts all sales made, credit sales too. The cash that came in is under Money in and out, below.",
       "moneySales": "₹0",
       "moneySalesSplit": "0 bills",
@@ -660,6 +688,7 @@
       "moneySpendTakeaway": "No business expenses in this period. ₹0 went to personal use; ₹0 of the profit stays in the business.",
       "moneyBusiness": "₹0",
       "moneyCategories": "No business expenses in this period.",
+      "moneySpendChart": "3M6M1YAllResetNo typebusinessOtherPersonalWithdrawals",
       "moneyPersonal": "₹0",
       "moneyKept": "₹0",
       "moneyWithdrawn": "₹0",
@@ -764,11 +793,11 @@
       "moneyProfitValue": "−₹13,167",
       "moneyProfitCompare": "▼ ₹2,685 vs Jan 2026",
       "moneyNetCash": "−₹7,679",
-      "moneySalesChart": "3M6M1YAllResetSalesPurchases",
       "moneyProfitChart": "3M6M1YAllResetProfitLast year",
+      "moneySalesChart": "3M6M1YAllResetSalesPurchases",
       "moneyBuildHistory": "Older months are not saved yet, so comparisons with last year are missing.Build month history",
-      "moneyInChart": "1MAllResetCashOnline / UPI",
       "moneyOutChart": "1MAllResetCashOnline / UPI",
+      "moneyInChart": "1MAllResetCashOnline / UPI",
       "moneyProfitCaption": "Profit counts all sales made, credit sales too. The cash that came in is under Money in and out, below.",
       "moneySales": "₹23,119",
       "moneySalesSplit": "16 bills",
@@ -791,6 +820,7 @@
       "moneySpendWarnToggle": "1 note on these figures",
       "moneySpendWarnBody": "⚠ ₹1,050 of expenses have no type; they count as business.",
       "moneyCategories": "CategoryAmount%Other₹15,05093%No type₹1,0507%",
+      "moneySpendChart": "3M6M1YAllResetNo typebusinessOtherPersonalWithdrawals",
       "moneyPersonal": "₹2,000",
       "moneyKept": "−₹15,167",
       "moneyWithdrawn": "₹0",
@@ -953,11 +983,11 @@
       "moneyProfitValue": "−₹7,162",
       "moneyProfitCompare": "▼ ₹3,404 vs Feb 2027",
       "moneyNetCash": "−₹15,854",
-      "moneySalesChart": "3M6M1YAllResetSalesPurchases",
       "moneyProfitChart": "3M6M1YAllResetProfitLast year",
+      "moneySalesChart": "3M6M1YAllResetSalesPurchases",
       "moneyBuildHistory": "Older months are not saved yet, so comparisons with last year are missing.Build month history",
-      "moneyInChart": "AllResetCashOnline / UPI",
       "moneyOutChart": "AllResetCashOnline / UPI",
+      "moneyInChart": "AllResetCashOnline / UPI",
       "moneyProfitCaption": "Profit counts all sales made, credit sales too. The cash that came in is under Money in and out, below.",
       "moneySales": "₹37,900",
       "moneySalesSplit": "17 bills",
@@ -980,6 +1010,7 @@
       "moneySpendWarnToggle": "1 note on these figures",
       "moneySpendWarnBody": "⚠ ₹250 of expenses have no type; they count as business.",
       "moneyCategories": "CategoryAmount%Other₹10,50098%No type₹2502%",
+      "moneySpendChart": "3M6M1YAllResetbusinessNo typeOtherPersonalWithdrawals",
       "moneyPersonal": "₹1,400",
       "moneyKept": "−₹25,562",
       "moneyWithdrawn": "₹17,000",
@@ -1136,11 +1167,11 @@
       "moneyProfitValue": "−₹14,016",
       "moneyProfitCompare": "▼ ₹8,127 vs Mar 2026",
       "moneyNetCash": "−₹1,18,222",
-      "moneySalesChart": "3M6M1YAllResetSalesPurchases",
       "moneyProfitChart": "3M6M1YAllResetProfitLast year",
+      "moneySalesChart": "3M6M1YAllResetSalesPurchases",
       "moneyBuildHistory": "Older months are not saved yet, so comparisons with last year are missing.Build month history",
-      "moneyInChart": "1MAllResetCashOnline / UPI",
       "moneyOutChart": "1MAllResetCashOnline / UPI",
+      "moneyInChart": "1MAllResetCashOnline / UPI",
       "moneyProfitCaption": "Profit counts all sales made, credit sales too. The cash that came in is under Money in and out, below.",
       "moneySales": "₹24,977",
       "moneySalesSplit": "21 bills",
@@ -1163,6 +1194,7 @@
       "moneySpendWarnToggle": "1 note on these figures",
       "moneySpendWarnBody": "⚠ ₹1,000 of expenses have no type; they count as business.",
       "moneyCategories": "CategoryAmount%Other₹15,77594%No type₹1,0006%",
+      "moneySpendChart": "3M6M1YAllResetNo typebusinessOtherPersonalWithdrawals",
       "moneyPersonal": "₹5,400",
       "moneyKept": "−₹34,416",
       "moneyWithdrawn": "₹15,000",
@@ -1323,11 +1355,11 @@
       "moneyProfitValue": "−₹643",
       "moneyProfitCompare": "▲ ₹696 vs 1 Jan 2026",
       "moneyNetCash": "₹1,077",
-      "moneySalesChart": "3M6M1YAllResetSalesPurchases",
       "moneyProfitChart": "3M6M1YAllResetProfitLast year",
+      "moneySalesChart": "3M6M1YAllResetSalesPurchases",
       "moneyBuildHistory": "Older months are not saved yet, so comparisons with last year are missing.Build month history",
-      "moneyInChart": "AllResetCashOnline / UPI",
       "moneyOutChart": "AllResetCashOnline / UPI",
+      "moneyInChart": "AllResetCashOnline / UPI",
       "moneyProfitCaption": "Profit counts all sales made, credit sales too. The cash that came in is under Money in and out, below.",
       "moneySales": "₹1,827",
       "moneySalesSplit": "1 bill",
@@ -1348,6 +1380,7 @@
       "moneySpendTakeaway": "Business expenses were ₹41.1 for every ₹100 of sales, more than ₹10. Business expenses 50% less than last year, mostly Other. The business made a loss of ₹643, and ₹11,500 went to personal use.",
       "moneyBusiness": "₹750",
       "moneyCategories": "CategoryAmount%Other₹750100%",
+      "moneySpendChart": "3M6M1YAllResetNo typebusinessOtherPersonalWithdrawals",
       "moneyPersonal": "₹0",
       "moneyKept": "−₹12,143",
       "moneyWithdrawn": "₹11,500",

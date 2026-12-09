@@ -9,8 +9,8 @@ import { safeSetItem } from '../utils/storage-full.js';
 import { t, LANG_CHANGE_EVENT } from '../i18n/index.js';
 import { formatDate } from '../utils/dates.js';
 
-/** The bar's pages, left to right (tab element ids); "More" opens the side menu. */
-export const BAR_TABS = Object.freeze(['billing', 'day', 'history', 'due']);
+/** The bar's pages, left to right (tab element ids; Items is Items & rates, D-060); "More" opens the side menu, where Dues is first. */
+export const BAR_TABS = Object.freeze(['billing', 'day', 'history', 'items']);
 
 const TITLE_KEYS = Object.freeze({
     day: 'ui.nav.today', 'cash-management': 'ui.today.cash_management', items: 'ui.nav.rates', stock: 'ui.nav.stocks',

@@ -205,9 +205,21 @@ describe('item page (D-052)', () => {
         expect(document.querySelectorAll('#insightsItemProfit svg rect.ins-bar').length).toBeGreaterThan(0);
         expect(document.getElementById('insightsItemBusy').textContent).toMatch(/Busy: Apr/);
         expect(document.getElementById('insightsItemParties').textContent).toMatch(/Sold to/);
-        expect([...document.querySelectorAll('#insightsItemLinks button')].map(b => b.textContent)).toEqual(['Stock history ›', 'Edit rate ›', 'Bills ›']);
+        expect([...document.querySelectorAll('#insightsItemLinks button')].map(b => b.textContent)).toEqual(['Stock history ›', 'Bills ›']);
         InsightsManager.back();
         expect(InsightsManager.section).toBe('items');
+    });
+
+    test('Rates: every preset rate per kind from Items & rates; Edit rate opens the item sheet over the page', async () => {
+        Object.assign(AppState.items.find(i => i.id === rice.id), { rates: [20, 21.5], saleRates: [30], wholesaleRates: [] });
+        InsightsManager.openItem(rice.id);
+        await flush();
+        expect(document.getElementById('insightsItemRatesCard').hidden).toBe(false);
+        expect([...document.querySelectorAll('#insightsItemRates tr')].map(r => r.textContent)).toEqual(['Buy2021.50', 'Retail30', 'Wholesale—']);
+        window.app = { items: { openEditModal: jest.fn() } };
+        await InsightsManager.editRates();
+        expect(window.app.items.openEditModal).toHaveBeenCalledWith(rice.id);
+        delete window.app;
     });
 
     test('no busy line under 12 whole months of data', async () => {
@@ -243,6 +255,25 @@ describe('party page (D-052)', () => {
         InsightsManager.back();
         expect(InsightsManager.section).toBe('parties');
     });
+
+    test('D-060: a party with a due has Dues ›, which opens Dues on that party (Dues left the tab bar)', async () => {
+        InsightsManager.init('parties');
+        const withDue = rows('insightsCustomersTable').find(tr => tr.dataset.party && tr.children[5].textContent.trim() !== '—');
+        withDue.click();
+        expect(document.getElementById('insightsPartyLinks').textContent).toMatch(/Dues ›/);
+        const calls = [];
+        window.app = {
+            nav: { showTab: jest.fn(async (t) => { calls.push(['showTab', t]); }) },
+            outstanding: { filterDue: (f, o) => calls.push(['filterDue', f, o]), openParty: (k) => calls.push(['openParty', k]) }
+        };
+        try {
+            const done = InsightsManager.partyLink('dues', withDue.dataset.party);
+            await flush();
+            jest.advanceTimersByTime(200);
+            await done;
+            expect(calls).toEqual([['showTab', 'due'], ['filterDue', 'sale', { once: true }], ['openParty', withDue.dataset.party]]);
+        } finally { delete window.app; }
+    });
 });
 
 describe('item and party links (D-052)', () => {
@@ -262,7 +293,7 @@ describe('item and party links (D-052)', () => {
         expect(calls[0]).toEqual(['selectParty', 'hotel k', 'customer', 'insights-party']);
         calls.length = 0;
         await InsightsManager.itemLink('stock', rice.id);
-        expect(calls).toEqual([['showTab', 'rates'], ['openEditModal', rice.id], ['showStockHistory']]);
+        expect(calls).toEqual([['openEditModal', rice.id], ['showStockHistory']]);
     });
 
     test('a role that may not see Rate trends does not open an item page from a row', () => {

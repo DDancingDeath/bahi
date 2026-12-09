@@ -103,13 +103,16 @@ describe('QR encoder', () => {
 
 describe('receipt options (pure)', () => {
     test('defaults, limits and unknown values', () => {
-        expect(normalizeReceiptOptions(undefined)).toEqual({ footer: '', qr: false, lang: 'app', density: 'normal' });
+        expect(normalizeReceiptOptions(undefined)).toEqual({ footer: '', qr: false, lang: 'mixed', density: 'normal' });
         expect(normalizeReceiptOptions({ footer: '  Thank\n you  ', qr: 1, lang: 'fr', density: 'max' }))
-            .toEqual({ footer: 'Thank you', qr: true, lang: 'app', density: 'normal' });
+            .toEqual({ footer: 'Thank you', qr: true, lang: 'mixed', density: 'normal' });
         expect(normalizeReceiptOptions({ footer: 'x'.repeat(200) }).footer).toHaveLength(80);
         const s = setReceiptOptions({}, { lang: 'hi', density: 'dark' });
         expect(receiptLang(s)).toBe('hi');
-        expect(receiptLang({})).toBeUndefined();
+        expect(receiptLang({})).toBe('mixed');
+        // D-064: the old 'app' (same as the app) and an unset language print Mixed; English and Hindi are kept
+        expect(normalizeReceiptOptions({ lang: 'app' }).lang).toBe('mixed');
+        expect(normalizeReceiptOptions({ lang: 'en' }).lang).toBe('en');
         expect(rasterThreshold(s)).toBe(176);
         expect(rasterThreshold({})).toBe(128);
         expect(rasterThreshold(setReceiptOptions({}, { density: 'light' }))).toBe(96);
@@ -363,7 +366,7 @@ describe('shared receipt (settings/app.receipt)', () => {
         expect(PrinterService.receiptOptions()).toMatchObject({ footer: 'Mine', threshold: 176, logo: null });
         PrinterService.setSharedReceipt(shared);
         expect(PrinterService.receiptOptions()).toEqual({ footer: 'Shop line', qr: true, lang: 'hi', threshold: 96, logo });
-        expect(effectiveReceipt({}, null, null)).toEqual({ footer: '', qr: false, lang: 'app', density: 'normal', logo: null });
+        expect(effectiveReceipt({}, null, null)).toEqual({ footer: '', qr: false, lang: 'mixed', density: 'normal', logo: null });
         expect(normalizeSharedReceipt(null)).toBeNull();
     });
 
@@ -423,8 +426,8 @@ describe('Settings › Printed bill', () => {
     });
 
     test('only the changed field is sent: an old copy on this phone never undoes another phone\'s logo', async () => {
-        PrinterService.setSharedReceipt({ footer: 'A', qr: false, lang: 'app', density: 'normal', logo: null });
-        server = { footer: 'A', qr: false, lang: 'app', density: 'normal', logo: logo1 };
+        PrinterService.setSharedReceipt({ footer: 'A', qr: false, lang: 'mixed', density: 'normal', logo: null });
+        server = { footer: 'A', qr: false, lang: 'mixed', density: 'normal', logo: logo1 };
         SettingsManager.renderReceiptOptions();
         document.getElementById('settingReceiptQr').checked = true;
         await expect(SettingsManager.saveReceiptOptions()).resolves.toBe(true);
@@ -457,7 +460,7 @@ describe('Settings › Printed bill', () => {
     });
 
     test('a refused save keeps the shared choices as they were', async () => {
-        PrinterService.setSharedReceipt({ footer: 'Old', qr: false, lang: 'app', density: 'normal', logo: null });
+        PrinterService.setSharedReceipt({ footer: 'Old', qr: false, lang: 'mixed', density: 'normal', logo: null });
         save.mockRejectedValue(Object.assign(new Error('denied'), { code: 'permission-denied' }));
         document.getElementById('settingReceiptFooter').value = 'New';
         await expect(SettingsManager.saveReceiptOptions()).resolves.toBe(false);
@@ -497,8 +500,8 @@ describe('Settings › Printed bill', () => {
         expect(modal).toHaveBeenCalledTimes(1);
 
         await expect(SettingsManager.shareOwnReceipt()).resolves.toBe(true);
-        expect(save).toHaveBeenCalledWith({}, { base: { footer: 'Mine', qr: true, lang: 'app', density: 'normal', logo: logo1 }, onlyIfMissing: true });
-        expect(server).toEqual({ footer: 'Mine', qr: true, lang: 'app', density: 'normal', logo: logo1 });
+        expect(save).toHaveBeenCalledWith({}, { base: { footer: 'Mine', qr: true, lang: 'mixed', density: 'normal', logo: logo1 }, onlyIfMissing: true });
+        expect(server).toEqual({ footer: 'Mine', qr: true, lang: 'mixed', density: 'normal', logo: logo1 });
         expect(document.getElementById('receiptShareBtn').hidden).toBe(true);
     });
 
@@ -526,7 +529,7 @@ describe('Settings › Printed bill', () => {
         await expect(SettingsManager.offerReceiptShare()).resolves.toBe(false);
         online.mockRestore();
         expect(localStorage.getItem('receiptShareAsked')).toBeNull();
-        await SettingsManager.applySharedSettings({ receipt: { footer: 'Shop', qr: false, lang: 'app', density: 'normal', logo: null } });
+        await SettingsManager.applySharedSettings({ receipt: { footer: 'Shop', qr: false, lang: 'mixed', density: 'normal', logo: null } });
         await expect(SettingsManager.offerReceiptShare()).resolves.toBe(false);
         expect(modal).not.toHaveBeenCalled();
         expect(PrinterService.receipt().footer).toBe('Shop');
@@ -564,9 +567,9 @@ describe('FirebaseService.saveReceiptSettings (settings/app.receipt)', () => {
     const stored = () => fake.raw('settings').get('app');
 
     test('applies only the changed fields onto the receipt saved now; keeps the other settings', async () => {
-        fake.raw('settings').set('app', { minClientVersion: 4, receipt: { footer: 'A', qr: false, lang: 'app', density: 'normal', logo: { width: 8, height: 1, bits: btoa('\xFF') } } });
+        fake.raw('settings').set('app', { minClientVersion: 4, receipt: { footer: 'A', qr: false, lang: 'mixed', density: 'normal', logo: { width: 8, height: 1, bits: btoa('\xFF') } } });
         const res = await FirebaseService.saveReceiptSettings({ qr: true }, { base: { footer: 'stale', logo: null } });
-        expect(res).toEqual({ applied: true, receipt: { footer: 'A', qr: true, lang: 'app', density: 'normal', logo: { width: 8, height: 1, bits: btoa('\xFF') } } });
+        expect(res).toEqual({ applied: true, receipt: { footer: 'A', qr: true, lang: 'mixed', density: 'normal', logo: { width: 8, height: 1, bits: btoa('\xFF') } } });
         expect(stored()).toMatchObject({ minClientVersion: 4, receipt: res.receipt, receiptUpdatedBy: 'u1' });
     });
 

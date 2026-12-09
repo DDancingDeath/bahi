@@ -7,7 +7,6 @@ import { BottomNav } from './ui/bottom-nav.js';
 import { VoiceMic } from './ui/voice-mic.js';
 import { rememberPrintNote } from './utils/print-note.js';
 import { PhotoWeights } from './ui/photo-weights.js';
-import { AskAiSetting } from './ui/ask-ai-setting.js';
 import { AskShortcut } from './ui/ask-shortcut.js';
 import { PrinterShortcut } from './ui/printer-shortcut.js';
 import { CrashReports } from './services/crash-reports.js';
@@ -22,7 +21,7 @@ import { FirebaseService } from './firebase/firestore-service.js';
 import { userProfile, saveOwnSavedRanges, saveOwnLang, pendingProfileCount } from './firebase/repos/users.js';
 import { setPendingJoins, resetOwnerAlerts } from './utils/owner-alerts.js';
 import { syncSavedRangesOnSignIn } from './utils/saved-ranges.js';
-import { on, REFRESH, READS_ALERT } from './utils/events.js';
+import { on, REFRESH, READS_ALERT, ITEMS_EDITED } from './utils/events.js';
 import { backgroundReadsAllowed, getQuotaStatus } from './firebase/firestore-meter.js';
 import { ItemsManager } from './modules/items.js';
 import { PrinterService, printerManager, loadReceiptDrawing } from './services/printer.js';
@@ -79,7 +78,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261209i-calc-fixes';
+const BUILD_ID = '20261210e-ask-gemini';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -234,6 +233,8 @@ function scheduleOwnerReminders() {
 // here because their modules are imported only on first use.
 on(REFRESH.money, () => loadMoney().then(m => m.render()));
 on(REFRESH.insights, () => loadInsights().then(m => m.render()));
+// An item saved from its page's sheet: that page redraws its rates (only when Insights is already loaded)
+on(ITEMS_EDITED, () => insights?.renderItemRates());
 on(REFRESH.statements, () => loadStatements().then(m => m.render()));
 
 // Read meter alerts (#159) become TIP SessionReads failures, which reach the daily tip-auto issues.
@@ -1159,7 +1160,6 @@ window.app = {
     },
     // #558 PR 2: the owner's per-phone AI cash check switch (dev builds only)
     askAi: {
-        setOn: (on) => AskAiSetting.setOn(on),
         setAll: (on) => SettingsManager.saveAskAiAll(on)
     },
     askShortcut: {
@@ -1223,6 +1223,7 @@ window.app = {
         clearSearch: () => ItemsManager.clearSearch(),
         openAddModal: () => ItemsManager.openAddModal(),
         openEditModal: (id) => ItemsManager.openEditModal(id),
+        openDetails: () => ItemsManager.openDetails(),
         closeItemModal: () => ItemsManager.closeItemModal(),
         addModalRate: (type) => ItemsManager.addModalRate(type),
         updateModalRate: (type, idx, val) => ItemsManager.updateModalRate(type, idx, val),
@@ -1596,7 +1597,7 @@ window.app = {
         init: (route) => loadInsights().then(m => m.init(route))
             .catch(e => console.warn('Insights not loaded:', e?.message || e)),
         ...Object.fromEntries(['setSection', 'setPreset', 'step', 'setPartyKind', 'render', 'setSearch', 'setSort', 'setChip', 'setPartySearch', 'setPartySort',
-            'openItem', 'openParty', 'back', 'itemLink', 'partyLink', 'setCompare', 'applyDates', 'applySaved', 'saveRange', 'removeRange', 'toggleCompare']
+            'openItem', 'openParty', 'back', 'itemLink', 'editRates', 'partyLink', 'setCompare', 'applyDates', 'applySaved', 'saveRange', 'removeRange', 'toggleCompare']
             .map(name => [name, (...args) => loadInsights().then(m => m[name](...args))]))
     },
 
@@ -1612,6 +1613,10 @@ window.app = {
         toggleKind: (id, key) => loadAsk().then(m => m.toggleKind(id, key)),
         openCash: () => loadAsk().then(m => m.openCash()),
         clear: () => loadAsk().then(m => m.clear()),
+        retry: (id) => loadAsk().then(m => m.retry(id)),
+        mic: () => loadAsk().then(m => m.mic()),
+        toggleSpeaker: () => loadAsk().then(m => m.toggleSpeaker()),
+        toggleSpeak: (id) => loadAsk().then(m => m.toggleSpeak(id)),
         focus: (fromPage) => loadAsk().then(m => m.focus(fromPage))
     },
 

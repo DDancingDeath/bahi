@@ -18,7 +18,7 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
 - **Settings › Printing & receipts** (everyone): Bluetooth printer (switch on, status, show the bill before printing,
   saved and found printers, Scan, Test print, Disconnect, and **Check the printer**: the connection check, Print a test
   page, Print a photo; [printing.md](../printing.md)) and **Printed bill**: the bottom line, the bill's QR code,
-  the bill language, print darkness and logo are the same on every phone; the owner, or a manager allowed in Roles &
+  the bill language (Mixed by default: English header, Hindi items and totals), print darkness and logo are the same on every phone; the owner, or a manager allowed in Roles &
   access, changes them (others see them). The printer and paper width stay on each phone. A saved printer that is
   in use but not connected (after the app restarts) has **Connect**. The same Bluetooth printer controls open from
   the printer button next to the bell on Billing ([billing.md](billing.md)).
@@ -26,7 +26,7 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   rupees 1–100; the owner, or a manager allowed in Roles & access, changes it for everyone; off = Cash + Online + Due must
   match the bill), Voice billing and Beep after listening (per device), and **Photo of weights**
   (on or off for everyone; only the owner switches it). The owner also sees
-  **AI answers in Ask** (ASK-9): AI answers on this phone (off by default) and Allow AI on all phones; see [Ask](ask.md).
+  **Ask** (ASK-9, owner): Allow Ask on all phones (on at first; off stops Ask on every phone at once). Ask has no switch per phone any more: it works whenever the phone is online; see [Ask](ask.md).
 - **Settings › Aadhat** (owner and managers; a manager changes them only when Roles & access allows): business name
   and details, UPI ID (name@handle, checked by the app and the rules), labour rate and package weight, bill checks, bill numbers and this phone's code, opening stock.
   Each change saves for everyone when you leave the box ("Saved for everyone at …" under the title); the UPI ID in

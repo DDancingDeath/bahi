@@ -1,11 +1,12 @@
 // @ts-check
 /**
- * @fileoverview Ask (#88): answers short typed questions ("aaj ki bikri",
- * "Ramesh ka baaki", "chawal ka stock") from the data already on the phone,
- * offline, with no AI: a word matcher (English, Hinglish, Hindi) picks the
- * question, and the answer comes from the same functions the home pages use
- * (Today: todaySummary; Outstanding: dueRows + buildAging; Stock: stockRows).
- * Pure: no DOM, no AppState, no Firestore. Specs: docs/calculations.md ASK-1..ASK-5.
+ * @fileoverview Ask's own answers (#88, D-067): the app's cards for typed questions Gemini picked
+ * with a tool (utils/ask-tools.js): today's sales, purchases or expenses (ASK-1), a party's due (ASK-2),
+ * the total dues (ASK-3), an item's stock (ASK-4), item reports (ASK-5, ASK-6) and why a closed cash
+ * day is short or over (ASK-8), from the data already on the phone and the same functions the home
+ * pages use (Today: todaySummary; Outstanding: dueRows + buildAging; Stock: stockRows). There is no
+ * word parser any more: the question's words are Gemini's to read. Pure: no DOM, no AppState, no
+ * Firestore. Specs: docs/calculations.md ASK-1..ASK-8.
  * @module utils/ask
  */
 
@@ -39,263 +40,9 @@ export const ASK_MATCH_LIMIT = 5;
 
 /** Most "not counted" kinds an item report offers to pick from by hand (every counted kind has a chip). */
 export const REPORT_POOL_LIMIT = 12;
-
-const words = (/** @type {string[]} */ list) => new Set(list);
-const TODAY = words(['aaj', 'aj', 'today', 'todays', 'आज']);
-const SALES = words(['bikri', 'bikree', 'bechi', 'becha', 'beche', 'bechaa', 'sale', 'sales', 'sold', 'बिक्री', 'बिकी', 'बिका', 'बेचा', 'बेची', 'बेचे']);
-const PURCHASES = words(['kharid', 'khareed', 'kharida', 'kharidi', 'khareeda', 'khareedi', 'purchase', 'purchases', 'bought', 'खरीद', 'खरीदा', 'खरीदी']);
-const EXPENSES = words(['kharcha', 'kharch', 'kharche', 'expense', 'expenses', 'spent', 'खर्च', 'खर्चा', 'खर्चे']);
-const DUES = words(['baaki', 'baki', 'bakaya', 'baqaya', 'udhaar', 'udhar', 'udhari', 'due', 'dues', 'owe', 'owes', 'balance', 'बाकी', 'बाक़ी', 'बकाया', 'उधार', 'उधारी']);
-// "maal" alone may also mean goods bought or sold ("aaj kitna maal becha"): sales / purchase words win over it.
-const STOCK = words(['stock', 'stok', 'स्टॉक', 'स्टाक', 'bacha', 'bachaa', 'बचा']);
-const GOODS = words(['maal', 'mal', 'माल']);
-const TOTAL = words(['kul', 'total', 'sab', 'sabka', 'sabhi', 'saara', 'sara', 'all', 'कुल', 'सब', 'सबका', 'सभी', 'सारा']);
-const HELP = words(['help', 'madad', 'मदद', 'सहायता']);
-const LINK = words(['ka', 'ki', 'ke', 'ko', 'se', 'of', 'for', 'from', 'by', 'का', 'की', 'के', 'को', 'से']);
-// Words around a name or an amount that are never part of it ("Ramesh ji ka kitna paisa baaki").
-const NOISE = words(['paisa', 'paise', 'rupaye', 'rupay', 'rupees', 'rupee', 'rs', 'ji', 'jee', 'hisab', 'hisaab', 'lena', 'dena',
-    'पैसा', 'पैसे', 'रुपये', 'रुपया', 'जी', 'हिसाब', 'लेना', 'देना']);
-const FILLER = words([
-    'kitna', 'kitni', 'kitne', 'hai', 'he', 'h', 'hain', 'kya', 'batao', 'bata', 'bataiye', 'bataye', 'dikhao', 'please', 'plz',
-    'what', 'whats', 'is', 'are', 'was', 'the', 'how', 'much', 'many', 'show', 'me', 'tell', 'my', 'do', 'does', 'did', 'us',
-    'we', 'i', 'in', 'hamara', 'mera', 'now', 'left', 'tak', 'paas', 'pass', 'hua', 'hui', 'hue', 'gaya', 'gayi',
-    'rahi', 'raha', 'rahe', 'kaisi', 'kaisa', 'kaise', 'na', 'so', 'far', 'amount', 'figure', 'till', 'until', 'to', 'तो',
-    'कितना', 'कितनी', 'कितने', 'है', 'हैं', 'क्या', 'बताओ', 'बताइए', 'दिखाओ', 'मेरा', 'हमारा', 'तक', 'पास', 'हुआ', 'हुई', 'गया', 'गई',
-    'रही', 'रहा', 'रहे', 'कैसी', 'कैसा', 'ना'
-]);
-// "now" / "all", but also names: a name only right before ka / ki / ji ("Abhi ka baaki", "Sara ji ka baaki").
-const AMBIGUOUS = words(['abhi', 'ab', 'sara', 'अभी', 'अब']);
-const NAME_NEXT = words([...LINK, 'ji', 'jee', 'जी']);
-// Cash in hand or the bank: not a party's due (Cash, Money › Worth).
-const MONEY_PLACES = words(['cash', 'bank', 'galla', 'gulla', 'drawer', 'नकद', 'बैंक', 'गल्ला']);
-// Another day or period: Ask knows only today's totals.
-const OTHER_DAY = words(['kal', 'parso', 'parson', 'yesterday', 'tomorrow', 'week', 'hafta', 'hafte', 'mahina', 'mahine', 'month',
-    'saal', 'year', 'pichle', 'pichhle', 'last', 'कल', 'परसों', 'हफ़्ता', 'हफ्ता', 'हफ़्ते', 'हफ्ते', 'महीना', 'महीने', 'साल', 'पिछले']);
-
-// Item reports (ASK-5): words of the request itself, never an item's name.
-const REPORT = words(['report', 'excel', 'xlsx', 'sheet', 'sheets', 'csv', 'list', 'download', 'file', 'average', 'avg', 'rate', 'rates',
-    'bhav', 'bhaav', 'kinds', 'kind', 'types', 'type', 'kism', 'kisam', 'kisme', 'kismen', 'prakar', 'tarah', 'varieties', 'variety',
-    'weight', 'vajan', 'wajan', 'bill', 'bills', 'number', 'no', 'date', 'totals', 'plus', 'one', 'page', 'per', 'each', 'har',
-    'with', 'as', 'an', 'a', 'were', 'and', 'aur', 'at', 'all', 'mein', 'me', 'ek', 'wise', 'vise', 'give', 'make', 'banao', 'bana', 'do', 'de',
-    'maine', 'mene', 'humne', 'hamne', 'tha', 'thi', 'the', 'liya', 'lia', 'li', 'kilo', 'kg', 'quintal', 'kuntal', 'in', 'by', 'we', 'have', 'has',
-    'मैंने', 'हमने', 'था', 'थी', 'थे', 'लिया', 'ली', 'क्विंटल',
-    'रिपोर्ट', 'एक्सेल', 'शीट', 'लिस्ट', 'भाव', 'रेट', 'औसत', 'किस्म', 'किस्में', 'किस्मों', 'प्रकार', 'तरह', 'वज़न', 'वजन', 'बिल', 'नंबर',
-    'तारीख', 'हर', 'और', 'में', 'एक', 'पेज', 'दो', 'बनाओ']);
-const MONTH = words(['mahina', 'mahine', 'month', 'महीना', 'महीने']);
-const YEAR = words(['saal', 'year', 'साल', 'varsh', 'वर्ष']);
-const LAST = words(['pichle', 'pichhle', 'pichla', 'last', 'previous', 'पिछले', 'पिछला']);
-const FY = words(['fy', 'financial']);
-// "pichle saal se ab tak": from the start of that period until today
-const SINCE = words(['se', 'from', 'since', 'से']);
-const DAYS_WEEKS = words(['kal', 'parso', 'parson', 'yesterday', 'tomorrow', 'week', 'hafta', 'hafte', 'कल', 'परसों', 'हफ़्ता', 'हफ्ता', 'हफ़्ते', 'हफ्ते']);
-const ALL_TIME = words(['all', 'sab', 'sabhi', 'saara', 'kul', 'total', 'shuru', 'सब', 'सभी', 'सारा', 'कुल', 'शुरू']);
-const SO_FAR = /(^|\s)((ab|abhi|aaj|aj|अब|अभी|आज)\s+(tak|तक)|(till|until|upto|up to)\s+(today|now|date)|so far|all time)(?=[\s?!.,]|$)/;
-// More purchase spellings for reports ("kitni lah kharidi").
-const BOUGHT = words(['kharide', 'khareede', 'kharidin', 'kharidi', 'खरीदीं', 'खरीदे']);
-// Sales reports ("chawal kitna becha is mahine", "lah kisko becha"); one kind of sale.
-const SOLD = words(['bika', 'biki', 'bikin', 'bechin', 'बिके', 'बिकीं', 'बेचीं']);
-const RETAIL = words(['retail', 'khudra', 'khudara', 'futkar', 'phutkar', 'खुदरा', 'फुटकर', 'रिटेल']);
-const WHOLESALE = words(['wholesale', 'thok', 'थोक', 'होलसेल']);
-// Group by party ("lah kisko becha", "party wise"), by item ("kya kya becha", "item wise").
-const BY_PARTY = words(['kisko', 'kise', 'kisse', 'kinko', 'kinse', 'kiske', 'kisne', 'party', 'parties', 'partywise', 'customer', 'customers',
-    'supplier', 'suppliers', 'grahak', 'grahakon', 'vyapari', 'पार्टी', 'पार्टियों', 'किसको', 'किसे', 'किससे', 'किसने', 'ग्राहक', 'ग्राहकों', 'व्यापारी']);
-const WHO_ALL = /(^|\s)(kis\s+kis|किस\s+किस)(?=[\s?!.,]|$)/;
-// "kis bhav pe", "kaun sa": question words, never a name
-const ITEM_WORDS = words(['item', 'items', 'itemwise', 'saman', 'samaan', 'cheez', 'cheeze', 'cheezen', 'kaun', 'kon', 'konsa', 'kaunsa', 'kaunse', 'konse',
-    'kis', 'pe', 'par', 'सामान', 'चीज़', 'चीज़ें', 'चीजें', 'कौन', 'कौनसा', 'कौनसे', 'किस', 'पर', 'पे']);
-const BY_MONTH = /(^|\s)((month|mahine|mahina|महीने|महीना)\s*-?\s*(wise|vise|war|vaar|वार)|monthly|mahinewar|mahinevar|महीनेवार|(har|each|every|per|हर)\s+(mahine|mahina|month|महीने|महीना)(['’]s)?|month\s+by\s+month|(mahine|mahina|month|महीने|महीना)\s+(ke|ki|के|की)\s+(hisab|hisaab|हिसाब)\s+(se|से))(?=[\s?!.,]|$)/g;
-const WHAT_ALL = /(^|\s)(kya\s+kya|क्या\s+क्या)(?=[\s?!.,]|$)/;
-// Words asking for a report even without an item or a period ("is mahine ki bikri item wise").
-const REPORT_ASK = words(['report', 'excel', 'xlsx', 'sheet', 'sheets', 'csv', 'list', 'download', 'wise', 'vise', 'kinds', 'types', 'kism', 'kisam',
-    'kisme', 'kismen', 'prakar', 'varieties', 'item', 'items', 'itemwise', 'रिपोर्ट', 'एक्सेल', 'शीट', 'लिस्ट', 'किस्में', 'किस्मों', 'प्रकार']);
-const POINTERS = words(['this', 'that', 'ne', 'इस', 'उस', 'ने']);
-// "Mohan ne kharida", "lah kisne kharida": the party bought, so it was our sale (and "ne becha" our purchase)
-const BY_THEM = words(['ne', 'ने', 'kisne', 'किसने']);
-const FIRST_PERSON = words(['main', 'mai', 'mein', 'hum', 'ham', 'मैं', 'मै', 'हम']);
-const HONORIFIC = words(['ji', 'jee', 'जी']);
-// "Mohan ne humse kya kharida": us, never a name
-const US = words(['humse', 'hamse', 'mujhse', 'hume', 'humein', 'hamein', 'mujhe', 'humko', 'hamko', 'हमसे', 'मुझसे', 'हमें', 'मुझे', 'हमको']);
-const PERIOD_BEFORE = words(['is', 'iss', 'this', 'pichle', 'pichhle', 'pichla', 'last', 'previous', 'agle', 'next', 'इस', 'पिछले', 'पिछला']);
-const MONTH_BY_RECKONING = /^(mahine|mahina|month|महीने|महीना)\s+(ke|ki|के|की)\s+(hisab|hisaab|हिसाब)/;
-/** A report by month with no period named covers last month and this one: still on the phone. */
-const MONTHLY_DEFAULT = 'since-last-month';
-
-const hasAny = (/** @type {string[]} */ tokens, /** @type {Set<string>} */ set) => tokens.some(w => set.has(w));
-
-// Why the drawer is short or over (ASK-8, #558): a cash word with a short / why / difference word,
-// or a short word with a why word ("4061 kam kyun aaya").
-const DRAWER = words(['cash', 'kaish', 'galla', 'gulla', 'drawer', 'नकद', 'कैश', 'गल्ला', 'गल्ले']);
-const SHORT = words(['kam', 'kum', 'short', 'shortage', 'less', 'gap', 'difference', 'diff', 'mismatch', 'antar', 'fark', 'farak', 'farq', 'kami',
-    'over', 'zyada', 'jyada', 'extra', 'कम', 'कमी', 'अंतर', 'फ़र्क', 'फर्क', 'फरक', 'ज़्यादा', 'ज्यादा']);
-const WHY = words(['kyon', 'kyun', 'kyu', 'kyo', 'kyoon', 'why', 'क्यों', 'क्यूँ', 'क्यूं', 'क्यो']);
-const NOT_MATCHED = /(^|\s)((nahi|nahin|nhi)\s+(mila|mili|mile|milta|match)|match\s+(nahi|nahin|nhi)|(नहीं|नही)\s+(मिला|मिली|मिले|मिलता)|didn['’]?t\s+match|not\s+match(ing)?)(?=[\s?!.,]|$)/;
-// The cash day asked about: today, yesterday ("kal" looks back here), the day before
-const YESTERDAY = words(['kal', 'yesterday', 'कल']);
-const DAY_BEFORE = words(['parso', 'parson', 'परसों']);
-const MONTH_NAMES = words(['jan', 'january', 'feb', 'february', 'mar', 'march', 'apr', 'april', 'may', 'jun', 'june', 'jul', 'july', 'aug', 'august',
-    'sep', 'sept', 'september', 'oct', 'october', 'nov', 'november', 'dec', 'december', 'tarikh', 'tareekh',
-    'जनवरी', 'फरवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर', 'तारीख', 'तारीख़']);
-// "24/11", "24-11-2026", "24th"
-const DATE_LIKE = /(^|[^\d])\d{1,2}\s*[/-]\s*\d{1,2}([^\d]|$)|(^|\s)\d{1,2}(st|nd|rd|th)(?=[\s?!.,]|$)/;
-
-/**
- * A "why is the cash short" question (ASK-8) and the day it asks about: 0 today, 1 yesterday,
- * 2 the day before; null for another day ("24 Nov", "pichle hafte"). Null when it isn't one.
- * @param {string} text
- * @param {string[]} tokens questionWords()
- * @returns {?{intent: 'cash_gap', daysAgo: ?number}}
- */
-function cashGapQuestion(text, tokens) {
-    const lower = String(text || '').normalize('NFC').toLowerCase();
-    const short = hasAny(tokens, SHORT);
-    const why = hasAny(tokens, WHY);
-    // Without a cash word, "stock kam kyon", "bikri kam kyon", "Ramesh ka baaki zyada kyon" stay their own questions
-    const otherSubject = [STOCK, GOODS, DUES, SALES, SOLD, PURCHASES, BOUGHT, EXPENSES].some(set => hasAny(tokens, set));
-    if (!(hasAny(tokens, DRAWER) ? short || why || NOT_MATCHED.test(lower) : short && why && !otherSubject)) return null;
-    // An amount ("4061 kam kyun aaya") is not a day; a date ("24 Nov", "24/11", "24 tarikh") is
-    const dated = DATE_LIKE.test(lower) || tokens.some(w => MONTH_NAMES.has(w));
-    const other = dated || tokens.some(w => OTHER_DAY.has(w) && !YESTERDAY.has(w) && !DAY_BEFORE.has(w));
-    if (other) return { intent: 'cash_gap', daysAgo: null };
-    return { intent: 'cash_gap', daysAgo: hasAny(tokens, DAY_BEFORE) ? 2 : hasAny(tokens, YESTERDAY) ? 1 : 0 };
-}
-
-/**
- * The words of a report question that may name items or a party: the request, period, bill
- * type, grouping and pronoun words left out.
- * @param {string[]} tokens questionWords()
- * @returns {string[]}
- */
-function subjectWords(tokens) {
-    const KEYWORDS = [LINK, TODAY, TOTAL, NOISE, DUES, STOCK, GOODS, SALES, PURCHASES, EXPENSES, BOUGHT, SOLD, REPORT, MONTH, YEAR, LAST, FY,
-        SINCE, ALL_TIME, OTHER_DAY, AMBIGUOUS, RETAIL, WHOLESALE, BY_PARTY, ITEM_WORDS, REPORT_ASK, POINTERS, FIRST_PERSON, US];
-    /** @type {string[]} */
-    const out = [];
-    tokens.forEach(w => {
-        if (/^[\d\u0966-\u096F]/.test(w)) return;
-        // "ji" after a name stays: "Sharma ji" is the party Sharma Ji, "Sharma" the party Sharma; a lone "ji" names nothing
-        if (HONORIFIC.has(w) ? out.length && !HONORIFIC.has(out[out.length - 1]) : !KEYWORDS.some(s => s.has(w))) out.push(w);
-    });
-    return out;
-}
-
-/**
- * The period an item report asks about ("is mahine", "pichle saal", "ab tak", "aaj");
- * 'this-month' when none is named, null for one a report can't cover ("kal", a date).
- * @param {string} text
- * @param {string[]} tokens questionWords()
- * @returns {?string} a REPORT_PRESETS value
- */
-export function reportRange(text, tokens) {
-    const last = hasAny(tokens, LAST);
-    const soFar = SO_FAR.test(String(text || '').normalize('NFC').toLowerCase());
-    const from = (/** @type {string} */ unit) => (!last ? `this-${unit}` : soFar && hasAny(tokens, SINCE) ? `since-last-${unit}` : `last-${unit}`);
-    // "kal", "is hafte", "pichle 3 mahine": a period a report doesn't offer
-    if (hasAny(tokens, DAYS_WEEKS) || tokens.some(w => /[\d\u0966-\u096F]/.test(w))) return null;
-    if (hasAny(tokens, FY)) return from('fy');
-    if (hasAny(tokens, MONTH)) return from('month');
-    if (hasAny(tokens, YEAR)) return from('year');
-    if (soFar) return 'all';
-    if (hasAny(tokens, TODAY)) return 'today';
-    if (hasAny(tokens, ALL_TIME)) return 'all';
-    return 'this-month';
-}
+/** The cash days ASK-8 checks: today, yesterday and the day before. */
+export const CASH_GAP_DAYS = 3;
 const DEVANAGARI = /[\u0900-\u097F]/;
-
-/**
- * Lower-case words of a question, punctuation and filler words dropped.
- * @param {string} text
- * @returns {string[]}
- */
-export function questionWords(text) {
-    return String(text || '').normalize('NFC').toLowerCase()
-        .replace(/['’]s\b/g, '')
-        // "abhi tak" / "ab tak" / "aaj tak" = so far: never a name, never "today"
-        .replace(/(^|\s)(abhi|ab|aaj|aj|अभी|अब|आज)\s+(tak|तक)(?=\s|$)/g, ' ')
-        .replace(/[?!.,;:।"“”‘’()[\]{}]+/g, ' ')
-        .split(/\s+/)
-        .filter(w => w && !FILLER.has(w));
-}
-
-/**
- * What the question asks.
- * @param {string} text
- * @returns {{intent: 'help'|'sales_today'|'purchases_today'|'expenses_today'|'today_only'|'party_due'|'total_due'|'item_stock'|'item_report'|'cash_gap'|'unknown',
- *   subject?: string, range?: string, billType?: string, groupBy?: string, daysAgo?: ?number}}
- */
-export function parseQuestion(text) {
-    const tokens = questionWords(text);
-    if (!tokens.length || hasAny(tokens, HELP)) return { intent: 'help' };
-    const gap = cashGapQuestion(text, tokens);
-    if (gap) return gap;
-    const KEYWORDS = [LINK, TODAY, TOTAL, NOISE, DUES, STOCK, GOODS, SALES, SOLD, PURCHASES, EXPENSES];
-    const named = (/** @type {number} */ i) => AMBIGUOUS.has(tokens[i]) && NAME_NEXT.has(tokens[i + 1]);
-    const leftover = () => tokens.filter((w, i) => named(i) || (!AMBIGUOUS.has(w) && !KEYWORDS.some(s => s.has(w)))).join(' ');
-
-    // Dues and stock are known as they are now, sales only for today: another day gets no figure.
-    const otherDay = hasAny(tokens, OTHER_DAY) || tokens.some(w => /[\d\u0966-\u096F]/.test(w));
-    const sale = hasAny(tokens, SALES) || hasAny(tokens, SOLD) || hasAny(tokens, PURCHASES) || hasAny(tokens, EXPENSES);
-    // "baaki" also means "left": "kitna stock baaki hai" is a stock question
-    // "Ramesh ka maal baaki" (a name left over) is still Ramesh's due
-    const stockAsked = hasAny(tokens, STOCK) || (!sale && hasAny(tokens, GOODS) && (!hasAny(tokens, DUES) || !leftover()));
-    if (hasAny(tokens, DUES) && !stockAsked) {
-        // "aaj kitna udhaar hua", "udhaar bikri": credit given today or sold on credit, not what is owed in all
-        if (otherDay || sale || hasAny(tokens, TODAY)) return { intent: 'today_only' };
-        if (hasAny(tokens, MONEY_PLACES)) return { intent: 'unknown' };
-        const subject = leftover();
-        return subject ? { intent: 'party_due', subject } : { intent: 'total_due' };
-    }
-    const money = hasAny(tokens, SALES) || hasAny(tokens, SOLD) ? 'sales_today' : hasAny(tokens, PURCHASES) ? 'purchases_today'
-        : hasAny(tokens, EXPENSES) ? 'expenses_today' : null;
-    if (stockAsked) return otherDay ? { intent: 'today_only' } : { intent: 'item_stock', subject: leftover() };
-    // "lah kitna kharida ab tak", "chawal kitna becha is mahine", "Ramesh ko kya kya becha": an item report (ASK-5, ASK-6)
-    const bought = hasAny(tokens, PURCHASES) || hasAny(tokens, BOUGHT);
-    const sold = hasAny(tokens, SALES) || hasAny(tokens, SOLD);
-    if (bought !== sold && !hasAny(tokens, EXPENSES)) {
-        const report = itemReportQuestion(text, sold);
-        if (report) return report;
-    }
-    // Only today's totals are known here: "kal ki bikri" or "chawal kitna becha kal"
-    // must not get today's total, so any word left over gets no figure.
-    if (money) return leftover() || otherDay ? { intent: 'today_only' } : { intent: money };
-    return { intent: 'unknown' };
-}
-
-/**
- * An item report question: what was bought or sold (purchases, sales, retail or wholesale),
- * the words naming items or a party (resolved against the bills when answered), the period,
- * and what to group by. Null when it asks for today's total only ("aaj ki bikri").
- * @param {string} text
- * @param {boolean} sale
- * @returns {?{intent: 'item_report'|'today_only', billType?: string, subject?: string, range?: string, groupBy?: string}}
- */
-function itemReportQuestion(text, sale) {
-    const lower = String(text || '').normalize('NFC').toLowerCase();
-    let monthly = false;
-    const plain = lower.replace(BY_MONTH, (/** @type {string} */ m, /** @type {string} */ lead, /** @type {string} */ phrase, ...rest) => {
-        // "pichle mahine ke hisab se" ("going by last month"): that month is the period, not a grouping
-        const before = String(rest[rest.length - 1]).slice(0, Number(rest[rest.length - 2])).trim().split(/\s+/).pop() || '';
-        if (PERIOD_BEFORE.has(before) && MONTH_BY_RECKONING.test(phrase)) return m;
-        monthly = true;
-        return `${lead} `;
-    });
-    const tokens = questionWords(plain);
-    const byParty = hasAny(tokens, BY_PARTY) || WHO_ALL.test(plain);
-    const groupBy = monthly ? 'month' : byParty ? 'party' : 'item';
-    const subject = subjectWords(tokens).join(' ');
-    // "abhi tak ki bikri" alone is today's sales so far: only a month, year or FY makes it a report
-    const periodNamed = [MONTH, YEAR, FY, LAST].some(s => hasAny(tokens, s));
-    const asked = subject || groupBy !== 'item' || WHAT_ALL.test(plain) || hasAny(tokens, REPORT_ASK);
-    if (!asked && !periodNamed) return null;
-    const range = monthly && !periodNamed && !SO_FAR.test(plain) && !hasAny(tokens, TODAY) && !hasAny(tokens, ALL_TIME) ? MONTHLY_DEFAULT : reportRange(plain, tokens);
-    if (!range) return { intent: 'today_only' };
-    // "Mohan ne kharida": Mohan bought from us; not "main ne / hum ne" (we did)
-    const byThem = tokens.some((w, i) => BY_THEM.has(w) && !((w === 'ne' || w === 'ने') && FIRST_PERSON.has(tokens[i - 1])));
-    const sold = sale !== byThem;
-    const one = hasAny(tokens, WHOLESALE) !== hasAny(tokens, RETAIL);
-    const billType = !sold ? 'purchase' : !one ? 'sale' : hasAny(tokens, WHOLESALE) ? 'wholesale' : 'retail';
-    return { intent: 'item_report', billType, subject, range, groupBy };
-}
-
 /**
  * The spellings a name may be typed in: as written, and Latin ↔ Devanagari word by word.
  * @param {*} text
@@ -346,23 +93,26 @@ function matchItems(items, rows, text) {
 }
 
 /**
- * The cash day an ASK-8 question asks about (YYYY-MM-DD, local), null for a day Ask doesn't check.
- * @param {{daysAgo?: ?number}} q parseQuestion()
+ * The cash day an ASK-8 card checks (YYYY-MM-DD, local): today, yesterday or the day before; null
+ * for any other day (Cash has those).
+ * @param {{date?: string}} q
  * @param {Date} [today]
  * @returns {?string}
  */
 export function cashGapDate(q, today = new Date()) {
-    const n = q?.daysAgo;
-    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) return null;
-    const day = addLocalDays(today, -n);
-    return day ? toLocalISODate(day) : null;
+    const want = String(q?.date || '');
+    for (let n = 0; n < CASH_GAP_DAYS; n++) {
+        const day = addLocalDays(today, -n);
+        if (day && toLocalISODate(day) === want) return want;
+    }
+    return null;
 }
 
 /**
- * The questions Ask understands, with the data each needs. `role` decides
- * what the role may see, as on the pages: wholesale dues only with Wholesale
- * (`wholesale`), members see "Available" above 100 kg on Stock.
- * @param {{intent: string, subject?: string, range?: string, billType?: string, groupBy?: string, keys?: string[], daysAgo?: ?number}} q parseQuestion(); keys: kinds picked by hand
+ * The app's card for a typed question. `role` decides what the role may see, as on the pages:
+ * wholesale dues only with Wholesale (`wholesale`), members see "Available" above 100 kg on Stock.
+ * @param {{intent: string, subject?: string, range?: string, billType?: string, groupBy?: string, keys?: string[], date?: string}} q
+ *   the tool's typed question (utils/ask-tools.js); keys: kinds picked by hand; date: the cash day (ASK-8)
  * @param {Object} src
  * @param {{purchases?: Rec[], retailSales?: Rec[], wholesaleSales?: Rec[]}} [src.bills]
  * @param {Rec[]} [src.expenses]
@@ -522,20 +272,3 @@ export function answerQuestion(q, src = {}, { role = 'staff', wholesale = false,
     return { intent, spec, page: null };
 }
 
-/**
- * Names for the Ask example chips (U-96): the customer who owes the most and the item with the most
- * stock, so a first tap gives a real answer; null when the shop has none yet.
- * @param {{retailSales?: Array<Rec>, wholesaleSales?: Array<Rec>, items?: Array<Rec>, stock?: Rec}} src
- * @param {{wholesale?: boolean, hindi?: boolean}} [opts]
- * @returns {{party: ?string, item: ?string}}
- */
-export function exampleNames(src = {}, { wholesale = true, hindi = false } = {}) {
-    const top = buildAging(dueRows(src, 'sale', { wholesale })).parties
-        .filter((/** @type {Rec} */ p) => p.name)
-        .sort((/** @type {Rec} */ a, /** @type {Rec} */ b) => b.total - a.total)[0];
-    const rows = stockRows(src.stock || {}, /** @type {*} */ ((src.items || []).filter((/** @type {Rec} */ i) => i && !i.archived))).rows
-        .filter(r => !r.isOrphan && r.quantity > 0)
-        .sort((a, b) => b.quantity - a.quantity);
-    const item = rows[0] ? (hindi && rows[0].hindiName ? rows[0].hindiName : rows[0].name) : null;
-    return { party: top ? String(top.name) : null, item: item ? String(item) : null };
-}

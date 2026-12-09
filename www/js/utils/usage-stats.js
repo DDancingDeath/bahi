@@ -23,6 +23,8 @@
  * - `photo_weights.read`: a photo of weights was read (#374); `photo_weights.added`: its weights were added;
  *   `photo_weights.edited`: a reading was changed, removed or added by hand before adding (in-field accuracy)
  * - `ask.cash_gap`: the owner asked Ask why a cash day is short or over (#558, ASK-8); `ask.ai*`: AI answers in Ask (ASK-9, D-033): asked, answered, answered with parts dropped, fell back (and why: `ask.ai_fallback.<reason>`), a tool call, slow (> 15 s); never the question or the answer
+ * - `ask.spoken`: an answer's summary was read aloud with Gemini's voice (D-067)
+ * - `ask.mic`: a question was spoken and written down by Gemini (D-067; never the text or the clip)
  */
 export const USAGE_EVENTS = Object.freeze([
     'bill.save.purchases', 'bill.save.retailSales', 'bill.save.wholesaleSales',
@@ -30,7 +32,8 @@ export const USAGE_EVENTS = Object.freeze([
     'voice.miss', 'voice.undo', 'voice.edit',
     'photo_weights.read', 'photo_weights.added', 'photo_weights.edited',
     'ask.cash_gap', 'ask.ai', 'ask.ai_answered', 'ask.ai_dropped', 'ask.ai_fallback', 'ask.ai_tool', 'ask.ai_slow',
-    'ask.ai_fallback.offline', 'ask.ai_fallback.limit', 'ask.ai_fallback.rate', 'ask.ai_fallback.killed', 'ask.ai_fallback.settings', 'ask.ai_fallback.quota', 'ask.ai_fallback.app-check', 'ask.ai_fallback.timeout', 'ask.ai_fallback.error', 'ask.ai_fallback.grounding', 'ask.ai_fallback.call-cap', 'ask.ai_fallback.tool-errors', 'ask.ai_fallback.turns'
+    'ask.ai_fallback.offline', 'ask.ai_fallback.limit', 'ask.ai_fallback.rate', 'ask.ai_fallback.killed', 'ask.ai_fallback.settings', 'ask.ai_fallback.quota', 'ask.ai_fallback.app-check', 'ask.ai_fallback.timeout', 'ask.ai_fallback.error', 'ask.ai_fallback.grounding', 'ask.ai_fallback.call-cap', 'ask.ai_fallback.tool-errors', 'ask.ai_fallback.turns',
+    'ask.ai_fallback.unavailable', 'ask.spoken', 'ask.mic'
 ]);
 
 const PAGE_EVENT = /^page\.[a-z][a-z0-9-]{0,39}$/;

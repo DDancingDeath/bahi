@@ -10,13 +10,14 @@ import { AppState } from '../utils/state.js';
 import { Helpers } from '../utils/helpers.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { t, getLang } from '../i18n/index.js';
-import { formatKg, moneyText, screenMinus, formatAmount } from '../utils/money.js';
+import { formatKg, moneyText, screenMinus, formatAmount, UNKNOWN_AMOUNT } from '../utils/money.js';
+import { rateSummary } from '../utils/item-catalog.js';
 import { caveatKey } from '../utils/takeaways.js';
 import { formatMonth, formatDay, monthStart, endUpToNow } from '../utils/dates.js';
 import { pickReplayBase } from '../utils/finance-calc.js';
 import { historyLoadedFrom, isFullHistoryLoaded } from '../utils/history-window.js';
 import { findDeadStock } from '../utils/dead-stock.js';
-import { can, canOpenTab, canOpenSection } from '../utils/role-access.js';
+import { can, canOpenTab, canOpenSection, canOpenPage } from '../utils/role-access.js';
 import {
     moneySummary, periodRange, comparisonRanges, change, itemSummary, belowCostCheck, partySummary, seasonIndex, seasonWindow,
     soldKgByMonth, roundTo, addsUp, fiscalYearLabel, stepDayOrWeek, itemsKg, itemsProfit, perKg, itemParties, partyItems, partyProfit,
@@ -147,6 +148,8 @@ export const InsightsManager = {
             return undefined;
         }
         let to = this.trail.pop();
+        // Opened from Items & rates (a fresh load, no history): back to that list
+        if (to === 'rates' && window.app?.nav?.showTab) return window.app.nav.showTab('rates');
         if (!SECTIONS.includes(to) || to === this.section || (to === 'item' && !this.currentItem()) || (to === 'party' && !this.party)) to = this.section === 'party' ? 'parties' : 'items';
         return this.go(to);
     },
@@ -588,6 +591,7 @@ export const InsightsManager = {
             profitOn ? '' : tile('ui.money.sales', moneyHtml(row ? row.sales : 0, TM))
         ];
         this.html('insightsItemHead', tiles.join(''));
+        this.renderItemRates();
         this.renderItemProfit(id);
         this.renderItemParties(m, id);
         this.renderItemLinks(id);
@@ -675,18 +679,46 @@ export const InsightsManager = {
         this.html('insightsItemParties', html);
     },
 
+    /** The item's preset rates from Items & rates, every one, per kind (Buy only with purchase rates, Wholesale not for staff). */
+    renderItemRates() {
+        const card = document.getElementById('insightsItemRatesCard');
+        if (!card) return;
+        const id = this.section === 'item' ? getInsightsContext().itemId : null;
+        const item = id ? (AppState.items || []).find(i => i.id === id) : null;
+        card.hidden = !item;
+        if (!item) return;
+        const staff = AppState.userRole === 'staff';
+        const kinds = [
+            ['purchase', 'rates', 'ui.items.short_buy', this.may('purchaseRates')],
+            ['retail', 'saleRates', 'ui.items.short_retail', true],
+            ['wholesale', 'wholesaleRates', 'ui.items.short_wholesale', !staff]
+        ];
+        this.html('insightsItemRates', '<tbody>' + kinds.filter(k => k[3]).map(([kind, field, label]) => {
+            const { all } = rateSummary(item[field]);
+            const vals = all.length ? all.map(r => `<span>${esc(formatAmount(r, 'rate'))}</span>`).join('') : esc(UNKNOWN_AMOUNT);
+            return `<tr><td class="ins-ratekind"><span class="kind-dot kind-${esc(kind)}" aria-hidden="true"></span>${esc(t(label))}</td><td class="ins-ratevals">${vals}</td></tr>`;
+        }).join('') + '</tbody>');
+        const edit = document.getElementById('insightsItemEditRates');
+        if (edit) edit.hidden = staff;
+    },
+
+    /** Edit rate on the item page: the item's sheet over this page. */
+    editRates() {
+        const { itemId } = getInsightsContext();
+        return itemId ? this.itemLink('rate', itemId) : undefined;
+    },
+
     renderItemLinks(id) {
         const link = (action, key) => `<button type="button" class="btn btn-ghost btn-sm" data-onclick="${action}">${esc(t(key))} ›</button>`;
         const jsId = Helpers.escapeJsAttr(id);
         const stock = canOpenTab('statements', AppState.userRole, AppState.settings?.roleAccess) ? link(`insights.itemLink('stock', '${jsId}')`, 'ui.insights.link_stock') : '';
-        this.html('insightsItemLinks', stock + link(`insights.itemLink('rate', '${jsId}')`, 'ui.insights.link_rate') + link(`insights.itemLink('bills', '${jsId}')`, 'ui.insights.link_bills'));
+        this.html('insightsItemLinks', stock + link(`insights.itemLink('bills', '${jsId}')`, 'ui.insights.link_bills'));
     },
 
-    /** Stock history (#616: on the item's dialog in Items & rates), Edit rate (that dialog) and Bills (History searched for the item). */
+    /** Stock history and Edit rate: the item's sheet over this page (#616); Bills: History searched for the item. */
     async itemLink(kind, id) {
         const nav = window.app?.nav;
         if (kind === 'stock' || kind === 'rate') {
-            await nav?.showTab?.('rates');
             await window.app?.items?.openEditModal?.(id);
             return kind === 'stock' ? window.app?.items?.showStockHistory?.() : undefined;
         }
@@ -726,14 +758,27 @@ export const InsightsManager = {
             : `<tbody><tr><td>${esc(t('ui.insights.no_parties'))}</td></tr></tbody>`);
         const key = Helpers.escapeJsAttr(p.key);
         const statements = canOpenTab('statements', AppState.userRole, AppState.settings?.roleAccess);
-        this.html('insightsPartyLinks', statements && p.key
+        this.html('insightsPartyLinks', (statements && p.key
             ? `<button type="button" class="btn btn-ghost btn-sm" data-onclick="insights.partyLink('ledger', '${key}')">${esc(t('ui.insights.link_ledger'))} ›</button>`
                 + (AppState.userRole === 'owner' ? `<button type="button" class="btn btn-ghost btn-sm" data-onclick="insights.partyLink('share', '${key}')">${esc(t('ui.insights.link_share'))} ›</button>` : '')
-            : '');
+            : '')
+            // Dues moved off the tab bar (D-060): a party with a due opens Dues on that party
+            + (due > 0 && p.key && canOpenPage('due', AppState.userRole, AppState.settings?.roleAccess)
+                ? `<button type="button" class="btn btn-ghost btn-sm" data-onclick="insights.partyLink('dues', '${key}')">${esc(t('ui.nav.outstanding'))} ›</button>` : ''));
     },
 
     /** The party ledger (#611 / #616) or its statement shared on WhatsApp; Back returns to this page. */
     async partyLink(kind, key) {
+        if (kind === 'dues') {
+            const filter = this.party?.kind === 'suppliers' ? 'purchase' : 'sale';
+            const ok = await window.app?.nav?.showTab?.('due');
+            if (ok === false) return undefined;
+            // After the page's own first render (it may load on first visit), as Today's Dues reminder
+            return new Promise(resolve => setTimeout(() => {
+                window.app?.outstanding?.filterDue?.(filter, { once: true });
+                resolve(window.app?.outstanding?.openParty?.(key));
+            }, 150));
+        }
         const st = window.app?.statements;
         if (!st) return undefined;
         const ledgerKind = this.party?.kind === 'suppliers' ? 'supplier' : 'customer';

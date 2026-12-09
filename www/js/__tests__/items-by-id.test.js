@@ -267,7 +267,7 @@ describe('table rows', () => {
         ItemsManager.renderItemsTable();
         const row = [...document.querySelectorAll('#itemsViewTableBody tr')].find(r => r.textContent.includes('Moong'));
         expect(row.tabIndex).toBe(0);
-        expect(row.cells[0].tagName).toBe('TH');
+        expect(row.cells[0].tagName).toBe('TD');
         row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         expect(ItemsManager.currentEditingItemId).toBe('c');
     });

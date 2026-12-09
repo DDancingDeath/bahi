@@ -89,7 +89,7 @@ describe('printer settings (pure)', () => {
         expect(s).toEqual({
             enabled: true, deviceId: 'AA', deviceName: 'Shop', previewFirst: false,
             printers: [{ deviceId: 'AA', deviceName: 'Shop', widthMm: 58 }],
-            receipt: { footer: '', qr: false, lang: 'app', density: 'normal' }
+            receipt: { footer: '', qr: false, lang: 'mixed', density: 'normal' }
         });
         expect(normalizePrinterSettings(null)).toMatchObject({ enabled: false, deviceId: null, printers: [] });
     });

@@ -170,6 +170,15 @@ export function sortItemsByName(items, nameOf = (i) => i.name) {
     return [...(items || [])].sort((a, b) => String(nameOf(a) || '').localeCompare(String(nameOf(b) || ''), undefined, { sensitivity: 'base' })
         || String(a.id).localeCompare(String(b.id)));
 }
+/**
+ * One table cell for an item's preset rates of one kind: the first (Billing's default) and how many more.
+ * @param {*} list - e.g. item.saleRates
+ * @returns {{main: ?number, more: number, all: number[]}}
+ */
+export function rateSummary(list) {
+    const all = (Array.isArray(list) ? list : []).map(Number).filter(n => Number.isFinite(n) && n > 0);
+    return { main: all.length ? all[0] : null, more: Math.max(0, all.length - 1), all };
+}
 /** Spreadsheet column names (export writes these; import reads them). */
 export const ITEM_SHEET_COLUMNS = {
     id: 'ID',

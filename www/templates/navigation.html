@@ -123,13 +123,25 @@
         <nav class="nav-menu" aria-label="Pages" data-i18n-aria-label="ui.nav.pages">
             <div class="nav-group" role="group" aria-labelledby="navGroupDaily">
                 <h3 class="nav-group-title" id="navGroupDaily" data-i18n="ui.nav.group_daily">Daily</h3>
+                <a href="#" data-bar data-onclick="nav.showTab('billing', event)">
+                    <span class="nav-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-receipt"/></svg></span>
+                    <span data-i18n="ui.nav.billing">Billing</span>
+                </a>
                 <a href="#" data-bar data-onclick="nav.showTab('day', event)">
                     <span class="nav-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg></span>
                     <span data-i18n="ui.nav.today">Today</span>
                 </a>
-                <a href="#" data-bar data-onclick="nav.showTab('billing', event)">
-                    <span class="nav-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-receipt"/></svg></span>
-                    <span data-i18n="ui.nav.billing">Billing</span>
+                <a href="#" data-bar data-onclick="nav.showTab('history', event)">
+                    <span class="nav-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-history"/></svg></span>
+                    <span data-i18n="ui.nav.history">History</span>
+                </a>
+                <a href="#" data-bar data-onclick="nav.showTab('rates', event)">
+                    <span class="nav-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-tag"/></svg></span>
+                    <span data-i18n="ui.nav.rates">Items &amp; rates</span>
+                </a>
+                <a href="#" data-onclick="nav.showTab('due', event)">
+                    <span class="nav-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-wallet"/></svg></span>
+                    <span data-i18n="ui.nav.outstanding">Dues</span>
                 </a>
                 <a href="#" data-onclick="nav.showTab('wholesale-sales', event)">
                     <span class="nav-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-truck"/></svg></span>
@@ -139,21 +151,9 @@
                     <span class="nav-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-card"/></svg></span>
                     <span data-i18n="ui.nav.expenses">Expenses</span>
                 </a>
-                <a href="#" data-onclick="nav.showTab('rates', event)">
-                    <span class="nav-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-tag"/></svg></span>
-                    <span data-i18n="ui.nav.rates">Items &amp; rates</span>
-                </a>
-                <a href="#" data-bar data-onclick="nav.showTab('history', event)">
-                    <span class="nav-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-history"/></svg></span>
-                    <span data-i18n="ui.nav.history">History</span>
-                </a>
                 <a href="#" data-onclick="nav.showTab('stock', event)">
                     <span class="nav-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-box"/></svg></span>
                     <span data-i18n="ui.nav.stocks">Stock</span>
-                </a>
-                <a href="#" data-bar data-onclick="nav.showTab('due', event)">
-                    <span class="nav-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-wallet"/></svg></span>
-                    <span data-i18n="ui.nav.outstanding">Dues</span>
                 </a>
                 <a href="#" data-onclick="nav.showTab('ask', event)">
                     <span class="nav-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chat"/></svg></span>
@@ -231,7 +231,7 @@
         <a href="#" class="bottom-nav-item" data-tab="billing" data-onclick="nav.showTab('billing', event)"><span class="bottom-nav-icon" aria-hidden="true"><svg class="i i-lg" aria-hidden="true" focusable="false"><use href="#i-receipt"/></svg></span><span class="bottom-nav-label" data-i18n="ui.nav.billing">Billing</span></a>
         <a href="#" class="bottom-nav-item" data-tab="day" data-onclick="nav.showTab('day', event)"><span class="bottom-nav-icon" aria-hidden="true"><svg class="i i-lg" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg></span><span class="bottom-nav-label" data-i18n="ui.nav.today">Today</span></a>
         <a href="#" class="bottom-nav-item" data-tab="history" data-onclick="nav.showTab('history', event)"><span class="bottom-nav-icon" aria-hidden="true"><svg class="i i-lg" aria-hidden="true" focusable="false"><use href="#i-history"/></svg></span><span class="bottom-nav-label" data-i18n="ui.nav.history">History</span></a>
-        <a href="#" class="bottom-nav-item" data-tab="due" data-onclick="nav.showTab('due', event)"><span class="bottom-nav-icon" aria-hidden="true"><svg class="i i-lg" aria-hidden="true" focusable="false"><use href="#i-wallet"/></svg></span><span class="bottom-nav-label" data-i18n="ui.nav.outstanding_short">Dues</span></a>
+        <a href="#" class="bottom-nav-item" data-tab="items" data-onclick="nav.showTab('rates', event)"><span class="bottom-nav-icon" aria-hidden="true"><svg class="i i-lg" aria-hidden="true" focusable="false"><use href="#i-tag"/></svg></span><span class="bottom-nav-label" data-i18n="ui.nav.items_short">Items</span></a>
         <!-- Rentals (U-65): its own pages on the same bar; navigation.css shows one set per business -->
         <button type="button" class="bottom-nav-item" data-rent-bar="rent" data-onclick="rentals.open('rent', event)"><span class="bottom-nav-icon" aria-hidden="true"><svg class="i i-lg" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg></span><span class="bottom-nav-label" data-i18n="ui.nav.rent">This month</span></button>
         <button type="button" class="bottom-nav-item" data-rent-bar="tenants" data-onclick="rentals.open('tenants', event)"><span class="bottom-nav-icon" aria-hidden="true"><svg class="i i-lg" aria-hidden="true" focusable="false"><use href="#i-users"/></svg></span><span class="bottom-nav-label" data-i18n="ui.nav.tenants">Tenants</span></button>

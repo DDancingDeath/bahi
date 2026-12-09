@@ -29,6 +29,7 @@ import { safeSetItem } from '../utils/storage-full.js';
 import { track, trackVoiceMiss } from '../services/usage.js';
 import { on, BILL_CLEARED } from '../utils/events.js';
 import { VoiceMic } from '../ui/voice-mic.js';
+import { localVoice } from '../ui/local-voice.js';
 import { infoTipHtml } from '../ui/info-tip.js';
 import { BillingManager, PurchaseManager, RetailSaleManager, syncBillNotes } from './billing.js';
 
@@ -88,25 +89,10 @@ export const READBACK_KEY = 'aadhat.voiceReadback';
 
 /**
  * Spoken readback (#81 A1) with the browser's speechSynthesis, only through a voice on
- * this device (`localService`): a network voice (Chrome's "Google …" voices) would send
- * the text to a server. None for the language (the Android WebView often has no
- * speechSynthesis or no voices): nothing is said and the switch is hidden.
- * @param {string} lang 'hi-IN' or 'en-IN'
- * @param {any} [win]
- * @returns {?SpeechSynthesisVoice}
+ * this device (ui/local-voice.js, shared with Ask). None for the language (the Android
+ * WebView often has no speechSynthesis or no voices): nothing is said and the switch is hidden.
  */
-export function localVoice(lang, win = window) {
-    try {
-        const synth = win.speechSynthesis;
-        if (typeof synth?.speak !== 'function' || typeof win.SpeechSynthesisUtterance !== 'function') return null;
-        const want = String(lang || '').toLowerCase();
-        const tag = (v) => String(v.lang || '').replace('_', '-').toLowerCase();
-        const voices = (synth.getVoices?.() || []).filter(v => v && v.localService === true);
-        return voices.find(v => tag(v) === want) || voices.find(v => tag(v).split('-')[0] === want.split('-')[0]) || null;
-    } catch {
-        return null;
-    }
-}
+export { localVoice };
 
 export const Readback = {
     /** On unless muted on this device. */

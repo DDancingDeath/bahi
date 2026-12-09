@@ -2,64 +2,75 @@
 
 Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [ask.hi.md](ask.hi.md). The codes in brackets are spec IDs in [calculations.md](../calculations.md).
 
-Type a short question, in English, Hinglish or Hindi: "aaj ki bikri", "Ramesh ka
-baaki", "kul baaki", "chawal ka stock". The answer comes from the data already on
-this phone (it works offline and needs no internet or online service) and always
-equals the page it links to: today's sales, purchases or business expenses
-(ASK-1), what one party owes or is owed (ASK-2), the total to receive and to pay
-(ASK-3), and one item's stock (ASK-4). When a name matches more than one party or
-item, Ask lists them instead.
+**Ask works only online, through Google's Gemini (ASK-9).** Type a question in English, Hinglish or Hindi:
+"how is my business doing?", "aaj ki bikri", "Ramesh ka baaki", "chawal ka stock", "which items gave the most
+profit last month?", "how do I record a due payment?". Gemini looks up the shop's own figures on this phone
+(the same as Money, Dues, Stock and Insights) and the owner guide, and answers in a few short points with buttons
+to the page. Every ₹, kg, % and date in its points is the app's own figure: Gemini can only point to a figure the
+app gave it, it can't write one of its own; anything else is left out. A small "AI" mark with ⓘ shows on its
+points. It never changes anything. Phone numbers, addresses and other contact details are never sent, and bill
+notes and remarks are not sent either. Offline the box is greyed out and says that Ask needs the internet; the
+rest of the app works as always. When it can't answer (a limit, Google's free limit, too slow, figures it
+couldn't check) it says why, with **Try again** where that helps.
+
+**The app's own answers.** For today's sales, purchases or business expenses (ASK-1), one party's due (ASK-2),
+the total to receive and to pay (ASK-3), one item's stock (ASK-4), item reports (ASK-5, ASK-6, ASK-7) and why the
+cash is short (ASK-8), the app shows its own answer under Gemini's points, with the same figures as its page.
+When a name matches more than one party or item, it lists them instead.
 
 **Item purchases and sales (ASK-5, ASK-6, #415).** Ask which kinds of an item were bought or sold, how
 much and at what average rate: "lah kitna kharida ab tak", "pichle mahine chawal ki kharid",
 "लाह की किस्में कितनी खरीदीं". Every item whose name has that word counts (Lah Kusmi, Rangeeni
 Lah, लाह, लाख कदकी, old archived items and names typed on bills too; "lah" and "lakh" / "लाख" are
-the same word here); a name that only starts the
-same ("Lahsun") is listed as not counted. The period is today, this or last month, year or
-financial year, from the start of last month or year till today ("pichle saal se ab tak"), or
-all time ("ab tak", "till today"); without one it is this month. Sales work the same way:
-"chawal kitna becha is mahine", "thok me chawal kitna becha" (wholesale only), "khudra" (retail
-only). Name a party to see only its bills: "Ramesh se lah kitna kharida", "Ramesh ko kya kya
-becha" (every item Ramesh bought). Group by party ("lah kisko becha", "party wise") or by month
-("mahine wise", "har mahine"). Under each answer, the **Bills**, **Period** and **Group by** choices change it, and
-the kind buttons turn kinds on or off (for example add one listed as not counted). Each
-kind shows its kg, average rate (total amount ÷ total kg) and amount, plus the total after
-labour, the same figures as Insights › Items, adding up to Money's purchases. **Excel**
-saves a Summary sheet and one sheet per kind (bill no., date, kg, rate, amount, labour,
-after labour, and a totals row); **CSV** saves the same sheets in one file. Excel works offline
-too: the app keeps its own copy of the Excel writer on the phone. When the period goes back before the bills
-on this phone, Ask says how many bills it would read and loads them only when you confirm
-(once per session; the free limit is 50,000 reads a day for the whole shop). Meanwhile it shows
-a **quick figure** for the kinds asked about (ASK-7): kg, average rate and amount per kind from
-Insights › Seasons' stats, at once and with no bills read (a few reads, about one per kind and year).
-It is kg × rate before labour, so it can differ a little from the bill-by-bill figure; it is not
-shown for one party's bills or for a report by party or month.
+the same word here); a name that only starts the same ("Lahsun") is listed as not counted. The period is today,
+this or last month, year or financial year, from the start of last month or year till today, or all time. Sales
+work the same way, retail and wholesale or only one. Name a party to see only its bills ("Ramesh se lah kitna
+kharida", "Ramesh ko kya kya becha"). Group by party ("lah kisko becha") or by month ("mahine wise"). Under each
+report, the **Bills**, **Period** and **Group by** choices change it, and the kind buttons turn kinds on or off.
+Each kind shows its kg, average rate (total amount ÷ total kg) and amount, plus the total after labour, the same
+figures as Insights › Items, adding up to Money's purchases. **Excel** saves a Summary sheet and one sheet per
+kind (bill no., date, kg, rate, amount, labour, after labour, and a totals row); **CSV** saves the same sheets in
+one file; Excel is made on the phone. When the period goes back before the bills on this phone, Ask says how many
+bills it would read and loads them only when you confirm (once per session; the free limit is 50,000 reads a day
+for the whole shop). Meanwhile it shows a **quick figure** for the kinds asked about (ASK-7): kg, average rate and
+amount per kind from Insights › Seasons' stats, at once and with no bills read. It is kg × rate before labour, so
+it can differ a little from the bill-by-bill figure; it is not shown for one party's bills or for a report by
+party or month. Changing a report by hand removes Gemini's points above it (they were about the report as it was).
 
 **Why is the cash short? (ASK-8, #558, owner only).** Ask "aaj cash kam kyon", "why is today's cash
 short?" or "कल का कैश क्यों नहीं मिला" after the cash is closed with a count. Ask shows the day's
 expected cash, the count and the difference, then the bills that could explain it, most likely first:
 a bill whose money is not all marked as cash, online or due, a bill cancelled with cash on it and not
-entered again (a cancelled bill that was entered again is fine and not shown), a bill saved twice, and
-bills or expenses that changed after the close. Each one says what the difference would become if it
-were the cause, and its bill number opens that bill, as in History. Then the best explanation, one
-question per bill to ask the worker, and an expense that looks like paying a bill's due while the bill
-still shows the due (open Dues to record it there). A difference under ₹50 is normal: Ask says nothing
-unusual. It checks today, yesterday or the day before, from what is already on this phone (no internet
-needed, no data read); for an older day open Cash. These are the app's own checks, with no AI.
+entered again, a bill saved twice, and bills or expenses that changed after the close. Each one says what the
+difference would become if it were the cause, and its bill number opens that bill, as in History. Then the best
+explanation, one question per bill to ask the worker, and an expense that looks like paying a bill's due while the
+bill still shows the due. A difference under ₹50 is normal. It checks today, yesterday or the day before, from what
+is already on this phone (no data read); when this phone has no copy of that day it says so (open Cash). For an
+older day open Cash.
 
-**AI answers (ASK-9, owner).** Turn on Settings › Billing tools › **AI answers on this phone** (off at first). Then,
-online, every question goes to Google's Gemini first: "how is my business doing?", "which items gave the most
-profit last month?", "how do I record a due payment?", in English, Hinglish or Hindi. It looks up the shop's own
-figures (the same as Money, Dues, Stock and Insights) and the owner guide, and answers in a few short points with
-buttons to the page. Every ₹, kg and % it writes is checked against those figures; anything else is left out. A
-small "AI" mark with ⓘ shows on its answers. It never changes anything. Phone numbers and other contact details
-are never sent. At most 50 a day on this phone (the count shows when fewer than 10 are left). Offline, at the
-limit or when it can't answer, Ask answers by itself as before, or says "Couldn't answer offline." with a few
-suggestions. "Allow AI on all phones" (owner) turns it off on every phone at once.
+**Read answers aloud.** The **Read answers aloud** switch under the box (per phone, off at first) reads each new
+answer's short summary aloud with Gemini's voice, in Hindi or English. Each answer has **Listen** (it is made once,
+then replayed with no new request) and **Stop**. Only the summary is sent to make the voice, and it gets the same
+checks as the points (no figure of its own, no contact details); when nothing in it can be checked it says "The
+answer is on the screen." Leaving Ask, a new question or signing out stops it.
+
+**Speak a question.** Tap the **mic** next to the box and speak (Hindi, English or both); it stops by itself when you
+pause, or tap it again when done (at most 15 seconds). "Writing down your question…" shows while Gemini writes it
+down; then it is asked and its answer is read aloud (whatever the switch). **Don't say phone numbers or addresses:**
+the sound of your question goes to Google to be written down. It is not kept, and the app removes any phone number,
+e-mail, UPI id or address from the written question before it is shown, asked or read aloud. The mic needs the
+internet and Ask allowed; the first time, the phone asks to allow the mic.
+
+**Limits on this phone, per person.** 100 questions a day (the count shows when fewer than 15 are left), 60 voice
+calls a day (writing down a spoken question and reading an answer aloud each count one), and at most 15 requests to Gemini a minute from this phone for everything together (a question is
+2 to 4, a spoken question 1 more, a spoken answer 1). "Allow Ask on all phones" (owner, Settings › Billing tools) turns Ask off on every phone
+at once; Ask then says the owner turned it off.
+
+**Who sees what.** The owner can ask anything. Others get the answers their pages show them: today's totals with
+Today, dues with Dues, stock with Stock (members see "available" above 100 kg), and a manager with Statements the
+item reports in kg and bill counts only (no amounts, rates or Excel), from the bills on their phone within the days
+back History allows; a longer period needs the owner. Gemini is never given any other tool for them.
 
 **The Ask button** in the bar at the top of every page (left of the bell) opens Ask with the box ready; opened from
 Stock, the box says "Ask about stock…". The suggestions under the box are one row you can swipe; they hide once
 there are answers and come back after **Clear**.
-
-**Managers** with Statements on see the same reports in kg and bill counts only (no amounts or
-rates, no Excel), from the bills on their phone; a longer period needs the owner.

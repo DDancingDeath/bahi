@@ -3,10 +3,15 @@
         <div class="page-head"><h2 data-i18n="ui.ask.title">Ask</h2></div>
         <form class="ask-form" data-onsubmit="ask.submit(event)">
             <input type="text" id="askInput" autocomplete="off" maxlength="500" enterkeyhint="send" placeholder="Ask anything…" data-i18n-placeholder="ui.ask.placeholder" aria-label="Your question" data-i18n-aria-label="ui.ask.input_label">
-            <button type="submit" class="btn btn-primary" data-i18n="ui.ask.ask_button">Ask</button>
-            <details class="ask-info"><summary class="btn btn-ghost btn-icon" aria-label="How Ask works" data-i18n-aria-label="ui.ask.info_label"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><p class="ask-info-text" data-i18n="ui.ask.info">Answers come from this phone's data.</p></details>
+            <button type="button" id="askMic" class="btn btn-tonal btn-icon ask-mic" hidden aria-pressed="false" data-onclick="ask.mic()" title="Speak your question" aria-label="Speak your question" data-i18n-title="ui.ask.mic" data-i18n-aria-label="ui.ask.mic"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-mic"/></svg></button>
+            <button type="submit" id="askSubmit" class="btn btn-primary" data-i18n="ui.ask.ask_button">Ask</button>
+            <details class="ask-info"><summary class="btn btn-ghost btn-icon" aria-label="How Ask works" data-i18n-aria-label="ui.ask.info_label"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><p class="ask-info-text" data-i18n="ui.ask.info">Ask needs the internet: Google's Gemini answers from this phone's data, never phone numbers, addresses or other contact details. A spoken question's sound goes to Google to be written down, then the app removes any contact details from the text.</p></details>
         </form>
+        <p class="ask-state" id="askState" role="status" aria-live="polite" hidden></p>
+        <p class="ask-mic-state" id="askMicState" role="status" aria-live="polite" hidden></p>
+        <div class="ask-voice-tools"><p class="ask-mic-hint" id="askMicHint" hidden data-i18n="ui.ask.mic_hint">Don't say phone numbers or addresses.</p><button type="button" id="askSpeaker" class="chip ask-speaker" hidden aria-pressed="false" data-onclick="ask.toggleSpeaker()" data-i18n="ui.ask.speaker">Read answers aloud</button></div>
         <div class="ask-examples" id="askExamples"></div>
-        <div class="ask-answers" id="askAnswers" aria-live="polite"></div>
+        <div class="ask-answers" id="askAnswers"></div>
+        <p class="sr-only" id="askLive" role="status" aria-live="polite"></p>
     </div>
 </div>

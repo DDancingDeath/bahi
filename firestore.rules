@@ -670,7 +670,7 @@ service cloud.firestore {
             && r.keys().hasAll(['footer', 'qr', 'lang', 'density', 'logo'])
             && r.footer is string && r.footer.size() <= 80
             && r.qr is bool
-            && r.lang in ['app', 'en', 'hi']
+            && r.lang in ['app', 'en', 'hi', 'mixed']
             && r.density in ['light', 'normal', 'dark']
             && (l == null
                 || (l is map && l.keys().hasOnly(['width', 'height', 'bits']) && l.keys().hasAll(['width', 'height', 'bits'])

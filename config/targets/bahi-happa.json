@@ -1,4 +1,8 @@
 {
+  "googleSignIn": {
+    "web": true,
+    "android": true
+  },
   "appCheck": {
     "siteKey": "6LeLOiMuAAAAAFwG1zM7ElYJWZlvqpxROKr2qpCp"
   },
