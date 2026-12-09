@@ -15,7 +15,7 @@ import { isActiveBill, isActiveExpense } from './money.js';
 export const CONFIGURABLE_ROLES = ['manager', 'staff'];
 
 export const PAGE_PERMISSIONS = ['finance', 'reports', 'analytics', 'wholesale', 'recurringBills'];
-export const SECTION_PERMISSIONS = ['personalExpenses', 'profit', 'stockValue', 'oldCashSessions', 'purchaseRates', 'contacts'];
+export const SECTION_PERMISSIONS = ['personalExpenses', 'personalAdd', 'profit', 'stockValue', 'oldCashSessions', 'purchaseRates', 'contacts'];
 /** Managers only: may edit the Aadhat settings (Settings › Aadhat; firestore.rules check it on settings/app). */
 export const SETTINGS_PERMISSIONS = ['shopSettings'];
 export const SWITCH_PERMISSIONS = [...PAGE_PERMISSIONS, ...SECTION_PERMISSIONS, ...SETTINGS_PERMISSIONS];
@@ -27,6 +27,13 @@ export const SWITCH_PERMISSIONS = [...PAGE_PERMISSIONS, ...SECTION_PERMISSIONS, 
  * the mark (firestore.rules read the same pair).
  */
 export const PERSONAL_CHOSEN = 'personalExpensesChosen';
+
+/**
+ * Add own personal expenses (D-068): on by default, so managers and members can note what they take from the
+ * drawer for themselves (vegetables and so on); they see only their own entries. firestore.rules read it as
+ * roleAccess.<role>.personalAdd, missing = on. Personal expenses (read all) implies it.
+ */
+export const PERSONAL_ADD = 'personalAdd';
 
 export const DEFAULT_EDIT_DAYS = 2;
 export const MAX_EDIT_DAYS = 30;
@@ -45,7 +52,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const ROLE_ACCESS_DEFAULTS = Object.freeze({
     manager: Object.freeze({
         finance: true, reports: true, analytics: true, wholesale: true, recurringBills: true,
-        personalExpenses: false, profit: true, stockValue: true, oldCashSessions: true, purchaseRates: true, contacts: true,
+        personalExpenses: false, personalAdd: true, profit: true, stockValue: true, oldCashSessions: true, purchaseRates: true, contacts: true,
         shopSettings: false, historyDays: 0, editDays: DEFAULT_EDIT_DAYS
     }),
     staff: Object.freeze({
@@ -53,7 +60,7 @@ export const ROLE_ACCESS_DEFAULTS = Object.freeze({
         // Members pay the regular bills (#437)
         recurringBills: true,
         // Members don't see the shop's margins by default (U-09): profit, stock value, purchase rates, past cash days
-        personalExpenses: false, profit: false, stockValue: false, oldCashSessions: false, purchaseRates: false, contacts: true,
+        personalExpenses: false, personalAdd: true, profit: false, stockValue: false, oldCashSessions: false, purchaseRates: false, contacts: true,
         shopSettings: false, historyDays: 0, editDays: DEFAULT_EDIT_DAYS
     })
 });

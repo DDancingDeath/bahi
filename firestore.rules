@@ -361,7 +361,7 @@ service cloud.firestore {
     }
 
     function personalVoidLeavesDay(u, docId) {
-      let p = /databases/$(database)/documents/$((u == 'dev_users' ? 'dev_' : '') + 'personalExpenseDays')/$(resource.data.get('day', '-'));
+      let p = dp(u, 'personalExpenseDays', resource.data.get('day', '-'));
       return !existsAfter(p) || !(docId in getAfter(p).data.get('amounts', {}));
     }
 
@@ -488,6 +488,14 @@ service cloud.firestore {
       return collection.matches('dev_.*') ? collection.replace('^dev_', '') : collection;
     }
 
+    function dp(u, c, id) {
+      return /databases/$(database)/documents/$((u == 'users' ? '' : 'dev_') + c)/$(id);
+    }
+
+    function inC(c, n) {
+      return c == n || c == 'dev_' + n;
+    }
+
     function usersOf(collection) {
       return collection.matches('dev_.*') ? 'dev_users' : 'users';
     }
@@ -555,7 +563,7 @@ service cloud.firestore {
         && d.keys().hasOnly(['type', 'date', 'amount', 'difference', 'changedBy', 'changedByUserId', 'userId', 'eventKey', 'read', 'timestamp']
           .concat(d.type == 'bills_due' ? ['billId', 'itemName', 'stage', 'days'] : []))
         && d.date is string && d.amount is number && d.get('difference', 0) is number && d.get('stage', 'soon') in ['soon', 'overdue'] && d.get('days', 0) is int
-        && (d.type != 'bills_due' || rbOn(u) && get(/databases/$(database)/documents/$((u == 'users' ? '' : 'dev_') + 'recurringBills')/$(d.billId)).data.name == d.itemName);
+        && (d.type != 'bills_due' || rbOn(u) && get(dp(u, 'recurringBills', d.billId)).data.name == d.itemName);
     }
 
     function testNoteOk(u, d) {
@@ -578,6 +586,11 @@ service cloud.firestore {
 
     function personalOnAs(usersCol, role) {
       return role == 'owner' ? true : personalSwitch(usersCol, role);
+    }
+
+    function personalAddOn(u) {
+      let r = myRole(u);
+      return personalOnAs(u, r) || roleAccessOf(u, r).get('personalAdd', true) == true;
     }
 
     function personalSwitch(usersCol, role) {
@@ -604,10 +617,8 @@ service cloud.firestore {
         && d.get('last', null) is string && d.last.matches('^[A-Za-z0-9_-]{1,100}$')
         && d.amounts.diff(before.get('amounts', {})).affectedKeys().difference([d.get('drop', '')].toSet()).hasOnly([d.last])
         && d.get('online', {}).diff(before.get('online', {})).affectedKeys().difference([d.get('drop', '')].toSet()).hasOnly([d.last])
-        && (!('drop' in d) || !(d.drop in d.amounts) && goneAfter(
-             /databases/$(database)/documents/$((u == 'dev_users' ? 'dev_' : '') + 'personalExpenses')/$(d.drop)))
-        && personalDayKeyOk(u, docId, d,
-             /databases/$(database)/documents/$((u == 'dev_users' ? 'dev_' : '') + 'personalExpenses')/$(d.last),
+        && (!('drop' in d) || !(d.drop in d.amounts) && goneAfter(dp(u, 'personalExpenses', d.drop)))
+        && personalDayKeyOk(u, docId, d, dp(u, 'personalExpenses', d.last),
              d.amounts.diff(before.get('amounts', {})).affectedKeys().size() == 0
                && d.get('online', {}).diff(before.get('online', {})).affectedKeys().size() == 0);
     }
@@ -755,7 +766,7 @@ service cloud.firestore {
           : base == 'settings' ? single && (docId == 'app' || (docId == 'team' && isManagerIn(u))
               || (docId == 'accounts' && isManagerIn(u) && moneyPageOn(u)))
           : base == 'withdrawals' ? (a.get('finance', def) == true || a.get('reports', def) == true || a.get('analytics', def) == true)
-          : base == 'personalExpenses' ? personalOn(u)
+          : base == 'personalExpenses' ? personalOn(u) || (a.get('personalAdd', true) == true && createdByCaller())
           : base == 'cashSessions' ? isManagerIn(u)
           : true);
     }
@@ -1789,7 +1800,7 @@ service cloud.firestore {
     }
 
     function rbPayOk(u, d, docId) {
-      let l = getAfter(/databases/$(database)/documents/$((u == 'users' ? '' : 'dev_') + 'recurringBills')/$(d.recurringBillId)).data.entries;
+      let l = getAfter(dp(u, 'recurringBills', d.recurringBillId)).data.entries;
       return l[l.size() - 1].get('expenseId', '') == docId && l[l.size() - 1].id == d.get('recurringPayId', '');
     }
 
@@ -1802,53 +1813,54 @@ service cloud.firestore {
         && (collection in ['purchases', 'retailSales', 'wholesaleSales', 'dev_purchases', 'dev_retailSales', 'dev_wholesaleSales']
             ? writesCurrentClient(collection)
               && (isOwnerIn(usersOf(collection)) || validBillCreate(usersOf(collection)))
-          : collection in ['autoSaves', 'dev_autoSaves'] ? ownAutoSaveWrite(docId)
-          : collection in ['drafts', 'dev_drafts'] ? validDraftCreate()
-          : collection in ['notifications', 'dev_notifications'] ? validNotificationCreate(usersOf(collection), docId)
-          : collection in ['expenses', 'dev_expenses']
+          : inC(collection, 'autoSaves') ? ownAutoSaveWrite(docId)
+          : inC(collection, 'drafts') ? validDraftCreate()
+          : inC(collection, 'notifications') ? validNotificationCreate(usersOf(collection), docId)
+          : inC(collection, 'expenses')
             ? !personalTagged(request.resource.data) && expenseFieldsOk(request.resource.data)
               && (isOwnerIn(usersOf(collection))
                   || (validLedgerCreate() && expenseDayInWindow(usersOf(collection))
                       && !('workerId' in request.resource.data)
+                      && (roleAccessOf(usersOf(collection), myRole(usersOf(collection))).get('expenses', true) == true || 'recurringBillId' in request.resource.data)
                       && (!('recurringBillId' in request.resource.data) || rbPayOk(usersOf(collection), request.resource.data, docId))))
-          : collection in ['personalExpenses', 'dev_personalExpenses']
+          : inC(collection, 'personalExpenses')
             ? expenseFieldsOk(request.resource.data)
               && (isOwnerIn(usersOf(collection))
-                  || (personalOn(usersOf(collection)) && validPersonalCreate() && expenseDayInWindow(usersOf(collection))))
-          : collection in ['settings', 'dev_settings']
+                  || (personalAddOn(usersOf(collection)) && validPersonalCreate() && expenseDayInWindow(usersOf(collection))))
+          : inC(collection, 'settings')
             ? appSettingsGuard(collection, docId) && settingsReceiptOk() && settingsStampsOk(docId) && teamOwnersOk(collection, docId)
               && (isOwnerIn(usersOf(collection)) || (docId == 'accounts' && worthAccountsWriteOk(usersOf(collection))))
           : isOwnerIn(usersOf(collection))
-            || (collection in ['withdrawals', 'dev_withdrawals']
+            || (inC(collection, 'withdrawals')
                 ? validLedgerCreate() && moneyPageOn(usersOf(collection))
-              : collection in ['stockAdjustments', 'dev_stockAdjustments']
+              : inC(collection, 'stockAdjustments')
                 ? isManagerIn(usersOf(collection)) && validAdjustmentCreate()
-              : collection in ['cashManagement', 'dev_cashManagement'] ? validCashCreate(docId)
-              : collection in ['items', 'dev_items']
+              : inC(collection, 'cashManagement') ? validCashCreate(docId)
+              : inC(collection, 'items')
                 ? isManagerIn(usersOf(collection)) && itemFieldsOk(request.resource.data.keys())
-              : collection in ['counters', 'dev_counters'] ? validCounterCreate()
-              : collection in ['itemFrequency', 'dev_itemFrequency'] ? itemFrequencyOk(docId)
-              : collection in ['personalExpenseDays', 'dev_personalExpenseDays']
-                ? personalOn(usersOf(collection)) && validPersonalDay(usersOf(collection), docId)
+              : inC(collection, 'counters') ? validCounterCreate()
+              : inC(collection, 'itemFrequency') ? itemFrequencyOk(docId)
+              : inC(collection, 'personalExpenseDays')
+                ? personalAddOn(usersOf(collection)) && validPersonalDay(usersOf(collection), docId)
               : false))
-        && (!(collection in ['stockAdjustments', 'dev_stockAdjustments']) || writesCurrentClient(collection));
+        && (!(inC(collection, 'stockAdjustments')) || writesCurrentClient(collection));
       allow update: if businessAccess(collection)
         && (collection in ['purchases', 'retailSales', 'wholesaleSales', 'dev_purchases', 'dev_retailSales', 'dev_wholesaleSales']
             ? writesCurrentClient(collection)
               && billUpdateAs(usersOf(collection), baseName(collection), docId,
                    myRole(usersOf(collection)),
                    changedKeys())
-          : collection in ['settings', 'dev_settings']
+          : inC(collection, 'settings')
             ? (appSettingsGuard(collection, docId) || managerShopSettingsOk(collection, docId))
               && settingsReceiptOk() && settingsStampsOk(docId) && teamOwnersOk(collection, docId)
               && (docId == 'app' || isOwnerIn(usersOf(collection))
                   || (docId == 'accounts' && worthAccountsWriteOk(usersOf(collection))))
-          : collection in ['autoSaves', 'dev_autoSaves'] ? ownAutoSaveWrite(docId)
-          : collection in ['drafts', 'dev_drafts'] ? draftUpdateOk()
-          : collection in ['notifications', 'dev_notifications'] ? notificationReadOnly()
+          : inC(collection, 'autoSaves') ? ownAutoSaveWrite(docId)
+          : inC(collection, 'drafts') ? draftUpdateOk()
+          : inC(collection, 'notifications') ? notificationReadOnly()
           : collection in ['expenses', 'dev_expenses', 'personalExpenses', 'dev_personalExpenses']
             ? expenseFieldsOk(request.resource.data) && resource.data.get('voided', false) != true
-              && (collection in ['expenses', 'dev_expenses']
+              && (inC(collection, 'expenses')
                   ? !(personalTagged(request.resource.data) && !personalTagged(resource.data))
                     && (changedKeys().hasAny(expenseVoidFields())
                         ? expenseVoidOk(usersOf(collection), changedKeys())
@@ -1856,10 +1868,10 @@ service cloud.firestore {
                           || (changedKeys().hasOnly(['recurringBillId', 'recurringPayId']) && !('recurringBillId' in resource.data)
                               && rbPayOk(usersOf(collection), request.resource.data, docId)))
                   : changedKeys().hasAny(expenseVoidFields())
-                    ? personalOn(usersOf(collection)) && personalVoidLeavesDay(usersOf(collection), docId)
+                    ? (personalOn(usersOf(collection)) || personalAddOn(usersOf(collection)) && createdByCaller()) && personalVoidLeavesDay(usersOf(collection), docId)
                       && expenseVoidOk(usersOf(collection), changedKeys())
                     : isOwnerIn(usersOf(collection))
-                      || (personalOn(usersOf(collection)) && canUpdateExpense(usersOf(collection))
+                      || (personalAddOn(usersOf(collection)) && canUpdateExpense(usersOf(collection))
                           && request.resource.data.get('category', null) == 'personal'
                           && request.resource.data.get('day', null) == resource.data.get('day', null)))
           : collection in ['cashManagement', 'dev_cashManagement', 'cashSessions', 'dev_cashSessions'] && !cashStaysClosed()
@@ -1868,17 +1880,17 @@ service cloud.firestore {
             || (collection in ['withdrawals', 'dev_withdrawals', 'stockAdjustments', 'dev_stockAdjustments']
                 ? legacyBackfillOnly()
                   || (isManagerIn(usersOf(collection))
-                      && (collection in ['stockAdjustments', 'dev_stockAdjustments'] || moneyPageOn(usersOf(collection)))
+                      && (inC(collection, 'stockAdjustments') || moneyPageOn(usersOf(collection)))
                       && (!changedKeys().hasAny(['amount']) || amountOk()))
-              : collection in ['cashManagement', 'dev_cashManagement'] ? cashAppendOk() || cashCloseOk() || cashLateCountOk()
-              : collection in ['items', 'dev_items']
+              : inC(collection, 'cashManagement') ? cashAppendOk() || cashCloseOk() || cashLateCountOk()
+              : inC(collection, 'items')
                 ? isManagerIn(usersOf(collection)) && itemFieldsOk(changedKeys())
-              : collection in ['counters', 'dev_counters'] ? counterIncrementOk()
-              : collection in ['itemFrequency', 'dev_itemFrequency'] ? itemFrequencyOk(docId)
-              : collection in ['personalExpenseDays', 'dev_personalExpenseDays']
-                ? personalOn(usersOf(collection)) && validPersonalDay(usersOf(collection), docId)
+              : inC(collection, 'counters') ? counterIncrementOk()
+              : inC(collection, 'itemFrequency') ? itemFrequencyOk(docId)
+              : inC(collection, 'personalExpenseDays')
+                ? personalAddOn(usersOf(collection)) && validPersonalDay(usersOf(collection), docId)
               : false))
-        && (!(collection in ['stockAdjustments', 'dev_stockAdjustments']) || writesCurrentClient(collection));
+        && (!(inC(collection, 'stockAdjustments')) || writesCurrentClient(collection));
       allow delete: if businessAccess(collection)
         && appSettingsGuard(collection, docId)
         && canDeleteRecord(baseName(collection), usersOf(collection), docId);

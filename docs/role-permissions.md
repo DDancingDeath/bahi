@@ -38,7 +38,8 @@ setting is missing or invalid.
 | `analytics` | Insights page (stored id of the old Analytics page; its Seasons section hosts Rate trends and Product traffic, so it also keeps their owner/manager rule, and `reports` opens Seasons too; to-do cards with ₹ lost or ₹ per ₹100 need `profit`) | कारोबार पेज | on | off | client; **rules** for withdrawals |
 | `wholesale` | Wholesale page, and the wholesale dues on Outstanding › Sales (All / Wholesale, #125) | थोक पेज | on | off | client |
 | `recurringBills` | Recurring bills page (#437): see the bills and record payments (each with its expense); managers also add, edit and stop bills and enter bill amounts; Today's Bills due line | नियमित बिल पेज | on | **on** | client + **rules** (`rbOn`, `rbUpdOk`, `rbExpOk`; docs/security.md) |
-| `personalExpenses` | Personal expenses | निजी खर्च | **off** | **off** | client + **rules** (#98, see "Personal expenses"; on only when the owner turned it on) |
+| `personalExpenses` | See everyone's personal expenses | सबके निजी खर्च देखें | **off** | **off** | client + **rules** (#98, see "Personal expenses"; on only when the owner turned it on) |
+| `personalAdd` | Add own personal expenses (Today › Personal exp.; they see only their own entries of the day) | अपने निजी खर्च जोड़ें | on | on | client + **rules** (D-068, see "Personal expenses") |
 | `profit` | Profit and average cost | मुनाफा और औसत लागत | on | **off** (U-09) | client |
 | `stockValue` | Stock ₹ value (Stock shows every role the real kg; the ₹ value only with this on, U-09) | स्टॉक की ₹ कीमत | on | **off** (U-09) | client |
 | `oldCashSessions` | Past cash days | पिछले दिनों का कैश | on | **off** (U-09) | client (rules: phase 2) |
@@ -109,11 +110,11 @@ setting is missing or invalid.
 ```js
 roleAccess: {
   manager: { finance: true, reports: true, analytics: true, wholesale: true, recurringBills: true,
-             personalExpenses: false, personalExpensesChosen: true, profit: true, stockValue: true,
+             personalExpenses: false, personalExpensesChosen: true, personalAdd: true, profit: true, stockValue: true,
              oldCashSessions: true, purchaseRates: true, contacts: true, shopSettings: false,
              historyDays: 0, editDays: 2 },
   staff:   { finance: false, reports: false, analytics: false, wholesale: false, recurringBills: true,
-             personalExpenses: false, personalExpensesChosen: true, profit: false, stockValue: false,
+             personalExpenses: false, personalExpensesChosen: true, personalAdd: true, profit: false, stockValue: false,
              oldCashSessions: false, purchaseRates: false, contacts: true, shopSettings: false,
              historyDays: 0, editDays: 2 }
 },
@@ -581,6 +582,15 @@ client-only (below).
   its `day`, or removed when the expense is gone. Members only touch the key of an expense written
   in the same batch; managers may also correct a key to the stored amount. Nobody but the owner can
   zero the map, add a key for an expense that doesn't exist or delete the doc.
+- **Add own (D-068)**: `personalAdd` (Roles & access › Add own personal expenses, **on** by default for
+  managers and members; missing = on in the rules) lets a role without Personal expenses add its own:
+  Today › Personal exp. opens a sheet (amount, note, Cash / Online with Cash first, date inside the edit
+  window) listing **their own** entries of the day (one query: `userId ==` theirs and `day ==` today; the
+  rules let them read only rows with their own `userId`). They void only their own (inside `editDays`) and
+  never edit; the owner edits, voids or deletes any. Their save goes to `personalExpenses` with its day key in
+  one batch and stays out of `AppState.expensesHistory` (`startSaveOwnPersonal`), so Today and the drawer
+  count it once, from the day total. Business expenses need the Expenses switch (`expenses`, D-067) in the
+  rules too, except recurring-bill payments.
 - **Rebuild**: owner/manager phones that have the rows compare the last 7 days' docs with them once
   a session, when idle (one read per day; one write per wrong key, none when right).
 - **Who sees the totals (accepted)**: a role with the switch off can't read the entries or their

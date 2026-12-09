@@ -13,6 +13,7 @@ import { sessionForDate } from '../utils/cash-session.js';
 import { closedCount, drawerStatus } from '../utils/calc/cash.js';
 import { t, tn, getLang, loadAllCatalogues } from '../i18n/index.js';
 import { canOpenPage, canOpenSection } from '../utils/role-access.js';
+import { canAddPersonalExpenses } from '../utils/personal-expenses.js';
 import { on, REFRESH, REMINDERS_CHANGED } from '../utils/events.js';
 import { overdueReminder } from '../utils/reminders.js';
 import { drillReminder } from '../utils/backup-verify.js';
@@ -281,6 +282,8 @@ export const DayManager = {
         this.updateElement('todayBusinessExpenseCount', String(s.businessExpenseCount));
         this.updateElement('todayPersonalExpenses', moneyText(s.personalExpenses));
         this.updateElement('todayPersonalExpenseCount', String(s.personalExpenseCount));
+        const personalTile = document.getElementById('todayPersonalTile');
+        if (personalTile) personalTile.hidden = !canAddPersonalExpenses(AppState.userRole, AppState.settings?.roleAccess);
         
         // Total In and Total Out for hero card
         this.updateElement('todayTotalIn', moneyText(s.totalIn));
@@ -737,6 +740,12 @@ export const DayManager = {
         const host = document.getElementById('todayCashOnline');
         if (!host || !this.lastSummary) return;
         redraw(host, `<section class="panel panel-float" id="todayCashOnlineCard"><h3 class="panel-legend">${Helpers.escapeHtml(t('ui.today.cash_online'))}</h3>${this.cashOnlineRows(this.lastSummary, true)}</section>`);
+    },
+
+    /** Today › Personal exp. (D-068): the sheet to add a personal expense, with the day's entries. */
+    openPersonal() {
+        return import('../ui/personal-expense-sheet.js').then(m => m.PersonalExpenseSheet.open())
+            .catch(e => console.error('Personal expense sheet failed:', e));
     },
 
     /** Total in / Total out in the hero: the day's cash and online split as a sheet. */
