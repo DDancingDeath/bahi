@@ -570,9 +570,9 @@ export const DayManager = {
     async openAttention(i) {
         const row = this.attentionRows[i];
         if (!row) return undefined;
-        if (row.itemKey) return window.app?.insights?.openItem(row.itemKey, 'items');
+        if (row.itemKey && canOpenSection('insights', 'item', AppState.userRole, AppState.settings?.roleAccess)) return window.app?.insights?.openItem(row.itemKey, 'items');
         await window.app?.nav?.showTab('insights-items');
-        return window.app?.insights?.setChip('dead', true);
+        return window.app?.insights?.setChip(row.kind === 'dead' ? 'dead' : 'losing', true);
     },
 
     /**

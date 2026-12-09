@@ -140,6 +140,12 @@ export const InsightsManager = {
 
     /** ‹ on an item or party page: the page it was opened from (a list, or the other page). */
     back() {
+        // Opened from another Insights screen: the browser's own Back, so history stays one entry per screen
+        if (this.trail.length && typeof history !== 'undefined' && history.length > 1 && window.app?.nav?.showTab) {
+            this.trail.pop();
+            history.back();
+            return undefined;
+        }
         let to = this.trail.pop();
         if (!SECTIONS.includes(to) || to === this.section || (to === 'item' && !this.currentItem()) || (to === 'party' && !this.party)) to = this.section === 'party' ? 'parties' : 'items';
         return this.go(to);
@@ -560,7 +566,15 @@ export const InsightsManager = {
 
     renderItem(m, r) {
         const item = this.currentItem();
-        if (!item) return;
+        const host = document.getElementById('insightsTrendsHost');
+        if (!item) {
+            // Only the old Reports switch, no item chosen: Rate trends with its own item picker
+            if (this.mayItem()) {
+                this.loadRateTrends().then(RT => RT.mount(host, { embed: false }))
+                    .catch(e => console.warn('Insights: rate trends not loaded:', e?.message || e));
+            }
+            return;
+        }
         const id = item.id;
         this.html('insightsBackTitle', esc(catalogueName(item) || id));
         const row = m ? itemSummary(m).find(x => x.itemKey === id) : null;
@@ -577,8 +591,10 @@ export const InsightsManager = {
         this.renderItemProfit(id);
         this.renderItemParties(m, id);
         this.renderItemLinks(id);
-        const host = document.getElementById('insightsTrendsHost');
-        if (this.mayItem()) {
+        // The chart is the catalogue item's: an item no longer on Items & rates (old bills) has none
+        const inCatalogue = (AppState.items || []).some(i => i.id === id);
+        if (host) host.hidden = !inCatalogue;
+        if (this.mayItem() && inCatalogue) {
             this.loadRateTrends().then(RT => RT.mount(host, { section: 'rates', itemId: id, embed: true }).then(() => {
                 if (this.section === 'item' && getInsightsContext().itemId === id) this.renderBusy(RT, id);
             })).catch(e => console.warn('Insights: rate trends not loaded:', e?.message || e));
