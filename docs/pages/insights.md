@@ -10,7 +10,7 @@ where it does nothing. "Compare with…" and saved ranges sit behind the ⚙ but
 
 | On screen | How it is worked out |
 |---|---|
-| Item sales and profit (I1, I2) | Per item: sales, cost, profit, profit per ₹100 (at most one decimal, ₹8.9); split retail / wholesale. On a phone the "vs last year" column is left out so the table fits. |
+| Item sales and profit (I1, I2) | Per item: sales, cost, profit, profit per ₹100 (at most one decimal, ₹8.9); split retail / wholesale. On a phone the "vs last year" column is left out so the table fits. An item with any kg sold beyond its stock shows **Cost not known** instead of a profit, and "—" per ₹100. |
 | Sales by customer, purchases by customer ("Purchase customers") (I3, I4) | Per party: totals, bills, last bill. "Stopped coming": bought in each of the same 3 months last year, and no bill for 60 days. |
 | Season index (I5) | Kg sold in a month ÷ the item's average monthly kg, over the last 24 whole months (the running month is left out); 1.5 or more is busy. |
 | Low-profit items (I7) | Sales of ₹5,000 or more with under ₹3 profit per ₹100, or a loss. |

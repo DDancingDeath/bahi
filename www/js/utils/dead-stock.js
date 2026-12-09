@@ -9,7 +9,7 @@
  */
 
 import { createItemKeyResolver, eventTime } from './stock-replay.js';
-import { isActiveBill } from './money.js';
+import { countsInFigures } from './money.js';
 import { startOfLocalDay } from './dates.js';
 import { itemValue } from './calc/stock.js';
 import { t } from '../i18n/index.js';
@@ -55,7 +55,7 @@ export function lastActivityByItem(sources, items) {
     const purchasedQty = {};
     /** @type {(bills: ?Array<Rec>|undefined, fn: (key: string, t: number, line: Rec) => void) => void} */
     const eachLine = (bills, fn) => (bills || []).forEach(bill => {
-        if (!isActiveBill(bill) || !Array.isArray(bill.items)) return;
+        if (!countsInFigures(bill) || !Array.isArray(bill.items)) return;
         const t = eventTime(bill);
         if (!Number.isFinite(t) || t === Number.MAX_SAFE_INTEGER) return;
         bill.items.forEach(line => {

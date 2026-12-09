@@ -12,7 +12,7 @@ import {
     lineKg, lineRate, monthBuckets, rollForwardWindow
 } from './rate-trends.js';
 import { eventTime } from './stock-replay.js';
-import { isActiveBill } from './money.js';
+import { countsInFigures } from './money.js';
 
 export const TRAFFIC_KINDS = ['purchase', 'wholesale', 'retail'];
 
@@ -222,7 +222,7 @@ const daysInMonth = (/** @type {string} */ month) => {
 /** @type {(day: ?string) => {day: ?string, purchase: KgBills, wholesale: KgBills, retail: KgBills}} */
 const emptyDay = (day) => ({ day, purchase: { kg: 0, bills: 0 }, wholesale: { kg: 0, bills: 0 }, retail: { kg: 0, bills: 0 } });
 
-const isDeleted = (/** @type {?Rec|undefined} */ bill) => bill?.deleted === true || bill?.isDeleted === true || !isActiveBill(bill);
+const isDeleted = (/** @type {?Rec|undefined} */ bill) => bill?.deleted === true || bill?.isDeleted === true || !countsInFigures(bill);
 
 /**
  * Day-by-day kg and bills of one item in one IST month, with week totals

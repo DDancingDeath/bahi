@@ -32,6 +32,25 @@ import { doubtfulRateLine, extremeRate, todaysRates } from './calc/billing.js';
 /** Check-line gap (₹) above which the dashboard warns "numbers don't match". */
 export const STOCK_CHECK_TOLERANCE = 100;
 
+/** UNCOSTED-MATERIAL (D-049): sales (₹) of kg sold beyond stock above which profit is an estimate… */
+export const UNCOSTED_MATERIAL_RUPEES = 1000;
+/** …or above this share of the period's sales. */
+export const UNCOSTED_MATERIAL_SHARE = 0.05;
+
+/**
+ * UNCOSTED-MATERIAL (D-049): whether the kg sold beyond the recorded stock (costed at ₹0 by the replay)
+ * are enough to make the period's profit an estimate: their sale value is more than ₹1,000 or more than
+ * 5% of the period's sales. Below that the overstatement is too small to mark.
+ * @param {?{qty: number, revenue?: number}|undefined} uncosted StockMovement.uncosted
+ * @param {number} salesTotal the period's sales (M1)
+ * @returns {boolean}
+ */
+export function uncostedMaterial(uncosted, salesTotal) {
+    if (!uncosted || !(num(uncosted.qty) > 0)) return false;
+    const revenue = num(uncosted.revenue);
+    return revenue > UNCOSTED_MATERIAL_RUPEES || revenue > UNCOSTED_MATERIAL_SHARE * Math.max(0, num(salesTotal));
+}
+
 /**
  * @typedef {import('./stock-replay.js').StockEvent} StockEvent
  * @typedef {Exclude<StockEvent, {kind: 'adjustment'}>} LineEvent
@@ -40,7 +59,7 @@ export const STOCK_CHECK_TOLERANCE = 100;
  * @typedef {{note: (key: string, rawName: *) => void, name: (key: string) => {item: string, itemHi: string}, getKey: Function}} ItemNamer
  * @typedef {{opening: number, purchases: number, cogs: number, adjustments: number,
  *   closing: number, now: number, gap: number, saleLines: number,
- *   uncosted: {qty: number, estimate: number, unknownCost: number},
+ *   uncosted: {qty: number, estimate: number, unknownCost: number, revenue: number, items: Array<{itemKey: string, item: string, itemHi: string, qty: number}>},
  *   deficitRefilled: {qty: number, value: number}, detail?: Rec}} StockMovement
  * @typedef {{reason: 'doubtful-rate'|'unknown-cost'|'short'|'rate-cap', billId?: ?string, billNo?: string}} CostDoubt
  *   I8-DOUBT: why a sale line's cost of goods sold is not exact (see costDoubtTracker)
@@ -263,8 +282,10 @@ export function stockMovement({ base, sources, items, from = -Infinity, to = Inf
         perItem[key][field] += v;
     };
     // Units sold beyond what was on hand: the replay costs them at ₹0 (#215 review).
-    /** @type {{qty: number, estimate: number, unknownCost: number, lines: Array<{idx: number, ev: LineEvent, key: string, qty: number, fallback: number}>}} */
-    const uncosted = { qty: 0, estimate: 0, unknownCost: 0, lines: [] };
+    /** @type {{qty: number, estimate: number, unknownCost: number, revenue: number, lines: Array<{idx: number, ev: LineEvent, key: string, qty: number, fallback: number}>}} */
+    const uncosted = { qty: 0, estimate: 0, unknownCost: 0, revenue: 0, lines: [] };
+    /** @type {Map<string, number>} */
+    const uncostedQty = new Map();
     // Purchases in this period that refilled an earlier oversold position (the check-line gap's usual cause).
     const deficit = { qty: 0, value: 0 };
     let n = 0;
@@ -291,7 +312,11 @@ export function stockMovement({ base, sources, items, from = -Infinity, to = Inf
             const short = qty - Math.max(0, prevQty);
             if (short > 1e-9) {
                 uncosted.qty += short;
+                // The sale value of the kg sold beyond stock (UNCOSTED-MATERIAL)
+                uncosted.revenue += qty > 0 ? readLineItem(ev.item).total * (Math.min(short, qty) / qty) : 0;
                 uncosted.lines.push({ idx, ev, key, qty: short, fallback: lastCost[key] || 0 });
+                namer.note(key, ev.item.name);
+                uncostedQty.set(key, (uncostedQty.get(key) || 0) + short);
             }
             if (detail) {
                 namer.note(key, ev.item.name);
@@ -347,7 +372,10 @@ export function stockMovement({ base, sources, items, from = -Infinity, to = Inf
         now: round2(now),
         gap: round2(opening + purchases - cogs + adjustments - closing),
         saleLines,
-        uncosted: { qty: round2(uncosted.qty), estimate: round2(uncosted.estimate), unknownCost: round2(uncosted.unknownCost) },
+        uncosted: {
+            qty: round2(uncosted.qty), estimate: round2(uncosted.estimate), unknownCost: round2(uncosted.unknownCost), revenue: round2(uncosted.revenue),
+            items: [...uncostedQty].sort((a, b) => b[1] - a[1]).map(([itemKey, q]) => ({ itemKey, ...namer.name(itemKey), qty: round2(q) }))
+        },
         deficitRefilled: { qty: round2(deficit.qty), value: round2(deficit.value) }
     };
     if (detail) {
@@ -588,7 +616,7 @@ export function computeFinanceSummary({
         mismatchFromEarlierSales: !!stock && stock.deficitRefilled.value > 0
             && stock.deficitRefilled.qty > stock.uncosted.qty + 1e-9
             && Math.abs(stock.gap - stock.deficitRefilled.value) <= STOCK_CHECK_TOLERANCE,
-        uncostedWarning: !!stock && stock.uncosted.qty > 0,
+        uncostedWarning: !!stock && uncostedMaterial(stock.uncosted, salesTotal),
         duesApproximate: !duesComplete,
         cash: { receivedAtSale, dueReceived, moneyIn, paidAtPurchase, duePaid, moneyOut, net: round2(moneyIn - moneyOut) }
     };

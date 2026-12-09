@@ -14,7 +14,7 @@
  * @module utils/due-payments
  */
 
-import { billIgnoredDiff, isActiveBill, isOpeningRecord, outstandingDue, readPayment, round2 } from './money.js';
+import { activeBills, billIgnoredDiff, countsInFigures, isActiveBill, isOpeningRecord, outstandingDue, readPayment, round2 } from './money.js';
 import { parseAnyBillDate } from './dates.js';
 
 /** Bill type → collection key. */
@@ -176,6 +176,11 @@ export function dueEvents({ bills = {}, sessions = [], from, to }) {
         (/** @type {Object<string, Rec[]|undefined>} */ (bills)[billType] || []).forEach(bill => {
             if (!isActiveBill(bill)) return;
             const list = Array.isArray(bill?.payments) ? bill.payments : [];
+            // A SAMPLE bill's payments count nowhere, also not through the cash session leg with the same id
+            if (!countsInFigures(bill)) {
+                list.forEach(entry => { if (entry?.id) seen.add(String(entry.id)); });
+                return;
+            }
             // Money paid on an old-app due is real money on its day; writing it off is not a bad debt here.
             const opening = isOpeningRecord(bill);
             list.forEach((entry, i) => {
@@ -304,7 +309,7 @@ export function billAgeOrder(a, b) {
  * @returns {{bills: Array<{bill: Object, due: number}>, total: number}}
  */
 export function partyDues(bills, partyKey, keyOf) {
-    const list = (bills || [])
+    const list = activeBills(bills)
         .filter(b => partyKey && keyOf(b?.customerName) === partyKey)
         .map(bill => ({ bill, due: outstandingDue(bill) }))
         .filter(x => x.due > 0)

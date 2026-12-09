@@ -4,7 +4,7 @@
  * on the 24 Nov case in tests/oracle/cash-gap.test.js.
  */
 import { parseQuestion, answerQuestion, cashGapDate } from '../utils/ask.js';
-import { explainGap, rankCauses } from '../utils/cash-gap.js';
+import { explainGap, investigateCashGap, rankCauses } from '../utils/cash-gap.js';
 import { AskManager } from '../modules/ask.js';
 import { CashManagementManager } from '../modules/cash-management.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
@@ -174,5 +174,22 @@ describe('Ask page: the cash-gap answer', () => {
         } finally {
             jest.useRealTimers();
         }
+    });
+});
+
+describe('SAMPLE (D-049): a demo bill paid while the drawer was open', () => {
+    test('its payment\'s session leg is no "changed after the close" cause', () => {
+        const c = buildCase();
+        const args = { date: '2026-11-24', voided: c.voided, expenses: c.expenses };
+        const base = investigateCashGap({ ...args, session: c.session, bills: c.bills });
+        const at = new Date(2026, 10, 24, 12).getTime();
+        const sample = {
+            id: 'sample_r9', sample: true, billNumber: 'R20261124-S09', timestamp: new Date(2026, 10, 24, 11).getTime(), customerName: 'SAMPLE · A',
+            items: [], total: 300, payment: { cash: 200, online: 0, due: 100 }, payments: [{ id: 'sp1', at, cash: 100, online: 0 }]
+        };
+        const session = { ...c.session, duePayments: [...(c.session.duePayments || []), { id: 'sp1', type: 'received', cash: 100, online: 0, at, billId: 'sample_r9' }] };
+        const withSample = investigateCashGap({ ...args, session, bills: { ...c.bills, retail: [...c.bills.retail, sample] } });
+        expect(base.status).toBe('gap');
+        expect(withSample.causes.map(x => x.id)).toEqual(base.causes.map(x => x.id));
     });
 });

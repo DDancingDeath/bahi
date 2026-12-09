@@ -16,7 +16,7 @@
  */
 
 import { createItemKeyResolver, eventTime } from './stock-replay.js';
-import { isActiveBill, isOpeningRecord } from './money.js';
+import { countsInFigures, isOpeningRecord } from './money.js';
 import { t, getLang } from '../i18n/index.js';
 
 /** @type {Array<'purchase'|'retail'|'wholesale'>} */
@@ -189,7 +189,7 @@ export function createCatalogueResolver(items) {
     };
 }
 
-const isDeletedBill = (/** @type {Rec} */ bill) => bill?.deleted === true || bill?.isDeleted === true || !isActiveBill(bill);
+const isDeletedBill = (/** @type {Rec} */ bill) => bill?.deleted === true || bill?.isDeleted === true || !countsInFigures(bill);
 
 /**
  * Adds one bill to a plain-object accumulator (serialisable and compact, so

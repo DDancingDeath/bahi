@@ -8,7 +8,7 @@ import { AppState } from '../utils/state.js';
 import { createFakeFirestore } from './__mocks__/fake-firestore.js';
 import { payWrite, linkedWrite } from '../firebase/repos/recurring-bills.js';
 import * as workersRepo from '../firebase/repos/workers.js';
-import { billExpense, salaryExpense } from '../utils/linked-expense.js';
+import { billExpense, linkCandidates, salaryExpense } from '../utils/linked-expense.js';
 import { toLocalISODate } from '../utils/dates.js';
 
 const settle = async (fake, rounds = 10) => {
@@ -120,5 +120,13 @@ describe('recurring-bill payments and their expenses', () => {
         await settle(fake);
         expect(voided.unlinked).toEqual({ coll: 'workers', docId: 'w1', payId: 'e1' });
         expect(fake.raw('workers').get('w1').entries).toEqual([]);
+    });
+});
+
+describe('"Already entered in Expenses" picker (linkCandidates)', () => {
+    test('SAMPLE and voided expenses are not offered (D-049)', () => {
+        const e = (id, extra = {}) => ({ id, date: '2026-12-05', amount: 500, category: 'business', type: 'Salaries', ...extra });
+        const list = [e('real'), e('sample_e1', { sample: true }), e('void', { voided: true })];
+        expect(linkCandidates(list, { day: '2026-12-05', amount: 500 }).map(x => x.id)).toEqual(['real']);
     });
 });

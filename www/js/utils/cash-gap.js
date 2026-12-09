@@ -15,7 +15,7 @@
  */
 
 import { detectAnomalies, billTime } from './anomalies.js';
-import { activeExpenses, activityBills, billIgnoredDiff, billTotal, isOnlineExpense, isPersonalExpense, outstandingDue, readPayment, round2, toMoney } from './money.js';
+import { activeExpenses, activityBills, billIgnoredDiff, billTotal, isActiveBill, isOnlineExpense, isOpeningRecord, isPersonalExpense, outstandingDue, readPayment, round2, toMoney } from './money.js';
 import { validatePaymentSplit } from './calc/billing.js';
 import { billDayTime, dayBounds, drawerDay, WARN_FROM } from './calc/cash.js';
 import { isNotCounted, sessionTotals } from './cash-session.js';
@@ -305,7 +305,11 @@ export function investigateCashGap({ date, session, bills = {}, voided = {}, exp
         const t = parseAnyBillDate(e.date)?.getTime() ?? NaN;
         return t >= from && t < to;
     });
-    const live = sessionTotals(session, drawerDay({ date, bills: all, expenses, session, personalReadable: true })).expected;
+    // SAMPLE bills go in as well: drawerDay leaves them out and, through them, their payments' session legs
+    /** @type {Object<string, Array<Rec>>} */
+    const drawerBills = {};
+    KINDS.forEach(kind => { drawerBills[kind] = (bills[kind] || []).filter(b => b && b.id != null && isActiveBill(b) && !isOpeningRecord(b)); });
+    const live = sessionTotals(session, drawerDay({ date, bills: drawerBills, expenses, session, personalReadable: true })).expected;
     const moved = round2(live - expected);
     if (Math.abs(moved) >= CHANGED_MIN) {
         causes.set('changed:day', {

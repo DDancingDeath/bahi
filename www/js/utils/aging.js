@@ -7,7 +7,7 @@
  * @module utils/aging
  */
 
-import { openingAmount, outstandingDue, readPayment, round2 } from './money.js';
+import { activeBills, openingAmount, outstandingDue, readPayment, round2 } from './money.js';
 import { billDateOf } from './history-filters.js';
 import { partyNameKey, partyNameSpelling, pickPartyName } from './parties.js';
 
@@ -49,7 +49,7 @@ export function dueRows(src, filter, { wholesale = true } = {}) {
                 : [['purchase', src.purchases]]);
     /** @type {Array<Rec>} */
     const rows = [];
-    lists.forEach(([type, bills]) => (bills || []).forEach(bill => {
+    lists.forEach(([type, bills]) => activeBills(bills).forEach(bill => {
         const due = round2(outstandingDue(bill));
         if (!(due > DUE_EPSILON)) return;
         const pay = readPayment(bill);
@@ -137,8 +137,8 @@ export function buildAging(bills, { today = new Date() } = {}) {
     let overdue = 0;
     let overdueCount = 0;
 
-    (bills || []).forEach(bill => {
-        // BILL-DUE: 0 for cleared and voided bills (#75)
+    activeBills(bills).forEach(bill => {
+        // BILL-DUE: 0 for cleared and voided bills (#75); SAMPLE bills owe nothing here
         const due = round2(outstandingDue(bill));
         if (!(due > DUE_EPSILON)) return;
         const date = billDateOf(bill);

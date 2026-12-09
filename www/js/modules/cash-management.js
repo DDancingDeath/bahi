@@ -20,7 +20,7 @@ import {
     drawerDay, expectedCash, drawerStatus, signOutSummary, countCheck, closeCheck, openingCheck,
     savedDifference, differenceBand, sessionDetail, noBillLeg, lastCountedSession
 } from '../utils/calc/cash.js';
-import { outstandingDue, formatAmount, moneyText } from '../utils/money.js';
+import { activeBills, outstandingDue, formatAmount, moneyText } from '../utils/money.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { warningHtml } from '../ui/disclosure.js';
@@ -208,7 +208,7 @@ export class CashManagementManager {
         const bills = [];
         if (party) {
             sources.forEach(([billType, list]) => {
-                (list || []).forEach(bill => {
+                activeBills(list).forEach(bill => {
                     const due = outstandingDue(bill);
                     if (due <= 0 || !sameParty(billParty(bill), party)) return;
                     bills.push({ billType, bill, due, time: billTime(bill.date) || 0 });

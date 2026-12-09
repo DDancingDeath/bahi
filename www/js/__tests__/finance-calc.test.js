@@ -85,7 +85,7 @@ describe('stockMovement: F2 cost of goods sold, F6 stock value, F8 check line', 
         const m = stockMovement({ base: FULL, sources: sources(), items: ITEMS, from: FROM, to: TO });
         expect(m).toEqual({
             opening: 1320, purchases: 1200, cogs: 550, adjustments: 50, closing: 2020, now: 1720, gap: 0, saleLines: 1,
-            uncosted: { qty: 0, estimate: 0, unknownCost: 0 }, deficitRefilled: { qty: 0, value: 0 }
+            uncosted: { qty: 0, estimate: 0, unknownCost: 0, revenue: 0, items: [] }, deficitRefilled: { qty: 0, value: 0 }
         });
     });
 
@@ -209,7 +209,7 @@ describe('stockMovement: F2 cost of goods sold, F6 stock value, F8 check line', 
             ]
         };
         const m = stockMovement({ base: FULL, sources: s, items: ITEMS, from: FROM, to: TO });
-        expect(m.uncosted).toEqual({ qty: 12, estimate: 600, unknownCost: 0 });
+        expect(m.uncosted).toEqual({ qty: 12, estimate: 600, unknownCost: 0, revenue: 720, items: [{ itemKey: 'chana', item: 'Chana', itemHi: 'Chana', qty: 12 }] });
     });
 
     test('from a stock checkpoint, uncosted kg take the average cost the checkpoint had', () => {

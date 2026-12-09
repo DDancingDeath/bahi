@@ -318,7 +318,7 @@ export function runAskTool(ctx, name, args, ledger) {
                 period: r.label, kinds: kinds.map(k => k.name || k.hindiName),
                 bought: { kg: bought.kg, amount: bought.amount, avgRate: bought.avgRate, bills: bought.bills },
                 sold: { kg: sold.kg, amount: sold.amount, avgRate: sold.avgRate, bills: sold.bills },
-                profit: profitRows.length ? round2(profitRows.reduce((n, x) => n + (Number(x.profit) || 0), 0)) : null,
+                profit: profitRows.length && profitRows.every(x => x.profit !== null) ? round2(profitRows.reduce((n, x) => n + (Number(x.profit) || 0), 0)) : null,
                 stockKgNow: ctx.stockReady ? round2(stock.reduce((n, x) => n + (Number(x.quantity) || 0), 0)) : null,
                 ...coverage(ctx, r)
             };

@@ -6,7 +6,7 @@
  * @module utils/expense-list
  */
 
-import { activeExpenses, isActiveExpense, round2 } from './money.js';
+import { activeExpenses, countsInFigures, round2 } from './money.js';
 import { personalDayKey } from './personal-expenses.js';
 import { parseLocalDate, toLocalISODate } from './dates.js';
 
@@ -135,7 +135,7 @@ export function expenseTotals(expenses, { now = new Date(), loadedFrom = null, s
         }
     });
     (Array.isArray(shown) ? shown : []).forEach(e => {
-        if (!isActiveExpense(e)) return;
+        if (!countsInFigures(e)) return;
         out.shown += amountOf(e);
         out.shownCount++;
     });
