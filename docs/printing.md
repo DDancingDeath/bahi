@@ -98,8 +98,15 @@ Share, the "Last saved" strip) sends the **receipt picture**, not text
   amounts, MONEY-TEXT).
 - **Item names (owner decision 2026-12-04):** the slip, the picture and the text name each line by
   its item id in the catalogue (`lineItemIdentity`), so they show the item's current name: Hindi on
-  a Hindi receipt (the receipt language, else the app's) and in the Hindi text, else English. A
-  line that matches no item keeps the name it was saved with.
+  a Hindi or Mixed receipt and in the Hindi text (`hindiName`, else the English name), else English. A
+  line that matches no item keeps the name it was saved with. A name too long for its column goes on
+  to more lines; it is never cut.
+- **Receipt language (D-064):** Settings › Printing & receipts › Printed bill › Bill language:
+  **Mixed (like old app)** (the default, and what an unset or old "same as the app" choice prints),
+  English or Hindi. Mixed prints the header in English (Receipt, Bill and date, Customer, Note) and
+  the item table and totals in Hindi, like the old app's slip (`receiptTextLang` in
+  `utils/printer-settings.js`). The lines before labour read "Amount" / "रकम", so "Total" / "कुल"
+  is only the payable line. The party reads "Customer" / "ग्राहक" on purchases and sales (D-009).
 
 ### Cordova or Capacitor for Bluetooth? (decision, #135)
 

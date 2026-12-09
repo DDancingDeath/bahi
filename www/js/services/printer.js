@@ -16,7 +16,7 @@ import { recordPrint } from '../utils/print-status.js';
 import { emit, PRINTER_CHANGED } from '../utils/events.js';
 import {
     currentPrinter, effectiveReceipt, hasOwnReceipt, logoSize, normalizeLogo, normalizePrinterSettings, normalizeSharedReceipt,
-    paperDots, rasterThreshold, receiptLang
+    paperDots, rasterThreshold, receiptLang, receiptTextLang
 } from '../utils/printer-settings.js';
 import { safeSetItem } from '../utils/storage-full.js';
 import { shellMethod } from '../utils/native-shell.js';
@@ -457,9 +457,9 @@ const PrinterService = {
             type: 'TEST',
             billNumber: 'TEST-1',
             date: new Date().toISOString(),
-            customerName: t('ui.print.test_customer', undefined, lang),
+            customerName: t('ui.print.test_customer', undefined, receiptTextLang(lang, 'head')),
             items: [
-                { name: t('ui.print.test_item', undefined, lang), qty: 10, rate: 100, total: 1000, weights: [10] }
+                { name: t('ui.print.test_item', undefined, receiptTextLang(lang, 'body')), qty: 10, rate: 100, total: 1000, weights: [10] }
             ],
             billTotal: 1000,
             laborCharges: 6,
@@ -1178,7 +1178,7 @@ const PrinterService = {
         const billData = {
             id: saleData.id || Date.now(),
             billNumber: saleData.billNumber,
-            customerName: saleData.customerName || t('ui.print.walk_in_customer', undefined, receiptLang(this.receipt())),
+            customerName: saleData.customerName || t('ui.print.walk_in_customer', undefined, receiptTextLang(receiptLang(this.receipt()), 'head')),
             items: saleData.items.map(item => ({
                 itemId: item.itemId,
                 name: item.name,
