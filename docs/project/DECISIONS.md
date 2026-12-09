@@ -483,6 +483,7 @@ this repo.
 - **Decision** The Rate box has no browser list (`list`): a tap opens the app's own list of the item's set rates (`ui/pick-list.js`, styled as the name suggestions), and typing keeps the number keypad and narrows the list. Item | Rate stays one row; Item is still the wider (flex 1.25 : 1) and Rate is at least 7.5rem, the same on Purchase, Retail sale, Wholesale and when a bill is edited.
 - **Consequences** The datalists stay as the lists billing.js fills and voice billing reads. No data or rules change.
 - **Confirmation** `billing-entry.test.js` (no `list`, one chevron, the list opens / narrows / fills, Rate's width rules), e2e `voice-billing.spec.js` (Item | Rate on one row at 360px).
+
 ### D-070 — Photo of weights: Camera or Gallery, crop before reading, photo closed to a thumbnail
 - **Status** Accepted · **Date** 2026-12-09 · **Decider** Owner ("option to take it from the gallery too", "option to crop before processing, so the right area gets focussed", "the photo takes too much space") · **Related** D-015, D-033, #374, [photo-weights.md](../photo-weights.md), [calculations.md](../calculations.md) PW-4
 - **Context** The web opened only the camera (the APK asked Take / Choose); the whole photo was read, so a slip received on WhatsApp or a far shot gave the model a lot that was not weights; the photo filled the check sheet and the weights needed scrolling.
