@@ -1589,7 +1589,7 @@ window.app = {
         ...Object.fromEntries(['setSection', 'setPreset', 'step', 'loadOlder', 'buildHistory', 'toggleWithdrawalForm',
             'saveWithdrawal', 'saveAccount', 'removeAccount', 'toggleAccountForm', 'editAccount', 'useThisPhonesAccounts', 'render',
             'setCompare', 'applyDates', 'applySaved', 'saveRange', 'removeRange', 'shareSummary', 'printSummary', 'toggleCompare', 'openLabourDay',
-            'openBook', 'openBookBill', 'adjustBook', 'editBook', 'labourBack', 'openStatement']
+            'openBook', 'openBookBill', 'adjustBook', 'editBook', 'setUpiAccount', 'labourBack', 'openStatement']
             .map(name => [name, (...args) => loadMoney().then(m => m[name](...args))]))
     },
     // Insights (redesign §5.3): insights.js is imported on first use
