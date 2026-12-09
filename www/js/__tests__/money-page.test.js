@@ -140,7 +140,12 @@ describe('figures on screen == oracle (this month)', () => {
         } finally { setLang('en'); }
         expect(FIRST_SECTION).toBe('worth');
         MoneyManager.section = FIRST_SECTION;
+        // A data refresh before the first open draws nothing (the route's tab is not known yet; Worth would read accounts)
+        MoneyManager.opened = false;
+        MoneyManager.render();
+        expect(FirebaseService.loadWorthAccounts).not.toHaveBeenCalled();
         MoneyManager.init();
+        expect(FirebaseService.loadWorthAccounts).toHaveBeenCalled();
         expect(document.getElementById('moneyWorth').hidden).toBe(false);
         expect(document.getElementById('moneyProfit').hidden).toBe(true);
         expect(tabs().filter(b => b.getAttribute('aria-selected') === 'true').map(b => b.dataset.moneySection)).toEqual(['worth']);
