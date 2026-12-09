@@ -10,8 +10,22 @@
  */
 const fs = require('fs');
 const { test, expect, login, showTab } = require('./support/app');
-const { commit, deleteAll, deleteDocs } = require('./support/emulator');
+const { commit, deleteAll, deleteDocs, getDoc } = require('./support/emulator');
 const { XLSX_URL } = require('./support/xlsx-url');
+
+/** Signs the owner in on a page of its own until this shop has a usable stock checkpoint (building it if needed). */
+async function ensureStockCheckpoint(browser) {
+    const cp = await getDoc('dev_stockCheckpoints', 'current');
+    if (cp && !cp.stale) return;
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    try {
+        await login(page, 'owner');
+        await page.waitForFunction(() => !!window.FirebaseService?.getStockCheckpointInfo?.(), null, { timeout: 90000 });
+    } finally {
+        await ctx.close();
+    }
+}
 /**
  * Ask works only through Gemini (D-067): the suite's scripted Gemini (only honoured on an emulator
  * "demo-" project) picks the tool for each question, as a good model would, and adds no points of its own.
@@ -70,9 +84,13 @@ const RETAIL = [
 ];
 const WHOLESALE = [sale('ask_w1', 'W-901', 1, 'Ask Traders', [line('itm_ask_kusmi', 'Lah Kusmi', 50, 240)])];
 
-test.beforeEach(async () => {
+test.beforeEach(async ({ browser }) => {
     await commit([...ITEMS.map(i => ['dev_items', i.id, i]), ...BILLS.map(b => ['dev_purchases', b.id, b]),
         ...RETAIL.map(b => ['dev_retailSales', b.id, b]), ...WHOLESALE.map(b => ['dev_wholesaleSales', b.id, b])]);
+    // The phone keeps only recent bills when a stock checkpoint exists (the window is min(1st of last month,
+    // checkpoint)); without one the owner's phone rebuilds it from every bill and then holds all history, so
+    // the older bills would already be "on this phone". Earlier specs in the same shard used to leave one.
+    await ensureStockCheckpoint(browser);
 });
 test.afterEach(async () => {
     await deleteDocs('dev_items', ITEMS.map(i => i.id));
