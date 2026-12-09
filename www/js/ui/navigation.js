@@ -51,7 +51,7 @@ const ROUTES = Object.freeze({
     reports: { tab: 'statements', id: 'statements' },
     analytics: { tab: 'insights', id: 'insights' },
 
-    // Insights (D-048): Items and Parties; an item's page (its rate chart, kg bought and sold) and a party's page.
+    // Insights (D-052): Items and Parties; an item's page (its rate chart, kg bought and sold) and a party's page.
     // Their ‹ returns to the list. To do moved to Today › Needs attention; Seasons, Rate trends and Product
     // traffic to the item page (its rate chart: owner/manager, 'rate-trends'): their old ids open the item page
     // (the list when no item is chosen).

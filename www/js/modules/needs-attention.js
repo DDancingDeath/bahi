@@ -1,5 +1,5 @@
 /**
- * @fileoverview Today › Needs attention, its item lines (D-048; Insights' old To do): items sold below cost (I8),
+ * @fileoverview Today › Needs attention, its item lines (D-052; Insights' old To do): items sold below cost (I8),
  * low-profit items (I7), "Mahua season in 3 weeks: stock up" (I9) and items not selling for 30 days, one line each
  * with ›, the top three and "+N more". A sale whose cost is in doubt (I8-DOUBT) is a data problem, not an action:
  * it goes to the Anomalies list. Worked out for this month from the bills already on the phone; the season

@@ -56,7 +56,7 @@ const REMINDER_ICONS = {
     collect: icon('arrIn'), collect_wholesale: icon('truck'), pay: icon('arrOut'),
     salaries: icon('users'), bills: icon('receipt'), backup: icon('clipCheck'), join: icon('user'), writeoff: icon('alert'), firstrun: icon('clipCheck'), lock: icon('lock')
 };
-/** Needs attention's item lines (D-048): below cost, low profit, stock up, not selling. */
+/** Needs attention's item lines (D-052): below cost, low profit, stock up, not selling. */
 const NA_ICONS = { below: icon('alert'), low: icon('coins'), stock: icon('wheat'), dead: icon('box') };
 /** Opens a Today reminder: its icon tile and body (the caller closes both divs). */
 const reminderOpen = (kind) => `<div class="today-reminder" data-reminder="${kind}"><span class="lead-icon">${REMINDER_ICONS[kind]}</span><div class="today-reminder-body">`;
@@ -78,7 +78,7 @@ export function loadAnomalies() {
     return anomaliesLoading;
 }
 let needsAttentionLoading = null;
-/** needs-attention.js (Today's item lines, D-048) is imported when the phone is idle after Today draws. */
+/** needs-attention.js (Today's item lines, D-052) is imported when the phone is idle after Today draws. */
 function loadNeedsAttention() {
     if (!needsAttentionLoading) {
         needsAttentionLoading = import('./needs-attention.js')
@@ -500,7 +500,7 @@ export const DayManager = {
         ManualReminders.restoreFocus();
     },
 
-    /** The item lines of Needs attention (D-048), worked out when the phone is idle; one run at a time. */
+    /** The item lines of Needs attention (D-052), worked out when the phone is idle; one run at a time. */
     attentionTimer: null,
     attentionRows: [],
     attentionOpen: false,

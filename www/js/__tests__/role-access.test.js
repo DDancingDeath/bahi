@@ -207,7 +207,7 @@ describe('See purchase rates permission (F36)', () => {
 });
 
 describe('page sections that host another page', () => {
-    test('the Insights item page keeps the Rate trends rule (owner, manager; D-048)', () => {
+    test('the Insights item page keeps the Rate trends rule (owner, manager; D-052)', () => {
         const raw = { staff: { analytics: true }, manager: { analytics: true } };
         expect(canOpenSection('insights', 'items', 'staff', raw)).toBe(true);
         expect(canOpenSection('insights', 'party', 'staff', raw)).toBe(true);

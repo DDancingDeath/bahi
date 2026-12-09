@@ -274,7 +274,7 @@ function insightsPage(name, { loadedFrom = 0 } = {}) {
 
 const insightsTexts = () => leafTexts(document.getElementById('insights'));
 
-describe('Insights screen, pinned (I1–I5, I13, I14; D-048)', () => {
+describe('Insights screen, pinned (I1–I5, I13, I14; D-052)', () => {
     test.each(Object.keys(NOWS))('%s: every section', async (name) => {
         insightsPage(name);
         const got = {};

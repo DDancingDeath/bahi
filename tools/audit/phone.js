@@ -667,7 +667,7 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
     cmp('O3_payableTotal', 'Worth screen (phone)', P('now'), -Math.round(wantDues.payable), ref('O3'), -Math.round(fullDues.payable.total), at + 1);
     cmp('O4_receivableTotal', 'Worth screen (phone)', P('now'), Math.round(wantDues.receivable), ref('O4'), Math.round(fullDues.receivable.total), at + 1);
 
-    // ---------------- Insights (D-048: Items, Parties) and Today's Needs attention (the season calendar and stock-up: owner / manager)
+    // ---------------- Insights (D-052: Items, Parties) and Today's Needs attention (the season calendar and stock-up: owner / manager)
     NeedsAttention.seasonDocs = null;
     if (seesSeasons) await NeedsAttention.loadSeasons({ whenBuilt: false }).catch(() => null);
     info.rateStatsDocs = (NeedsAttention.seasonDocs || []).length;
@@ -722,7 +722,7 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
             const fullGot = new Map(partySummary(now, kind, r).map(p => [p.key, p.total]));
             new Set([...Object.keys(o[spec]), ...got.keys()]).forEach(k => cmp(spec, 'Insights parties (phone)', P(`${preset} party`), o[spec][k] || 0, got.get(k) || 0, fullGot.get(k) || 0, end));
         });
-        // Item ▲▼ (D-048): the sales of the period before, from the bills on the phone; left out when they are not there.
+        // Item ▲▼ (D-052): the sales of the period before, from the bills on the phone; left out when they are not there.
         const prev = comparisonRanges(r).previous;
         const base = InsightsManager.baseline(r).m;
         const prevWant = Om.metrics([prev.from, prev.to]).I1_itemSales;
@@ -768,7 +768,7 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
     const kgWant = O.rateBuckets({ purchase: now.purchases, retail: now.retailSales, wholesale: now.wholesaleSales }, now.items, O.monthOf);
     const firstSeasonYear = String(nowD.getFullYear() - 2);
     Object.entries(seesSeasons ? kgWant : {}).forEach(([item, byM]) => Object.entries(byM).forEach(([mk, byK]) => {
-        // The calendar uses whole months only: the running month's bucket may be this month's kept copy (D-048)
+        // The calendar uses whole months only: the running month's bucket may be this month's kept copy (D-052)
         if (mk.slice(0, 4) < firstSeasonYear || mk >= monthKeyOf(at)) return;
         const want = r2((byK.retail?.kg || 0) + (byK.wholesale?.kg || 0));
         if (!want) return;

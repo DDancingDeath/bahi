@@ -1,5 +1,5 @@
 // -------------------- RATE TRENDS MODULE (#65) --------------------
-// The rate chart of an item's page in Insights (owner/manager; D-048: mount() with embed). The past comes from a one-time owner-triggered
+// The rate chart of an item's page in Insights (owner/manager; D-052: mount() with embed). The past comes from a one-time owner-triggered
 // backfill over all bills (weekly and monthly kg-weighted rates in one
 // rateStats doc per item and year; resumable, read budget per day, stops on a
 // quota error); after that backfill (the cutoff, rateStats/_meta.backfillAt)
@@ -137,7 +137,7 @@ export const RateTrendsManager = {
     seriesNote: null,
     chip: null,
     chartWin: null,
-    /** Mounted in an Insights item page (D-048): no picker, estimates or season callout. */
+    /** Mounted in an Insights item page (D-052): no picker, estimates or season callout. */
     embed: false,
     seriesEntries: [],
     linesCache: null,
@@ -240,7 +240,7 @@ export const RateTrendsManager = {
     },
 
     /**
-     * One view, moved into a host (redesign §5.3; D-048: the item page of Insights) on the shared item.
+     * One view, moved into a host (redesign §5.3; D-052: the item page of Insights) on the shared item.
      * `embed` keeps the view to the chart: no item picker, Weekly / monthly, estimates or same-months chart.
      * @param {HTMLElement} host
      * @param {{itemId?: ?string, embed?: boolean}} [opts]
@@ -1033,7 +1033,7 @@ export const RateTrendsManager = {
             marginBefore,
             leak: discountLeak(d.lines, d.lowSteps, win, d.cutoffMs),
             stale: d.historyRead ? staleRate(d.lines, d.steps, d.cutoffMs, d.now, d.points.week) : null,
-            // On an item page the busy line above already names the cheapest months (D-048)
+            // On an item page the busy line above already names the cheapest months (D-052)
             season: this.embed ? null : seasonTip(d.points.month)
         });
     },

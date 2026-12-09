@@ -1,5 +1,5 @@
 /**
- * @fileoverview Insights page (D-048): Items and Parties tables equal the oracle and add up to Money's sales
+ * @fileoverview Insights page (D-052): Items and Parties tables equal the oracle and add up to Money's sales
  * (AC10, AC11); the chips (Retail, Wholesale, Losing, Not selling) and the Parties toggle; the item page (headline,
  * the Rate trends view embedded, profit by month, busy months, buyers and suppliers, links) and the party page.
  * Today's Needs attention lines (the old To do) are tested at the end.
@@ -184,7 +184,7 @@ describe('Items: search, sort, chips', () => {
     });
 });
 
-describe('item page (D-048)', () => {
+describe('item page (D-052)', () => {
     test('a tap opens it: headline, the embedded rate chart, profit by month bars, busy months, buyers, links', async () => {
         const mount = jest.spyOn(RateTrendsManager, 'mount');
         // 24 whole months of kg with April busy: "Busy: Apr"
@@ -228,7 +228,7 @@ describe('item page (D-048)', () => {
     });
 });
 
-describe('party page (D-048)', () => {
+describe('party page (D-052)', () => {
     test('a party row opens it: amount, profit, due, items they buy, Ledger and Share statement', () => {
         InsightsManager.init('parties');
         const row = rows('insightsCustomersTable').find(tr => tr.dataset.party);
@@ -245,7 +245,7 @@ describe('party page (D-048)', () => {
     });
 });
 
-describe('item and party links (D-048)', () => {
+describe('item and party links (D-052)', () => {
     afterEach(() => { delete window.app; });
 
     test('Share statement draws this party\'s ledger before sharing it; Stock history opens the item\'s dialog', async () => {
@@ -276,7 +276,7 @@ describe('item and party links (D-048)', () => {
     });
 });
 
-describe('Today › Needs attention (the old To do, D-048)', () => {
+describe('Today › Needs attention (the old To do, D-052)', () => {
     beforeEach(() => {
         document.body.innerHTML = DAY_TEMPLATE;
         Object.assign(NeedsAttention, { seasonDocs: null, seasonLoading: null, seasonFailedAt: 0 });

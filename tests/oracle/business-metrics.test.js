@@ -423,7 +423,7 @@ describe('insights rules', () => {
     });
 });
 
-describe('item and party pages (I13, I14, D-048)', () => {
+describe('item and party pages (I13, I14, D-052)', () => {
     const lineKg = (l) => Number(l.qty ?? l.quantity) || 0;
     const timeOf = (b) => (typeof b.timestamp === 'number' ? b.timestamp : O.timeOf(b.date));
     const inOct = (b) => !b.voided && timeOf(b) >= OCT.from && timeOf(b) < OCT.to;

@@ -408,7 +408,7 @@ not ₹0.
 
 ### 5.3 Insights (💡 Insights / कारोबार)
 
-> **Since D-048 (9 Dec 2026)** Insights has two tabs, Items and Parties, with an item page (the rate chart, kg bought and sold,
+> **Since D-052 (9 Dec 2026)** Insights has two tabs, Items and Parties, with an item page (the rate chart, kg bought and sold,
 > profit by month, busy months, buyers and sellers) and a party page; the To do list is Today › Needs attention and Seasons, Rate
 > trends and Product traffic are the item page. This section is the original design; [pages/insights.md](pages/insights.md) is current.
 

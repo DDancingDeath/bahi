@@ -469,7 +469,7 @@ function recheckBill(bill, kind, ts, earlier, base) {
 }
 
 /**
- * I8-DOUBT (D-048): items that look sold below cost while their cost is in doubt (a doubtful purchase rate,
+ * I8-DOUBT (D-052): items that look sold below cost while their cost is in doubt (a doubtful purchase rate,
  * stock added without a rate, sold beyond stock) are data problems, listed with the Anomalies as "Sold with cost
  * not known", one per doubtful purchase bill (else per item, opening Stock). Worked out on the phone from the
  * bills it has; marking one OK or Fixed stores it like any other.

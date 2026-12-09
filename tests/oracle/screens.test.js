@@ -457,7 +457,7 @@ describe('Money › Cash day chart (this month) == oracle (M14 per day)', () => 
     });
 });
 
-describe('Insights headline == oracle (I2, D-048)', () => {
+describe('Insights headline == oracle (I2, D-052)', () => {
     const TEMPLATE = fs.readFileSync(path.resolve(__dirname, '../../www/templates/insights.html'), 'utf8');
     const OCT = [O.monthRange(NOW)[0], O.dayRange(NOW)[1]];
     beforeEach(() => {

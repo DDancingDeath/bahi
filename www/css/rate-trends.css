@@ -88,6 +88,6 @@
 .rt-line-solid { border-top-width: 3px; }
 .rt-line-thin { border-top-width: 1px; }
 
-/* Insights item page (D-048): the chart and its callouts only; the picker, Weekly / monthly, estimates and the same-months chart stay out */
+/* Insights item page (D-052): the chart and its callouts only; the picker, Weekly / monthly, estimates and the same-months chart stay out */
 .rt-embed .rt-embed-hide { display: none; }
 

@@ -156,7 +156,7 @@ describe('old routes redirect', () => {
         ['reports', 'statements', 'statements', null],
         ['reports-overview', 'statements', 'statements', null],
         ['analytics', 'insights', 'insights', null],
-        // D-048: Rate trends and Product traffic are an item's page; Seasons and To do are gone (Items, Today)
+        // D-052: Rate trends and Product traffic are an item's page; Seasons and To do are gone (Items, Today)
         ['reports-trends', 'insights-item', 'insights', 'item'],
         ['reports-traffic', 'insights-item', 'insights', 'item'],
         ['rate-trends', 'insights-item', 'insights', 'item'],

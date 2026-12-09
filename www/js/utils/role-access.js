@@ -206,7 +206,7 @@ export function canOpenTab(tabId, role, raw) {
 
 /**
  * Sections of a page that show another page's data keep that page's rule:
- * An Insights item page hosts Rate trends (owner, manager; D-048); Money › Labour is owner and manager only.
+ * An Insights item page hosts Rate trends (owner, manager; D-052); Money › Labour is owner and manager only.
  */
 /** @type {Readonly<Object<string, string>>} */
 export const SECTION_TABS = Object.freeze({

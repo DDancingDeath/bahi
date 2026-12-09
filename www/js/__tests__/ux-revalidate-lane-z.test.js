@@ -77,7 +77,7 @@ test('F07: on desktop the Day report buttons take the row, so "I corrected" is n
     expect(read('css/surfaces.css')).toMatch(/\.menu-list \{[^}]*position: absolute/);
 });
 
-test('F25 (D-048): on a phone the items table is one line a row, numbers never wrap, the name cut short', () => {
+test('F25 (D-052): on a phone the items table is one line a row, numbers never wrap, the name cut short', () => {
     const css = read('css/insights.css');
     expect(css).toMatch(/\.ins-page \.ins-tbl td \{[^}]*white-space: nowrap/);
     expect(css).toMatch(/\.ins-page \.ins-tbl \.ins-name \{[^}]*text-overflow: ellipsis/);

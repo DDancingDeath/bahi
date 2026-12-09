@@ -39,7 +39,7 @@ export const METRICS = Object.freeze({
     I3: { home: 'insights.html', section: 'insights-parties' },
     I4: { home: 'insights.html', section: 'insights-parties' },
     I5: { home: 'insights.html', section: 'insights-item' },
-    // Actions live on Today (D-048): Needs attention's item lines and its dues reminders
+    // Actions live on Today (D-052): Needs attention's item lines and its dues reminders
     I7: { home: 'day.html', section: 'day' },
     I8: { home: 'day.html', section: 'day' },
     I9: { home: 'day.html', section: 'day' },

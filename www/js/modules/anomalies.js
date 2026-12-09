@@ -341,7 +341,7 @@ export const AnomaliesManager = {
         localStorage.setItem(REPORT_KEY, JSON.stringify({ uid: AppState.currentUser?.uid || null, key, at: Date.now() }));
     },
 
-    /** Data problems Today found (D-048: costs in doubt), shown with the live detections; stored only when reviewed. */
+    /** Data problems Today found (D-052: costs in doubt), shown with the live detections; stored only when reviewed. */
     dataProblems: [],
 
     /**

@@ -1,5 +1,5 @@
 /**
- * @fileoverview The rate chart's text (an Insights item page, D-048) follows the app language (#143): the
+ * @fileoverview The rate chart's text (an Insights item page, D-052) follows the app language (#143): the
  * page is rendered in English and in Hindi and must not show the other
  * language (it used to show every string as "English / हिंदी").
  */

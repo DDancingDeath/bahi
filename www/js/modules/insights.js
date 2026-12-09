@@ -1,5 +1,5 @@
 /**
- * @fileoverview Insights page (D-048): looking things up. Two tabs, Items and Parties, each a one-line control
+ * @fileoverview Insights page (D-052): looking things up. Two tabs, Items and Parties, each a one-line control
  * row and a table; a tap opens the item's page (its rate chart, kg bought and sold, profit by month, busy months,
  * buyers and suppliers, links) or the party's page. Actions live on Today (Needs attention), documents in
  * Statements. Every figure comes from utils/business-metrics.js; this module only renders.
