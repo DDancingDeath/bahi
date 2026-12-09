@@ -11,6 +11,10 @@
       "hi": "Bahi Dev (टेस्ट ऐप)"
     }
   },
+  "googleSignIn": {
+    "web": true,
+    "android": true
+  },
   "appCheck": {
     "siteKey": "6LdzmCEuAAAAAGQ_wwikq9EH6HaoI9pF62clXmXd"
   },

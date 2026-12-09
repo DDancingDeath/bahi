@@ -229,6 +229,16 @@ describe('Android build target (config/targets)', () => {
     const workflow = (name) => fs.readFileSync(path.join(ROOT, '.github', 'workflows', name), 'utf8');
     const bahi = () => withTarget(loadConfig(ROOT), loadTarget('bahi-happa', ROOT));
 
+    test('every target sets Google sign-in on for web and Android itself', () => {
+        const names = fs.readdirSync(path.join(ROOT, 'config', 'targets')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
+        expect(names).toEqual(expect.arrayContaining(['bahi-happa', 'bahi-happa-dev']));
+        for (const name of names) {
+            const target = loadTarget(name, ROOT);
+            expect({ name, own: target.googleSignIn }).toEqual({ name, own: { web: true, android: true } });
+            expect({ name, built: derive(withTarget(loadConfig(ROOT), target)).googleSignIn }).toEqual({ name, built: { web: true, android: true } });
+        }
+    });
+
     test('the web deploy is bahi-happa; dev deploys and previews build for bahi-happa-dev; no workflow reaches happa-bfc07', () => {
         expect(derive(loadConfig(ROOT))).toMatchObject({ projectId: 'bahi-happa', hostingSite: 'bahi-happa', redirectSites: [] });
         expect(JSON.parse(fs.readFileSync(path.join(ROOT, '.firebaserc'), 'utf8')).projects.default).toBe('bahi-happa');
