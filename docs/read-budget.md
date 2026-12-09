@@ -26,7 +26,7 @@ localhost use the `dev_` test data, the cash page reads 5–38 documents instead
 
 - **Root cause:** written up above (2026-10-21, old app).
 - **Guards done:** the shared stock-rebuild lease, previews and localhost on `dev_` data, the cheaper
-  cash page (#38, #40), the lighter nightly backup, the read meter, the quota banner, the
+  cash page (#38, #40), the lighter nightly backup, the read meter, the data-limit bell alert, the
   heavy-session warning, the session cap, the `pauseBackgroundReads` kill switch, the TIP
   `SessionReads` alerts, the read budget in CI, and the resumable stock rebuild (all below).
 - **Still to measure:** a normal day's reads (target under 50% of the quota, from the Firebase
@@ -38,7 +38,7 @@ localhost use the `dev_` test data, the cash page reads 5–38 documents instead
 | Guard | What it does | Code |
 |---|---|---|
 | Read meter | Counts the billed reads of this session per source (Diagnostics → "Data reads this session") | `firebase/firestore-meter.js`, `utils/quota-guard.js` |
-| Quota banner | A quota error shows one banner per session ("Daily free data limit reached …"); writes stay queued | `utils/quota-guard.js` |
+| Data-limit alert | A quota error adds one 🔔 bell row a day for the owner and managers ("Data limit reached today"; no banner, no toast); it clears at the quota reset (13:30 IST) or midnight; writes stay queued (D-071) | `utils/quota-guard.js`, `modules/notifications.js` |
 | Heavy session | Past 3,000 reads in one session: a console warning and a telemetry warning | `HEAVY_SESSION_READS` |
 | Session cap | Past 10,000 reads in one session, after a quota error, or while the kill switch is on, the optional background reads stop for the session: the legacy-timestamp scan and the rate-trends roll-forward | `SESSION_READ_CAP`, `backgroundReadsAllowed()` |
 | Kill switch | `settings/app.pauseBackgroundReads: true` (Firebase console) stops those background reads on every phone at its next open; delete the field to undo. While it is on, records written by outdated app versions (no numeric `timestamp`) can be missing from history, dues and stock until the weekly full rebuild, so turn it off again soon | `FirebaseService.loadAppSettings()` |

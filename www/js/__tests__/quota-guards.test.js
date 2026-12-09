@@ -1,5 +1,5 @@
 /**
- * #194 quota guards: quota-error detection, the once-per-session banner,
+ * #194 quota guards: quota-error detection, today's data-limit alert (D-071),
  * the read counter (pure + SDK wrappers), preview-host detection in
  * firebaseConfig.js and the stock-checkpoint rebuild lease decision.
  */
@@ -10,7 +10,11 @@ import {
     readsForQueryGet,
     readsForQuerySnapshot,
     readsForDocSnapshot,
-    quotaBannerText
+    quotaResetAfter,
+    quotaAlertUntil,
+    activeQuotaAlert,
+    recordQuotaAlert,
+    QUOTA_ALERT_KEY
 } from '../utils/quota-guard.js';
 import { deletesIssued, installFirestoreMeter, getQuotaStatus, getIoCounts, onServerQueryRead, sourceLabel, tagQuery } from '../firebase/firestore-meter.js';
 import { decideStockRebuild, leaseOwnerUid, LEASE_MAX_WAIT_MS, memberWindowStart, MEMBER_APPROX_MAX_EXTRA_MS } from '../utils/rebuild-lease.js';
@@ -37,74 +41,74 @@ describe('isQuotaExhaustedError', () => {
     ])('ignores %p', (err) => expect(isQuotaExhaustedError(err)).toBe(false));
 });
 
-describe('quota banner', () => {
-    afterEach(() => {
-        document.body.innerHTML = '';
-        sessionStorage.clear();
-    });
-
+describe('data-limit alert (D-071)', () => {
+    const IST = (d, h, m = 0) => Date.UTC(2026, 11, d, h, m) - 330 * 60000; // 10 Dec 2026 is winter in California
     const quiet = { warn: jest.fn() };
+    const memStore = () => {
+        const m = new Map();
+        return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) };
+    };
+    afterEach(() => { document.body.innerHTML = ''; });
 
-    test('shows one bilingual banner per session however many errors arrive', () => {
+    test('the quota resets at midnight Pacific: 13:30 IST in winter, 12:30 IST in summer', () => {
+        expect(quotaResetAfter(IST(10, 11))).toBe(IST(10, 13, 30));
+        expect(quotaResetAfter(IST(10, 13, 30))).toBe(IST(11, 13, 30));
+        expect(quotaResetAfter(IST(10, 20))).toBe(IST(11, 13, 30));
+        expect(quotaResetAfter(Date.UTC(2026, 6, 1, 5))).toBe(Date.UTC(2026, 6, 1, 7));
+        // Just after midnight on a daylight-saving day, the next midnight has the new offset
+        expect(quotaResetAfter(Date.UTC(2026, 2, 8, 8, 30))).toBe(Date.UTC(2026, 2, 9, 7));
+        expect(quotaResetAfter(Date.UTC(2026, 10, 1, 7, 30))).toBe(Date.UTC(2026, 10, 2, 8));
+    });
+
+    test('an alert clears at the reset or at midnight, whichever is first', () => {
+        expect(quotaAlertUntil(IST(10, 9))).toBe(IST(10, 13, 30));
+        expect(quotaAlertUntil(IST(10, 20))).toBe(IST(11, 0));
+    });
+
+    test('one alert a day however many errors arrive; no banner on the page', () => {
+        const store = memStore();
+        const onAlert = jest.fn();
         const onQuota = jest.fn();
-        const guard = createQuotaGuard({ log: quiet, onQuota });
+        let now = IST(10, 9);
+        const guard = createQuotaGuard({ log: quiet, alertStore: store, now: () => now, onAlert, onQuota });
         for (let i = 0; i < 5; i++) guard.noteQuotaExhausted('purchases listen');
-        const banners = document.querySelectorAll('#quotaBanner');
-        expect(banners).toHaveLength(1);
-        expect(banners[0].textContent).toContain(quotaBannerText('en'));
-        expect(banners[0].textContent).not.toMatch(/[\u0900-\u097F]/);
-        expect(banners[0].textContent).not.toMatch(/staff|स्टाफ/i);
+        expect(onAlert).toHaveBeenCalledTimes(1);
         expect(onQuota).toHaveBeenCalledTimes(1);
+        expect(guard.alert()).toEqual({ day: '2026-12-10', at: IST(10, 9), until: IST(10, 13, 30) });
         expect(guard.status().quota).toMatchObject({ count: 5, lastSource: 'purchases listen' });
-    });
-
-    test('is short (two lines on a phone) and follows a language switch (NEW-22)', async () => {
-        const { setLang } = await import('../i18n/index.js');
-        const en = (await import('../i18n/en.js')).default;
-        const hi = (await import('../i18n/hi.js')).default;
-        expect(en['ui.quota.banner'].length).toBeLessThanOrEqual(80);
-        expect(hi['ui.quota.banner'].length).toBeLessThanOrEqual(85);
-        createQuotaGuard({ log: quiet }).noteQuotaExhausted('a');
-        const text = () => document.querySelector('#quotaBanner .grow').textContent;
-        expect(text()).toBe(en['ui.quota.banner']);
-        await setLang('hi', { store: null });
-        expect(text()).toBe(hi['ui.quota.banner']);
-        expect(document.querySelector('#quotaBanner button').getAttribute('aria-label')).toBe(hi['ui.kbd.close']);
-        await setLang('en', { store: null });
-        expect(text()).toBe(en['ui.quota.banner']);
-    });
-
-    test('once dismissed it stays hidden for the rest of the session', () => {
-        createQuotaGuard({ log: quiet }).noteQuotaExhausted('a');
-        document.querySelector('#quotaBanner button').click();
+        expect(document.body.children).toHaveLength(0);
         expect(document.getElementById('quotaBanner')).toBeNull();
-        // A reload in the same tab gets a new guard.
-        createQuotaGuard({ log: quiet }).noteQuotaExhausted('b');
-        expect(document.getElementById('quotaBanner')).toBeNull();
+        // A reload the same morning reads the kept alert and adds none
+        const again = createQuotaGuard({ log: quiet, alertStore: store, now: () => now, onAlert });
+        expect(again.alert()).toMatchObject({ day: '2026-12-10' });
+        again.noteQuotaExhausted('items get');
+        expect(onAlert).toHaveBeenCalledTimes(1);
+        // Cleared at the reset; a new limit that evening is the same day's alert (same key in the bell)
+        now = IST(10, 13, 30);
+        expect(guard.alert()).toBeNull();
+        now = IST(10, 20);
+        guard.noteQuotaExhausted('items get');
+        expect(onAlert).toHaveBeenCalledTimes(2);
+        expect(guard.alert()).toEqual({ day: '2026-12-10', at: IST(10, 20), until: IST(11, 0) });
+        now = IST(11, 0);
+        expect(guard.alert()).toBeNull();
     });
 
-    test('is a warn notice under the app bar that pushes the pages down, not a fixed light strip (NEW-02)', () => {
-        createQuotaGuard({ log: quiet }).noteQuotaExhausted('a');
-        const el = document.getElementById('quotaBanner');
-        expect([...el.classList]).toEqual(expect.arrayContaining(['notice', 'warn', 'shell-notice']));
-        expect(el.getAttribute('style')).toBeNull();
-        expect(el.textContent).not.toMatch(/⚠/);
-        const root = document.documentElement;
-        expect(root.style.getPropertyValue('--shell-notice-h')).toMatch(/^\d+px$/);
-        el.querySelector('button').click();
-        expect(root.style.getPropertyValue('--shell-notice-h')).toBe('');
+    test('a stored alert that is unreadable or out of range is ignored', () => {
+        const store = memStore();
+        expect(activeQuotaAlert(store, IST(10, 9))).toBeNull();
+        store.setItem(QUOTA_ALERT_KEY, '{oops');
+        expect(activeQuotaAlert(store, IST(10, 9))).toBeNull();
+        store.setItem(QUOTA_ALERT_KEY, JSON.stringify({ day: '2026-12-10', at: IST(10, 9), until: IST(20, 9) }));
+        expect(activeQuotaAlert(store, IST(10, 10))).toBeNull();
+        expect(recordQuotaAlert(store, IST(10, 10)).added).toBe(true);
+        expect(recordQuotaAlert(store, IST(10, 11)).added).toBe(false);
+        expect(recordQuotaAlert(null, IST(10, 11))).toMatchObject({ added: true, alert: { until: IST(10, 13, 30) } });
     });
 
-    test('the pages and the desktop header make room for it', () => {
-        const fs = require('fs');
-        const path = require('path');
+    test('the banner and its page offset are gone from the stylesheets', () => {
         const css = (f) => fs.readFileSync(path.join(__dirname, '../../css', f), 'utf8');
-        expect(css('variables.css')).toMatch(/--tab-top:[^;]*var\(--shell-notice-h, 0px\)/);
-        expect(css('desktop.css')).toMatch(/\.tab \{\s*margin: calc\(var\(--desktop-header-h\) \+ var\(--shell-notice-h, 0px\)\)/);
-        expect(css('surfaces.css')).toMatch(/\.shell-notice \{[^}]*top: calc\(var\(--appbar-h\)/);
-        // Above the sign-in screen while it shows, which leaves room for it
-        expect(css('surfaces.css')).toMatch(/\.auth-screen:not\(\[style\*="none"\]\)\) \.shell-notice \{[^}]*z-index: calc\(var\(--z-auth\) \+ 1\)/);
-        expect(css('auth.css')).toMatch(/\.auth-screen \{[^}]*padding-top: calc\(var\(--sp-5\) \+ var\(--shell-notice-h, 0px\)\)/);
+        for (const f of ['variables.css', 'desktop.css', 'surfaces.css', 'auth.css']) expect(css(f)).not.toMatch(/shell-notice/);
     });
 });
 
@@ -238,7 +242,8 @@ describe('read counter', () => {
         expect(io2.writes - io.writes).toBe(2);
         expect(io2.writeErrors - io.writeErrors).toBe(1);
         expect(io2.readErrors - io.readErrors).toBe(1);
-        expect(document.getElementById('quotaBanner')).not.toBeNull();
+        expect(document.getElementById('quotaBanner')).toBeNull();
+        expect(JSON.parse(localStorage.getItem(QUOTA_ALERT_KEY))).toMatchObject({ until: expect.any(Number) });
 
         // Deletes by collection (the checkpoint rebuild re-reads a page read meanwhile, #159)
         await new DocumentReference('dev_purchases/a').delete();
@@ -356,7 +361,7 @@ describe('member window start for a stale checkpoint (#129)', () => {
 });
 
 describe('background read guard (#159)', () => {
-    const make = () => createQuotaGuard({ log: { warn: jest.fn() }, cap: 100, threshold: 50, doc: null });
+    const make = () => createQuotaGuard({ log: { warn: jest.fn() }, cap: 100, threshold: 50, alertStore: null });
 
     test('allowed until the session cap, then off for the session', () => {
         const guard = make();

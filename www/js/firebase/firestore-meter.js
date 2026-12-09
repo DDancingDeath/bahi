@@ -14,7 +14,7 @@ import {
     readsForQuerySnapshot,
     readsForDocSnapshot
 } from '../utils/quota-guard.js';
-import { emit, FIRESTORE_DENIED, READS_ALERT } from '../utils/events.js';
+import { emit, FIRESTORE_DENIED, READS_ALERT, REMINDERS_CHANGED } from '../utils/events.js';
 
 const telemetry = (fn) => {
     import('../services/telemetry.js')
@@ -28,6 +28,8 @@ export const quotaGuard = createQuotaGuard({
         telemetry(t => t.logWarning('Firestore daily free limit reached on this device', { source }));
         emit(READS_ALERT, { kind: 'quota', reads: quotaGuard.status().reads });
     },
+    // Today's data-limit alert is a bell row (modules/notifications.js), not a banner (D-071)
+    onAlert: () => emit(REMINDERS_CHANGED),
     onHeavy: (total, top) => {
         telemetry(t => t.logWarning(`Heavy session: about ${total} document reads`, { top }));
         emit(READS_ALERT, { kind: 'heavy', reads: total });
@@ -38,13 +40,6 @@ export const quotaGuard = createQuotaGuard({
 export const backgroundReadsAllowed = () => quotaGuard.backgroundAllowed();
 /** settings/app.pauseBackgroundReads: the owner's kill switch for background reads. */
 export const pauseBackgroundReads = (value) => quotaGuard.setBackgroundPaused(value);
-
-if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-    // A quota error can arrive before <body> exists; show the banner once it does.
-    document.addEventListener('DOMContentLoaded', () => {
-        if (quotaGuard.status().quota.count) quotaGuard.showBanner();
-    });
-}
 
 /** "collection" for a query/collection, "collection (doc)" for a document. */
 export function sourceLabel(ref, kind) {

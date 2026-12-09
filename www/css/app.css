@@ -309,7 +309,7 @@
   --phone-col-max: 480px;
   /* A wide dialog (.dialog-wide); 680 px on desktop (desktop.css) */
   --dialog-wide: 560px;
-  --tab-top: calc(var(--appbar-h) + env(safe-area-inset-top, 0px) + var(--sp-3) + var(--shell-notice-h, 0px));
+  --tab-top: calc(var(--appbar-h) + env(safe-area-inset-top, 0px) + var(--sp-3));
   /* Tap targets: 48 px on phones (Android's 48 dp), 44 px with a mouse (desktop.css) */
   --tap-min: 48px;
   /* The clear border round a switch's 22 px track that makes its tap area 48 px */
@@ -3089,36 +3089,6 @@ a.row:active {
   box-shadow: var(--e2);
 }
 
-/* Shell notice (daily data limit): under the app bar; quota-guard.js sets --shell-notice-h to its height and the pages move down by it */
-.shell-notice {
-  position: fixed;
-  top: calc(var(--appbar-h) + env(safe-area-inset-top, 0px));
-  left: 0;
-  right: 0;
-  z-index: var(--z-appbar);
-  align-items: center;
-  padding-block: var(--sp-1);
-  padding-inline: max(var(--gutter), calc(50% - var(--phone-col-max) / 2 + var(--gutter))) max(var(--sp-1), calc(50% - var(--phone-col-max) / 2 + var(--sp-1)));
-  border-radius: 0;
-}
-
-.shell-notice-icon {
-  display: inline-flex;
-  flex: none;
-}
-
-.shell-notice > .btn-icon {
-  flex: none;
-  color: inherit;
-}
-
-/* While the sign-in screen shows, the notice sits above it at the top (auth.css leaves room for it) */
-body:has(> .auth-screen:not([style*="none"])) .shell-notice {
-  top: env(safe-area-inset-top, 0px);
-  left: 0;
-  z-index: calc(var(--z-auth) + 1);
-}
-
 /* Wrong phone clock notice (#115): a .notice.float */
 .clock-notice {
   z-index: calc(var(--z-sheet) + 1);
@@ -3425,7 +3395,6 @@ body:has(> .auth-screen:not([style*="none"])) .shell-notice {
   overflow-y: auto;
   z-index: var(--z-auth);
   padding: var(--sp-5);
-  padding-top: calc(var(--sp-5) + var(--shell-notice-h, 0px));
 }
 
 .auth-container {
@@ -12408,19 +12377,13 @@ div.ins-wide,
   }
 
   .tab {
-    margin: calc(var(--desktop-header-h) + var(--shell-notice-h, 0px)) 0 0 var(--desktop-nav-width);
+    margin: calc(var(--desktop-header-h)) 0 0 var(--desktop-nav-width);
     max-width: none;
     padding: var(--sp-6) var(--desktop-gutter) var(--desktop-tab-end);
     /* The page scrolls under the header; dynamic viewport height where supported (navigation.css keeps 100vh for phones). */
     min-height: 0;
-    height: calc(100vh - var(--desktop-header-h) - var(--shell-notice-h, 0px));
-    height: calc(100dvh - var(--desktop-header-h) - var(--shell-notice-h, 0px));
-  }
-
-  .shell-notice {
-    top: var(--desktop-header-h);
-    left: var(--desktop-nav-width);
-    padding-inline: var(--desktop-gutter);
+    height: calc(100vh - var(--desktop-header-h));
+    height: calc(100dvh - var(--desktop-header-h));
   }
 
   /* A page's head (<div class="page-head"><h2>Title</h2>[<div class="page-head-actions">…</div>]</div>; surfaces.css hides it

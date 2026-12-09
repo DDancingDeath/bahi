@@ -16,7 +16,7 @@ import { t, tn, getLang } from '../i18n/index.js';
 import { pickLang } from '../i18n/localize.js';
 import { AppState } from '../utils/state.js';
 import { rentRoleOf } from '../utils/settings-sections.js';
-import { toLocalISODate, formatDayTime } from '../utils/dates.js';
+import { toLocalISODate, formatDayTime, formatTimeOfDay } from '../utils/dates.js';
 import { on, REMINDERS_CHANGED } from '../utils/events.js';
 import { rentBellItems, bellSeen, markBellSeen, leaseReminderText } from '../utils/reminders.js';
 import {
@@ -25,6 +25,7 @@ import {
 } from '../utils/notification-format.js';
 import { formatRupees } from '../utils/money.js';
 import { getPendingJoins, writeOffsByOthers } from '../utils/owner-alerts.js';
+import { quotaGuard } from '../firebase/firestore-meter.js';
 import { trapFocus } from '../utils/keyboard-shortcuts.js';
 import { PhoneNotify } from './phone-notify.js';
 
@@ -65,6 +66,8 @@ const NotificationsManager = {
     startedAt: 0,
     rentNew: new Set(),
     remindersBound: false,
+    quotaTimer: null,
+    quotaTimerAt: 0,
 
     rentItems() {
         if (!this.uid || !rentRoleOf(AppState.userRole, AppState.rentRole)) return { items: [], more: 0 };
@@ -75,8 +78,13 @@ const NotificationsManager = {
         }
     },
 
+    /** Rows worked out on this phone (no Firestore doc): rent, today's data limit and the owner's alerts. */
+    localItems() {
+        return [...this.rentItems().items, ...this.quotaItems(), ...this.ownerItems()];
+    },
+
     unseenRentCount() {
-        const items = [...this.rentItems().items, ...this.ownerItems()];
+        const items = this.localItems();
         if (!items.length) return 0;
         let seen;
         try { seen = bellSeen(localStorage, this.uid); } catch (_) { seen = new Set(); }
@@ -106,7 +114,36 @@ const NotificationsManager = {
         return items;
     },
 
-    /** Tap on an owner alert: Team for people waiting, the bill for a write-off. */
+    /**
+     * Today's data-limit alert (D-071) for the owner and managers: one row a day (key per local day, so a
+     * second limit the same day adds no badge), gone at the quota reset (13:30 IST) or midnight. No toast.
+     * @returns {Array<{key: string, kind: 'quota', title: string, meta: string}>}
+     */
+    quotaItems() {
+        if (!this.uid || !['owner', 'manager'].includes(AppState.userRole)) return [];
+        const alert = quotaGuard.alert();
+        if (!alert) return [];
+        this.armQuotaExpiry(alert.until);
+        const end = new Date(alert.until);
+        const meta = end.getHours() === 0 && end.getMinutes() === 0
+            ? t('ui.notif.quota_meta_today')
+            : t('ui.notif.quota_meta', { time: formatTimeOfDay(alert.until, { lang: getLang() }) });
+        return [{ key: `quota:${alert.day}`, kind: 'quota', title: t('ui.notif.quota_title'), meta }];
+    },
+
+    /** @private Redraws the badge and list when the data-limit alert clears. */
+    armQuotaExpiry(until) {
+        if (this.quotaTimerAt === until) return;
+        clearTimeout(this.quotaTimer);
+        this.quotaTimerAt = until;
+        this.quotaTimer = setTimeout(() => {
+            this.quotaTimerAt = 0;
+            this.renderBadge();
+            if (this.panelOpen) this.renderPanel();
+        }, Math.min(Math.max(0, until - Date.now()) + 1000, 0x7fffffff));
+    },
+
+    /** Tap on an owner alert: Team for people waiting, the bill for a write-off; the data-limit row only closes. */
     openOwnerItem(key) {
         const item = this.ownerItems().find(x => x.key === key);
         this.close();
@@ -156,6 +193,8 @@ const NotificationsManager = {
             try { this.unsubscribe(); } catch (e) { console.warn('Notifications unsubscribe failed:', e); }
         }
         clearTimeout(this.cleanupTimer);
+        clearTimeout(this.quotaTimer);
+        this.quotaTimerAt = 0;
         this.unsubscribe = null;
         this.uid = null;
         this.unread = [];
@@ -268,7 +307,7 @@ const NotificationsManager = {
         this.panelItems = prepareList(this.unread.slice());
         this.cursor = null;
         this.hasMore = false;
-        const items = [...this.rentItems().items, ...this.ownerItems()];
+        const items = this.localItems();
         let seen;
         try { seen = bellSeen(localStorage, this.uid); } catch (_) { seen = new Set(); }
         this.rentNew = new Set(items.filter(x => !seen.has(x.key)).map(x => x.key));
@@ -349,7 +388,7 @@ const NotificationsManager = {
      */
     markAllRead() {
         if (!this.uid) return;
-        this.markRentSeen([...this.rentItems().items, ...this.ownerItems()]);
+        this.markRentSeen(this.localItems());
         this.rentNew = new Set();
         const ids = idsToMarkRead('all', [...this.unread, ...this.panelItems.filter(n => !n.readNow)]);
         this.applyLocalRead(ids);
@@ -387,12 +426,13 @@ const NotificationsManager = {
         window.app?.rentals?.open?.(page === 'tenants' ? 'tenants' : 'rent');
     },
 
-    /** @private The owner's alerts (ownerItems) as inbox rows. */
+    /** @private Today's data limit and the owner's alerts (quotaItems, ownerItems) as inbox rows. */
     ownerRowsHtml() {
         const e = Helpers.escapeHtml;
-        return this.ownerItems().map(x => `
+        const lead = (kind) => (kind === 'join' ? icon('user') : kind === 'quota' ? icon('triangle') : icon('alert'));
+        return [...this.quotaItems(), ...this.ownerItems()].map(x => `
                 <button type="button" class="row notif-item${this.rentNew.has(x.key) ? ' unread' : ''}" data-owner-alert="${e(x.kind)}" data-onclick="notifications.openOwnerItem('${Helpers.escapeJsAttr(x.key)}')">
-                    <span class="lead-icon">${x.kind === 'join' ? icon('user') : icon('alert')}</span>
+                    <span class="lead-icon">${lead(x.kind)}</span>
                     <span class="row-main">
                         <span class="row-title">${e(x.title)}</span>
                         <span class="row-meta">${e(x.meta)}</span>
