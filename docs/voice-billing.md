@@ -142,7 +142,8 @@ the next 🎤 doesn't hear it. Its **Read aloud** switch mutes it on this device
 would send the text (names, items, amounts) to a server. With no such voice for the
 language, or no `speechSynthesis` at all (the Android System WebView often has none
 or lists no voices), nothing is read aloud, the switch is hidden and the dialog works
-the same.
+the same. The check uses `localVoice()` in `www/js/ui/local-voice.js`, which Ask's spoken
+summary shares (D-055).
 
 Understood: digits (also Devanagari ०–९), Hindi number words 1–99, सौ / hundred,
 हज़ार / thousand, आधा / half (½), पाव / quarter (¼), डेढ़ (1½), ढाई (2½), साढ़े (+½), सवा (+¼),

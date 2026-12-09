@@ -36,6 +36,9 @@ import { getQuotaStatus } from '../firebase/firestore-meter.js';
 import { Exporter } from '../services/exporter.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { historyCutoff } from '../utils/role-access.js';
+import { SPEAKER_KEY, heardQuestion, shouldSpeak, speakerOn, speechLang, spokenSummary } from '../utils/ask-speech.js';
+import { voiceEngine } from '../ui/voice-mic.js';
+import { localVoice, onVoicesChanged, speakText, stopSpeech } from '../ui/local-voice.js';
 
 const esc = (s) => Helpers.escapeHtml(String(s ?? ''));
 /** Suggestion chips (generic, never a party or item name): the last two only with AI answers. */
@@ -75,13 +78,213 @@ let oldest = { uid: undefined, promises: new Map() };
 
 export const AskManager = {
     answers: [],
+    /** The answer being read aloud (its id), or null. */
+    speaking: null,
+    /** Bumped on every start and stop, so a stopped utterance's late "end" changes nothing. */
+    speakToken: 0,
+    /** The mic's listen while it runs (voice-billing.js openSession). */
+    session: null,
+    micBusy: false,
+    micCancelled: false,
 
     init() {
         this.renderChips();
         this.renderAnswers();
         this.setPlaceholder(askContext());
+        this.applyVoice();
         const input = document.getElementById('askInput');
         if (input && !window.matchMedia?.('(pointer: coarse)')?.matches) input.focus();
+    },
+
+    /** D-055: the mic shows where this device can listen, the speaker switch where it has a voice. */
+    applyVoice() {
+        const mic = document.getElementById('askMic');
+        if (mic) mic.hidden = !voiceEngine();
+        const box = document.getElementById('askSpeaker');
+        if (box) {
+            box.hidden = !this.canSpeak();
+            box.setAttribute('aria-pressed', this.speakerOn() ? 'true' : 'false');
+        }
+        if (!this.voicesHooked && !this.canSpeak()) {
+            // Chrome fills its voice list after the first ask
+            this.voicesHooked = true;
+            onVoicesChanged(() => {
+                this.voicesHooked = false;
+                if (this.canSpeak()) { this.applyVoice(); this.renderAnswers(); }
+            });
+        }
+    },
+
+    /** An on-device voice in English or Hindi exists. */
+    canSpeak() {
+        return !!(localVoice('en-IN') || localVoice('hi-IN'));
+    },
+
+    speakerOn() {
+        return speakerOn(typeof localStorage === 'undefined' ? null : localStorage);
+    },
+
+    /** The "Read answers aloud" switch (per device). */
+    toggleSpeaker() {
+        const on = !this.speakerOn();
+        safeSetItem(SPEAKER_KEY, on ? '1' : '0');
+        if (!on) this.stopSpeaking();
+        this.applyVoice();
+        return on;
+    },
+
+    /**
+     * The mic: listen to the question (to the first pause), then ask it and say the answer.
+     * Tapped while listening: stop and use what was heard.
+     */
+    async mic() {
+        if (this.session) {
+            this.session.stop();
+            return undefined;
+        }
+        if (this.micBusy) return undefined;
+        const engine = voiceEngine();
+        if (!engine) {
+            UIManager.showToast(t('msg.ask.mic_unavailable'), 5000);
+            return undefined;
+        }
+        this.micBusy = true;
+        this.micCancelled = false;
+        this.stopSpeaking();
+        const input = /** @type {?HTMLInputElement} */ (document.getElementById('askInput'));
+        const lang = getLang() === 'hi' ? 'hi-IN' : 'en-IN';
+        let V = null;
+        let heard = [];
+        const typed = input?.value || '';
+        try {
+            V = await import('./voice-billing.js');
+            if (engine === 'native') {
+                const plugin = window.Capacitor?.Plugins?.SpeechRecognition;
+                if (!plugin) throw new Error('unavailable');
+                const { available } = await plugin.available();
+                if (!available) throw new Error('no-recogniser');
+                if ((await V.micPermission(plugin)) === 'denied') throw new Error('not-allowed');
+            }
+            this.session = V.openSession(engine, lang, { onPartial: (text) => { if (input) input.value = text; } });
+            this.session.finishOnSilence();
+            this.setListening(true);
+            heard = await this.session.result;
+        } catch (e) {
+            if (input) input.value = typed;
+            const key = V ? V.voiceErrorKey(e?.message || e) : 'msg.voice.failed';
+            if (key) UIManager.showToast(t(key), 5000);
+            return undefined;
+        } finally {
+            this.session = null;
+            this.micBusy = false;
+            this.setListening(false);
+        }
+        if (this.micCancelled) return undefined;
+        const question = heardQuestion(heard);
+        if (!question) {
+            if (input) input.value = typed;
+            UIManager.showToast(t('msg.voice.no_speech'));
+            return undefined;
+        }
+        track('ask.voice');
+        if (input) input.value = '';
+        return this.ask(question, { byVoice: true });
+    },
+
+    /** Leaving Ask or signing out while the mic listens: drop what was heard, say nothing. */
+    cancelMic() {
+        if (!this.session) return;
+        this.micCancelled = true;
+        this.session.abort();
+    },
+
+    setListening(on) {
+        const btn = document.getElementById('askMic');
+        if (btn) {
+            btn.classList.toggle('voice-listening', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            const label = t(on ? 'ui.ask.mic_stop' : 'ui.ask.mic');
+            btn.setAttribute('aria-label', label);
+            btn.setAttribute('title', label);
+        }
+        const input = document.getElementById('askInput');
+        if (input) {
+            if (on) input.placeholder = t('ui.ask.listening');
+            else this.setPlaceholder(askContext());
+        }
+    },
+
+    /** The answer's lines as shown (AI points first, then the app's lines), outside the Change controls. */
+    answerLines(id) {
+        const el = document.querySelector(`#askAnswers .ask-answer[data-ask-id="${id}"]`);
+        if (!el) return [];
+        return [...el.querySelectorAll('.ask-bullets li, .ask-line')]
+            .filter(n => !n.closest('.ask-change, .ask-ai-tag'))
+            .map(n => n.textContent || '');
+    },
+
+    /**
+     * Reads one answer's short summary aloud (D-055): utils/ask-speech.js picks 1-2 sentences of
+     * what the answer shows, contact info removed; an on-device voice says it.
+     * @returns {boolean} true when it is being said
+     */
+    speak(id) {
+        const entry = this.mine().find(e => e.id === id);
+        if (!entry?.answer || entry.answer.state === 'running') return false;
+        const text = spokenSummary(this.answerLines(id));
+        if (!text) return false;
+        const token = ++this.speakToken;
+        const ok = speakText(text, speechLang(text), {
+            onEnd: () => {
+                if (this.speakToken !== token) return;
+                this.speaking = null;
+                this.updateSpeakButtons();
+            }
+        });
+        if (!ok) {
+            this.speaking = null;
+            this.updateSpeakButtons();
+            return false;
+        }
+        this.speaking = id;
+        this.updateSpeakButtons();
+        track('ask.spoken');
+        return true;
+    },
+
+    /** An answer's Listen / Stop button. */
+    toggleSpeak(id) {
+        if (this.speaking === id) {
+            this.stopSpeaking();
+            return false;
+        }
+        const ok = this.speak(id);
+        if (!ok) UIManager.showToast(t('msg.ask.no_voice'), 4000);
+        return ok;
+    },
+
+    stopSpeaking() {
+        if (this.speaking === null) return;
+        this.speakToken++;
+        this.speaking = null;
+        stopSpeech();
+        this.updateSpeakButtons();
+    },
+
+    updateSpeakButtons() {
+        document.querySelectorAll('#askAnswers [data-ask-speak]').forEach((b) => {
+            const on = /** @type {HTMLElement} */ (b).dataset.askSpeak === this.speaking;
+            b.textContent = t(on ? 'ui.ask.speak_stop' : 'ui.ask.speak');
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+    },
+
+    /** An answer's Listen button ('' while it is still coming or this device has no voice). */
+    speakHtml(entry) {
+        if (!entry.answer || entry.answer.state === 'running' || !this.canSpeak()) return '';
+        const on = this.speaking === entry.id;
+        return `<button type="button" class="btn btn-sm btn-ghost ask-speak" data-ask-speak="${esc(entry.id)}" aria-pressed="${on ? 'true' : 'false'}" `
+            + `data-onclick="ask.toggleSpeak('${Helpers.escapeJsAttr(entry.id)}')">${esc(t(on ? 'ui.ask.speak_stop' : 'ui.ask.speak'))}</button>`;
     },
 
     /** From the app-bar button: the box focused (phones too), with the page's hint as placeholder. */
@@ -111,6 +314,7 @@ export const AskManager = {
 
     /** Clear the answers: the chips come back. */
     clear() {
+        this.stopSpeaking();
         const uid = this.uid();
         this.answers = this.answers.filter(a => a.uid !== uid);
         this.renderAnswers();
@@ -125,11 +329,16 @@ export const AskManager = {
         return this.ask(text);
     },
 
-    async ask(text) {
+    async ask(text, { byVoice = false } = {}) {
         const question = String(text || '').trim().slice(0, QUESTION_MAX);
         if (!question) return undefined;
-        if (askAiOn()) return this.aiAnswer(question);
-        return this.localAnswer(question);
+        this.stopSpeaking();
+        // Both answer paths add their entry with the next id before their first wait
+        const id = `a${seq + 1}`;
+        const answer = askAiOn() ? await this.aiAnswer(question) : await this.localAnswer(question);
+        // Said only while it is still the newest answer: a slower earlier one never talks over a later question
+        if (shouldSpeak({ byVoice, speaker: this.speakerOn() }) && this.mine()[0]?.id === id) this.speak(id);
+        return answer;
     },
 
     /** Adds the entry (or puts its new answer in place) and redraws. */
@@ -339,6 +548,8 @@ export const AskManager = {
 
     /** Sign-out: nothing of this person's answers stays on the page. */
     reset() {
+        this.stopSpeaking();
+        this.cancelMic();
         this.answers = [];
         clearAskContext();
         oldest = { uid: undefined, promises: new Map() };
@@ -696,7 +907,7 @@ export const AskManager = {
         const host = document.getElementById('askAnswers');
         if (!host) return;
         this.answers = this.mine();
-        host.innerHTML = this.answers.map(a => `<div class="ask-answer"><div class="ask-question">${esc(a.question)}</div>${this.answerHtml(a.answer, a.id)}${this.leftHtml(a.answer)}</div>`).join('')
+        host.innerHTML = this.answers.map(a => `<div class="ask-answer" data-ask-id="${esc(a.id)}"><div class="ask-question">${esc(a.question)}</div>${this.answerHtml(a.answer, a.id)}${this.speakHtml(a)}${this.leftHtml(a.answer)}</div>`).join('')
             + (this.answers.length ? `<button type="button" class="btn btn-sm btn-ghost ask-clear" data-onclick="ask.clear()">${esc(t('ui.ask.clear'))}</button>` : '');
         const chips = document.getElementById('askExamples');
         if (chips) chips.hidden = this.answers.length > 0;
@@ -769,3 +980,12 @@ export const AskManager = {
         }
     }
 };
+
+// Leaving Ask stops the mic and the voice (D-055)
+if (typeof window !== 'undefined') {
+    window.addEventListener('aadhat:tabshown', (e) => {
+        if (e?.detail?.tabId === 'ask') return;
+        AskManager.cancelMic();
+        AskManager.stopSpeaking();
+    });
+}
