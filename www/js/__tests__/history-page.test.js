@@ -89,6 +89,9 @@ describe('History tabs: Purchase | Sale (retail + wholesale, Type filter in Filt
         expect(historyNos()).toEqual(['W1', 'S20261022-005', 'W2']);
         const tags = [...document.querySelectorAll('#historyList .bill-type-tag')].map(s => s.textContent);
         expect(tags).toEqual(['Wholesale', 'Retail', 'Wholesale']);
+        // D-062: a plain tag with the kind's dot, no coloured fill
+        expect([...document.querySelectorAll('#historyList .bill-type-tag')].map(s => [s.className, s.querySelector('.mode-dot')?.className]))
+            .toEqual([['tag bill-type-tag', 'mode-dot wholesale'], ['tag bill-type-tag', 'mode-dot sale'], ['tag bill-type-tag', 'mode-dot wholesale']]);
         expect(localStorage.getItem(HISTORY_TAB_KEY)).toBe('sale');
 
         HistoryManager.filter = null; // app reopened

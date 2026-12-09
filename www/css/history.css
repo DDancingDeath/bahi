@@ -14,6 +14,11 @@
   margin-bottom: var(--sp-2);
 }
 
+/* Retail / Wholesale on History › Sale: a plain tag with the kind's dot (D-062) */
+.bill-type-tag {
+  gap: var(--sp-1);
+}
+
 .bill-row__items {
   font-size: var(--fs-sm);
   color: var(--ink-2);

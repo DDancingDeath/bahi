@@ -168,15 +168,16 @@ export function buildBillRow(bill, { onclick, kind, rowTap = false, typeTag = fa
     return div;
 }
 
+/** Retail / Wholesale: a plain tag with the kind's dot (D-062: one muted colour per kind, never a coloured fill). */
 const TYPE_TAGS = Object.freeze({
-    retail: { key: 'ui.history.tag_retail', cls: 'badge-success' },
-    wholesale: { key: 'ui.history.tag_wholesale', cls: 'badge-info' }
+    retail: { key: 'ui.history.tag_retail', dot: 'sale' },
+    wholesale: { key: 'ui.history.tag_wholesale', dot: 'wholesale' }
 });
 
 /** Retail / Wholesale tag ('' for other types). */
 function typeTagHtml(type) {
     const tag = TYPE_TAGS[type];
-    return tag ? `<span class="badge ${tag.cls} bill-type-tag">${L(tag.key)}</span>` : '';
+    return tag ? `<span class="tag bill-type-tag"><span class="mode-dot ${Helpers.escapeHtml(tag.dot)}" aria-hidden="true"></span>${L(tag.key)}</span>` : '';
 }
 
 const PRINT_CHIP_KEYS = Object.freeze({
