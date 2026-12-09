@@ -613,6 +613,7 @@ export default {
     'ui.billing.party_we_owe': "हमें {amount} देना है — {bills} ({oldest})",
     'ui.billing.party_due_under_name': "“{name}” (पुराने बिल): {text}",
     'ui.billing.name_suggestions': "बिलों में लिखे नाम",
+    'ui.billing.rate_presets': "तय रेट",
     'ui.billing.suggest_owes': "{amount} बकाया",
     'ui.billing.suggest_we_owe': "हमें {amount} देना है",
     'ui.billing.suggest_no_due': "कोई बकाया नहीं",

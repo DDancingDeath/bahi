@@ -310,19 +310,83 @@ describe('Rate\'s chevron is Item\'s, at the right edge', () => {
         const selectors = rule.split('{')[0].split(',').map(s => s.trim()).filter(Boolean);
         expect(selectors.some(s => $(item).matches(s))).toBe(true);
         expect(selectors.some(s => $(rate).matches(s))).toBe(true);
-        expect(getComputedStyle($(rate)).paddingRight).toBe('36px');
+        // 32px (--sp-8): the chevron's 24px plus 8px of air
+        expect($(rate).matches('.bill-entry-rate .input[data-pick-list]')).toBe(true);
+        expect(css('billing.css')).toMatch(/\.bill-entry-rate \.input\[data-pick-list\] \{\s*padding-right: var\(--sp-8\);/);
         // The rate box is the last thing in its field, so its right edge is the field's
         expect($(rate).parentElement.lastElementChild).toBe($(rate));
         expect($(rate).closest('.field-float').querySelector('.adorn').lastElementChild).toBe($(rate));
-        expect($(rate).hasAttribute('data-pick-list')).toBe(true);
-        expect($(rate).getAttribute('list')).toBeTruthy();
+        expect($(rate).getAttribute('data-pick-list')).toBe(rate === 'billRate' ? 'rateOptions' : 'saleRateOptions');
     });
 
-    test('the browser\'s own list button is hidden (it sat after the text), and a tap anywhere opens the list', () => {
+    test.each(['billRate', 'saleRate'])('#%s: one arrow only (no `list`, so no browser list button), the number keypad kept', (rate) => {
+        expect($(rate).hasAttribute('list')).toBe(false);
+        expect(document.querySelector(`[list="${$(rate).dataset.pickList}"]`)).toBeNull();
+        expect([$(rate).type, $(rate).inputMode]).toEqual(['number', 'decimal']);
         expect(css('forms.css')).toMatch(/\.input\[data-pick-list\]::-webkit-calendar-picker-indicator,\s*\.input\[data-pick-list\]::-webkit-list-button \{\s*display: none;/);
-        const picker = jest.fn();
-        $('billRate').showPicker = picker;
+    });
+
+    test('Rate keeps room for a 4-digit rate with paise; Item stays the wider field on the same row', () => {
+        const rules = css('billing.css');
+        const grow = Number(/\.bill-entry-row > \.bill-entry-item \{\s*flex-grow: ([\d.]+);/.exec(rules)[1]);
+        expect(grow).toBeGreaterThan(1);
+        expect(grow).toBeLessThanOrEqual(1.3);
+        expect(rules).toMatch(/\.bill-entry-row > \.bill-entry-rate \{\s*min-width: 7\.5rem;/);
+        expect(rules).not.toMatch(/\.bill-entry-row\s*\{[^}]*flex-wrap: nowrap/);
+    });
+
+    test('a tap opens the app\'s own list of set rates; a tap on one fills it as if typed', () => {
+        $('rateOptions').innerHTML = '<option value="60"></option><option value="1475"></option><option value="60"></option>';
+        const typed = jest.fn();
+        $('billRate').addEventListener('input', typed);
+        $('billRate').focus();
         $('billRate').click();
-        expect(picker).toHaveBeenCalledTimes(1);
+        const list = $('billRate-picks');
+        expect(list.hidden).toBe(false);
+        expect(list.getAttribute('role')).toBe('listbox');
+        expect(list.closest('.bill-entry-rate')).not.toBeNull();
+        expect([...list.querySelectorAll('[role="option"]')].map(o => o.textContent)).toEqual(['₹60', '₹1,475']);
+        list.querySelectorAll('[role="option"]')[1].click();
+        expect($('billRate').value).toBe('1475');
+        expect(typed).toHaveBeenCalledTimes(1);
+        expect(list.hidden).toBe(true);
+    });
+
+    test('typing a rate of its own narrows the list, and closes it when none match; ↓ Enter picks; Esc closes', () => {
+        $('saleRateOptions').innerHTML = '<option value="60"></option><option value="65"></option><option value="120"></option>';
+        const box = $('saleRate');
+        box.focus();
+        box.value = '6';
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        const list = $('saleRate-picks');
+        expect([...list.children].map(o => o.textContent)).toEqual(['₹60', '₹65']);
+        box.value = '62';
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(list.hidden).toBe(true);
+        expect(box.value).toBe('62');
+        box.value = '';
+        box.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        box.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        expect(box.getAttribute('aria-controls')).toBe('saleRate-picks');
+        expect(box.getAttribute('aria-activedescendant')).toBe('saleRate-picks-1');
+        box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        expect(box.value).toBe('65');
+        expect(box.hasAttribute('aria-activedescendant')).toBe(false);
+        box.click();
+        expect(list.hidden).toBe(false);
+        box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(list.hidden).toBe(true);
+    });
+
+    test('no set rates: a tap opens nothing (typing still works); a rate reloaded away while open is not filled', () => {
+        $('rateOptions').innerHTML = '';
+        $('billRate').click();
+        expect($('billRate-picks')?.hidden ?? true).toBe(true);
+        $('rateOptions').innerHTML = '<option value="60"></option>';
+        $('billRate').focus();
+        $('billRate').click();
+        $('rateOptions').innerHTML = '<option value="70"></option>';
+        $('billRate-picks').querySelector('[role="option"]').click();
+        expect($('billRate').value).toBe('');
     });
 });
