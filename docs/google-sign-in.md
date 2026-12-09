@@ -79,20 +79,23 @@ Linking never happens without either Google's proof of the email (1) or the acco
   (`sessionStorage`, 15 minutes) tells the reloaded page to finish it: `main.js` calls
   `AuthManager.resumeGoogleRedirect()` before `onAuthStateChanged` can start the app, and
   `getRedirectResult` goes through the same profile check.
-- **Same-origin auth helper**: on Firebase Hosting (a `*.web.app` / `*.firebaseapp.com` page) with the
-  web switch on, `www/firebaseConfig.js` sets `authDomain` to the page's own host. Hosting serves the
-  reserved `/__/auth/handler` and `/__/auth/iframe` on every site, without the site's custom headers
-  (checked on `myhappa.web.app`: 200, no `X-Frame-Options`), so the popup / redirect helper is
-  same-origin. Browsers that partition third-party storage (Safari, Firefox, Chrome) lose a redirect
-  result that goes through `<project>.firebaseapp.com`. Localhost and the APK keep
-  `<project>.firebaseapp.com`.
+- **Auth helper on `<project>.firebaseapp.com` (D-051)**: every web host (the live and dev sites,
+  preview channels, localhost) uses `authDomain` = `<project>.firebaseapp.com`
+  (`www/firebaseConfig.js`). The projects' Google OAuth web clients allow only
+  `https://<project>.firebaseapp.com/__/auth/handler` as a redirect URI, so the earlier same-origin
+  helper (the page's own host) failed with "Error 400: redirect_uri_mismatch". The popup works with
+  it in every browser. Trade-off: the **redirect fallback** (only when the popup can't open) goes
+  through `<project>.firebaseapp.com`, and browsers that partition third-party storage (Safari,
+  Firefox, Chrome) may lose its result, so the person lands back on the login card and taps again
+  (or allows popups). It stays because a blocked popup otherwise has no way in. To go back to the
+  same-origin helper see [security.md](security.md) "Google sign-in authDomain".
 - **CSP** (`firebase.json`, enforced on the web):
 
 | Needed by Google sign-in | Directive | |
 |---|---|---|
 | Google's `gapi` loader, `https://apis.google.com` | `script-src`, `connect-src` | already allowed (the compat Auth SDK loads it on phones anyway) |
 | `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | `connect-src` | already allowed |
-| the auth helper frame `<authDomain>/__/auth/iframe` | `frame-src` | `'self'` added (the same-origin helper on Hosting); `https://<project>.firebaseapp.com` kept for localhost and is now written by `npm run apply:happa-config` from the project id, so a project move updates it |
+| the auth helper frame `<authDomain>/__/auth/iframe` | `frame-src` | `https://<project>.firebaseapp.com` (the authDomain, D-051), written by `npm run apply:happa-config` from the project id, so a project move updates it; `'self'` kept for a later return to the same-origin helper |
 | `accounts.google.com` | none | not needed: Google's own pages open in the popup window or the top-level redirect, which this page's CSP does not govern; the app never frames or fetches them |
 
   The E2E spec runs the popup flow under the enforced policy (the fixture fails on any violation).
@@ -204,5 +207,5 @@ new projects. Nothing here goes in the repo except the last step.
   the person (the rules refuse them at once), then Restore and approve them again; the person can also
   remove happa's access in their Google account.
 - **Android**: the native picker is not covered by CI; do the real-device check. The APK is bigger.
-- **Web**: the redirect fallback depends on the same-origin helper (Hosting only); a browser that
-  blocks the popup on localhost redirects through `<project>.firebaseapp.com`.
+- **Web**: the redirect fallback (popup blocked) goes through `<project>.firebaseapp.com` (D-051), so
+  a browser that partitions third-party storage may lose its result; the person taps again or allows popups.

@@ -79,15 +79,13 @@ const appCheckSiteKey = "6LeLOiMuAAAAAFwG1zM7ElYJWZlvqpxROKr2qpCp";
 const googleSignInWeb = true;
 // </happa-config>
 
-// --- auth-domain (Google sign-in, docs/google-sign-in.md; unit-tested by google-signin.test.js) ---
-// On Firebase Hosting the auth helper (/__/auth/) is served by the site itself. With Google
-// sign-in on, the popup / redirect then stays on this origin: browsers that partition
-// third-party storage break a redirect through <project>.firebaseapp.com. Localhost and the
-// APK (which signs in natively) keep the configured authDomain.
-const authDomainFor = (hostname, configured, googleWeb) =>
-  (googleWeb && /\.(web\.app|firebaseapp\.com)$/i.test(hostname) ? hostname.toLowerCase() : configured);
+// --- auth-domain (Google sign-in, D-051, docs/google-sign-in.md; unit-tested by google-signin.test.js) ---
+// Every host (live, dev, preview channels, localhost) uses <project>.firebaseapp.com: the projects'
+// Google OAuth web clients only allow https://<project>.firebaseapp.com/__/auth/handler, so a
+// host-based authDomain fails with "redirect_uri_mismatch". docs/security.md says how to go back.
+const authDomainFor = (projectId) => `${projectId}.firebaseapp.com`;
 // --- end auth-domain ---
-firebaseConfig.authDomain = authDomainFor(window.location.hostname, firebaseConfig.authDomain, googleSignInWeb);
+firebaseConfig.authDomain = authDomainFor(firebaseConfig.projectId);
 
 // Expose environment globally
 window.APP_ENV = APP_ENV;

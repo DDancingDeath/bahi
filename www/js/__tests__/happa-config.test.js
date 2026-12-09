@@ -113,6 +113,26 @@ describe('happa.config.json', () => {
         expect(configProblems(raw).join('\n')).toMatch(/appCheck must be/);
     });
 
+    test('D-051: every project signs in through <project>.firebaseapp.com on every host, and its CSP frames it', () => {
+        for (const name of ['bahi-happa', 'bahi-happa-dev']) {
+            const raw = withTarget(loadConfig(ROOT), loadTarget(name, ROOT));
+            const files = Object.fromEntries(plan(ROOT, raw).map((p) => [p.file, p.wanted]));
+            const src = files['www/firebaseConfig.js'];
+            const block = (re) => re.exec(src)[1];
+            const config = block(/\/\/ <happa-config>\n([\s\S]*?)\/\/ <\/happa-config>/);
+            const authDomain = block(/\/\/ --- auth-domain[^\n]*\n[\s\S]*?\/\/ --- end auth-domain ---\n([^\n]*)/);
+            const authCode = block(/(\/\/ --- auth-domain[\s\S]*?\/\/ --- end auth-domain ---)/);
+            const run = new Function('window', `${config}\n${authCode}\n${authDomain}\nreturn firebaseConfig.authDomain;`);
+            const want = `${raw.firebase.projectId}.firebaseapp.com`;
+            for (const hostname of [`${name}.web.app`, `${name}--pr9-x1y2.web.app`, `${name}.firebaseapp.com`, 'localhost']) {
+                expect({ name, hostname, authDomain: run({ location: { hostname } }) }).toEqual({ name, hostname, authDomain: want });
+            }
+            const appCsp = [].concat(JSON.parse(files['firebase.json']).hosting)[0].headers[0].headers
+                .find((h) => h.key === 'Content-Security-Policy').value;
+            expect(appCsp).toContain(`https://${want} `);
+        }
+    });
+
     test('only the app site serves www/; redirect sites only 301 every path to it', () => {
         const raw = filled();
         raw.firebase.hostingSite = 'happa-app';
