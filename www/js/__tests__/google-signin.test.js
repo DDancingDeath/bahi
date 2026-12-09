@@ -142,17 +142,6 @@ describe('switch (happa.config.json googleSignIn)', () => {
         setLang('en');
         expect($('googleSignInBtn').textContent.trim()).toBe('Continue with Google');
     });
-
-    test('on Firebase Hosting the authDomain is the site itself (same-origin helper) only when the web switch is on', () => {
-        const src = fs.readFileSync(path.join(__dirname, '..', '..', 'firebaseConfig.js'), 'utf8');
-        const block = /\/\/ --- auth-domain[^\n]*\n([\s\S]*?)\/\/ --- end auth-domain ---/.exec(src);
-        const authDomainFor = new Function(`${block[1]}; return authDomainFor;`)();
-        expect(authDomainFor('myhappa.web.app', 'p.firebaseapp.com', true)).toBe('myhappa.web.app');
-        expect(authDomainFor('myhappa--pr1-abc.web.app', 'p.firebaseapp.com', true)).toBe('myhappa--pr1-abc.web.app');
-        expect(authDomainFor('myhappa.web.app', 'p.firebaseapp.com', false)).toBe('p.firebaseapp.com');
-        expect(authDomainFor('localhost', 'p.firebaseapp.com', true)).toBe('p.firebaseapp.com');
-        expect(authDomainFor('evil.example', 'p.firebaseapp.com', true)).toBe('p.firebaseapp.com');
-    });
 });
 
 describe('web popup', () => {

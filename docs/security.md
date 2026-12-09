@@ -65,7 +65,7 @@ object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 | `https://cdn.sheetjs.com` (script) | Excel export (`ensureXLSX()`, pinned with SRI) |
 | `firestore.googleapis.com` | Firestore SDK and the tenant page's single REST read |
 | `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Firebase Auth sign-in and token refresh |
-| `apis.google.com` (script, connect), `www.google.com` (connect), `bahi-happa.firebaseapp.com` (the project's authDomain) and `'self'` (frame) | Firebase Auth (compat) on **phones** (and Safari) loads Google's `gapi` loader at start-up and frames `<authDomain>/__/auth/iframe` (its popup/redirect helper), even when the person signs in with email + password. Found by the E2E phone runs. These scripts can't carry SRI; dropping them needs Auth without the popup/redirect resolver (modular SDK), a separate change. `'self'`: with Google sign-in on, the helper is the site's own `/__/auth/` ([google-sign-in.md](google-sign-in.md)) |
+| `apis.google.com` (script, connect), `www.google.com` (connect), `bahi-happa.firebaseapp.com` (the project's authDomain) and `'self'` (frame) | Firebase Auth (compat) on **phones** (and Safari) loads Google's `gapi` loader at start-up and frames `<authDomain>/__/auth/iframe` (its popup/redirect helper), even when the person signs in with email + password. Found by the E2E phone runs. These scripts can't carry SRI; dropping them needs Auth without the popup/redirect resolver (modular SDK), a separate change. The authDomain is `<project>.firebaseapp.com` on every host (D-051, below); `'self'` is kept for a return to the same-origin helper ([google-sign-in.md](google-sign-in.md)) |
 | `firebaseinstallations.googleapis.com`, `fcmregistrations.googleapis.com` | push in the browser (docs/notifications.md, stage 2): the Firebase messaging SDK gets this browser's FCM token, only when the project has a VAPID key |
 | `script.google.com`, `script.googleusercontent.com` (connect) | push sender (docs/notifications.md, stage 2): after writing a bell notification the phone posts its event id to the Apps Script web app (`firebase/push-trigger.js`, no-cors, fire and forget; the Settings test panel's `requestPush` reads the answer); Google answers from the second origin |
 | `content-firebaseappcheck.googleapis.com` (connect) | App Check token exchange (monitor mode, only with a site key; see "App Check" below) |
@@ -105,6 +105,24 @@ while the app loads, signs in and opens the main pages, `/download`, `/r/` and t
 When you add a new external origin, add it to the CSP in
 `firebase.json` in the same PR. `frame-src` must name the project's `authDomain`
 (the test reads it from `www/firebaseConfig.js`); `npm run apply:happa-config` writes it from the project id, so a project change updates it too.
+
+### Google sign-in authDomain (D-051)
+
+`www/firebaseConfig.js` sets `authDomain` to `<project>.firebaseapp.com` on every host (live, dev,
+preview channels, localhost). A host-based authDomain (the page's own `/__/auth/handler`) fails with
+"Error 400: redirect_uri_mismatch", because each project's Web OAuth client only allows
+`https://<project>.firebaseapp.com/__/auth/handler`. The cost: a redirect fallback (popup blocked)
+may lose its result in browsers that partition third-party storage ([google-sign-in.md](google-sign-in.md)).
+
+To go back to the host-based (same-origin) authDomain later:
+1. The owner turns on 2-step verification on the aadhat Google account (the Cloud console needs it).
+2. In each project's Google Cloud console › APIs & Services › Credentials › **Web client** (bahi-happa:
+   `6046579556-1nc2…`; bahi-happa-dev: `1049470936669-81m9…`), for every site that signs in
+   (`bahi-happa.web.app`, `bahi-happa-dev.web.app`; preview channels each need their own entry):
+   add the authorised JavaScript origin `https://<site>` and the redirect URI
+   `https://<site>/__/auth/handler`.
+3. Restore the host-based `authDomainFor` in `www/firebaseConfig.js` (git history before D-051) and
+   its test, then check on both sites that "Continue with Google" reaches Google's account chooser.
 
 `tests/e2e/external-origins.spec.js` covers the two non-Firebase loads that no
 page does on its own: the Excel export (real script load from `cdn.sheetjs.com`,
