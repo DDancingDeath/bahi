@@ -369,3 +369,10 @@ this repo.
 - **Decision** **Purchases / ख़रीद** everywhere for that figure ("after labour" behind an ⓘ on Money). Insights › Items is sales only; the purchases by item are **By item** under Parties › Purchase customers. Statements' month and year use the one-line period control of Money and Insights (‹ period › and the calendar menu). The party ledger is one line a row on a phone (date · what · +sold / −paid · balance), the day book prints its totals first, the stock history fits a 390 px sheet, and a row with a bill (party ledger, stock history) opens that bill. Opened from a party, the ledger shows only the party and the period.
 - **Consequences** No figure changed; labels, places and row layout only.
 - **Confirmation** `statements.test.js` ("a ledger row opens its bill"), `insights-page.test.js` ("sits under the suppliers").
+
+### D-047 — Money opens on Worth: tabs Worth · Profit · Spending
+- **Status** Accepted · **Date** 2026-12-09 · **Decider** Owner (owner request, 9 Dec: "Worth · Profit · Spending") · **Related** D-045, [pages/money.md](../pages/money.md)
+- **Context** Money's tabs were Profit · Spending · Worth and Money opened on Profit.
+- **Decision** The tabs are **Worth · Profit · Spending** (Hindi the same order) and Money opens on Worth. The last tab opened stays open for the rest of the visit (kept in memory, nothing stored); routes such as `money-profit`, `money-cash`, `money-spending` and `money-labour` still open their own section. A Labour link for a role that can't see it opens Worth.
+- **Consequences** No figure changed; order and first tab only.
+- **Confirmation** `money-page.test.js` ("tabs are Worth · Profit · Spending").

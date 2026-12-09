@@ -224,7 +224,8 @@ describe('Money › Labour', () => {
         AppState.settings = { ...SETTINGS, roleAccess: { staff: { finance: true } } };
         MoneyManager.section = 'profit';
         openMoney();
-        expect(MoneyManager.section).toBe('profit');
+        expect(MoneyManager.section).toBe('worth');
+        MoneyManager.setSection('profit');
         MoneyManager.setSection('labour');
         expect(MoneyManager.section).toBe('profit');
         expect(document.getElementById('moneyLabourHistory').hidden).toBe(true);
