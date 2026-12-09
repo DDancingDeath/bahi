@@ -2325,6 +2325,7 @@ export default {
     'ui.items.archived_chip': "Archived",
     'ui.items.item_name': "Item name",
     'ui.items.purchase_rates': "Purchase rates",
+    'ui.items.item_details': "Item details",
     'ui.items.short_buy': "Buy",
     'ui.items.per_kg_caption': "₹/kg",
     'ui.items.short_retail': "Retail",

@@ -45,7 +45,7 @@ describe('Rates page (items list)', () => {
           <div id="itemsActionButtons"></div><button id="itemsAddBtn"></button>
           <div id="itemEditOverlay" style="display:none"></div>
           <input id="itemModalName"><input id="itemModalHindiName"><input id="itemModalContactPerson">
-          <button id="itemModalArchiveBtn"></button>
+          <button id="itemModalArchiveBtn"></button><button id="itemModalDetailsLink" hidden></button>
           <div id="itemModalPurchaseRates"></div><div id="itemModalWholesaleRates"></div><div id="itemModalSaleRates"></div>`;
     });
     const rowNames = () => [...document.querySelectorAll('#itemsViewTableBody tr')].map(r => r.cells[0].textContent.trim());
@@ -57,26 +57,27 @@ describe('Rates page (items list)', () => {
         expect([...rice.cells].map(c => c.textContent.trim())).toEqual(['Rice', '30', '36', '34']);
     });
 
-    test('one line a row: numbers only (₹/kg is in the header), the first preset with "+N" for the others; no rate is "—"', () => {
+    test('every preset rate, one per line in saved order (owner, 10 Dec); numbers only (₹/kg is in the header); no rate is "—"', () => {
         AppState.items = [{ id: 'x', name: 'Makai', rates: [25, 25.5, 2400], saleRates: [27, 28], wholesaleRates: [] }];
         ItemsManager.renderItemsTable();
         const cells = [...document.querySelector('#itemsViewTableBody tr').cells];
+        const lines = (c) => [...c.querySelectorAll('.rate-line')].map(l => l.textContent);
         expect(cells[0].textContent.trim()).toBe('Makai');
-        expect(cells[1].querySelector('.rate-line').textContent).toBe('25');
-        expect(cells[1].querySelector('.rates-plus').textContent).toBe('+2');
-        expect(cells[1].querySelector('.rate-line').title).toBe('25 · 25.50 · 2,400');
-        expect(cells[2].textContent.trim()).toBe('27+1');
+        expect(lines(cells[1])).toEqual(['25', '25.50', '2,400']);
+        expect(lines(cells[2])).toEqual(['27', '28']);
         expect(cells[3].textContent.trim()).toBe('—');
+        expect(document.querySelector('.rates-plus')).toBeNull();
         expect(cells.map(c => c.textContent).join('')).not.toContain('₹');
     });
 
-    test('the table is Insights\' table: no column fills, no stacked rate lines', () => {
+    test('the table is Insights\' table: no column fills; rates stack one per line, the row grows only as needed', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'css', 'items.css'), 'utf8');
         const tpl = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'templates', 'items.html'), 'utf8');
         expect(tpl).toMatch(/class="table ins-tbl rates-table"/);
         expect(css).not.toMatch(/rates-col-(buy|retail|wholesale)[^{]*\{[^}]*background/);
         expect(css).not.toMatch(/-soft\)/);
-        expect(css).not.toMatch(/\.rate-line\s*\{[^}]*display:\s*block/);
+        expect(css).toMatch(/\.rates-table \.rate-line\s*\{[^}]*display:\s*block/);
+        expect(css).toMatch(/td\.rates-figs,\s*\.rates-page \.rates-table td\.rates-name\s*\{[^}]*vertical-align:\s*top/);
     });
     test.each([
         ['whe', ['Wheat']],
@@ -106,16 +107,34 @@ describe('Rates page (items list)', () => {
         expect(document.getElementById('itemEditOverlay').classList.contains('active')).toBe(false);
     });
 
-    test('a tap opens the item\'s one page (Insights › item) when the role may see it, from Items & rates', () => {
+    test('rates one tap away (owner, 10 Dec): a tap opens the edit sheet; "Item details ›" closes it and opens the item page', () => {
         const openItem = jest.fn();
         window.app = { insights: { openItem } };
         try {
             ItemsManager.renderItemsTable();
             [...document.querySelectorAll('#itemsViewTableBody tr')].find(r => r.cells[0].textContent.trim() === 'Rice').click();
+            expect(openItem).not.toHaveBeenCalled();
+            expect(document.getElementById('itemModalName').value).toBe('Rice');
+            expect(document.getElementById('itemModalDetailsLink').hidden).toBe(false);
+            ItemsManager.openDetails();
             expect(openItem).toHaveBeenCalledWith('item-rice', 'rates');
-            expect(document.getElementById('itemEditOverlay').classList.contains('active')).toBe(false);
+            expect(ItemsManager.currentEditingItemId).toBeNull();
+            // The item page's own Edit rate opens the same sheet, without the link back
+            ItemsManager.openEditModal('item-rice');
+            expect(document.getElementById('itemModalDetailsLink').hidden).toBe(true);
         } finally { delete window.app; }
     });
+
+    test('staff (no rate editing) never get the edit sheet from a tap', () => {
+        AppState.userRole = 'staff';
+        const openItem = jest.fn();
+        window.app = { insights: { openItem } };
+        try {
+            ItemsManager.openItem('item-rice');
+            expect(document.getElementById('itemModalName').value).not.toBe('Rice');
+        } finally { delete window.app; }
+    });
+
     test('clicking a sorted row edits that item (by id, not list position)', async () => {
         const save = jest.spyOn(FirebaseService, 'saveItem').mockResolvedValue(undefined);
         jest.spyOn(UIManager, 'showLoading').mockImplementation(() => {});

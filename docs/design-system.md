@@ -303,12 +303,13 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   (`.search-field`, a `details.menu` ⋯ with Show archived, A–Z order, Export and Import, a dot on ⋯ while an option is on,
   and a tonal `+` icon button for Add item; no row of big buttons), then Insights' own table (`.table.ins-tbl` in a panel;
   `.rates-page` shares the `.ins-tbl` rules in `insights.css`): one line a row, no column fills, the item column sticky
-  (`.rates-name`), numbers only with "₹/kg" once beside Item (`.rates-unit-cap`); a rate cell is the first preset rate
-  (Billing's default) and a muted `+N` (`.rates-plus`, `rateSummary()` in `utils/item-catalog.js`), "—" for none; archived
-  items a `.tag` (row greyed, `.is-archived`); rows focusable with Enter. A tap opens the item's one page (Insights › item,
-  `insights.openItem(id, 'rates')`; ‹ returns to Items & rates): its Rates panel lists every preset per kind in a
-  `.table.ins-mini` with **Edit rate ›**, which, like Stock history, opens the item sheet over the page. A role without the
-  item page gets the sheet. The sheet's rate boxes are plain input-coloured fields (`.rate-group`: `--input-bg`,
+  (`.rates-name`), numbers only with "₹/kg" once beside Item (`.rates-unit-cap`); a rate cell lists every preset rate
+  one per `.rate-line` (block, tight line height) in saved order, the first being Billing's default (owner, 10 Dec; cells top-aligned, a row grows only as needed), "—" for none; archived
+  items a `.tag` (row greyed, `.is-archived`); rows focusable with Enter. A tap opens the item sheet at once (rates one tap away, owner 10 Dec;
+  `ItemsManager.openItem`), whose `#itemModalDetailsLink` **Item details ›** opens the item's one page (Insights › item,
+  `insights.openItem(id, 'rates')`; ‹ returns to Items & rates); staff, who can't edit rates, go straight to that page. The
+  page's Rates panel lists every preset per kind in a `.table.ins-mini` with **Edit rate ›**, which, like Stock history,
+  opens the same sheet over the page (without the details link). The sheet's rate boxes are plain input-coloured fields (`.rate-group`: `--input-bg`,
   `--input-border`, focus ring); only the label carries the kind's dot.
   **Kind colours (one source).** Buy / Retail / Wholesale on data (rate chart lines and their legend, the item page's
   and item sheet's `.kind-dot`) are `--chart-purchase` / `--chart-retail` / `--chart-wholesale` (`variables.css`, light and
