@@ -13,7 +13,7 @@ import { PrinterService } from '../services/printer.js';
 import { Helpers } from '../utils/helpers.js';
 import { KEPT_SERVER_PAYMENT_KEY, normalizeLabourSettings, paymentSplitMessage, formatRate, formatRupees, formatKg, formatWeight, formatAmount } from '../utils/money.js';
 import {
-    autoLabour, bagChecks, buildPaymentSplit, withLineRate, computeLine, computePurchaseTotals, draftLineSum, editSplitFor, paidOnScreen, payableOnScreen,
+    autoLabour, bagChecks, buildPaymentSplit, withLineRate, computeLine, computePurchaseTotals, draftLineSum, editSplitFor, ignoreDiffUnder, paidOnScreen, payableOnScreen,
     paymentSplit, pendingLine, prefillPayment, restInDue, shownAmount, sumWeights, tickRest, validatePaymentSplit
 } from '../utils/calc/billing.js';
 import { showAmount } from '../ui/number-input.js';
@@ -524,7 +524,7 @@ const PurchaseManager = {
             totalPaymentElement.textContent = formatAmount(paidOnScreen(split), 'exact');
         }
         Helpers.syncPaymentTicks(PAY_IDS);
-        Helpers.showSplitRemaining('purchaseSplitRemaining', validatePaymentSplit(this.computeTotals().grandTotal, split));
+        Helpers.showSplitRemaining('purchaseSplitRemaining', validatePaymentSplit(this.computeTotals().grandTotal, split, ignoreDiffUnder(AppState.settings?.checkThresholds)));
         BillChecksUI.schedule('purchase');
     },
 
@@ -766,7 +766,7 @@ const PurchaseManager = {
                 userId: AppState.currentUser ? AppState.currentUser.uid : 'unknown',
                 timestamp: pending.timestamp,
                 enteredAt: pending.enteredAt || pending.timestamp,
-                payment: buildPaymentSplit(split),
+                payment: buildPaymentSplit(split, grandTotal, ignoreDiffUnder(AppState.settings?.checkThresholds)),
                 ...BillChecksUI.billFields(checks)
             };
             

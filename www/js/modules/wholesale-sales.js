@@ -46,7 +46,7 @@ import {
     formatAmount, formatKg, formatRate, formatRupees
 } from '../utils/money.js';
 import {
-    buildPaymentSplit, computeLine, computeWholesaleTotals, draftLineSum, editKeepsMoney, editSplitFor, paidOnScreen, paymentSplit, pendingLine,
+    buildPaymentSplit, computeLine, computeWholesaleTotals, draftLineSum, editIgnoreUnder, editKeepsMoney, editSplitFor, ignoreDiffUnder, paidOnScreen, paymentSplit, pendingLine,
     restInDue, shownAmount, tickRest, typedAmount, validatePaymentSplit, wholesaleLiveProfit, withLineRate
 } from '../utils/calc/billing.js';
 import { askEditReason, BillingManager, commitBillEdit, editCheckContext, syncBillNotes } from './billing.js';
@@ -513,7 +513,7 @@ export class WholesaleSalesManager {
                 ...(unknownCost.length ? { costUnknown: true } : {}),
                 onlinePayment: split.online,
                 cashPayment: split.cash,
-                payment: buildPaymentSplit(split)
+                payment: buildPaymentSplit(split, total, editIgnoreUnder(bill, split, total, ignoreDiffUnder(AppState.settings?.checkThresholds)))
             };
             const updated = {
                 ...bill,
@@ -561,7 +561,7 @@ export class WholesaleSalesManager {
             receivedEl.textContent = formatAmount(paidOnScreen(split), 'exact');
         }
         Helpers.syncPaymentTicks(PAY_IDS);
-        Helpers.showSplitRemaining('wholesaleSplitRemaining', validatePaymentSplit(this.computeTotals().total, split));
+        Helpers.showSplitRemaining('wholesaleSplitRemaining', validatePaymentSplit(this.computeTotals().total, split, ignoreDiffUnder(AppState.settings?.checkThresholds)));
         BillChecksUI.schedule('wholesale');
     }
 
@@ -763,7 +763,7 @@ export class WholesaleSalesManager {
                 // Top-level copies keep readPayment(), the cash drawer and Outstanding in step
                 onlinePayment: online,
                 cashPayment: cash,
-                payment: buildPaymentSplit(split),
+                payment: buildPaymentSplit(split, total, ignoreDiffUnder(AppState.settings?.checkThresholds)),
                 date: pending.date,
                 timestamp: pending.timestamp,
                 enteredAt: pending.enteredAt || pending.timestamp,

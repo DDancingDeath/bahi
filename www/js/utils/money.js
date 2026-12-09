@@ -290,6 +290,19 @@ export function billTotal(bill) {
 }
 
 /**
+ * BILL-IGNORED (BF-IGNORE, D-048): the small difference let through when the bill was saved,
+ * `payment.ignoredDiff` = total − cash − online − due (signed; + paid less, − paid more); 0 when none.
+ * Never a due and never money: profit counts it (`profitOf`), ledgers show the bill net of it.
+ * @param {Bill|null|undefined} bill
+ * @returns {number}
+ */
+export function billIgnoredDiff(bill) {
+    const diff = round2(toMoney(bill?.payment?.ignoredDiff) || 0);
+    // Under ₹100 (the setting's highest amount, as the rules allow); anything else is not a difference the app let through
+    return Math.abs(diff) < 100 ? diff : 0;
+}
+
+/**
  * Whether the bill stores any amount BILL-TOTAL reads (a present 0 counts). Without
  * one the bill's total is unknown: screens show "—", not ₹0 (#80).
  * @param {Bill|null|undefined} bill

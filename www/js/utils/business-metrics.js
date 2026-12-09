@@ -420,6 +420,7 @@ export function moneySummary(input, { from, to }, { detail = false } = {}) {
         M5: s.badDebts,
         M6: { total: s.profit, per100: per100(s.profit) },
         M7: s.labourCut,
+        M27: s.ignoredDiffs,
         M8: { total: s.expenses.personal, count: s.expenses.personalCount },
         M9: s.withdrawn,
         M10: s.afterWithdrawals,

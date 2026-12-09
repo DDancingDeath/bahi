@@ -15,6 +15,7 @@ import { Helpers } from '../utils/helpers.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { LABOUR_PACKAGE_KG_MAX, LABOUR_PACKAGE_KG_MIN, moneyText, normalizeLabourSettings, normalizePackageKg } from '../utils/money.js';
 import { DEFAULT_THRESHOLDS, normalizeThresholds } from '../utils/bill-checks.js';
+import { IGNORE_DIFF_MAX } from '../utils/calc/billing.js';
 import { CHANGED_ELSEWHERE, NEEDS_INTERNET, writeErrorKey } from '../utils/write-conflict.js';
 import { getLang, t } from '../i18n/index.js';
 import { formatTimeOfDay } from '../utils/dates.js';
@@ -612,6 +613,7 @@ export class SettingsManager {
     static renderGroup(view = this.currentView()) {
         if (this.group === 'shop') this.renderShop(view.shop.editable);
         if (this.group === 'billing') {
+            this.renderIgnoreDiff(this.canEditShop());
             PhotoWeights.apply();
             AskAiSetting.apply();
         }
@@ -723,7 +725,8 @@ export class SettingsManager {
         if (!this.canEditShop()) return false;
         const typed = {};
         CHECK_THRESHOLD_FIELDS.forEach(([key]) => { typed[key] = document.getElementById(`settingCheck_${key}`)?.value; });
-        const next = normalizeThresholds(typed);
+        // The ignore-differences row (Billing tools) is saved in the same map: keep it as it is
+        const next = normalizeThresholds({ ...AppState.settings?.checkThresholds, ...typed });
         const previous = normalizeThresholds(AppState.settings?.checkThresholds);
         this.applyChecksLocally(next);
         try {
@@ -787,6 +790,51 @@ export class SettingsManager {
         AppState.settings.checkThresholds = thresholds;
         storeLocalSettings();
         CHECK_THRESHOLD_FIELDS.forEach(([key]) => setField(`settingCheck_${key}`, 'value', thresholds[key]));
+        this.renderIgnoreDiff();
+    }
+
+    /**
+     * Billing tools › "Ignore differences under ₹[5]" (BF-IGNORE, D-048): the switch and the amount,
+     * from settings/app checkThresholds; greyed out for anyone who may not change shop settings.
+     * @param {boolean} [editable]
+     */
+    static renderIgnoreDiff(editable = this.canEditShop()) {
+        const vals = normalizeThresholds(AppState.settings?.checkThresholds);
+        const on = /** @type {?HTMLInputElement} */ (document.getElementById('settingIgnoreDiffOn'));
+        const amount = /** @type {?HTMLInputElement} */ (document.getElementById('settingIgnoreDiffRs'));
+        if (on) { on.checked = vals.ignoreDiffOn; on.disabled = !editable; }
+        if (amount) { amount.value = String(vals.ignoreDiffRs); amount.disabled = !editable || !vals.ignoreDiffOn; }
+    }
+
+    /**
+     * Save the ignore-differences row for everyone (owner, or a manager allowed in Roles & access). The amount is
+     * whole rupees 1–100; anything else is refused with a message and the saved value comes back.
+     * @returns {Promise<boolean>}
+     */
+    static async saveIgnoreDiff() {
+        if (!this.canEditShop()) { this.renderIgnoreDiff(false); return false; }
+        const on = /** @type {?HTMLInputElement} */ (document.getElementById('settingIgnoreDiffOn'))?.checked !== false;
+        const typed = Number(/** @type {?HTMLInputElement} */ (document.getElementById('settingIgnoreDiffRs'))?.value);
+        if (on && !(Number.isInteger(typed) && typed >= 1 && typed <= IGNORE_DIFF_MAX)) {
+            UIManager.showToast(t('msg.settings.ignore_diff_range'), 'warning');
+            this.renderIgnoreDiff();
+            return false;
+        }
+        const previous = normalizeThresholds(AppState.settings?.checkThresholds);
+        const next = normalizeThresholds({ ...previous, ignoreDiffOn: on, ...(on ? { ignoreDiffRs: typed } : {}) });
+        this.applyChecksLocally(next);
+        try {
+            await FirebaseService.saveSharedCheckThresholds(next);
+            noteSettingsChange('bill_checks', previous, next);
+            UIManager.showToast(t('msg.admin.settings_saved_everyone'));
+            return true;
+        } catch (error) {
+            console.error('Saving ignore differences failed:', error);
+            const messageKey = writeErrorKey(error, 'msg.admin.not_saved_everyone_check_internet');
+            UIManager.showToast(t(messageKey));
+            await this.afterRefusedSave(error, () => this.applyChecksLocally(previous));
+            return false;
+        }
     }
 
     /** The shop's UPI ID on this phone (the caller stores the local copy). */

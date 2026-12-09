@@ -73,6 +73,11 @@
   min-width: 0;
 }
 
+/* "Ignore differences under ₹[5]": a narrow amount box in the switch row (BF-IGNORE) */
+.set-toggle > .adorn {
+  flex: 0 0 5.5rem;
+}
+
 .set-panel .set-toggle + .setting-description {
   margin-top: calc(var(--sp-2) * -1);
 }

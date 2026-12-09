@@ -435,7 +435,7 @@ export const StatementsManager = {
         // [label, value, spec ID, permission needed]
         const lines = [
             ['ui.money.sales', m.M1.total, 'M1'], ['ui.money.cogs_minus', m.M2, 'M2', 'profit'], ['ui.money.gross_eq', m.M3.total, 'M3', 'profit'],
-            ['ui.money.business_minus', m.M4.total, 'M4'], ['ui.money.labour_cut_plus', m.M7, 'M7'], ['ui.money.bad_debts_minus', m.M5, 'M5'], [estimate ? 'ui.money.profit_eq_estimate' : 'ui.money.profit_eq', m.M6.total, 'M6', 'profit'],
+            ['ui.money.business_minus', m.M4.total, 'M4'], ['ui.money.labour_cut_plus', m.M7, 'M7'], ['ui.money.bad_debts_minus', m.M5, 'M5'], ...(m.M27 ? [['ui.money.diffs_plus', m.M27, 'M27']] : []), [estimate ? 'ui.money.profit_eq_estimate' : 'ui.money.profit_eq', m.M6.total, 'M6', 'profit'],
             ['ui.money.personal_expenses', m.M8.total, 'M8', 'personalExpenses'], ['ui.money.withdrawals', m.M9, 'M9'],
             ['ui.money.kept', m.M10, 'M10', 'profit'], ['ui.money.money_in', m.M12.total, 'M12'], ['ui.money.money_out', m.M13.total, 'M13'],
             ['ui.money.net_money', m.M14, 'M14'], ['ui.money.bought', m.M16.total, 'M16'],
@@ -513,6 +513,7 @@ export const StatementsManager = {
                 [L('ui.statements.f_labour'), y.labour.net, 'M21'],
                 ...(y.labour.cut ? [[L('ui.money.labour_paid'), y.labour.paid, 'M20', null, 'ins-sub'], [L('ui.money.labour_deducted'), y.labour.cut, 'M7', null, 'ins-sub']] : []),
                 ...(y.badDebts ? [[L('ui.statements.f_bad_debts'), y.badDebts, 'M5']] : []),
+                ...(y.ignoredDiffs ? [[L('ui.statements.f_diffs'), -y.ignoredDiffs, 'M27']] : []),
                 [L('ui.statements.f_total_expenses'), y.expenses, null, null, 'ins-total'],
                 [L(y.estimate ? 'ui.statements.f_net_profit_estimate' : 'ui.statements.f_net_profit'), y.profit, 'M6', 'profit', 'ins-total']
             ]],
@@ -688,7 +689,7 @@ export const StatementsManager = {
             + `<div class="st-ready"><span>${esc(ready)}</span>${infoTipHtml(t('ui.statements.accountant_hint'))}</div>`;
         const blank = (v) => (v === null || v === undefined ? '' : v);
         const noteOf = (r) => (r.entry === 'withdrawal' ? withdrawalNoteText(r.note, 'en') : r.note);
-        const csvRows = rows.map(r => [csvDay(r.t), csvTime(r.t), r.entry, r.billType, r.billNo, r.party, blank(r.total), r.cash, r.online, blank(r.due), blank(r.payment), r.category, noteOf(r)]);
+        const csvRows = rows.map(r => [csvDay(r.t), csvTime(r.t), r.entry, r.billType, r.billNo, r.party, blank(r.total), r.cash, r.online, blank(r.due), blank(r.difference), blank(r.payment), r.category, noteOf(r)]);
         const csvHeader = [...ACCOUNTANT_COLUMNS];
         // Printed: per-entry totals first, then every CSV row in the CSV's columns and order (landscape).
         const col = (k) => csvHeader.indexOf(k);

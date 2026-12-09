@@ -2632,6 +2632,31 @@ function defineSuite(prefix) {
         }
     });
 
+    t('bill create (D-048): a payment difference ignored at the save (ignoredDiff), both ways, bounded', async () => {
+        for (const coll of bills) {
+            const c = as('staff1').collection(coll);
+            const bill = (payment) => ({ userId: 'staff1', total: 3019, payment, clientVersion: 3, createdAt: serverTimestamp(), timestamp: Date.now() });
+            // paid ₹4 less, ₹4 more: cash + online + due + ignoredDiff = the total
+            await assertSucceeds(c.doc('short').set(bill({ cash: 3015, online: 0, due: 0, total: 3015, ignoredDiff: 4 })));
+            await assertSucceeds(c.doc('over').set(bill({ cash: 3023, online: 0, due: 0, total: 3023, ignoredDiff: -4 })));
+            await assertFails(c.doc('overNoDiff').set(bill({ cash: 3023, online: 0, due: 0, total: 3023 })));
+            // under ₹100 either way, and never a non-number
+            await assertFails(c.doc('huge').set(bill({ cash: 5000, online: 0, due: 0, total: 5000, ignoredDiff: -1981 })));
+            await assertFails(c.doc('hidden').set(bill({ cash: 0, online: 0, due: 0, total: 0, ignoredDiff: 3019 })));
+            await assertFails(c.doc('text').set(bill({ cash: 3015, online: 0, due: 0, total: 3015, ignoredDiff: 'x' })));
+        }
+    });
+
+    t('payment edits (D-048): a payment never changes ignoredDiff', async () => {
+        for (const coll of bills) {
+            await seedBill(coll, 'd', { ...dueBill, payment: { ...dueBill.payment, ignoredDiff: 2 } });
+            const ref = as('staff1').collection(coll).doc('d');
+            const pay = paid(40);
+            await assertFails(ref.update({ ...pay, payment: { ...pay.payment, ignoredDiff: 50 } }));
+            await assertSucceeds(ref.update({ ...pay, payment: { ...pay.payment, ignoredDiff: 2 } }));
+        }
+    });
+
     t('bill create (#65): no payments[], paidAt or cleared on a new bill (non-owners)', async () => {
         for (const coll of bills) {
             const c = as('staff1').collection(coll);

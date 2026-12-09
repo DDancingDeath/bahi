@@ -3,7 +3,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // usersCol: 'users' (prod) or 'dev_users'.
     function isApprovedIn(usersCol) {
       let p = /databases/$(database)/documents/$(usersCol)/$(request.auth.uid);
       return request.auth != null && exists(p)
@@ -159,8 +158,9 @@ service cloud.firestore {
         && moneyOrAbsent(d, 'cashPayment') && moneyOrAbsent(d, 'onlinePayment')
         && totalOk(d, 'total') && totalOk(d, 'grandTotal') && totalOk(d, 'amountPayable')
         && totalOk(d, 'billTotal') && totalOk(d, 'saleTotal')
+        && math.abs(p.get('ignoredDiff', 0)) < 100
         && p.get('cash', d.get('cashPayment', 0)) + p.get('online', d.get('onlinePayment', 0))
-           + p.get('writtenOff', 0) + p.get('due', 0)
+           + p.get('writtenOff', 0) + p.get('due', 0) + p.get('ignoredDiff', 0)
            <= (d.get('grandTotal', 0) != 0 ? d.grandTotal
                : d.get('amountPayable', 0) != 0 ? d.amountPayable
                : d.get('total', 0) != 0 ? d.total
@@ -182,7 +182,7 @@ service cloud.firestore {
     function paymentMoneyOk(changed, p, rp, before) {
       return moneyOk(p.get('cash', null)) && moneyOk(p.get('online', null)) && moneyOk(p.get('due', null))
         && moneyOrAbsent(p, 'writtenOff') && moneyOrAbsent(p, 'total')
-        && rp is map && before != null
+        && rp is map && before != null && p.get('ignoredDiff', 0) == rp.get('ignoredDiff', 0)
         && entryMatches(
              p.cash - rp.get('cash', resource.data.get('cashPayment', 0)),
              p.online - rp.get('online', resource.data.get('onlinePayment', 0)),

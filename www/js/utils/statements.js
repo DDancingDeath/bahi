@@ -8,7 +8,7 @@
  */
 
 import { billsInRange, profitOf } from './finance-calc.js';
-import { activeBills, activeExpenses, activityBills, billLabour, billTotal, isOpeningRecord, isOnlineExpense, isPersonalExpense, openingAmount, outstandingDue, readLineItem, round2, soldBelowCost } from './money.js';
+import { activeBills, activeExpenses, activityBills, billIgnoredDiff, billLabour, billTotal, isOpeningRecord, isOnlineExpense, isPersonalExpense, openingAmount, outstandingDue, readLineItem, round2, soldBelowCost } from './money.js';
 import { saleTimePayment, entryParts, entryTime, dueEvents } from './due-payments.js';
 import { collectEvents, createItemKeyResolver, replayWithValues, eventTime } from './stock-replay.js';
 import { partyNameKey } from './parties.js';
@@ -19,7 +19,7 @@ import { isLabourExpense } from './labour.js';
 
 /**
  * @typedef {{t: ?number, kind: string, billNo: string, party: string, amount: number, cash: number, online: number, due: number, note: string,
- *   category?: string, memo?: string}} DayRow
+ *   category?: string, memo?: string, diff?: number}} DayRow
  */
 
 const num = (/** @type {*} */ v) => {
@@ -52,7 +52,8 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
     const addBills = (/** @type {?Array<Rec>|undefined} */ list, /** @type {string} */ kind) => billsInRange(list || [], from, to).forEach(b => {
         const p = saleTimePayment(b);
         const total = billTotal(b);
-        rows.push({ t: timeOf(b), kind, billNo: billNo(b), party: partyOf(b), amount: total, cash: p.cash, online: p.online, due: round2(Math.max(0, total - p.cash - p.online)), note: '' });
+        const diff = billIgnoredDiff(b);
+        rows.push({ t: timeOf(b), kind, billNo: billNo(b), party: partyOf(b), amount: total, cash: p.cash, online: p.online, due: round2(Math.max(0, total - diff - p.cash - p.online)), diff, note: '' });
         if (kind === 'purchase') { totals.purchases += total; totals.purchaseCount++; } else { totals.sales += total; totals.salesCount++; }
     });
     addBills(src.purchases, 'purchase');
@@ -92,7 +93,7 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
 }
 
 /** English column keys of the accountant CSV (ST6); the headers are always English. */
-export const ACCOUNTANT_COLUMNS = Object.freeze(['date', 'time', 'entry', 'bill_type', 'bill_no', 'party', 'bill_total', 'cash', 'online', 'due', 'payment_amount', 'category', 'note']);
+export const ACCOUNTANT_COLUMNS = Object.freeze(['date', 'time', 'entry', 'bill_type', 'bill_no', 'party', 'bill_total', 'cash', 'online', 'due', 'difference', 'payment_amount', 'category', 'note']);
 
 /** @typedef {'bill'|'payment_received'|'payment_made'|'expense'|'personal_expense'|'withdrawal'} AccountantEntry */
 
@@ -104,14 +105,14 @@ const ACCOUNTANT_KINDS = {
 
 /**
  * Accountant CSV (ST6): the day book's rows (ST1) of [from, to) for the accountant: one per bill
- * (BILL-TOTAL, paid with the bill BILL-AT-SAVE, due at the bill), one per due payment made in it
+ * (BILL-TOTAL, paid with the bill BILL-AT-SAVE, due at the bill, the difference ignored at the save BILL-IGNORED), one per due payment made in it
  * (DUE-PAY), one per expense (business by its M4 category, personal) and one per withdrawal (out of
  * the business, not an expense). Money out of an expense or withdrawal is in `payment`.
  * @param {Rec} src {purchases, wholesaleSales, retailSales, expenses, withdrawals}
  * @param {{from: number, to: number}} range
  * @param {{sessions?: Array<Rec>, personal?: boolean}} [opts] personal: false leaves personal expenses out
  * @returns {Array<{t: ?number, entry: AccountantEntry, billType: string, billNo: string, party: string,
- *   total: ?number, cash: number, online: number, due: ?number, payment: ?number, category: string, note: string}>}
+ *   total: ?number, cash: number, online: number, due: ?number, difference: ?number, payment: ?number, category: string, note: string}>}
  */
 export function accountantLines(src, range, { sessions = [], personal = true } = {}) {
     return dayBook(src, range, { sessions, personal }).rows
@@ -120,7 +121,7 @@ export function accountantLines(src, range, { sessions = [], personal = true } =
             const bill = ACCOUNTANT_KINDS[r.kind] === 'bill';
             return {
                 t: r.t, entry: ACCOUNTANT_KINDS[r.kind], billType: bill ? r.kind : '', billNo: r.billNo, party: r.party,
-                total: bill ? r.amount : null, cash: r.cash, online: r.online, due: bill ? r.due : null, payment: bill ? null : r.amount,
+                total: bill ? r.amount : null, cash: r.cash, online: r.online, due: bill ? r.due : null, difference: bill ? (r.diff || 0) : null, payment: bill ? null : r.amount,
                 category: r.category || '', note: r.memo || ''
             };
         });
@@ -161,7 +162,8 @@ function billEntries(b) {
         balance = openingAmount(b);
         entries.push({ t, kind: 'opening', billNo: billNo(b), debit: balance, credit: 0 });
     } else {
-        const total = billTotal(b);
+        // The bill net of a difference ignored at the save (BILL-IGNORED, D-048): never owed
+        const total = round2(billTotal(b) - billIgnoredDiff(b));
         const p = saleTimePayment(b);
         entries.push({ t, kind: 'bill', billNo: billNo(b), debit: total, credit: 0 });
         if (p.cash + p.online > 0) entries.push({ t, kind: 'paidAtBill', billNo: billNo(b), debit: 0, credit: round2(p.cash + p.online) });
@@ -219,7 +221,7 @@ export function periodIsEmpty(m) {
  * @param {{dues?: ?{receivable: number, payable: number}}} [opts] dues at the year end (duesAt / O3, O4)
  * @returns {{sales: number, purchases: number, openingStock: ?number, closingStock: ?number, cogs: ?number, gross: ?number,
  *   categories: Array<{category: string, total: number, count: number}>, labour: {paid: number, cut: number, net: number},
- *   badDebts: number, expenses: number, profit: ?number, estimate: boolean, personal: number, withdrawals: number,
+ *   badDebts: number, ignoredDiffs: number, expenses: number, profit: ?number, estimate: boolean, personal: number, withdrawals: number,
  *   dues: ?{receivable: number, payable: number}, empty: boolean}}
  */
 export function yearStatement(m, { dues = null } = {}) {
@@ -231,13 +233,15 @@ export function yearStatement(m, { dues = null } = {}) {
     // Profit's labour cost (M21, D-038): paid to labourers (in M4) − cut from the bills (M7, added back by profitOf).
     const cut = round2(num(m.M7));
     const labour = { paid, cut, net: round2(paid - cut) };
-    const expenses = round2(categories.reduce((a, c) => a + num(c.total), 0) + labour.net + num(m.M5));
+    // Payment differences ignored at the save (M27, D-048): + lowers the expenses (paid less on purchases)
+    const ignoredDiffs = round2(num(m.M27));
+    const expenses = round2(categories.reduce((a, c) => a + num(c.total), 0) + labour.net + num(m.M5) - ignoredDiffs);
     return {
         sales: m.M1.total, purchases: m.M16.total,
         openingStock: m.M17 ? m.M17.opening : null, closingStock: m.M17 ? m.M17.closing : null,
         cogs: m.M2 ?? null, gross: m.M3.total ?? null,
-        categories, labour, badDebts: num(m.M5), expenses,
-        profit: profitOf({ grossProfit: m.M3.total, business: m.M4.total, badDebts: m.M5, labourCut: m.M7 }), estimate: (m.caveats || []).some((/** @type {Rec} */ c) => c.key === 'uncosted'),
+        categories, labour, badDebts: num(m.M5), ignoredDiffs, expenses,
+        profit: profitOf({ grossProfit: m.M3.total, business: m.M4.total, badDebts: m.M5, labourCut: m.M7, ignoredDiffs }), estimate: (m.caveats || []).some((/** @type {Rec} */ c) => c.key === 'uncosted'),
         personal: num(m.M8.total), withdrawals: num(m.M9), dues, empty: periodIsEmpty(m)
     };
 }
@@ -544,7 +548,7 @@ export function exportLines(src, items, { from, to }) {
                     item: it?.name || String(l.name || ''), qty: v.qty, rate: v.rate, lineAmount: round2(v.total),
                     labour: round2(share), amount: round2(v.total - share),
                     billTotal: i === 0 ? total : '', cash: i === 0 ? p.cash : '', online: i === 0 ? p.online : '',
-                    due: i === 0 ? round2(Math.max(0, total - p.cash - p.online)) : ''
+                    due: i === 0 ? round2(Math.max(0, total - billIgnoredDiff(b) - p.cash - p.online)) : ''
                 });
             });
             const rest = round2(total - used);

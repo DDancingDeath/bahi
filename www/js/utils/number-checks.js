@@ -7,7 +7,7 @@
  * @module utils/number-checks
  */
 
-import { readPayment, billTotal, round2, isOpeningRecord, activeBills, legacyDue } from './money.js';
+import { readPayment, billIgnoredDiff, billTotal, round2, isOpeningRecord, activeBills, legacyDue } from './money.js';
 import { saleTimePayment, entryParts } from './due-payments.js';
 import { collectEvents, createItemKeyResolver, purchaseLineValue, replayEvents } from './stock-replay.js';
 import { parseAnyBillDate } from './dates.js';
@@ -70,7 +70,7 @@ const eachBill = (/** @type {Rec} */ data, /** @type {BillVisitor} */ fn) => BIL
 const eachActivityBill = (/** @type {Rec} */ data, /** @type {BillVisitor} */ fn) => eachBill(data, (b, kind) => { if (!isOpeningRecord(b)) fn(b, kind); });
 
 /**
- * AC2: cash + online + due (+ written off) = bill total, within ₹1.
+ * AC2: cash + online + due (+ written off, + a difference ignored at the save) = bill total, within ₹1.
  * @param {Rec} data
  * @returns {Rec}
  */
@@ -83,7 +83,7 @@ export function checkBillSplit(data) {
         const p = readPayment(bill);
         const total = billTotal(bill);
         const writtenOff = Number(bill?.payment?.writtenOff) || 0;
-        const entered = round2(p.cash + p.online + p.due + writtenOff);
+        const entered = round2(p.cash + p.online + p.due + writtenOff + billIgnoredDiff(bill));
         if (Math.abs(total - entered) > NUMBER_CHECK_TOLERANCE) {
             rows.push({ ref: billRef(bill, kind), expected: total, actual: entered, diff: round2(total - entered) });
         }

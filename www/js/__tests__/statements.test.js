@@ -484,7 +484,7 @@ describe('Statements page', () => {
         expect(lines[2]).toMatch(/^Exported,"\d{2}-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{4}, \d{2}:\d{2}"$/);
         expect(lines[3]).toBe('');
         expect(saved[0].blob.text).not.toMatch(/Asha|^By,/m);
-        expect(lines[4]).toBe('date,time,entry,bill_type,bill_no,party,bill_total,cash,online,due,payment_amount,category,note');
+        expect(lines[4]).toBe('date,time,entry,bill_type,bill_no,party,bill_total,cash,online,due,difference,payment_amount,category,note');
         const rows = lines.slice(5).filter(Boolean);
         expect(rows.length).toBeGreaterThan(0);
         rows.forEach(l => expect(l).toMatch(/^\d{2}-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{4},\d{2}:\d{2},/));

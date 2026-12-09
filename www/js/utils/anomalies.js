@@ -20,7 +20,7 @@
  */
 
 import { evaluateBill, evaluateCashCount, evaluateStockAdjustment, isEntryIssue, normalizeThresholds } from './bill-checks.js';
-import { activityBills, billTotal, isPersonalExpense, readLineItem, readPayment, round2, toMoney, formatKg, formatRupees, screenKgText, screenMoneyText, screenRateText } from './money.js';
+import { activityBills, billIgnoredDiff, billTotal, isPersonalExpense, readLineItem, readPayment, round2, toMoney, formatKg, formatRupees, screenKgText, screenMoneyText, screenRateText } from './money.js';
 import { formatTimeOfDay, parseAnyBillDate, toJsDate } from './dates.js';
 import { isNotCounted } from './cash-session.js';
 import { cleanText } from './due-reminder.js';
@@ -433,7 +433,9 @@ function recheckBill(bill, kind, ts, earlier, base) {
             items: Array.isArray(bill.items) ? bill.items : [],
             total: billTotal(bill),
             // A write-off moves due to payment.writtenOff; it is still part of the split
+            // (as is a difference ignored at the save, BILL-IGNORED, which is never a due)
             payment: { cash: pay.cash, online: pay.online, due: round2(pay.due + writtenOff) },
+            ignoredDiff: billIgnoredDiff(bill),
             partyName: billParty(bill),
             date: bill.date,
             enteredAt: ts

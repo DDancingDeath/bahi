@@ -14,7 +14,7 @@
  * @module utils/calc/billing
  */
 
-import { billLabour, billLineTotal, billTotal, normalizeLabourSettings, readLineItem, readPayment, round2, toMoney } from '../money.js';
+import { billIgnoredDiff, billLabour, billLineTotal, billTotal, normalizeLabourSettings, readLineItem, readPayment, round2, toMoney } from '../money.js';
 
 /**
  * How each rounding policy rounds a value. rupee is half-up on the amount in
@@ -689,12 +689,19 @@ export function paidOnScreen(split) {
 }
 
 /**
- * BF-SAVE: the bill's `payment` object.
+ * BF-SAVE: the bill's `payment` object. With the bill total and an ignore limit (BF-IGNORE, D-048), a
+ * difference that was let through is kept as `ignoredDiff` (total − cash − online − due, signed), so
+ * cash + online + due + ignoredDiff = the total.
  * @param {{online: number, cash: number, due: number}} split - from paymentSplit()
- * @returns {{online: number, cash: number, due: number, total: number}}
+ * @param {?number} [total] - bill total
+ * @param {number} [ignoreUnder] - ignoreDiffUnder() of the shop's settings
+ * @returns {{online: number, cash: number, due: number, total: number, ignoredDiff?: number}}
  */
-export function buildPaymentSplit({ online, cash, due }) {
-    return { online, cash, due, total: roundFor('payment', online + cash + due) };
+export function buildPaymentSplit({ online, cash, due }, total = null, ignoreUnder = 0) {
+    const payment = { online, cash, due, total: roundFor('payment', online + cash + due) };
+    if (total === null || total === undefined) return payment;
+    const { ignored } = validatePaymentSplit(total, { cash, online, due }, ignoreUnder);
+    return ignored ? { ...payment, ignoredDiff: ignored } : payment;
 }
 
 /**
@@ -728,17 +735,58 @@ export function tickRest(type, total, split) {
 /** BF-SPLIT: allowed gap (₹) between cash + online + due and the bill total. */
 export const SPLIT_TOLERANCE = 1;
 
+/** BF-IGNORE (D-048): "Ignore differences under ₹5" unless the shop set another amount. */
+export const IGNORE_DIFF_DEFAULT = 5;
+/** BF-IGNORE: the highest amount the setting takes (₹). */
+export const IGNORE_DIFF_MAX = 100;
+
 /**
- * BF-SPLIT: cash + online + due adds up to the bill total (within ₹1).
+ * BF-IGNORE (D-048): the amount (₹) under which cash + online + due may differ from the bill total and the
+ * bill still saves; 0 when the shop switched it off. From settings/app `checkThresholds`: `ignoreDiffOn`
+ * (false = off) and `ignoreDiffRs` (whole rupees 1–100, else IGNORE_DIFF_DEFAULT).
+ * @param {?{ignoreDiffOn?: boolean, ignoreDiffRs?: *}} [thresholds]
+ * @returns {number}
+ */
+export function ignoreDiffUnder(thresholds) {
+    if (thresholds?.ignoreDiffOn === false) return 0;
+    const n = Number(thresholds?.ignoreDiffRs);
+    return Number.isInteger(n) && n >= 1 && n <= IGNORE_DIFF_MAX ? n : IGNORE_DIFF_DEFAULT;
+}
+
+/**
+ * BF-IGNORE for an edit: the limit to check and save it with. An edit that keeps the bill's total and its cash / online /
+ * due keeps its stored difference (BILL-IGNORED), whatever the setting is now.
+ * @param {?Object} bill - the bill being edited (none for a new bill)
+ * @param {{cash?: number, online?: number, due?: number}} split - as typed
+ * @param {number} total - the new bill total
+ * @param {number} ignoreUnder - ignoreDiffUnder() of the shop's settings
+ * @returns {number}
+ */
+export function editIgnoreUnder(bill, split, total, ignoreUnder) {
+    if (!bill) return ignoreUnder;
+    const p = readPayment(bill);
+    const same = round2(p.cash) === round2(split.cash || 0) && round2(p.online) === round2(split.online || 0)
+        && round2(p.due) === round2(split.due || 0) && Math.abs(billTotal(bill) - (toMoney(total) || 0)) < 0.01;
+    const stored = same ? Math.abs(billIgnoredDiff(bill)) : 0;
+    return stored ? Math.max(ignoreUnder, round2(stored + 0.01)) : ignoreUnder;
+}
+
+/**
+ * BF-SPLIT: cash + online + due adds up to the bill total (within ₹1). BF-IGNORE: with `ignoreUnder` > 0, a
+ * difference whose size is under it is accepted too (strictly less: ₹5 is not under ₹5), and `ignored` is that
+ * difference when it is a rupee or more (0 otherwise).
  * @param {number} total - bill total
  * @param {{cash?: number, online?: number, due?: number}} split
- * @returns {{ok: boolean, entered: number, difference: number}} difference = total − entered
+ * @param {number} [ignoreUnder=0] - ignoreDiffUnder(); 0 = nothing is ignored
+ * @returns {{ok: boolean, entered: number, difference: number, ignored: number}} difference = total − entered
  *   (positive: amount still to allocate; negative: entered too much)
  */
-export function validatePaymentSplit(total, { cash = 0, online = 0, due = 0 } = {}) {
+export function validatePaymentSplit(total, { cash = 0, online = 0, due = 0 } = {}, ignoreUnder = 0) {
     const entered = round2((toMoney(cash) || 0) + (toMoney(online) || 0) + (toMoney(due) || 0));
     const difference = round2((toMoney(total) || 0) - entered);
-    return { ok: Math.abs(difference) <= SPLIT_TOLERANCE, entered, difference };
+    const size = Math.abs(difference);
+    const ignore = ignoreUnder > 0 && size >= 1 && size < ignoreUnder;
+    return { ok: size <= SPLIT_TOLERANCE || ignore, entered, difference, ignored: ignore ? difference : 0 };
 }
 
 /**
@@ -1035,7 +1083,9 @@ export const BILLING_SPEC = Object.freeze({
     paidOnScreen: 'BF-PAID',
     entryAmount: 'MONEY-ROUND',
     meterAmount: 'RENT-7',
-    buildPaymentSplit: 'BF-SAVE',
+    buildPaymentSplit: 'BF-SAVE, BF-IGNORE',
+    ignoreDiffUnder: 'BF-IGNORE',
+    editIgnoreUnder: 'BF-IGNORE',
     hasPaise: 'MONEY-ROUND',
     settleSplit: 'BF-SAVE, DUE-CHECK',
     editedPaymentSplit: 'BF-SAVE',
@@ -1044,7 +1094,7 @@ export const BILLING_SPEC = Object.freeze({
     prefillPayment: 'BF-FILL',
     tickRest: 'BF-FILL',
     restInDue: 'BF-FILL',
-    validatePaymentSplit: 'BF-SPLIT',
+    validatePaymentSplit: 'BF-SPLIT, BF-IGNORE',
     validateDuePayment: 'DUE-CHECK',
     partAsSaved: 'DUE-FIFO',
     allocateOldestFirst: 'DUE-FIFO',

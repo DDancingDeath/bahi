@@ -5,7 +5,7 @@
  * (#160: these cases kill the mutants the oracle suites let through).
  */
 import {
-    billFields, billsInRange, computeFinanceSummary, pickReplayBase, profitByDay, stockMovement,
+    billFields, billsInRange, computeFinanceSummary, pickReplayBase, profitByDay, profitOf, stockMovement,
     STOCK_CHECK_TOLERANCE
 } from '../utils/finance-calc.js';
 
@@ -369,6 +369,24 @@ describe('computeFinanceSummary: one week of a shop (F1–F8, F11)', () => {
         const days = profitByDay(d, t => new Date(t).getDate());
         expect(days).toEqual({ 6: -270, 7: 40, 8: 20, 9: -10 });
         expect(Object.values(days).reduce((a, b) => a + b, 0)).toBe(s.profit);
+    });
+
+    test('D-048: payment differences ignored at the save count in profit (purchase paid less +, sale paid less −), never as a due', () => {
+        const base = week();
+        const sources = shop();
+        // P2 (₹160) paid ₹156 cash, R1 (₹100) paid ₹97: both saved with no due
+        sources.purchases[2].payment = { cash: 156, online: 0, due: 0, ignoredDiff: 4 };
+        sources.retailSales[0].payment = { cash: 97, online: 0, due: 0, ignoredDiff: 3 };
+        const s = week({ sources, detail: true });
+        expect(s.ignoredDiffs).toBe(1);
+        expect(s.profit).toBe(base.profit + 1);
+        expect(s.sales).toEqual(base.sales);
+        expect(s.cash.receivedAtSale).toBe(base.cash.receivedAtSale - 3);
+        expect(s.cash.paidAtPurchase).toBe(base.cash.paidAtPurchase + 156);
+        expect(s.detail.ignoredDiffs.map(r => [r.key, r.amount])).toEqual([['diff:purchase:p2', 4], ['diff:retail:r1', -3]]);
+        const days = profitByDay(s.detail, t => new Date(t).getDate());
+        expect(Object.values(days).reduce((a, b) => a + b, 0)).toBe(s.profit);
+        expect(profitOf({ grossProfit: 100, business: 10, badDebts: 0, labourCut: 0, ignoredDiffs: -4 })).toBe(86);
     });
 
     test('a bill with no lines is one "rest" row of its whole total', () => {

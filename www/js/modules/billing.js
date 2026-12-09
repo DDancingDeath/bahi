@@ -17,7 +17,7 @@ import { PrinterService } from '../services/printer.js';
 import { AuditService } from '../services/audit.js';
 import { Helpers } from '../utils/helpers.js';
 import { billLabour, isActiveBill, readPayment, sumMoney, formatRupees } from '../utils/money.js';
-import { buildPaymentSplit, computeRetailTotals, editKeepsMoney } from '../utils/calc/billing.js';
+import { buildPaymentSplit, computeRetailTotals, editIgnoreUnder, editKeepsMoney, ignoreDiffUnder } from '../utils/calc/billing.js';
 import { BillChecksUI, clearFieldError, warningsNoticeHtml } from '../ui/bill-highlight.js';
 import { bindPartySuggest } from '../ui/party-suggest.js';
 import { findBillIndex } from '../utils/history-window.js';
@@ -2060,7 +2060,7 @@ const BillingManager = {
                     amountPayable: grandTotal,
                     onlinePayment: split.online,
                     cashPayment: split.cash,
-                    payment: buildPaymentSplit(split)
+                    payment: buildPaymentSplit(split, grandTotal, editIgnoreUnder(bill, split, grandTotal, ignoreDiffUnder(AppState.settings?.checkThresholds)))
                 };
                 const updatedBill = {
                     ...bill,
@@ -2121,7 +2121,7 @@ const BillingManager = {
                     totalPackets: totalPackets,
                     onlinePayment: saleSplit.online,
                     cashPayment: saleSplit.cash,
-                    payment: buildPaymentSplit(saleSplit)
+                    payment: buildPaymentSplit(saleSplit, salesTotal, editIgnoreUnder(bill, saleSplit, salesTotal, ignoreDiffUnder(AppState.settings?.checkThresholds)))
                 };
                 const updatedSale = {
                     ...bill,

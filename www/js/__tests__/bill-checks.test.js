@@ -7,6 +7,7 @@ import {
     DEFAULT_THRESHOLDS, normalizeThresholds, evaluateBill, saveGate, bannerText, canOverride,
     toFlags, toOverrides, buildCheckContext, stockCreditFor, evaluateCashCount, evaluateStockAdjustment, isEntryIssue
 } from '../utils/bill-checks.js';
+import { billIgnoredDiff } from '../utils/money.js';
 
 const NOW = new Date(2026, 9, 22, 12, 0, 0).getTime(); // 22 Oct 2026 12:00 IST
 const RICE = { id: 'rice', name: 'Rice', hindiName: 'चावल', saleRates: [40], wholesaleRates: [38], rates: [30] };
@@ -51,14 +52,14 @@ describe('thresholds', () => {
         expect(DEFAULT_THRESHOLDS).toEqual({
             oversellBlockKg: 5, rateMultiple: 2, duplicateWindowSec: 120, maxFutureMin: 60,
             backdateDays: 1, cashOkRs: 50, cashHighRs: 200, stockAdjustFlagKg: 20,
-            deniedCount: 3, deniedWindowMin: 10
+            deniedCount: 3, deniedWindowMin: 10, ignoreDiffRs: 5
         });
     });
 
     test('blank, zero, negative or junk values fall back; valid ones win', () => {
         expect(normalizeThresholds({ rateMultiple: '3', oversellBlockKg: 0, cashOkRs: -1, maxFutureMin: 'x' }))
-            .toEqual({ ...DEFAULT_THRESHOLDS, rateMultiple: 3 });
-        expect(normalizeThresholds(undefined)).toEqual(DEFAULT_THRESHOLDS);
+            .toEqual({ ...DEFAULT_THRESHOLDS, ignoreDiffOn: true, rateMultiple: 3 });
+        expect(normalizeThresholds(undefined)).toEqual({ ...DEFAULT_THRESHOLDS, ignoreDiffOn: true });
     });
 });
 
@@ -249,6 +250,32 @@ describe('payment and name (moved from the save paths, behaviour unchanged)', ()
         const issue = find(evaluateBill(draft({ payment: { cash: 300 } }), ctx()), 'payment-split');
         expect(issue.en).toBe('Cash + Online + Due is ₹100 less than the bill total. Add ₹100 to Cash, Online or Due.');
         expect(issue.hi).toContain('₹100 कम');
+    });
+
+    test('BF-IGNORE (D-048): a difference under ₹5 does not block (Print enabled); ₹5, or switched off, blocks', () => {
+        expect(ids(evaluateBill(draft({ payment: { cash: 396 } }), ctx()))).toEqual([]);
+        expect(ids(evaluateBill(draft({ payment: { cash: 404 } }), ctx()))).toEqual([]);
+        expect(ids(evaluateBill(draft({ payment: { cash: 395 } }), ctx()))).toEqual(['payment-split']);
+        expect(ids(evaluateBill(draft({ payment: { cash: 396 } }), ctx({ thresholds: { ignoreDiffOn: false } })))).toEqual(['payment-split']);
+        expect(ids(evaluateBill(draft({ payment: { cash: 391 } }), ctx({ thresholds: { ignoreDiffRs: 10 } })))).toEqual([]);
+        expect(saveGate(evaluateBill(draft({ kind: 'purchase', payment: { cash: 396 } }), ctx({ kind: 'purchase' }))).hardBlocks).toEqual([]);
+    });
+
+    test('BF-IGNORE: an edit keeping the stored split keeps its difference, even switched off; a stored value of ₹100 or more is not one', () => {
+        const was = { id: 'b1', total: 400, payment: { cash: 396, online: 0, due: 0, ignoredDiff: 4 } };
+        const off = ctx({ thresholds: { ignoreDiffOn: false } });
+        const edit = (cash) => draft({ isEdit: true, id: 'b1', editingBill: was, payment: { cash } });
+        expect(ids(evaluateBill(edit(396), off))).not.toContain('payment-split');
+        expect(ids(evaluateBill(edit(397), off))).toContain('payment-split');
+        // a saved bill re-checked (anomalies): its stored difference is no due, so no name is needed
+        expect(ids(evaluateBill(draft({ payment: { cash: 397 }, ignoredDiff: 3 }), off))).toEqual([]);
+        expect(billIgnoredDiff({ payment: { ignoredDiff: -4 } })).toBe(-4);
+        expect(billIgnoredDiff({ payment: { ignoredDiff: 3019 } })).toBe(0);
+    });
+
+    test('the switch and amount survive normalising; junk amounts fall back to ₹5', () => {
+        expect(normalizeThresholds({ ignoreDiffOn: false, ignoreDiffRs: 20 })).toMatchObject({ ignoreDiffOn: false, ignoreDiffRs: 20 });
+        expect(normalizeThresholds({ ignoreDiffRs: 500 })).toMatchObject({ ignoreDiffOn: true, ignoreDiffRs: 5 });
     });
 
     test('blocks come before warnings, in the old save order', () => {
