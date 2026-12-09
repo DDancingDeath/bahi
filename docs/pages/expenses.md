@@ -5,7 +5,8 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [expens
 Business and personal expenses, each with a date (today by default, never in the
 future) and cash or online. Only the owner and roles allowed in Roles & access see
 the personal **entries** (off for managers and members until the owner turns it on); everyone who opens Today still sees the day's personal
-total and count (T5), and the cash drawer counts them (C3).
+total and count (T5), and the cash drawer counts them (C3). Managers and members add their own personal
+expenses from Today › Personal exp. and see only their own there.
 
 The form shows Expense type, Person name and Amount, then one closed row with the date, how it
 was paid and any remarks ("Today · Cash"); tap it to change them. It opens by itself when the date

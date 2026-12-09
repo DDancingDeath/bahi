@@ -6,8 +6,11 @@
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { AppState } from '../utils/state.js';
 import { createFakeFirestore } from './__mocks__/fake-firestore.js';
-import { canReadPersonalExpenses, dayDocTotals, personalDayFixes, personalDaysFromRows, personalForDay, personalOnlineFromRows } from '../utils/personal-expenses.js';
+import { canAddPersonalExpenses, canReadPersonalExpenses, dayDocTotals, personalDayFixes, personalDaysFromRows, personalForDay, personalOnlineFromRows } from '../utils/personal-expenses.js';
 import { toLocalISODate } from '../utils/dates.js';
+import { drawerDay, expectedCash } from '../utils/calc/cash.js';
+import { personalDayCache } from '../firebase/repos/expenses.js';
+import { computeFinanceSummary } from '../utils/finance-calc.js';
 
 const settle = async (fake, rounds = 10) => {
     for (let i = 0; i < rounds; i++) await fake.settle();
@@ -27,6 +30,15 @@ describe('personal expense helpers', () => {
         expect(canReadPersonalExpenses('staff', PERSONAL_ON)).toBe(true);
         expect(canReadPersonalExpenses('staff', { ...PERSONAL_ON, staff: { personalExpenses: false, personalExpensesChosen: true } })).toBe(false);
         expect(canReadPersonalExpenses('manager', { ...PERSONAL_ON, staff: { personalExpenses: false } })).toBe(true);
+    });
+
+    test('who adds them (D-068): Add own personal expenses is on by default; Personal expenses (see all) implies it', () => {
+        expect(canAddPersonalExpenses('owner', undefined)).toBe(true);
+        expect(canAddPersonalExpenses('staff', undefined)).toBe(true);
+        expect(canAddPersonalExpenses('manager', undefined)).toBe(true);
+        expect(canAddPersonalExpenses('staff', { staff: { personalAdd: false } })).toBe(false);
+        expect(canAddPersonalExpenses('staff', { staff: { personalAdd: false, personalExpenses: true, personalExpensesChosen: true } })).toBe(true);
+        expect(canReadPersonalExpenses('staff', undefined)).toBe(false);
     });
 
     test('day docs: one key per expense; totals are the sum; fixes set or remove keys', () => {
@@ -89,6 +101,7 @@ describe('FirebaseService personal expenses (#98)', () => {
     });
 
     afterEach(() => {
+        personalDayCache.clear();
         FirebaseService.cleanup();
         jest.restoreAllMocks();
         delete global.firebase;
@@ -253,6 +266,41 @@ describe('FirebaseService personal expenses (#98)', () => {
         await settle(fake);
         expect(FirebaseService.personalRowsLoaded()).toBe(false);
         expect(AppState.expensesHistory.map(e => e.id)).toEqual(['b1']);
+    });
+
+    test('a member who may only add their own (D-068): saved with its day key, out of memory; the drawer drops by the cash part, profit unchanged', async () => {
+        fake.seed('personalExpenses', [{ id: 'other', amount: 500, category: 'personal', date, day: today, timestamp: NOW, userId: 'u2' }]);
+        fake.seed('personalExpenseDays', [{ id: today, amounts: { other: 500 }, online: {} }]);
+        fake.seed('expenses', [{ id: 'b1', amount: 20, category: 'business', date, timestamp: NOW, userId: 'u2' }]);
+        await open('staff');
+        expect(FirebaseService.personalRowsLoaded()).toBe(false);
+        const cash = FirebaseService.startSaveExpense({ type: 'Vegetables', amount: 80, category: 'personal', date, paymentMode: 'cash' });
+        await cash.committed;
+        const online = FirebaseService.startSaveExpense({ type: 'Milk', amount: 30, category: 'personal', date, paymentMode: 'online' });
+        await online.committed;
+        await settle(fake);
+        expect(fake.raw('personalExpenses').get(cash.record.id)).toMatchObject({ amount: 80, userId: 'u1', day: today, category: 'personal' });
+        expect(fake.raw('personalExpenseDays').get(today).amounts).toEqual({ other: 500, [cash.record.id]: 80, [online.record.id]: 30 });
+        // never in memory: Today and the drawer count it once, from the day total
+        expect(AppState.expensesHistory.map(e => e.id)).toEqual(['b1']);
+        const dayDoc = await FirebaseService.loadPersonalExpenseDay(today, { maxAgeMs: 0 });
+        expect(dayDoc).toMatchObject({ total: 610, count: 3, online: 30 });
+        const session = { date: today, openingCash: 1000, duePayments: [], deposits: [] };
+        const before = drawerDay({ date: today, expenses: AppState.expensesHistory, session, personalReadable: false, personalDay: { total: 500, count: 1, online: 0 } });
+        const after = drawerDay({ date: today, expenses: AppState.expensesHistory, session, personalReadable: false, personalDay: dayDoc });
+        expect(after.personalExpenses - before.personalExpenses).toBe(80);
+        expect(after.businessExpenses).toBe(before.businessExpenses);
+        expect(expectedCash(session, before) - expectedCash(session, after)).toBe(80);
+        // their own entries of the day only
+        expect((await FirebaseService.myPersonalExpenses(today)).map(e => e.id).sort()).toEqual([cash.record.id, online.record.id].sort());
+        // the owner's Money: business expenses and profit don't change with personal ones
+        const sources = { wholesaleSales: [], retailSales: [], purchases: [] };
+        const rows = [...fake.raw('expenses').values(), ...fake.raw('personalExpenses').values()].map(r => ({ ...r }));
+        const withP = computeFinanceSummary({ sources, items: [], base: null, expenses: rows });
+        const without = computeFinanceSummary({ sources, items: [], base: null, expenses: rows.filter(r => r.category !== 'personal') });
+        expect(withP.expenses.business).toBe(without.expenses.business);
+        expect(withP.expenses.personal).toBe(610);
+        expect(withP.profit).toEqual(without.profit);
     });
 
     test('a role with Personal expenses off never queries them; it reads the day total instead', async () => {

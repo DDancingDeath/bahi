@@ -27,6 +27,17 @@ export function canReadPersonalExpenses(role, roleAccess) {
 }
 
 /**
+ * Whether this role may add personal expenses (D-068): the owner; a role with Personal expenses (sees all);
+ * or with Add own personal expenses (on by default; sees only their own).
+ * @param {string} role
+ * @param {Rec} [roleAccess] settings/app.roleAccess
+ * @returns {boolean}
+ */
+export function canAddPersonalExpenses(role, roleAccess) {
+    return canReadPersonalExpenses(role, roleAccess) || can(role, 'personalAdd', roleAccess);
+}
+
+/**
  * Collection a new expense is saved in.
  * @param {Rec} expense
  * @returns {'expenses'|'personalExpenses'}
