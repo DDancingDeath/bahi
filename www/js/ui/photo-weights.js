@@ -3,16 +3,16 @@
  * only when the owner has switched the feature on for the shop (settings/app.photoWeights, off by
  * default), this build can read photos (App Check key) and this device can pick a photo. Everyone may
  * use it (owner, manager, members). The camera opens from the tap itself (a file input needs the user's
- * gesture; the Android app asks Take photo / Choose photo first); the reading code loads
+ * gesture: Camera or Gallery is asked first, everywhere); the reading code loads
  * with import() once a photo is taken. Purchase only for now.
  * @module ui/photo-weights
  */
 
 import { AppState } from '../utils/state.js';
-import { UIManager } from './ui-manager.js';
+import { UIManager, buildSheet, openSheet, closeSheet } from './ui-manager.js';
+import { icon } from './icons.js';
 import { t } from '../i18n/index.js';
 import { appCheckSiteKey } from '../services/app-check.js';
-import { Helpers } from '../utils/helpers.js';
 
 /** Forms that have the button; Retail and Wholesale can be added here later. */
 export const PHOTO_FORMS = Object.freeze({
@@ -112,32 +112,60 @@ export const PhotoWeights = {
         }
         const input = document.getElementById(form.input);
         if (!input) return false;
-        // The Android app's WebView opens only the camera for a capture input, only the gallery without it
-        if (window.Capacitor?.isNativePlatform?.()) {
-            this.chooseSource(mode, input).catch(e => console.warn('Photo source not chosen:', e?.message || e));
-            return true;
-        }
-        input.value = '';
-        input.click();
+        this.chooseSource(mode, /** @type {HTMLInputElement} */ (input));
         return true;
     },
 
     /**
-     * Android app: Take photo (the camera input) or Choose photo (a gallery input, e.g. a slip received on WhatsApp).
+     * Camera (the input with `capture`) or Gallery (one without, e.g. a slip received on WhatsApp). The input
+     * is clicked from the tap on the choice itself, so the browser allows it. In the Android app the WebView
+     * opens the camera for a `capture` input and the system photo picker without it (no permission needed).
      * @param {'purchase'} mode
      * @param {HTMLInputElement} camera
-     * @returns {Promise<void>}
+     * @returns {HTMLElement} the sheet
      */
-    async chooseSource(mode, camera) {
-        const choice = await UIManager.showCustomModal(`<p>${Helpers.escapeHtml(t('ui.photo_weights.choose_source'))}</p>`, [
-            { text: t('ui.photo_weights.take_photo'), value: 'camera', class: 'btn btn-primary' },
-            { text: t('ui.photo_weights.choose_photo'), value: 'gallery', class: 'btn' },
-            { text: t('ui.modals.cancel'), value: null, class: 'btn btn-ghost' }
-        ]);
-        if (!choice) return;
-        const input = choice === 'camera' ? camera : galleryInput(mode);
-        input.value = '';
-        input.click();
+    chooseSource(mode, camera) {
+        document.getElementById('photoWeightsSource')?.remove();
+        const parts = buildSheet({ labelId: 'photoWeightsSourceTitle', title: t('ui.photo_weights.button'), className: 'photo-weights-source' });
+        parts.overlay.id = 'photoWeightsSource';
+        const done = () => {
+            closeSheet(parts.overlay);
+            parts.overlay.remove();
+        };
+        const source = (value, label, cls) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = `btn ${cls} pw-source`;
+            b.dataset.source = value;
+            b.innerHTML = value === 'camera' ? icon('camera') : icon('image');
+            const text = document.createElement('span');
+            text.textContent = label;
+            b.append(text);
+            b.addEventListener('click', () => {
+                done();
+                const input = value === 'camera' ? camera : galleryInput(mode);
+                input.value = '';
+                input.click();
+            });
+            return b;
+        };
+        const row = document.createElement('div');
+        row.className = 'pw-sources';
+        row.append(
+            source('camera', t('ui.photo_weights.camera'), 'btn-primary'),
+            source('gallery', t('ui.photo_weights.gallery'), 'btn-tonal')
+        );
+        parts.body.append(row);
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'btn btn-ghost';
+        cancel.textContent = t('ui.modals.cancel');
+        cancel.dataset.dismiss = '';
+        cancel.addEventListener('click', done);
+        parts.footer.append(cancel);
+        document.body.appendChild(parts.overlay);
+        openSheet(parts.overlay, { focus: row.firstElementChild });
+        return parts.overlay;
     },
 
     /**
