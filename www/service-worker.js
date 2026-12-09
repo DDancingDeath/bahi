@@ -147,6 +147,7 @@ const STATIC_ASSETS = [
     '/js/ui/period-compare.js',
     '/js/ui/infinite-scroll.js',
     '/js/ui/finance-breakdown-sheet.js',
+    '/js/ui/personal-expense-sheet.js',
     '/js/ui/navigation.js',
     '/js/ui/bottom-nav.js',
     '/js/ui/scroll-cue.js',

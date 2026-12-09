@@ -6,7 +6,7 @@
  */
 
 import {
-    dayDocTotals, expenseCollectionFor, PERSONAL_DAYS_COLLECTION, personalDayFixes, personalDayKey,
+    dayDocTotals, expenseCollectionFor, PERSONAL_COLLECTION, PERSONAL_DAYS_COLLECTION, personalDayFixes, personalDayKey,
     personalDaysFromRows, personalOnlineFromRows
 } from '../../utils/personal-expenses.js';
 import { col, getDb, serverCreatedAt } from '../db.js';
@@ -145,10 +145,46 @@ export const expenseMethods = {
         // Personal expenses go to their own collection, with their key in the day doc (#98)
         const collKey = expenseCollectionFor(expense);
         if (collKey !== 'expenses' && !expense.day) expense.day = personalDayKey(expense.date);
+        if (collKey !== 'expenses' && !this.personalRowsLoaded()) return this.startSaveOwnPersonal(expense, id);
         const { record, committed, sent } = startCreate(collKey, expense, id,
             collKey === 'expenses' ? (withBatch || null) : (batch, docId) => addPersonalDayWrites(batch, docId, null, expense));
         noteMonthWrite(collKey, null, record);
         return { record, committed, stored: whenStoredLocally(sent, EXPENSE_STORE_WAIT_MS) };
+    },
+
+    /**
+     * A personal expense saved on a phone without the personal rows (D-068: a member who may add only their own):
+     * the expense and its day key in one batch, kept out of AppState.expensesHistory, so Today and the drawer
+     * count it once, from the day total (personalExpenseDays, read again with the pending write).
+     * @param {Object} expense
+     * @param {string} [id] save again over this not-yet-confirmed expense
+     * @returns {{record: Object, committed: Promise<void>, stored: Promise<boolean|null>}}
+     */
+    startSaveOwnPersonal(expense, id) {
+        const coll = getDb().collection(col(PERSONAL_COLLECTION));
+        const ref = id ? coll.doc(String(id)) : coll.doc();
+        const batch = getDb().batch();
+        batch.set(ref, expense);
+        addPersonalDayWrites(batch, ref.id, null, expense);
+        const sent = batch.commit();
+        personalDayCache.delete(expense.day);
+        noteMonthWrite(PERSONAL_COLLECTION, null, expense);
+        const committed = sent.finally(() => personalDayCache.delete(expense.day));
+        return { record: { id: ref.id, ...expense }, committed, stored: whenStoredLocally(sent, EXPENSE_STORE_WAIT_MS) };
+    },
+
+    /**
+     * The signed-in user's own personal expenses on a day (D-068), newest first. The rules let a member with
+     * Add own personal expenses read only these (userId = theirs); pending saves on this phone are included.
+     * @param {string} day YYYY-MM-DD
+     * @returns {Promise<Array<Object>>}
+     */
+    async myPersonalExpenses(day) {
+        const uid = AppState.currentUser?.uid;
+        if (!uid) return [];
+        const snap = await getWithRetry(getDb().collection(col(PERSONAL_COLLECTION)).where('userId', '==', uid).where('day', '==', day),
+            'My personal expenses', { attempts: 2, timeoutMs: 8000 });
+        return snap.docs.map(d => ({ ...d.data(), id: d.id })).filter(isActiveExpense).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
     },
 
     /**

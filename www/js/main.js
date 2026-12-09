@@ -1655,6 +1655,7 @@ window.app = {
         showLabourBreakdown: () => DayManager.showLabourBreakdown(),
         showSplit: (kind) => DayManager.showSplit(kind),
         showInOut: () => DayManager.showInOut(),
+        openPersonal: () => DayManager.openPersonal(),
         openAttention: (i) => DayManager.openAttention(i),
         toggleAttention: () => DayManager.toggleAttention(),
         refresh: () => DayManager.refresh(),

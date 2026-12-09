@@ -27,6 +27,7 @@ const PERMISSION_LABEL_KEYS = {
     wholesale: 'ui.roles.perm_wholesale',
     recurringBills: 'ui.roles.perm_recurring_bills',
     personalExpenses: 'ui.roles.perm_personal_expenses',
+    personalAdd: 'ui.roles.perm_personal_add',
     profit: 'ui.roles.perm_profit',
     stockValue: 'ui.roles.perm_stock_value',
     oldCashSessions: 'ui.roles.perm_old_cash_sessions',

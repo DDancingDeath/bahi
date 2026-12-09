@@ -10471,6 +10471,16 @@ body.no-perm-contacts [data-perm~="contacts"] {
   }
 }
 
+/* Today › Personal exp. sheet (D-068): amount + note, then Cash / Online + date, one line each */
+.pexp .pexp-line { display: flex; gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-2); }
+.pexp .pexp-amount { flex: 0 0 7.5rem; min-width: 0; }
+.pexp .pexp-note,
+.pexp .pexp-date { flex: 1 1 auto; min-width: 0; }
+.pexp .pexp-mode { flex: 0 0 auto; }
+.pexp .pexp-title { font-size: var(--fs-sm); margin: var(--sp-3) 0 var(--sp-1); }
+.pexp .pexp-list .tag { margin-right: var(--sp-2); }
+.pexp .pexp-all { margin-top: var(--sp-2); }
+
 /* ---- css/anomalies.css ---- */
 /* Anomalies (#187, #40; 5.8a): Today's Day report card and the Anomalies page on the shared components */
 

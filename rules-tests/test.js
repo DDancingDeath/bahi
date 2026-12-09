@@ -3061,7 +3061,6 @@ function defineSuite(prefix) {
             await assertFails(as(uid).collection(personal).doc('p1').get());
             await assertSucceeds(as(uid).collection(personalDays).doc(istDay(0)).get());
         }
-        await assertFails(as('staff1').collection(personal).doc('p0').set(pexp('staff1')));
         // a true saved by an older app (every switch was saved, no mark) is the old default, not a choice
         await setPersonalAccess({ staff: { personalExpenses: true }, manager: { personalExpenses: true } });
         await assertFails(as('manager1').collection(personal).get());
@@ -3071,7 +3070,7 @@ function defineSuite(prefix) {
             await assertSucceeds(as(uid).collection(personal).get());
             await assertSucceeds(as(uid).collection(personal).doc('p1').get());
         }
-        await setPersonalAccess({ staff: chosen(false), manager: chosen(true) });
+        await setPersonalAccess({ staff: { ...chosen(false), personalAdd: false }, manager: chosen(true) });
         await assertFails(as('staff1').collection(personal).get());
         await assertFails(as('staff1').collection(personal).doc('p1').get());
         await assertFails(as('staff1').collection(personal).doc('p2').set(pexp('staff1')));
@@ -3088,6 +3087,62 @@ function defineSuite(prefix) {
             await assertFails(as(uid).collection(personalDays).doc(istDay(0)).get());
         }
         await assertFails(anon().collection(personal).get());
+    });
+
+    t('personal expenses (D-068): Add own personal expenses (default on) lets members add and read only their own', async () => {
+        const D = istDay(0);
+        const add = (uid, id, extra = {}) => {
+            const db = as(uid);
+            const b = db.batch();
+            b.set(db.collection(personal).doc(id), pexp(uid, extra));
+            b.set(db.collection(personalDays).doc(D), dayKey(id, extra.amount ?? 50), { merge: true });
+            return b.commit();
+        };
+        const mine = (uid) => as(uid).collection(personal).where('userId', '==', uid).where('day', '==', D).get();
+        await seedBill(personal, 'own1', pexp('legacyOwner'));
+        for (const uid of ['staff1', 'manager1']) {
+            await assertSucceeds(add(uid, `a-${uid}`));
+            await assertSucceeds(mine(uid));
+            await assertSucceeds(as(uid).collection(personal).doc(`a-${uid}`).get());
+            await assertFails(as(uid).collection(personal).get());
+            await assertFails(as(uid).collection(personal).doc('own1').get());
+            await assertFails(as(uid).collection(personal).where('userId', '==', 'legacyOwner').get());
+        }
+        await assertFails(as('staff1').collection(personal).doc('x').set(pexp('manager1')));
+        // only their own: no edit, no void of someone else's; a manager without the switch voids only their own
+        await assertFails(as('staff1').collection(personal).doc('a-staff1').update(edit()));
+        await assertFails(as('staff1').collection(personal).doc('a-manager1').update(voidOf('staff1')));
+        const voidWith = (uid, id) => {
+            const db = as(uid);
+            const b = db.batch();
+            b.update(db.collection(personal).doc(id), voidOf(uid));
+            b.set(db.collection(personalDays).doc(D), dayKey(id, null), { merge: true });
+            return b.commit();
+        };
+        await assertFails(voidWith('manager1', 'a-staff1'));
+        await assertSucceeds(voidWith('manager1', 'a-manager1'));
+        // the owner edits or deletes any
+        await assertSucceeds(as('legacyOwner').collection(personal).doc('a-staff1').update({ amount: 40 }));
+        await assertSucceeds(as('legacyOwner').collection(personal).doc('a-staff1').delete());
+        // switched off: no adding and no reading their own
+        await setPersonalAccess({ staff: { personalAdd: false } });
+        await assertFails(add('staff1', 'off1'));
+        await assertFails(mine('staff1'));
+        await assertSucceeds(add('manager1', 'm2'));
+    });
+
+    t('expenses (D-068): with the Expenses switch off a member adds personal expenses only', async () => {
+        await setPersonalAccess({ staff: { expenses: false } });
+        await assertFails(as('staff1').collection(expenses).doc('biz1').set(expense('staff1')));
+        await assertSucceeds(as('manager1').collection(expenses).doc('biz2').set(expense('manager1')));
+        await assertSucceeds(as('legacyOwner').collection(expenses).doc('biz3').set(expense('legacyOwner')));
+        const db = as('staff1');
+        const b = db.batch();
+        b.set(db.collection(personal).doc('pz'), pexp('staff1'));
+        b.set(db.collection(personalDays).doc(istDay(0)), dayKey('pz', 50), { merge: true });
+        await assertSucceeds(b.commit());
+        await setPersonalAccess({ staff: { expenses: true } });
+        await assertSucceeds(as('staff1').collection(expenses).doc('biz4').set(expense('staff1')));
     });
 
     t('personal expenses (#98, #99): own personal rows only; voided like expenses, never edited in place', async () => {
@@ -3115,7 +3170,7 @@ function defineSuite(prefix) {
         await assertSucceeds(as('legacyOwner').collection(personal).doc('theirs').delete());
         // a member whose personal switch is off can't void one either
         await seedBill(personal, 'mine3', pexp('staff1'));
-        await setPersonalAccess({ staff: chosen(false), manager: chosen(true) });
+        await setPersonalAccess({ staff: { ...chosen(false), personalAdd: false }, manager: chosen(true) });
         await assertFails(c.doc('mine3').update(voidOf('staff1')));
     });
 

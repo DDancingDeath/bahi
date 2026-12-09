@@ -43,8 +43,9 @@
                     <div class="metric-label"><span data-i18n="ui.today.business_exp">Business exp.</span><span class="metric-count" id="todayBusinessExpenseCount">0</span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></div>
                     <div class="metric-value" id="todayBusinessExpenses">₹0</div>
                 </div>
-                <div class="metric panel-tap" role="button" tabindex="0" data-perm="personalExpenses" data-onclick="nav.showTab('expenses', event)">
-                    <div class="metric-label"><span data-i18n="ui.today.personal_exp">Personal exp.</span><span class="metric-count" id="todayPersonalExpenseCount">0</span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></div>
+                <!-- D-068: opens the Personal expense sheet (add one, today's entries); shown to roles that may add one -->
+                <div class="metric panel-tap" role="button" tabindex="0" id="todayPersonalTile" hidden data-onclick="day.openPersonal()">
+                    <div class="metric-label"><span data-i18n="ui.today.personal_exp">Personal exp.</span><span class="metric-count" id="todayPersonalExpenseCount">0</span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></div>
                     <div class="metric-value" id="todayPersonalExpenses">₹0</div>
                 </div>
             </div>
