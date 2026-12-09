@@ -269,13 +269,28 @@ describe('one field style, and Billing\'s look on Wholesale (NEW-04, NEW-10)', (
         expect($('printWholesaleBtn').className).toBe('btn btn-primary bill-print');
     });
 
-    test('violet (the wholesale mode colour) is only the mode dot: no Wholesale button, link or Fill takes it', () => {
+    test('the wholesale colour (one muted amber, D-062) is only a dot: no Wholesale button, link or Fill takes it', () => {
         const all = fs.readdirSync(path.join(WWW, 'css')).filter(n => n.endsWith('.css') && n !== 'app.css' && !n.startsWith('variables'))
             .map(css).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
         expect(all).not.toMatch(/--bill-tone/);
-        const selectors = all.split('}').filter(r => r.includes('var(--mode-wholesale') || r.includes('var(--on-mode-wholesale')).map(r => r.split('{')[0]);
-        for (const s of selectors.filter(s => !/mode-dot|bill-bar-label::before/.test(s))) expect(s).not.toMatch(/bill-page|\.ws-|wholesale-sales|btn|pay-fill/);
-        expect(all).toMatch(/\.bill-page \.bill-bar-label::before \{[^}]*background: var\(--mode-wholesale\)/);
+        const selectors = all.split('}').filter(r => /var\(--(on-)?(mode|kind)-wholesale/.test(r)).map(r => r.split('{')[0]);
+        for (const s of selectors.filter(s => !/mode-dot|kind-dot|bill-bar-label::before/.test(s))) expect(s).not.toMatch(/bill-page|\.ws-|wholesale-sales|btn|pay-fill/);
+        expect(all).toMatch(/\.bill-page \.bill-bar-label::before \{[^}]*background: var\(--kind-wholesale\)/);
+    });
+
+    test('bill kinds have one colour each everywhere (D-062): mode dots, kind dots and charts read the --kind-* tokens', () => {
+        const all = fs.readdirSync(path.join(WWW, 'css')).filter(n => n.endsWith('.css') && n !== 'app.css')
+            .map(css).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+        expect(all).toMatch(/\.mode-dot \{[^}]*background: var\(--kind-purchase\)/);
+        expect(all).toMatch(/\.mode-dot\.sale \{ background: var\(--kind-retail\); \}/);
+        expect(all).toMatch(/\.mode-dot\.wholesale \{ background: var\(--kind-wholesale\); \}/);
+        for (const k of ['purchase', 'retail', 'wholesale']) expect(all).toMatch(new RegExp(`--chart-${k}: var\\(--kind-${k}\\);`));
+        // no dot (identity) reads a per-theme mode colour any more: Wholesale was violet in Billing and History, amber in charts
+        const dots = all.split('}').filter(r => /dot|bill-weights-title::before|bill-bar-label::before/.test(r.split('{')[0]));
+        for (const r of dots) expect(r).not.toMatch(/var\(--mode-(purchase|sale|wholesale)\)/);
+        // themes leave the kinds alone
+        const themes = fs.readdirSync(path.join(WWW, 'css', 'themes')).map(n => fs.readFileSync(path.join(WWW, 'css', 'themes', n), 'utf8')).join('\n');
+        expect(themes).not.toMatch(/--kind-/);
     });
 });describe('action row: Print (save and print) is the one primary', () => {
     const tpl = (n) => fs.readFileSync(path.join(WWW, 'templates', n), 'utf8');
