@@ -38,7 +38,7 @@ www/js/modules/day.js: lead
 www/js/modules/day.js: lead[dir] ← lead = { in: icon('arrIn', 'i-sm tone-pos'), out: icon('arrOut', 'i-sm tone-out') }
 www/js/modules/day.js: open
 www/js/modules/day.js: open (markup via block)
-www/js/modules/day.js: parts[k] ← parts = { below: '', low: '', stock: '', dead: '' } | `<button type="button" class="row today-na-row" data-onclick="day.openAttention( (sink)
+www/js/modules/day.js: parts[k] ← parts = { below: '', low: '', stock: '', dead: '' } | `<button type="button" class="row today-na-tap" data-onclick="day.openAttention( (sink)
 www/js/modules/day.js: rest ← rest from shown (markup via map(block))
 www/js/modules/day.js: s.route
 www/js/modules/day.js: shown.length ? disclosureHtml({ key: TODAY_ITEMS_KEY, id: 'todayItems', line: true, title: e(t('ui.today.items')), summary: `<span>${e(t('ui ← disclosureHtml({ key: TODAY_ITEMS_KEY, id: 'todayItems', line: true, title: e(t(
