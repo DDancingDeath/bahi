@@ -8,7 +8,7 @@ import {
     bankBook, bankMovements, bookBoundary, bookAdjustment, accountEntry, accountAgeDays, oldAccounts, drawerTerm, accountId, accountsFromPhone, accountsList, accountsTotal, addsUp, belowCostSales, biggestChange,
     billCount, billTime, change, comparisonRanges, customRangePreset, expenseCategories, itemSummary, lowProfitItems,
     MAX_WORTH_ACCOUNTS, moneySummary, netMoneyByDay, netWorth, outstandingTotals, overdueParties, partySummary, periodHasRecords,
-    periodRange, profitPerDay, purchaseItems, recordTime, seasonIndex, seasonKgTotal, sharePct, soldKgByMonth,
+    periodRange, profitPerDay, purchaseItems, recordTime, seasonIndex, seasonKgTotal, seasonWindow, sharePct, soldKgByMonth,
     stockUpItems, stoppedComingCheck, topShare, weeklyKgByItem, weeklyKgWindow
 } from '../utils/business-metrics.js';
 import { INSIGHTS_DEFAULTS } from '../utils/insights-config.js';
@@ -496,6 +496,30 @@ describe('Seasons: I5, I9', () => {
         expect(soldKgByMonth(undefined).size).toBe(0);
     });
 
+    test('M4: within the season window every month since the item\'s first line counts, 0 when nothing sold', () => {
+        const span = seasonWindow(new Date(2026, 11, 9, 16));
+        expect(span).toMatchObject({ first: '2024-12', last: '2026-11' });
+        // Sells May–Oct only, 100 kg a month and 160 kg in October; first line in Apr 2024 (a purchase)
+        const months = { 'm2024-04': { purchase: { kg: 50 } } };
+        for (const y of [2025, 2026]) for (let m = 5; m <= 10; m++) months[`m${y}-${String(m).padStart(2, '0')}`] = { retail: { kg: m === 10 ? 160 : 100 } };
+        const kg = soldKgByMonth([{ itemId: 'a', months }], span).get('a');
+        expect(Object.keys(kg)).toHaveLength(24);
+        expect(kg['2025-01']).toBe(0);
+        const idx = seasonIndex(kg);
+        // 1,320 kg over 24 months = 55 a month: October 160 ÷ 55 = 2.91 (busy); January 0 (quiet, not blank)
+        expect(idx[9]).toBe(2.91);
+        expect(idx[0]).toBe(0);
+        // An item that sells 5 months a year (10 months with sales) still gets an index
+        const five = {};
+        for (const y of [2025, 2026]) for (let m = 6; m <= 10; m++) five[`m${y}-${String(m).padStart(2, '0')}`] = { retail: { kg: 100 } };
+        five['m2024-11'] = { purchase: { kg: 10 } };
+        expect(seasonIndex(soldKgByMonth([{ itemId: 'b', months: five }], span).get('b'))[7]).toBe(2.4);
+        // An item first seen 5 months ago has 5 months: still too new for an index
+        const young = soldKgByMonth([{ itemId: 'c', months: { 'm2026-07': { retail: { kg: 10 } } } }], span).get('c');
+        expect(Object.keys(young)).toEqual(['2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
+        expect(seasonIndex(young)).toBeNull();
+    });
+
     test('seasonKgTotal: kg over all months', () => {
         expect(seasonKgTotal({ '2026-01': 10, '2026-02': 2.5 })).toBe(12.5);
         expect(seasonKgTotal(undefined)).toBe(0);
@@ -538,6 +562,12 @@ describe('Seasons: I5, I9', () => {
             { ...rows[1], busyMonth: 11, weeksToBusy: 7, coverWeeks: 10 }
         ]);
         expect(stockUpItems(undefined, NOW)).toEqual([]);
+    });
+
+    test('stockUpItems: a busy month more than 8 weeks away is not yet a card (1 Dec, February busy)', () => {
+        const rows = [{ itemKey: 'A', index: Array.from({ length: 12 }, (_, i) => (i === 1 ? 3 : 1)), qty: 0, weeklyKg: 1 }];
+        expect(stockUpItems(rows, new Date(2026, 11, 1, 9))).toEqual([]);
+        expect(stockUpItems(rows, new Date(2026, 11, 8, 9))[0]).toMatchObject({ busyMonth: 1, weeksToBusy: 8 });
     });
 
     test('stockUpItems: the busy month being this week is 0 weeks away', () => {

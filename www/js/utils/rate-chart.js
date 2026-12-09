@@ -512,7 +512,8 @@ export function discountLeak(lines, lowSteps, win, cutoffMs) {
         if (!SELL_KINDS.includes(l.kind) || l.at < Math.max(win.from, cutoffMs) || l.at >= win.to) return;
         sold.add(l.bill);
         const set = rateAt(lowSteps?.[l.kind], l.at + 1);
-        if (set === null || !(set - l.rate >= INSIGHT_RULES.leakMinGap)) return;
+        // In paise: 20.2 − 20.1 is 0.0999… in floating point
+        if (set === null || !(Math.round((set - l.rate) * 100) >= Math.round(INSIGHT_RULES.leakMinGap * 100))) return;
         const lost = (set - l.rate) * l.kg;
         rupees += lost;
         kg += l.kg;
@@ -521,6 +522,23 @@ export function discountLeak(lines, lowSteps, win, cutoffMs) {
     });
     if (sold.size < INSIGHT_RULES.minBills || rupees < INSIGHT_RULES.leakMinRupees) return null;
     return { rupees: Math.round(rupees), kg: round1(kg), perKg: round1(rupees / kg), bills: bills.size, worstAt };
+}
+
+/**
+ * The discount leak over the bills on the phone (M6, RT-INS): the leak needs each sale line, and the bills
+ * are loaded only from `loadedFrom` (older ones still owing are there too, but not all of them), so a range
+ * starting earlier is clipped to `loadedFrom` and the result says `since` then; 0 = everything loaded.
+ * @param {Array<{kind: string, at: number, kg: number, rate: number, bill: string}>} lines
+ * @param {Object<string, ?Array<{at: number, rate: ?number}>>} lowSteps
+ * @param {{from: number, to: number}} win
+ * @param {number} cutoffMs
+ * @param {number} loadedFrom first loaded bill time (ms), 0 when all bills are loaded
+ * @returns {?{rupees: number, kg: number, perKg: number, bills: number, worstAt: number, since: ?number}}
+ */
+export function discountLeakLoaded(lines, lowSteps, win, cutoffMs, loadedFrom) {
+    const from = Number(loadedFrom) > 0 && loadedFrom > win.from ? Number(loadedFrom) : win.from;
+    const leak = discountLeak(lines, lowSteps, { from, to: win.to }, cutoffMs);
+    return leak && { ...leak, since: from > win.from && from > cutoffMs ? from : null };
 }
 
 /**

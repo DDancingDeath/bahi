@@ -71,7 +71,9 @@ describe('statements close on their home figures', () => {
         expect(totals.purchases).toBe(w.T1_purchases);
         expect(totals.dueReceived).toBe(w.T13_dueReceived);
         expect(totals.duePaid).toBe(w.T14_duePaid);
-        expect(totals.expenses).toBe(w.T4_businessExpenses + w.T5_personalExpenses);
+        // M12: business expenses only, as Money's M4; personal ones on their own line
+        expect(totals.expenses).toBe(w.T4_businessExpenses);
+        expect(totals.personal).toBe(w.T5_personalExpenses);
         expect(rows.map(r => r.t)).toEqual([...rows.map(r => r.t)].sort((a, b) => a - b));
     });
 
@@ -722,6 +724,37 @@ describe('FY statement (ST7), the accountant CSV with expenses, and the month st
         const acc = (y) => accountantLines(src, fyRange(y)).map(r => `${r.entry}:${r.billNo || r.category}`);
         expect(acc(2025)).toEqual(['expense:Rent', 'withdrawal:', 'bill:R-MAR']);
         expect(acc(2026).sort()).toEqual(['bill:R-APR', 'expense:Transport', 'personal_expense:personal', 'withdrawal:']);
+    });
+
+    test('M12, M13: day book expenses are business only (as Money) for every role; written-off dues are rows in the day book and the accountant CSV', () => {
+        const src = edge();
+        src.retailSales[1] = { ...sale('R-APR', at(2026, 4, 1), 300, 50), payments: [{ id: 'wo1', kind: 'writeOff', amount: 250, at: at(2026, 4, 1, 18) }] };
+        src.purchases = [{ id: 'P1', billNumber: 'P1', date: iso(at(2026, 4, 1, 9)), timestamp: at(2026, 4, 1, 9), supplierName: 'Seller A', total: 500, grandTotal: 500, payment: { cash: 400, online: 0, due: 100 }, items: [],
+            payments: [{ id: 'wo2', kind: 'writeOff', amount: 100, at: at(2026, 4, 1, 19) }] }];
+        const day = { from: at(2026, 4, 1), to: at(2026, 4, 2) };
+        const owner = dayBook(src, day);
+        const staff = dayBook(src, day, { personal: false });
+        expect([owner.totals.expenses, staff.totals.expenses]).toEqual([70, 70]);
+        expect([owner.totals.personal, staff.totals.personal]).toEqual([40, 0]);
+        expect([owner.totals.writtenOff, owner.totals.writtenOffPayable]).toEqual([250, 100]);
+        expect(owner.rows.filter(r => r.kind.startsWith('writeOff')).map(r => [r.kind, r.billNo, r.amount, r.cash, r.online])).toEqual([['writeOff', 'R-APR', 250, 0, 0], ['writeOffPaid', 'P1', 100, 0, 0]]);
+        const m = moneySummary({ ...src, base: { state: {}, from: -Infinity } }, day);
+        expect(owner.totals.expenses).toBe(m.M4.total);
+        expect(owner.totals.writtenOff).toBe(m.M5);
+        const acc = accountantLines(src, day).filter(r => r.entry.startsWith('write_off')).map(r => [r.entry, r.billNo, r.payment, r.cash, r.online, r.category]);
+        expect(acc).toEqual([['write_off', 'R-APR', 250, 0, 0, 'bad_debt'], ['write_off_payable', 'P1', 100, 0, 0, 'payable_written_off']]);
+    });
+
+    test('M11: the year statement\'s stock section adds up: start + purchases at line value ± corrections − end = cost of what was sold', () => {
+        const r = { from: fyRange(2026).from, to: NOW + 1 };
+        const m = moneySummary({ ...data, items: AppState.items || [], base: { state: {}, from: -Infinity } }, r);
+        expect(m.M17).not.toBeNull();
+        expect(m.M17.opening + m.M17.purchases + m.M17.adjustments - m.M17.gap - m.M17.closing).toBeCloseTo(m.M2, 2);
+        StatementsManager.open('fy');
+        const lines = [...document.querySelectorAll('#statementsDoc .ins-line')].map(l => l.firstElementChild.textContent);
+        expect(lines).toContain(t('ui.money.plus_bought'));
+        expect(lines).toContain(t('ui.statements.f_purchase_bills'));
+        expect(lines).toContain(t('ui.statements.f_cogs_eq'));
     });
 
     test('dues at the year end count what was open on 31 Mar, not payments made after it', () => {

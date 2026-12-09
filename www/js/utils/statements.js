@@ -41,14 +41,17 @@ const partyOf = (/** @type {?Rec|undefined} */ b) => String(b?.customerName ?? b
  * @param {{from: number, to: number}} range
  * @param {{personal?: boolean, sessions?: Array<Rec>}} [opts] personal: false leaves personal expenses out (no personalExpenses permission)
  * @returns {{rows: Array<DayRow>,
- *   totals: {sales: number, purchases: number, expenses: number, withdrawals: number, dueReceived: number, duePaid: number, salesCount: number, purchaseCount: number}}}
+ *   totals: {sales: number, purchases: number, expenses: number, personal: number, withdrawals: number, dueReceived: number, duePaid: number,
+ *   writtenOff: number, writtenOffPayable: number, salesCount: number, purchaseCount: number}}}
+ *   `expenses` is business expenses only (M4, the same for every role); personal ones are `personal` (M8, with the permission).
+ *   A due written off is a row (`writeOff` receivable, M5; `writeOffPaid` payable) with no cash or online.
  *   Expense and withdrawal rows also carry `category` (the expense type; 'personal'; '' for a withdrawal) and `memo` (remarks / purpose).
  */
 export function dayBook(src, { from, to }, { personal = true, sessions = [] } = {}) {
     /** @type {Array<DayRow>} */
     const rows = [];
     /** @type {Object<string, number>} */
-    const totals = { sales: 0, purchases: 0, expenses: 0, withdrawals: 0, dueReceived: 0, duePaid: 0, saleDiffs: 0, purchaseDiffs: 0, salesCount: 0, purchaseCount: 0 };
+    const totals = { sales: 0, purchases: 0, expenses: 0, personal: 0, withdrawals: 0, dueReceived: 0, duePaid: 0, writtenOff: 0, writtenOffPayable: 0, saleDiffs: 0, purchaseDiffs: 0, salesCount: 0, purchaseCount: 0 };
     const addBills = (/** @type {?Array<Rec>|undefined} */ list, /** @type {string} */ kind) => billsInRange(list || [], from, to).forEach(b => {
         const p = saleTimePayment(b);
         const total = billTotal(b);
@@ -71,7 +74,7 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
             note: [e.type, e.remarks].filter(Boolean).join(' · '),
             category: personalOne ? 'personal' : expenseCategoryKey(e), memo: String(e.remarks || '').trim()
         });
-        totals.expenses += amount;
+        if (personalOne) totals.personal += amount; else totals.expenses += amount;
     });
     (src.withdrawals || []).forEach((/** @type {Rec} */ w) => {
         const t = recTime(w);
@@ -81,6 +84,12 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
     });
     const bills = { purchase: src.purchases || [], retail: src.retailSales || [], wholesale: src.wholesaleSales || [] };
     dueEvents({ bills, sessions, from, to }).forEach(e => {
+        const writeOff = round2(e.writeOff || 0);
+        if (writeOff > 0) {
+            const paid = e.direction === 'paid';
+            rows.push({ t: Number.isFinite(e.at) ? e.at : null, kind: paid ? 'writeOffPaid' : 'writeOff', billNo: e.billNo || '', party: String(e.party || '').trim(), amount: writeOff, cash: 0, online: 0, due: 0, note: '', category: paid ? 'payable_written_off' : 'bad_debt' });
+            if (paid) totals.writtenOffPayable += writeOff; else totals.writtenOff += writeOff;
+        }
         const amount = round2(e.cash + e.online);
         if (amount === 0) return;
         const kind = e.direction === 'paid' ? 'duePaid' : 'dueReceived';
@@ -95,19 +104,20 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
 /** English column keys of the accountant CSV (ST6); the headers are always English. */
 export const ACCOUNTANT_COLUMNS = Object.freeze(['date', 'time', 'entry', 'bill_type', 'bill_no', 'party', 'bill_total', 'cash', 'online', 'due', 'difference', 'payment_amount', 'category', 'note']);
 
-/** @typedef {'bill'|'payment_received'|'payment_made'|'expense'|'personal_expense'|'withdrawal'} AccountantEntry */
+/** @typedef {'bill'|'payment_received'|'payment_made'|'expense'|'personal_expense'|'withdrawal'|'write_off'|'write_off_payable'} AccountantEntry */
 
 /** @type {Object<string, AccountantEntry>} */
 const ACCOUNTANT_KINDS = {
     purchase: 'bill', retail: 'bill', wholesale: 'bill', dueReceived: 'payment_received', duePaid: 'payment_made',
-    expense: 'expense', personal: 'personal_expense', withdrawal: 'withdrawal'
+    expense: 'expense', personal: 'personal_expense', withdrawal: 'withdrawal', writeOff: 'write_off', writeOffPaid: 'write_off_payable'
 };
 
 /**
  * Accountant CSV (ST6): the day book's rows (ST1) of [from, to) for the accountant: one per bill
  * (BILL-TOTAL, paid with the bill BILL-AT-SAVE, due at the bill, the difference ignored at the save BILL-IGNORED), one per due payment made in it
- * (DUE-PAY), one per expense (business by its M4 category, personal) and one per withdrawal (out of
- * the business, not an expense). Money out of an expense or withdrawal is in `payment`.
+ * (DUE-PAY), one per expense (business by its M4 category, personal), one per withdrawal (out of
+ * the business, not an expense) and one per due written off (`write_off`, category `bad_debt` = M5; a payable one
+ * `write_off_payable`; no cash or online). The amount of a row that is not a bill is in `payment`.
  * @param {Rec} src {purchases, wholesaleSales, retailSales, expenses, withdrawals}
  * @param {{from: number, to: number}} range
  * @param {{sessions?: Array<Rec>, personal?: boolean}} [opts] personal: false leaves personal expenses out

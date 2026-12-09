@@ -28,7 +28,7 @@ import {
 } from '../utils/rate-trends.js';
 import { ITEM_RATE_KINDS, cutoffMonth, cutoffWeek, itemRateSeries, lowestRate, mergeHistoryEntries, rateChangeRows, rateSteps } from '../utils/item-rate-series.js';
 import {
-    INSIGHT_RULES, RANGE_CHIPS, chartPoints, chipWindow, dayBuckets, defaultChip, discountLeak, inWindow, kgTip, linesByItem, mixedPoints, niceScale,
+    INSIGHT_RULES, RANGE_CHIPS, chartPoints, chipWindow, dayBuckets, defaultChip, discountLeak, discountLeakLoaded, inWindow, kgTip, linesByItem, mixedPoints, niceScale,
     pickGranularity,
     rangeMargin, rankInsights, rateTip, seasonTip, staleRate
 } from '../utils/rate-chart.js';
@@ -961,7 +961,7 @@ export const RateTrendsManager = {
         const dailyFrom = lines.length ? Math.max(loadedFrom, isCarriedHistory(this.meta) ? cutoffMs : 0) : null;
         const day = chartPoints(dayBuckets(lines), 'day', opts).filter(p => dailyFrom !== null && p.start >= dailyFrom);
         return {
-            itemId, now, cutoffMs, lines, steps, lowSteps, historyRead, dailyFrom,
+            itemId, now, cutoffMs, lines, steps, lowSteps, historyRead, dailyFrom, loadedFrom,
             points: { day, week: chartPoints(this.weekB, 'week', opts), month: chartPoints(this.monthB, 'month', opts) }
         };
     },
@@ -1031,7 +1031,7 @@ export const RateTrendsManager = {
         return rankInsights({
             margin,
             marginBefore,
-            leak: discountLeak(d.lines, d.lowSteps, win, d.cutoffMs),
+            leak: discountLeakLoaded(d.lines, d.lowSteps, win, d.cutoffMs, d.loadedFrom),
             stale: d.historyRead ? staleRate(d.lines, d.steps, d.cutoffMs, d.now, d.points.week) : null,
             // On an item page the busy line above already names the cheapest months (D-052)
             season: this.embed ? null : seasonTip(d.points.month)
@@ -1058,7 +1058,8 @@ export const RateTrendsManager = {
                 }
                 tone = data.margin < 0 ? ' rt-insight-neg' : '';
             } else if (kind === 'leak') {
-                text = t('ui.trends.ins_leak', { rate: rateTip(data.perKg), kg: kgTip(data.kg), amount: moneyText(data.rupees) });
+                const p = { rate: rateTip(data.perKg), kg: kgTip(data.kg), amount: moneyText(data.rupees) };
+                text = data.since ? t('ui.trends.ins_leak_since', { ...p, date: formatDate(data.since, 'short') }) : t('ui.trends.ins_leak', p);
                 tone = ' rt-insight-warn';
             } else if (kind === 'stale') {
                 const key = data.changed ? 'ins_stale' : 'ins_stale_since';
