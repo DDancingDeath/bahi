@@ -55,6 +55,7 @@ Shop workers at the counter are the main users; the owner is the main reader of 
 | Billing | One tap = one write; works offline; never shows "Saved" for a refused write | [AGENTS.md §4](../../AGENTS.md), [billing](../pages/billing.md), [voice-billing.md](../voice-billing.md), [photo-weights.md](../photo-weights.md) |
 | Money | One stored due per bill; void, never delete; every edit recorded | D-017, D-019, [role-permissions.md](../role-permissions.md) |
 | Numbers | Every figure has a spec ID and one home page | [calculations.md](../calculations.md) |
+| Ask | Answers from the phone's data (offline); AI answers optional, contact info never sent (D-033); ask by mic, hear a short summary on this phone's own voice (D-055) | [ask](../pages/ask.md), [ai.md](../ai.md) |
 | Access | Owner-set roles enforced by rules | [firestore.rules](../../firestore.rules), [role-permissions.md](../role-permissions.md) |
 | Parties | Stable customer/supplier ids, merge duplicates | [parties-design.md](../parties-design.md), #139 |
 | Language | Hindi or English, one at a time; same words everywhere | [glossary.md](../glossary.md), D-008 |

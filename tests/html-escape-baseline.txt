@@ -13,7 +13,7 @@ www/js/modules/ask.js: line(t(a.failed ? 'ui.ask.report_load_failed' : 'ui.ask.r
 www/js/modules/ask.js: quickHtml ? line(t('ui.ask.quick_exact')) : '' ← line(t('ui.ask.quick_exact')) (concatenated)
 www/js/modules/ask.js: quickHtml ← line(t(a.billType === 'purchase' ? 'ui.ask.quick_head_purchase' : 'ui.ask.quick_ | line(t('ui.ask.report_kind', { name: label(g), ...figures(g.totals), bills: bill | line(t('ui.ask.report_none')) | line(t('ui.ask.quick_total', { name: t('ui.ask.total_kinds'), ...figures(q.total | line(t('ui.ask.q (concatenated)
 www/js/modules/ask.js: this.answerHtml(a.answer, a.id) ← line(t('ui.ask.report_not_allowed')) | line(t('ui.ask.report_head', { type: t(`ui.ask.type_${a.billType}`), period: thi | line(t('ui.ask.report_party', { name: a.party })) | line(t('ui.ask.report_retail_only')) | line(t('ui.ask.report_all_items')) | line(t('ui.ask.report_kinds', { names: a.kinds.
-www/js/modules/ask.js: this.answers (markup via map(a => `<div class="ask-answer"><div class="ask-question">${esc(a.question)}</div>${this.answerHtml(a.answer, a.id)}${this.leftHtml(a.answer)}) .answer)
+www/js/modules/ask.js: this.answers (markup via map(a => `<div class="ask-answer" data-ask-id="${esc(a.id)}"><div class="ask-question">${esc(a.question)}</div>${this.answerHtml(a.answer, a.id)) .answer)
 www/js/modules/cash-management.js: SyncStatus.chipHtml(session.id)
 www/js/modules/cash-management.js: date ← (parseAnyBillDate(session.date) || new Date(NaN)).toLocaleDateString(displayLoca
 www/js/modules/cash-management.js: warningHtml({ key: 'cash-duplicates', id: 'cashDuplicates', tone: 'neg', cls: 'cash-history-notice', summary: Helpers.escapeHtml(tn('ui.cash (sink)

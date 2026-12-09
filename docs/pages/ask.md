@@ -61,5 +61,14 @@ suggestions. "Allow AI on all phones" (owner) turns it off on every phone at onc
 Stock, the box says "Ask about stock…". The suggestions under the box are one row you can swipe; they hide once
 there are answers and come back after **Clear**.
 
+**Ask by voice, hear the answer.** Tap the 🎤 next to the box and say your question (in the app's language:
+Hindi or English, Hinglish works in English); it is written in the box as you speak, then asked when you pause (tap
+🎤 again to stop sooner). An answer to a spoken question is read aloud: a short summary, one or two sentences of what
+the answer shows (never a table, list of figures or contact details). **Read answers aloud** under the box (per
+phone, off at first) reads typed answers too. Each answer has **Listen** (say it again) and **Stop**. The mic shows only
+where the phone can listen (the Android app asks for the microphone once); the voice uses only a voice installed on
+the phone, so nothing is sent to read it, and **Read answers aloud** and **Listen** are hidden when the phone has none
+(often in the Android app). In the browser the mic may need the internet.
+
 **Managers** with Statements on see the same reports in kg and bill counts only (no amounts or
 rates, no Excel), from the bills on their phone; a longer period needs the owner.
