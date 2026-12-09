@@ -1563,7 +1563,7 @@ window.app = {
     },
 
     // Rate trends (#65): monthly rate history per item + seasonal estimate
-    // App health / Test in Production (#217): owner/manager page + the Day report's health line (health.js is imported on first use)
+    // App health / Test in Production (#217): owner/manager page (health.js is imported on first use; not on Today, D-058)
     health: {
         ...Object.fromEntries(['init', 'refresh', 'openPage', 'savePolicies']
             .map(name => [name, (...args) => loadHealth().then(m => m[name](...args))]))

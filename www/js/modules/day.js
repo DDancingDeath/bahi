@@ -317,7 +317,7 @@ export const DayManager = {
         this.renderDrawer(todayIso);
 
         // Day report (#187, #40): today's anomalies + review queue, shared with these totals.
-        // It and the App health banner are imported when Today first draws (#59).
+        // Imported when Today first draws (#59). App health is not on Today: Settings › App health (D-058).
         const totals = {
             sales: s.sales, saleCount: s.saleCount,
             purchases: s.purchases, purchaseCount: s.purchaseCount,
@@ -327,13 +327,8 @@ export const DayManager = {
             labourToPay: labour.toPay
         };
         const todaySession = session && session.date === todayIso ? session : null;
-        // App health (#217): a live check below its target today is a line in the Day report, not above the figures (NEW-06)
-        const healthLines = import('./health.js').then(({ HealthManager }) => HealthManager.todayAlerts())
-            .catch(e => { console.warn('App health checks failed:', e); return []; });
-        loadAnomalies().then(m => {
-            m.renderDayReport(totals, todaySession);
-            return healthLines.then(lines => m.setHealthAlerts(lines));
-        }).catch(e => console.warn('Day report failed:', e));
+        loadAnomalies().then(m => m.renderDayReport(totals, todaySession))
+            .catch(e => console.warn('Day report failed:', e));
     },
 
     /**
