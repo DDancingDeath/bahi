@@ -261,6 +261,12 @@ describe('Day report card', () => {
         expect(card.textContent).not.toMatch(/No issues/);
         expect(card.querySelector('[data-day-report-review]').textContent).toBe('Review 1');
         expect(card.querySelector('.day-report-all').textContent).toBe('All anomalies (1)');
+        // Today's checked, an older one still open: no "Nothing to review" either
+        const { today } = AnomaliesManager.reportKeys();
+        AnomaliesManager.reportList.push({ id: 'new1', type: 'payment-split', severity: 'medium', dayKey: today, status: 'reviewed' });
+        AnomaliesManager.drawDayReport();
+        expect(card.querySelector('[data-day-report-clear]')).toBeNull();
+        expect(card.querySelector('[data-day-report-review]').textContent).toBe('Review 1');
     });
 
     test('hidden for other users', () => {

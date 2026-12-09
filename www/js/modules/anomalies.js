@@ -474,7 +474,7 @@ export const AnomaliesManager = {
         if (toReview) sevTags.push(`<span class="tag warn" data-day-report-review>${esc(t('ui.anom.review_chip', { n: queue.length || pending }))}</span>`);
         // Today's card is always today: no date on the row (the share text keeps it). App health stays in Settings (D-058).
         const summary = sevTags.length ? sevTags.join('') : `<span>${esc(t('ui.anom.no_issues'))}</span>`;
-        const clear = queue.length ? '' : s.total ? 'ui.anom.nothing_to_review' : pending ? '' : 'ui.anom.no_issues_today';
+        const clear = toReview ? '' : s.total ? 'ui.anom.nothing_to_review' : 'ui.anom.no_issues_today';
 
         const hadFocus = document.activeElement?.id === 'dayReportToggle';
         card.style.display = 'block';
