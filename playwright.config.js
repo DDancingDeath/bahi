@@ -9,8 +9,9 @@
  * static server (E2E_PORT, default 8099) serves www/firebaseConfig.js rewritten to
  * that project and those ports (tests/e2e/support/emulator-target.js), so other
  * ports need no edit to a committed file.
- * CI (.github/workflows/e2e.yml) runs it in 3 shards (`--shard=N/3`, each with its
- * own emulators) and merges their blob reports. FIREBASE_TOOLS_VERSION pins the
+ * CI (.github/workflows/e2e.yml) runs it in 6 shards balanced by run time
+ * (tools/ci/e2e-shard.js writes each shard's --test-list; each has its own
+ * emulators) and merges their blob reports. FIREBASE_TOOLS_VERSION pins the
  * firebase-tools version npx runs (CI sets it so its cache key matches).
  */
 const { defineConfig, devices } = require('@playwright/test');

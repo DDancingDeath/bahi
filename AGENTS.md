@@ -524,10 +524,18 @@ in `.github/review-rules-examples/`.
   `firebase.json`, `scripts/happa-config.js`, `tests/e2e/**`,
   `playwright*.config.js`, `package.json` / `package-lock.json` or `e2e.yml`
   itself. Docs-only and tools-only PRs skip it. It also runs
-  nightly, on manual dispatch and on any PR labelled `e2e`. Three shards
-  (`npx playwright test --shard=N/3`, each with its own emulators), 1 retry on
-  CI; the job summary lists flaky tests (failed, then passed on retry) and the
-  reads per page. Browsers, firebase-tools and the emulator jars are cached.
+  nightly, on manual dispatch and on any PR labelled `e2e`. Six shards, each
+  with its own emulators, balanced by run time: `tools/ci/e2e-shard.js` gives
+  each test to the least-loaded shard, slowest first, from the times in
+  `tests/e2e/shard-timings.json` (a new test counts as the median) and runs
+  them with `--test-list`. Refresh the times when tests are added or slowed:
+  `node tools/ci/e2e-shard.js timings e2e-results.json > tests/e2e/shard-timings.json`
+  (`e2e-timings.json` in the `playwright-report` artifact is the same file). 1 retry
+  on CI; the job summary lists flaky tests (failed, then passed on retry) and the
+  reads per page. Browsers, firebase-tools, the emulator jars and npm are cached,
+  and so are the few system packages (fonts) the runner image lacks, as .deb files
+  installed with dpkg: apt runs only on a cache miss (a new image or Playwright).
+  About 10 minutes per PR (it was ~18 with three equal-count shards).
   On failure, download the `test-results-N` (traces) or `playwright-report`
   artifacts.
 - **`android-release.yml`** (PRs and pushes to `main` that touch the Android
@@ -545,7 +553,7 @@ in `.github/review-rules-examples/`.
   deleted when the PR closes (Firebase limits the channels per site).
 - **Required check name: `Playwright E2E (emulators)`** (the job that collects
   the shards; it passes when E2E was not needed). Don't rename it: branch
-  protection matches it by name. The shard jobs (`E2E shard N/3`) are not stable
+  protection matches it by name. The shard jobs (`E2E shard N/6`) are not stable
   names to require.
 - The every-page smoke (`tests/e2e/tabs-smoke.spec.js`) **fails** on page or
   console errors, NaN / undefined / raw keys, text mixing both languages, Hindi
@@ -585,8 +593,8 @@ in `.github/review-rules-examples/`.
   `E2E_RECORD_READS=1 npx playwright test tests/e2e/tabs-smoke.spec.js` (raises
   baselines, never lowers them; delete an entry first to lower it), check the
   diff and say why in the PR.
-- Run locally: Java 21 on `PATH`, `npm run test:e2e` (or one shard:
-  `npx playwright test --shard=1/3`). The emulators run the demo project
+- Run locally: Java 21 on `PATH`, `npm run test:e2e` (or a part:
+  `npx playwright test --shard=1/6`). The emulators run the demo project
   `demo-happa-e2e` on ports 9099 (auth) and 8181 (firestore). If another emulator
   holds a port, set `E2E_AUTH_PORT` / `E2E_FIRESTORE_PORT` (and `E2E_PORT` for the
   static server, default 8099): the ports are set at test time, with a gitignored

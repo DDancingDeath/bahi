@@ -5,6 +5,7 @@
  */
 const { test, expect, login, showTab, openDisclosure } = require('./support/app');
 const { commit, deleteDocs } = require('./support/emulator');
+const { seed } = require('./support/seed');
 
 const line = (itemId, name, qty, rate) => ({ itemId, name, qty, rate, total: qty * rate, weights: [qty] });
 const bill = (id, billNumber, minutesAgo, customerName, lines, extra = {}) => {
@@ -27,6 +28,8 @@ const docs = (p) => ({
 test.describe('Today layout', () => {
     let d;
     test.beforeEach(async () => {
+        // A spec run before this one in the shard may leave a cash session open, which changes the drawer row
+        await seed();
         d = docs(test.info().project.name);
         await commit([...d.purchases.map(b => ['dev_purchases', b.id, b]), ...d.retail.map(b => ['dev_retailSales', b.id, b]),
             ...d.wholesale.map(b => ['dev_wholesaleSales', b.id, b])]);
