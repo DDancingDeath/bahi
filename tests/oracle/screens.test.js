@@ -447,12 +447,15 @@ describe('Money › Cash day chart (this month) == oracle (M14 per day)', () => 
         Object.assign(MoneyManager, { snapshots: {}, snapshotsLoaded: true, sessionCache: new Map(), drawerCache: null, summaryCache: { sig: null, map: new Map(), computed: 0 } });
         jest.spyOn(FirebaseService, 'loadCashSessionsBetween').mockResolvedValue([]);
         MoneyManager.init('cash');
-        const bars = [...document.querySelectorAll('#moneyCashChart rect')];
+        // Money in and out by day (D-050): each day's in − out (cash + online) is that day's net money in
+        const ins = MoneyManager.chart('in').data.points;
+        const outs = MoneyManager.chart('out').data.points;
+        const bars = ins.map((p, i) => ({ net: p.values.cash + p.values.online - outs[i].values.cash - outs[i].values.online }));
         const [from] = O.monthRange(NOW);
         const days = [];
         for (let t = from; t <= NOW; t = O.dayRange(t)[1]) days.push(O.finance(data, O.dayRange(t)).F7_cashFlow);
         expect(bars).toHaveLength(days.length);
-        bars.forEach((rect, i) => expect(Number(rect.textContent.split(': ')[1].replace(/−/g, '-').replace(/[^\d.-]/g, ''))).toBe(rupee(days[i]) || 0));
+        bars.forEach((p, i) => expect(Math.round(p.net) || 0).toBe(rupee(days[i]) || 0));
         expect(O.r2(days.reduce((a, v) => a + v, 0))).toBe(O.metrics(data, [from, O.dayRange(NOW)[1]]).M14_net);
     });
 });

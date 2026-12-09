@@ -3,7 +3,7 @@
  * Provides offline functionality and caching
  */
 
-const CACHE_NAME = 'happa-v834';
+const CACHE_NAME = 'happa-v835';
 // Generated/verified by scripts/check-sw-assets.js (npm run check:sw).
 // Every entry must exist: a 404 here used to make the whole precache fail.
 const STATIC_ASSETS = [
@@ -164,6 +164,9 @@ const STATIC_ASSETS = [
     '/js/ui/filter-panel.js',
     '/js/ui/info-tip.js',
     '/js/ui/rate-chart-view.js',
+    '/js/ui/chart-gestures.js',
+    '/js/ui/time-chart.js',
+    '/js/ui/chart-series.js',
     '/js/utils/weight-grid.js',
     '/js/ui/components.js',
     '/js/ui/themes.js',
@@ -279,6 +282,7 @@ const STATIC_ASSETS = [
     '/js/utils/rate-history.js',
     '/js/utils/rate-trends.js',
     '/js/utils/rate-chart.js',
+    '/js/utils/chart-window.js',
     '/js/utils/stock-check.js',
     '/js/utils/stock-replay.js',
     '/js/utils/finance-calc.js',

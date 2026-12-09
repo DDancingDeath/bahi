@@ -6,7 +6,7 @@
 
 import { Helpers } from '../utils/helpers.js';
 import { t } from '../i18n/index.js';
-import { formatAmount, screenMinus } from '../utils/money.js';
+import { formatAmount, moneyText, screenMinus } from '../utils/money.js';
 import { change } from '../utils/business-metrics.js';
 import { moneyHtml } from '../ui/components.js';
 import { infoTipHtml } from '../ui/info-tip.js';
@@ -114,6 +114,36 @@ export function barsSvg(values, { faint = null, labels = [], height = 120, onTap
     // Only the last-year line is stretched; bars and labels use % / px so the text keeps its shape.
     return `<svg class="ins-svg" width="100%" height="${height}" role="img" aria-label="${esc(label)}" style="--h:${height}px">`
         + `<line class="ins-axis" x1="0" x2="100%" y1="${zero}" y2="${zero}"/>${bars}${line}${ticks}</svg>`;
+}
+
+const ARROW = { up: '▲', down: '▼', same: '＝' };
+
+/**
+ * CMP-DELTA under Profit's headline (D-050): "▲ ₹42,000 (+15%) vs Nov", green when profit went up; '' without a baseline.
+ * @param {?{diff: number, dir: string, pct: ?number}} d compareDelta()
+ * @param {?string} when the period compared with
+ * @returns {string}
+ */
+export function deltaLineHtml(d, when) {
+    if (!d || !when) return '';
+    const pct = d.pct === null ? '' : ` (${d.pct > 0 ? '+' : d.pct < 0 ? '−' : ''}${Math.abs(d.pct)}%)`;
+    const tone = d.dir === 'up' ? 'mp-good' : d.dir === 'down' ? 'mp-bad' : 'mp-same';
+    return `<span class="ins-cmp ${tone}" data-cmp-delta>${esc(t('ui.money.delta_vs', { arrow: ARROW[d.dir], amount: moneyText(Math.abs(d.diff)), pct, when }))}</span>`;
+}
+
+/**
+ * A row's ▲▼ (D-050): the % change, or the ₹ change when a % means nothing; green when it is better for the shop
+ * (`tone` 1: up is good, −1: up is bad, 0: neither); '' without a baseline.
+ * @param {?{diff: number, dir: string, pct: ?number}} d compareDelta()
+ * @param {number} tone
+ * @param {string} id the figure's spec ID
+ * @returns {string}
+ */
+export function deltaPillHtml(d, tone, id) {
+    if (!d) return '';
+    const text = d.pct !== null ? `${Math.abs(d.pct)}%` : moneyText(Math.abs(d.diff));
+    const good = tone === 0 || d.dir === 'same' ? 'mp-same' : (d.dir === 'up') === (tone > 0) ? 'mp-good' : 'mp-bad';
+    return ` <span class="ins-cmp ${good}" data-cmp-delta data-metric-ref="${esc(id)}">${ARROW[d.dir]} ${esc(text)}</span>`;
 }
 
 /** LH1 ± / LH3: Est. pay − Paid as a signed number, "+" while still owed, the true minus when paid extra. */

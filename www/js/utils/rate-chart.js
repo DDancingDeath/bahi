@@ -7,17 +7,18 @@
  */
 
 import {
-    RATE_KINDS, addMonths, createCatalogueResolver, istDayKey, istDayStartMs, istMonthKey, istMonthStartMs, istWeekStart,
-    lineKg, lineRate, monthLabel
+    RATE_KINDS, addMonths, createCatalogueResolver, istDayKey, istDayStartMs, istMonthStartMs, lineKg, lineRate, monthLabel
 } from './rate-trends.js';
 import { dailyRates, rateAt } from './item-rate-series.js';
 import { eventTime } from './stock-replay.js';
 import { countsInFigures, formatRupees, isOpeningRecord } from './money.js';
+import { DAY_MS } from './chart-window.js';
 
-export const DAY_MS = 86400000;
-export const RANGE_CHIPS = ['1m', '3m', '6m', '1y', 'all'];
-/** @type {Object<string, number>} */
-const CHIP_MONTHS = { '1m': 1, '3m': 3, '6m': 6, '1y': 12 };
+// The time window, zoom and axis helpers are shared with Money's charts (utils/chart-window.js)
+export {
+    DAY_MS, RANGE_CHIPS, shiftMonthsMs, chipWindow, inWindow, clampWindow, zoomWindow, panWindow, timeTicks, niceScale
+} from './chart-window.js';
+
 const SELL_KINDS = ['retail', 'wholesale'];
 
 /** Thresholds of the callouts (D-043). */
@@ -51,52 +52,12 @@ const num = (/** @type {*} */ v) => (Number.isFinite(Number(v)) ? Number(v) : 0)
 // ---------- time axis ----------
 
 /**
- * The same IST day `n` calendar months earlier or later (the day clamped to the month's length).
- * @param {number} ms
- * @param {number} n
- * @returns {number} start of that IST day
- */
-export function shiftMonthsMs(ms, n) {
-    const day = istDayKey(ms);
-    const month = /** @type {string} */ (addMonths(day.slice(0, 7), n));
-    const last = istDayKey(istMonthStartMs(/** @type {string} */ (addMonths(month, 1))) - DAY_MS);
-    const d = Math.min(Number(day.slice(8, 10)), Number(last.slice(8, 10)));
-    return istDayStartMs(`${month}-${String(d).padStart(2, '0')}`);
-}
-
-/**
  * Default range chip: 6 months on a phone, a year on a computer.
  * @param {boolean} desktop
  * @returns {string}
  */
 export function defaultChip(desktop) {
     return desktop ? '1y' : '6m';
-}
-
-/**
- * The time window of a range chip, ending with today (IST). 'all' starts at `firstMs`.
- * @param {string} chip
- * @param {number} now
- * @param {?number} [firstMs] first day with data
- * @returns {{from: number, to: number}}
- */
-export function chipWindow(chip, now, firstMs = null) {
-    const to = istDayStartMs(istDayKey(now)) + DAY_MS;
-    const months = CHIP_MONTHS[chip];
-    let from = months ? shiftMonthsMs(to - DAY_MS, -months) + DAY_MS : Number(firstMs);
-    if (!Number.isFinite(from) || from >= to - DAY_MS) from = to - 30 * DAY_MS;
-    return { from, to };
-}
-
-/**
- * Points that overlap the window (range filter).
- * @template {{start: number, end: number}} P
- * @param {Array<P>} points
- * @param {{from: number, to: number}} win
- * @returns {Array<P>}
- */
-export function inWindow(points, win) {
-    return (points || []).filter(p => p.end > win.from && p.start < win.to);
 }
 
 /**
@@ -137,103 +98,6 @@ export function bucketSpan(key, gran) {
     if (gran === 'month') return { start: istMonthStartMs(key), end: istMonthStartMs(/** @type {string} */ (addMonths(key, 1))) };
     const start = istDayStartMs(key);
     return { start, end: start + (gran === 'week' ? 7 : 1) * DAY_MS };
-}
-
-/**
- * Keeps a window inside the data and at least `minSpan` long.
- * @param {{from: number, to: number}} win
- * @param {{min: number, max: number}} bounds
- * @param {number} [minSpan]
- * @returns {{from: number, to: number}}
- */
-export function clampWindow(win, bounds, minSpan = 7 * DAY_MS) {
-    const full = bounds.max - bounds.min;
-    let span = Math.max(Math.min(win.to - win.from, full), Math.min(minSpan, full));
-    let from = Math.max(bounds.min, Math.min(win.from, bounds.max - span));
-    if (!Number.isFinite(from)) from = win.from;
-    if (!Number.isFinite(span)) span = win.to - win.from;
-    return { from, to: from + span };
-}
-
-/**
- * Zoom by `factor` (< 1 in, > 1 out) around the instant `at`.
- * @param {{from: number, to: number}} win
- * @param {number} factor
- * @param {number} at
- * @param {{min: number, max: number}} bounds
- * @returns {{from: number, to: number}}
- */
-export function zoomWindow(win, factor, at, bounds) {
-    const f = Math.min(Math.max(factor, 0.05), 20);
-    return clampWindow({ from: at - (at - win.from) * f, to: at + (win.to - at) * f }, bounds);
-}
-
-/**
- * Pan by `dt` ms (negative = earlier).
- * @param {{from: number, to: number}} win
- * @param {number} dt
- * @param {{min: number, max: number}} bounds
- * @returns {{from: number, to: number}}
- */
-export function panWindow(win, dt, bounds) {
-    return clampWindow({ from: win.from + dt, to: win.to + dt }, bounds);
-}
-
-/**
- * Date ticks that fit `width` px (about one per 64 px): days, weeks, months or years as the zoom needs.
- * @param {number} from
- * @param {number} to
- * @param {number} width
- * @param {string} [lang]
- * @returns {Array<{t: number, label: string}>}
- */
-export function timeTicks(from, to, width, lang = 'en') {
-    const fit = Math.max(2, Math.floor(width / 48));
-    const days = (to - from) / DAY_MS;
-    const dayLabel = (/** @type {string} */ d) => `${Number(d.slice(8, 10))} ${monthLabel(d.slice(0, 7), lang, false)}`;
-    /** @type {Array<{t: number, label: string}>} */
-    const out = [];
-    const dayStep = [1, 2, 7, 14].find(s => days / s <= fit);
-    if (dayStep) {
-        let t = istDayStartMs(istDayKey(from));
-        if (dayStep >= 7) t = istDayStartMs(istWeekStart(t));
-        for (; t <= to; t += dayStep * DAY_MS) if (t >= from) out.push({ t, label: dayLabel(istDayKey(t)) });
-        return out;
-    }
-    const months = (to - from) / (30.44 * DAY_MS);
-    const step = [1, 2, 3, 6, 12, 24].find(s => months / s <= fit) || 48;
-    let m = istMonthKey(from);
-    m = /** @type {string} */ (addMonths(m, (step - (Number(m.slice(5, 7)) - 1) % step) % step));
-    for (; istMonthStartMs(m) <= to; m = /** @type {string} */ (addMonths(m, step))) {
-        const t = istMonthStartMs(m);
-        if (t < from) continue;
-        const name = monthLabel(m, lang, false);
-        // The year only where it changes (the first tick and every January): "Nov", "Dec", "Jan 27"
-        const withYear = !out.length || m.endsWith('-01');
-        out.push({ t, label: step >= 12 ? m.slice(0, 4) : (withYear ? `${name} ${m.slice(2, 4)}` : name) });
-    }
-    return out;
-}
-
-/**
- * A round axis around [lo, hi] with about `n` steps: the axis ends on a step, so the top label is never cut.
- * @param {number} lo
- * @param {number} hi
- * @param {number} [n]
- * @returns {{lo: number, hi: number, ticks: Array<number>, decimals: number}} decimals: what the labels need to differ
- */
-export function niceScale(lo, hi, n = 4) {
-    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return { lo: 0, hi: 1, ticks: [0, 1], decimals: 0 };
-    if (!(hi > lo)) hi = lo + Math.max(1, Math.abs(lo) * 0.1);
-    const raw = (hi - lo) / n;
-    const mag = 10 ** Math.floor(Math.log10(raw));
-    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw - 1e-12) || raw;
-    const a = Math.floor(lo / step + 1e-9) * step;
-    const b = Math.ceil(hi / step - 1e-9) * step;
-    const ticks = [];
-    for (let v = a; v <= b + step / 2; v += step) ticks.push(round2(v));
-    const decimals = Number.isInteger(round2(step)) ? 0 : (Number.isInteger(round2(step * 10)) ? 1 : 2);
-    return { lo: round2(a), hi: round2(b), ticks, decimals };
 }
 
 // ---------- series ----------
@@ -411,6 +275,17 @@ export function rateTip(v) {
     if (v === null || v === undefined || !Number.isFinite(Number(v))) return '—';
     const n = round1(v);
     return formatRupees(n, { decimals: 1, trueMinus: true });
+}
+
+/**
+ * A rate in the "Your rate now" line: whole rupees without decimals ("₹20"), else one decimal ("₹21.8"); null → "".
+ * @param {?number} v
+ * @returns {string}
+ */
+export function rateNow(v) {
+    if (v === null || v === undefined || !Number.isFinite(Number(v))) return '';
+    const n = round1(v);
+    return formatRupees(n, { decimals: Number.isInteger(n) ? 0 : 1, trueMinus: true });
 }
 
 /**

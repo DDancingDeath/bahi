@@ -12,7 +12,7 @@ import { emptyState } from './components.js';
 import { icon } from './icons.js';
 import { openSheet, closeSheet } from './ui-manager.js';
 import {
-    CARDS, buildBreakdown, searchRows, sortRows, groupRows, groupOptions, sumRows, billsOfLines, PAGE_SIZE
+    CARDS, buildBreakdown, categoryBreakdown, searchRows, sortRows, groupRows, groupOptions, sumRows, billsOfLines, PAGE_SIZE
 } from '../utils/finance-breakdown.js';
 import { formatKg, formatAmount, moneyText, withdrawalNoteText } from '../utils/money.js';
 
@@ -76,11 +76,13 @@ export const FinanceBreakdownSheet = {
     /**
      * Opens the breakdown of a card.
      * @param {string} cardId key of CARDS
-     * @param {{getSummary: Function, periodLabel?: string}} opts getSummary() → computeFinanceSummary(..., detail: true)
+     * @param {{getSummary: Function, periodLabel?: string, category?: ?{type: string, label: string}}} opts getSummary() →
+     *   computeFinanceSummary(..., detail: true); category: only that expense category's rows (FB-CAT)
      */
-    open(cardId, { getSummary, periodLabel = '' }) {
+    open(cardId, { getSummary, periodLabel = '', category = null }) {
         this.summary = getSummary();
         this.period = periodLabel;
+        this.category = category;
         this.stack = [];
         this.push(cardId);
         const root = this.root();
@@ -165,7 +167,8 @@ export const FinanceBreakdownSheet = {
     },
 
     current() {
-        return buildBreakdown(this.summary, this.stack[this.stack.length - 1]);
+        const b = buildBreakdown(this.summary, this.stack[this.stack.length - 1]);
+        return this.category && this.stack.length === 1 ? categoryBreakdown(b, this.category.type) : b;
     },
 
     render() {
@@ -183,7 +186,7 @@ export const FinanceBreakdownSheet = {
                 <div class="dialog-head">
                     ${this.stack.length > 1 ? `<button type="button" class="btn btn-ghost btn-icon" data-action="back" aria-label="${esc(t('ui.finance.back'))}">${icon('chevL')}</button>` : ''}
                     <div class="grow">
-                        <h2 class="dialog-title" id="finSheetTitle">${esc(t(b.label))}</h2>
+                        <h2 class="dialog-title" id="finSheetTitle">${esc(this.category && this.stack.length === 1 ? this.category.label : t(b.label))}</h2>
                         <span class="fin-period">${esc(this.period)}</span>
                     </div>
                     <button type="button" class="btn btn-ghost btn-icon" data-action="close" data-dismiss aria-label="${esc(t('ui.common.close'))}">${icon('x')}</button>

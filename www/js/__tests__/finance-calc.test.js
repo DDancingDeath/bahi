@@ -342,10 +342,10 @@ describe('computeFinanceSummary: one week of a shop (F1–F8, F11)', () => {
             { key: 's:retail:r2:0', ...r2, itemKey: 'rice', item: 'Rice', itemHi: 'चावल', qty: 1, rate: 130, amount: 130 }
         ]);
         expect(d.business).toEqual([
-            { key: 'e:e1', t: at(6), category: 'business', party: 'Landlord', note: 'Rent · Oct', amount: 300 },
-            { key: 'e:1', t: at(7), category: '', party: '', note: 'Tea', amount: 50 }
+            { key: 'e:e1', t: at(6), category: 'business', type: 'Rent', party: 'Landlord', note: 'Rent · Oct', cash: 0, online: 300, amount: 300 },
+            { key: 'e:1', t: at(7), category: '', type: 'Tea', party: '', note: 'Tea', cash: 50, online: 0, amount: 50 }
         ]);
-        expect(d.personal).toEqual([{ key: 'e:e3', t: at(7), category: 'personal', party: '', note: 'Doctor', amount: 200 }]);
+        expect(d.personal).toEqual([{ key: 'e:e3', t: at(7), category: 'personal', party: '', note: 'Doctor', cash: 200, online: 0, amount: 200 }]);
         expect(d.withdrawn).toEqual([{ key: 'w:0', id: null, t: at(8), party: 'Owner', note: 'Home · cash', amount: 1000 }]);
         expect(d.receivedAtSale).toEqual([
             { key: 'pay:wholesale:w1', ...asha, cash: 200, online: 100, amount: 300 },

@@ -88,6 +88,7 @@ www/js/modules/miscellaneous.js: i
 www/js/modules/miscellaneous.js: isEditedExpense(expense) ? this.editedBannerHtml(expense, category) : voidedBannerHtml(expense) ← voidedBannerHtml(expense)
 www/js/modules/money-labour.js: labourBalanceHtml(d.balance)
 www/js/modules/money-labour.js: signedHtml(d.balance)
+www/js/modules/money-view.js: ARROW[d.dir] ← ARROW = { up: '▲', down: '▼', same: '＝' }
 www/js/modules/money-view.js: c.dir
 www/js/modules/money-view.js: height
 www/js/modules/money-view.js: height
@@ -101,22 +102,21 @@ www/js/modules/money-view.js: text
 www/js/modules/money-view.js: text
 www/js/modules/money-withdrawals.js: SyncStatus.chipHtml(w.id)
 www/js/modules/money-worth-accounts.js: ref ? ` data-metric-ref="${ref}"` : '' ← ref
-www/js/modules/money.js: barsSvg(net, { labels: labelsD, onTap: 'data-day', label: t('ui.money.by_day') }) (sink via this.html)
-www/js/modules/money.js: barsSvg(vals.map(v => (v === null ? NaN : v)), { faint: lyVals.map(v => (v === null ? NaN : v)), labels, onTap: 'data-month', label: t('ui.m (sink via this.html)
 www/js/modules/money.js: card
-www/js/modules/money.js: compareHtml([vsItem(m.M14, prev?.M14, labels.prev), vsItem(m.M14, ly?.M14, labels.ly), vsB(m.M14, b?.M14, labels)]) (sink via this.html)
-www/js/modules/money.js: compareHtml([vsItem(m.M4.total, prev?.M4, labels.prev), vsItem(m.M4.total, ly?.M4, labels.ly), vsB(m.M4.total, b?.M4, labels)]) (sink via this.html)
-www/js/modules/money.js: compareHtml([vsItem(m.M6.total, prev?.M6, labels.prev), vsItem(m.M6.total, ly?.M6, labels.ly), vsB(m.M6.total, b?.M6, labels)]) (sink via this.html)
 www/js/modules/money.js: compareTableHtml(this.compareRows(m, b), { a, b: labels.b }) (sink via this.html)
-www/js/modules/money.js: sharePct(c.total, max)
-www/js/modules/money.js: takeawayHtml(cashTakeaways({ net: m.M14, out: m.M13 })) (sink via this.html)
-www/js/modules/money.js: takeawayHtml(profitTakeaways({ profit: m.M6.total, vsLastYear: vsLy, vsPrevious: vsPrev, lastYearLabel: labels.ly, previousLabel: labels.pre (sink via this.html)
+www/js/modules/money.js: delta ← deltaPillHtml(compareDelta(x.value, base?.[x.id]), x.tone, x.id)
+www/js/modules/money.js: deltaLineHtml(compareDelta(m.M6.total, base.fig?.M6), base.label) (sink via this.html)
+www/js/modules/money.js: takeawayTipHtml(profitTakeaways({ profit: m.M6.total, vsLastYear: vsLy, vsPrevious: vsPrev, lastYearLabel: labels.ly, previousLabel: labels. (sink via this.html)
 www/js/modules/money.js: takeawayTipHtml(spendingTakeaways({ business: m.M4.total, vsLastYear: vsLy, topCategory: cats[0] ? catName(cats[0].category) : null, withdra (sink via this.html)
+www/js/modules/money.js: tap ← x.card
 www/js/modules/money.js: value (sink)
 www/js/modules/money.js: warningHtml({ key: 'money-cost-unknown', id: 'moneyCostWarn', summary: esc(shown ? t('ui.money.sold_beyond_stock', { items: shown }) : t('ui (sink via this.html)
 www/js/modules/money.js: warningNotesHtml('money-cash', 'moneyCashWarn', this.caveatsHtml(m, ['M12', 'M14'])) (sink via this.html)
 www/js/modules/money.js: warningNotesHtml('money-profit', 'moneyProfitWarn', [...this.caveatsHtml(m, ['M2', 'M6'], ['uncosted']), doubtfulRatesNoticeHtml(['purchase' (sink via this.html)
 www/js/modules/money.js: warningNotesHtml('money-spend', 'moneySpendWarn', this.caveatsHtml(m, ['M4'])) (sink via this.html)
+www/js/modules/money.js: x.elId ? ` id="${x.elId}"` : '' ← x.elId
+www/js/modules/money.js: x.id
+www/js/modules/money.js: x.id
 www/js/modules/outstanding.js: Helpers.formatDate(transaction.date)
 www/js/modules/outstanding.js: by
 www/js/modules/outstanding.js: chaseFirst(aging.parties) (markup via map(p => ` <li class="row aging-b${p.bucket}"><button type="button" class="aging-chase-tap" data-onclick="${esc(chaseTap(p))}"><span class="row-) .bucket)
@@ -447,6 +447,7 @@ www/js/ui/sync-status.js: key ? state : '' ← state
 www/js/ui/sync-status.js: rowStates().get(String(id)) (markup via syncChipHtml)
 www/js/ui/sync-status.js: safeId ← String(id).replace(/[^A-Za-z0-9_-]/g, '')
 www/js/ui/sync-status.js: text ← t(key).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+www/js/ui/time-chart.js: seriesChipsHtml(spec.series, this.visible()) (sink)
 www/js/ui/ui-manager.js: html (sink)
 www/js/ui/ui-manager.js: htmlMessage (sink)
 www/js/utils/keyboard-shortcuts.js: i + 1 ← i

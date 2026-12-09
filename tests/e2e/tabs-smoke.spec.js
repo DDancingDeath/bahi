@@ -74,7 +74,7 @@ const STEPS = [
     { name: 'Money › Worth', route: 'money-worth', page: 'money', roles: OM, expect: '#moneyWorth' },
     // Labour day by day: owner and manager, from the bills and expenses already loaded (no reads of its own)
     { name: 'Money › Labour', route: 'money-labour', page: 'money', roles: OM, expect: '#moneyLabourHistory:not([hidden]) #lhBalance strong' },
-    { name: 'Money › Compare with last month', route: 'money-profit', page: 'money', act: "window.app.money.setCompare('last-month')", roles: OM, expect: '#moneyCmpCard:not([hidden]) [data-cmp-row="M1"]' },
+    { name: 'Money › Compare with last month', route: 'money-profit', page: 'money', act: "window.app.money.setCompare('last-month')", roles: OM, expect: '#moneyProfitRows [data-cmp-row="M1"]' },
     // D-052: Items and Parties; a tap opens the item page (the rate chart inside it) or the party page. To do is Today › Needs attention.
     { name: 'Insights › Items', route: 'insights-items', page: 'insights', roles: OM, expect: '#insights [data-insights-pane="items"] #insightsHeadline .metric' },
     { name: 'Insights › Items › Not selling', route: 'insights-items', page: 'insights', act: "window.app.insights.setChip('dead', true)", roles: OM, expect: '#insights [data-ins-chip="dead"][aria-pressed="true"]' },
