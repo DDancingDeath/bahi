@@ -74,6 +74,7 @@ this repo.
 | D-055 | Ask by voice: a mic for the question, a short spoken summary on this phone's own voice | Accepted |
 | D-058 | Today's Day report is closed when the app opens; app health is not on Today | Accepted |
 | D-064 | Printed bill: Mixed language (English header, Hindi items and totals) by default, like the old app | Accepted |
+| D-065 | Money charts: Profit by month on its own card, Out first, Spending by month by category | Accepted |
 
 ---
 
@@ -452,3 +453,10 @@ this repo.
 - **Decision** Settings › Printing & receipts › Printed bill › Bill language offers **Mixed (like old app)** / मिला-जुला, English and Hindi. Mixed is the default: an unset language and the old "Same as the app" (`app`, removed from the list) print Mixed; a shop that chose English or Hindi keeps it. On every language the lines before labour read "Amount" / "रकम", so "Total" / "कुल" is only the payable line, and a long item name goes on to a second line instead of being cut. The party word stays "Customer" / "ग्राहक" on purchases and sales (D-009).
 - **Consequences** `settings/app.receipt.lang` may be `mixed` (rules allow it; `app` stays allowed for older phones, which print a `mixed` receipt in their app language). A freshly seeded shop with no receipt saved prints Mixed with no data change. Item names on the Hindi half come from the item's `hindiName`, else its English name.
 - **Confirmation** `bill-image-share.test.js` (Mixed by default, labels per part, one "कुल:", wrapping, party word), `receipt-content.test.js` (`app` and unset read as Mixed), `bill-share.test.js` ("Amount"), rules test (`mixed` accepted).
+
+### D-065 — Money charts: Profit by month on its own card, Out | In opens on Out, Spending by month by category
+- **Status** Accepted · **Date** 2026-12-09 · **Decider** Owner (9 Dec: "default should be profit", then "profit should have a separate chart"; Out first; a spending chart by category approved) · **Related** D-050, [pages/money.md](../pages/money.md), [calculations.md](../calculations.md) (M11, SP-CHART), [design-system.md](../design-system.md) (Charts)
+- **Context** Money › Profit had one "By month" card with a Sales & purchases | Profit switch that opened on Sales & purchases, so the profit trend was a tap away; Money in and out by day opened on In; Spending had no trend.
+- **Decision** Profit has two cards, **Profit by month** (bars, a loss below ₹0 in red) first and **Sales & purchases by month** under it, each with its own range chips, zoom, tooltip and series chips, and one Build month history prompt under both; no switch. **Money in and out by day** is **Out | In**, opening on Out (the choice is kept for the visit). Spending gets **Spending by month** under By category: stacked bars, the top 5 categories + Other, Labour, Crew pay, and for those who see them Personal and Withdrawals (outlined, outside the total); Open › opens that month on Spending.
+- **Consequences** No figure changed and no new read: the spending chart uses the month summaries and month snapshots Money already has (snapshots already keep categories, M8 and M9). Opening Spending now works out the loaded months' summaries that Profit's charts reuse. Profit by month stays bars (a line was considered; not chosen).
+- **Confirmation** `money-page.test.js` (the two cards and their order, Out first and kept for the visit, the spending chart adding up to the By category table, its chips, top 5 + Other, Withdrawals apart, without Personal permission), `pages-characterisation.test.js` (pinned pages).

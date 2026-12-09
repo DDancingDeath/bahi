@@ -51,6 +51,7 @@ import {
 } from '../ui/period-compare.js';
 import { infoTipHtml } from '../ui/info-tip.js';
 import { createTimeChart } from '../ui/time-chart.js';
+import { spendingSplit, spendingByDay } from '../utils/spending-chart.js';
 import { esc, TM, SESSION_TTL_MS, routeAvailable, takeawayTipHtml, deltaLineHtml, deltaPillHtml } from './money-view.js';
 import { MoneyLabour } from './money-labour.js';
 import { MoneyWithdrawals } from './money-withdrawals.js';
@@ -127,9 +128,9 @@ export const MoneyManager = {
     },
 
     /**
-     * Money's charts (D-050), one each, made on first use: Sales & purchases and Profit by month, Money in and Money
-     * out by day (cash and online stacked), all bars; Net worth over time, a line. Each has its series chips. Their data
-     * comes in with setData() on each render; no reads of their own.
+     * Money's charts (D-050, D-065), one each, made on first use: Profit by month, Sales & purchases by month, Money in and
+     * Money out by day (cash and online stacked) and Spending by month (stacked by category), all bars; Net worth over
+     * time, a line. Each has its series chips. Their data comes in with setData() on each render; no reads of their own.
      */
     chart(name) {
         this.charts = this.charts || {};
@@ -141,7 +142,7 @@ export const MoneyManager = {
         const cashOnline = [{ id: 'cash', labelKey: 'ui.money.series_cash', color: 'wholesale' }, { id: 'online', labelKey: 'ui.money.series_online', color: 'purchase' }];
         const specs = {
             sales: {
-                id: 'moneySalesChart', kind: 'group', labelKey: 'ui.money.view_sales', chips: ['3m', '6m', '1y', 'all'], defaultChip: '1y',
+                id: 'moneySalesChart', kind: 'group', labelKey: 'ui.money.sales_by_month', chips: ['3m', '6m', '1y', 'all'], defaultChip: '1y',
                 minSpan: daysMs(7), date: day, onOpen: open,
                 series: [{ id: 'sales', labelKey: 'ui.money.series_sales', color: 'retail' }, { id: 'purchases', labelKey: 'ui.money.series_purchases', color: 'purchase' }]
             },
@@ -158,6 +159,12 @@ export const MoneyManager = {
                 id: 'moneyOutChart', kind: 'stack', labelKey: 'ui.money.view_out', chips: ['1m', '3m', '6m', '1y', 'all'], defaultChip: '3m',
                 date: day, onOpen: open, series: cashOnline
             },
+            spend: {
+                id: 'moneySpendChart', kind: 'stack', labelKey: 'ui.money.spending_by_month', chips: ['3m', '6m', '1y', 'all'], defaultChip: '1y',
+                minSpan: daysMs(7), date: day, onOpen: open,
+                // Set on each render from the data (renderSpendChart): the top categories, Other, Labour, Crew pay, Personal, Withdrawals
+                series: []
+            },
             worth: {
                 id: 'moneyWorthChart', kind: 'line', labelKey: 'ui.money.worth_over_time', chips: ['3m', '6m', '1y', 'all'], defaultChip: '1y',
                 minSpan: daysMs(30), onOpen: null,
@@ -169,8 +176,8 @@ export const MoneyManager = {
         return this.charts[name];
     },
 
-    /** The chart a switch shows (Sales & purchases | Profit, In | Out), kept for the visit. */
-    views: { trend: 'sales', flow: 'in' },
+    /** The chart the Out | In switch shows (Out first, D-065), kept for the visit. */
+    views: { flow: 'out' },
 
     /** A chart switch: shows that chart and draws it (a hidden canvas has no width). */
     setView(kind, view) {
@@ -181,14 +188,11 @@ export const MoneyManager = {
     },
 
     syncViews() {
-        const profitOk = this.can('profit');
-        if (this.views.trend === 'profit' && !profitOk) this.views = { ...this.views, trend: 'sales' };
-        const show = { moneySalesChart: this.views.trend === 'sales', moneyProfitChart: this.views.trend === 'profit', moneyInChart: this.views.flow === 'in', moneyOutChart: this.views.flow === 'out' };
+        const show = { moneyInChart: this.views.flow === 'in', moneyOutChart: this.views.flow === 'out' };
         Object.entries(show).forEach(([id, on]) => { const el = document.getElementById(id); if (el) el.hidden = !on; });
         document.querySelectorAll('#money [data-view]').forEach(b => {
             const [kind, view] = b.dataset.view.split(':');
             b.setAttribute('aria-pressed', String(this.views[kind] === view));
-            if (view === 'profit') b.hidden = !profitOk;
         });
     },
 
@@ -812,9 +816,9 @@ export const MoneyManager = {
     },
 
     /**
-     * The Profit tab's chart card (D-050): Sales & purchases (M1, M16 a month; a day each when zoomed into the period) and
-     * Profit by month (M11, last year's month beside it), from the loaded months and the month snapshots (2 years back);
-     * a bar's "Open ›" opens that month or day.
+     * The Profit tab's two chart cards (D-050, D-065): Profit by month (M11, last year's month beside it), then Sales &
+     * purchases by month (M1, M16 a month; a day each when zoomed into the period), from the loaded months and the month
+     * snapshots (2 years back); a bar's "Open ›" opens that month or day.
      */
     renderTrendCharts(m, r, now) {
         const keys = lastMonthKeys(now.getTime(), 25);
@@ -866,13 +870,13 @@ export const MoneyManager = {
         this.syncViews();
     },
 
-    renderSpending({ m, prev, ly, b, labels, r }) {
+    renderSpending({ m, prev, ly, b, labels, r, now }) {
         this.html('moneyBusiness', moneyHtml(m.M4.total, TM));
         const vsLy = change(m.M4.total, ly?.M4 ?? null);
         // Comparisons are Profit's (D-050)
         this.html('moneySpendCompare', '');
         const cats = m.M4.byCategory || [];
-        const catName = (k) => (k === 'untagged' ? t('ui.money.untagged') : k === 'other' ? t('ui.money.other') : expenseTypeLabelKey(k) ? t(expenseTypeLabelKey(k)) : k);
+        const catName = (k) => this.categoryName(k);
         this.html('moneySpendTakeaway', takeawayTipHtml(spendingTakeaways({
             business: m.M4.total, vsLastYear: vsLy, topCategory: cats[0] ? catName(cats[0].category) : null,
             withdrawn: m.M9, kept: m.M10, personal: m.M8.total,
@@ -891,6 +895,56 @@ export const MoneyManager = {
         this.html('moneyWithdrawn', moneyHtml(m.M9, TM));
         this.html('moneyKept', moneyHtml(m.M10, TM));
         this.renderWithdrawals(m);
+        this.renderSpendChart(m, r, now);
+    },
+
+    /** An M4 category's name (expenseCategoryKey): Untagged, Other, a system type's label, else the type as typed. */
+    categoryName(k) {
+        return k === 'untagged' ? t('ui.money.untagged') : k === 'other' ? t('ui.money.other') : expenseTypeLabelKey(k) ? t(expenseTypeLabelKey(k)) : k;
+    },
+
+    /**
+     * Spending by month (SP-CHART, D-065): each month's business expenses by category (the top 5, Other, Labour, Crew
+     * pay) and, for those who see them, Personal and Withdrawals (outlined, not in the total), stacked; a day each when
+     * zoomed into the period. From the loaded months and the month snapshots Profit's charts use; no reads of its own.
+     * A bar's "Open ›" opens that month (or day) here, with its By category table.
+     */
+    renderSpendChart(m, r, now) {
+        const keys = lastMonthKeys(now.getTime(), 25);
+        const current = monthKeyOf(now.getTime());
+        const of = (s) => ({ categories: Object.fromEntries((s.M4.byCategory || []).map(c => [c.category, c.total])), personal: s.M8.total, withdrawn: s.M9 });
+        const figs = (k) => {
+            if (k === current && r.month === current) return of(m);
+            const b = monthBounds(k);
+            if (b.from > now.getTime()) return null;
+            if (this.covered(b.from)) return of(this.summary({ from: b.from, to: endUpToNow(b.to, now) }));
+            const doc = this.snapshots[k];
+            if (!doc?.m || doc.stale) return null;
+            // A snapshot without its categories: its M4 as Other, so the month still adds up
+            const cats = doc.categories && Object.keys(doc.categories).length ? doc.categories : (doc.m.M4 ? { other: doc.m.M4 } : {});
+            return { categories: cats, personal: doc.m.M8, withdrawn: doc.m.M9 };
+        };
+        const personal = this.can('personalExpenses');
+        const split = spendingSplit(keys.map(figs), { personal });
+        const first = split.values.findIndex(v => v && Object.values(v).some(x => x));
+        const fixed = {
+            other: { labelKey: 'ui.money.other', color: 'other' },
+            labour: { labelKey: 'ui.money.series_labour', color: 'labour' },
+            crew: { labelKey: 'ui.money.series_crew', color: 'crew' },
+            personal: { labelKey: 'ui.money.series_personal', color: 'personal' },
+            withdrawn: { labelKey: 'ui.money.withdrawals', color: 'withdrawal', apart: true, outline: true }
+        };
+        const chart = this.chart('spend');
+        chart.spec.series = split.ids.map(id => (id.startsWith('cat:')
+            ? { id, label: this.categoryName(id.slice(4)), color: `c${split.categories.indexOf(id.slice(4)) + 1}` }
+            : { id, ...fixed[id] }));
+        chart.setData({
+            points: keys.map((k, i) => { const b = monthBounds(k); return { key: k, start: b.from, end: b.to, gran: 'month', values: split.values[i] || {} }; })
+                .filter((p, i) => first !== -1 && i >= first),
+            fine: dayBars(r.from, endUpToNow(r.to, now), (ks) => spendingSplit(spendingByDay(m.detail, ks, (ms) => toLocalISODate(new Date(ms))),
+                { personal, categories: split.categories }).values),
+            now: now.getTime()
+        });
     },
 
     /**

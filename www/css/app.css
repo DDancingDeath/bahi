@@ -223,6 +223,17 @@
   --chart-wholesale: #d97706;
   --chart-bought: #93c5fd;
   --chart-sold: #6ee7b7;
+  /* Money › Spending by month (SP-CHART): top categories, Other, Labour, Crew pay, Personal, Withdrawals (outlined) */
+  --chart-c1: #7c3aed;
+  --chart-c2: #db2777;
+  --chart-c3: #0891b2;
+  --chart-c4: #65a30d;
+  --chart-c5: #ea580c;
+  --chart-other: #9ca3af;
+  --chart-labour: #a16207;
+  --chart-crew: #1d4ed8;
+  --chart-personal: #0f766e;
+  --chart-withdrawal: #475569;
 }
 
 @media screen {
@@ -232,6 +243,16 @@
     --chart-wholesale: #fbbf24;
     --chart-bought: #1e40af;
     --chart-sold: #047857;
+    --chart-c1: #a78bfa;
+    --chart-c2: #f472b6;
+    --chart-c3: #22d3ee;
+    --chart-c4: #a3e635;
+    --chart-c5: #fb923c;
+    --chart-other: #6b7280;
+    --chart-labour: #eab308;
+    --chart-crew: #818cf8;
+    --chart-personal: #2dd4bf;
+    --chart-withdrawal: #cbd5e1;
   }
 }
 
@@ -11689,6 +11710,17 @@ div.ins-wide,
 .tc-sw-sign { background: var(--positive); }
 .tc-sw-muted { background: var(--ink-3); }
 .tc-sw-accent { background: var(--accent); }
+.tc-sw-c1 { background: var(--chart-c1); }
+.tc-sw-c2 { background: var(--chart-c2); }
+.tc-sw-c3 { background: var(--chart-c3); }
+.tc-sw-c4 { background: var(--chart-c4); }
+.tc-sw-c5 { background: var(--chart-c5); }
+.tc-sw-other { background: var(--chart-other); }
+.tc-sw-labour { background: var(--chart-labour); }
+.tc-sw-crew { background: var(--chart-crew); }
+.tc-sw-personal { background: var(--chart-personal); }
+/* Withdrawals are not spending: outlined, as on the chart */
+.tc-sw-withdrawal { background: transparent; border: 1.5px solid var(--chart-withdrawal); box-sizing: border-box; }
 
 /* Money (D-050): the label and its ⓘ on one line over the headline; tables of figures; collapsed blocks */
 .hero-head { display: flex; align-items: center; gap: var(--sp-1); }

@@ -16,16 +16,20 @@ away; no sentences on the page (they are behind the ⓘ next to the headline), w
 expenses and **Money in − out** (cash + bank), each with its ▲▼ (no comparison table). They compare with the previous period;
 with a year of figures, with the same period last year; with a period B when you choose one (CMP-BASE). With nothing to
 compare (CMP-EMPTY) there is no ▲▼. Comparisons are on Profit only. The ⓘ of Money in − out says it is the money actually
-received minus the money actually paid, cash and online, withdrawals shown apart. Then one chart card,
-**Sales & purchases | Profit** (a month a bar pair; zoomed into the period, a day each; Profit with last year's month
-beside it), and **Money in and out by day**, **In | Out**, cash and online stacked with the total in the tooltip. Behind a
-tap each: **How we got here**, **Money in and out**, **Stock check**. **Spending**:
+received minus the money actually paid, cash and online, withdrawals shown apart. Then two chart cards (your decision,
+9 Dec 2026): **Profit by month** (a bar a month, a loss below ₹0 in red, last year's month beside it), then **Sales &
+purchases by month** (a month a bar pair; zoomed into the period, a day each), with one **Build month history** under
+them when older months are missing; then **Money in and out by day**, **Out | In** (Out first), cash and online stacked
+with the total in the tooltip. Behind a tap each: **How we got here**, **Money in and out**, **Stock check**. **Spending**:
 business expenses, then the categories as a table (amount and %; tap a row for only that category's expenses, FB-CAT),
-personal expenses and kept in business, and **Withdrawals** on their own (total, list, Record withdrawal).
+then **Spending by month** (SP-CHART): a stacked bar a month (a day each when zoomed into the period) of the five biggest
+categories, Other (the rest), Labour, Crew pay and, if you see them, Personal and Withdrawals (outlined: not spending, so
+not in the tooltip's total); a month's business parts add up to its By category table, and **Open ›** opens that month
+here. Then personal expenses and kept in business, and **Withdrawals** on their own (total, list, Record withdrawal).
 **Charts**: bars for an amount per period, a line for a balance over time; range chips (only those shorter than the data,
 then All), pinch or drag to zoom, Reset, and a tap shows the figures; on a bar **Open ›** opens that month or day (day bars
 become week bars beyond 90 days). The legend is a row of chips, one a series (Sales | Purchases, Profit | Last year,
-Cash | Online / UPI): tap one to hide or show it (one always stays), the axis fits what is shown, the tooltip names only
+Cash | Online / UPI, the spending categories): tap one to hide or show it (one always stays), the axis fits what is shown, the tooltip names only
 it, and the choice stays until the app is closed. Money has no
 Labour tab: the labour day by day opens from Today › Labour (its ‹ goes back), as do old Money › Labour links.
 **Worth** is where things stand today: it has no period and always shows. The tabs are **Worth · Profit · Spending**, and
