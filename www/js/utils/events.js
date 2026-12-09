@@ -38,6 +38,9 @@ export const PRINTER_CHANGED = 'printer:changed';
 
 export const REMINDERS_CHANGED = 'reminders:changed';
 
+/** Items & rates redrew its table after this phone changed an item (saved, archived, imported): the item page redraws its rates. */
+export const ITEMS_EDITED = 'items:edited';
+
 /** Today's To do reminders (ui/manual-reminders.js) changed: listened, saved, done or the form redrawn. */
 export const TODOS_CHANGED = 'todos:changed';
 

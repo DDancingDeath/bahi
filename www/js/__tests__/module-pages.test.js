@@ -42,7 +42,7 @@ describe('Rates page (items list)', () => {
     beforeEach(() => {
         document.body.innerHTML = `
           <table><thead><tr><th class="wholesale-column"></th></tr></thead><tbody id="itemsViewTableBody"></tbody></table>
-          <div id="itemsActionButtons"></div>
+          <div id="itemsActionButtons"></div><button id="itemsAddBtn"></button>
           <div id="itemEditOverlay" style="display:none"></div>
           <input id="itemModalName"><input id="itemModalHindiName"><input id="itemModalContactPerson">
           <button id="itemModalArchiveBtn"></button>
@@ -57,30 +57,27 @@ describe('Rates page (items list)', () => {
         expect([...rice.cells].map(c => c.textContent.trim())).toEqual(['Rice', '30', '36', '34']);
     });
 
-    test('F31: numbers only (₹/kg is in the header), one rate per line, paise only when they have them; no rate is "—"', () => {
+    test('one line a row: numbers only (₹/kg is in the header), the first preset with "+N" for the others; no rate is "—"', () => {
         AppState.items = [{ id: 'x', name: 'Makai', rates: [25, 25.5, 2400], saleRates: [27, 28], wholesaleRates: [] }];
         ItemsManager.renderItemsTable();
         const cells = [...document.querySelector('#itemsViewTableBody tr').cells];
-        const lines = (c) => [...c.querySelectorAll('.rate-line')].map(l => l.textContent);
         expect(cells[0].textContent.trim()).toBe('Makai');
-        expect(lines(cells[1])).toEqual(['25', '25.50', '2,400']);
-        expect(lines(cells[2])).toEqual(['27', '28']);
+        expect(cells[1].querySelector('.rate-line').textContent).toBe('25');
+        expect(cells[1].querySelector('.rates-plus').textContent).toBe('+2');
+        expect(cells[1].querySelector('.rate-line').title).toBe('25 · 25.50 · 2,400');
+        expect(cells[2].textContent.trim()).toBe('27+1');
         expect(cells[3].textContent.trim()).toBe('—');
         expect(cells.map(c => c.textContent).join('')).not.toContain('₹');
     });
 
-    test('the table fits a phone: fixed 34/22/22/22 % columns, rates wrap by line, names at most two lines', () => {
+    test('the table is Insights\' table: no column fills, no stacked rate lines', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'css', 'items.css'), 'utf8');
-        const rule = (sel) => (new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css) || [])[1] || '';
-        expect(rule('.rates-table')).toMatch(/table-layout:\s*fixed/);
-        expect(rule('.rates-table')).not.toMatch(/max-content/);
-        expect(rule('.rates-table .rates-col-name')).toMatch(/width:\s*34%/);
-        expect(css).toMatch(/\.rates-col-wholesale\s*\{\s*width:\s*22%/);
-        expect(rule('.rates-table .rate-line')).toMatch(/display:\s*block/);
-        expect(rule('.rates-name-text')).toMatch(/line-clamp:\s*2/);
-        expect(rule('.rates-scroll')).toMatch(/overflow:\s*auto/);
+        const tpl = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'templates', 'items.html'), 'utf8');
+        expect(tpl).toMatch(/class="table ins-tbl rates-table"/);
+        expect(css).not.toMatch(/rates-col-(buy|retail|wholesale)[^{]*\{[^}]*background/);
+        expect(css).not.toMatch(/-soft\)/);
+        expect(css).not.toMatch(/\.rate-line\s*\{[^}]*display:\s*block/);
     });
-
     test.each([
         ['whe', ['Wheat']],
         ['RICE', ['Rice']],
@@ -103,11 +100,22 @@ describe('Rates page (items list)', () => {
         ItemsManager.renderItemsTable();
         expect(document.querySelector('th.wholesale-column').style.display).toBe('none');
         expect(document.getElementById('itemsActionButtons').style.display).toBe('none');
+        expect(document.getElementById('itemsAddBtn').hidden).toBe(true);
         expect(document.querySelector('#itemsViewTableBody tr').cells).toHaveLength(3);
         document.querySelector('#itemsViewTableBody tr').click();
         expect(document.getElementById('itemEditOverlay').classList.contains('active')).toBe(false);
     });
 
+    test('a tap opens the item\'s one page (Insights › item) when the role may see it, from Items & rates', () => {
+        const openItem = jest.fn();
+        window.app = { insights: { openItem } };
+        try {
+            ItemsManager.renderItemsTable();
+            [...document.querySelectorAll('#itemsViewTableBody tr')].find(r => r.cells[0].textContent.trim() === 'Rice').click();
+            expect(openItem).toHaveBeenCalledWith('item-rice', 'rates');
+            expect(document.getElementById('itemEditOverlay').classList.contains('active')).toBe(false);
+        } finally { delete window.app; }
+    });
     test('clicking a sorted row edits that item (by id, not list position)', async () => {
         const save = jest.spyOn(FirebaseService, 'saveItem').mockResolvedValue(undefined);
         jest.spyOn(UIManager, 'showLoading').mockImplementation(() => {});

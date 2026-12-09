@@ -216,17 +216,17 @@ div.ins-wide,
 .ins-controls > .ins-kind { flex: 0 0 auto; }
 .ins-chips { display: flex; flex: var(--ins-chips-flex, 1 1 100%); flex-wrap: nowrap; gap: var(--sp-2); overflow-x: auto; }
 .ins-chips > .chip { flex: none; }
-.ins-page .ins-tbl { font-size: var(--fs-sm); }
-.ins-page .ins-tbl th,
-.ins-page .ins-tbl td { height: auto; padding: var(--sp-2); vertical-align: middle; white-space: nowrap; }
-.ins-page .ins-tbl .ins-name { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; }
-.ins-page .ins-tbl .ins-cmp { font-size: var(--fs-caption); }
+:is(.ins-page, .rates-page) .ins-tbl { font-size: var(--fs-sm); }
+:is(.ins-page, .rates-page) .ins-tbl th,
+:is(.ins-page, .rates-page) .ins-tbl td { height: auto; padding: var(--sp-2); vertical-align: middle; white-space: nowrap; }
+:is(.ins-page, .rates-page) .ins-tbl .ins-name { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; }
+:is(.ins-page, .rates-page) .ins-tbl .ins-cmp { font-size: var(--fs-caption); }
 @media (max-width: 599.98px) {
-  .ins-page .ins-tbl th,
-  .ins-page .ins-tbl td { padding-inline: var(--sp-1); }
-  .ins-page .ins-tbl th:first-child,
-  .ins-page .ins-tbl td:first-child { padding-left: var(--sp-2); }
-  .ins-page .ins-tbl .ins-name { max-width: 6.5rem; }
+  :is(.ins-page, .rates-page) .ins-tbl th,
+  :is(.ins-page, .rates-page) .ins-tbl td { padding-inline: var(--sp-1); }
+  :is(.ins-page, .rates-page) .ins-tbl th:first-child,
+  :is(.ins-page, .rates-page) .ins-tbl td:first-child { padding-left: var(--sp-2); }
+  :is(.ins-page, .rates-page) .ins-tbl .ins-name { max-width: 6.5rem; }
   .ins-controls > .ins-sort:not([multiple]):not([size]) { max-width: 32%; }
 }
 .ins-flag { color: var(--warning); }
@@ -380,3 +380,14 @@ div.ins-wide,
 .bank-book tbody tr[role="button"] { cursor: pointer; }
 .ins-tick-first { text-anchor: start; }
 .ins-tick-last { text-anchor: end; }
+
+/* Item page: the item's preset rates, one line per kind; the kind's colour only as a .kind-dot (the rate chart's line colour) */
+.ins-rates-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.ins-rates-head > .section-title { margin: 0; }
+.ins-page .ins-rates-tbl { margin: 0; }
+.ins-page .ins-rates-tbl .ins-ratekind { width: 1%; padding-right: var(--sp-4); color: var(--ink-2); white-space: nowrap; }
+.ins-page .ins-rates-tbl .ins-ratekind > .kind-dot { margin-right: var(--sp-2); }
+.ins-page .ins-rates-tbl tr:last-child > td { border-bottom: 0; }
+.ins-page .ins-rates-tbl .ins-ratevals { white-space: normal; font-variant-numeric: tabular-nums; }
+.ins-ratevals > span + span::before { content: ' · '; color: var(--ink-3); }
+

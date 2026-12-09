@@ -1,13 +1,8 @@
-<div id="items" class="tab">
+<div id="items" class="tab rates-page">
     <div class="page-head"><h2 data-i18n="ui.nav.rates">Items &amp; rates</h2></div>
-        <div id="itemsActionButtons" class="rates-actions">
-            <button type="button" class="btn" data-onclick="items.exportExcel()" data-i18n="ui.items.export">Export</button>
-            <button type="button" class="btn" data-onclick="items.pickImportFile()" data-i18n="ui.items.import">Import</button>
-            <button type="button" class="btn btn-primary" data-onclick="items.openAddModal()" data-i18n="ui.items.add_item">Add item</button>
-        </div>
-
         <input type="file" id="importItemsFile" accept=".xlsx,.xls,.csv" hidden data-onchange="items.importExcel(event)" />
 
+        <!-- One control row (as Insights › Items): search, ⋯ (options, Export, Import) and + -->
         <div class="rates-tools">
             <div class="search-field">
                 <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
@@ -23,19 +18,24 @@
                 <div class="panel menu-list" role="group" aria-label="More options" data-i18n-aria-label="ui.items.more_options">
                     <label class="rates-option"><input type="checkbox" id="itemsShowArchived" data-onchange="items.toggleArchived(this.checked)"> <span data-i18n="ui.items.show_archived">Show archived</span></label>
                     <label class="rates-option"><input type="checkbox" id="itemsSortAz" data-onchange="items.setSortAz(this.checked)"> <span data-i18n="ui.items.sort_az">A–Z order</span></label>
+                    <div id="itemsActionButtons" class="rates-menu-actions">
+                        <button type="button" class="btn btn-ghost" data-onclick="items.exportExcel()"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-arrOut"/></svg><span data-i18n="ui.items.export">Export</span></button>
+                        <button type="button" class="btn btn-ghost" data-onclick="items.pickImportFile()"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-arrIn"/></svg><span data-i18n="ui.items.import">Import</span></button>
+                    </div>
                 </div>
             </details>
+            <button type="button" class="btn btn-tonal btn-icon" id="itemsAddBtn" data-onclick="items.openAddModal()" aria-label="Add item" title="Add item" data-i18n-aria-label="ui.items.add_item" data-i18n-title="ui.items.add_item"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
         </div>
 
-        <div class="scroll-cue">
-        <div id="itemsTableScroll" class="scroll-cue-inner panel rates-scroll" tabindex="0" role="region" aria-label="Items &amp; rates" data-i18n-aria-label="ui.nav.rates">
-            <table id="itemsViewTable" class="table rates-table">
+        <div class="panel scroll-cue">
+        <div id="itemsTableScroll" class="scroll-cue-inner rates-scroll" tabindex="0" role="region" aria-label="Items &amp; rates" data-i18n-aria-label="ui.nav.rates">
+            <table id="itemsViewTable" class="table ins-tbl rates-table">
                 <thead>
                     <tr>
-                        <th scope="col" class="rates-col-name"><span data-i18n="ui.common.item">Item</span><span class="rates-unit-cap" data-i18n="ui.items.per_kg_caption">₹/kg</span></th>
-                        <th scope="col" class="rates-col-buy" data-perm="purchaseRates"><span data-i18n="ui.items.short_buy">Buy</span></th>
-                        <th scope="col" class="rates-col-retail"><span data-i18n="ui.items.short_retail">Retail</span></th>
-                        <th scope="col" class="wholesale-column rates-col-wholesale"><span data-i18n="ui.items.short_wholesale">Wholesale</span></th>
+                        <th scope="col" class="rates-col-name"><span data-i18n="ui.common.item">Item</span> <span class="rates-unit-cap" data-i18n="ui.items.per_kg_caption">₹/kg</span></th>
+                        <th scope="col" class="num rates-col-buy" data-perm="purchaseRates"><span data-i18n="ui.items.short_buy">Buy</span></th>
+                        <th scope="col" class="num rates-col-retail"><span data-i18n="ui.items.short_retail">Retail</span></th>
+                        <th scope="col" class="num wholesale-column rates-col-wholesale"><span data-i18n="ui.items.short_wholesale">Wholesale</span></th>
                     </tr>
                 </thead>
                 <tbody id="itemsViewTableBody">

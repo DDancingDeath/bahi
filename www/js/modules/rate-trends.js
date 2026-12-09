@@ -1093,11 +1093,10 @@ export const RateTrendsManager = {
         return undefined;
     },
 
-    /** Items & rates with this item's dialog open. */
+    /** The item's sheet (Items & rates' edit sheet) over this page. */
     async openItemRates() {
         const id = this.itemId;
         if (!id) return;
-        await window.app?.nav?.showTab?.('rates');
         window.app?.items?.openEditModal?.(id);
     },
 
