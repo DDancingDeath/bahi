@@ -183,14 +183,15 @@ export const DayManager = {
     /**
      * Sessions whose due legs count on `date` (T6–T14): every session of the
      * day, as the day book, plus the live one the Cash tab holds (it may have
-     * legs this phone just added). dueEvents counts each payment id once.
+     * legs this phone just added; also yesterday's left open past midnight, whose legs after midnight are
+     * today's on Today, SESSION-WINDOW). dueEvents counts each payment id once and only those of `date`.
      * @param {string} date YYYY-MM-DD
      * @returns {Object[]}
      */
     sessionsOn(date) {
         const live = CashManagementManager.todaySession;
         const day = this.daySessions.date === date ? this.daySessions.list : [];
-        return live && live.date === date ? [live, ...day] : day;
+        return live && (live.date === date || (live.date < date && !live.signedOut)) ? [live, ...day] : day;
     },
 
     /**

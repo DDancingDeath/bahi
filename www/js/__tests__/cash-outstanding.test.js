@@ -115,9 +115,20 @@ describe('#66 ₹0 opening/closing and session notes', () => {
         expect(toast).toHaveBeenCalledWith('Please enter a valid opening amount');
     });
 
+    // Closing re-reads the session from the server and writes in a transaction (M1)
+    const closeDb = (update) => {
+        const ref = { get: async () => ({ exists: true, id: 's1', data: () => { const { id, ...rest } = CashManagementManager.todaySession; return rest; } }), update };
+        return { collection: () => ({ doc: () => ref }), runTransaction: async (fn) => {
+            let write = null;
+            const out = await fn({ get: (r) => r.get(), update: (r, fields) => { write = r.update(fields); } });
+            await write;
+            return out;
+        } };
+    };
+
     test('closing with ₹0 counted works, computes the difference and keeps the closing note', async () => {
         const update = jest.fn(async () => {});
-        jest.spyOn(FirebaseService, 'db', 'get').mockReturnValue({ collection: () => ({ doc: () => ({ update }) }) });
+        jest.spyOn(FirebaseService, 'db', 'get').mockReturnValue(closeDb(update));
         jest.spyOn(UIManager, 'showModal').mockResolvedValue(true);
         CashManagementManager.todaySession = { id: 's1', date: '2026-10-21', openingBalance: 300, signedOut: false, duePayments: [] };
         CashManagementManager.todayTransactions = { cashSales: 0, cashPurchases: 0, businessExpenses: 0, personalExpenses: 0, dueReceived: 0, duePaid: 0, cashDeposits: 0 };
@@ -127,6 +138,29 @@ describe('#66 ₹0 opening/closing and session notes', () => {
         expect(update).toHaveBeenCalledWith(expect.objectContaining({
             closingBalance: 0, expectedBalance: 300, difference: -300, counted: true, closingNotes: 'Took ₹300 home', signedOut: true
         }));
+    });
+
+    test('M1: closing re-reads the session, so cash added on another phone is in the expected cash and the saved difference', async () => {
+        const update = jest.fn(async () => {});
+        CashManagementManager.todaySession = { id: 's1', date: '2026-10-21', openingBalance: 300, signedOut: false, duePayments: [], cashDeposits: [] };
+        const server = { date: '2026-10-21', openingBalance: 300, signedOut: false, duePayments: [], cashDeposits: [{ id: 'd1', amount: 2000, timestamp: '2026-10-21T06:30:00.000Z' }] };
+        const ref = { get: async () => ({ exists: true, id: 's1', data: () => server }), update };
+        jest.spyOn(FirebaseService, 'db', 'get').mockReturnValue({
+            collection: () => ({ doc: () => ref }),
+            runTransaction: async (fn) => { let w = null; const out = await fn({ get: (r) => r.get(), update: (r, f) => { w = r.update(f); } }); await w; return out; }
+        });
+        const modal = jest.spyOn(UIManager, 'showModal').mockResolvedValue(true);
+        setVal('cashSignOutAmount', 2300);
+        await CashManagementManager.signOut();
+        expect(modal).not.toHaveBeenCalled();
+        expect(update).toHaveBeenCalledWith(expect.objectContaining({ expectedBalance: 2300, difference: 0, transactions: expect.objectContaining({ cashDeposits: 2000 }) }));
+        // Closed on another phone meanwhile: nothing is written
+        update.mockClear();
+        server.signedOut = true;
+        CashManagementManager.todaySession = { id: 's1', date: '2026-10-21', openingBalance: 300, signedOut: false, duePayments: [] };
+        setVal('cashSignOutAmount', 2300);
+        await CashManagementManager.signOut();
+        expect(update).not.toHaveBeenCalled();
     });
 
     test('owners and managers hear of the actual open and close only (not a joined day, not a failed close)', async () => {
@@ -143,7 +177,7 @@ describe('#66 ₹0 opening/closing and session notes', () => {
 
         jest.spyOn(UIManager, 'showModal').mockResolvedValue(true);
         const update = jest.fn(async () => { throw new Error('refused'); });
-        jest.spyOn(FirebaseService, 'db', 'get').mockReturnValue({ collection: () => ({ doc: () => ({ update }) }) });
+        jest.spyOn(FirebaseService, 'db', 'get').mockReturnValue(closeDb(update));
         jest.spyOn(console, 'error').mockImplementation(() => {});
         CashManagementManager.todaySession = { id: 's1', date: '2026-10-21', openingBalance: 300, signedOut: false, duePayments: [] };
         CashManagementManager.todayTransactions = { cashSales: 0, cashPurchases: 0, businessExpenses: 0, personalExpenses: 0, dueReceived: 0, duePaid: 0, cashDeposits: 0 };

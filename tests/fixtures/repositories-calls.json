@@ -1000,7 +1000,30 @@
       "s21"
     ],
     [
-      "update",
+      "get",
+      {
+        "source": "server"
+      }
+    ],
+    [
+      "collection",
+      "dev_cashManagement"
+    ],
+    [
+      "doc",
+      "s21"
+    ],
+    [
+      "runTransaction",
+      "fn"
+    ],
+    [
+      "tx.get",
+      "ref(dev_cashManagement/s21)"
+    ],
+    [
+      "tx.update",
+      "ref(dev_cashManagement/s21)",
       {
         "closingBalance": 1250,
         "expectedBalance": 1250,
@@ -5714,6 +5737,28 @@
     ],
     [
       "collection",
+      "dev_itemFrequency"
+    ],
+    [
+      "doc",
+      "global"
+    ],
+    [
+      "set",
+      {
+        "sale": {
+          "i1": {
+            "score": "increment(-100.2)",
+            "count": "increment(-1)"
+          }
+        }
+      },
+      {
+        "merge": true
+      }
+    ],
+    [
+      "collection",
       "dev_retailSales"
     ],
     [
@@ -5740,6 +5785,28 @@
     ],
     [
       "delete"
+    ],
+    [
+      "collection",
+      "dev_itemFrequency"
+    ],
+    [
+      "doc",
+      "global"
+    ],
+    [
+      "set",
+      {
+        "sale": {
+          "i1": {
+            "score": "increment(-100.1)",
+            "count": "increment(-1)"
+          }
+        }
+      },
+      {
+        "merge": true
+      }
     ],
     [
       "collection",
@@ -6414,6 +6481,39 @@
       {
         "merge": true
       }
+    ],
+    [
+      "collection",
+      "dev_itemFrequency"
+    ],
+    [
+      "doc",
+      "global"
+    ],
+    [
+      "set",
+      {
+        "purchase": {
+          "i1": {
+            "score": "increment(0.1)",
+            "count": "increment(0)"
+          }
+        }
+      },
+      {
+        "merge": true
+      }
+    ],
+    [
+      "collection",
+      "dev_rateStats"
+    ],
+    [
+      "doc",
+      "_meta"
+    ],
+    [
+      "get"
     ],
     [
       "collection",
@@ -7836,6 +7936,28 @@
         "staleAt": 1792557010500,
         "staleReason": "purchases write",
         "staleBy": "u1"
+      },
+      {
+        "merge": true
+      }
+    ],
+    [
+      "collection",
+      "dev_itemFrequency"
+    ],
+    [
+      "doc",
+      "global"
+    ],
+    [
+      "set",
+      {
+        "purchase": {
+          "i1": {
+            "score": "increment(0.2)",
+            "count": "increment(0)"
+          }
+        }
       },
       {
         "merge": true

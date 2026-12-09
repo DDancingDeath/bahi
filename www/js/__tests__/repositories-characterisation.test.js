@@ -392,6 +392,8 @@ describe('cash sessions (cash-management.js)', () => {
         await CashManagementManager.recordTransaction();
         await settle();
 
+        // The server holds the entries as plain lists (the fake keeps this test's readable arrayUnion markers); closing reads it (M1)
+        fake.seed('dev_cashManagement', [{ ...session, cashDeposits: CashManagementManager.todaySession.cashDeposits, duePayments: CashManagementManager.todaySession.duePayments }]);
         document.getElementById('cashSignOutAmount').value = String(CashManagementManager.calculateExpectedCash());
         await CashManagementManager.signOut();
         await settle();

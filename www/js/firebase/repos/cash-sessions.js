@@ -58,6 +58,17 @@ export function updateSessionChecked(sessionId, fieldsFor) {
 }
 
 /**
+ * Reads a session from the server (not the phone's cache), so closing counts every phone's entries (M1).
+ * Needs the server (fails offline).
+ * @param {string} sessionId
+ * @returns {Promise<?Object>} `{ id, ...data }`, or null when it doesn't exist
+ */
+export async function readSessionFresh(sessionId) {
+    const snap = await sessionRef(sessionId).get({ source: 'server' });
+    return snap.exists ? { id: snap.id, ...snap.data() } : null;
+}
+
+/**
  * Field-level update (never the whole document). Not async: queued on the phone at once.
  * @param {string} sessionId
  * @param {Object} fields

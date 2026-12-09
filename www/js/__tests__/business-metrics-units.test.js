@@ -783,6 +783,19 @@ describe('bank book (BANK-1…BANK-4, F1)', () => {
         expect(bankBook({ balance: 10000, asOf: '2026-12-01', at: at(1, 9, 30) }, src(), at(4, 0)).balance).toBe(10000 + 500 - 800 - 150 + 400 - 2000);
     });
 
+    test('M3 / BANK-2: an online expense back-dated to the opening day counts at that day\'s start: before an opening saved that day, after an earlier one', () => {
+        // Opened on 1 Dec at 12:00 with ₹5,000; on 2 Dec at 15:00 an online expense of ₹700 is entered for 1 Dec (its date carries the save's clock)
+        const back = { ...src(), retailSales: [], wholesaleSales: [], purchases: [], withdrawals: [],
+            expenses: [{ id: 'b1', date: '1/12/2026, 3:00:00 pm', timestamp: at(2, 15), amount: 700, category: 'business', paymentMode: 'online' }] };
+        expect(bankMovements(back, at(1, 0) - 1, at(4, 0)).map(r => r.t)).toEqual([at(1, 0)]);
+        expect(bankBook({ balance: 5000, asOf: '2026-12-01', at: at(1, 12) }, back, at(4, 0)).balance).toBe(5000);
+        // The book opened at the close of 30 Nov: the 1 Dec expense is after it
+        expect(bankBook({ balance: 5000, asOf: '2026-11-30' }, back, at(4, 0)).balance).toBe(4300);
+        // Saved on its own day it keeps its save time: after a 12:00 opening that day
+        const same = { ...back, expenses: [{ ...back.expenses[0], timestamp: at(1, 15) }] };
+        expect(bankBook({ balance: 5000, asOf: '2026-12-01', at: at(1, 12) }, same, at(4, 0)).balance).toBe(4300);
+    });
+
     test('BANK-3: "adjust balance" sets the balance at its instant (a row with the difference); later money moves from it', () => {
         const book = bankBook({ balance: 10000, asOf: '2026-12-01', adj: [{ d: '2026-12-02', b: 8000 }, { d: '2026-12-09', b: 1 }] }, src(), at(4, 0));
         const adj = book.rows.find(r => r.kind === 'adjust');

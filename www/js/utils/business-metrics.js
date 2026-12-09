@@ -1428,15 +1428,19 @@ export function bookBoundary(day, at = null) {
 }
 
 /**
- * When an expense or withdrawal happened: its save time when that falls on its day, else the day's start.
+ * When an expense or withdrawal happened (BANK-2): its save time when that falls on its day, else the
+ * day's start (local midnight), also when its `date` carries a clock time: a back-dated entry (M3, D-057)
+ * comes before an opening or balance adjustment saved on that day, and counts after one of an earlier day.
  * @param {?Rec|undefined} rec {date, timestamp}
  * @returns {?number}
  */
-function enteredTime(rec) {
+export function enteredTime(rec) {
     const day = recordTime(rec?.date);
     const ts = typeof rec?.timestamp === 'number' && Number.isFinite(rec.timestamp) ? rec.timestamp : null;
     if (day === null) return ts;
-    return ts !== null && toLocalISODate(new Date(ts)) === toLocalISODate(new Date(day)) ? ts : day;
+    if (ts !== null && toLocalISODate(new Date(ts)) === toLocalISODate(new Date(day))) return ts;
+    const d = new Date(day);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
 /**
