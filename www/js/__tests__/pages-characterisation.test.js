@@ -251,6 +251,12 @@ describe('Stock screen, pinned (S1–S4, adjustment value)', () => {
 
 // ---------------------------------------------------------------- Insights (I*)
 
+/** Rate trends as the item page sees it, without its reads (the chart itself is pinned by its own tests). */
+const fakeRateTrends = (shop, now) => ({
+    meta: undefined, chartData: null, statsByItem: new Map(shop.items.map(i => [i.id, seasonDocs([i], now)])),
+    itemFlag: () => '', home: () => {}, mount: async () => {}
+});
+
 function insightsPage(name, { loadedFrom = 0 } = {}) {
     document.body.innerHTML = TEMPLATES.insights;
     document.getElementById('insights').classList.add('active');
@@ -259,40 +265,54 @@ function insightsPage(name, { loadedFrom = 0 } = {}) {
     const shop = shopFor(name);
     loadShop(shop, { loadedFrom });
     jest.spyOn(MoneyManager, 'loadSnapshots').mockResolvedValue();
-    Object.assign(InsightsManager, { section: 'actions', seasonView: 'calendar', itemsType: 'both', partyKind: 'sales', seasonDocs: seasonDocs(shop.items, now), seasonLoading: null, todoReady: true, todoLoading: null });
+    Object.assign(InsightsManager, {
+        section: 'items', chip: '', search: '', sort: 'profit', partyKind: 'customers', partySearch: '', partySort: 'amount',
+        party: null, trail: [], rateTrends: fakeRateTrends(shop, now)
+    });
     return now;
 }
 
 const insightsTexts = () => leafTexts(document.getElementById('insights'));
 
-describe('Insights screen, pinned (I1–I11, top-5 share, seasons)', () => {
-    test.each(Object.keys(NOWS))('%s: every section', (name) => {
+describe('Insights screen, pinned (I1–I5, I13, I14; D-052)', () => {
+    test.each(Object.keys(NOWS))('%s: every section', async (name) => {
         insightsPage(name);
         const got = {};
-        InsightsManager.init('actions');
-        got.actions = insightsTexts();
-        InsightsManager.setSection('items');
+        InsightsManager.init('items');
         got.items = insightsTexts();
-        InsightsManager.setItemsType('retail');
+        InsightsManager.setChip('retail');
         got.itemsRetail = squash(document.getElementById('insightsItemsTable').textContent);
+        InsightsManager.setChip('losing');
+        got.itemsLosing = squash(document.getElementById('insightsItemsTable').textContent);
+        InsightsManager.setChip('dead');
+        got.itemsDead = squash(document.getElementById('insightsItemsTable').textContent);
+        InsightsManager.setChip('dead');
         InsightsManager.setSection('parties');
         got.customers = insightsTexts();
-        InsightsManager.setPartyKind('purchases');
-        got.suppliers = { table: squash(document.getElementById('insightsSuppliersTable').textContent), takeaway: squash(document.getElementById('insightsPartiesTakeaway').textContent) };
-        InsightsManager.setSection('seasons');
-        got.seasons = { calendar: document.getElementById('insightsCalendar').innerHTML, takeaway: squash(document.getElementById('insightsSeasonTakeaway').textContent) };
+        InsightsManager.setPartyKind('suppliers');
+        got.suppliers = squash(document.getElementById('insightsSuppliersTable').textContent);
+        InsightsManager.setPartyKind('customers');
+        const item = document.querySelector('#insightsItemsTable [data-item]')?.dataset.item || AppState.items[0].id;
+        InsightsManager.openItem(item);
+        await flush();
+        got.item = insightsTexts();
+        const party = document.querySelector('#insightsItemParties [data-party]');
+        if (party) {
+            InsightsManager.openParty(party.dataset.party, party.dataset.partyKind);
+            got.party = insightsTexts();
+        }
+        InsightsManager.setSection('items');
         ['last-30', 'this-year', 'last-year'].forEach(preset => {
             InsightsManager.setPreset(preset);
-            InsightsManager.setSection('items');
-            got[`items.${preset}`] = { label: document.getElementById('insightsPeriodLabel').textContent, split: squash(document.getElementById('insightsSplit').textContent), checks: squash(document.getElementById('insightsChecks').textContent) };
+            got[`items.${preset}`] = { label: document.getElementById('insightsPeriodLabel').textContent, headline: squash(document.getElementById('insightsHeadline').textContent), checks: squash(document.getElementById('insightsChecks').textContent) };
         });
         pin(`insights.${name}`, got);
     });
 
-    test.each(Object.keys(NOWS))('%s: month steps, calendar taps and "load older"', async (name) => {
-        const now = insightsPage(name, { loadedFrom: 1 });
-        InsightsManager.init('seasons');
-        const got = { steps: [], taps: [] };
+    test.each(Object.keys(NOWS))('%s: month steps', (name) => {
+        insightsPage(name, { loadedFrom: 1 });
+        InsightsManager.init('items');
+        const got = { steps: [] };
         setInsightsContext({ preset: 'this-month' });
         for (const dir of [-1, -1, -1, 1, 1, 1, 1]) {
             InsightsManager.step(dir);
@@ -301,29 +321,10 @@ describe('Insights screen, pinned (I1–I11, top-5 share, seasons)', () => {
         setInsightsContext({ preset: 'this-year' });
         InsightsManager.step(-1);
         got.steps.push(getInsightsContext().preset);
-        for (let m = 0; m < 12; m++) {
-            InsightsManager.section = 'seasons';
-            InsightsManager.seasonView = 'calendar';
-            InsightsManager.render();
-            const cell = document.querySelector(`#insightsCalendar [data-cal-month="${m}"]`);
-            jest.spyOn(InsightsManager, 'render').mockImplementation(() => {});
-            cell.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            InsightsManager.render.mockRestore();
-            got.taps.push(getInsightsContext().preset);
-        }
-        const asked = [];
-        window.FirebaseService = {
-            getHistoryWindowStart: () => now.getTime(),
-            isFullHistoryLoaded: () => false,
-            ensureHistoryFrom: jest.fn(async (ms) => { asked.push(new Date(ms).toString()); return true; })
-        };
-        jest.spyOn(InsightsManager, 'render').mockImplementation(() => {});
-        await InsightsManager.loadOlder();
-        got.loadOlder = asked;
         pin(`insights.${name}.dates`, got);
     });
 
-    test.each(Object.keys(NOWS))('%s: a phone\'s window, last year from month snapshots', (name) => {
+    test.each(Object.keys(NOWS))('%s: a phone\'s window, older months from month snapshots', (name) => {
         const now = insightsPage(name);
         const src = { purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory };
         lastMonthKeys(now.getTime(), 16).slice(0, 14).forEach(k => {
@@ -333,13 +334,13 @@ describe('Insights screen, pinned (I1–I11, top-5 share, seasons)', () => {
         AppState.historyLoadedFrom = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
         Object.values(AppState.stock).forEach((s, i) => { s.quantity = 3 + i * 7.5; });
         const got = {};
-        InsightsManager.init('actions');
-        got.actions = insightsTexts();
         setInsightsContext({ preset: 'last-month' });
-        InsightsManager.setSection('items');
+        InsightsManager.init('items');
         got.items = squash(document.getElementById('insightsItemsTable').textContent);
+        InsightsManager.openItem(AppState.items[0].id);
+        got.itemProfit = document.getElementById('insightsItemProfit').innerHTML;
         InsightsManager.setSection('parties');
-        got.parties = { takeaway: squash(document.getElementById('insightsPartiesTakeaway').textContent), stopped: squash(document.getElementById('insightsStopped').textContent) };
+        got.parties = squash(document.getElementById('insightsCustomersTable').textContent);
         pin(`insights.${name}.window`, got);
     });
 });

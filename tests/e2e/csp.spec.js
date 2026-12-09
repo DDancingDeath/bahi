@@ -21,7 +21,7 @@ async function watchViolations(page) {
 const violations = (page) => page.evaluate(() => window.__cspViolations);
 
 const MAIN_PAGES = ['day', 'billing', 'wholesale-sales', 'expenses', 'rates', 'history', 'stock', 'due', 'money-profit',
-    'insights-actions', 'statements', 'ask', 'anomalies', 'health', 'admin', 'diagnostics', 'settings-common'];
+    'insights-items', 'statements', 'ask', 'anomalies', 'health', 'admin', 'diagnostics', 'settings-common'];
 
 test('the enforcing CSP blocks inline scripts and inline handlers', async ({ page }) => {
     const res = await page.goto('/download', { waitUntil: 'load' });

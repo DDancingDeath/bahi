@@ -847,6 +847,10 @@
 
   .ins-section > .hero { grid-column: 1 / -1; }
   .ins-section > .ins-wide { grid-column: 1 / -1; }
+  /* Insights: one column of controls and tables; the item page's profit by month and buyers side by side */
+  .ins-insights .ins-section > :not(.ins-half) { grid-column: 1 / -1; }
+  /* One control row: search, sort and the chips (tokens read by insights.css) */
+  .ins-insights { --ins-controls-wrap: nowrap; --ins-chips-flex: 0 0 auto; }
 }
 
 /* Phone bottom bar and its settings (#142): the sidebar is permanent here */

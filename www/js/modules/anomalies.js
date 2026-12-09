@@ -341,11 +341,32 @@ export const AnomaliesManager = {
         localStorage.setItem(REPORT_KEY, JSON.stringify({ uid: AppState.currentUser?.uid || null, key, at: Date.now() }));
     },
 
-    /** Live detections for yesterday + today from loaded data (no reads). */
+    /** Data problems Today found (D-052: costs in doubt), shown with the live detections; stored only when reviewed. */
+    dataProblems: [],
+
+    /**
+     * Today › Needs attention hands over this month's data problems (costDoubtAnomalies): they show in the Day
+     * report and the Anomalies list, never as an action line.
+     * @param {Array<Object>} list
+     */
+    setDataProblems(list) {
+        this.dataProblems = Array.isArray(list) ? list : [];
+        const { yesterday, today } = this.reportKeys();
+        const key = `${yesterday}|${today}`;
+        this.reportList = mergeVisible(this.detectLive(), this.stored && this.stored.key === key ? this.stored.docs : []);
+        if (document.getElementById('dayReportCard')?.style.display === 'block') this.drawDayReport();
+        const range = this.page.range;
+        if (range && document.getElementById('anomalyList')) {
+            this.page.docs = mergeVisible(this.dataProblems.filter(a => a.dayKey >= range.from && a.dayKey <= range.to), this.page.docs);
+            this.renderPage();
+        }
+    },
+
+    /** Live detections for yesterday + today from loaded data (no reads), and the data problems Today found. */
     detectLive() {
         const { today, yesterday } = this.reportKeys();
         const session = this.lastSession && this.lastSession.signedOut ? [this.lastSession] : [];
-        return detectAnomalies({
+        return [...detectAnomalies({
             bills: loadedBills(),
             sessions: session,
             adjustments: AppState.stockAdjustments || [],
@@ -357,7 +378,7 @@ export const AnomaliesManager = {
             voided: loadedVoided(),
             from: Math.max(istDayStartMs(yesterday), Number(AppState.historyLoadedFrom) || 0),
             to: istDayStartMs(today) + DAY_MS
-        });
+        }), ...this.dataProblems];
     },
 
     /**

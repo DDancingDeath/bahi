@@ -469,6 +469,28 @@ function recheckBill(bill, kind, ts, earlier, base) {
 }
 
 /**
+ * I8-DOUBT (D-052): items that look sold below cost while their cost is in doubt (a doubtful purchase rate,
+ * stock added without a rate, sold beyond stock) are data problems, listed with the Anomalies as "Sold with cost
+ * not known", one per doubtful purchase bill (else per item, opening Stock). Worked out on the phone from the
+ * bills it has; marking one OK or Fixed stores it like any other.
+ * @param {?Array<{itemKey: string, item: string, itemHi: string, times: number, qty: number, billId: ?string, billNo: string}>|undefined} list belowCostCheck().uncertain
+ * @param {number} now ms
+ * @returns {Array<Rec>}
+ */
+export function costDoubtAnomalies(list, now) {
+    return (list || []).map(u => {
+        const ref = u.billId
+            ? { refKind: 'bill', refId: u.billId, billType: 'purchase', billNumber: u.billNo || null }
+            : { refKind: 'stock', refId: u.itemKey };
+        return makeAnomaly('cost-unknown', ref, {
+            at: now, item: u.item || '', severity: 'medium', rule: 'cost-doubt',
+            en: `Cost uncertain for ${u.item || u.itemKey}: sold below a cost that comes from a doubtful rate or unknown stock (${formatKg(u.qty)} kg)`,
+            hi: `${u.itemHi || u.item || u.itemKey} की लागत पक्की नहीं: शक वाले रेट या अनजान स्टॉक की लागत से कम में बिका (${formatKg(u.qty)} kg)`
+        });
+    });
+}
+
+/**
  * Lines whose total is a round figure but whose rate is an odd, back-worked number.
  * @param {*} items
  * @param {Rec} t thresholds

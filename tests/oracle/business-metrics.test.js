@@ -13,7 +13,7 @@ import {
     moneySummary, itemSummary, partySummary, purchaseItems, billCount, outstandingTotals,
     periodRange, comparisonRanges, change, netWorth, seasonIndex, lowProfitItems, belowCostSales,
     biggestChange, overdueParties, stoppedComing, expenseCategories, profitPerDay, stockUpItems, recordTime,
-    stepDayOrWeek, drawerTerm, labourPaidIn
+    stepDayOrWeek, drawerTerm, labourPaidIn, itemsKg, itemsProfit, perKg, itemParties, partyItems, partyProfit, partyDues, averageDaysToPay, busyMonths
 } from '../../www/js/utils/business-metrics.js';
 import { labourPaidGap } from '../../www/js/utils/labour.js';
 import { INSIGHTS_DEFAULTS, insightsSettings } from '../../www/js/utils/insights-config.js';
@@ -423,3 +423,77 @@ describe('insights rules', () => {
     });
 });
 
+describe('item and party pages (I13, I14, D-052)', () => {
+    const lineKg = (l) => Number(l.qty ?? l.quantity) || 0;
+    const timeOf = (b) => (typeof b.timestamp === 'number' ? b.timestamp : O.timeOf(b.date));
+    const inOct = (b) => !b.voided && timeOf(b) >= OCT.from && timeOf(b) < OCT.to;
+
+    test('I13: kg over items = Σ sale-line kg; ₹/kg = sales ÷ kg; each item\'s buyers add up to its sales (I1)', () => {
+        const m = moneySummary(input, OCT, { detail: true });
+        const rows = itemSummary(m);
+        const kg = [...FIX.retailSales, ...FIX.wholesaleSales].filter(inOct).reduce((a, b) => a + (b.items || []).reduce((x, l) => x + lineKg(l), 0), 0);
+        expect(itemsKg(rows)).toBeCloseTo(kg, 2);
+        expect(itemsProfit(rows)).toBeCloseTo(O.metrics(data, [OCT.from, OCT.to]).M3_gross, 2);
+        const w = O.metrics(data, [OCT.from, OCT.to]);
+        rows.filter(r => r.itemKey).forEach(r => {
+            expect(perKg(r.sales, r.qty)).toBeCloseTo(r.sales / r.qty, 2);
+            const buyers = itemParties(m, r.itemKey, 'sales');
+            expect(close(buyers.reduce((a, p) => a + p.amount, 0), w.I1_itemSales[r.itemKey])).toBe(true);
+        });
+        expect(perKg(100, 0)).toBeNull();
+        expect(perKg(null, 5)).toBeNull();
+        expect(itemsProfit([{ profit: 5 }, { profit: null }])).toBeNull();
+    });
+
+    test('I13: an item\'s suppliers add up to its purchase line values', () => {
+        const m = moneySummary(input, OCT, { detail: true });
+        const lines = FIX.purchases.filter(inOct).flatMap(b => b.items || []);
+        const id = lines.find(l => l.itemId)?.itemId;
+        const want = lines.filter(l => l.itemId === id).reduce((a, l) => a + (Number(l.total) || lineKg(l) * Number(l.rate)), 0);
+        const got = itemParties(m, id, 'purchases').reduce((a, p) => a + p.amount, 0);
+        expect(got).toBeCloseTo(want, 0);
+    });
+
+    test('I14: customers\' profit adds up to M3; a party\'s items add up to its sale lines; dues per party = Σ BILL-DUE', () => {
+        const m = moneySummary(input, OCT, { detail: true });
+        const w = O.metrics(data, [OCT.from, OCT.to]);
+        const profits = partyProfit(m);
+        expect([...profits.values()].reduce((a, v) => a + v, 0)).toBeCloseTo(w.M3_gross, 1);
+        const sales = [...FIX.retailSales, ...FIX.wholesaleSales];
+        Object.keys(w.I3_customers).filter(Boolean).forEach(key => {
+            const bills = sales.filter(inOct).filter(b => String(b.customerName || '').trim().replace(/\s+/g, ' ').toLowerCase() === key);
+            const lines = bills.flatMap(b => b.items || []).reduce((a, l) => a + (Number(l.total) || 0), 0);
+            expect(partyItems(m, key, 'sales').reduce((a, x) => a + x.amount, 0)).toBeCloseTo(lines, 0);
+        });
+        const dues = partyDues(sales);
+        const want = {};
+        sales.filter(b => !b.voided).forEach(b => {
+            const key = String(b.customerName || '').trim().replace(/\s+/g, ' ').toLowerCase();
+            const due = O.openDue(b);
+            if (due > 0.005) want[key] = (want[key] || 0) + due;
+        });
+        Object.entries(want).forEach(([k, v]) => expect(dues.get(k)).toBeCloseTo(v, 2));
+        expect(partyProfit({ detail: { sales: [] } })).toBeNull();
+    });
+
+    test('I14: days to pay averages bills cleared by later payments; a write-off or an open due does not count', () => {
+        const day = (d) => new Date(2026, 9, d, 10).getTime();
+        const bill = (id, d, payments, due = 0) => ({ id, customerName: 'Hotel K', timestamp: day(d), total: 100, payment: { cash: 0, online: 100 - due, due }, payments });
+        const bills = [
+            bill('a', 1, [{ id: 'p1', at: day(11), online: 100 }]),
+            bill('b', 5, [{ id: 'p2', at: day(7), online: 60 }, { id: 'p3', at: day(25), online: 40 }]),
+            bill('c', 2, [{ id: 'p4', at: day(3), online: 50 }], 50),
+            bill('d', 3, [{ id: 'p5', at: day(30), kind: 'writeOff', amount: 100 }]),
+            { id: 'e', customerName: 'Other', timestamp: day(1), total: 50, payment: { cash: 50, online: 0, due: 0 } }
+        ];
+        expect(averageDaysToPay(bills, 'hotel k')).toEqual({ days: 15, bills: 2 });
+        expect(averageDaysToPay(bills, 'other')).toBeNull();
+    });
+
+    test('I5 busy months: index ≥ busy, the busiest first, at most 3, in calendar order', () => {
+        const index = [0.6, 0.7, 1.2, 2.6, 2.4, 1.1, 0.7, null, 0.6, 1.6, 0.8, 1.55];
+        expect(busyMonths(index, 1.5)).toEqual([3, 4, 9]);
+        expect(busyMonths(index, 3)).toEqual([]);
+        expect(busyMonths(null, 1.5)).toEqual([]);
+    });
+});

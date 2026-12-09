@@ -1,5 +1,5 @@
 /**
- * @fileoverview Reports › Trends and Product traffic text follows the app language (#143): the
+ * @fileoverview The rate chart's text (an Insights item page, D-052) follows the app language (#143): the
  * page is rendered in English and in Hindi and must not show the other
  * language (it used to show every string as "English / हिंदी").
  */
@@ -45,15 +45,13 @@ async function renderPage(lang, meta) {
     FirebaseService.loadRateStatsMeta.mockResolvedValue(meta);
     Object.assign(RateTrendsManager, {
         meta: undefined, metaError: null, estimate: null, series: null, seriesItemId: null, itemId: null,
-        section: 'rates', view: 'chart', period: 'week', traffic: null, trafficItemId: null, trafficMonth: null
+        section: 'rates', view: 'chart', period: 'week'
     });
     RateTrendsManager.statsByItem.clear();
     RateTrendsManager.yearDocs.clear();
     await RateTrendsManager.init();
     const texts = [document.body.textContent];
     await RateTrendsManager.setView('table');
-    texts.push(document.body.textContent);
-    await RateTrendsManager.setSection('traffic');
     texts.push(document.body.textContent);
     texts.push([...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')).join(' '));
     return texts.join('\n');
@@ -89,7 +87,6 @@ const built = () => ({ backfillDone: true, backfillAt: now - 10 * 86400000, bill
 test('English: no Hindi text anywhere on the page (history built and not yet built)', async () => {
     const text = await renderPage('en', built());
     expect(text).toMatch(/Rate changes on Items & rates/);
-    expect(text).toMatch(/Items moved in the month/);
     expect(text).toContain('₹25 → ₹26');
     expect(text).toMatch(/Week of \d+ [A-Z][a-z]{2} 20\d\d/);
     expect(text).toMatch(/Usually|Not enough history/);
@@ -119,7 +116,7 @@ test('Hindi: no English sentences from the catalogue on the page', async () => {
     expect(text).toContain('₹25 → ₹26');
     expect(text).toMatch(/वाला हफ़्ता/);
     for (const en of ['Trends', 'Rates page', 'Items & rates', 'Items page', 'Estimated from bills', 'Purchase', 'Wholesale', 'Retail', 'Weekly',
-        'Month', 'Week', 'Bills', 'Not enough history', 'Day by day', 'Product traffic', 'History built']) {
+        'Month', 'Week', 'Bills', 'Not enough history', 'History built']) {
         expect(text).not.toContain(en);
     }
     const fresh = await renderPage('hi', null);
@@ -129,7 +126,6 @@ test('Hindi: no English sentences from the catalogue on the page', async () => {
 
 test('chart greys come from the theme tokens and are redrawn when the theme or mode changes', async () => {
     await renderPage('en', built());
-    await RateTrendsManager.setSection('rates');
     await RateTrendsManager.setView('chart');
     const styles = [];
     const ctx = new Proxy({}, {

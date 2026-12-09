@@ -53,7 +53,7 @@ Each page has its own short file in `docs/pages/` (English and Hindi): what it s
 - [Cash (the drawer)](pages/cash.md)
 - [Expenses](pages/expenses.md)
 - [Money (Profit, Cash, Spending, Worth)](pages/money.md)
-- [Insights (To do, Items, Parties, Seasons)](pages/insights.md)
+- [Insights (Items, Parties)](pages/insights.md)
 - [Statements](pages/statements.md)
 - [Ask](pages/ask.md)
 - [Items & rates](pages/rates.md)
@@ -77,7 +77,7 @@ Each page has its own short file in `docs/pages/` (English and Hindi): what it s
 
 ### Every week
 
-- **Dues**: call parties with overdue dues, bills more than 30 days old (Insights › To do; the same ₹ as Dues' "Overdue (> 30 days)").
+- **Dues**: call parties with overdue dues, bills more than 30 days old (Today › Needs attention › Reminders; the same ₹ as Dues' "Overdue (> 30 days)").
 - **Anomalies**: clear the pending ones.
 - **Diagnostics › Number checks**: all should pass.
 - Days left "Not counted" on Cash: count them if the cash is still known.

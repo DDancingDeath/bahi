@@ -1,12 +1,16 @@
-<!-- Insights (redesign §5.3): what sells, to whom, when, at what margin, and what to act on. Figures from utils/business-metrics.js. -->
-<div id="insights" class="tab ins-page">
+<!-- Insights (D-052): looking things up. Items and Parties, each one control row and a table; a tap opens the item's or party's page. Actions are on Today, documents in Statements. Figures from utils/business-metrics.js. -->
+<div id="insights" class="tab ins-page ins-insights">
     <div class="ins-head">
         <div class="page-head"><h2 data-i18n="ui.insights.title">Insights</h2></div>
-        <div class="tabs" role="tablist">
-            <button type="button" class="active" data-insights-section="actions" role="tab" aria-selected="true" data-onclick="insights.setSection('actions')" data-i18n="ui.insights.tab_actions">To do</button>
-            <button type="button" data-insights-section="items" role="tab" aria-selected="false" data-onclick="insights.setSection('items')" data-i18n="ui.insights.tab_items">Items</button>
+        <div class="ins-tabrow">
+        <div class="tabs" role="tablist" id="insightsTabs">
+            <button type="button" class="active" data-insights-section="items" role="tab" aria-selected="true" data-onclick="insights.setSection('items')" data-i18n="ui.insights.tab_items">Items</button>
             <button type="button" data-insights-section="parties" role="tab" aria-selected="false" data-onclick="insights.setSection('parties')" data-i18n="ui.insights.tab_parties">Parties</button>
-            <button type="button" data-insights-section="seasons" role="tab" aria-selected="false" data-onclick="insights.setSection('seasons')" data-i18n="ui.insights.tab_seasons">Seasons</button>
+        </div>
+        <div class="ins-backbar" id="insightsBackBar" hidden>
+            <button type="button" class="btn btn-icon btn-ghost" data-onclick="insights.back()" aria-label="Back" title="Back" data-i18n-aria-label="ui.statements.back" data-i18n-title="ui.statements.back"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevL"/></svg></button>
+            <h3 class="ins-backtitle" id="insightsBackTitle"></h3>
+        </div>
         </div>
         <div class="period ins-period period-compact" id="insightsPeriodBar">
             <button type="button" class="btn btn-icon" data-onclick="insights.step(-1)" aria-label="Earlier" data-i18n-aria-label="ui.money.earlier"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevL"/></svg></button>
@@ -29,74 +33,72 @@
         <div class="ins-abbar" id="insightsCmpBar"></div>
     </div>
 
-    <section class="ins-section" data-insights-pane="actions">
-        <div class="ins-wide">
-            <h3 class="section-title" id="insightsActionsTitle"></h3>
-            <div class="panel">
-                <div id="insightsActionsDues" data-metric="I10"></div>
-                <div id="insightsActionsBelow" data-metric="I8"></div>
-                <div id="insightsActionsLow" data-metric="I7"></div>
-                <div id="insightsActionsStock" data-metric="I9"></div>
-                <div id="insightsActionsLinks"></div>
+    <section class="ins-section" data-insights-pane="items">
+        <div class="panel metrics ins-headline" id="insightsHeadline" data-metric="I2"></div>
+        <div class="ins-controls">
+            <label class="search-field ins-search"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
+                <input type="search" class="input" id="insightsSearch" data-oninput="insights.setSearch(this.value)" placeholder="Search" aria-label="Search items" data-i18n-placeholder="ui.history.search" data-i18n-aria-label="ui.insights.search_items"></label>
+            <select class="input ins-sort" id="insightsSort" data-onchange="insights.setSort(this.value)" aria-label="Sort" data-i18n-aria-label="ui.insights.sort">
+                <option value="profit" data-perm="profit" data-i18n="ui.money.profit">Profit</option>
+                <option value="kg" data-i18n="ui.insights.kg">kg</option>
+                <option value="sales" data-i18n="ui.money.sales">Sales</option>
+                <option value="margin" data-perm="profit" data-i18n="ui.insights.sort_margin">Margin</option>
+            </select>
+            <div class="chips ins-chips" role="group" aria-label="Show" data-i18n-aria-label="ui.insights.show">
+                <button type="button" class="chip" aria-pressed="false" data-ins-chip="retail" data-onclick="insights.setChip('retail')" data-i18n="ui.insights.retail">Retail</button>
+                <button type="button" class="chip" aria-pressed="false" data-ins-chip="wholesale" data-onclick="insights.setChip('wholesale')" data-i18n="ui.insights.wholesale">Wholesale</button>
+                <button type="button" class="chip" aria-pressed="false" data-ins-chip="losing" data-perm="profit" data-onclick="insights.setChip('losing')" data-i18n="ui.insights.chip_losing">Losing</button>
+                <button type="button" class="chip" aria-pressed="false" data-ins-chip="dead" data-onclick="insights.setChip('dead')" data-i18n="ui.insights.chip_dead">Not selling</button>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" data-go="money-profit" data-metric-ref="M6"><span data-i18n="ui.insights.profit_link">Profit → Money</span> ›</button>
         </div>
-    </section>
-
-    <section class="ins-section" data-insights-pane="items" hidden>
-        <div class="panel panel-pad ins-wide">
-            <div class="ins-subtabs seg">
-                <button type="button" class="active" aria-pressed="true" data-items-type="both" data-onclick="insights.setItemsType('both')" data-i18n="ui.insights.both">Both</button>
-                <button type="button" aria-pressed="false" data-items-type="retail" data-onclick="insights.setItemsType('retail')" data-i18n="ui.insights.retail">Retail</button>
-                <button type="button" aria-pressed="false" data-items-type="wholesale" data-onclick="insights.setItemsType('wholesale')" data-i18n="ui.insights.wholesale">Wholesale</button>
-            </div>
-            <div class="ins-takeaway ins-takeaway-dark" data-takeaway id="insightsItemsTakeaway"></div>
-            <div class="ins-caveats" id="insightsItemsCaveats"></div>
-            <div class="scroll-cue"><div class="ins-scroll scroll-cue-inner" tabindex="0" role="region" aria-label="Items" data-i18n-aria-label="ui.insights.tab_items"><table class="table ins-items-table" id="insightsItemsTable" data-metric="I1"></table></div></div>
-            <div class="ins-hint"><details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.insights.items_hint">Tap an item to see its rate trend. Kg moved is in Product traffic.</div></details></div>
-        </div>
-        <div class="panel panel-pad">
-            <h3 class="section-title" data-i18n="ui.insights.retail_vs_wholesale">Retail and wholesale</h3>
-            <div id="insightsSplit" data-metric="I2"></div>
-        </div>
+        <div class="ins-caveats" id="insightsItemsCaveats"></div>
+        <div class="panel scroll-cue"><div class="ins-scroll scroll-cue-inner" tabindex="0" role="region" aria-label="Items" data-i18n-aria-label="ui.insights.tab_items"><table class="table ins-tbl" id="insightsItemsTable" data-metric="I1"></table></div></div>
     </section>
 
     <section class="ins-section" data-insights-pane="parties" hidden>
-        <div class="panel panel-pad ins-wide">
-            <div class="ins-subtabs seg">
-                <button type="button" class="active" aria-pressed="true" data-party-kind="sales" data-onclick="insights.setPartyKind('sales')" data-i18n="ui.insights.customers">Sale customers</button>
-                <button type="button" aria-pressed="false" data-party-kind="purchases" data-onclick="insights.setPartyKind('purchases')" data-i18n="ui.insights.suppliers">Purchase customers</button>
+        <div class="ins-controls">
+            <div class="seg ins-kind">
+                <button type="button" class="active" aria-pressed="true" data-party-kind="customers" data-onclick="insights.setPartyKind('customers')" data-i18n="ui.insights.kind_customers">Sales</button>
+                <button type="button" aria-pressed="false" data-party-kind="suppliers" data-onclick="insights.setPartyKind('suppliers')" data-i18n="ui.insights.kind_suppliers">Purchases</button>
             </div>
-            <div class="ins-takeaway ins-takeaway-dark" data-takeaway id="insightsPartiesTakeaway"></div>
-            <div class="ins-scroll"><table class="table" id="insightsCustomersTable" data-metric="I3"></table></div>
-            <div class="ins-scroll"><table class="table" id="insightsSuppliersTable" data-metric="I4" hidden></table></div>
-            <button type="button" class="btn btn-ghost btn-sm" data-go="due" data-metric-ref="O4"><span data-i18n="ui.insights.dues_link">Open Dues</span> ›</button>
+            <label class="search-field ins-search"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
+                <input type="search" class="input" id="insightsPartySearch" data-oninput="insights.setPartySearch(this.value)" placeholder="Search" aria-label="Search parties" data-i18n-placeholder="ui.history.search" data-i18n-aria-label="ui.insights.search_parties"></label>
+            <select class="input ins-sort" id="insightsPartySort" data-onchange="insights.setPartySort(this.value)" aria-label="Sort" data-i18n-aria-label="ui.insights.sort">
+                <option value="amount" data-i18n="ui.insights.amount">Amount</option>
+                <option value="profit" data-i18n="ui.money.profit">Profit</option>
+                <option value="due" data-i18n="ui.insights.due">Due</option>
+                <option value="last" data-i18n="ui.insights.last_bill">Last bill</option>
+            </select>
         </div>
-        <!-- Purchases in one place (owner, 8 Dec): the items bought sit under the suppliers; Items is sales only -->
-        <div class="panel panel-pad ins-wide" id="insightsBoughtCard" hidden>
-            <h3 class="section-title" data-i18n="ui.insights.by_item">By item</h3>
-            <div class="ins-scroll" tabindex="0" role="region" aria-label="Purchases" data-i18n-aria-label="ui.insights.bought"><table class="table" id="insightsBoughtTable" data-metric="I11"></table></div>
-        </div>
-        <div class="panel panel-pad ins-wide" id="insightsStoppedCard">
-            <h3 class="section-title" data-i18n="ui.insights.stopped_title">Regular buyers who stopped coming</h3>
-            <div id="insightsStopped" data-metric-ref="I3"></div>
-        </div>
+        <div class="panel scroll-cue"><div class="ins-scroll scroll-cue-inner" tabindex="0" role="region" aria-label="Parties" data-i18n-aria-label="ui.insights.tab_parties">
+            <table class="table ins-tbl" id="insightsCustomersTable" data-metric="I3"></table>
+            <table class="table ins-tbl" id="insightsSuppliersTable" data-metric="I4" hidden></table>
+        </div></div>
     </section>
 
-    <section class="ins-section" data-insights-pane="seasons" hidden>
-        <div class="panel panel-pad ins-wide">
-            <div class="ins-subtabs seg">
-                <button type="button" class="active" aria-pressed="true" data-season-view="calendar" data-onclick="insights.setSeasonView('calendar')" data-i18n="ui.insights.calendar">Calendar</button>
-                <button type="button" aria-pressed="false" data-season-view="trends" data-onclick="insights.setSeasonView('trends')" data-i18n="ui.insights.rate_trends">Rate trends</button>
-                <button type="button" aria-pressed="false" data-season-view="traffic" data-onclick="insights.setSeasonView('traffic')" data-i18n="ui.insights.product_traffic">Product traffic</button>
-            </div>
+    <!-- Item page: headline, the Rate trends view (actual vs set rate, kg bought and sold), profit by month, busy months, buyers and suppliers, links -->
+    <section class="ins-section" data-insights-pane="item" hidden>
+        <div class="panel metrics ins-headline" id="insightsItemHead" data-metric="I13"></div>
+        <p class="ins-busy" id="insightsItemBusy" data-metric="I5" hidden></p>
+        <div class="ins-host" id="insightsTrendsHost"></div>
+        <div class="panel panel-pad ins-half" id="insightsItemProfitCard" data-perm="profit">
+            <h3 class="section-title" data-i18n="ui.insights.profit_by_month">Profit by month</h3>
+            <div class="ins-chart" id="insightsItemProfit" data-metric-ref="I13"></div>
         </div>
-        <div class="panel panel-pad ins-wide" id="insightsCalendarCard">
-            <div class="ins-takeaway ins-takeaway-dark" data-takeaway id="insightsSeasonTakeaway"></div>
-            <div class="ins-scroll" id="insightsCalendar" data-metric="I5"></div>
-            <div class="ins-hint"><details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.insights.calendar_hint">Darker = busier month for that item (kg sold, last 2 years). Tap a cell to see that month&#39;s traffic.</div></details></div>
+        <div class="panel panel-pad ins-half" id="insightsItemPartiesCard">
+            <div id="insightsItemParties" data-metric-ref="I13"></div>
         </div>
-        <div class="ins-host ins-wide" id="insightsTrendsHost"></div>
+        <div class="ins-links" id="insightsItemLinks"></div>
+    </section>
+
+    <!-- Party page: totals, profit, due, days to pay, items, Ledger and Share statement -->
+    <section class="ins-section" data-insights-pane="party" hidden>
+        <div class="panel metrics ins-headline" id="insightsPartyHead" data-metric="I14"></div>
+        <div class="panel panel-pad">
+            <h3 class="section-title" id="insightsPartyItemsTitle"></h3>
+            <table class="table ins-mini" id="insightsPartyItems" data-metric-ref="I14"></table>
+        </div>
+        <div class="ins-links" id="insightsPartyLinks"></div>
     </section>
 
     <div class="ins-checks" id="insightsChecks"></div>

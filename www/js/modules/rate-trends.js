@@ -1,13 +1,12 @@
 // -------------------- RATE TRENDS MODULE (#65) --------------------
-// Reports › Trends and Product traffic (owner/manager); Reports calls only open(section). Trends: the past comes from a one-time owner-triggered
+// The rate chart of an item's page in Insights (owner/manager; D-052: mount() with embed). The past comes from a one-time owner-triggered
 // backfill over all bills (weekly and monthly kg-weighted rates in one
 // rateStats doc per item and year; resumable, read budget per day, stops on a
 // quota error); after that backfill (the cutoff, rateStats/_meta.backfillAt)
 // the bill roll-forward keeps the weeks and months current from Bahi's bills. The chart's main line is the
 // actual rate from bills (D-043), with the rate set on Items & rates (rebuilt from rateHistory) as a thin step line
-// (ui/rate-chart-view.js, utils/rate-chart.js). Product traffic: items moved per
-// month, one item week by week, and day by day from the bills already loaded. Math lives in utils/rate-trends.js,
-// utils/item-rate-series.js and utils/product-traffic.js.
+// (ui/rate-chart-view.js, utils/rate-chart.js), with kg bought and sold under it. Math lives in utils/rate-trends.js
+// and utils/item-rate-series.js; Today's stock-up reminder reads the season calendar through yearStats().
 
 import { AppState } from '../utils/state.js';
 import { UIManager } from '../ui/ui-manager.js';
@@ -34,10 +33,7 @@ import {
     rangeMargin, rankInsights, rateTip, seasonTip, staleRate
 } from '../utils/rate-chart.js';
 import { RateChartView } from '../ui/rate-chart-view.js';
-import {
-    comparisonMonths, dailyDetailAvailable, dailyTraffic, isSettledYear, monthBucketsFor, recentMonths, sameDaysChange, trafficRows,
-    weeklyItemRows, weeksBackStart, TRAFFIC_KINDS
-} from '../utils/product-traffic.js';
+import { isSettledYear } from '../utils/product-traffic.js';
 
 const CURSOR_KEY = 'aadhatRateStatsBackfill';
 const BUDGET_KEY = 'aadhatRateStatsBudget';
@@ -52,7 +48,6 @@ const ROLL_SERVER_MAX = 300;
 /** Read caps: Items-page rate changes per item, item docs per traffic year. */
 const HISTORY_MAX = 500;
 const YEAR_MAX = 300;
-const TRAFFIC_WEEK_OPTIONS = [12, 26, 52, 104];
 const META_TTL_MS = 5 * 60 * 1000;
 const COLORS = { purchase: '#2563eb', retail: '#059669', wholesale: '#d97706', bought: '#93c5fd', sold: '#6ee7b7' };
 const YEAR_COLORS = ['#dc2626', '#2563eb', '#059669', '#7c3aed', '#d97706'];
@@ -67,7 +62,6 @@ const canSee = () => AppState.userRole === 'owner' || AppState.userRole === 'man
 const isOwner = () => AppState.userRole === 'owner';
 const num = (n) => Math.round(Number(n) || 0).toLocaleString('en-IN');
 const kgText = (n) => `${num(n)} kg`;
-const pctText = (p) => (p === null || p === undefined ? '—' : `${p > 0 ? '+' : ''}${Math.round(p)}%`);
 const dateText = (ms) => (Number(ms) > 0 ? Helpers.formatDate(Number(ms)) : '—');
 const isDenied = (e) => e?.code === 'permission-denied' || /permission/i.test(String(e?.message || ''));
 const isDesktop = () => typeof matchMedia === 'function' && matchMedia('(min-width: 1024px)').matches;
@@ -85,11 +79,6 @@ function itemLabel(item) {
     if (!item) return '';
     if (getLang() === 'hi' && item.hindiName) return item.hindiName;
     return item.name || item.hindiName || '';
-}
-
-function itemName(itemId) {
-    const item = (AppState.items || []).find(i => i.id === itemId);
-    return item ? itemLabel(item) : t('ui.trends.removed_item');
 }
 
 function readBudget() {
@@ -148,6 +137,8 @@ export const RateTrendsManager = {
     seriesNote: null,
     chip: null,
     chartWin: null,
+    /** Mounted in an Insights item page (D-052): no picker, estimates or season callout. */
+    embed: false,
     seriesEntries: [],
     linesCache: null,
     view: 'chart',
@@ -160,10 +151,6 @@ export const RateTrendsManager = {
     lastStop: null,
     rolling: null,
     yearDocs: new Map(),
-    trafficWeeks: 26,
-    trafficMonth: null,
-    trafficItemId: null,
-    traffic: null,
 
     async init() {
         const denied = document.getElementById('rtDenied');
@@ -181,8 +168,7 @@ export const RateTrendsManager = {
         this.renderStatus();
         this.fillItemPicker();
         if (this.meta?.backfillDone) this.rollForward().catch(e => console.warn('Rate trends roll-forward failed:', e));
-        if (this.section === 'traffic') await this.loadTraffic();
-        else await this.loadItem();
+        await this.loadItem();
     },
 
     /** Language switched: redraw from memory (no reads). */
@@ -191,12 +177,6 @@ export const RateTrendsManager = {
         this.fillItemPicker();
         this.renderStatus();
         this.render();
-        if (this.section === 'traffic') {
-            this.fillTrafficPickers();
-            this.renderTraffic();
-            const docs = this.statsByItem.get(this.trafficItemId);
-            if (docs) this.renderWeekly(docs);
-        }
     },
 
     cutoffMs() {
@@ -251,26 +231,27 @@ export const RateTrendsManager = {
         return this.meta;
     },
 
-    /** Reports › Trends ('rates') or Reports › Product traffic ('traffic'). */
-    open(section) {
+    /** Opens the rate chart on its own page (the old Rate trends routes now open an item's page in Insights). */
+    open() {
         this.home();
-        this.section = section === 'traffic' ? 'traffic' : 'rates';
+        this.embed = false;
+        this.section = 'rates';
         return this.init();
     },
 
     /**
-     * One view, two entry points (redesign §5.3): moves this view into
-     * Insights › Seasons (or any host) and opens a section there, on the shared
-     * item and month. The same DOM, code and numbers as Reports › Trends.
+     * One view, moved into a host (redesign §5.3; D-052: the item page of Insights) on the shared item.
+     * `embed` keeps the view to the chart: no item picker, Weekly / monthly, estimates or same-months chart.
      * @param {HTMLElement} host
-     * @param {{section?: string, itemId?: ?string, month?: ?string}} [opts]
+     * @param {{itemId?: ?string, embed?: boolean}} [opts]
      */
-    mount(host, { section, itemId, month } = {}) {
+    mount(host, { itemId, embed = false } = {}) {
         const view = document.querySelector('.rt-page');
         if (host && view && view.parentElement !== host) host.appendChild(view);
-        if (itemId) { this.itemId = itemId; this.trafficItemId = itemId; }
-        if (month && /^\d{4}-\d{2}$/.test(month)) this.trafficMonth = month;
-        this.section = section === 'traffic' ? 'traffic' : 'rates';
+        if (host) host.classList.toggle('rt-embed', !!embed);
+        this.embed = !!embed;
+        if (itemId) this.itemId = itemId;
+        this.section = 'rates';
         return this.init();
     },
 
@@ -281,18 +262,9 @@ export const RateTrendsManager = {
         if (view && page && view.parentElement !== page) page.appendChild(view);
     },
 
-    setSection(value) {
-        this.section = value === 'traffic' ? 'traffic' : 'rates';
-        this.showSection();
-        if (this.section === 'traffic') return this.loadTraffic();
-        return this.loadItem();
-    },
-
     showSection() {
         const rates = document.getElementById('rtRatesSection');
-        const traffic = document.getElementById('rtTrafficSection');
-        if (rates) rates.style.display = this.section === 'rates' ? '' : 'none';
-        if (traffic) traffic.style.display = this.section === 'traffic' ? '' : 'none';
+        if (rates) rates.style.display = '';
     },
 
     // ---------- backfill status card ----------
@@ -1061,7 +1033,8 @@ export const RateTrendsManager = {
             marginBefore,
             leak: discountLeak(d.lines, d.lowSteps, win, d.cutoffMs),
             stale: d.historyRead ? staleRate(d.lines, d.steps, d.cutoffMs, d.now, d.points.week) : null,
-            season: seasonTip(d.points.month)
+            // On an item page the busy line above already names the cheapest months (D-052)
+            season: this.embed ? null : seasonTip(d.points.month)
         });
     },
 
@@ -1216,233 +1189,27 @@ export const RateTrendsManager = {
         tip.style.setProperty('--tip-y', `${Math.round((yc.c.canvas.offsetTop || 0) + 4)}px`);
     },
 
-    // ---------- product traffic ----------
-
-    fillTrafficPickers() {
-        const lang = getLang();
-        const monthSelect = document.getElementById('rtTrafficMonth');
-        const months = recentMonths(Date.now(), 24);
-        if (!this.trafficMonth || !months.includes(this.trafficMonth)) this.trafficMonth = months[0];
-        if (monthSelect) {
-            monthSelect.innerHTML = months.map(m => `<option value="${esc(m)}"${m === this.trafficMonth ? ' selected' : ''}>${esc(monthLabel(m, lang))}</option>`).join('');
-        }
-        const itemSelect = document.getElementById('rtTrafficItem');
-        const ranked = itemsByUsage(AppState.items || [], loadedBills());
-        if (!this.trafficItemId) this.trafficItemId = this.traffic?.rows?.[0]?.itemId || ranked[0]?.item.id || null;
-        if (itemSelect) {
-            itemSelect.innerHTML = ranked.length
-                ? ranked.map(r => `<option value="${esc(r.item.id)}"${r.item.id === this.trafficItemId ? ' selected' : ''}>${esc(itemLabel(r.item))}</option>`).join('')
-                : `<option value="">${esc(t('ui.trends.no_items'))}</option>`;
-        }
-        const weeksSelect = document.getElementById('rtTrafficWeeks');
-        if (weeksSelect) {
-            weeksSelect.innerHTML = TRAFFIC_WEEK_OPTIONS.map(n =>
-                `<option value="${n}"${n === this.trafficWeeks ? ' selected' : ''}>${esc(t('ui.trends.last_n_weeks', { n }))}</option>`).join('');
-        }
-    },
-
-    setTrafficWeeks(value) {
-        const n = Number(value);
-        this.trafficWeeks = TRAFFIC_WEEK_OPTIONS.includes(n) ? n : 26;
-        return this.loadWeekly();
-    },
-
-    setTrafficMonth(month) {
-        this.trafficMonth = month;
-        return this.loadTraffic();
-    },
-
-    setTrafficItem(itemId) {
-        this.trafficItemId = itemId || null;
-        setInsightsContext({ itemId: this.trafficItemId });
-        const select = document.getElementById('rtTrafficItem');
-        if (select && select.value !== itemId) select.value = itemId;
-        this.renderDaily();
-        return this.loadWeekly();
-    },
-
     /**
-     * Every item's year doc for one year (≤ YEAR_MAX reads). Settled years are
-     * kept on the device per backfill, so reopening them costs no reads.
+     * Every item's year doc for one year (≤ YEAR_MAX reads), for the season calendar (I5, Today's stock-up I9).
+     * Settled years are kept on the device per backfill; the running year for the running month (the calendar
+     * uses whole months only, so its months so far don't change within the month): reopening costs no reads.
      */
     async yearStats(year) {
         if (this.yearDocs.has(year)) return this.yearDocs.get(year);
         const at = Number(this.meta?.backfillAt) || 0;
         const settled = isSettledYear(year, Date.now());
-        if (settled) {
-            const cached = readJson(`${YEAR_CACHE_PREFIX}${year}`);
-            if (cached && cached.at === at && Array.isArray(cached.docs)) {
-                const res = { docs: cached.docs, more: !!cached.more };
-                this.yearDocs.set(year, res);
-                return res;
-            }
+        const month = istMonthKey(Date.now());
+        const cached = readJson(`${YEAR_CACHE_PREFIX}${year}`);
+        if (cached && cached.at === at && Array.isArray(cached.docs) && (settled || cached.month === month)) {
+            const res = { docs: cached.docs, more: !!cached.more };
+            this.yearDocs.set(year, res);
+            return res;
         }
         const res = await FirebaseService.loadRateStatsForYear(year, YEAR_MAX);
         const compact = { docs: res.docs.filter(d => d.itemId && String(d.year) === year).map(compactYearDoc), more: res.more };
         this.yearDocs.set(year, compact);
-        if (settled) writeJson(`${YEAR_CACHE_PREFIX}${year}`, { at, ...compact });
+        writeJson(`${YEAR_CACHE_PREFIX}${year}`, { at, ...(settled ? {} : { month }), ...compact });
         return compact;
-    },
-
-    async monthStats(month) {
-        const res = await this.yearStats(month.slice(0, 4));
-        return { docs: monthBucketsFor(res.docs, month), more: res.more };
-    },
-
-    async loadTraffic() {
-        if (!canSee()) return;
-        await this.loadMeta();
-        this.fillTrafficPickers();
-        const month = this.trafficMonth;
-        if (this.metaError === 'denied') {
-            this.traffic = { month, state: 'denied', rows: [] };
-        } else if (!this.meta?.backfillDone) {
-            this.traffic = { month, state: 'no-history', rows: [] };
-        } else {
-            this.traffic = { month, state: 'loading', rows: [] };
-            this.renderTraffic();
-            const { prev, lastYear } = comparisonMonths(month);
-            try {
-                const [cur, p, ly] = await Promise.all([
-                    this.monthStats(month),
-                    this.monthStats(prev).catch(() => null),
-                    this.monthStats(lastYear).catch(() => null)
-                ]);
-                if (month !== this.trafficMonth) return;
-                const rows = trafficRows(cur.docs, p?.docs ?? null, ly?.docs ?? null);
-                const same = sameDaysChange(rows, loadedBills(), AppState.items || [], month, Date.now(), AppState.historyLoadedFrom);
-                this.traffic = { month, state: 'ok', more: cur.more, rows: same ? same.rows : rows, same };
-            } catch (e) {
-                if (month !== this.trafficMonth) return;
-                this.traffic = { month, state: isDenied(e) ? 'denied' : 'error', rows: [] };
-                console.warn('Rate trends: month not read:', e?.code || e);
-            }
-        }
-        if (!this.trafficItemId && this.traffic.rows[0]) this.trafficItemId = this.traffic.rows[0].itemId;
-        this.fillTrafficPickers();
-        this.renderTraffic();
-        await this.loadWeekly();
-    },
-
-    /** One item week by week over the chosen number of weeks (its year docs: one read per year). */
-    async loadWeekly() {
-        const itemId = this.trafficItemId;
-        const el = document.getElementById('rtWeekly');
-        if (!el) return;
-        if (!itemId || this.metaError === 'denied' || !this.meta?.backfillDone) {
-            el.innerHTML = emptyState({ icon: 'trend', title: t(this.meta?.backfillDone ? 'ui.trends.no_data' : 'ui.trends.traffic_needs_history') });
-            return;
-        }
-        let docs;
-        try {
-            docs = await this.itemYearDocs(itemId);
-        } catch (e) {
-            console.warn('Rate trends: item weeks not read:', e?.code || e);
-            if (itemId === this.trafficItemId) el.innerHTML = `<div class="rt-warn">${esc(t('ui.trends.traffic_error'))}</div>`;
-            return;
-        }
-        if (itemId !== this.trafficItemId) return;
-        this.renderWeekly(docs);
-    },
-
-    renderWeekly(docs) {
-        const el = document.getElementById('rtWeekly');
-        if (!el) return;
-        const now = Date.now();
-        const rows = weeklyItemRows(weekBuckets(docs), weeksBackStart(now, this.trafficWeeks), istWeekStart(now));
-        if (!rows.some(r => r.kg > 0)) {
-            el.innerHTML = emptyState({ icon: 'trend', title: t('ui.trends.no_data') });
-            return;
-        }
-        const lang = getLang();
-        const label = (w) => `${Number(w.slice(8, 10))} ${monthLabel(w.slice(0, 7), lang)}`;
-        const cell = (s) => (s.kg > 0 ? `${kgText(s.kg)} <span class="rt-muted">(${s.bills})</span>` : '—');
-        el.innerHTML = `<table class="table" data-rt-table><thead><tr><th>${esc(t('ui.trends.th_week'))}</th><th>${esc(t('ui.trends.th_total_kg'))}</th>
-            ${TRAFFIC_KINDS.map(k => `<th>${esc(t(KIND_KEYS[k]))}</th>`).join('')}</tr></thead><tbody>
-            ${rows.map(r => `<tr><td>${esc(t('ui.trends.week_of', { date: label(r.week) }))}</td><td>${r.kg > 0 ? `<strong>${kgText(r.kg)}</strong>` : '—'}</td>
-                ${TRAFFIC_KINDS.map(k => `<td>${cell(r[k])}</td>`).join('')}</tr>`).join('')}
-            </tbody></table>`;
-    },
-
-    renderTraffic() {
-        const el = document.getElementById('rtTrafficTable');
-        if (!el) return;
-        const tr = this.traffic;
-        const lang = getLang();
-        if (!tr) {
-            el.innerHTML = '';
-        } else if (tr.state === 'loading') {
-            el.innerHTML = `<p class="empty">${esc(t('ui.trends.loading'))}</p>`;
-        } else if (tr.state === 'denied') {
-            el.innerHTML = `<div class="rt-note">${esc(t('ui.trends.rules_not_published'))}</div>`;
-        } else if (tr.state === 'no-history') {
-            el.innerHTML = `<div class="rt-note">${esc(t('ui.trends.traffic_needs_history'))}</div>`;
-        } else if (tr.state === 'error') {
-            el.innerHTML = `<div class="rt-warn">${esc(t('ui.trends.traffic_error'))}</div>`;
-        } else if (!tr.rows.length) {
-            el.innerHTML = emptyState({ icon: 'trend', title: t('ui.trends.traffic_empty', { month: monthLabel(tr.month, lang) }) });
-        } else {
-            const { prev, lastYear } = comparisonMonths(tr.month);
-            // A running month is compared on the same days (1–8 Nov), not with whole months
-            const vsLabel = (m, days) => {
-                const label = monthLabel(m, lang);
-                if (!tr.same) return t('ui.trends.vs_month', { month: label });
-                return t('ui.trends.vs_month', { month: days === 1 ? `1 ${label}` : t('ui.money.cmp_days', { month: label, day: days }) });
-            };
-            // Same days of a month whose bills are not on the phone: no column rather than a column of dashes
-            const showPrev = !tr.same || tr.rows.some(r => r.vsPrev !== null);
-            const showLy = !tr.same || tr.rows.some(r => r.vsLastYear !== null);
-            const cell = (s) => `${kgText(s.kg)}<div class="rt-muted">${esc(tn('ui.trends.n_bills', s.bills))}</div>`;
-            const rows = tr.rows.map(r => `<tr class="rt-click${r.itemId === this.trafficItemId ? ' rt-selected' : ''}" data-item="${esc(r.itemId)}"
-                data-onclick="rateTrends.setTrafficItem('${Helpers.escapeJsAttr(r.itemId)}')">
-                <td>${esc(itemName(r.itemId))}</td><td><strong>${kgText(r.kg)}</strong></td>
-                ${TRAFFIC_KINDS.map(k => `<td>${cell(r[k])}</td>`).join('')}
-                <td>${r.bills}</td><td>${esc(moneyText(r.amount))}</td>
-                ${showPrev ? `<td class="${r.vsPrev < 0 ? 'rt-neg' : ''}">${pctText(r.vsPrev)}</td>` : ''}
-                ${showLy ? `<td class="${r.vsLastYear < 0 ? 'rt-neg' : ''}">${pctText(r.vsLastYear)}</td>` : ''}</tr>`).join('');
-            el.innerHTML = `<table class="table" data-rt-table><thead><tr><th>${esc(t('ui.trends.th_item'))}</th><th>${esc(t('ui.trends.th_total_kg'))}</th>
-                ${TRAFFIC_KINDS.map(k => `<th>${esc(t(KIND_KEYS[k]))}</th>`).join('')}
-                <th>${esc(t('ui.trends.bills'))}</th><th>${esc(t('ui.trends.th_amount'))}</th>
-                ${showPrev ? `<th>${esc(vsLabel(prev, tr.same?.prevDays))}</th>` : ''}
-                ${showLy ? `<th>${esc(vsLabel(lastYear, tr.same?.lastYearDays))}</th>` : ''}</tr></thead>
-                <tbody>${rows}</tbody></table>
-                ${tr.more ? `<div class="rt-muted">${esc(t('ui.trends.traffic_more', { n: YEAR_MAX }))}</div>` : ''}`;
-        }
-        this.renderDaily();
-    },
-
-    renderDaily() {
-        const el = document.getElementById('rtDaily');
-        if (!el) return;
-        const itemId = this.trafficItemId;
-        const month = this.trafficMonth;
-        const lang = getLang();
-        if (!itemId || !month) {
-            el.innerHTML = emptyState({ icon: 'trend', title: t('ui.trends.no_data') });
-            return;
-        }
-        document.querySelectorAll('#rtTrafficTable tr.rt-click').forEach(tr => tr.classList.toggle('rt-selected', tr.dataset.item === itemId));
-        const head = `<tr><th></th>${TRAFFIC_KINDS.map(k => `<th>${esc(t(KIND_KEYS[k]))}</th>`).join('')}</tr>`;
-        const cells = (d) => TRAFFIC_KINDS.map(k => `<td>${d[k].kg > 0 ? `${kgText(d[k].kg)} <span class="rt-muted">(${d[k].bills})</span>` : '—'}</td>`).join('');
-        if (!dailyDetailAvailable(month, AppState.historyLoadedFrom)) {
-            const row = this.traffic?.month === month ? this.traffic.rows.find(r => r.itemId === itemId) : null;
-            const total = row || { purchase: { kg: 0, bills: 0 }, wholesale: { kg: 0, bills: 0 }, retail: { kg: 0, bills: 0 } };
-            el.innerHTML = `<div class="rt-note">${esc(t('ui.trends.daily_unavailable'))}</div>
-                <table class="table" data-rt-table><thead>${head}</thead><tbody><tr><td>${esc(monthLabel(month, lang))}</td>${cells(total)}</tr></tbody></table>`;
-            return;
-        }
-        const d = dailyTraffic(loadedBills(), AppState.items || [], itemId, month);
-        const moved = (x) => TRAFFIC_KINDS.some(k => x[k].kg > 0);
-        if (!moved(d.total)) {
-            el.innerHTML = emptyState({ icon: 'trend', title: t('ui.trends.no_movement', { month: monthLabel(month, lang) }) });
-            return;
-        }
-        const weekRows = d.weeks.map(w => `<tr class="rt-week"><td>${esc(t('ui.trends.week_n', { n: w.week, from: w.from, to: w.to }))}</td>${cells(w)}</tr>`).join('');
-        const dayRows = d.days.filter(moved).map(x => `<tr><td>${esc(`${Number(x.day.slice(8, 10))} ${monthLabel(month, lang, false)}`)}</td>${cells(x)}</tr>`).join('');
-        el.innerHTML = `<div class="rt-muted">${esc(t('ui.trends.daily_hint'))}</div>
-            <table class="table" data-rt-table><thead>${head}</thead><tbody>${weekRows}
-            <tr class="rt-total"><td>${esc(t('ui.trends.total'))}</td>${cells(d.total)}</tr>
-            ${dayRows}</tbody></table>`;
     }
 };
 

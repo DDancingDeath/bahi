@@ -176,300 +176,367 @@
     ]
   },
   "insights.first": {
-    "actions": {
-      "insightsPeriodLabel": "1 Nov 2026",
-      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1 Nov 2026",
-      "insightsActionsDues": "8 parties owe you ₹41,439 overdue (bills more than 30 days old).Open Dues ›You owe 7 parties ₹1,52,097 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
-    },
     "items": {
+      "insightsTabs": "Items Parties",
       "insightsPeriodLabel": "1 Nov 2026",
       "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
       "insightsCompare": "Compare with…Last monthThis monthLast yearThis yearLast financial yearThis financial yearLast 30 daysChoose dates…",
-      "insightsActionsTitle": "To do: 1 Nov 2026",
-      "insightsActionsDues": "8 parties owe you ₹41,439 overdue (bills more than 30 days old).Open Dues ›You owe 7 parties ₹1,52,097 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsItemsTable": "No sales in this period.",
-      "insightsSplit": "Retail₹0 · 0%Wholesale₹0 · 0%",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
+      "insightsHeadline": "Sales₹0▼100%Profit₹0▼100%Kg sold0▼100%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNo sales in this period.",
+      "insightsPartySort": "Amount Profit Due Last bill"
     },
-    "itemsRetail": "No sales in this period.",
+    "itemsRetail": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNo sales in this period.",
+    "itemsLosing": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNo sales in this period.",
+    "itemsDead": "ItemkgSalesProfit₹/kg▲▼vs the period beforeEvery item in stock sold in the last 30 days.",
     "customers": {
+      "insightsTabs": "Items Parties",
       "insightsPeriodLabel": "1 Nov 2026",
       "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1 Nov 2026",
-      "insightsActionsDues": "8 parties owe you ₹41,439 overdue (bills more than 30 days old).Open Dues ›You owe 7 parties ₹1,52,097 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsItemsTable": "No sales in this period.",
-      "insightsSplit": "Retail₹0 · 0%Wholesale₹0 · 0%",
-      "insightsCustomersTable": "No bills in this period.",
-      "insightsStopped": "Every regular buyer came recently.",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
+      "insightsHeadline": "Sales₹0▼100%Profit₹0▼100%Kg sold0▼100%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNo sales in this period.",
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billNo bills in this period."
     },
-    "suppliers": {
-      "table": "No bills in this period.",
-      "takeaway": ""
-    },
-    "seasons": {
-      "calendar": "<table class=\"ins-heat\"><thead><tr><th></th><th>Jan</th><th>Feb</th><th>Mar</th><th>Apr</th><th>May</th><th>Jun</th><th>Jul</th><th>Aug</th><th>Sep</th><th>Oct</th><th class=\"ins-now\">Nov</th><th>Dec</th></tr></thead><tbody><tr><th scope=\"row\">Gram</th><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"0\" title=\"Gram · Jan: 0.31×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"1\" title=\"Gram · Feb: 0.21×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"2\" title=\"Gram · Mar: 0.33×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"3\" title=\"Gram · Apr: 0.63×\"></td><td class=\"h2\" data-item=\"i-gram\" data-cal-month=\"4\" title=\"Gram · May: 1.03×\"></td><td class=\"h3\" data-item=\"i-gram\" data-cal-month=\"5\" title=\"Gram · Jun: 1.42×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"6\" title=\"Gram · Jul: 1.7×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"7\" title=\"Gram · Aug: 1.79×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"8\" title=\"Gram · Sep: 1.67×\"></td><td class=\"h3\" data-item=\"i-gram\" data-cal-month=\"9\" title=\"Gram · Oct: 1.37×\"></td><td class=\"h2\" data-item=\"i-gram\" data-cal-month=\"10\" title=\"Gram · Nov: 0.97×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"11\" title=\"Gram · Dec: 0.57×\"></td></tr><tr><th scope=\"row\">Maize</th><td class=\"h2\" data-item=\"i-maize\" data-cal-month=\"0\" title=\"Maize · Jan: 0.99×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"1\" title=\"Maize · Feb: 0.61×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"2\" title=\"Maize · Mar: 0.34×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"3\" title=\"Maize · Apr: 0.25×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"4\" title=\"Maize · May: 0.36×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"5\" title=\"Maize · Jun: 0.64×\"></td><td class=\"h2\" data-item=\"i-maize\" data-cal-month=\"6\" title=\"Maize · Jul: 1.02×\"></td><td class=\"h3\" data-item=\"i-maize\" data-cal-month=\"7\" title=\"Maize · Aug: 1.4×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"8\" title=\"Maize · Sep: 1.66×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"9\" title=\"Maize · Oct: 1.75×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"10\" title=\"Maize · Nov: 1.63×\"></td><td class=\"h3\" data-item=\"i-maize\" data-cal-month=\"11\" title=\"Maize · Dec: 1.34×\"></td></tr><tr><th scope=\"row\">Mustard</th><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"0\" title=\"Mustard · Jan: 1.59×\"></td><td class=\"h3\" data-item=\"i-mustard\" data-cal-month=\"1\" title=\"Mustard · Feb: 1.33×\"></td><td class=\"h2\" data-item=\"i-mustard\" data-cal-month=\"2\" title=\"Mustard · Mar: 0.99×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"3\" title=\"Mustard · Apr: 0.64×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"4\" title=\"Mustard · May: 0.39×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"5\" title=\"Mustard · Jun: 0.31×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"6\" title=\"Mustard · Jul: 0.41×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"7\" title=\"Mustard · Aug: 0.67×\"></td><td class=\"h2\" data-item=\"i-mustard\" data-cal-month=\"8\" title=\"Mustard · Sep: 1.02×\"></td><td class=\"h3\" data-item=\"i-mustard\" data-cal-month=\"9\" title=\"Mustard · Oct: 1.36×\"></td><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"10\" title=\"Mustard · Nov: 1.61×\"></td><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"11\" title=\"Mustard · Dec: 1.69×\"></td></tr><tr><th scope=\"row\">Rice</th><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"0\" title=\"Rice · Jan: 1.52×\"></td><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"1\" title=\"Rice · Feb: 1.6×\"></td><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"2\" title=\"Rice · Mar: 1.52×\"></td><td class=\"h3\" data-item=\"i-rice\" data-cal-month=\"3\" title=\"Rice · Apr: 1.29×\"></td><td class=\"h2\" data-item=\"i-rice\" data-cal-month=\"4\" title=\"Rice · May: 0.99×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"5\" title=\"Rice · Jun: 0.69×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"6\" title=\"Rice · Jul: 0.47×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"7\" title=\"Rice · Aug: 0.4×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"8\" title=\"Rice · Sep: 0.49×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"9\" title=\"Rice · Oct: 0.72×\"></td><td class=\"h2\" data-item=\"i-rice\" data-cal-month=\"10\" title=\"Rice · Nov: 1.02×\"></td><td class=\"h3\" data-item=\"i-rice\" data-cal-month=\"11\" title=\"Rice · Dec: 1.32×\"></td></tr><tr><th scope=\"row\">Wheat</th><td class=\"h2\" data-item=\"i-wheat\" data-cal-month=\"0\" title=\"Wheat · Jan: 1×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"1\" title=\"Wheat · Feb: 1.21×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"2\" title=\"Wheat · Mar: 1.37×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"3\" title=\"Wheat · Apr: 1.43×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"4\" title=\"Wheat · May: 1.37×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"5\" title=\"Wheat · Jun: 1.21×\"></td><td class=\"h2\" data-item=\"i-wheat\" data-cal-month=\"6\" title=\"Wheat · Jul: 1×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"7\" title=\"Wheat · Aug: 0.78×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"8\" title=\"Wheat · Sep: 0.63×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"9\" title=\"Wheat · Oct: 0.57×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"10\" title=\"Wheat · Nov: 0.63×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"11\" title=\"Wheat · Dec: 0.8×\"></td></tr></tbody></table>",
-      "takeaway": "Mustard usually sells 1.7× its average in Dec."
+    "suppliers": "PartyBillskgAmountDueLast billNo bills in this period.",
+    "item": {
+      "insightsTabs": "Items Parties",
+      "insightsBackTitle": "Wheat",
+      "insightsPeriodLabel": "1 Nov 2026",
+      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
+      "insightsHeadline": "Sales₹0▼100%Profit₹0▼100%Kg sold0▼100%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNo sales in this period.",
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billNo bills in this period.",
+      "insightsSuppliersTable": "PartyBillskgAmountDueLast billNo bills in this period.",
+      "insightsItemHead": "Profit₹0Margin/kg—Kg sold0",
+      "insightsItemProfit": "Nov 2025: ₹261Dec 2025: ₹465Jan 2026: ₹295Feb 2026: ₹313Mar 2026: ₹323Apr 2026: ₹1,069May 2026: ₹219Jun 2026: ₹252Jul 2026: ₹414Aug 2026: ₹371Sep 2026: ₹58Oct 2026: ₹297Nov 2026: ₹0NovFebMayAugNov",
+      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›"
     },
     "items.last-30": {
       "label": "Last 30 days",
-      "split": "Retail₹11,582 · 100%Wholesale₹0 · 0%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹11,582▼58%Profit₹1,783▼51%Kg sold278▼51%",
+      "checks": ""
     },
     "items.this-year": {
       "label": "2026",
-      "split": "Retail₹1,45,140 · 72%Wholesale₹56,412 · 28%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹2,01,552▼11%Profit₹29,183▼6%Kg sold5,055▼8%",
+      "checks": ""
     },
     "items.last-year": {
       "label": "2025",
-      "split": "Retail₹1,70,619 · 69%Wholesale₹77,931 · 31%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹2,48,550▲2427%Profit₹34,884▲1888%Kg sold6,059▲2103%",
+      "checks": ""
     }
   },
   "insights.jan31": {
-    "actions": {
-      "insightsPeriodLabel": "1–31 Jan 2027",
-      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1–31 Jan 2027",
-      "insightsActionsDues": "8 parties owe you ₹48,112 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,29,448 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
-    },
     "items": {
+      "insightsTabs": "Items Parties",
       "insightsPeriodLabel": "1–31 Jan 2027",
       "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
       "insightsCompare": "Compare with…Last monthThis monthLast yearThis yearLast financial yearThis financial yearLast 30 daysChoose dates…",
-      "insightsActionsTitle": "To do: 1–31 Jan 2027",
-      "insightsActionsDues": "8 parties owe you ₹48,112 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,29,448 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsItemsTakeaway": "Mustard earned the most profit (₹921).Wheat sold well but earned only ₹11.6 per ₹100.",
-      "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearMustard₹5,914₹921₹15.6▲ 2%Wheat₹7,704₹892₹11.6▲ 89%Rice₹3,582₹632₹17.6▲ 15%Gram₹3,524₹460₹13.1▼ 49%Maize₹2,395₹455₹19▲ 172%",
-      "insightsSplit": "Retail₹17,501 · 76%Wholesale₹5,618 · 24%",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
+      "insightsHeadline": "Sales₹23,119▲86%Profit₹3,359▲65%Kg sold632▲121%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeMustard91₹5,914₹921₹65＝1%Wheat283₹7,704₹892₹27.2▲439%Rice92₹3,582₹632₹39.2▲146%Gram65₹3,524₹460₹54.6▲84%Maize102₹2,395₹455₹23.5▲46%",
+      "insightsPartySort": "Amount Profit Due Last bill"
     },
-    "itemsRetail": "ItemSalesProfitProfit per ₹100vs last yearMustard₹5,914₹921₹15.6▲ 2%Rice₹3,582₹632₹17.6▲ 15%Gram₹3,524₹460₹13.1▼ 49%Maize₹2,395₹455₹19▲ 172%Wheat₹2,086₹377₹18.1▲ 2%",
+    "itemsRetail": "ItemkgSalesProfit₹/kg▲▼vs the period beforeMustard91₹5,914₹921₹65＝1%Rice92₹3,582₹632₹39.2▲146%Gram65₹3,524₹460₹54.6▲84%Maize102₹2,395₹455₹23.5▲46%Wheat71₹2,086₹377₹29.4▲46%",
+    "itemsLosing": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNothing matches.",
+    "itemsDead": "ItemkgSalesProfit₹/kg▲▼vs the period beforeEvery item in stock sold in the last 30 days.",
     "customers": {
+      "insightsTabs": "Items Parties",
       "insightsPeriodLabel": "1–31 Jan 2027",
       "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1–31 Jan 2027",
-      "insightsActionsDues": "8 parties owe you ₹48,112 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,29,448 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsItemsTakeaway": "Mustard earned the most profit (₹921).",
-      "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearMustard₹5,914₹921₹15.6▲ 2%Rice₹3,582₹632₹17.6▲ 15%Gram₹3,524₹460₹13.1▼ 49%Maize₹2,395₹455₹19▲ 172%Wheat₹2,086₹377₹18.1▲ 2%",
-      "insightsSplit": "Retail₹17,501 · 76%Wholesale₹5,618 · 24%",
-      "insightsPartiesTakeaway": "Top 5 customers gave 85% of sales.",
-      "insightsCustomersTable": "PartySalesBillsLast billSita₹7,980424 JanMohan₹3,999218 JanShyam Lal₹2,808215 JanKamla Devi₹2,499230 JanGupta Traders₹2,360212 Janराम लाल₹1,633227 JanRavi₹1,215121 JanSharma Stores₹625122 Jan",
-      "insightsStopped": "Every regular buyer came recently.",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
+      "insightsHeadline": "Sales₹23,119▲86%Profit₹3,359▲65%Kg sold632▲121%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeMustard91₹5,914₹921₹65＝1%Wheat283₹7,704₹892₹27.2▲439%Rice92₹3,582₹632₹39.2▲146%Gram65₹3,524₹460₹54.6▲84%Maize102₹2,395₹455₹23.5▲46%",
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billSita4273₹7,980₹853₹13,61724 JanMohan287₹3,999₹569₹5,27618 JanShyam Lal263₹2,808₹521₹3,89515 JanKamla Devi245₹2,499₹337₹8,08230 JanGupta Traders261₹2,360₹381₹4,65712 Janराम लाल249₹1,633₹316₹3,05027 JanRavi131₹1,215₹235₹7,86721 JanSharma Stores125₹625₹149₹7,00022 Jan"
     },
-    "suppliers": {
-      "table": "PartyPurchasesBillsLast billMohan₹6,740221 Jan",
-      "takeaway": "Top 5 purchase customers got 100% of what you paid."
+    "suppliers": "PartyBillskgAmountDueLast billMohan2153₹6,740₹31,37721 Jan",
+    "item": {
+      "insightsTabs": "Items Parties",
+      "insightsBackTitle": "Mustard",
+      "insightsPeriodLabel": "1–31 Jan 2027",
+      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
+      "insightsHeadline": "Sales₹23,119▲86%Profit₹3,359▲65%Kg sold632▲121%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeMustard91₹5,914₹921₹65＝1%Wheat283₹7,704₹892₹27.2▲439%Rice92₹3,582₹632₹39.2▲146%Gram65₹3,524₹460₹54.6▲84%Maize102₹2,395₹455₹23.5▲46%",
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billSita4273₹7,980₹853₹13,61724 JanMohan287₹3,999₹569₹5,27618 JanShyam Lal263₹2,808₹521₹3,89515 JanKamla Devi245₹2,499₹337₹8,08230 JanGupta Traders261₹2,360₹381₹4,65712 Janराम लाल249₹1,633₹316₹3,05027 JanRavi131₹1,215₹235₹7,86721 JanSharma Stores125₹625₹149₹7,00022 Jan",
+      "insightsSuppliersTable": "PartyBillskgAmountDueLast billMohan2153₹6,740₹31,37721 Jan",
+      "insightsItemHead": "Profit₹921Margin/kg₹10.1Kg sold91",
+      "insightsItemProfit": "Jan 2026: ₹801Feb 2026: ₹461Mar 2026: ₹1,456Apr 2026: ₹866May 2026: ₹950Jun 2026: ₹972Jul 2026: ₹646Aug 2026: ₹1,234Sep 2026: ₹1,815Oct 2026: ₹646Nov 2026: ₹1,451Dec 2026: ₹1,054Jan 2027: ₹921JanAprJulOctJan",
+      "insightsItemParties": "Sold toMohan43₹2,663Kamla Devi22₹1,430Shyam Lal17₹1,190Bought fromMohan61₹3,538",
+      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›"
     },
-    "seasons": {
-      "calendar": "<table class=\"ins-heat\"><thead><tr><th></th><th class=\"ins-now\">Jan</th><th>Feb</th><th>Mar</th><th>Apr</th><th>May</th><th>Jun</th><th>Jul</th><th>Aug</th><th>Sep</th><th>Oct</th><th>Nov</th><th>Dec</th></tr></thead><tbody><tr><th scope=\"row\">Gram</th><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"0\" title=\"Gram · Jan: 0.31×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"1\" title=\"Gram · Feb: 0.21×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"2\" title=\"Gram · Mar: 0.33×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"3\" title=\"Gram · Apr: 0.63×\"></td><td class=\"h2\" data-item=\"i-gram\" data-cal-month=\"4\" title=\"Gram · May: 1.03×\"></td><td class=\"h3\" data-item=\"i-gram\" data-cal-month=\"5\" title=\"Gram · Jun: 1.42×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"6\" title=\"Gram · Jul: 1.7×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"7\" title=\"Gram · Aug: 1.79×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"8\" title=\"Gram · Sep: 1.67×\"></td><td class=\"h3\" data-item=\"i-gram\" data-cal-month=\"9\" title=\"Gram · Oct: 1.37×\"></td><td class=\"h2\" data-item=\"i-gram\" data-cal-month=\"10\" title=\"Gram · Nov: 0.97×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"11\" title=\"Gram · Dec: 0.57×\"></td></tr><tr><th scope=\"row\">Maize</th><td class=\"h2\" data-item=\"i-maize\" data-cal-month=\"0\" title=\"Maize · Jan: 0.99×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"1\" title=\"Maize · Feb: 0.61×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"2\" title=\"Maize · Mar: 0.34×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"3\" title=\"Maize · Apr: 0.25×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"4\" title=\"Maize · May: 0.36×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"5\" title=\"Maize · Jun: 0.64×\"></td><td class=\"h2\" data-item=\"i-maize\" data-cal-month=\"6\" title=\"Maize · Jul: 1.02×\"></td><td class=\"h3\" data-item=\"i-maize\" data-cal-month=\"7\" title=\"Maize · Aug: 1.4×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"8\" title=\"Maize · Sep: 1.66×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"9\" title=\"Maize · Oct: 1.75×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"10\" title=\"Maize · Nov: 1.63×\"></td><td class=\"h3\" data-item=\"i-maize\" data-cal-month=\"11\" title=\"Maize · Dec: 1.34×\"></td></tr><tr><th scope=\"row\">Mustard</th><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"0\" title=\"Mustard · Jan: 1.59×\"></td><td class=\"h3\" data-item=\"i-mustard\" data-cal-month=\"1\" title=\"Mustard · Feb: 1.33×\"></td><td class=\"h2\" data-item=\"i-mustard\" data-cal-month=\"2\" title=\"Mustard · Mar: 0.99×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"3\" title=\"Mustard · Apr: 0.64×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"4\" title=\"Mustard · May: 0.39×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"5\" title=\"Mustard · Jun: 0.31×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"6\" title=\"Mustard · Jul: 0.41×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"7\" title=\"Mustard · Aug: 0.67×\"></td><td class=\"h2\" data-item=\"i-mustard\" data-cal-month=\"8\" title=\"Mustard · Sep: 1.02×\"></td><td class=\"h3\" data-item=\"i-mustard\" data-cal-month=\"9\" title=\"Mustard · Oct: 1.36×\"></td><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"10\" title=\"Mustard · Nov: 1.61×\"></td><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"11\" title=\"Mustard · Dec: 1.69×\"></td></tr><tr><th scope=\"row\">Rice</th><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"0\" title=\"Rice · Jan: 1.52×\"></td><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"1\" title=\"Rice · Feb: 1.6×\"></td><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"2\" title=\"Rice · Mar: 1.52×\"></td><td class=\"h3\" data-item=\"i-rice\" data-cal-month=\"3\" title=\"Rice · Apr: 1.29×\"></td><td class=\"h2\" data-item=\"i-rice\" data-cal-month=\"4\" title=\"Rice · May: 0.99×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"5\" title=\"Rice · Jun: 0.69×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"6\" title=\"Rice · Jul: 0.47×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"7\" title=\"Rice · Aug: 0.4×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"8\" title=\"Rice · Sep: 0.49×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"9\" title=\"Rice · Oct: 0.72×\"></td><td class=\"h2\" data-item=\"i-rice\" data-cal-month=\"10\" title=\"Rice · Nov: 1.02×\"></td><td class=\"h3\" data-item=\"i-rice\" data-cal-month=\"11\" title=\"Rice · Dec: 1.32×\"></td></tr><tr><th scope=\"row\">Wheat</th><td class=\"h2\" data-item=\"i-wheat\" data-cal-month=\"0\" title=\"Wheat · Jan: 1×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"1\" title=\"Wheat · Feb: 1.21×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"2\" title=\"Wheat · Mar: 1.37×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"3\" title=\"Wheat · Apr: 1.43×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"4\" title=\"Wheat · May: 1.37×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"5\" title=\"Wheat · Jun: 1.21×\"></td><td class=\"h2\" data-item=\"i-wheat\" data-cal-month=\"6\" title=\"Wheat · Jul: 1×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"7\" title=\"Wheat · Aug: 0.78×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"8\" title=\"Wheat · Sep: 0.63×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"9\" title=\"Wheat · Oct: 0.57×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"10\" title=\"Wheat · Nov: 0.63×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"11\" title=\"Wheat · Dec: 0.8×\"></td></tr></tbody></table>",
-      "takeaway": "Rice usually sells 1.6× its average in Feb."
+    "party": {
+      "insightsTabs": "Items Parties",
+      "insightsBackTitle": "Mohan",
+      "insightsPeriodLabel": "1–31 Jan 2027",
+      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
+      "insightsHeadline": "Sales₹23,119▲86%Profit₹3,359▲65%Kg sold632▲121%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeMustard91₹5,914₹921₹65＝1%Wheat283₹7,704₹892₹27.2▲439%Rice92₹3,582₹632₹39.2▲146%Gram65₹3,524₹460₹54.6▲84%Maize102₹2,395₹455₹23.5▲46%",
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billSita4273₹7,980₹853₹13,61724 JanMohan287₹3,999₹569₹5,27618 JanShyam Lal263₹2,808₹521₹3,89515 JanKamla Devi245₹2,499₹337₹8,08230 JanGupta Traders261₹2,360₹381₹4,65712 Janराम लाल249₹1,633₹316₹3,05027 JanRavi131₹1,215₹235₹7,86721 JanSharma Stores125₹625₹149₹7,00022 Jan",
+      "insightsSuppliersTable": "PartyBillskgAmountDueLast billMohan2153₹6,740₹31,37721 Jan",
+      "insightsItemHead": "Profit₹921Margin/kg₹10.1Kg sold91",
+      "insightsItemProfit": "Jan 2026: ₹801Feb 2026: ₹461Mar 2026: ₹1,456Apr 2026: ₹866May 2026: ₹950Jun 2026: ₹972Jul 2026: ₹646Aug 2026: ₹1,234Sep 2026: ₹1,815Oct 2026: ₹646Nov 2026: ₹1,451Dec 2026: ₹1,054Jan 2027: ₹921JanAprJulOctJan",
+      "insightsItemParties": "Sold toMohan43₹2,663Kamla Devi22₹1,430Shyam Lal17₹1,190Bought fromMohan61₹3,538",
+      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›",
+      "insightsPartyHead": "Amount₹3,999Bills2Profit₹569Due₹5,276Pays in45 d",
+      "insightsPartyItemsTitle": "Items they buy",
+      "insightsPartyItems": "Mustard43₹2,663Wheat43₹1,277Rice2₹59",
+      "insightsPartyLinks": "Ledger ›Share statement ›"
     },
     "items.last-30": {
       "label": "Last 30 days",
-      "split": "Retail₹16,723 · 75%Wholesale₹5,618 · 25%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹22,341▲75%Profit₹3,245▲54%Kg sold607▲108%",
+      "checks": ""
     },
     "items.this-year": {
       "label": "2027",
-      "split": "Retail₹17,501 · 76%Wholesale₹5,618 · 24%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹23,119▲86%Profit₹3,359▲65%Kg sold632▲121%",
+      "checks": ""
     },
     "items.last-year": {
       "label": "2026",
-      "split": "Retail₹2,05,106 · 76%Wholesale₹63,713 · 24%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹2,68,819▲26%Profit₹40,243▲23%Kg sold6,839▲39%",
+      "checks": ""
     }
   },
   "insights.leapDay": {
-    "actions": {
-      "insightsPeriodLabel": "1–29 Feb 2028",
-      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1–29 Feb 2028",
-      "insightsActionsDues": "8 parties owe you ₹35,876 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,75,361 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
-    },
     "items": {
+      "insightsTabs": "Items Parties",
       "insightsPeriodLabel": "1–29 Feb 2028",
       "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
       "insightsCompare": "Compare with…Last monthThis monthLast yearThis yearLast financial yearThis financial yearLast 30 daysChoose dates…",
-      "insightsActionsTitle": "To do: 1–29 Feb 2028",
-      "insightsActionsDues": "8 parties owe you ₹35,876 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,75,361 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsItemsTakeaway": "Mustard earned the most profit (₹1,645).",
-      "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearMustard₹20,710₹1,645₹8▲ 313%Rice₹5,788₹690₹11.9▲ 254%Gram₹3,886₹598₹15.4▲ 87%Maize₹6,117₹574₹9.4▲ 199%Wheat₹1,399₹196₹14▼ 68%",
-      "insightsSplit": "Retail₹9,665 · 26%Wholesale₹28,235 · 74%",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
+      "insightsHeadline": "Sales₹37,900▲88%Profit₹3,704＝0%Kg sold917▲88%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeMustard345₹20,710₹1,645₹60.1▲383%Rice161₹5,788₹690₹36▲85%Gram68₹3,886₹598₹57.2▼44%Maize294₹6,117₹574₹20.8▲104%Wheat50₹1,399₹196₹28▼51%",
+      "insightsPartySort": "Amount Profit Due Last bill"
     },
-    "itemsRetail": "ItemSalesProfitProfit per ₹100vs last yearGram₹3,886₹598₹15.4▲ 87%Maize₹2,157₹354₹16.4▲ 6%Rice₹1,238₹256₹20.7▼ 24%Wheat₹1,399₹196₹14▼ 55%Mustard₹985₹183₹18.6▼ 80%",
+    "itemsRetail": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram68₹3,886₹598₹57.2▼44%Maize96₹2,157₹354₹22.6▼2%Rice31₹1,238₹256₹39.9▼60%Wheat50₹1,399₹196₹28▼51%Mustard15₹985₹183₹67.9▼77%",
+    "itemsLosing": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNothing matches.",
+    "itemsDead": "ItemkgSalesProfit₹/kg▲▼vs the period beforeEvery item in stock sold in the last 30 days.",
     "customers": {
+      "insightsTabs": "Items Parties",
       "insightsPeriodLabel": "1–29 Feb 2028",
       "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1–29 Feb 2028",
-      "insightsActionsDues": "8 parties owe you ₹35,876 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,75,361 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsItemsTakeaway": "Gram earned the most profit (₹598).",
-      "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearGram₹3,886₹598₹15.4▲ 87%Maize₹2,157₹354₹16.4▲ 6%Rice₹1,238₹256₹20.7▼ 24%Wheat₹1,399₹196₹14▼ 55%Mustard₹985₹183₹18.6▼ 80%",
-      "insightsSplit": "Retail₹9,665 · 26%Wholesale₹28,235 · 74%",
-      "insightsPartiesTakeaway": "Top 5 customers gave 88% of sales.",
-      "insightsCustomersTable": "PartySalesBillsLast billMohan₹12,976326 FebRavi₹8,531328 FebKamla Devi₹5,531216 Febराम लाल₹3,960119 FebSharma Stores₹2,37125 FebSita₹2,227329 FebShyam Lal₹1,351122 FebGupta Traders₹953223 Feb",
-      "insightsStopped": "Every regular buyer came recently.",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
+      "insightsHeadline": "Sales₹37,900▲88%Profit₹3,704＝0%Kg sold917▲88%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeMustard345₹20,710₹1,645₹60.1▲383%Rice161₹5,788₹690₹36▲85%Gram68₹3,886₹598₹57.2▼44%Maize294₹6,117₹574₹20.8▲104%Wheat50₹1,399₹196₹28▼51%",
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billMohan3233₹12,976₹771₹6,38326 FebRavi3148₹8,531₹1,014₹2,14628 FebKamla Devi2149₹5,531₹521₹5,80516 Febराम लाल1198₹3,960₹221₹2,74219 FebSharma Stores262₹2,371₹390₹12,2415 FebSita375₹2,227₹358₹4,27829 FebShyam Lal129₹1,351₹231₹1,62122 FebGupta Traders225₹953₹198₹2,45723 Feb"
     },
-    "suppliers": {
-      "table": "PartyPurchasesBillsLast billराम लाल₹22,14614 FebSharma Stores₹13,36111 FebGupta Traders₹4,331116 FebMohan₹92212 Feb",
-      "takeaway": "Top 5 purchase customers got 100% of what you paid."
+    "suppliers": "PartyBillskgAmountDueLast billराम लाल1444₹22,146₹14,9634 FebSharma Stores1237₹13,361₹21,4271 FebGupta Traders186₹4,331₹25,16916 FebMohan153₹922₹2,2212 Feb",
+    "item": {
+      "insightsTabs": "Items Parties",
+      "insightsBackTitle": "Mustard",
+      "insightsPeriodLabel": "1–29 Feb 2028",
+      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
+      "insightsHeadline": "Sales₹37,900▲88%Profit₹3,704＝0%Kg sold917▲88%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeMustard345₹20,710₹1,645₹60.1▲383%Rice161₹5,788₹690₹36▲85%Gram68₹3,886₹598₹57.2▼44%Maize294₹6,117₹574₹20.8▲104%Wheat50₹1,399₹196₹28▼51%",
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billMohan3233₹12,976₹771₹6,38326 FebRavi3148₹8,531₹1,014₹2,14628 FebKamla Devi2149₹5,531₹521₹5,80516 Febराम लाल1198₹3,960₹221₹2,74219 FebSharma Stores262₹2,371₹390₹12,2415 FebSita375₹2,227₹358₹4,27829 FebShyam Lal129₹1,351₹231₹1,62122 FebGupta Traders225₹953₹198₹2,45723 Feb",
+      "insightsSuppliersTable": "PartyBillskgAmountDueLast billराम लाल1444₹22,146₹14,9634 FebSharma Stores1237₹13,361₹21,4271 FebGupta Traders186₹4,331₹25,16916 FebMohan153₹922₹2,2212 Feb",
+      "insightsItemHead": "Profit₹1,645Margin/kg₹4.8Kg sold345",
+      "insightsItemProfit": "Feb 2027: ₹800Mar 2027: ₹852Apr 2027: ₹852May 2027: ₹881Jun 2027: ₹2,813Jul 2027: ₹1,423Aug 2027: ₹1,745Sep 2027: ₹1,830Oct 2027: ₹429Nov 2027: ₹934Dec 2027: ₹838Jan 2028: ₹767Feb 2028: ₹1,645FebMayAugNovFeb",
+      "insightsItemParties": "Sold toMohan210₹12,285Ravi120₹7,440Gupta Traders7₹497Bought fromराम लाल444₹22,200Sharma Stores237₹13,391",
+      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›"
     },
-    "seasons": {
-      "calendar": "<table class=\"ins-heat\"><thead><tr><th></th><th>Jan</th><th class=\"ins-now\">Feb</th><th>Mar</th><th>Apr</th><th>May</th><th>Jun</th><th>Jul</th><th>Aug</th><th>Sep</th><th>Oct</th><th>Nov</th><th>Dec</th></tr></thead><tbody><tr><th scope=\"row\">Gram</th><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"0\" title=\"Gram · Jan: 0.31×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"1\" title=\"Gram · Feb: 0.21×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"2\" title=\"Gram · Mar: 0.33×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"3\" title=\"Gram · Apr: 0.63×\"></td><td class=\"h2\" data-item=\"i-gram\" data-cal-month=\"4\" title=\"Gram · May: 1.03×\"></td><td class=\"h3\" data-item=\"i-gram\" data-cal-month=\"5\" title=\"Gram · Jun: 1.42×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"6\" title=\"Gram · Jul: 1.7×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"7\" title=\"Gram · Aug: 1.79×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"8\" title=\"Gram · Sep: 1.67×\"></td><td class=\"h3\" data-item=\"i-gram\" data-cal-month=\"9\" title=\"Gram · Oct: 1.37×\"></td><td class=\"h2\" data-item=\"i-gram\" data-cal-month=\"10\" title=\"Gram · Nov: 0.97×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"11\" title=\"Gram · Dec: 0.57×\"></td></tr><tr><th scope=\"row\">Maize</th><td class=\"h2\" data-item=\"i-maize\" data-cal-month=\"0\" title=\"Maize · Jan: 0.99×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"1\" title=\"Maize · Feb: 0.61×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"2\" title=\"Maize · Mar: 0.34×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"3\" title=\"Maize · Apr: 0.25×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"4\" title=\"Maize · May: 0.36×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"5\" title=\"Maize · Jun: 0.64×\"></td><td class=\"h2\" data-item=\"i-maize\" data-cal-month=\"6\" title=\"Maize · Jul: 1.02×\"></td><td class=\"h3\" data-item=\"i-maize\" data-cal-month=\"7\" title=\"Maize · Aug: 1.4×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"8\" title=\"Maize · Sep: 1.66×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"9\" title=\"Maize · Oct: 1.75×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"10\" title=\"Maize · Nov: 1.63×\"></td><td class=\"h3\" data-item=\"i-maize\" data-cal-month=\"11\" title=\"Maize · Dec: 1.34×\"></td></tr><tr><th scope=\"row\">Mustard</th><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"0\" title=\"Mustard · Jan: 1.59×\"></td><td class=\"h3\" data-item=\"i-mustard\" data-cal-month=\"1\" title=\"Mustard · Feb: 1.33×\"></td><td class=\"h2\" data-item=\"i-mustard\" data-cal-month=\"2\" title=\"Mustard · Mar: 0.99×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"3\" title=\"Mustard · Apr: 0.64×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"4\" title=\"Mustard · May: 0.39×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"5\" title=\"Mustard · Jun: 0.31×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"6\" title=\"Mustard · Jul: 0.41×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"7\" title=\"Mustard · Aug: 0.67×\"></td><td class=\"h2\" data-item=\"i-mustard\" data-cal-month=\"8\" title=\"Mustard · Sep: 1.02×\"></td><td class=\"h3\" data-item=\"i-mustard\" data-cal-month=\"9\" title=\"Mustard · Oct: 1.36×\"></td><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"10\" title=\"Mustard · Nov: 1.61×\"></td><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"11\" title=\"Mustard · Dec: 1.69×\"></td></tr><tr><th scope=\"row\">Rice</th><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"0\" title=\"Rice · Jan: 1.52×\"></td><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"1\" title=\"Rice · Feb: 1.6×\"></td><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"2\" title=\"Rice · Mar: 1.52×\"></td><td class=\"h3\" data-item=\"i-rice\" data-cal-month=\"3\" title=\"Rice · Apr: 1.29×\"></td><td class=\"h2\" data-item=\"i-rice\" data-cal-month=\"4\" title=\"Rice · May: 0.99×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"5\" title=\"Rice · Jun: 0.69×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"6\" title=\"Rice · Jul: 0.47×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"7\" title=\"Rice · Aug: 0.4×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"8\" title=\"Rice · Sep: 0.49×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"9\" title=\"Rice · Oct: 0.72×\"></td><td class=\"h2\" data-item=\"i-rice\" data-cal-month=\"10\" title=\"Rice · Nov: 1.02×\"></td><td class=\"h3\" data-item=\"i-rice\" data-cal-month=\"11\" title=\"Rice · Dec: 1.32×\"></td></tr><tr><th scope=\"row\">Wheat</th><td class=\"h2\" data-item=\"i-wheat\" data-cal-month=\"0\" title=\"Wheat · Jan: 1×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"1\" title=\"Wheat · Feb: 1.21×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"2\" title=\"Wheat · Mar: 1.37×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"3\" title=\"Wheat · Apr: 1.43×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"4\" title=\"Wheat · May: 1.37×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"5\" title=\"Wheat · Jun: 1.21×\"></td><td class=\"h2\" data-item=\"i-wheat\" data-cal-month=\"6\" title=\"Wheat · Jul: 1×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"7\" title=\"Wheat · Aug: 0.78×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"8\" title=\"Wheat · Sep: 0.63×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"9\" title=\"Wheat · Oct: 0.57×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"10\" title=\"Wheat · Nov: 0.63×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"11\" title=\"Wheat · Dec: 0.8×\"></td></tr></tbody></table>",
-      "takeaway": "Rice usually sells 1.5× its average in Mar."
+    "party": {
+      "insightsTabs": "Items Parties",
+      "insightsBackTitle": "Mohan",
+      "insightsPeriodLabel": "1–29 Feb 2028",
+      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
+      "insightsHeadline": "Sales₹37,900▲88%Profit₹3,704＝0%Kg sold917▲88%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeMustard345₹20,710₹1,645₹60.1▲383%Rice161₹5,788₹690₹36▲85%Gram68₹3,886₹598₹57.2▼44%Maize294₹6,117₹574₹20.8▲104%Wheat50₹1,399₹196₹28▼51%",
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billMohan3233₹12,976₹771₹6,38326 FebRavi3148₹8,531₹1,014₹2,14628 FebKamla Devi2149₹5,531₹521₹5,80516 Febराम लाल1198₹3,960₹221₹2,74219 FebSharma Stores262₹2,371₹390₹12,2415 FebSita375₹2,227₹358₹4,27829 FebShyam Lal129₹1,351₹231₹1,62122 FebGupta Traders225₹953₹198₹2,45723 Feb",
+      "insightsSuppliersTable": "PartyBillskgAmountDueLast billराम लाल1444₹22,146₹14,9634 FebSharma Stores1237₹13,361₹21,4271 FebGupta Traders186₹4,331₹25,16916 FebMohan153₹922₹2,2212 Feb",
+      "insightsItemHead": "Profit₹1,645Margin/kg₹4.8Kg sold345",
+      "insightsItemProfit": "Feb 2027: ₹800Mar 2027: ₹852Apr 2027: ₹852May 2027: ₹881Jun 2027: ₹2,813Jul 2027: ₹1,423Aug 2027: ₹1,745Sep 2027: ₹1,830Oct 2027: ₹429Nov 2027: ₹934Dec 2027: ₹838Jan 2028: ₹767Feb 2028: ₹1,645FebMayAugNovFeb",
+      "insightsItemParties": "Sold toMohan210₹12,285Ravi120₹7,440Gupta Traders7₹497Bought fromराम लाल444₹22,200Sharma Stores237₹13,391",
+      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›",
+      "insightsPartyHead": "Amount₹12,976Bills3Profit₹771Due₹6,383Pays in25 d",
+      "insightsPartyItemsTitle": "Items they buy",
+      "insightsPartyItems": "Mustard210₹12,285Rice10₹380Maize14₹311",
+      "insightsPartyLinks": "Ledger ›Share statement ›"
     },
     "items.last-30": {
       "label": "Last 30 days",
-      "split": "Retail₹11,862 · 30%Wholesale₹28,235 · 70%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹40,097▲123%Profit₹4,149▲28%Kg sold963▲117%",
+      "checks": ""
     },
     "items.this-year": {
       "label": "2028",
-      "split": "Retail₹29,028 · 50%Wholesale₹29,033 · 50%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹58,061▲40%Profit₹7,400▲22%Kg sold1,406▲52%",
+      "checks": ""
     },
     "items.last-year": {
       "label": "2027",
-      "split": "Retail₹2,05,213 · 70%Wholesale₹89,088 · 30%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹2,94,301▲87%Profit₹42,439▲102%Kg sold7,048▲98%",
+      "checks": ""
     }
   },
   "insights.mar31": {
-    "actions": {
-      "insightsPeriodLabel": "1–31 Mar 2027",
-      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1–31 Mar 2027",
-      "insightsActionsDues": "8 parties owe you ₹44,473 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,43,474 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
-    },
     "items": {
+      "insightsTabs": "Items Parties",
       "insightsPeriodLabel": "1–31 Mar 2027",
       "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
       "insightsCompare": "Compare with…Last monthThis monthLast yearThis yearLast financial yearThis financial yearLast 30 daysChoose dates…",
-      "insightsActionsTitle": "To do: 1–31 Mar 2027",
-      "insightsActionsDues": "8 parties owe you ₹44,473 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,43,474 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsItemsTakeaway": "Gram earned the most profit (₹1,128).Mustard sold well but earned only ₹10.9 per ₹100.",
-      "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearGram₹8,166₹1,128₹13.8▲ 36%Mustard₹8,873₹963₹10.9▲ 143%Rice₹4,242₹496₹11.7▲ 130%Wheat₹1,826₹315₹17.2▼ 56%Maize₹1,870₹289₹15.5▲ 50%",
-      "insightsSplit": "Retail₹17,718 · 71%Wholesale₹7,259 · 29%",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
+      "insightsHeadline": "Sales₹24,977▲36%Profit₹3,191▲12%Kg sold553▲28%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram149₹8,166₹1,128₹54.8▲156%Mustard144₹8,873₹963₹61.6▲18%Rice117₹4,242₹496₹36.4▲76%Wheat63₹1,826₹315₹29▼56%Maize81₹1,870₹289₹23.2▲66%",
+      "insightsPartySort": "Amount Profit Due Last bill"
     },
-    "itemsRetail": "ItemSalesProfitProfit per ₹100vs last yearGram₹5,922₹946₹16▼ 2%Mustard₹3,858₹617₹16▲ 6%Rice₹4,242₹496₹11.7▲ 130%Wheat₹1,826₹315₹17.2▲ 59%Maize₹1,870₹289₹15.5▲ 50%",
+    "itemsRetail": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram105₹5,922₹946₹56.4▲85%Mustard59₹3,858₹617₹65.4▼49%Rice117₹4,242₹496₹36.4▲76%Wheat63₹1,826₹315₹29▲49%Maize81₹1,870₹289₹23.2▲66%",
+    "itemsLosing": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNothing matches.",
+    "itemsDead": "ItemkgSalesProfit₹/kg▲▼vs the period beforeEvery item in stock sold in the last 30 days.",
     "customers": {
+      "insightsTabs": "Items Parties",
       "insightsPeriodLabel": "1–31 Mar 2027",
       "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1–31 Mar 2027",
-      "insightsActionsDues": "8 parties owe you ₹44,473 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,43,474 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsItemsTakeaway": "Gram earned the most profit (₹946).",
-      "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearGram₹5,922₹946₹16▼ 2%Mustard₹3,858₹617₹16▲ 6%Rice₹4,242₹496₹11.7▲ 130%Wheat₹1,826₹315₹17.2▲ 59%Maize₹1,870₹289₹15.5▲ 50%",
-      "insightsSplit": "Retail₹17,718 · 71%Wholesale₹7,259 · 29%",
-      "insightsPartiesTakeaway": "Top 5 customers gave 89% of sales.",
-      "insightsCustomersTable": "PartySalesBillsLast billSharma Stores₹7,983431 MarKamla Devi₹5,338530 Marराम लाल₹4,889421 MarShyam Lal₹2,124329 MarRavi₹2,000115 MarSita₹1,068222 MarMohan₹1,035117 MarGupta Traders₹540119 Mar",
-      "insightsStopped": "Every regular buyer came recently.",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
+      "insightsHeadline": "Sales₹24,977▲36%Profit₹3,191▲12%Kg sold553▲28%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram149₹8,166₹1,128₹54.8▲156%Mustard144₹8,873₹963₹61.6▲18%Rice117₹4,242₹496₹36.4▲76%Wheat63₹1,826₹315₹29▼56%Maize81₹1,870₹289₹23.2▲66%",
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billSharma Stores4155₹7,983₹718₹7,44631 MarKamla Devi5127₹5,338₹898₹4,41230 Marराम लाल4119₹4,889₹499₹6,19321 MarShyam Lal352₹2,124₹297₹6,94829 MarRavi138₹2,000₹339₹5,10915 MarSita228₹1,068₹173₹13,36922 MarMohan121₹1,035₹210₹3,07217 MarGupta Traders115₹540₹58₹2,80119 Mar"
     },
-    "suppliers": {
-      "table": "PartyPurchasesBillsLast billSharma Stores₹61,458327 MarMohan₹26,989223 MarGupta Traders₹25,93515 Marराम लाल₹18,13713 MarShyam Lal₹14,927130 Mar",
-      "takeaway": "Top 5 purchase customers got 100% of what you paid."
+    "suppliers": "PartyBillskgAmountDueLast billSharma Stores31,129₹61,458₹37,92427 MarMohan2671₹26,989₹28,34423 MarGupta Traders1494₹25,935₹6,3395 Marराम लाल1371₹18,137₹3003 MarShyam Lal1279₹14,927₹48,64130 Mar",
+    "item": {
+      "insightsTabs": "Items Parties",
+      "insightsBackTitle": "Gram",
+      "insightsPeriodLabel": "1–31 Mar 2027",
+      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
+      "insightsHeadline": "Sales₹24,977▲36%Profit₹3,191▲12%Kg sold553▲28%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram149₹8,166₹1,128₹54.8▲156%Mustard144₹8,873₹963₹61.6▲18%Rice117₹4,242₹496₹36.4▲76%Wheat63₹1,826₹315₹29▼56%Maize81₹1,870₹289₹23.2▲66%",
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billSharma Stores4155₹7,983₹718₹7,44631 MarKamla Devi5127₹5,338₹898₹4,41230 Marराम लाल4119₹4,889₹499₹6,19321 MarShyam Lal352₹2,124₹297₹6,94829 MarRavi138₹2,000₹339₹5,10915 MarSita228₹1,068₹173₹13,36922 MarMohan121₹1,035₹210₹3,07217 MarGupta Traders115₹540₹58₹2,80119 Mar",
+      "insightsSuppliersTable": "PartyBillskgAmountDueLast billSharma Stores31,129₹61,458₹37,92427 MarMohan2671₹26,989₹28,34423 MarGupta Traders1494₹25,935₹6,3395 Marराम लाल1371₹18,137₹3003 MarShyam Lal1279₹14,927₹48,64130 Mar",
+      "insightsItemHead": "Profit₹1,128Margin/kg₹7.6Kg sold149",
+      "insightsItemProfit": "Mar 2026: ₹1,226Apr 2026: ₹2,199May 2026: ₹117Jun 2026: ₹1,037Jul 2026: ₹1,316Aug 2026: ₹538Sep 2026: ₹496Oct 2026: ₹132Nov 2026: ₹531Dec 2026: ₹639Jan 2027: ₹1,118Feb 2027: ₹569Mar 2027: ₹1,128MarJunSepDecMar",
+      "insightsItemParties": "Sold toराम लाल65₹3,378Shyam Lal25₹1,357Sharma Stores24₹1,316Bought fromGupta Traders494₹25,935Mohan579₹25,187Sharma Stores189₹9,072",
+      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›"
     },
-    "seasons": {
-      "calendar": "<table class=\"ins-heat\"><thead><tr><th></th><th>Jan</th><th>Feb</th><th class=\"ins-now\">Mar</th><th>Apr</th><th>May</th><th>Jun</th><th>Jul</th><th>Aug</th><th>Sep</th><th>Oct</th><th>Nov</th><th>Dec</th></tr></thead><tbody><tr><th scope=\"row\">Gram</th><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"0\" title=\"Gram · Jan: 0.31×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"1\" title=\"Gram · Feb: 0.21×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"2\" title=\"Gram · Mar: 0.33×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"3\" title=\"Gram · Apr: 0.63×\"></td><td class=\"h2\" data-item=\"i-gram\" data-cal-month=\"4\" title=\"Gram · May: 1.03×\"></td><td class=\"h3\" data-item=\"i-gram\" data-cal-month=\"5\" title=\"Gram · Jun: 1.42×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"6\" title=\"Gram · Jul: 1.7×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"7\" title=\"Gram · Aug: 1.79×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"8\" title=\"Gram · Sep: 1.67×\"></td><td class=\"h3\" data-item=\"i-gram\" data-cal-month=\"9\" title=\"Gram · Oct: 1.37×\"></td><td class=\"h2\" data-item=\"i-gram\" data-cal-month=\"10\" title=\"Gram · Nov: 0.97×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"11\" title=\"Gram · Dec: 0.57×\"></td></tr><tr><th scope=\"row\">Maize</th><td class=\"h2\" data-item=\"i-maize\" data-cal-month=\"0\" title=\"Maize · Jan: 0.99×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"1\" title=\"Maize · Feb: 0.61×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"2\" title=\"Maize · Mar: 0.34×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"3\" title=\"Maize · Apr: 0.25×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"4\" title=\"Maize · May: 0.36×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"5\" title=\"Maize · Jun: 0.64×\"></td><td class=\"h2\" data-item=\"i-maize\" data-cal-month=\"6\" title=\"Maize · Jul: 1.02×\"></td><td class=\"h3\" data-item=\"i-maize\" data-cal-month=\"7\" title=\"Maize · Aug: 1.4×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"8\" title=\"Maize · Sep: 1.66×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"9\" title=\"Maize · Oct: 1.75×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"10\" title=\"Maize · Nov: 1.63×\"></td><td class=\"h3\" data-item=\"i-maize\" data-cal-month=\"11\" title=\"Maize · Dec: 1.34×\"></td></tr><tr><th scope=\"row\">Mustard</th><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"0\" title=\"Mustard · Jan: 1.59×\"></td><td class=\"h3\" data-item=\"i-mustard\" data-cal-month=\"1\" title=\"Mustard · Feb: 1.33×\"></td><td class=\"h2\" data-item=\"i-mustard\" data-cal-month=\"2\" title=\"Mustard · Mar: 0.99×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"3\" title=\"Mustard · Apr: 0.64×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"4\" title=\"Mustard · May: 0.39×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"5\" title=\"Mustard · Jun: 0.31×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"6\" title=\"Mustard · Jul: 0.41×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"7\" title=\"Mustard · Aug: 0.67×\"></td><td class=\"h2\" data-item=\"i-mustard\" data-cal-month=\"8\" title=\"Mustard · Sep: 1.02×\"></td><td class=\"h3\" data-item=\"i-mustard\" data-cal-month=\"9\" title=\"Mustard · Oct: 1.36×\"></td><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"10\" title=\"Mustard · Nov: 1.61×\"></td><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"11\" title=\"Mustard · Dec: 1.69×\"></td></tr><tr><th scope=\"row\">Rice</th><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"0\" title=\"Rice · Jan: 1.52×\"></td><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"1\" title=\"Rice · Feb: 1.6×\"></td><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"2\" title=\"Rice · Mar: 1.52×\"></td><td class=\"h3\" data-item=\"i-rice\" data-cal-month=\"3\" title=\"Rice · Apr: 1.29×\"></td><td class=\"h2\" data-item=\"i-rice\" data-cal-month=\"4\" title=\"Rice · May: 0.99×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"5\" title=\"Rice · Jun: 0.69×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"6\" title=\"Rice · Jul: 0.47×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"7\" title=\"Rice · Aug: 0.4×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"8\" title=\"Rice · Sep: 0.49×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"9\" title=\"Rice · Oct: 0.72×\"></td><td class=\"h2\" data-item=\"i-rice\" data-cal-month=\"10\" title=\"Rice · Nov: 1.02×\"></td><td class=\"h3\" data-item=\"i-rice\" data-cal-month=\"11\" title=\"Rice · Dec: 1.32×\"></td></tr><tr><th scope=\"row\">Wheat</th><td class=\"h2\" data-item=\"i-wheat\" data-cal-month=\"0\" title=\"Wheat · Jan: 1×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"1\" title=\"Wheat · Feb: 1.21×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"2\" title=\"Wheat · Mar: 1.37×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"3\" title=\"Wheat · Apr: 1.43×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"4\" title=\"Wheat · May: 1.37×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"5\" title=\"Wheat · Jun: 1.21×\"></td><td class=\"h2\" data-item=\"i-wheat\" data-cal-month=\"6\" title=\"Wheat · Jul: 1×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"7\" title=\"Wheat · Aug: 0.78×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"8\" title=\"Wheat · Sep: 0.63×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"9\" title=\"Wheat · Oct: 0.57×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"10\" title=\"Wheat · Nov: 0.63×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"11\" title=\"Wheat · Dec: 0.8×\"></td></tr></tbody></table>",
-      "takeaway": "No item has a busy month in the next 8 weeks."
+    "party": {
+      "insightsTabs": "Items Parties",
+      "insightsBackTitle": "राम लाल",
+      "insightsPeriodLabel": "1–31 Mar 2027",
+      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
+      "insightsHeadline": "Sales₹24,977▲36%Profit₹3,191▲12%Kg sold553▲28%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram149₹8,166₹1,128₹54.8▲156%Mustard144₹8,873₹963₹61.6▲18%Rice117₹4,242₹496₹36.4▲76%Wheat63₹1,826₹315₹29▼56%Maize81₹1,870₹289₹23.2▲66%",
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billSharma Stores4155₹7,983₹718₹7,44631 MarKamla Devi5127₹5,338₹898₹4,41230 Marराम लाल4119₹4,889₹499₹6,19321 MarShyam Lal352₹2,124₹297₹6,94829 MarRavi138₹2,000₹339₹5,10915 MarSita228₹1,068₹173₹13,36922 MarMohan121₹1,035₹210₹3,07217 MarGupta Traders115₹540₹58₹2,80119 Mar",
+      "insightsSuppliersTable": "PartyBillskgAmountDueLast billSharma Stores31,129₹61,458₹37,92427 MarMohan2671₹26,989₹28,34423 MarGupta Traders1494₹25,935₹6,3395 Marराम लाल1371₹18,137₹3003 MarShyam Lal1279₹14,927₹48,64130 Mar",
+      "insightsItemHead": "Profit₹1,128Margin/kg₹7.6Kg sold149",
+      "insightsItemProfit": "Mar 2026: ₹1,226Apr 2026: ₹2,199May 2026: ₹117Jun 2026: ₹1,037Jul 2026: ₹1,316Aug 2026: ₹538Sep 2026: ₹496Oct 2026: ₹132Nov 2026: ₹531Dec 2026: ₹639Jan 2027: ₹1,118Feb 2027: ₹569Mar 2027: ₹1,128MarJunSepDecMar",
+      "insightsItemParties": "Sold toराम लाल65₹3,378Shyam Lal25₹1,357Sharma Stores24₹1,316Bought fromGupta Traders494₹25,935Mohan579₹25,187Sharma Stores189₹9,072",
+      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›",
+      "insightsPartyHead": "Amount₹4,889Bills4Profit₹499Due₹6,193Pays in42 d",
+      "insightsPartyItemsTitle": "Items they buy",
+      "insightsPartyItems": "Gram65₹3,378Rice23₹828Maize31₹683",
+      "insightsPartyLinks": "Ledger ›Share statement ›"
     },
     "items.last-30": {
       "label": "Last 30 days",
-      "split": "Retail₹17,718 · 71%Wholesale₹7,259 · 29%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹24,977▲36%Profit₹3,191▲12%Kg sold553▲28%",
+      "checks": ""
     },
     "items.this-year": {
       "label": "2027",
-      "split": "Retail₹48,897 · 77%Wholesale₹14,641 · 23%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹63,538▼17%Profit₹9,014▼11%Kg sold1,573▼4%",
+      "checks": ""
     },
     "items.last-year": {
       "label": "2026",
-      "split": "Retail₹1,76,796 · 63%Wholesale₹1,02,310 · 37%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹2,79,106▲79%Profit₹38,165▲59%Kg sold6,645▲88%",
+      "checks": ""
     }
   },
   "insights.jan1": {
-    "actions": {
-      "insightsPeriodLabel": "1 Jan 2027",
-      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1 Jan 2027",
-      "insightsActionsDues": "8 parties owe you ₹34,678 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,34,230 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
-    },
     "items": {
+      "insightsTabs": "Items Parties",
       "insightsPeriodLabel": "1 Jan 2027",
       "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
       "insightsCompare": "Compare with…Last monthThis monthLast yearThis yearLast financial yearThis financial yearLast 30 daysChoose dates…",
-      "insightsActionsTitle": "To do: 1 Jan 2027",
-      "insightsActionsDues": "8 parties owe you ₹34,678 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,34,230 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsItemsTakeaway": "Gram earned the most profit (₹177).",
-      "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearGram₹1,183₹177₹14.9▲ 225%Wheat₹644₹96₹14.9—",
-      "insightsSplit": "Retail₹1,827 · 100%Wholesale₹0 · 0%",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
+      "insightsHeadline": "Sales₹1,827▲152%Profit₹273▲119%Kg sold45▲62%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram22₹1,183₹177₹55Wheat23₹644₹96₹28",
+      "insightsPartySort": "Amount Profit Due Last bill"
     },
-    "itemsRetail": "ItemSalesProfitProfit per ₹100vs last yearGram₹1,183₹177₹14.9▲ 225%Wheat₹644₹96₹14.9—",
+    "itemsRetail": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram22₹1,183₹177₹55Wheat23₹644₹96₹28",
+    "itemsLosing": "ItemkgSalesProfit₹/kg▲▼vs the period beforeNothing matches.",
+    "itemsDead": "ItemkgSalesProfit₹/kg▲▼vs the period beforeEvery item in stock sold in the last 30 days.",
     "customers": {
+      "insightsTabs": "Items Parties",
       "insightsPeriodLabel": "1 Jan 2027",
       "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1 Jan 2027",
-      "insightsActionsDues": "8 parties owe you ₹34,678 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,34,230 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsItemsTakeaway": "Gram earned the most profit (₹177).",
-      "insightsItemsTable": "ItemSalesProfitProfit per ₹100vs last yearGram₹1,183₹177₹14.9▲ 225%Wheat₹644₹96₹14.9—",
-      "insightsSplit": "Retail₹1,827 · 100%Wholesale₹0 · 0%",
-      "insightsPartiesTakeaway": "Top 5 customers gave 100% of sales.",
-      "insightsCustomersTable": "PartySalesBillsLast billShyam Lal₹1,82711 Jan",
-      "insightsStopped": "Every regular buyer came recently.",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
+      "insightsHeadline": "Sales₹1,827▲152%Profit₹273▲119%Kg sold45▲62%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram22₹1,183₹177₹55Wheat23₹644₹96₹28",
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billShyam Lal145₹1,827₹273₹5,3601 Jan"
     },
-    "suppliers": {
-      "table": "No bills in this period.",
-      "takeaway": ""
+    "suppliers": "PartyBillskgAmountDueLast billNo bills in this period.",
+    "item": {
+      "insightsTabs": "Items Parties",
+      "insightsBackTitle": "Gram",
+      "insightsPeriodLabel": "1 Jan 2027",
+      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
+      "insightsHeadline": "Sales₹1,827▲152%Profit₹273▲119%Kg sold45▲62%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram22₹1,183₹177₹55Wheat23₹644₹96₹28",
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billShyam Lal145₹1,827₹273₹5,3601 Jan",
+      "insightsSuppliersTable": "PartyBillskgAmountDueLast billNo bills in this period.",
+      "insightsItemHead": "Profit₹177Margin/kg₹8.2Kg sold22",
+      "insightsItemProfit": "Jan 2026: ₹905Feb 2026: ₹980Mar 2026: ₹912Apr 2026: ₹559May 2026: ₹795Jun 2026: ₹562Jul 2026: ₹245Aug 2026: ₹1,219Sep 2026: ₹1,040Oct 2026: ₹1,493Nov 2026: ₹1,220Dec 2026: ₹660Jan 2027: ₹0JanAprJulOctJan",
+      "insightsItemParties": "Sold toShyam Lal22₹1,183",
+      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›"
     },
-    "seasons": {
-      "calendar": "<table class=\"ins-heat\"><thead><tr><th></th><th class=\"ins-now\">Jan</th><th>Feb</th><th>Mar</th><th>Apr</th><th>May</th><th>Jun</th><th>Jul</th><th>Aug</th><th>Sep</th><th>Oct</th><th>Nov</th><th>Dec</th></tr></thead><tbody><tr><th scope=\"row\">Gram</th><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"0\" title=\"Gram · Jan: 0.31×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"1\" title=\"Gram · Feb: 0.21×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"2\" title=\"Gram · Mar: 0.33×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"3\" title=\"Gram · Apr: 0.63×\"></td><td class=\"h2\" data-item=\"i-gram\" data-cal-month=\"4\" title=\"Gram · May: 1.03×\"></td><td class=\"h3\" data-item=\"i-gram\" data-cal-month=\"5\" title=\"Gram · Jun: 1.42×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"6\" title=\"Gram · Jul: 1.7×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"7\" title=\"Gram · Aug: 1.79×\"></td><td class=\"h4\" data-item=\"i-gram\" data-cal-month=\"8\" title=\"Gram · Sep: 1.67×\"></td><td class=\"h3\" data-item=\"i-gram\" data-cal-month=\"9\" title=\"Gram · Oct: 1.37×\"></td><td class=\"h2\" data-item=\"i-gram\" data-cal-month=\"10\" title=\"Gram · Nov: 0.97×\"></td><td class=\"h1\" data-item=\"i-gram\" data-cal-month=\"11\" title=\"Gram · Dec: 0.57×\"></td></tr><tr><th scope=\"row\">Maize</th><td class=\"h2\" data-item=\"i-maize\" data-cal-month=\"0\" title=\"Maize · Jan: 0.99×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"1\" title=\"Maize · Feb: 0.61×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"2\" title=\"Maize · Mar: 0.34×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"3\" title=\"Maize · Apr: 0.25×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"4\" title=\"Maize · May: 0.36×\"></td><td class=\"h1\" data-item=\"i-maize\" data-cal-month=\"5\" title=\"Maize · Jun: 0.64×\"></td><td class=\"h2\" data-item=\"i-maize\" data-cal-month=\"6\" title=\"Maize · Jul: 1.02×\"></td><td class=\"h3\" data-item=\"i-maize\" data-cal-month=\"7\" title=\"Maize · Aug: 1.4×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"8\" title=\"Maize · Sep: 1.66×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"9\" title=\"Maize · Oct: 1.75×\"></td><td class=\"h4\" data-item=\"i-maize\" data-cal-month=\"10\" title=\"Maize · Nov: 1.63×\"></td><td class=\"h3\" data-item=\"i-maize\" data-cal-month=\"11\" title=\"Maize · Dec: 1.34×\"></td></tr><tr><th scope=\"row\">Mustard</th><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"0\" title=\"Mustard · Jan: 1.59×\"></td><td class=\"h3\" data-item=\"i-mustard\" data-cal-month=\"1\" title=\"Mustard · Feb: 1.33×\"></td><td class=\"h2\" data-item=\"i-mustard\" data-cal-month=\"2\" title=\"Mustard · Mar: 0.99×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"3\" title=\"Mustard · Apr: 0.64×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"4\" title=\"Mustard · May: 0.39×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"5\" title=\"Mustard · Jun: 0.31×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"6\" title=\"Mustard · Jul: 0.41×\"></td><td class=\"h1\" data-item=\"i-mustard\" data-cal-month=\"7\" title=\"Mustard · Aug: 0.67×\"></td><td class=\"h2\" data-item=\"i-mustard\" data-cal-month=\"8\" title=\"Mustard · Sep: 1.02×\"></td><td class=\"h3\" data-item=\"i-mustard\" data-cal-month=\"9\" title=\"Mustard · Oct: 1.36×\"></td><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"10\" title=\"Mustard · Nov: 1.61×\"></td><td class=\"h4\" data-item=\"i-mustard\" data-cal-month=\"11\" title=\"Mustard · Dec: 1.69×\"></td></tr><tr><th scope=\"row\">Rice</th><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"0\" title=\"Rice · Jan: 1.52×\"></td><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"1\" title=\"Rice · Feb: 1.6×\"></td><td class=\"h4\" data-item=\"i-rice\" data-cal-month=\"2\" title=\"Rice · Mar: 1.52×\"></td><td class=\"h3\" data-item=\"i-rice\" data-cal-month=\"3\" title=\"Rice · Apr: 1.29×\"></td><td class=\"h2\" data-item=\"i-rice\" data-cal-month=\"4\" title=\"Rice · May: 0.99×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"5\" title=\"Rice · Jun: 0.69×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"6\" title=\"Rice · Jul: 0.47×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"7\" title=\"Rice · Aug: 0.4×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"8\" title=\"Rice · Sep: 0.49×\"></td><td class=\"h1\" data-item=\"i-rice\" data-cal-month=\"9\" title=\"Rice · Oct: 0.72×\"></td><td class=\"h2\" data-item=\"i-rice\" data-cal-month=\"10\" title=\"Rice · Nov: 1.02×\"></td><td class=\"h3\" data-item=\"i-rice\" data-cal-month=\"11\" title=\"Rice · Dec: 1.32×\"></td></tr><tr><th scope=\"row\">Wheat</th><td class=\"h2\" data-item=\"i-wheat\" data-cal-month=\"0\" title=\"Wheat · Jan: 1×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"1\" title=\"Wheat · Feb: 1.21×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"2\" title=\"Wheat · Mar: 1.37×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"3\" title=\"Wheat · Apr: 1.43×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"4\" title=\"Wheat · May: 1.37×\"></td><td class=\"h3\" data-item=\"i-wheat\" data-cal-month=\"5\" title=\"Wheat · Jun: 1.21×\"></td><td class=\"h2\" data-item=\"i-wheat\" data-cal-month=\"6\" title=\"Wheat · Jul: 1×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"7\" title=\"Wheat · Aug: 0.78×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"8\" title=\"Wheat · Sep: 0.63×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"9\" title=\"Wheat · Oct: 0.57×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"10\" title=\"Wheat · Nov: 0.63×\"></td><td class=\"h1\" data-item=\"i-wheat\" data-cal-month=\"11\" title=\"Wheat · Dec: 0.8×\"></td></tr></tbody></table>",
-      "takeaway": "Rice usually sells 1.6× its average in Feb."
+    "party": {
+      "insightsTabs": "Items Parties",
+      "insightsBackTitle": "Shyam Lal",
+      "insightsPeriodLabel": "1 Jan 2027",
+      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
+      "insightsHeadline": "Sales₹1,827▲152%Profit₹273▲119%Kg sold45▲62%",
+      "insightsSort": "Profit kg Sales Margin",
+      "insightsItemsTable": "ItemkgSalesProfit₹/kg▲▼vs the period beforeGram22₹1,183₹177₹55Wheat23₹644₹96₹28",
+      "insightsPartySort": "Amount Profit Due Last bill",
+      "insightsCustomersTable": "PartyBillskgAmountProfitDueLast billShyam Lal145₹1,827₹273₹5,3601 Jan",
+      "insightsSuppliersTable": "PartyBillskgAmountDueLast billNo bills in this period.",
+      "insightsItemHead": "Profit₹177Margin/kg₹8.2Kg sold22",
+      "insightsItemProfit": "Jan 2026: ₹905Feb 2026: ₹980Mar 2026: ₹912Apr 2026: ₹559May 2026: ₹795Jun 2026: ₹562Jul 2026: ₹245Aug 2026: ₹1,219Sep 2026: ₹1,040Oct 2026: ₹1,493Nov 2026: ₹1,220Dec 2026: ₹660Jan 2027: ₹0JanAprJulOctJan",
+      "insightsItemParties": "Sold toShyam Lal22₹1,183",
+      "insightsItemLinks": "Stock history ›Edit rate ›Bills ›",
+      "insightsPartyHead": "Amount₹1,827Bills1Profit₹273Due₹5,360Pays in59 d",
+      "insightsPartyItemsTitle": "Items they buy",
+      "insightsPartyItems": "Gram22₹1,183Wheat23₹644",
+      "insightsPartyLinks": "Ledger ›Share statement ›"
     },
     "items.last-30": {
       "label": "Last 30 days",
-      "split": "Retail₹15,938 · 100%Wholesale₹0 · 0%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹15,938▼7%Profit₹2,856＝1%Kg sold379▼5%",
+      "checks": ""
     },
     "items.this-year": {
       "label": "2027",
-      "split": "Retail₹1,827 · 100%Wholesale₹0 · 0%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹1,827▲152%Profit₹273▲119%Kg sold45▲62%",
+      "checks": ""
     },
     "items.last-year": {
       "label": "2026",
-      "split": "Retail₹2,05,850 · 81%Wholesale₹47,282 · 19%",
-      "checks": "✓ Items and parties add up to Money's sales"
+      "headline": "Sales₹2,53,132▲11%Profit₹42,512▲15%Kg sold6,144▲23%",
+      "checks": ""
     }
   },
   "insights.first.dates": {
@@ -482,23 +549,6 @@
       "this-month",
       "this-month",
       "last-year"
-    ],
-    "taps": [
-      "month:2026-01",
-      "month:2026-02",
-      "month:2026-03",
-      "month:2026-04",
-      "month:2026-05",
-      "month:2026-06",
-      "month:2026-07",
-      "month:2026-08",
-      "month:2026-09",
-      "month:2026-10",
-      "this-month",
-      "month:2025-12"
-    ],
-    "loadOlder": [
-      "Wed Oct 01 2025 00:00:00 GMT+0530 (India Standard Time)"
     ]
   },
   "insights.jan31.dates": {
@@ -511,23 +561,6 @@
       "this-month",
       "this-month",
       "last-year"
-    ],
-    "taps": [
-      "this-month",
-      "month:2026-02",
-      "month:2026-03",
-      "month:2026-04",
-      "month:2026-05",
-      "month:2026-06",
-      "month:2026-07",
-      "month:2026-08",
-      "month:2026-09",
-      "month:2026-10",
-      "month:2026-11",
-      "month:2026-12"
-    ],
-    "loadOlder": [
-      "Mon Dec 01 2025 00:00:00 GMT+0530 (India Standard Time)"
     ]
   },
   "insights.leapDay.dates": {
@@ -540,23 +573,6 @@
       "this-month",
       "this-month",
       "last-year"
-    ],
-    "taps": [
-      "month:2028-01",
-      "this-month",
-      "month:2027-03",
-      "month:2027-04",
-      "month:2027-05",
-      "month:2027-06",
-      "month:2027-07",
-      "month:2027-08",
-      "month:2027-09",
-      "month:2027-10",
-      "month:2027-11",
-      "month:2027-12"
-    ],
-    "loadOlder": [
-      "Fri Jan 01 2027 00:00:00 GMT+0530 (India Standard Time)"
     ]
   },
   "insights.mar31.dates": {
@@ -569,23 +585,6 @@
       "this-month",
       "this-month",
       "last-year"
-    ],
-    "taps": [
-      "month:2027-01",
-      "month:2027-02",
-      "this-month",
-      "month:2026-04",
-      "month:2026-05",
-      "month:2026-06",
-      "month:2026-07",
-      "month:2026-08",
-      "month:2026-09",
-      "month:2026-10",
-      "month:2026-11",
-      "month:2026-12"
-    ],
-    "loadOlder": [
-      "Sun Feb 01 2026 00:00:00 GMT+0530 (India Standard Time)"
     ]
   },
   "insights.jan1.dates": {
@@ -598,103 +597,32 @@
       "this-month",
       "this-month",
       "last-year"
-    ],
-    "taps": [
-      "this-month",
-      "month:2026-02",
-      "month:2026-03",
-      "month:2026-04",
-      "month:2026-05",
-      "month:2026-06",
-      "month:2026-07",
-      "month:2026-08",
-      "month:2026-09",
-      "month:2026-10",
-      "month:2026-11",
-      "month:2026-12"
-    ],
-    "loadOlder": [
-      "Mon Dec 01 2025 00:00:00 GMT+0530 (India Standard Time)"
     ]
   },
   "insights.first.window": {
-    "actions": {
-      "insightsPeriodLabel": "1 Nov 2026",
-      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1 Nov 2026",
-      "insightsActionsDues": "8 parties owe you ₹41,439 overdue (bills more than 30 days old).Open Dues ›You owe 7 parties ₹1,52,097 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsStock": "Stock up Rice: Jan is busy in 9 weeks, stock lasts about 0.7 weeks. (Weekly sales estimated from the last 4 weeks of bills loaded.)See rate trend ›Stock up Mustard: Dec is busy in 4 weeks, stock lasts about 1.2 weeks. (Weekly sales estimated from the last 4 weeks of bills loaded.)See rate trend ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
-    },
-    "items": "ItemSalesvs last yearRice₹4,279▲ 152%Gram₹2,858▲ 5%Mustard₹2,512▼ 81%Wheat₹1,524▲ 7%Maize₹1,453＝ 0%",
-    "parties": {
-      "takeaway": "Top 5 customers gave 96% of sales.",
-      "stopped": "1 note on these figures⚠ Last year's bills for these months are not loaded, so regular buyers who stopped coming can't be checked. Load older bills to check.Load older bills"
-    }
+    "items": "ItemkgSales₹/kgRice115₹4,279₹37.4Gram51₹2,858₹56.6Mustard39₹2,512₹65.3Wheat50₹1,524₹30.8Maize66₹1,453₹22",
+    "itemProfit": "<svg class=\"ins-svg\" width=\"100%\" height=\"120\" role=\"img\" aria-label=\"Profit by month\" style=\"--h:120px\"><line class=\"ins-axis\" x1=\"0\" x2=\"100%\" y1=\"106\" y2=\"106\"></line><rect class=\"ins-bar \" x=\"1.15%\" y=\"81.1\" width=\"5.38%\" height=\"24.9\" data-month=\"2025-11\"><title>Nov 2025: ₹261</title></rect><rect class=\"ins-bar \" x=\"8.85%\" y=\"61.6\" width=\"5.38%\" height=\"44.4\" data-month=\"2025-12\"><title>Dec 2025: ₹465</title></rect><rect class=\"ins-bar \" x=\"16.54%\" y=\"77.8\" width=\"5.38%\" height=\"28.2\" data-month=\"2026-01\"><title>Jan 2026: ₹295</title></rect><rect class=\"ins-bar \" x=\"24.23%\" y=\"76.1\" width=\"5.38%\" height=\"29.9\" data-month=\"2026-02\"><title>Feb 2026: ₹313</title></rect><rect class=\"ins-bar \" x=\"31.92%\" y=\"75.2\" width=\"5.38%\" height=\"30.8\" data-month=\"2026-03\"><title>Mar 2026: ₹323</title></rect><rect class=\"ins-bar \" x=\"39.62%\" y=\"4.0\" width=\"5.38%\" height=\"102.0\" data-month=\"2026-04\"><title>Apr 2026: ₹1,069</title></rect><rect class=\"ins-bar \" x=\"47.31%\" y=\"85.1\" width=\"5.38%\" height=\"20.9\" data-month=\"2026-05\"><title>May 2026: ₹219</title></rect><rect class=\"ins-bar \" x=\"55.00%\" y=\"82.0\" width=\"5.38%\" height=\"24.0\" data-month=\"2026-06\"><title>Jun 2026: ₹252</title></rect><rect class=\"ins-bar \" x=\"62.69%\" y=\"66.5\" width=\"5.38%\" height=\"39.5\" data-month=\"2026-07\"><title>Jul 2026: ₹414</title></rect><rect class=\"ins-bar \" x=\"70.38%\" y=\"70.6\" width=\"5.38%\" height=\"35.4\" data-month=\"2026-08\"><title>Aug 2026: ₹371</title></rect><rect class=\"ins-bar \" x=\"78.08%\" y=\"100.5\" width=\"5.38%\" height=\"5.5\" data-month=\"2026-09\"><title>Sep 2026: ₹58</title></rect><text x=\"0.00%\" y=\"118\" class=\"ins-tick ins-tick-first\">Nov</text><text x=\"26.92%\" y=\"118\" class=\"ins-tick\">Feb</text><text x=\"50.00%\" y=\"118\" class=\"ins-tick\">May</text><text x=\"73.08%\" y=\"118\" class=\"ins-tick\">Aug</text><text x=\"100.00%\" y=\"118\" class=\"ins-tick ins-tick-last\">Nov</text></svg>",
+    "parties": "PartyBillskgAmountDueLast billRavi5121₹4,432₹2,86120 Octराम लाल368₹3,024₹2,47627 OctSharma Stores368₹2,507₹9,11324 OctShyam Lal130₹1,403₹7,21219 OctGupta Traders120₹720₹3,71416 OctMohan114₹540₹7,75517 Oct"
   },
   "insights.jan31.window": {
-    "actions": {
-      "insightsPeriodLabel": "1–31 Jan 2027",
-      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1–31 Jan 2027",
-      "insightsActionsDues": "8 parties owe you ₹48,112 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,29,448 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsStock": "Stock up Rice: Feb is busy in 0 weeks, stock lasts about 1.6 weeks.See rate trend ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
-    },
-    "items": "ItemSalesvs last yearMustard₹5,964▼ 52%Gram₹1,913▼ 47%Maize₹1,641▼ 29%Rice₹1,457▼ 60%Wheat₹1,428▼ 26%",
-    "parties": {
-      "takeaway": "Top 5 customers gave 94% of sales.",
-      "stopped": "Every regular buyer came recently."
-    }
+    "items": "ItemkgSales₹/kgMustard90₹5,964₹66.6Gram34₹1,913₹57.1Maize75₹1,641₹22Rice38₹1,457₹38.9Wheat52₹1,428₹27.7",
+    "itemProfit": "<svg class=\"ins-svg\" width=\"100%\" height=\"120\" role=\"img\" aria-label=\"Profit by month\" style=\"--h:120px\"><line class=\"ins-axis\" x1=\"0\" x2=\"100%\" y1=\"106\" y2=\"106\"></line><rect class=\"ins-bar \" x=\"1.15%\" y=\"66.3\" width=\"5.38%\" height=\"39.7\" data-month=\"2026-01\"><title>Jan 2026: ₹601</title></rect><rect class=\"ins-bar \" x=\"8.85%\" y=\"76.2\" width=\"5.38%\" height=\"29.8\" data-month=\"2026-02\"><title>Feb 2026: ₹452</title></rect><rect class=\"ins-bar \" x=\"16.54%\" y=\"73.3\" width=\"5.38%\" height=\"32.7\" data-month=\"2026-03\"><title>Mar 2026: ₹495</title></rect><rect class=\"ins-bar \" x=\"24.23%\" y=\"40.6\" width=\"5.38%\" height=\"65.4\" data-month=\"2026-04\"><title>Apr 2026: ₹991</title></rect><rect class=\"ins-bar \" x=\"31.92%\" y=\"39.7\" width=\"5.38%\" height=\"66.3\" data-month=\"2026-05\"><title>May 2026: ₹1,004</title></rect><rect class=\"ins-bar \" x=\"39.62%\" y=\"54.7\" width=\"5.38%\" height=\"51.3\" data-month=\"2026-06\"><title>Jun 2026: ₹777</title></rect><rect class=\"ins-bar \" x=\"47.31%\" y=\"4.0\" width=\"5.38%\" height=\"102.0\" data-month=\"2026-07\"><title>Jul 2026: ₹1,545</title></rect><rect class=\"ins-bar \" x=\"55.00%\" y=\"71.3\" width=\"5.38%\" height=\"34.7\" data-month=\"2026-08\"><title>Aug 2026: ₹525</title></rect><rect class=\"ins-bar \" x=\"62.69%\" y=\"91.0\" width=\"5.38%\" height=\"15.0\" data-month=\"2026-09\"><title>Sep 2026: ₹228</title></rect><rect class=\"ins-bar \" x=\"70.38%\" y=\"97.3\" width=\"5.38%\" height=\"8.7\" data-month=\"2026-10\"><title>Oct 2026: ₹132</title></rect><rect class=\"ins-bar \" x=\"78.08%\" y=\"92.7\" width=\"5.38%\" height=\"13.3\" data-month=\"2026-11\"><title>Nov 2026: ₹201</title></rect><text x=\"0.00%\" y=\"118\" class=\"ins-tick ins-tick-first\">Jan</text><text x=\"26.92%\" y=\"118\" class=\"ins-tick\">Apr</text><text x=\"50.00%\" y=\"118\" class=\"ins-tick\">Jul</text><text x=\"73.08%\" y=\"118\" class=\"ins-tick\">Oct</text><text x=\"100.00%\" y=\"118\" class=\"ins-tick ins-tick-last\">Jan</text></svg>",
+    "parties": "PartyBillskgAmountDueLast billRavi472₹3,524₹7,86725 DecSita265₹3,188₹13,61710 Decराम लाल258₹1,706₹3,05023 DecMohan131₹1,649₹5,27616 DecGupta Traders343₹1,573₹4,65721 DecSharma Stores120₹763₹7,00019 Dec"
   },
   "insights.leapDay.window": {
-    "actions": {
-      "insightsPeriodLabel": "1–29 Feb 2028",
-      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1–29 Feb 2028",
-      "insightsActionsDues": "8 parties owe you ₹35,876 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,75,361 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsStock": "Stock up Rice: Mar is busy in 0 weeks, stock lasts about 1.1 weeks.See rate trend ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
-    },
-    "items": "ItemSalesvs last yearGram₹6,914▲ 135%Mustard₹4,287▼ 35%Rice₹3,129▲ 13%Maize₹2,995▲ 108%Wheat₹2,836▼ 59%",
-    "parties": {
-      "takeaway": "Top 5 customers gave 85% of sales.",
-      "stopped": "1 note on these figures⚠ Last year's bills for these months are not loaded, so regular buyers who stopped coming can't be checked. Load older bills to check.Load older bills"
-    }
+    "items": "ItemkgSales₹/kgGram114₹6,914₹60.7Mustard64₹4,287₹67.5Rice82₹3,129₹38.4Maize132₹2,995₹22.8Wheat99₹2,836₹28.8",
+    "itemProfit": "<svg class=\"ins-svg\" width=\"100%\" height=\"120\" role=\"img\" aria-label=\"Profit by month\" style=\"--h:120px\"><line class=\"ins-axis\" x1=\"0\" x2=\"100%\" y1=\"106\" y2=\"106\"></line><rect class=\"ins-bar \" x=\"1.15%\" y=\"16.4\" width=\"5.38%\" height=\"89.6\" data-month=\"2027-02\"><title>Feb 2027: ₹628</title></rect><rect class=\"ins-bar \" x=\"8.85%\" y=\"4.0\" width=\"5.38%\" height=\"102.0\" data-month=\"2027-03\"><title>Mar 2027: ₹715</title></rect><rect class=\"ins-bar \" x=\"16.54%\" y=\"36.4\" width=\"5.38%\" height=\"69.6\" data-month=\"2027-04\"><title>Apr 2027: ₹488</title></rect><rect class=\"ins-bar \" x=\"24.23%\" y=\"27.9\" width=\"5.38%\" height=\"78.1\" data-month=\"2027-05\"><title>May 2027: ₹548</title></rect><rect class=\"ins-bar \" x=\"31.92%\" y=\"40.8\" width=\"5.38%\" height=\"65.2\" data-month=\"2027-06\"><title>Jun 2027: ₹457</title></rect><rect class=\"ins-bar \" x=\"39.62%\" y=\"6.3\" width=\"5.38%\" height=\"99.7\" data-month=\"2027-07\"><title>Jul 2027: ₹699</title></rect><rect class=\"ins-bar \" x=\"47.31%\" y=\"53.5\" width=\"5.38%\" height=\"52.5\" data-month=\"2027-08\"><title>Aug 2027: ₹368</title></rect><rect class=\"ins-bar \" x=\"55.00%\" y=\"32.6\" width=\"5.38%\" height=\"73.4\" data-month=\"2027-09\"><title>Sep 2027: ₹515</title></rect><rect class=\"ins-bar \" x=\"62.69%\" y=\"56.8\" width=\"5.38%\" height=\"49.2\" data-month=\"2027-10\"><title>Oct 2027: ₹345</title></rect><rect class=\"ins-bar \" x=\"70.38%\" y=\"61.0\" width=\"5.38%\" height=\"45.0\" data-month=\"2027-11\"><title>Nov 2027: ₹315</title></rect><rect class=\"ins-bar \" x=\"78.08%\" y=\"28.8\" width=\"5.38%\" height=\"77.2\" data-month=\"2027-12\"><title>Dec 2027: ₹541</title></rect><text x=\"0.00%\" y=\"118\" class=\"ins-tick ins-tick-first\">Feb</text><text x=\"26.92%\" y=\"118\" class=\"ins-tick\">May</text><text x=\"50.00%\" y=\"118\" class=\"ins-tick\">Aug</text><text x=\"73.08%\" y=\"118\" class=\"ins-tick\">Nov</text><text x=\"100.00%\" y=\"118\" class=\"ins-tick ins-tick-last\">Feb</text></svg>",
+    "parties": "PartyBillskgAmountDueLast billराम लाल5150₹6,672₹2,74227 JanMohan477₹3,094₹6,38326 JanKamla Devi271₹2,783₹5,80529 JanSharma Stores394₹2,297₹12,24125 JanShyam Lal146₹2,197₹1,62131 JanRavi128₹1,531₹2,14621 JanSita122₹1,518₹4,2782 JanGupta Traders13₹69₹2,4575 Jan"
   },
   "insights.mar31.window": {
-    "actions": {
-      "insightsPeriodLabel": "1–31 Mar 2027",
-      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1–31 Mar 2027",
-      "insightsActionsDues": "8 parties owe you ₹44,473 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,43,474 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
-    },
-    "items": "ItemSalesvs last yearMustard₹7,528▲ 278%Wheat₹4,139▲ 195%Gram₹3,193▲ 36%Rice₹2,413▲ 164%Maize₹1,129▼ 47%",
-    "parties": {
-      "takeaway": "Top 5 customers gave 95% of sales.",
-      "stopped": "1 note on these figures⚠ Last year's bills for these months are not loaded, so regular buyers who stopped coming can't be checked. Load older bills to check.Load older bills"
-    }
+    "items": "ItemkgSales₹/kgMustard115₹7,528₹65.5Wheat149₹4,139₹27.8Gram56₹3,193₹57Rice63₹2,413₹38.6Maize48₹1,129₹23.5",
+    "itemProfit": "<svg class=\"ins-svg\" width=\"100%\" height=\"120\" role=\"img\" aria-label=\"Profit by month\" style=\"--h:120px\"><line class=\"ins-axis\" x1=\"0\" x2=\"100%\" y1=\"106\" y2=\"106\"></line><rect class=\"ins-bar \" x=\"1.15%\" y=\"87.7\" width=\"5.38%\" height=\"18.3\" data-month=\"2026-03\"><title>Mar 2026: ₹237</title></rect><rect class=\"ins-bar \" x=\"8.85%\" y=\"75.8\" width=\"5.38%\" height=\"30.2\" data-month=\"2026-04\"><title>Apr 2026: ₹390</title></rect><rect class=\"ins-bar \" x=\"16.54%\" y=\"76.2\" width=\"5.38%\" height=\"29.8\" data-month=\"2026-05\"><title>May 2026: ₹385</title></rect><rect class=\"ins-bar \" x=\"24.23%\" y=\"60.0\" width=\"5.38%\" height=\"46.0\" data-month=\"2026-06\"><title>Jun 2026: ₹594</title></rect><rect class=\"ins-bar \" x=\"31.92%\" y=\"82.8\" width=\"5.38%\" height=\"23.2\" data-month=\"2026-07\"><title>Jul 2026: ₹300</title></rect><rect class=\"ins-bar \" x=\"39.62%\" y=\"74.9\" width=\"5.38%\" height=\"31.1\" data-month=\"2026-08\"><title>Aug 2026: ₹402</title></rect><rect class=\"ins-bar \" x=\"47.31%\" y=\"4.0\" width=\"5.38%\" height=\"102.0\" data-month=\"2026-09\"><title>Sep 2026: ₹1,319</title></rect><rect class=\"ins-bar \" x=\"55.00%\" y=\"50.8\" width=\"5.38%\" height=\"55.2\" data-month=\"2026-10\"><title>Oct 2026: ₹714</title></rect><rect class=\"ins-bar \" x=\"62.69%\" y=\"90.7\" width=\"5.38%\" height=\"15.3\" data-month=\"2026-11\"><title>Nov 2026: ₹198</title></rect><rect class=\"ins-bar \" x=\"70.38%\" y=\"86.1\" width=\"5.38%\" height=\"19.9\" data-month=\"2026-12\"><title>Dec 2026: ₹257</title></rect><rect class=\"ins-bar \" x=\"78.08%\" y=\"72.9\" width=\"5.38%\" height=\"33.1\" data-month=\"2027-01\"><title>Jan 2027: ₹428</title></rect><text x=\"0.00%\" y=\"118\" class=\"ins-tick ins-tick-first\">Mar</text><text x=\"26.92%\" y=\"118\" class=\"ins-tick\">Jun</text><text x=\"50.00%\" y=\"118\" class=\"ins-tick\">Sep</text><text x=\"73.08%\" y=\"118\" class=\"ins-tick\">Dec</text><text x=\"100.00%\" y=\"118\" class=\"ins-tick ins-tick-last\">Mar</text></svg>",
+    "parties": "PartyBillskgAmountDueLast billMohan4119₹5,524₹3,07224 FebSharma Stores287₹5,045₹7,44625 FebSita2118₹3,229₹13,36923 Febराम लाल347₹2,336₹6,19318 FebRavi130₹1,302₹5,1094 FebGupta Traders231₹966₹2,80113 Feb"
   },
   "insights.jan1.window": {
-    "actions": {
-      "insightsPeriodLabel": "1 Jan 2027",
-      "insightsPreset": "This week This month Last month This year Last year This financial year Last financial year Last 30 days Choose dates…",
-      "insightsActionsTitle": "To do: 1 Jan 2027",
-      "insightsActionsDues": "8 parties owe you ₹34,678 overdue (bills more than 30 days old).Open Dues ›You owe 8 parties ₹1,34,230 overdue (bills more than 30 days old).Open Dues ›",
-      "insightsActionsStock": "Stock up Rice: Feb is busy in 4 weeks, stock lasts about 1.5 weeks. (Weekly sales estimated from the last 4 weeks of bills loaded.)See rate trend ›",
-      "insightsActionsLinks": "Check open anomalies.Open anomalies ›",
-      "insightsChecks": "✓ Items and parties add up to Money's sales"
-    },
-    "items": "ItemSalesvs last yearMustard₹4,912▼ 49%Gram₹3,691▲ 57%Maize₹3,035▲ 115%Rice₹3,006▲ 148%Wheat₹1,262▼ 66%",
-    "parties": {
-      "takeaway": "Top 5 customers gave 91% of sales.",
-      "stopped": "1 note on these figures⚠ Last year's bills for these months are not loaded, so regular buyers who stopped coming can't be checked. Load older bills to check.Load older bills"
-    }
+    "items": "ItemkgSales₹/kgMustard74₹4,912₹66.8Gram65₹3,691₹56.8Maize132₹3,035₹23Rice79₹3,006₹38.3Wheat42₹1,262₹30.1",
+    "itemProfit": "<svg class=\"ins-svg\" width=\"100%\" height=\"120\" role=\"img\" aria-label=\"Profit by month\" style=\"--h:120px\"><line class=\"ins-axis\" x1=\"0\" x2=\"100%\" y1=\"106\" y2=\"106\"></line><rect class=\"ins-bar \" x=\"1.15%\" y=\"28.9\" width=\"5.38%\" height=\"77.1\" data-month=\"2026-01\"><title>Jan 2026: ₹770</title></rect><rect class=\"ins-bar \" x=\"8.85%\" y=\"94.8\" width=\"5.38%\" height=\"11.2\" data-month=\"2026-02\"><title>Feb 2026: ₹111</title></rect><rect class=\"ins-bar \" x=\"16.54%\" y=\"40.4\" width=\"5.38%\" height=\"65.6\" data-month=\"2026-03\"><title>Mar 2026: ₹655</title></rect><rect class=\"ins-bar \" x=\"24.23%\" y=\"88.7\" width=\"5.38%\" height=\"17.3\" data-month=\"2026-04\"><title>Apr 2026: ₹173</title></rect><rect class=\"ins-bar \" x=\"31.92%\" y=\"14.0\" width=\"5.38%\" height=\"92.0\" data-month=\"2026-05\"><title>May 2026: ₹918</title></rect><rect class=\"ins-bar \" x=\"39.62%\" y=\"81.4\" width=\"5.38%\" height=\"24.6\" data-month=\"2026-06\"><title>Jun 2026: ₹245</title></rect><rect class=\"ins-bar \" x=\"47.31%\" y=\"66.8\" width=\"5.38%\" height=\"39.2\" data-month=\"2026-07\"><title>Jul 2026: ₹391</title></rect><rect class=\"ins-bar \" x=\"55.00%\" y=\"85.1\" width=\"5.38%\" height=\"20.9\" data-month=\"2026-08\"><title>Aug 2026: ₹209</title></rect><rect class=\"ins-bar \" x=\"62.69%\" y=\"4.0\" width=\"5.38%\" height=\"102.0\" data-month=\"2026-09\"><title>Sep 2026: ₹1,019</title></rect><rect class=\"ins-bar \" x=\"70.38%\" y=\"49.0\" width=\"5.38%\" height=\"57.0\" data-month=\"2026-10\"><title>Oct 2026: ₹569</title></rect><rect class=\"ins-bar \" x=\"78.08%\" y=\"77.4\" width=\"5.38%\" height=\"28.6\" data-month=\"2026-11\"><title>Nov 2026: ₹285</title></rect><text x=\"0.00%\" y=\"118\" class=\"ins-tick ins-tick-first\">Jan</text><text x=\"26.92%\" y=\"118\" class=\"ins-tick\">Apr</text><text x=\"50.00%\" y=\"118\" class=\"ins-tick\">Jul</text><text x=\"73.08%\" y=\"118\" class=\"ins-tick\">Oct</text><text x=\"100.00%\" y=\"118\" class=\"ins-tick ins-tick-last\">Jan</text></svg>",
+    "parties": "PartyBillskgAmountDueLast billMohan3104₹5,201₹5,49120 DecShyam Lal259₹3,005₹5,36011 DecRavi364₹2,861₹7,99525 DecSharma Stores365₹2,028₹6,00922 Decराम लाल257₹1,418₹3,8895 DecSita129₹1,071₹4,8552 DecGupta Traders114₹322₹1,23929 Dec"
   },
   "money.first": {
     "texts": {

@@ -457,7 +457,7 @@ describe('Money › Cash day chart (this month) == oracle (M14 per day)', () => 
     });
 });
 
-describe('Insights shares == oracle (I2 split, I12 top-5 share)', () => {
+describe('Insights headline == oracle (I2, D-052)', () => {
     const TEMPLATE = fs.readFileSync(path.resolve(__dirname, '../../www/templates/insights.html'), 'utf8');
     const OCT = [O.monthRange(NOW)[0], O.dayRange(NOW)[1]];
     beforeEach(() => {
@@ -466,23 +466,15 @@ describe('Insights shares == oracle (I2 split, I12 top-5 share)', () => {
         document.getElementById('insights').classList.add('active');
         Object.assign(MoneyManager, { snapshots: {} });
         jest.spyOn(MoneyManager, 'loadSnapshots').mockResolvedValue();
-        Object.assign(InsightsManager, { section: 'items', seasonView: 'calendar', itemsType: 'both', partyKind: 'sales', seasonDocs: null, seasonLoading: null });
+        Object.assign(InsightsManager, { section: 'items', chip: '', search: '', sort: 'profit', partyKind: 'customers', party: null, trail: [], rateTrends: { meta: undefined, itemFlag: () => '', home: () => {} } });
     });
 
-    test('I2: retail / wholesale % of sales', () => {
+    test.each([['', 'M1_sales'], ['retail', 'M1_retail'], ['wholesale', 'M1_wholesale']])('I2: sales with the chip "%s" = %s', (chip, key) => {
         InsightsManager.init('items');
+        if (chip) InsightsManager.setChip(chip);
         const w = O.metrics(data, OCT);
-        const pcts = [...document.querySelectorAll('#insightsSplit .ins-line span:last-child')].map(el => Number(el.textContent.split('·')[1].replace(/[^\d]/g, '')));
-        expect(pcts).toEqual([Math.round((w.M1_retail / w.M1_sales) * 100), Math.round((w.M1_wholesale / w.M1_sales) * 100)]);
-    });
-
-    test.each(['sales', 'purchases'])('I12: top-5 %s share', (kind) => {
-        InsightsManager.init('parties');
-        InsightsManager.setPartyKind(kind);
-        const want = O.topShare(data, OCT, kind);
-        const text = document.getElementById('insightsPartiesTakeaway').textContent;
-        expect(want).not.toBeNull();
-        expect(text).toContain(`${want}%`);
+        const shown = Number(document.querySelector('#insightsHeadline .metric-value').textContent.replace(/[^\d.-]/g, ''));
+        expect(shown).toBe(Math.round(w[key]));
     });
 });
 

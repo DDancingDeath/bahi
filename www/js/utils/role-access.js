@@ -206,13 +206,11 @@ export function canOpenTab(tabId, role, raw) {
 
 /**
  * Sections of a page that show another page's data keep that page's rule:
- * Insights › Seasons hosts Rate trends and Product traffic (owner, manager); Money › Labour is owner and manager only.
+ * An Insights item page hosts Rate trends (owner, manager; D-052); Money › Labour is owner and manager only.
  */
 /** @type {Readonly<Object<string, string>>} */
 export const SECTION_TABS = Object.freeze({
-    'insights:seasons': 'rate-trends',
-    'insights:trends': 'rate-trends',
-    'insights:traffic': 'rate-trends',
+    'insights:item': 'rate-trends',
     'money:labour': 'labour-history'
 });
 
@@ -235,13 +233,11 @@ export function canOpenSection(tabId, section, role, raw) {
 
 /**
  * Back-compat (phase 5): Trends and Product traffic were tabs of Reports, so the old
- * Reports switch still opens them in Insights › Seasons (as does Insights' own switch).
+ * Reports switch still opens an item's page in Insights, where the rate chart is now (as does Insights' own switch).
  */
 /** @type {Readonly<Object<string, ReadonlyArray<string>>>} */
 export const SECTION_ALSO_ALLOWED = Object.freeze({
-    'insights:seasons': Object.freeze(['reports']),
-    'insights:trends': Object.freeze(['reports']),
-    'insights:traffic': Object.freeze(['reports'])
+    'insights:item': Object.freeze(['reports'])
 });
 
 /**

@@ -82,7 +82,7 @@ export const CAUSES = {
     M17_opening: onPhone(NEGATIVE_STOCK, 'Opening stock value of the period on Money (M17, as F8).'),
     M17_closing: onPhone(NEGATIVE_STOCK, 'Closing stock value of the period on Money (M17, as F8).'),
     M15_netWorth: onPhone(NEGATIVE_STOCK, 'Net worth on Money › Worth: its stock term is S4.'),
-    I7_lowProfitItems: onPhone(NEGATIVE_STOCK, 'Low-profit items on the Insights to-do list (I7) use the item cost of goods sold (I1).'),
+    I7_lowProfitItems: onPhone(NEGATIVE_STOCK, 'Low-profit items in Today\'s Needs attention (I7) use the item cost of goods sold (I1).'),
     I8_belowCostTimes: onPhone(NEGATIVE_STOCK, 'Sold-below-cost lines (I8) use the cost of goods sold of each line.'),
     I8_belowCostKg: onPhone(NEGATIVE_STOCK, 'Sold-below-cost lines (I8) use the cost of goods sold of each line.'),
     I8_belowCostLost: onPhone(NEGATIVE_STOCK, 'Sold-below-cost lines (I8) use the cost of goods sold of each line.'),

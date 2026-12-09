@@ -1015,6 +1015,176 @@ export function addsUp(rows, field, total, tolerance = 1) {
     return Math.abs((rows || []).reduce((a, x) => a + x[field], 0) - total) <= tolerance;
 }
 
+// ------------------------------------------------------------------ Item and party pages (I13, I14)
+
+/**
+ * I13: kg sold over itemSummary rows (Insights › Items headline).
+ * @param {?Array<{qty: number}>|undefined} rows
+ * @returns {number}
+ */
+export function itemsKg(rows) {
+    return round2((rows || []).reduce((a, r) => a + num(r.qty), 0));
+}
+
+/**
+ * I13: profit over itemSummary rows (Insights › Items headline with Retail or Wholesale chosen).
+ * @param {?Array<{profit: ?number}>|undefined} rows
+ * @returns {?number} null when any row's profit is not known
+ */
+export function itemsProfit(rows) {
+    const list = rows || [];
+    if (list.some(r => r.profit === null || r.profit === undefined)) return null;
+    return round2(list.reduce((a, r) => a + num(r.profit), 0));
+}
+
+/**
+ * I13: ₹ per kg = amount ÷ kg, to paise (sales ÷ kg is the average sale rate; profit ÷ kg the margin per kg).
+ * @param {?number|undefined} amount
+ * @param {?number|undefined} kg
+ * @returns {?number} null without kg or with an unknown amount
+ */
+export function perKg(amount, kg) {
+    if (amount === null || amount === undefined || !Number.isFinite(Number(amount)) || !(num(kg) > 0)) return null;
+    return round2(num(amount) / num(kg));
+}
+
+/**
+ * Rows grouped by party key (PARTY rule), most-used spelling as the name.
+ * @param {Array<Rec>} rows detail rows with `party`, `qty`, `amount`
+ * @returns {Array<{key: string, name: string, kg: number, amount: number}>} biggest ₹ first
+ */
+function byParty(rows) {
+    /** @type {Map<string, Rec>} */
+    const out = new Map();
+    rows.forEach(r => {
+        const raw = partyNameSpelling(r.party);
+        const key = partyNameKey(raw);
+        const x = out.get(key) || { key, spellings: new Map(), kg: 0, amount: 0 };
+        const sp = x.spellings.get(raw) || { count: 0, last: 0 };
+        sp.count++;
+        sp.last = Math.max(sp.last, num(r.t));
+        x.spellings.set(raw, sp);
+        x.kg += num(r.qty);
+        x.amount += num(r.amount);
+        out.set(key, x);
+    });
+    return [...out.values()].map(x => ({ key: x.key, name: pickPartyName(x.spellings), kg: round2(x.kg), amount: round2(x.amount) }))
+        .sort((a, b) => b.amount - a.amount);
+}
+
+/**
+ * I13: one item's buyers (kind 'sales': its sale lines) or suppliers (kind 'purchases': its purchase
+ * lines, at line value before the labour share) in a detailed summary's period, per party: kg and ₹.
+ * @param {Rec} summary moneySummary(..., {detail: true})
+ * @param {string} itemKey
+ * @param {'sales'|'purchases'} kind
+ * @returns {Array<{key: string, name: string, kg: number, amount: number}>} biggest ₹ first
+ */
+export function itemParties(summary, itemKey, kind) {
+    const d = summary?.detail;
+    const rows = kind === 'purchases' ? d?.stock?.purchases : d?.sales;
+    return byParty((rows || []).filter((/** @type {Rec} */ r) => r.itemKey && r.itemKey === itemKey));
+}
+
+/**
+ * I14: what one party bought from us (kind 'sales') or sold to us ('purchases') in a detailed summary's
+ * period, per item: kg and ₹ (purchases at line value, before the labour share).
+ * @param {Rec} summary moneySummary(..., {detail: true})
+ * @param {string} partyKey partyNameKey of the party ('' = walk-in / unnamed)
+ * @param {'sales'|'purchases'} kind
+ * @returns {Array<{itemKey: string, item: string, itemHi: string, kg: number, amount: number}>} biggest ₹ first
+ */
+export function partyItems(summary, partyKey, kind) {
+    const d = summary?.detail;
+    const rows = kind === 'purchases' ? d?.stock?.purchases : d?.sales;
+    /** @type {Map<string, Rec>} */
+    const out = new Map();
+    (rows || []).forEach((/** @type {Rec} */ r) => {
+        if (!r.itemKey || partyNameKey(partyNameSpelling(r.party)) !== partyKey) return;
+        const x = out.get(r.itemKey) || { itemKey: r.itemKey, item: r.item || '', itemHi: r.itemHi || '', kg: 0, amount: 0 };
+        x.kg += num(r.qty);
+        x.amount += num(r.amount);
+        out.set(r.itemKey, x);
+    });
+    return /** @type {ReturnType<typeof partyItems>} */ ([...out.values()].map(x => ({ ...x, kg: round2(x.kg), amount: round2(x.amount) })).sort((a, b) => b.amount - a.amount));
+}
+
+/**
+ * I14: profit per customer in a detailed summary's period: their sale lines (and bill adjustments) − the
+ * cost of goods sold on their bills. Adds up to the period's profit on goods (M3).
+ * @param {Rec} summary moneySummary(..., {detail: true})
+ * @returns {?Map<string, number>} party key → ₹; null when the cost of goods is not known
+ */
+export function partyProfit(summary) {
+    const d = summary?.detail;
+    if (!d || !d.stock) return null;
+    /** @type {Map<string, number>} */
+    const out = new Map();
+    const add = (/** @type {?Array<Rec>|undefined} */ rows, /** @type {number} */ sign) => (rows || []).forEach(r => {
+        const key = partyNameKey(partyNameSpelling(r.party));
+        out.set(key, (out.get(key) || 0) + sign * num(r.amount));
+    });
+    add(d.sales, 1);
+    add(d.stock.cogs, -1);
+    out.forEach((v, k) => out.set(k, round2(v)));
+    return out;
+}
+
+/**
+ * I14: what each party owes now (BILL-DUE on the loaded bills of one kind, Dues' party rule).
+ * @param {?Array<Rec>|undefined} bills receivables (retail + wholesale) or payables (purchases)
+ * @returns {Map<string, number>} party key → ₹ due
+ */
+export function partyDues(bills) {
+    return new Map(buildAging(bills || []).parties.map(p => [p.key, p.total]));
+}
+
+/**
+ * I14: average whole days from a bill to the payment that cleared it, over the party's loaded bills that
+ * were left with a due at the sale and are now cleared by later payments (a write-off does not count).
+ * @param {?Array<Rec>|undefined} bills one kind (receivables or payables)
+ * @param {string} partyKey
+ * @returns {?{days: number, bills: number}} null when no such bill is loaded
+ */
+export function averageDaysToPay(bills, partyKey) {
+    const mine = /** @type {Bill[]} */ (activityBills(bills || [])).filter(b => partyNameKey(partyNameSpelling(b.customerName ?? b.supplierName)) === partyKey);
+    if (!mine.length) return null;
+    const events = dueEvents({ bills: { retail: mine }, from: -Infinity, to: Infinity });
+    /** @type {Map<string, {at: number, paid: number, writeOff: number}>} */
+    const last = new Map();
+    events.forEach(e => {
+        if (!e.billId) return;
+        const x = last.get(e.billId) || { at: -Infinity, paid: 0, writeOff: 0 };
+        x.at = Math.max(x.at, e.at);
+        x.paid += e.cash + e.online;
+        x.writeOff += e.writeOff;
+        last.set(e.billId, x);
+    });
+    let sum = 0;
+    let n = 0;
+    mine.forEach(b => {
+        const x = last.get(String(b.id));
+        const t = billTime(b);
+        if (!x || t === null || x.writeOff > 0 || !(x.paid > 0) || outstandingDue(b) > 0.005) return;
+        sum += Math.max(0, Math.round((x.at - t) / DAY_MS));
+        n++;
+    });
+    return n ? { days: Math.round(sum / n), bills: n } : null;
+}
+
+/**
+ * I5: the busy calendar months of an item (season index ≥ `busy`), busiest first, at most `max`.
+ * @param {?Array<?number>|undefined} index seasonIndex()
+ * @param {number} busy INSIGHTS_DEFAULTS.seasonBusy
+ * @param {number} [max=3]
+ * @returns {number[]} months 0–11, in calendar order
+ */
+export function busyMonths(index, busy, max = 3) {
+    if (!index) return [];
+    return index.map((v, m) => ({ v, m })).filter(x => x.v !== null && x.v >= busy)
+        .sort((a, b) => /** @type {number} */ (b.v) - /** @type {number} */ (a.v)).slice(0, max).map(x => x.m).sort((a, b) => a - b);
+}
+
 // ------------------------------------------------------------------ Money › Cash by day (M14)
 
 /**

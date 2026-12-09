@@ -34,7 +34,8 @@ import { createFakeFirestore } from '../../www/js/__tests__/__mocks__/fake-fires
 import { FirebaseService } from '@app/firebase/firestore-service.js';
 import { AppState } from '@app/utils/state.js';
 import { MoneyManager } from '@app/modules/money.js';
-import { InsightsManager, soldKgByMonth } from '@app/modules/insights.js';
+import { InsightsManager } from '@app/modules/insights.js';
+import { NeedsAttention } from '@app/modules/needs-attention.js';
 import { StatementsManager } from '@app/modules/statements.js';
 import { DayManager } from '@app/modules/day.js';
 import { CashManagementManager } from '@app/modules/cash-management.js';
@@ -43,7 +44,7 @@ import { newCursor } from '@app/utils/rate-trends.js';
 import { outstandingDue } from '@app/utils/money.js';
 import {
     moneySummary, comparisonRanges, change, itemSummary, partySummary, outstandingTotals, overdueParties, periodRange,
-    lowProfitItems, belowCostSales, purchaseItems
+    lowProfitItems, belowCostSales, purchaseItems, soldKgByMonth
 } from '@app/utils/business-metrics.js';
 import { figuresFromSnapshot, monthBounds, monthKeyOf, lastMonthKeys } from '@app/utils/month-snapshots.js';
 import { dayBook } from '@app/utils/statements.js';
@@ -208,7 +209,7 @@ async function openApp(fake) {
 /** Every module's in-memory state back to a fresh app start. */
 function freshModules() {
     Object.assign(MoneyManager, { snapshots: {}, snapshotsLoaded: false, sessionCache: new Map(), drawerCache: null, building: false, lastSummary: null, summaryCache: { sig: null, map: new Map(), computed: 0 } });
-    Object.assign(InsightsManager, { seasonDocs: null, seasonLoading: null });
+    Object.assign(NeedsAttention, { seasonDocs: null, seasonLoading: null, seasonFailedAt: 0 });
     RateTrendsManager.yearDocs.clear();
     RateTrendsManager.statsByItem.clear();
     RateTrendsManager.meta = undefined;
@@ -666,10 +667,10 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
     cmp('O3_payableTotal', 'Worth screen (phone)', P('now'), -Math.round(wantDues.payable), ref('O3'), -Math.round(fullDues.payable.total), at + 1);
     cmp('O4_receivableTotal', 'Worth screen (phone)', P('now'), Math.round(wantDues.receivable), ref('O4'), Math.round(fullDues.receivable.total), at + 1);
 
-    // ---------------- Insights (Seasons, with the season calendar and stock-up, is owner / manager only)
-    InsightsManager.seasonDocs = null;
-    if (seesSeasons) await InsightsManager.loadSeasons().catch(() => null);
-    info.rateStatsDocs = (InsightsManager.seasonDocs || []).length;
+    // ---------------- Insights (D-052: Items, Parties) and Today's Needs attention (the season calendar and stock-up: owner / manager)
+    NeedsAttention.seasonDocs = null;
+    if (seesSeasons) await NeedsAttention.loadSeasons({ whenBuilt: false }).catch(() => null);
+    info.rateStatsDocs = (NeedsAttention.seasonDocs || []).length;
     for (const preset of ['this-month', 'last-month']) {
         resetInsightsContextForTests();
         setInsightsContext({ preset });
@@ -689,22 +690,22 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
             cmp('I2_itemWholesale', 'Insights items (phone)', P(`${preset} item`), o.I2_itemWholesale[k] || 0, appItems.get(k)?.wholesale || 0, fullItems.get(k)?.wholesale || 0, end);
         });
         if (m.M2 === null) {
-            unknown('I7–I8', 'Insights to-do (phone)', P(preset), 'not listed (cost of goods sold not known)', 0, 'count');
+            unknown('I7–I8', 'Today needs attention (phone)', P(preset), 'not listed (cost of goods sold not known)', 0, 'count');
         } else {
             // I7 low-profit items (as listed on the to-do list), I8 sale lines below cost per item.
             const cfg = InsightsManager.cfg();
             const low = lowProfitItems(itemSummary(m), cfg).map(x => x.itemKey);
             const lowFull = lowProfitItems(itemSummary(f), cfg).map(x => x.itemKey);
             const lowWant = Om.lowProfitItems([r.from, r.to], { minSales: cfg.lowMarginMinSales, per100: cfg.lowMarginPer100 });
-            new Set([...lowWant, ...low]).forEach(k => cmp('I7_lowProfitItems', 'Insights to-do (phone)', P(`${preset} item`),
+            new Set([...lowWant, ...low]).forEach(k => cmp('I7_lowProfitItems', 'Today needs attention (phone)', P(`${preset} item`),
                 lowWant.includes(k) ? 1 : 0, low.includes(k) ? 1 : 0, lowFull.includes(k) ? 1 : 0, end, 'count'));
             const below = new Map(belowCostSales(m).map(x => [x.itemKey, x]));
             const belowFull = new Map(belowCostSales(f).map(x => [x.itemKey, x]));
             const belowWant = Om.belowCost([r.from, r.to]);
             new Set([...Object.keys(belowWant), ...below.keys()]).forEach(k => {
-                cmp('I8_belowCostTimes', 'Insights to-do (phone)', P(`${preset} item`), belowWant[k]?.times || 0, below.get(k)?.times || 0, belowFull.get(k)?.times || 0, end, 'count');
-                cmp('I8_belowCostKg', 'Insights to-do (phone)', P(`${preset} item`), belowWant[k]?.qty || 0, below.get(k)?.qty || 0, belowFull.get(k)?.qty || 0, end, 'kg');
-                cmp('I8_belowCostLost', 'Insights to-do (phone)', P(`${preset} item`), belowWant[k]?.lost || 0, below.get(k)?.lost || 0, belowFull.get(k)?.lost || 0, end);
+                cmp('I8_belowCostTimes', 'Today needs attention (phone)', P(`${preset} item`), belowWant[k]?.times || 0, below.get(k)?.times || 0, belowFull.get(k)?.times || 0, end, 'count');
+                cmp('I8_belowCostKg', 'Today needs attention (phone)', P(`${preset} item`), belowWant[k]?.qty || 0, below.get(k)?.qty || 0, belowFull.get(k)?.qty || 0, end, 'kg');
+                cmp('I8_belowCostLost', 'Today needs attention (phone)', P(`${preset} item`), belowWant[k]?.lost || 0, below.get(k)?.lost || 0, belowFull.get(k)?.lost || 0, end);
             });
         }
         // I11 purchases by item (labour shared by line value), from the loaded purchases as Insights › Items shows them.
@@ -721,40 +722,20 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
             const fullGot = new Map(partySummary(now, kind, r).map(p => [p.key, p.total]));
             new Set([...Object.keys(o[spec]), ...got.keys()]).forEach(k => cmp(spec, 'Insights parties (phone)', P(`${preset} party`), o[spec][k] || 0, got.get(k) || 0, fullGot.get(k) || 0, end));
         });
-        // Item "vs last year" (from the bills when loaded, else whole-month snapshots).
-        const ly = comparisonRanges(r).lastYear;
-        const lyItems = InsightsManager.lastYearItems(r);
-        const lyWant = Om.metrics([ly.from, ly.to]).I1_itemSales;
-        const anyLy = Object.values(lyWant).some(v => Math.abs(v) > 0.5);
-        if (!lyItems) {
-            if (anyLy) unknown('I1_vsLastYear', 'Insights items (phone)', P(preset), 'item "vs last year" shown as "—"', Object.keys(lyWant).length, 'count');
+        // Item ▲▼ (D-052): the sales of the period before, from the bills on the phone; left out when they are not there.
+        const prev = comparisonRanges(r).previous;
+        const base = InsightsManager.baseline(r).m;
+        const prevWant = Om.metrics([prev.from, prev.to]).I1_itemSales;
+        if (!base) {
+            if (Object.values(prevWant).some(v => Math.abs(v) > 0.5)) unknown('I1_vsBefore', 'Insights items (phone)', P(preset), 'item ▲▼ left out (the period before is not loaded)', Object.keys(prevWant).length, 'count');
         } else {
-            const got = new Map(lyItems.map(x => [x.key, x.sales]));
-            new Set([...Object.keys(lyWant), ...got.keys()]).forEach(k => cmp('I1_vsLastYear', 'Insights items (phone)', P(`${preset} item last year`), lyWant[k] || 0, got.get(k) || 0, null, ly.to));
+            const got = new Map(itemSummary(base).map(x => [x.itemKey, x.sales]));
+            new Set([...Object.keys(prevWant), ...got.keys()]).forEach(k => cmp('I1_vsBefore', 'Insights items (phone)', P(`${preset} item before`), prevWant[k] || 0, got.get(k) || 0, null, prev.to));
         }
     }
-    // Stopped coming (I3), weekly kg (I9), overdue parties (I10): "now" figures.
+    // Weekly kg (I9), overdue parties (I10): "now" figures (Today › Needs attention, Today's reminders).
     const nowD = new Date(at);
-    const src = { purchases: AppState.purchaseHistory || [], wholesaleSales: AppState.salesHistory || [], retailSales: AppState.retailSalesHistory || [] };
-    const stopped = InsightsManager.stoppedCheck(src, nowD);
-    const stoppedWant = O.stoppedComing(now, at, InsightsManager.cfg().stoppedComingDays);
-    const lastYearFrom = new Date(nowD.getFullYear() - 1, nowD.getMonth() - 1, 1).getTime();
-    info.stopped = { known: stopped.known, from: MoneyManager.covered(lastYearFrom) ? 'bills' : 'snapshots', found: stopped.list.length };
-    if (!stopped.known) {
-        document.body.innerHTML = '<div id="insights" class="active"><div id="insightsPartiesTakeaway"></div><table id="insightsCustomersTable"></table><table id="insightsSuppliersTable"></table><div id="insightsStoppedCard"><div id="insightsStopped"></div></div></div>';
-        InsightsManager.partyKind = 'sales';
-        resetInsightsContextForTests();
-        InsightsManager.renderParties(InsightsManager.range());
-        const said = /ins-caveat/.test(document.getElementById('insightsStopped')?.innerHTML || '');
-        if (said) unknown('I3_stoppedComing', 'Insights parties (phone)', P('now'), 'unknown shown ("load older bills")', stoppedWant.length, 'count');
-        else cmp('I3_stoppedComing_unknown_hidden', 'Insights parties (phone)', P('now'), 1, 0, null, at + 1, 'count');
-    } else {
-        const got = new Set(stopped.list.map(p => p.key));
-        const missing = stoppedWant.filter(k => !got.has(k)).length;
-        const extra = [...got].filter(k => !stoppedWant.includes(k)).length;
-        cmp('I3_stoppedComing', 'Insights parties (phone)', P('now'), stoppedWant.length, stoppedWant.length - missing + extra, null, at + 1, 'count');
-    }
-    const weeklyRes = seesSeasons ? InsightsManager.weeklySoldKg(nowD) : null;
+    const weeklyRes = seesSeasons ? NeedsAttention.weeklySoldKg(nowD) : null;
     const weekly = weeklyRes instanceof Map ? weeklyRes : weeklyRes?.byItem || null;
     const weeksLoaded = weeklyRes && !(weeklyRes instanceof Map) ? weeklyRes.weeks : null;
     const weeklyWant = O.weeklySoldKg(now, at);
@@ -765,13 +746,13 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
     if (!seesSeasons) {
         // Not shown to this role (the stock-up card needs Seasons).
     } else if (!weekly) {
-        if (Object.values(weeklyWant).some(v => v > 0)) unknown('I9_weeklyKg', 'Insights stock-up (phone)', P('now'), 'no stock-up card (under 2 weeks of bills loaded)', 0, 'kg');
+        if (Object.values(weeklyWant).some(v => v > 0)) unknown('I9_weeklyKg', 'Today stock-up (phone)', P('now'), 'no stock-up card (under 2 weeks of bills loaded)', 0, 'kg');
     } else if (weeksLoaded !== null && weeksLoaded < 8 - 1e-9) {
-        unknown('I9_weeklyKg', 'Insights stock-up (phone)', P('now'), 'approximate: "from the last N weeks" (under 8 weeks of bills loaded)', null, 'kg');
+        unknown('I9_weeklyKg', 'Today stock-up (phone)', P('now'), 'approximate: "from the last N weeks" (under 8 weeks of bills loaded)', null, 'kg');
     } else {
         new Set([...Object.keys(weeklyWant), ...weekly.keys()]).forEach(k => {
             if (!k) return;
-            cmp('I9_weeklyKg', 'Insights stock-up (phone)', P('item'), weeklyWant[k] || 0, r2(weekly.get(k) || 0), r2(fullWeekly.get(k) || 0), at + 1, 'kg');
+            cmp('I9_weeklyKg', 'Today stock-up (phone)', P('item'), weeklyWant[k] || 0, r2(weekly.get(k) || 0), r2(fullWeekly.get(k) || 0), at + 1, 'kg');
         });
     }
     [['sales', [...(AppState.retailSalesHistory || []), ...(AppState.salesHistory || [])], [...now.retailSales, ...now.wholesaleSales]],
@@ -779,19 +760,20 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
         const a = overdueParties(mine, nowD);
         const w = O.overdue(all, at);
         const fa = overdueParties(all, nowD);
-        cmp('I10_overdueTotal', `Insights to-do (phone, ${kind})`, P('now'), w.total, a.total, fa.total, at + 1);
-        cmp('I10_overdueParties', `Insights to-do (phone, ${kind})`, P('now'), w.parties, a.parties, fa.parties, at + 1, 'count');
+        cmp('I10_overdueTotal', `Today reminders (phone, ${kind})`, P('now'), w.total, a.total, fa.total, at + 1);
+        cmp('I10_overdueParties', `Today reminders (phone, ${kind})`, P('now'), w.parties, a.parties, fa.parties, at + 1, 'count');
     });
     // Season calendar (I5) reads kg sold per month from rateStats (RT4), as the phone loaded them.
-    const kgDocs = soldKgByMonth(InsightsManager.seasonDocs || []);
+    const kgDocs = soldKgByMonth(NeedsAttention.seasonDocs || []);
     const kgWant = O.rateBuckets({ purchase: now.purchases, retail: now.retailSales, wholesale: now.wholesaleSales }, now.items, O.monthOf);
     const firstSeasonYear = String(nowD.getFullYear() - 2);
     Object.entries(seesSeasons ? kgWant : {}).forEach(([item, byM]) => Object.entries(byM).forEach(([mk, byK]) => {
-        if (mk.slice(0, 4) < firstSeasonYear) return;
+        // The calendar uses whole months only: the running month's bucket may be this month's kept copy (D-052)
+        if (mk.slice(0, 4) < firstSeasonYear || mk >= monthKeyOf(at)) return;
         const want = r2((byK.retail?.kg || 0) + (byK.wholesale?.kg || 0));
         if (!want) return;
         const b = monthBounds(mk);
-        cmp('I5_soldKgByMonth', 'Insights seasons (phone, rateStats)', P(`${mk} item`), want, r2(kgDocs.get(item)?.[mk] || 0), null, Math.min(b.to, at + 1), 'kg');
+        cmp('I5_soldKgByMonth', 'Season calendar (phone, rateStats)', P(`${mk} item`), want, r2(kgDocs.get(item)?.[mk] || 0), null, Math.min(b.to, at + 1), 'kg');
     }));
 
     // ---------------- Statements: month statement (ST2) for the 24 months listed, day book (ST1, History's Print or share) for the loaded days
