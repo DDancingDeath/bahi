@@ -8,8 +8,8 @@
  */
 
 import { billsInRange, profitOf } from './finance-calc.js';
-import { activeBills, activeExpenses, activityBills, billIgnoredDiff, billLabour, billTotal, isOpeningRecord, isOnlineExpense, isPersonalExpense, openingAmount, outstandingDue, readLineItem, round2, soldBelowCost } from './money.js';
-import { saleTimePayment, entryParts, entryTime, dueEvents } from './due-payments.js';
+import { activeBills, activeExpenses, activityBills, billIgnoredDiff, billLabour, billTotal, isOpeningRecord, isOnlineExpense, isPersonalExpense, openingAmount, outstandingDue, readLineItem, readPayment, round2, soldBelowCost } from './money.js';
+import { saleTimePayment, billEntryParts, entryTime, dueEvents } from './due-payments.js';
 import { collectEvents, createItemKeyResolver, replayWithValues, eventTime } from './stock-replay.js';
 import { partyNameKey } from './parties.js';
 import { parseAnyBillDate, toLocalISODate } from './dates.js';
@@ -170,19 +170,29 @@ function billEntries(b) {
         balance = total - p.cash - p.online;
     }
     let last = t;
-    (Array.isArray(b.payments) ? b.payments : []).forEach(e => {
+    const list = Array.isArray(b.payments) ? b.payments : [];
+    const parts = billEntryParts(b);
+    /** @type {Array<{t: number, kind: string, billNo: string, debit: number, credit: number}>} */
+    const later = [];
+    list.forEach((e, i) => {
         const et = entryTime(e);
         const at = Number.isFinite(et) ? et : t;
-        const parts = entryParts(e);
-        const amount = round2(parts.cash + parts.online + parts.writeOff);
+        const p = parts[i];
+        const amount = round2(p.cash + p.online + p.writeOff);
         if (!amount) return;
-        entries.push({ t: at, kind: parts.writeOff ? 'writeOff' : 'payment', billNo: billNo(b), debit: 0, credit: amount });
+        later.push({ t: at, kind: p.writeOff ? 'writeOff' : 'payment', billNo: billNo(b), debit: 0, credit: amount });
         balance -= amount;
         last = Math.max(last, at);
     });
-    if (b.cleared && balance > 0.5) {
+    // D-053: every bill closes on its stored due (BILL-DUE, signed: below 0 is an advance), as Dues reads it.
+    // What the bill's figures leave unexplained (an old bill saved short or over with due 0) is a difference at the bill.
+    const stored = readPayment(b).due;
+    const gap = round2(balance - stored);
+    if (Math.abs(gap) >= 0.005) entries.push({ t, kind: 'difference', billNo: billNo(b), debit: gap < 0 ? -gap : 0, credit: gap > 0 ? gap : 0 });
+    entries.push(...later);
+    if (b.cleared && Math.abs(stored) >= 0.005) {
         const marked = parseAnyBillDate(b.clearedAt)?.getTime();
-        entries.push({ t: Number.isFinite(marked) ? Math.max(last, /** @type {number} */ (marked)) : last, kind: 'cleared', billNo: billNo(b), debit: 0, credit: round2(balance) });
+        entries.push({ t: Number.isFinite(marked) ? Math.max(last, /** @type {number} */ (marked)) : last, kind: 'cleared', billNo: billNo(b), debit: stored < 0 ? round2(-stored) : 0, credit: stored > 0 ? round2(stored) : 0 });
     }
     return entries;
 }
@@ -253,13 +263,15 @@ export function yearStatement(m, { dues = null } = {}) {
  * @param {Rec} src {purchases, wholesaleSales, retailSales}
  * @param {string} partyKey partyNameKey() key
  * @param {'customer'|'supplier'} kind
- * @param {{from?: number, to?: number}} [range] opening = the balance of every entry before `from` (ST3-OPEN)
- * @returns {{name: string, opening: number, rows: Array<Rec>, closing: number, due: number, count: number, phone: string}}
- *   due = Σ BILL-DUE of the party's bills (Outstanding's figure) to check `closing` against;
- *   phone = the WhatsApp number saved on the party's newest bill that has one ('' when none; stays on this phone)
+ * @param {{from?: number, to?: number, scope?: ?('retail'|'wholesale')}} [range] opening = the balance of every entry before `from` (ST3-OPEN);
+ *   scope: customers' retail or wholesale bills only, as the Dues list the ledger was opened from (none: both)
+ * @returns {{name: string, opening: number, rows: Array<Rec>, closing: number, due: number, advance: number, count: number, phone: string}}
+ *   due = Σ BILL-DUE of the party's bills (Outstanding's figure) and advance = Σ of their advances (a stored due below 0, D-053),
+ *   so `closing` = due − advance; phone = the WhatsApp number saved on the party's newest bill that has one ('' when none; stays on this phone)
  */
-export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infinity } = {}) {
-    const bills = activeBills(kind === 'supplier' ? src.purchases : [...(src.retailSales || []), ...(src.wholesaleSales || [])])
+export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infinity, scope = null } = {}) {
+    const sales = scope === 'retail' ? (src.retailSales || []) : scope === 'wholesale' ? (src.wholesaleSales || []) : [...(src.retailSales || []), ...(src.wholesaleSales || [])];
+    const bills = activeBills(kind === 'supplier' ? src.purchases : sales)
         .filter(b => partyNameKey(partyOf(b)) === partyKey);
     /** @type {Array<{t: number, kind: string, billNo: string, debit: number, credit: number}>} */
     const entries = [];
@@ -273,7 +285,8 @@ export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infini
         if (p && t >= phoneAt) { phone = p; phoneAt = t; }
         entries.push(...billEntries(b));
     });
-    entries.sort((a, b) => a.t - b.t || (a.kind === 'bill' || a.kind === 'opening' ? -1 : 1));
+    const rank = (/** @type {string} */ k) => ({ opening: 0, bill: 0, paidAtBill: 1, difference: 2 })[k] ?? 3;
+    entries.sort((a, b) => a.t - b.t || rank(a.kind) - rank(b.kind));
     let running = 0;
     let opening = 0;
     /** @type {Array<Rec>} */
@@ -286,7 +299,8 @@ export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infini
     });
     const closing = rows.length ? rows[rows.length - 1].balance : opening;
     const due = round2(bills.reduce((a, b) => a + outstandingDue(b), 0));
-    return { name, opening, rows, closing, due, count: bills.length, phone };
+    const advance = round2(bills.reduce((a, b) => a + (b.cleared ? 0 : Math.max(0, -readPayment(b).due)), 0));
+    return { name, opening, rows, closing, due, advance, count: bills.length, phone };
 }
 
 /** Party ledger periods (ST3-RANGE): quick picks and a chosen pair of days. */

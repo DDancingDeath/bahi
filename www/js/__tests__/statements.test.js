@@ -691,6 +691,65 @@ describe('party ledger for a period (ST-1, ST-3)', () => {
         expect(pageSlices(5, { first: 3, rest: 4 })).toEqual([[0, 3], [3, 5]]);
         expect(pageSlices(11, { first: 3, rest: 4 })).toEqual([[0, 3], [3, 7], [7, 11]]);
     });
+
+    describe('D-053: one ledger rule, the stored due (H2: dues-A DA-1/4/5, dues-B DB-1/3/4, statements-B SB-1, cross F2, M14, M15)', () => {
+        const bill = (id, t, total, payment, extra = {}) => ({ id, billNumber: id, customerName: 'Sample Buyer', timestamp: t, total, payment, ...extra });
+
+        test('DB-3 / DA-5 / F2: old bills saved short or over with due 0 close at ₹0 as on Dues, with a difference row', () => {
+            const src = { purchases: [], wholesaleSales: [], retailSales: [
+                bill('S1', at(2026, 9, 1), 1000, { cash: 999, online: 0, due: 0 }),
+                bill('S2', at(2026, 9, 2), 1000, { cash: 1001, online: 0, due: 0 }),
+                bill('S3', at(2026, 9, 3), 300.4, { cash: 300, online: 0, due: 0 }, { cleared: true })
+            ] };
+            const l = partyLedger(src, KEY, 'customer');
+            expect(l.closing).toBe(0);
+            expect(l.closing).toBeCloseTo(l.due - l.advance, 2);
+            expect(l.rows.filter(r => r.kind === 'difference').map(r => [r.billNo, r.debit, r.credit])).toEqual([['S1', 0, 1], ['S2', 1, 0], ['S3', 0, 0.4]]);
+        });
+
+        test('SB-1 / DB-4: a past FY\'s dues at the year end and duesAt(now) use the stored due (= Dues)', () => {
+            const src = { retailSales: [], wholesaleSales: [], purchases: [
+                { id: 'P1', billNumber: 'P1', supplierName: 'Supp', customerName: 'Supp', timestamp: at(2026, 1, 18), grandTotal: 90304, payment: { cash: 85570, online: 0, due: 0 } },
+                { id: 'P2', billNumber: 'P2', customerName: 'Supp', timestamp: at(2026, 2, 5), grandTotal: 500, payment: { cash: 0, online: 0, due: 500 }, payments: [{ id: 'q', cash: 500, online: 0, amount: 500, at: at(2026, 5, 1) }] }
+            ] };
+            src.purchases[1].payment = { cash: 500, online: 0, due: 0 };
+            expect(duesAt(src, fyRange(2025).to).payable).toBe(500);
+            expect(duesAt(src, Infinity).payable).toBe(outstandingTotals(src).payable.total);
+        });
+
+        test('DA-1 / DB-1 / M14: a party paid ahead reads "Advance ₹X" (English and Hindi), on the page and the customer copy', () => {
+            const src = [bill('A1', at(2026, 10, 2), 1000, { cash: 1200, online: 0, due: -200 })];
+            const l = partyLedger({ purchases: [], wholesaleSales: [], retailSales: src }, KEY, 'customer');
+            expect([l.closing, l.due, l.advance]).toEqual([-200, 0, 200]);
+            AppState.salesHistory = [];
+            AppState.retailSalesHistory = copy(src);
+            StatementsManager.openParty(KEY, 'customer');
+            const doc = document.getElementById('statementsDoc');
+            expect(doc.querySelector('.st-balance .hero-fig').textContent).toBe('Advance ₹200');
+            expect(doc.textContent).not.toMatch(/to receive/);
+            expect(doc.textContent).toMatch(/Matches Dues/);
+            expect(StatementsManager.current.statement.balance).toMatch(/Advance ₹200$/);
+            expect(StatementsManager.current.share).not.toMatch(/to receive/);
+            expect(t('ui.statements.advance', { amount: '₹200' }, 'hi')).toBe('एडवांस ₹200');
+        });
+
+        test('DA-4 / M15: the ledger opened from Dues › Retail reads retail bills only and its ✓ matches that list', () => {
+            const src = { purchases: [], retailSales: [bill('R1', at(2026, 10, 2), 300, { cash: 0, online: 0, due: 300 })],
+                wholesaleSales: [bill('W1', at(2026, 10, 3), 700, { cash: 0, online: 0, due: 700 })] };
+            expect(partyLedger(src, KEY, 'customer', { scope: 'retail' })).toMatchObject({ closing: 300, due: 300 });
+            expect(partyLedger(src, KEY, 'customer')).toMatchObject({ closing: 1000, due: 1000 });
+            AppState.retailSalesHistory = copy(src.retailSales);
+            AppState.salesHistory = copy(src.wholesaleSales);
+            StatementsManager.selectParty(KEY, 'customer', 'due', 'retail');
+            StatementsManager.open('party');
+            expect(document.querySelector('#statementsDoc .st-balance .hero-fig').textContent).toBe('₹300 to receive');
+            // a role without Wholesale never sees wholesale bills in the ledger
+            AppState.userRole = 'member';
+            AppState.settings = { roleAccess: { member: { wholesale: false } } };
+            StatementsManager.selectParty(KEY, 'customer', 'due', null);
+            expect(StatementsManager.ledgerScope()).toBe('retail');
+        });
+    });
 });
 
 describe('FY statement (ST7), the accountant CSV with expenses, and the month statement (ST-2, ST-4)', () => {

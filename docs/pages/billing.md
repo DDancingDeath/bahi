@@ -33,7 +33,10 @@ While a bill is being typed:
   total (sale) within ₹1, or the bill is not saved. A difference under ₹5 (BF-IGNORE, Settings › Billing tools)
   is let through silently: the bill saves and prints, and the due stays as typed. Ticking a row's box puts what the
   other rows leave unpaid in it (the whole bill when they are empty; nothing when it is all paid),
-  unticking it puts 0 there; a row with an amount is ticked. "Rest → Due" puts what is left in Due.
+  unticking it puts 0 there; a row with an amount is ticked. "Rest → Due" puts what is left in Due; when more than
+  the total was paid, the extra stays as the party's **advance**: Due below 0, shown as "₹500 advance".
+- **Editing a saved bill**: cash and online stay as entered; a new total shows ₹X left / extra as on a new
+  bill. Cash or online below what was received later on the bill is refused. A cleared bill that owes again is open again.
 - **Wholesale profit** (WS-PROFIT) = total − cost (kg × the item's current
   average cost) − expenses. Shown as "—" when an item's cost is not known (never
   bought, no opening stock).

@@ -101,6 +101,39 @@ export function entryTime(entry) {
 }
 
 /**
+ * The cash / online / written-off parts of each `payments[]` entry of a bill (D-053). Entries saved
+ * with `amount` only (before #107) count as cash while the bill's cash holds them; an old-app bill
+ * that added such a payment to `payment.online` instead has the rest counted as online, so the
+ * payment is counted once, on the leg that holds it.
+ * @param {?Rec|undefined} bill
+ * @returns {Array<{cash: number, online: number, writeOff: number}>} one per entry, same order
+ */
+export function billEntryParts(bill) {
+    const list = Array.isArray(bill?.payments) ? bill.payments : [];
+    const parts = list.map(entryParts);
+    const legacy = list.map(e => !!e && typeof e === 'object' && e.kind !== 'writeOff' && e.cash === undefined && e.online === undefined);
+    if (!legacy.some(Boolean)) return parts;
+    // Cash on the bill not taken by the split entries is what the old entries can have added to
+    let cashLeft = round2(readPayment(bill).cash - parts.reduce((a, p, i) => a + (legacy[i] ? 0 : p.cash), 0));
+    return parts.map((p, i) => {
+        if (!legacy[i]) return p;
+        const cash = round2(Math.max(0, Math.min(p.cash, cashLeft)));
+        cashLeft = round2(cashLeft - cash);
+        return { cash, online: round2(p.cash - cash), writeOff: 0 };
+    });
+}
+
+/**
+ * Cash and online received (paid) after the bill was saved: Σ of its `payments[]` (billEntryParts).
+ * @param {?Rec|undefined} bill
+ * @returns {{cash: number, online: number}}
+ */
+export function laterPaymentLegs(bill) {
+    const sum = billEntryParts(bill).reduce((a, p) => ({ cash: a.cash + p.cash, online: a.online + p.online }), { cash: 0, online: 0 });
+    return { cash: round2(sum.cash), online: round2(sum.online) };
+}
+
+/**
  * What was paid when the bill was saved: the bill's payment minus every later
  * due payment recorded on it. The drawer and Today count the later payments on
  * the day they were made, not on the bill's day.
@@ -110,16 +143,10 @@ export function entryTime(entry) {
 export function saleTimePayment(bill) {
     if (!isActiveBill(bill)) return { cash: 0, online: 0 };
     const pay = readPayment(bill);
-    let cash = 0;
-    let online = 0;
-    (Array.isArray(bill?.payments) ? bill.payments : []).forEach(e => {
-        const p = entryParts(e);
-        cash += p.cash;
-        online += p.online;
-    });
+    const later = laterPaymentLegs(bill);
     return {
-        cash: Math.max(0, round2(pay.cash - cash)),
-        online: Math.max(0, round2(pay.online - online))
+        cash: Math.max(0, round2(pay.cash - later.cash)),
+        online: Math.max(0, round2(pay.online - later.online))
     };
 }
 
@@ -135,8 +162,7 @@ export function paymentBreakdown(bill) {
     const later = { cash: 0, online: 0, total: 0 };
     let writtenOff = 0;
     if (isActiveBill(bill)) {
-        (Array.isArray(bill?.payments) ? bill.payments : []).forEach(e => {
-            const p = entryParts(e);
+        billEntryParts(bill).forEach(p => {
             later.cash += p.cash;
             later.online += p.online;
             writtenOff += p.writeOff;
@@ -183,6 +209,7 @@ export function dueEvents({ bills = {}, sessions = [], from, to }) {
             }
             // Money paid on an old-app due is real money on its day; writing it off is not a bad debt here.
             const opening = isOpeningRecord(bill);
+            const parts = billEntryParts(bill);
             list.forEach((entry, i) => {
                 const at = entryTime(entry);
                 if (!inRange(at)) return;
@@ -190,7 +217,7 @@ export function dueEvents({ bills = {}, sessions = [], from, to }) {
                 if (seen.has(id)) return;
                 seen.add(id);
                 events.push({
-                    id, direction: directionFor(billType), ...entryParts(entry), ...(opening ? { writeOff: 0 } : {}), at,
+                    id, direction: directionFor(billType), ...parts[i], ...(opening ? { writeOff: 0 } : {}), at,
                     party: bill.customerName || bill.supplierName || '', billId: bill.id != null ? String(bill.id) : null,
                     billNo: String(bill.billNumber || bill.billNo || '')
                 });

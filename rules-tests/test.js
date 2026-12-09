@@ -2657,6 +2657,28 @@ function defineSuite(prefix) {
         }
     });
 
+    t('bill create (D-053): money beyond the total is kept as an advance, a due below 0', async () => {
+        for (const coll of bills) {
+            const c = as('staff1').collection(coll);
+            const bill = (payment) => ({ userId: 'staff1', total: 1000, payment, clientVersion: 3, createdAt: serverTimestamp(), timestamp: Date.now() });
+            await assertSucceeds(c.doc('adv').set(bill({ cash: 1200, online: 0, due: -200, total: 1200 })));
+            await assertFails(c.doc('lost').set(bill({ cash: 1200, online: 0, due: 0, total: 1200 })));
+            await assertFails(c.doc('text').set(bill({ cash: 1000, online: 0, due: '-1', total: 1000 })));
+        }
+    });
+
+    t('bill edit (D-053): a cleared bill that owes again after an edit is open again; it is never un-cleared otherwise', async () => {
+        for (const coll of bills) {
+            const done = { userId: 'staff1', total: 1000, items: [], payment: { online: 0, cash: 1000, due: 0, total: 1000 },
+                cleared: true, clearedAt: 'x', clearedBy: 'staff1', clearedByName: 'S', clientVersion: 3, ...fresh() };
+            await seedBill(coll, 'c', done);
+            // eslint-disable-next-line no-unused-vars
+            const { cleared, clearedAt, clearedBy, clearedByName, ...open } = done;
+            await assertFails(as('staff1').collection(coll).doc('c').update({ cleared: false, clientVersion: 3 }));
+            await assertSucceeds(logged('staff1', coll, 'c', 1, { ...open, total: 1300, payment: { online: 0, cash: 1000, due: 300, total: 1000 } }, { set: true }));
+        }
+    });
+
     t('bill create (#65): no payments[], paidAt or cleared on a new bill (non-owners)', async () => {
         for (const coll of bills) {
             const c = as('staff1').collection(coll);

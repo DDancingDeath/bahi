@@ -728,3 +728,62 @@ describe('loading a draft (#93)', () => {
         expect([...docs().keys()]).toEqual(['p1']);
     });
 });
+
+describe('D-053: editing a saved purchase (H1: billing BA-01/02/05, B1/B3)', () => {
+    const CASH = { ...BILL, cashPayment: 100, dueAmount: 0, payment: { cash: 100, online: 0, due: 0, total: 100 } };
+    const edit = (bill) => {
+        fake.raw('purchases').set('p1', { ...bill });
+        AppState.purchaseHistory = [{ ...bill }];
+        BillingManager.openEditor(AppState.purchaseHistory[0], 'purchase');
+    };
+
+    test('B1(a): a line added to a cash bill keeps the cash; ₹100 is left until Rest → Due', async () => {
+        edit(CASH);
+        PurchaseManager.setBillItems([RICE([10]), RICE([10])]);
+        PurchaseManager.updateTotals();
+        expect(PurchaseManager.readPaymentSplit()).toEqual({ cash: 100, online: 0, due: 0 });
+        expect(document.getElementById('purchaseSplitRemaining').textContent).toBe('₹100 left');
+        await PurchaseManager.saveBillToHistory();
+        expect(docs().get('p1').payment).toMatchObject({ cash: 100, due: 0 });
+        expect(docs().get('p1').editCount).toBeUndefined();
+        PurchaseManager.putRestInDue();
+        await PurchaseManager.saveBillToHistory();
+        expect(docs().get('p1')).toMatchObject({ grandTotal: 200, payment: { cash: 100, online: 0, due: 100 } });
+    });
+
+    test('BA-02: a cleared bill that owes again after the edit is open again', async () => {
+        edit({ ...CASH, cleared: true, clearedAt: 'x', clearedBy: 'u1', clearedByName: 'O' });
+        PurchaseManager.setBillItems([RICE([10]), RICE([10])]);
+        PurchaseManager.updateTotals();
+        PurchaseManager.putRestInDue();
+        await PurchaseManager.saveBillToHistory();
+        expect(docs().get('p1').payment.due).toBe(100);
+        expect(docs().get('p1')).not.toHaveProperty('cleared');
+        expect(docs().get('p1')).not.toHaveProperty('clearedBy');
+    });
+
+    test('BA-05 / B3: labour follows a change in heavy bags; labour typed by hand stays', () => {
+        const heavy = (n) => RICE(Array(n).fill(40));
+        const bags = (n, labour, laborCalc) => ({ ...CASH, items: [heavy(n)], billTotal: n * 400, laborCharges: labour, laborCalc, grandTotal: n * 400 - labour, amountPayable: n * 400 - labour, payment: { cash: n * 400 - labour, online: 0, due: 0, total: n * 400 - labour } });
+        edit(bags(4, 24, '6 × 4'));
+        expect(document.getElementById('autoLaborCharge').checked).toBe(true);
+        PurchaseManager.updateTotals();
+        expect(document.getElementById('manualLaborCharges').value).toBe('24');
+        // a line taken out to fix it and put back: the bill's labour, not today's rate
+        AppState.settings = { ...AppState.settings, laborRate: 7 };
+        PurchaseManager.setBillItems([heavy(3)]);
+        PurchaseManager.updateTotals();
+        PurchaseManager.setBillItems([heavy(4)]);
+        PurchaseManager.updateTotals();
+        expect(document.getElementById('manualLaborCharges').value).toBe('24');
+        AppState.settings = { ...AppState.settings, laborRate: 6 };
+        PurchaseManager.setBillItems([heavy(7)]);
+        PurchaseManager.updateTotals();
+        expect(document.getElementById('manualLaborCharges').value).toBe('42');
+        resetForms();
+        edit(bags(4, 20, null));
+        PurchaseManager.setBillItems([heavy(7)]);
+        PurchaseManager.updateTotals();
+        expect(document.getElementById('manualLaborCharges').value).toBe('20');
+    });
+});

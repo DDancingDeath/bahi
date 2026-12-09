@@ -1152,7 +1152,7 @@ export const VoiceBilling = {
             const split = f.split();
             const other = pay.rest === 'cash' ? 'online' : 'cash';
             const rest = restInDue(f.total(), { cash: split.due || 0, online: split[other] || 0 });
-            if (rest.ok) {
+            if (rest.ok && rest.due >= 0) {
                 set(pay.rest, rest.due);
                 f.payChanged();
                 did = true;
