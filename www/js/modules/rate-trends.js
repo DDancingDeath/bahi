@@ -141,9 +141,12 @@ export const RateTrendsManager = {
         const sources = { purchase: all.purchase.filter(inCut), retail: all.retail.filter(inCut), wholesale: all.wholesale.filter(inCut) };
         const computed = finalizeStats(aggregateBills(sources, AppState.items || [], { fromMs: at }));
         const years = [...new Set([cut.month.slice(0, 4), cut.week.slice(0, 4)])].sort();
-        const { docs } = await FirebaseService.loadServerRateStatsFromYear(years[0]);
-        const stored = docs.filter(d => years.includes(String(d.year)));
-        const writes = planCarriedRebuild(stored, Object.fromEntries(Object.entries(computed).filter(([, d]) => years.includes(String(d.year)))), cut);
+        const fresh = Object.fromEntries(Object.entries(computed).filter(([, d]) => years.includes(String(d.year))));
+        // Each item's own year docs are read first, so a doc is never written over without its stored weeks and months
+        const itemIds = [...new Set(Object.values(fresh).map(d => d.itemId))];
+        const stored = (await Promise.all(itemIds.map(id => FirebaseService.loadRateStatsForItem(id))))
+            .flat().filter(d => years.includes(String(d.year)));
+        const writes = planCarriedRebuild(stored, fresh, cut);
         await FirebaseService.saveRateStats(writes);
         return writes.length;
     },

@@ -286,7 +286,8 @@ export function noteRateWrite(collKey, oldRec, newRec) {
         if (role !== 'owner' && role !== 'manager') return;
         const now = Date.now();
         const base = u.rollForwardWindow(0, now);
-        const edge = u.istDayStartMs(base.fromWeek);
+        // Any bill before this month: planStatsDelta keeps only the buckets older than the (carried-clamped) window
+        const edge = u.istMonthStartMs(u.istMonthKey(now));
         const times = [oldRec, newRec].map(r => (r ? eventTime(r) : NaN)).filter(t => Number.isFinite(t) && t !== Number.MAX_SAFE_INTEGER);
         if (!times.some(t => t < edge)) return;
         const items = AppState.items || [];
