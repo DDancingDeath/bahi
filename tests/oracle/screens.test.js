@@ -211,7 +211,7 @@ describe('Today › By bill type (T18): paid later, write-off, voided, wholesale
     specTest('T18')('todaySummary().channels == hand-worked split; each type adds up to its total', () => {
         const s = todaySummary({ bills: { purchase: copy(CH.purchases), wholesale: copy(CH.wholesaleSales), retail: copy(CH.retailSales) }, today: CH_NOW });
         expect(s.channels).toEqual(CH.expected);
-        Object.values(s.channels).forEach(c => expect(O.r2(c.cash + c.online + c.paidLater + c.writtenOff + c.due)).toBe(c.total));
+        Object.values(s.channels).forEach(c => expect(O.r2(c.cash + c.online + c.paidLater + c.writtenOff + c.due + c.diff)).toBe(c.total));
     });
 
     specTest('T18')('in the Purchases / Sales sheets: every part, the written-off line only where there is one', () => {

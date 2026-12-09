@@ -403,7 +403,8 @@ export const StatementsManager = {
         const tot = [
             ['ui.statements.t_sales', totals.sales, totals.salesCount], ['ui.statements.t_purchases', totals.purchases, totals.purchaseCount],
             ['ui.statements.t_expenses', totals.expenses], ['ui.statements.t_withdrawals', totals.withdrawals],
-            ['ui.statements.t_due_received', totals.dueReceived], ['ui.statements.t_due_paid', totals.duePaid]
+            ['ui.statements.t_due_received', totals.dueReceived], ['ui.statements.t_due_paid', totals.duePaid],
+            ...(totals.saleDiffs ? [['ui.statements.t_sale_diffs', totals.saleDiffs]] : []), ...(totals.purchaseDiffs ? [['ui.statements.t_purchase_diffs', totals.purchaseDiffs]] : [])
         ];
         // Totals first (owner, 8 Dec), then the rows
         const html = `<h3 class="st-title">${esc(title)}</h3>`
@@ -414,8 +415,8 @@ export const StatementsManager = {
         let share = [title, ...tot.map(([k, v]) => `${t(k)}: ${formatRupees(v)}`)].join('\n');
         // Today's totals have one home (Today); today's day book lists the bills only.
         if (isToday) share = [title, ...rows.map(r => [timeOf(r), this.kindLabel(r.kind), r.billNo, r.party, noteOf(r), formatRupees(r.amount)].filter(Boolean).join(' · '))].join('\n');
-        const csvHeader = [tc('ui.statements.date'), tc('ui.statements.time'), tc('ui.statements.what'), tc('ui.statements.bill_no'), tc('ui.insights.party'), tc('ui.statements.details'), tc('ui.money.amount'), tc('ui.statements.cash'), tc('ui.statements.online'), tc('ui.statements.due')];
-        const csvRows = rows.map(r => [csvDay(r.t), csvTime(r.t), this.kindLabel(r.kind, cl), r.billNo, r.party, noteOf(r, cl), r.amount, r.cash, r.online, r.due]);
+        const csvHeader = [tc('ui.statements.date'), tc('ui.statements.time'), tc('ui.statements.what'), tc('ui.statements.bill_no'), tc('ui.insights.party'), tc('ui.statements.details'), tc('ui.money.amount'), tc('ui.statements.cash'), tc('ui.statements.online'), tc('ui.statements.due'), tc('ui.statements.difference')];
+        const csvRows = rows.map(r => [csvDay(r.t), csvTime(r.t), this.kindLabel(r.kind, cl), r.billNo, r.party, noteOf(r, cl), r.amount, r.cash, r.online, r.due, r.diff || 0]);
         return { title, html, share, csvHeader, csvRows, period: { from: toLocalISODate(d), to: toLocalISODate(dLast) } };
     },
 
@@ -693,12 +694,12 @@ export const StatementsManager = {
         const csvHeader = [...ACCOUNTANT_COLUMNS];
         // Printed: per-entry totals first, then every CSV row in the CSV's columns and order (landscape).
         const col = (k) => csvHeader.indexOf(k);
-        const sumCols = ['bill_total', 'cash', 'online', 'due', 'payment_amount'];
+        const sumCols = ['bill_total', 'cash', 'online', 'due', 'difference', 'payment_amount'];
         // One row per entry, and per bill type for bills: sales and purchases are never added together
         const totalRows = groupTotals(csvRows, r => [r[col('entry')], r[col('bill_type')]].filter(Boolean).join(' · '), sumCols.map(col));
         const printHtml = `<h3 class="st-title">${esc(title)}</h3>${this.duesCaveat(sessions)}`
             + (csvRows.length
-                ? printTable(['entry', 'count', ...sumCols], totalRows, new Set([1, 2, 3, 4, 5, 6])) + '<p></p>'
+                ? printTable(['entry', 'count', ...sumCols], totalRows, new Set([1, 2, 3, 4, 5, 6, 7])) + '<p></p>'
                     + printTable(csvHeader, csvRows, new Set(sumCols.map(col)))
                 : `<p>${esc(t('ui.statements.nothing'))}</p>`);
         return { title, html, printHtml, landscape: true, share: `${title}\n${ready}`, csvHeader, csvRows, csvLang: 'en' };

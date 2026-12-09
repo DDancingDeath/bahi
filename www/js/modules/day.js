@@ -354,7 +354,7 @@ export const DayManager = {
             const k = CHANNELS[type];
             return `<section class="today-split" data-split="${esc(type)}">
                 <h3 class="section-title today-split-head"><span>${esc(t(BILL_KIND_KEYS[type]))}</span> <span class="tone-muted" id="todayCh${esc(k)}Count">${esc(tn('ui.today.bills_count', c.count))}</span> <strong class="today-split-total" id="todayCh${esc(k)}Total">${esc(moneyText(c.total))}</strong></h3>
-                <div class="panel">${line(k, 'Cash', 'ui.today.ch_cash', c.cash)}${line(k, 'Online', 'ui.today.ch_online', c.online)}${line(k, 'PaidLater', 'ui.today.ch_paid_later', c.paidLater)}${line(k, 'Due', 'ui.today.ch_due', c.due)}${c.writtenOff > 0 ? line(k, 'WrittenOff', 'ui.today.ch_written_off', c.writtenOff) : ''}</div>
+                <div class="panel">${line(k, 'Cash', 'ui.today.ch_cash', c.cash)}${line(k, 'Online', 'ui.today.ch_online', c.online)}${line(k, 'PaidLater', 'ui.today.ch_paid_later', c.paidLater)}${line(k, 'Due', 'ui.today.ch_due', c.due)}${c.writtenOff > 0 ? line(k, 'WrittenOff', 'ui.today.ch_written_off', c.writtenOff) : ''}${c.diff ? line(k, 'Diff', 'ui.today.ch_diff', c.diff) : ''}</div>
             </section>`;
         }).join('');
         const html = `${blocks}<p class="row-meta today-split-note">${esc(t('ui.today.split_note'))}</p>`;

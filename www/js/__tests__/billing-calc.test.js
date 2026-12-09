@@ -12,6 +12,7 @@ import {
 } from '../utils/calc/billing.js';
 import * as billing from '../utils/calc/billing.js';
 import { drawerDay } from '../utils/calc/cash.js';
+import { channelSplit } from '../utils/calc/today.js';
 
 describe('ROUNDING: one named policy per figure (MONEY-ROUND, #129)', () => {
     test('the owner\'s decision: every money amount a whole rupee, half-up', () => {
@@ -222,6 +223,18 @@ describe('BF-IGNORE: payment differences under the shop\'s amount are ignored (D
         expect(editIgnoreUnder(bill, { cash: 3014 }, 3019, 0)).toBe(0);
         expect(editIgnoreUnder(bill, same, 3020, 0)).toBe(0);
         expect(editIgnoreUnder(null, same, 3019, 5)).toBe(5);
+    });
+
+    test('Today by bill type (T18): cash + online + paid later + written off + due + differences = the total', () => {
+        const at = new Date(2026, 11, 9, 10).getTime();
+        const bills = [
+            { id: 'a', timestamp: at, total: 3019, payment: buildPaymentSplit({ online: 0, cash: 3015, due: 0 }, 3019, 5) },
+            { id: 'b', timestamp: at, total: 1000, payment: buildPaymentSplit({ online: 500, cash: 503, due: 0 }, 1000, 5) },
+            { id: 'c', timestamp: at, total: 400, payment: buildPaymentSplit({ online: 0, cash: 100, due: 300 }, 400, 5) }
+        ];
+        const c = channelSplit(bills);
+        expect(c.diff).toBe(1);
+        expect(c.cash + c.online + c.paidLater + c.writtenOff + c.due + c.diff).toBe(c.total);
     });
 
     test('the drawer counts the cash typed, not the total: ₹3,015 out for a ₹3,019 purchase, ₹3,023 in for a ₹3,019 sale', () => {

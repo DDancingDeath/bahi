@@ -14,7 +14,7 @@
  * @module utils/due-payments
  */
 
-import { isActiveBill, isOpeningRecord, outstandingDue, readPayment, round2 } from './money.js';
+import { billIgnoredDiff, isActiveBill, isOpeningRecord, outstandingDue, readPayment, round2 } from './money.js';
 import { parseAnyBillDate } from './dates.js';
 
 /** Bill type → collection key. */
@@ -126,9 +126,9 @@ export function saleTimePayment(bill) {
 /**
  * A bill's money in parts that add up to its total (T18, bill details): paid at
  * save (BILL-AT-SAVE), paid later (due payments recorded on the bill), written off
- * later, and the due still open (BILL-DUE).
+ * later, the due still open (BILL-DUE) and a difference ignored at the save (BILL-IGNORED, D-048).
  * @param {Rec} bill
- * @returns {{atSave: {cash: number, online: number}, later: {cash: number, online: number, total: number}, writtenOff: number, due: number}}
+ * @returns {{atSave: {cash: number, online: number}, later: {cash: number, online: number, total: number}, writtenOff: number, due: number, diff: number}}
  */
 export function paymentBreakdown(bill) {
     const atSave = saleTimePayment(bill);
@@ -145,7 +145,7 @@ export function paymentBreakdown(bill) {
     later.cash = round2(later.cash);
     later.online = round2(later.online);
     later.total = round2(later.cash + later.online);
-    return { atSave, later, writtenOff: round2(writtenOff), due: outstandingDue(bill) };
+    return { atSave, later, writtenOff: round2(writtenOff), due: outstandingDue(bill), diff: isActiveBill(bill) ? billIgnoredDiff(bill) : 0 };
 }
 
 /**

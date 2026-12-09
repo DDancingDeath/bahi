@@ -75,6 +75,20 @@ describe('statements close on their home figures', () => {
         expect(rows.map(r => r.t)).toEqual([...rows.map(r => r.t)].sort((a, b) => a - b));
     });
 
+    test('D-048: the day book totals and the accountant rows carry the differences ignored at the save', () => {
+        const at = DAY[0] + 3600000;
+        const src = {
+            purchases: [{ id: 'p', timestamp: at, grandTotal: 3019, payment: { cash: 3015, online: 0, due: 0, ignoredDiff: 4 } }],
+            retailSales: [{ id: 'r', timestamp: at, total: 1000, payment: { cash: 1003, online: 0, due: 0, ignoredDiff: -3 } }],
+            wholesaleSales: [], expenses: [], withdrawals: []
+        };
+        const { totals, rows } = dayBook(src, { from: DAY[0], to: DAY[1] });
+        expect([totals.purchaseDiffs, totals.saleDiffs]).toEqual([4, -3]);
+        rows.forEach(r => expect(r.cash + r.online + r.due + r.diff).toBe(r.amount));
+        const acc = accountantLines(src, { from: DAY[0], to: DAY[1] });
+        expect(acc.map(r => r.difference).sort()).toEqual([-3, 4]);
+    });
+
     test('party ledger (ST3) closes on Outstanding for every party (customers and suppliers)', () => {
         ['customer', 'supplier'].forEach(kind => {
             partyChoices(data, kind).forEach(p => {
@@ -781,7 +795,7 @@ describe('FY statement (ST7), the accountant CSV with expenses, and the month st
         doc.innerHTML = acc.html;
         const tables = doc.querySelectorAll('table');
         expect(tables.length).toBe(2);
-        expect([...tables[0].querySelectorAll('th')].map(th => th.textContent)).toEqual(['entry', 'count', 'bill_total', 'cash', 'online', 'due', 'payment_amount']);
+        expect([...tables[0].querySelectorAll('th')].map(th => th.textContent)).toEqual(['entry', 'count', 'bill_total', 'cash', 'online', 'due', 'difference', 'payment_amount']);
         expect([...tables[1].querySelectorAll('th')].map(th => th.textContent)).toEqual(cur.csvHeader);
         const body = [...tables[1].querySelectorAll('tbody tr')];
         expect(body.length).toBe(cur.csvRows.length);

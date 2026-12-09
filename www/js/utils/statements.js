@@ -48,13 +48,13 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
     /** @type {Array<DayRow>} */
     const rows = [];
     /** @type {Object<string, number>} */
-    const totals = { sales: 0, purchases: 0, expenses: 0, withdrawals: 0, dueReceived: 0, duePaid: 0, salesCount: 0, purchaseCount: 0 };
+    const totals = { sales: 0, purchases: 0, expenses: 0, withdrawals: 0, dueReceived: 0, duePaid: 0, saleDiffs: 0, purchaseDiffs: 0, salesCount: 0, purchaseCount: 0 };
     const addBills = (/** @type {?Array<Rec>|undefined} */ list, /** @type {string} */ kind) => billsInRange(list || [], from, to).forEach(b => {
         const p = saleTimePayment(b);
         const total = billTotal(b);
         const diff = billIgnoredDiff(b);
         rows.push({ t: timeOf(b), kind, billNo: billNo(b), party: partyOf(b), amount: total, cash: p.cash, online: p.online, due: round2(Math.max(0, total - diff - p.cash - p.online)), diff, note: '' });
-        if (kind === 'purchase') { totals.purchases += total; totals.purchaseCount++; } else { totals.sales += total; totals.salesCount++; }
+        if (kind === 'purchase') { totals.purchases += total; totals.purchaseDiffs += diff; totals.purchaseCount++; } else { totals.sales += total; totals.saleDiffs += diff; totals.salesCount++; }
     });
     addBills(src.purchases, 'purchase');
     addBills(src.retailSales, 'retail');
