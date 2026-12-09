@@ -212,7 +212,7 @@ export function buildBillShareText(bill, type, { copy = true, catalogue = null }
     const paid = p.payment.cash + p.payment.online;
     if (paid > 0) lines.push(`${t(kind === 'purchase' ? 'ui.bill.paid' : 'ui.bill.received')}: ${formatRupees(paid)}`);
     if (p.payment.due > 0) lines.push(`${t('ui.bill.due')}: ${formatRupees(p.payment.due)}`);
-    // Paid beyond the bill: kept as the party's advance (D-053)
+    // Paid beyond the bill: kept as the party's advance (D-072)
     else if (p.payment.due < 0) lines.push(t('ui.statements.advance', { amount: formatRupees(-p.payment.due) }));
     return lines.join('\n');
 }

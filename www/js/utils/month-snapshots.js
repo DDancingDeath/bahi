@@ -133,7 +133,7 @@ export function buildSnapshot(month, m, src, now = Date.now()) {
 
 /**
  * A snapshot built by an older calculation version (not stale): its figures are not known until it is
- * rebuilt (M2, D-057: "Rebuild history" in Money; before D-038 profit had no labour cut, before D-049 SAMPLE counted).
+ * rebuilt (M2, D-076: "Rebuild history" in Money; before D-038 profit had no labour cut, before D-049 SAMPLE counted).
  * @param {?Rec} doc
  */
 export const isOutdated = (doc) => !!doc && !doc.stale && !!doc.m && doc.v !== SNAPSHOT_VERSION;
@@ -142,7 +142,7 @@ export const isOutdated = (doc) => !!doc && !doc.stale && !!doc.m && doc.v !== S
  * M15-SINCE (F10): net worth now against the one kept with a month's snapshot (`m.W`, worked out when the
  * snapshot was saved, at `m.Wt`). `from` is the day that worth was true; saved on a month's last day it
  * reads as the next month's 1st ("since 1 Dec"). W is kept only with the drawer counted (`m.Wd`, the drawer
- * then, M2, D-057); when the drawer is not known now, both sides leave it out (W − Wd), so a count arriving or
+ * then, M2, D-076); when the drawer is not known now, both sides leave it out (W − Wd), so a count arriving or
  * getting old never moves it.
  * @param {?Rec} doc the snapshot (usually last month's)
  * @param {?number} worth M15 now

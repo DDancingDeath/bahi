@@ -599,7 +599,7 @@ export const StatementsManager = {
         const title = `${t('ui.statements.party')} · ${l.name}`;
         // The year on each date only when the period spans two years (ST-12)
         const year = r.first.slice(0, 4) !== r.last.slice(0, 4);
-        // Below 0 the party has paid ahead: an advance, never "to receive" (D-053)
+        // Below 0 the party has paid ahead: an advance, never "to receive" (D-072)
         const word = (v, wl) => t(v < -0.005 ? 'ui.statements.advance' : this.partyKind === 'supplier' ? 'ui.statements.to_pay' : 'ui.statements.to_receive', { amount: formatRupees(Math.abs(v)) }, wl);
         const soldKey = this.partyKind === 'supplier' ? 'ui.statements.bought_col' : 'ui.statements.sold_col';
         const soldLabel = esc(t(soldKey));
@@ -619,7 +619,7 @@ export const StatementsManager = {
         const hero = (extra, mark = '') => `<div class="hero st-balance"><div class="hero-cap">${esc(t('ui.statements.k_closing_balance'))} · ${esc(period)}${mark}</div><div class="hero-fig display-num" data-metric-export="O4">${esc(word(l.closing))}</div>${extra}</div>`;
         // Internal checks stay on this screen, never on the customer's copy (ST-3): the Dues check only when the period reaches today
         const toToday = r.to >= Date.now();
-        // The same basis as Dues: Σ BILL-DUE less the party's advances (D-053)
+        // The same basis as Dues: Σ BILL-DUE less the party's advances (D-072)
         const matches = Math.abs(l.closing - (l.due - l.advance)) <= 1;
         // Matching: a small ✓ on the caption; only a difference gets a warning line
         const tick = toToday && matches ? ` <span class="tone-pos st-match" title="${esc(t('ui.statements.matches_outstanding'))}">${icon('check', 'i-sm')}<span class="sr-only">${esc(t('ui.statements.matches_outstanding'))}</span></span>` : '';

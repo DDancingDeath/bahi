@@ -1,5 +1,5 @@
 /**
- * M5 (calc review 9 Dec, D-057): rate trends stay in line when an older bill is edited or voided, without a
+ * M5 (calc review 9 Dec, D-076): rate trends stay in line when an older bill is edited or voided, without a
  * rebuild or bill reads; the month carried over from the old app is rebuilt with this app's bills since the cut.
  */
 import {

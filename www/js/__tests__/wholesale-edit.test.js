@@ -74,7 +74,7 @@ test('the saved sale opens in the form with its lines, party and payment; Cancel
     expect(WholesaleSalesManager.getEditingSale()).toBeNull();
 });
 
-test('a changed rate is saved as an edit with its reason and new total; the cash received stays (D-053)', async () => {
+test('a changed rate is saved as an edit with its reason and new total; the cash received stays (D-072)', async () => {
     WholesaleSalesManager.openEditor(SALE);
     WholesaleSalesManager.setLineRate(0, 42);
     // ₹20 left: the cash already received is never raised to the new total (the split check is BillChecksUI's)

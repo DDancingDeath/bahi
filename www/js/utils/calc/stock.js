@@ -145,7 +145,7 @@ export function adjustItemStock(entry) {
 /**
  * S5: value of a stock adjustment on its history card: the kg it changed × its own
  * rate, else the item's current average rate. A "set" is valued by its change
- * (newStock − previousStock, D-054), never the whole stock. null when the change
+ * (newStock − previousStock, D-073), never the whole stock. null when the change
  * is not recorded or no rate is known.
  * @param {Rec} adj stock adjustment
  * @param {Object<string, {rate: number}>} stock current stock (by item id, legacy: name)

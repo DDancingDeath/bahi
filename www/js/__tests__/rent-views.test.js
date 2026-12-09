@@ -224,7 +224,7 @@ test('propertyRows: A–Z, units let (active lease or the unit\'s leaseId), and 
 });
 
 
-describe('M9 / D-055: removing a vacant unit keeps its former tenant\'s dues', () => {
+describe('M9 / D-074: removing a vacant unit keeps its former tenant\'s dues', () => {
     test('Outstanding still holds ₹5,000 owed on a removed unit; it is not counted as a unit and not listed', () => {
         const data = {
             properties: [{ id: 'P1', name: 'Block A' }],

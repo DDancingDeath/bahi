@@ -1921,7 +1921,7 @@ const BillingManager = {
             const labourTick = document.getElementById('autoLaborCharge');
             if (labourTick) labourTick.checked = labour > 0;
             if (labour && labourBox) labourBox.value = labour;
-            // Labour typed by hand (its saved working doesn't give it) stays as typed; else it follows the heavy bags (D-053)
+            // Labour typed by hand (its saved working doesn't give it) stays as typed; else it follows the heavy bags (D-072)
             if (labourBox) {
                 if (labour > 0 && !labourWorkingParts(bill.laborCalc, labour)) labourBox.dataset.manuallySet = 'true';
                 else delete labourBox.dataset.manuallySet;
@@ -1938,7 +1938,7 @@ const BillingManager = {
                 showAmount(document.getElementById('cashPayment'), paid.cash);
                 document.getElementById('cashCheckbox').checked = true;
             }
-            // An advance is a due below 0 (D-053)
+            // An advance is a due below 0 (D-072)
             if (paid.due !== 0) {
                 showAmount(document.getElementById('dueAmount'), paid.due);
                 document.getElementById('dueCheckbox').checked = true;
@@ -2075,7 +2075,7 @@ const BillingManager = {
                     cashPayment: split.cash,
                     payment: buildPaymentSplit(split, grandTotal, editIgnoreUnder(bill, split, grandTotal, ignoreDiffUnder(AppState.settings?.checkThresholds)))
                 };
-                // "Cleared" follows the new due (D-053)
+                // "Cleared" follows the new due (D-072)
                 const updatedBill = withClearedFromDue({
                     ...bill,
                     ...money,

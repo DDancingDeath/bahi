@@ -176,7 +176,7 @@ describe('FirebaseService.calculateStock - chronological replay', () => {
         // Chronological replay:
         //   t=1000  purchase 10 @ 100  -> qty=10, value=1000
         //   t=2000  sale 3 @ avg(100)  -> qty=7,  value=700
-        //   t=3000  set 20 @ 200       -> qty=20, value=700 + 13 × 200 = 3300 (D-054: only the kg added at 200)
+        //   t=3000  set 20 @ 200       -> qty=20, value=700 + 13 × 200 = 3300 (D-073: only the kg added at 200)
         //   t=4000  purchase 5 @ 300   -> qty=25, value=4800
         //   t=5000  remove 2 (2/25=8%) -> qty=23, value=4416
         expect(stock[ITEM.id].quantity).toBe(23);

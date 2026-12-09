@@ -116,7 +116,7 @@ describe('adjustment form and history (S1, S2, S5)', () => {
         expect(adjustItemStock(undefined)).toEqual({ quantity: 0, avgRate: null });
     });
 
-    test('M10 (D-054): a "Set" card is valued by its change, not the whole stock', () => {
+    test('M10 (D-073): a "Set" card is valued by its change, not the whole stock', () => {
         const stock = { w: { rate: 20 } };
         expect(adjustmentValue({ itemId: 'w', adjustType: 'set', quantity: 110, previousStock: 100, newStock: 110 }, stock)).toMatchObject({ value: 200, rounded: 200 });
         expect(adjustmentValue({ itemId: 'w', adjustType: 'set', quantity: 95, rate: 20, previousStock: 100, newStock: 95 }, stock)).toMatchObject({ value: -100 });

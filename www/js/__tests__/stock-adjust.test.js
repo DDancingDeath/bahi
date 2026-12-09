@@ -132,7 +132,7 @@ describe('StockManager.applyStockAdjustment', () => {
         expect(saved.reason).toMatch(/Damaged/);
     });
 
-    test('H4 (D-054): "Add" with the cost box empty saves the average cost now, as Reverse and Stock count do', async () => {
+    test('H4 (D-073): "Add" with the cost box empty saves the average cost now, as Reverse and Stock count do', async () => {
         fill('add', '5', 'count');
         await StockManager.applyStockAdjustment();
         expect(FirebaseService.startSaveStockAdjustment.mock.calls[0][0]).toMatchObject({ adjustType: 'add', quantity: 5, rate: 50 });

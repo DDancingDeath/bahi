@@ -469,7 +469,7 @@ const PurchaseManager = {
             const suggested = autoLabour(AppState.settings, heavyPacketsCount);
             
             // An edit keeps the bill's labour while its heavy bags are as saved, and follows them as a new bill does
-            // when they change (D-053); labour typed by hand stays
+            // when they change (D-072); labour typed by hand stays
             const editing = this.billingManager?.editingBillIndex !== undefined;
             const asSaved = editing && heavyPacketsCount === this.editLabourBags;
             if (laborChargesInput && !laborChargesInput.dataset.manuallySet) {

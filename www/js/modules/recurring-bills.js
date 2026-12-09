@@ -532,7 +532,7 @@ export async function saveEdit() {
     }, 'msg.rbills.saved');
 }
 
-/** Owner and managers: a stopped bill comes back from this month's bill; the bills while it was stopped are entered as 0 (D-055). */
+/** Owner and managers: a stopped bill comes back from this month's bill; the bills while it was stopped are entered as 0 (D-074). */
 export async function restart() {
     const it = openItem();
     if (!it || it.active !== false || !canManage() || Helpers.isBusy('rbills.restart')) return;

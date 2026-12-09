@@ -378,7 +378,7 @@ export function usualAmountKeeps(item, from, today) {
 }
 
 /**
- * Start again (RB-1, D-055): bills are due again from the period that holds this month; each period
+ * Start again (RB-1, D-074): bills are due again from the period that holds this month; each period
  * while it was stopped (after `endMonth`, before that one) with no bill entered gets a bill of 0, so
  * the stopped months are not due and never overdue.
  * @param {BillItem} item the stopped item

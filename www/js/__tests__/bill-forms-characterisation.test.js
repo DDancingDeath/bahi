@@ -285,7 +285,7 @@ describe('purchase form', () => {
         setVal('cashPayment', 2000);
         PurchaseManager.updatePaymentTotal();
         expect(text('purchaseSplitRemaining')).toBe('₹53 extra');
-        // D-053 (M14): Rest → Due keeps the extra as the supplier's advance, a due below 0
+        // D-072 (M14): Rest → Due keeps the extra as the supplier's advance, a due below 0
         PurchaseManager.putRestInDue();
         expect($('dueAmount').value).toBe('-53');
         expect(text('purchaseSplitRemaining')).toBe('₹53 advance');
@@ -415,7 +415,7 @@ describe('retail sale form', () => {
         await buildSale();
         setVal('saleCashPayment', 3000);
         RetailSaleManager.putRestInDue();
-        // D-053 (M14): the extra is kept as the customer's advance, a due below 0
+        // D-072 (M14): the extra is kept as the customer's advance, a due below 0
         expect($('saleDueAmount').value).toBe('-247');
         expect(text('saleSplitRemaining')).toBe('₹247 advance');
     });
@@ -562,7 +562,7 @@ describe('wholesale sale form', () => {
         setVal('wholesaleCashPayment', 800);
         WholesaleSalesManager.updatePaymentTotal();
         expect(text('wholesaleSplitRemaining')).toBe('₹94 extra');
-        // D-053 (M14): Rest → Due keeps the extra as the customer's advance, a due below 0
+        // D-072 (M14): Rest → Due keeps the extra as the customer's advance, a due below 0
         WholesaleSalesManager.putRestInDue();
         expect($('wholesaleDueAmount').value).toBe('-94');
         expect(text('wholesaleSplitRemaining')).toBe('₹94 advance');

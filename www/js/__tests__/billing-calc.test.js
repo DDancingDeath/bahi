@@ -160,7 +160,7 @@ describe('BF-PAID, BF-SAVE, BF-FILL: the payment split', () => {
         expect(prefillPayment('online', 706)).toEqual({ online: 706, cash: '0', due: '0' });
         expect(prefillPayment('due', 99.4)).toEqual({ online: '0', cash: '0', due: 99 });
     });
-    test('Rest → Due: what is left in paise; more than the total paid is kept as an advance (D-053, M14)', () => {
+    test('Rest → Due: what is left in paise; more than the total paid is kept as an advance (D-072, M14)', () => {
         expect(restInDue(1945.75, { cash: 1000.4, online: 500.35 })).toEqual({ ok: true, due: 445, dueTicked: true, advance: 0 });
         expect(restInDue(100, { cash: 100, online: 0 })).toEqual({ ok: true, due: 0, dueTicked: false, advance: 0 });
         expect(restInDue(1953, { cash: 2000, online: 6 })).toEqual({ ok: true, due: -53, dueTicked: true, advance: 53 });
@@ -329,7 +329,7 @@ describe('BF-SAVE on an edited bill (#129 review)', () => {
     });
 });
 
-describe('D-053: editing a bill never moves money already received (H1: billing BA-01/02/04/09, B1–B3, money-B #1, today-A #1, dues-A DA-3)', () => {
+describe('D-072: editing a bill never moves money already received (H1: billing BA-01/02/04/09, B1–B3, money-B #1, today-A #1, dues-A DA-3)', () => {
     const at = new Date(2026, 11, 8, 10).getTime();
     const later = new Date(2026, 11, 9, 10).getTime();
 

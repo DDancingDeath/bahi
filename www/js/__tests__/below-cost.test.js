@@ -82,7 +82,7 @@ describe('I8-DOUBT: no precise loss when the cost is doubtful', () => {
         expect(soldOut.uncertain.map(u => [u.times, u.reason])).toEqual([[1, 'doubtful-rate']]);
         const set = run({ purchases: [typo], retailSales: [sale('s5', 5, 1)], stockAdjustments: [{ id: 'a', timestamp: at(3), itemId: 'dal', itemName: 'Moong dal', adjustType: 'set', reasonCode: 'opening', quantity: 30, rate: 100 }] });
         expect(set.sure.map(s => s.lost)).toEqual([4]);
-        // D-054: a count with a rate prices only kg added, so the doubtful cost stays in doubt
+        // D-073: a count with a rate prices only kg added, so the doubtful cost stays in doubt
         const count = run({ purchases: [typo], retailSales: [sale('s5', 5, 1)], stockAdjustments: [{ id: 'a', timestamp: at(3), itemId: 'dal', itemName: 'Moong dal', adjustType: 'set', reasonCode: 'count', quantity: 30, rate: 100 }] });
         expect(count.sure).toEqual([]);
         expect(set.uncertain).toEqual([]);

@@ -29,7 +29,7 @@ export function unitRows({ properties = [], units = [], leases = [], tenants = [
     const tenantsById = new Map(tenants.map(x => [x.id, x]));
     const leaseByUnit = new Map(leases.filter(l => l.status === 'active').map(l => [l.unitId, l]));
     // A removed unit stays as a row (`archived`) while a former tenant still owes on it, or it has a charge this month,
-    // so its dues and this month's money stay in RENT-9 (D-055)
+    // so its dues and this month's money stay in RENT-9 (D-074)
     const owing = (u) => charges.some(c => c.unitId === u.id && c.month <= month && (chargeDue(c) > 0 || c.month === month));
     return units.filter(u => !u.archived || owing(u)).map(u => {
         const lease = u.archived ? null : leaseByUnit.get(u.id) || null;

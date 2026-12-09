@@ -203,14 +203,14 @@ describe('audit 2026-12-08', () => {
         expect(workerLedger(left, '2026-12').balance).toBe(3871);
         expect(payBeforeLeaving(pays)).toBe(10000);
         expect(payBeforeLeaving([{ from: '2026-09', amount: 10000 }, { from: '2026-11', amount: 0 }])).toBe(10000);
-        // Joined and left in the same month: only the days D … L at the full pay (D-055)
+        // Joined and left in the same month: only the days D … L at the full pay (D-074)
         const joined = { ...w, startMonth: '2026-11', pays: joinPays('2026-11-16', 9000) };
         expect(startDayOf(joined)).toBe(16);
         expect(leavePays(joined, '2026-11-20')).toEqual([{ from: '2026-11', amount: 1500 }, { from: '2026-12', amount: 0 }]);
         expect(leavePays(joined, '2026-11-30')).toEqual([{ from: '2026-11', amount: 4500 }, { from: '2026-12', amount: 0 }]);
     });
 
-    test('M7 / D-055: ₹30,000 a month, joined 16 Sep, left 20 Sep → ₹5,000; joined 16 Apr, left 25 Apr → ₹10,000', () => {
+    test('M7 / D-074: ₹30,000 a month, joined 16 Sep, left 20 Sep → ₹5,000; joined 16 Apr, left 25 Apr → ₹10,000', () => {
         const sep = { name: 'M', startMonth: '2026-09', active: true, pays: joinPays('2026-09-16', 30000), entries: [] };
         expect(leavePays(sep, '2026-09-20')).toEqual([{ from: '2026-09', amount: 5000 }, { from: '2026-10', amount: 0 }]);
         expect(workerLedger({ ...sep, active: false, pays: leavePays(sep, '2026-09-20') }, '2026-10').balance).toBe(5000);

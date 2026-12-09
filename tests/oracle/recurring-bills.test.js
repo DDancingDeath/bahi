@@ -505,7 +505,7 @@ describe('RB-13 phone reminders (2026-12-08): 3 days before and overdue, once pe
     });
 });
 
-describe('M8 / D-055: Start again brings back only the bills from the restart on', () => {
+describe('M8 / D-074: Start again brings back only the bills from the restart on', () => {
     const pay = (period, amount, date) => ({ id: `p${period}`, kind: 'pay', period, date, amount, mode: 'cash' });
     const stopped = () => ({
         id: 'e1', name: 'Electricity', cadence: 1, dueDay: 10, startMonth: '2026-01', expected: 3000, active: false, endMonth: '2026-02', entries: [pay('2026-01', 3000, '2026-01-08'), pay('2026-02', 3000, '2026-02-08')]

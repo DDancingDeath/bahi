@@ -195,7 +195,7 @@ function billEntries(b) {
         balance -= amount;
         last = Math.max(last, at);
     });
-    // D-053: every bill closes on its stored due (BILL-DUE, signed: below 0 is an advance), as Dues reads it.
+    // D-072: every bill closes on its stored due (BILL-DUE, signed: below 0 is an advance), as Dues reads it.
     // What the bill's figures leave unexplained (an old bill saved short or over with due 0) is a difference at the bill.
     const stored = readPayment(b).due;
     const gap = round2(balance - stored);
@@ -277,7 +277,7 @@ export function yearStatement(m, { dues = null } = {}) {
  * @param {{from?: number, to?: number, scope?: ?('retail'|'wholesale')}} [range] opening = the balance of every entry before `from` (ST3-OPEN);
  *   scope: customers' retail or wholesale bills only, as the Dues list the ledger was opened from (none: both)
  * @returns {{name: string, opening: number, rows: Array<Rec>, closing: number, due: number, advance: number, count: number, phone: string}}
- *   due = Σ BILL-DUE of the party's bills (Outstanding's figure) and advance = Σ of their advances (a stored due below 0, D-053),
+ *   due = Σ BILL-DUE of the party's bills (Outstanding's figure) and advance = Σ of their advances (a stored due below 0, D-072),
  *   so `closing` = due − advance; phone = the WhatsApp number saved on the party's newest bill that has one ('' when none; stays on this phone)
  */
 export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infinity, scope = null } = {}) {

@@ -398,7 +398,7 @@ function paymentIssues(draft, thresholds) {
             out.push(issue('payment-split', 'payment', 'block', en, hi));
         }
     }
-    // AC3 (D-053): an edit never takes cash / online below what was received (paid) on the bill later
+    // AC3 (D-072): an edit never takes cash / online below what was received (paid) on the bill later
     const below = draft.isEdit ? editBelowLaterPayments(draft.editingBill, { cash, online }) : null;
     if (below) {
         const key = below.leg === 'cash' ? 'msg.money.below_later_cash' : 'msg.money.below_later_online';

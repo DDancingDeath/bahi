@@ -101,7 +101,7 @@ export function entryTime(entry) {
 }
 
 /**
- * The cash / online / written-off parts of each `payments[]` entry of a bill (D-053). Entries saved
+ * The cash / online / written-off parts of each `payments[]` entry of a bill (D-072). Entries saved
  * with `amount` only (before #107) count as cash while the bill's cash holds them; an old-app bill
  * that added such a payment to `payment.online` instead has the rest counted as online, so the
  * payment is counted once, on the leg that holds it.

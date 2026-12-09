@@ -1404,7 +1404,7 @@ export function accountEntry({ name, balance, type, asOf, book, at, adj, upi } =
     if (day && day <= today) entry.asOf = day;
     if (book && entry.asOf && entry.type === 'asset') {
         entry.book = true;
-        // BANK-UPI (D-054): the one book that online money goes to
+        // BANK-UPI (D-073): the one book that online money goes to
         if (upi) entry.upi = true;
         if (typeof at === 'number' && Number.isFinite(at) && toLocalISODate(new Date(at)) === entry.asOf) entry.at = Math.round(at);
         const list = bookAdjustments(adj).slice(-MAX_BANK_ADJUSTMENTS).map(a => (a.at === null ? { d: a.day, b: a.balance } : { d: a.day, b: a.balance, t: a.at }));
@@ -1517,7 +1517,7 @@ export function bookBoundary(day, at = null) {
 
 /**
  * When an expense or withdrawal happened (BANK-2): its save time when that falls on its day, else the
- * day's start (local midnight), also when its `date` carries a clock time: a back-dated entry (M3, D-057)
+ * day's start (local midnight), also when its `date` carries a clock time: a back-dated entry (M3, D-076)
  * comes before an opening or balance adjustment saved on that day, and counts after one of an earlier day.
  * @param {?Rec|undefined} rec {date, timestamp}
  * @returns {?number}
@@ -1617,7 +1617,7 @@ export function bookAdjustment(account, balance, day, { today, now }) {
 }
 
 /**
- * BANK-UPI (D-054): the one bank book that online money (BANK-2) goes to, so nothing counts twice: the book
+ * BANK-UPI (D-073): the one bank book that online money (BANK-2) goes to, so nothing counts twice: the book
  * marked `upi`, else the first one opened (the book that has carried it so far; then by name). The other books keep their opening and "adjust balance"
  * entries only. `choose` asks the owner to pick one: more than one book and not exactly one marked.
  * @param {?Array<{id: string, name?: string, asOf?: ?string, at?: ?number, book?: boolean, upi?: boolean}>} list accountsList()

@@ -124,7 +124,7 @@ const compactYearDoc = (d) => {
 
 export const RateTrendsManager = {
     /**
-     * M5 (D-057), Money's "Rebuild history" (owner, full history loaded): the month and week the old app's
+     * M5 (D-076), Money's "Rebuild history" (owner, full history loaded): the month and week the old app's
      * history was carried over in hold the carried part plus this app's bills from the cut (planCarriedRebuild).
      * A few reads (the meta and the cut's year docs) and one write per item that changes.
      * @returns {Promise<number>} docs written

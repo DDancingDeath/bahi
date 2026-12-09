@@ -430,7 +430,7 @@ export class Helpers {
         const el = typeof document !== 'undefined' ? document.getElementById(elementId) : null;
         if (!el || !check) return;
         const row = /** @type {?HTMLElement} */ (el.closest('.pay-rest'));
-        // An advance (a due below 0, D-053) stays in sight even when the split adds up
+        // An advance (a due below 0, D-072) stays in sight even when the split adds up
         const kept = check.ok && advance > 0;
         if (row) row.hidden = !!check.ok && !kept;
         const amount = formatAmount(Math.abs(check.difference), { exact: true });

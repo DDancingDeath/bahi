@@ -792,7 +792,7 @@ export function validatePaymentSplit(total, { cash = 0, online = 0, due = 0 } = 
 
 /**
  * BF-FILL: Rest → Due puts what is not paid yet (total − cash − online) in Due. When more than the
- * total is paid, the extra is kept as the party's advance: a due below 0 (BF-ADVANCE, D-053).
+ * total is paid, the extra is kept as the party's advance: a due below 0 (BF-ADVANCE, D-072).
  * @param {number} total - bill total
  * @param {{cash: number, online: number}} split
  * @returns {{ok: true, due: number, dueTicked: boolean, advance: number}}
@@ -836,7 +836,7 @@ export function settleSplit(typed, target, prefer = []) {
 }
 
 /**
- * BF-SAVE on an edited bill (#129, D-053): the typed cash / online / due in
+ * BF-SAVE on an edited bill (#129, D-072): the typed cash / online / due in
  * ROUNDING.payment. Only a paise remainder is settled: when they add up to the
  * new total within less than ₹1, or to the bill's stored total while the new
  * total is less than ₹1 from it (an unchanged split of a bill saved with paise),
@@ -859,7 +859,7 @@ export function editedPaymentSplit(typed, total, storedTotal) {
 }
 
 /**
- * AC3 on an edit (D-053): cash / online on the bill may not go below what was received (paid) later
+ * AC3 on an edit (D-072): cash / online on the bill may not go below what was received (paid) later
  * on it (`payments[]`), or the money already counted on those days would no longer add up.
  * @param {?Bill} bill - the bill as saved
  * @param {{cash?: number, online?: number}} split - as it will be saved
@@ -875,7 +875,7 @@ export function editBelowLaterPayments(bill, split) {
 }
 
 /**
- * BILL-CLEARED on an edit (D-053): "cleared" follows the new due. A cleared bill whose edit raises
+ * BILL-CLEARED on an edit (D-072): "cleared" follows the new due. A cleared bill whose edit raises
  * what it owes is open again (its cleared fields removed); one whose due the edit did not raise keeps
  * how it was closed (an old bill cleared with its due still stored stays cleared).
  * @param {Rec} bill - the bill as it will be saved (its new `payment`)

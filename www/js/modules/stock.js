@@ -877,7 +877,7 @@ export class StockManager {
         }
 
         const currentStock = AppState.stock[item.id]?.quantity || 0;
-        // H4 (D-054): kg added with the cost box empty cost the average cost now (else the last
+        // H4 (D-073): kg added with the cost box empty cost the average cost now (else the last
         // purchase rate, else the catalogue rate), as Reverse and Stock count do, never ₹0
         const addsKg = adjustType === 'add' || (adjustType === 'set' && quantity > currentStock);
         const rate = typedRate > 0 || !addsKg ? typedRate : this.restockRate(item);

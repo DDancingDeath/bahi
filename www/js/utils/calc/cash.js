@@ -65,7 +65,7 @@ export function dayBounds(date) {
 }
 
 /**
- * SESSION-WINDOW (M1, D-057): the time a cash session's drawer figures cover. From its day's local midnight,
+ * SESSION-WINDOW (M1, D-076): the time a cash session's drawer figures cover. From its day's local midnight,
  * or from the previous session's close when that was later (a day closed at 00:30 keeps what came before then);
  * to the next midnight, or to its close when it closed later, or (`live`, the open session on this phone) to now
  * while it is still open past midnight. Bills and "No bill" entries saved while it was open belong to it, once.

@@ -106,7 +106,7 @@ export const MoneyWorthAccounts = {
             wholesaleSales: AppState.salesHistory, retailSales: AppState.retailSalesHistory, purchases: AppState.purchaseHistory,
             expenses: AppState.expensesHistory, withdrawals: AppState.withdrawalsHistory, sessions: parts.flatMap(p => p.list)
         };
-        // BANK-UPI (D-054): online money goes to one book only, so two "Bank, with UPI" accounts never count it twice
+        // BANK-UPI (D-073): online money goes to one book only, so two "Bank, with UPI" accounts never count it twice
         const book = bankBook(a, src, end, { online: a.id === upiBook(this.sharedAccounts.list).id });
         return book ? { state: 'ready', ...book } : null;
     },
@@ -238,7 +238,7 @@ export const MoneyWorthAccounts = {
         this.render();
     },
 
-    /** BANK-UPI (D-054): marks the book online money goes to; the other books lose the mark. */
+    /** BANK-UPI (D-073): marks the book online money goes to; the other books lose the mark. */
     setUpiAccount(id) {
         const map = this.sharedAccounts.map || {};
         if (!this.canEditAccounts() || this.sharedAccounts.state !== 'ready' || !map[id]?.book) return;
@@ -447,7 +447,7 @@ export const MoneyWorthAccounts = {
                 : list.length
                     ? list.map(accRow).join('')
                     : emptyState({ icon: 'card', title: t('ui.money.no_accounts') }));
-        // BANK-UPI (D-054): with more than one "Bank, with UPI", one line says (and lets the owner choose) where online money goes
+        // BANK-UPI (D-073): with more than one "Bank, with UPI", one line says (and lets the owner choose) where online money goes
         const upi = list ? upiBook(list) : null;
         const books = list ? list.filter(a => a.book) : [];
         this.html('moneyUpiChoice', seeAccounts && upi && upi.books > 1

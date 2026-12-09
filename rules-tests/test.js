@@ -1175,7 +1175,7 @@ function defineSuite(prefix) {
         await assertFails(doc('manager1').set({ accounts: { a3: { ...book, at: 'now' } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertFails(doc('manager1').set({ accounts: { a3: { ...book, adj: Array.from({ length: 25 }, () => ({ d: '2026-12-09', b: 1 })) } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertFails(doc('manager1').set({ accounts: { a3: { ...book, adj: { d: '2026-12-09' } } }, ...stamp('manager1', 'a3') }, { merge: true }));
-        // BANK-UPI (D-054): the book online money goes to carries upi: true, nothing else
+        // BANK-UPI (D-073): the book online money goes to carries upi: true, nothing else
         await assertSucceeds(doc('manager1').set({ accounts: { a3: { ...book, upi: true } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertFails(doc('manager1').set({ accounts: { a3: { ...book, upi: 'yes' } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await assertSucceeds(doc('manager1').set({ accounts: { a3: FieldValue.delete() }, ...stamp('manager1', 'a3') }, { merge: true }));
@@ -2661,7 +2661,7 @@ function defineSuite(prefix) {
         }
     });
 
-    t('bill create (D-053): money beyond the total is kept as an advance, a due below 0', async () => {
+    t('bill create (D-072): money beyond the total is kept as an advance, a due below 0', async () => {
         for (const coll of bills) {
             const c = as('staff1').collection(coll);
             const bill = (payment) => ({ userId: 'staff1', total: 1000, payment, clientVersion: 3, createdAt: serverTimestamp(), timestamp: Date.now() });
@@ -2671,7 +2671,7 @@ function defineSuite(prefix) {
         }
     });
 
-    t('bill edit (D-053): a cleared bill that owes again after an edit is open again; it is never un-cleared otherwise', async () => {
+    t('bill edit (D-072): a cleared bill that owes again after an edit is open again; it is never un-cleared otherwise', async () => {
         for (const coll of bills) {
             const done = { userId: 'staff1', total: 1000, items: [], payment: { online: 0, cash: 1000, due: 0, total: 1000 },
                 cleared: true, clearedAt: 'x', clearedBy: 'staff1', clearedByName: 'S', clientVersion: 3, ...fresh() };

@@ -417,7 +417,7 @@ export class WholesaleSalesManager {
         const paid = readPayment(bill);
         [['wholesaleOnlinePayment', 'wholesaleOnlineCheckbox', paid.online], ['wholesaleCashPayment', 'wholesaleCashCheckbox', paid.cash],
             ['wholesaleDueAmount', 'wholesaleDueCheckbox', paid.due]].forEach(([inputId, boxId, value]) => {
-            // An advance is a due below 0 (D-053)
+            // An advance is a due below 0 (D-072)
             if (!value) return;
             showAmount(/** @type {?HTMLInputElement} */ (document.getElementById(inputId)), value);
             const box = /** @type {?HTMLInputElement} */ (document.getElementById(boxId));
@@ -516,7 +516,7 @@ export class WholesaleSalesManager {
                 cashPayment: split.cash,
                 payment: buildPaymentSplit(split, total, editIgnoreUnder(bill, split, total, ignoreDiffUnder(AppState.settings?.checkThresholds)))
             };
-            // "Cleared" follows the new due (D-053)
+            // "Cleared" follows the new due (D-072)
             const updated = withClearedFromDue({
                 ...bill,
                 ...money,

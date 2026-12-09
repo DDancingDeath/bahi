@@ -458,7 +458,7 @@ export function planRollForward(computed, stored, { fromMonth, fromWeek, fromYea
 }
 
 // ---------------------------------------------------------------------------
-// A change to an older bill (M5, D-057): no bill reads, no rebuild
+// A change to an older bill (M5, D-076): no bill reads, no rebuild
 // ---------------------------------------------------------------------------
 
 const rawSection = (/** @type {?Rec|undefined} */ s) => (s && s.kg > 0 ? [s.kg, s.amount, s.min, s.max, s.bills || 0] : [0, 0, null, null, 0]);

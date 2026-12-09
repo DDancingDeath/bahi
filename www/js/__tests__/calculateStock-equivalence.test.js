@@ -225,7 +225,7 @@ async function referenceCalculateStock() {
                     } else if (adjRate > 0 && (adj.reasonCode === 'opening' || prevQty <= 0)) {
                         stock[key].totalValue = newQty * adjRate;
                     } else if (adjRate > 0 && newQty > prevQty) {
-                        // D-054: the rate is the cost of the kg added; the stock on hand keeps its average
+                        // D-073: the rate is the cost of the kg added; the stock on hand keeps its average
                         const avg = prevQty > 0 && prevTotal > 0 ? prevTotal / prevQty : 0;
                         stock[key].totalValue = prevQty * avg + (newQty - prevQty) * adjRate;
                     } else if (adjRate > 0) {

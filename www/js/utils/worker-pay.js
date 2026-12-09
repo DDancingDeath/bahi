@@ -175,7 +175,7 @@ export function startDayOf(worker) {
  * WP-13: pay steps of a member whose last day worked is `lastDay`: the month's days up to it
  * (the whole month on its last day), then 0. Later steps are replaced. Joined on day D after the
  * 1st of that same month (`startDay`, else `startDayOf`): only days D … L at the full monthly
- * pay (D-055; ₹30,000, 16–20 Sep → ₹5,000).
+ * pay (D-074; ₹30,000, 16–20 Sep → ₹5,000).
  * @param {Worker} worker
  * @param {string} lastDay 'YYYY-MM-DD'
  * @param {number} [startDay]

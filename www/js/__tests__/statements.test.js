@@ -701,7 +701,7 @@ describe('party ledger for a period (ST-1, ST-3)', () => {
         expect(pageSlices(11, { first: 3, rest: 4 })).toEqual([[0, 3], [3, 7], [7, 11]]);
     });
 
-    describe('D-053: one ledger rule, the stored due (H2: dues-A DA-1/4/5, dues-B DB-1/3/4, statements-B SB-1, cross F2, M14, M15)', () => {
+    describe('D-072: one ledger rule, the stored due (H2: dues-A DA-1/4/5, dues-B DB-1/3/4, statements-B SB-1, cross F2, M14, M15)', () => {
         const bill = (id, t, total, payment, extra = {}) => ({ id, billNumber: id, customerName: 'Sample Buyer', timestamp: t, total, payment, ...extra });
 
         test('DB-3 / DA-5 / F2: old bills saved short or over with due 0 close at ₹0 as on Dues, with a difference row', () => {

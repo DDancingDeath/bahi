@@ -16,7 +16,7 @@
 import { Helpers } from './helpers.js';
 import { countsInFigures, isOpeningRecord, toMoney } from './money.js';
 
-/** Bump when the replay rules or the checkpoint layout change. 5: purchases at their saved line amount (#129). 6: SAMPLE bills left out (D-049). 7: a "set" with a cost values only the kg added (D-054). */
+/** Bump when the replay rules or the checkpoint layout change. 5: purchases at their saved line amount (#129). 6: SAMPLE bills left out (D-049). 7: a "set" with a cost values only the kg added (D-073). */
 export const STOCK_REPLAY_FORMAT = 7;
 
 /**
@@ -262,7 +262,7 @@ export function replayEvents(stock, events, getItemKey, resolutions) {
                         // Opening stock (or stock set up from nothing) is valued at its cost
                         stock[key].totalValue = newQty * adjRate;
                     } else if (adjRate > 0 && newQty > prevQty) {
-                        // M10 (D-054): the rate is the cost of the kg added, never a revaluation of the stock on hand
+                        // M10 (D-073): the rate is the cost of the kg added, never a revaluation of the stock on hand
                         stock[key].totalValue = prevQty * currentAvgRate + (newQty - prevQty) * adjRate;
                     } else {
                         stock[key].totalValue = newQty * currentAvgRate;

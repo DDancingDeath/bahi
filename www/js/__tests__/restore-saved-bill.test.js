@@ -729,7 +729,7 @@ describe('loading a draft (#93)', () => {
     });
 });
 
-describe('D-053: editing a saved purchase (H1: billing BA-01/02/05, B1/B3)', () => {
+describe('D-072: editing a saved purchase (H1: billing BA-01/02/05, B1/B3)', () => {
     const CASH = { ...BILL, cashPayment: 100, dueAmount: 0, payment: { cash: 100, online: 0, due: 0, total: 100 } };
     const edit = (bill) => {
         fake.raw('purchases').set('p1', { ...bill });

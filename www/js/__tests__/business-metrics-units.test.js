@@ -784,7 +784,7 @@ describe('bank book (BANK-1…BANK-4, F1)', () => {
         expect(bankBook({ balance: 10000, asOf: '2026-11-30' }, src(), at(4, 0)).balance).toBe(10000 + 500 - 800 - 150 + 400 - 2000);
     });
 
-    test('BANK-UPI (D-054, money-A MA-1): two "Bank, with UPI" books count online money once, in the default one', () => {
+    test('BANK-UPI (D-073, money-A MA-1): two "Bank, with UPI" books count online money once, in the default one', () => {
         const list = accountsList({
             a: { name: 'Axis', balance: 10000, type: 'asset', asOf: '2026-11-30', book: true },
             b: { name: 'Bank of Baroda', balance: 20000, type: 'asset', asOf: '2026-11-30', book: true },

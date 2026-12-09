@@ -256,7 +256,7 @@ export function noteMonthWrite(collKey, oldRec, newRec) {
 const RATE_KIND = { purchases: 'purchase', retailSales: 'retail', wholesaleSales: 'wholesale' };
 
 /**
- * M5 (D-057): an edit or void of a bill keeps the shared figures built from bills in line, never blocking the
+ * M5 (D-076): an edit or void of a bill keeps the shared figures built from bills in line, never blocking the
  * write: the item order (itemFrequency, any bill) and, for a bill dated before the rate-trends roll-forward
  * window (older than last month; owner and managers, who write rateStats), its month and week buckets
  * (planStatsDelta: 1 read + 1 write per touched item-year doc, no bill reads).
