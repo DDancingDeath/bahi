@@ -18,7 +18,7 @@
 import {
     billTotal, dueNeedsName, NAME_REQUIRED_FOR_DUE_KEY, paymentSplitMessage, readLineItem, round2, toMoney, formatKg, formatRupees
 } from './money.js';
-import { billRateIndex, editIgnoreUnder, IGNORE_DIFF_DEFAULT, ignoreDiffUnder, rateConfirmed, todaysRates, unitSlip, usualRateFor, validatePaymentSplit, wholesaleCostRate } from './calc/billing.js';
+import { billRateIndex, editBelowLaterPayments, editIgnoreUnder, IGNORE_DIFF_DEFAULT, ignoreDiffUnder, rateConfirmed, todaysRates, unitSlip, usualRateFor, validatePaymentSplit, wholesaleCostRate } from './calc/billing.js';
 import { parseAnyBillDate, startOfLocalDay } from './dates.js';
 import { t } from '../i18n/index.js';
 import { computeShortfallsFrom, stockKeyFor, stockWarnOnlyNote, stockedItemKeys } from './stock-check.js';
@@ -397,6 +397,13 @@ function paymentIssues(draft, thresholds) {
             const hi = paymentSplitMessage(split, 'hi');
             out.push(issue('payment-split', 'payment', 'block', en, hi));
         }
+    }
+    // AC3 (D-053): an edit never takes cash / online below what was received (paid) on the bill later
+    const below = draft.isEdit ? editBelowLaterPayments(draft.editingBill, { cash, online }) : null;
+    if (below) {
+        const key = below.leg === 'cash' ? 'msg.money.below_later_cash' : 'msg.money.below_later_online';
+        const amount = formatRupees(below.later);
+        out.push(issue('payment-below-later', 'payment', 'block', t(key, { amount }, 'en'), t(key, { amount }, 'hi')));
     }
     return out;
 }

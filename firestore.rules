@@ -25,7 +25,6 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/$(usersCol)/$(request.auth.uid)).data.get('role', '');
     }
 
-    // --- bills: edit window, void, edit records, payments ---
 
     function settingsAppPath(usersCol) {
       return /databases/$(database)/documents/$(usersCol == 'users' ? 'settings' : 'dev_settings')/app;
@@ -153,7 +152,7 @@ service cloud.firestore {
 
     function billMoneyOk(d, p) {
       return p is map
-        && moneyOrAbsent(p, 'cash') && moneyOrAbsent(p, 'online') && moneyOrAbsent(p, 'due')
+        && moneyOrAbsent(p, 'cash') && moneyOrAbsent(p, 'online') && (!('due' in p) || p.due is number)
         && moneyOrAbsent(p, 'writtenOff') && moneyOrAbsent(p, 'total')
         && moneyOrAbsent(d, 'cashPayment') && moneyOrAbsent(d, 'onlinePayment')
         && totalOk(d, 'total') && totalOk(d, 'grandTotal') && totalOk(d, 'amountPayable')
@@ -208,8 +207,8 @@ service cloud.firestore {
     }
 
     function clearOk(changed, d, due) {
-      return (!changed.hasAny(['cleared']) || (d.get('cleared', false) == true && due is number && due <= 0.0101))
-        && (!changed.hasAny(['clearedBy']) || d.clearedBy == request.auth.uid)
+      return (!changed.hasAny(['cleared']) || (due is number && (d.get('cleared', false) == true ? due <= 0.0101 : !('cleared' in d) && due > 0.0101)))
+        && (!changed.hasAny(['clearedBy']) || !('cleared' in d) || d.clearedBy == request.auth.uid)
         && (!changed.hasAny(['openDue']) || d.openDue == true || d.get('cleared', false) == true
             || (due is number ? due <= 0.0101 : resource.data.get('openDue', null) != true));
     }
@@ -292,7 +291,6 @@ service cloud.firestore {
         && request.resource.data.get('createdAt', null) == request.time;
     }
 
-    // --- expenses, withdrawals, stock adjustments ---
 
     function createdByCaller() {
       return resource.data.get('userId', resource.data.get('createdBy', null)) == request.auth.uid;
@@ -393,7 +391,6 @@ service cloud.firestore {
         && d.get('itemId', null) != null;
     }
 
-    // --- cash, items, counters, drafts, notifications ---
 
     function validCashCreate(docId) {
       let d = request.resource.data;
@@ -658,7 +655,6 @@ service cloud.firestore {
         : true;
     }
 
-    // --- settings, money pages, worth accounts, read access ---
 
     function appSettingsGuard(collection, docId) {
       return !(docId == 'app' && collection in ['settings', 'dev_settings'])
@@ -795,7 +791,6 @@ service cloud.firestore {
         && (!(id in after) || worthAccountOk(after[id]));
     }
 
-    // --- checkpoint, rates, profiles, logs, telemetry ---
 
     function checkpointRules(usersCol, docId) {
       let d = request.resource.data;
@@ -986,7 +981,6 @@ service cloud.firestore {
         && shortStringOrAbsent(d, 'userRole', 32);
     }
 
-    // --- rentals (#170) ---
 
     function rentRoleIn(usersCol) {
       return request.auth != null && exists(/databases/$(database)/documents/$(usersCol)/$(request.auth.uid))
@@ -1890,7 +1884,6 @@ service cloud.firestore {
         && canDeleteRecord(baseName(collection), usersOf(collection), docId);
     }
 
-    // --- anomalies, reminders, rate/month stats, TIP health ---
 
     function validAnomaly(usersCol) {
       let d = request.resource.data;

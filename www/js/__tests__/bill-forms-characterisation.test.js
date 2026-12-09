@@ -283,10 +283,12 @@ describe('purchase form', () => {
 
         await buildBill();
         setVal('cashPayment', 2000);
-        PurchaseManager.putRestInDue();
-        expect(toast).toHaveBeenLastCalledWith('Cash + Online + Due is ₹53 more than the bill total. Reduce it by ₹53.');
         PurchaseManager.updatePaymentTotal();
         expect(text('purchaseSplitRemaining')).toBe('₹53 extra');
+        // D-053 (M14): Rest → Due keeps the extra as the supplier's advance, a due below 0
+        PurchaseManager.putRestInDue();
+        expect($('dueAmount').value).toBe('-53');
+        expect(text('purchaseSplitRemaining')).toBe('₹53 advance');
     });
 
     test('Labour unticked: no labour, payable is the bill total', async () => {
@@ -413,8 +415,9 @@ describe('retail sale form', () => {
         await buildSale();
         setVal('saleCashPayment', 3000);
         RetailSaleManager.putRestInDue();
-        expect(toast).toHaveBeenLastCalledWith('Cash + Online + Due is ₹247 more than the bill total. Reduce it by ₹247.');
-        expect($('saleDueAmount').value).toBe('');
+        // D-053 (M14): the extra is kept as the customer's advance, a due below 0
+        expect($('saleDueAmount').value).toBe('-247');
+        expect(text('saleSplitRemaining')).toBe('₹247 advance');
     });
 
     test('editing a line puts its weights back (even split when only kg and packets are known)', () => {
@@ -557,10 +560,12 @@ describe('wholesale sale form', () => {
     test('Rest → Due when more is received than the total', async () => {
         await buildSale();
         setVal('wholesaleCashPayment', 800);
-        WholesaleSalesManager.putRestInDue();
-        expect(toast).toHaveBeenLastCalledWith('Cash + Online + Due is ₹94 more than the bill total. Reduce it by ₹94.');
         WholesaleSalesManager.updatePaymentTotal();
         expect(text('wholesaleSplitRemaining')).toBe('₹94 extra');
+        // D-053 (M14): Rest → Due keeps the extra as the customer's advance, a due below 0
+        WholesaleSalesManager.putRestInDue();
+        expect($('wholesaleDueAmount').value).toBe('-94');
+        expect(text('wholesaleSplitRemaining')).toBe('₹94 advance');
     });
 
     test('WhatsApp text: plain line sum, expenses as saved (whole rupees, half-up), the profit shown', async () => {

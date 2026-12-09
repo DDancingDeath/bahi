@@ -11,7 +11,7 @@ import { FirebaseService } from '../firebase/firestore-service.js';
 import { AuditService } from '../services/audit.js';
 import { PrinterService } from '../services/printer.js';
 import { Helpers } from '../utils/helpers.js';
-import { KEPT_SERVER_PAYMENT_KEY, normalizeLabourSettings, paymentSplitMessage, formatRate, formatRupees, formatKg, formatWeight, formatAmount } from '../utils/money.js';
+import { KEPT_SERVER_PAYMENT_KEY, normalizeLabourSettings, formatRate, formatRupees, formatKg, formatWeight, formatAmount } from '../utils/money.js';
 import {
     autoLabour, bagChecks, buildPaymentSplit, withLineRate, computeLine, computePurchaseTotals, draftLineSum, editSplitFor, ignoreDiffUnder, paidOnScreen, payableOnScreen,
     paymentSplit, pendingLine, prefillPayment, restInDue, shownAmount, sumWeights, tickRest, validatePaymentSplit
@@ -468,8 +468,13 @@ const PurchaseManager = {
             // Shared rate for every device (#20); blank/invalid falls back to ₹6
             const suggested = autoLabour(AppState.settings, heavyPacketsCount);
             
-            if (laborChargesInput && !laborChargesInput.dataset.manuallySet && this.billingManager?.editingBillIndex === undefined) {
-                laborChargesInput.value = suggested.box;
+            // An edit keeps the bill's labour while its heavy bags are as saved, and follows them as a new bill does
+            // when they change (D-053); labour typed by hand stays
+            const editing = this.billingManager?.editingBillIndex !== undefined;
+            const asSaved = editing && heavyPacketsCount === this.editLabourBags;
+            if (laborChargesInput && !laborChargesInput.dataset.manuallySet) {
+                if (asSaved && this.editLabour > 0) laborChargesInput.value = this.editLabour;
+                else laborChargesInput.value = suggested.box;
             }
             
             if (laborChargesInput) {
@@ -524,7 +529,7 @@ const PurchaseManager = {
             totalPaymentElement.textContent = formatAmount(paidOnScreen(split), 'exact');
         }
         Helpers.syncPaymentTicks(PAY_IDS);
-        Helpers.showSplitRemaining('purchaseSplitRemaining', validatePaymentSplit(this.computeTotals().grandTotal, split, ignoreDiffUnder(AppState.settings?.checkThresholds)));
+        Helpers.showSplitRemaining('purchaseSplitRemaining', validatePaymentSplit(this.computeTotals().grandTotal, split, ignoreDiffUnder(AppState.settings?.checkThresholds)), Math.max(0, -split.due));
         BillChecksUI.schedule('purchase');
     },
 
@@ -579,10 +584,6 @@ const PurchaseManager = {
      */
     putRestInDue() {
         const rest = restInDue(this.computeTotals().grandTotal, this.readPaymentSplit());
-        if (!rest.ok) {
-            UIManager.showToast(paymentSplitMessage(rest.check));
-            return;
-        }
         const dueInput = document.getElementById('dueAmount');
         showAmount(dueInput, rest.due);
         const dueCheckbox = document.getElementById('dueCheckbox');

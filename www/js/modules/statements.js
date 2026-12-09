@@ -179,11 +179,20 @@ export const StatementsManager = {
     },
 
 
-    /** Chooses the party the ledger opens on next (Dues › Statement, Insights › Parties row); Back returns to `from`. */
-    selectParty(partyKey, kind = 'customer', from = null) {
+    /** Chooses the party the ledger opens on next (Dues › Statement, Insights › Parties row); Back returns to `from`.
+     *  `scope`: 'retail' / 'wholesale' when opened from that Dues list, so the ledger shows the bills that list counts. */
+    selectParty(partyKey, kind = 'customer', from = null, scope = null) {
         this.partyKey = partyKey || null;
         this.partyKind = kind === 'supplier' ? 'supplier' : 'customer';
         this.returnTab = typeof from === 'string' && from ? from : null;
+        this.partyScope = scope === 'retail' || scope === 'wholesale' ? scope : null;
+    },
+
+    /** The customer bills the ledger reads: the Dues list's kind; retail only for a role without Wholesale (DA-4). */
+    ledgerScope() {
+        if (this.partyKind === 'supplier') return null;
+        if (!can(AppState.userRole, 'wholesale', AppState.settings?.roleAccess)) return 'retail';
+        return this.partyScope || null;
     },
 
     /** Party ledger for a party (from Insights › Parties or Dues). */
@@ -551,11 +560,12 @@ export const StatementsManager = {
         const lastDay = /** @type {Date} */ (parseLocalDate(r.last));
         const period = `${formatDay(firstDay, { lang })} – ${formatDay(lastDay, { lang })}`;
         if (!this.covered(r.from)) return this.notLoaded(period, r.from);
-        const l = partyLedger(this.src(), this.partyKey, this.partyKind, { from: r.from, to: r.to });
+        const l = partyLedger(this.src(), this.partyKey, this.partyKind, { from: r.from, to: r.to, scope: this.ledgerScope() });
         const title = `${t('ui.statements.party')} · ${l.name}`;
         // The year on each date only when the period spans two years (ST-12)
         const year = r.first.slice(0, 4) !== r.last.slice(0, 4);
-        const word = (v, wl) => t(this.partyKind === 'supplier' ? 'ui.statements.to_pay' : 'ui.statements.to_receive', { amount: formatRupees(Math.abs(v)) }, wl);
+        // Below 0 the party has paid ahead: an advance, never "to receive" (D-053)
+        const word = (v, wl) => t(v < -0.005 ? 'ui.statements.advance' : this.partyKind === 'supplier' ? 'ui.statements.to_pay' : 'ui.statements.to_receive', { amount: formatRupees(Math.abs(v)) }, wl);
         const soldKey = this.partyKind === 'supplier' ? 'ui.statements.bought_col' : 'ui.statements.sold_col';
         const soldLabel = esc(t(soldKey));
         const paidLabel = esc(t('ui.statements.paid_col'));
@@ -574,7 +584,8 @@ export const StatementsManager = {
         const hero = (extra, mark = '') => `<div class="hero st-balance"><div class="hero-cap">${esc(t('ui.statements.k_closing_balance'))} · ${esc(period)}${mark}</div><div class="hero-fig display-num" data-metric-export="O4">${esc(word(l.closing))}</div>${extra}</div>`;
         // Internal checks stay on this screen, never on the customer's copy (ST-3): the Dues check only when the period reaches today
         const toToday = r.to >= Date.now();
-        const matches = Math.abs(l.closing - l.due) <= 1;
+        // The same basis as Dues: Σ BILL-DUE less the party's advances (D-053)
+        const matches = Math.abs(l.closing - (l.due - l.advance)) <= 1;
         // Matching: a small ✓ on the caption; only a difference gets a warning line
         const tick = toToday && matches ? ` <span class="tone-pos st-match" title="${esc(t('ui.statements.matches_outstanding'))}">${icon('check', 'i-sm')}<span class="sr-only">${esc(t('ui.statements.matches_outstanding'))}</span></span>` : '';
         const check = toToday && !matches ? `<div class="notice warn st-match">${icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">⚠ </span>${esc(t('ui.statements.differs_outstanding', { amount: formatRupees(l.due) }))}</span></div>` : '';
@@ -582,7 +593,7 @@ export const StatementsManager = {
         const html = `<h3 class="st-title">${esc(l.name)}</h3>${hero(check, tick)}${loadedNote}${table}`;
         const shop = String(AppState.settings?.shopName || '').trim();
         const printHtml = `${shop ? `<h2>${esc(shop)}</h2>` : ''}<h3>${esc(title)}</h3>${hero('')}${table}`;
-        const share = [title, period, `${this.kindLabel('openingBalance')}: ${formatRupees(l.opening)}`, `${this.kindLabel('closingBalance')}: ${formatRupees(l.closing)}`, word(l.closing)].join('\n');
+        const share = [title, period, `${this.kindLabel('openingBalance')}: ${formatRupees(l.opening)}`, `${this.kindLabel('closingBalance')}: ${word(l.closing)}`].join('\n');
         const caption = [shop, title, period, `${t('ui.statements.k_closing_balance')}: ${word(l.closing)}`].filter(Boolean).join('\n');
         const statement = {
             shop, title, period, balance: `${t('ui.statements.k_closing_balance')}: ${word(l.closing)}`,

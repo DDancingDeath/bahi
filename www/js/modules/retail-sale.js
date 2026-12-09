@@ -11,7 +11,7 @@ import { FirebaseService } from '../firebase/firestore-service.js';
 import { PrinterService } from '../services/printer.js';
 import { AuditService } from '../services/audit.js';
 import { Helpers } from '../utils/helpers.js';
-import { KEPT_SERVER_PAYMENT_KEY, paymentSplitMessage, formatRate, formatRupees, formatKg, formatWeight, formatAmount } from '../utils/money.js';
+import { KEPT_SERVER_PAYMENT_KEY, formatRate, formatRupees, formatKg, formatWeight, formatAmount } from '../utils/money.js';
 import {
     bagChecks, buildPaymentSplit, computeLine, computeRetailTotals, editSplitFor, ignoreDiffUnder, paidOnScreen, paymentSplit, pendingLine, prefillPayment, restInDue,
     shownAmount, sumWeights, tickRest, validatePaymentSplit, weightsForEdit, withLineRate
@@ -454,7 +454,7 @@ const RetailSaleManager = {
             totalReceivedEl.textContent = formatAmount(paidOnScreen(split), 'exact');
         }
         Helpers.syncPaymentTicks(PAY_IDS);
-        Helpers.showSplitRemaining('saleSplitRemaining', validatePaymentSplit(computeRetailTotals(saleItems).total, split, ignoreDiffUnder(AppState.settings?.checkThresholds)));
+        Helpers.showSplitRemaining('saleSplitRemaining', validatePaymentSplit(computeRetailTotals(saleItems).total, split, ignoreDiffUnder(AppState.settings?.checkThresholds)), Math.max(0, -split.due));
         BillChecksUI.schedule('retail');
     },
 
@@ -485,10 +485,6 @@ const RetailSaleManager = {
      */
     putRestInDue() {
         const rest = restInDue(computeRetailTotals(saleItems).total, this.readPaymentSplit());
-        if (!rest.ok) {
-            UIManager.showToast(paymentSplitMessage(rest.check));
-            return;
-        }
         const dueInput = document.getElementById('saleDueAmount');
         showAmount(dueInput, rest.due);
         const dueCheckbox = document.getElementById('saleDueCheckbox');

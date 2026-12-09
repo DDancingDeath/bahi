@@ -74,17 +74,19 @@ test('the saved sale opens in the form with its lines, party and payment; Cancel
     expect(WholesaleSalesManager.getEditingSale()).toBeNull();
 });
 
-test('a changed rate is saved as an edit with its reason, new total and settled payment', async () => {
+test('a changed rate is saved as an edit with its reason and new total; the cash received stays (D-053)', async () => {
     WholesaleSalesManager.openEditor(SALE);
     WholesaleSalesManager.setLineRate(0, 42);
+    // ₹20 left: the cash already received is never raised to the new total (the split check is BillChecksUI's)
+    expect(WholesaleSalesManager.readPaymentSplit()).toEqual({ cash: 400, online: 0, due: 0 });
+    WholesaleSalesManager.putRestInDue();
     const saved = await WholesaleSalesManager.completeSale();
     expect(askReason).toHaveBeenCalled();
     expect(FirebaseService.updateWholesaleSale).toHaveBeenCalledTimes(1);
     const [updated, opts] = FirebaseService.updateWholesaleSale.mock.calls[0];
     expect(updated).toMatchObject({ id: 'w1', billNumber: 'W20261115-001', total: 420, editedBy: 'o1' });
     expect(updated.items[0]).toMatchObject({ itemId: 'rice', rate: 42, quantity: 10, total: 420 });
-    // Settled on the new total as Billing's edits do (BF-SAVE, #129)
-    expect(updated.payment).toMatchObject({ cash: 420, online: 0, due: 0 });
+    expect(updated.payment).toMatchObject({ cash: 400, online: 0, due: 20 });
     expect(opts).toMatchObject({ reason: 'wrong rate', audit: { action: 'EDIT_SALE' } });
     expect(saved).toBe(updated);
     expect(WholesaleSalesManager.getEditingSale()).toBeNull();

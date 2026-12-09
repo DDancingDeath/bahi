@@ -42,12 +42,12 @@ import { icon } from '../ui/icons.js';
 const L = (key, params) => Helpers.escapeHtml(t(key, params));
 
 import {
-    KEPT_SERVER_PAYMENT_KEY, paymentSplitMessage, readLineItem, readPayment, outstandingDue, isOpeningRecord, isActiveBill,
+    KEPT_SERVER_PAYMENT_KEY, readLineItem, readPayment, outstandingDue, isOpeningRecord, isActiveBill,
     formatAmount, formatKg, formatRate, formatRupees
 } from '../utils/money.js';
 import {
     buildPaymentSplit, computeLine, computeWholesaleTotals, draftLineSum, editIgnoreUnder, editKeepsMoney, editSplitFor, ignoreDiffUnder, paidOnScreen, paymentSplit, pendingLine,
-    restInDue, shownAmount, tickRest, typedAmount, validatePaymentSplit, wholesaleLiveProfit, withLineRate
+    restInDue, shownAmount, tickRest, typedAmount, validatePaymentSplit, wholesaleLiveProfit, withClearedFromDue, withLineRate
 } from '../utils/calc/billing.js';
 import { askEditReason, BillingManager, commitBillEdit, editCheckContext, syncBillNotes } from './billing.js';
 
@@ -417,7 +417,8 @@ export class WholesaleSalesManager {
         const paid = readPayment(bill);
         [['wholesaleOnlinePayment', 'wholesaleOnlineCheckbox', paid.online], ['wholesaleCashPayment', 'wholesaleCashCheckbox', paid.cash],
             ['wholesaleDueAmount', 'wholesaleDueCheckbox', paid.due]].forEach(([inputId, boxId, value]) => {
-            if (!(value > 0)) return;
+            // An advance is a due below 0 (D-053)
+            if (!value) return;
             showAmount(/** @type {?HTMLInputElement} */ (document.getElementById(inputId)), value);
             const box = /** @type {?HTMLInputElement} */ (document.getElementById(boxId));
             if (box) box.checked = true;
@@ -515,7 +516,8 @@ export class WholesaleSalesManager {
                 cashPayment: split.cash,
                 payment: buildPaymentSplit(split, total, editIgnoreUnder(bill, split, total, ignoreDiffUnder(AppState.settings?.checkThresholds)))
             };
-            const updated = {
+            // "Cleared" follows the new due (D-053)
+            const updated = withClearedFromDue({
                 ...bill,
                 ...money,
                 customerName,
@@ -523,7 +525,7 @@ export class WholesaleSalesManager {
                 editedAt: new Date().toISOString(),
                 editedBy: AppState.currentUser?.uid || 'unknown',
                 ...BillChecksUI.billFields(checks, bill)
-            };
+            }, bill);
             const reason = await askEditReason(bill, updated, checks);
             if (reason === null) return undefined;
             FirebaseService.withLoadedPaymentSignature(updated, editing.paymentSig);
@@ -561,7 +563,7 @@ export class WholesaleSalesManager {
             receivedEl.textContent = formatAmount(paidOnScreen(split), 'exact');
         }
         Helpers.syncPaymentTicks(PAY_IDS);
-        Helpers.showSplitRemaining('wholesaleSplitRemaining', validatePaymentSplit(this.computeTotals().total, split, ignoreDiffUnder(AppState.settings?.checkThresholds)));
+        Helpers.showSplitRemaining('wholesaleSplitRemaining', validatePaymentSplit(this.computeTotals().total, split, ignoreDiffUnder(AppState.settings?.checkThresholds)), Math.max(0, -split.due));
         BillChecksUI.schedule('wholesale');
     }
 
@@ -578,10 +580,6 @@ export class WholesaleSalesManager {
     /** One tap: put whatever is not yet received (total − cash − online) in Due. */
     static putRestInDue() {
         const rest = restInDue(this.computeTotals().total, this.readPaymentSplit());
-        if (!rest.ok) {
-            UIManager.showToast(paymentSplitMessage(rest.check));
-            return;
-        }
         const dueInput = document.getElementById('wholesaleDueAmount');
         showAmount(dueInput, rest.due);
         const dueCheckbox = document.getElementById('wholesaleDueCheckbox');
