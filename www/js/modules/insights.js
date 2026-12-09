@@ -17,7 +17,7 @@ import { formatMonth, formatDay, monthStart, endUpToNow } from '../utils/dates.j
 import { pickReplayBase } from '../utils/finance-calc.js';
 import { historyLoadedFrom, isFullHistoryLoaded } from '../utils/history-window.js';
 import { findDeadStock } from '../utils/dead-stock.js';
-import { can, canOpenTab, canOpenSection } from '../utils/role-access.js';
+import { can, canOpenTab, canOpenSection, canOpenPage } from '../utils/role-access.js';
 import {
     moneySummary, periodRange, comparisonRanges, change, itemSummary, belowCostCheck, partySummary, seasonIndex, seasonWindow,
     soldKgByMonth, roundTo, addsUp, fiscalYearLabel, stepDayOrWeek, itemsKg, itemsProfit, perKg, itemParties, partyItems, partyProfit,
@@ -758,14 +758,27 @@ export const InsightsManager = {
             : `<tbody><tr><td>${esc(t('ui.insights.no_parties'))}</td></tr></tbody>`);
         const key = Helpers.escapeJsAttr(p.key);
         const statements = canOpenTab('statements', AppState.userRole, AppState.settings?.roleAccess);
-        this.html('insightsPartyLinks', statements && p.key
+        this.html('insightsPartyLinks', (statements && p.key
             ? `<button type="button" class="btn btn-ghost btn-sm" data-onclick="insights.partyLink('ledger', '${key}')">${esc(t('ui.insights.link_ledger'))} ›</button>`
                 + (AppState.userRole === 'owner' ? `<button type="button" class="btn btn-ghost btn-sm" data-onclick="insights.partyLink('share', '${key}')">${esc(t('ui.insights.link_share'))} ›</button>` : '')
-            : '');
+            : '')
+            // Dues moved off the tab bar (D-060): a party with a due opens Dues on that party
+            + (due > 0 && p.key && canOpenPage('due', AppState.userRole, AppState.settings?.roleAccess)
+                ? `<button type="button" class="btn btn-ghost btn-sm" data-onclick="insights.partyLink('dues', '${key}')">${esc(t('ui.nav.outstanding'))} ›</button>` : ''));
     },
 
     /** The party ledger (#611 / #616) or its statement shared on WhatsApp; Back returns to this page. */
     async partyLink(kind, key) {
+        if (kind === 'dues') {
+            const filter = this.party?.kind === 'suppliers' ? 'purchase' : 'sale';
+            const ok = await window.app?.nav?.showTab?.('due');
+            if (ok === false) return undefined;
+            // After the page's own first render (it may load on first visit), as Today's Dues reminder
+            return new Promise(resolve => setTimeout(() => {
+                window.app?.outstanding?.filterDue?.(filter, { once: true });
+                resolve(window.app?.outstanding?.openParty?.(key));
+            }, 150));
+        }
         const st = window.app?.statements;
         if (!st) return undefined;
         const ledgerKind = this.party?.kind === 'suppliers' ? 'supplier' : 'customer';

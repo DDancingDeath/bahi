@@ -255,6 +255,25 @@ describe('party page (D-052)', () => {
         InsightsManager.back();
         expect(InsightsManager.section).toBe('parties');
     });
+
+    test('D-060: a party with a due has Dues ›, which opens Dues on that party (Dues left the tab bar)', async () => {
+        InsightsManager.init('parties');
+        const withDue = rows('insightsCustomersTable').find(tr => tr.dataset.party && tr.children[5].textContent.trim() !== '—');
+        withDue.click();
+        expect(document.getElementById('insightsPartyLinks').textContent).toMatch(/Dues ›/);
+        const calls = [];
+        window.app = {
+            nav: { showTab: jest.fn(async (t) => { calls.push(['showTab', t]); }) },
+            outstanding: { filterDue: (f, o) => calls.push(['filterDue', f, o]), openParty: (k) => calls.push(['openParty', k]) }
+        };
+        try {
+            const done = InsightsManager.partyLink('dues', withDue.dataset.party);
+            await flush();
+            jest.advanceTimersByTime(200);
+            await done;
+            expect(calls).toEqual([['showTab', 'due'], ['filterDue', 'sale', { once: true }], ['openParty', withDue.dataset.party]]);
+        } finally { delete window.app; }
+    });
 });
 
 describe('item and party links (D-052)', () => {

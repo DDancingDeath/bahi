@@ -1179,6 +1179,7 @@ export default {
     'ui.nav.notifications_unread': "{count} नई सूचनाएं",
     'ui.nav.outstanding': "बकाया",
     'ui.nav.outstanding_short': "बकाया",
+    'ui.nav.items_short': "आइटम",
     'ui.nav.rates': "आइटम और रेट",
     'ui.nav.sales': "थोक",
     'ui.nav.settings': "सेटिंग",

@@ -120,17 +120,17 @@ test('phone on its side: the sheet fits under the bar and scrolls', async ({ pag
 // Ask is a daily page; a group left with no page for the role is not shown (U-87)
 const NAV = {
     owner: {
-        Daily: ['day', 'billing', 'wholesale-sales', 'expenses', 'rates', 'history', 'stock', 'due', 'ask'],
+        Daily: ['billing', 'day', 'history', 'rates', 'due', 'wholesale-sales', 'expenses', 'stock', 'ask'],
         Money: ['money', 'insights', 'statements', 'workers', 'recurring'],
         Manage: ['anomalies', 'health', 'admin', 'diagnostics']
     },
     manager: {
-        Daily: ['day', 'billing', 'wholesale-sales', 'expenses', 'rates', 'history', 'stock', 'due', 'ask'],
+        Daily: ['billing', 'day', 'history', 'rates', 'due', 'wholesale-sales', 'expenses', 'stock', 'ask'],
         Money: ['money', 'insights', 'statements', 'recurring'],
         Manage: ['anomalies', 'health', 'diagnostics']
     },
     staff: {
-        Daily: ['day', 'billing', 'expenses', 'rates', 'history', 'stock', 'due', 'ask'],
+        Daily: ['billing', 'day', 'history', 'rates', 'due', 'expenses', 'stock', 'ask'],
         Money: ['recurring']
     }
 };
@@ -214,7 +214,7 @@ for (const role of ['owner', 'manager', 'staff']) {
         const want = Object.fromEntries(Object.entries(NAV[role]).map(([g, links]) => [g, { titleShown: links.length > 1, links }]));
         expect(groups).toEqual(want);
         // Alt+1…9 hints follow the shortcuts; the business switch shows only with a Rentals role
-        await expect(page.locator('#sideNav a[data-onclick*="\'billing\'"]')).toHaveAttribute('aria-keyshortcuts', 'Alt+2');
+        await expect(page.locator('#sideNav a[data-onclick*="\'billing\'"]')).toHaveAttribute('aria-keyshortcuts', 'Alt+1');
         await expect(page.locator('#sideNav a[data-onclick*="\'billing\'"] .nav-kbd')).toBeVisible();
         await expect(page.locator('#bizSwitch')).toBeVisible();
         await expect(page.locator('#sideNav .nav-header')).not.toContainText(/[\u{1F300}-\u{1FAFF}]/u);
@@ -238,10 +238,10 @@ test('desktop: Tab goes through the page header, then the sidebar, then the page
     expect(seen.map(a => order.indexOf(a)), seen.join(' → ')).toEqual([...seen.map(a => order.indexOf(a))].sort((a, b) => a - b));
     expect(seen).toContain('nav');
     expect(seen[seen.length - 1]).toBe('main');
-    await page.keyboard.press('Alt+3');
+    await page.keyboard.press('Alt+6');
     await expect(page.locator('#wholesale-sales.tab.active')).toBeVisible();
     await expect(page.locator('#appBarTitle')).toHaveText('Wholesale');
-    await page.keyboard.press('Alt+1');
+    await page.keyboard.press('Alt+2');
     await expect(page.locator('#day.tab.active')).toBeVisible();
     expect(problems.pageErrors).toEqual([]);
 });
@@ -254,7 +254,7 @@ test('desktop 1024: the sidebar is a 64 px icon rail; links keep their names', a
     const nav = await page.locator('#sideNav').boundingBox();
     expect(nav.width).toBe(64);
     await expect(page.getByRole('link', { name: 'Dues' })).toBeVisible();
-    await expect(page.locator('#sideNav a[data-onclick*="\'due\'"]')).toHaveAttribute('title', 'Dues (Alt+8)');
+    await expect(page.locator('#sideNav a[data-onclick*="\'due\'"]')).toHaveAttribute('title', 'Dues (Alt+5)');
     const bar = await page.locator('header.app-bar').boundingBox();
     expect(bar.x).toBe(64);
     await expect(page.locator('#appBarTitle')).toHaveText('Billing');
