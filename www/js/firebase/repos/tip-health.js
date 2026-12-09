@@ -41,7 +41,7 @@ export const tipMethods = {
     },
 
     /**
-     * tipHealth docs for the Health page / Today banner: one doc per device per
+     * tipHealth docs for the App health page: one doc per device per
      * day from `sinceDay` (YYYYMMDD) on, at most `limit` (bounded reads).
      * @returns {Promise<Array<Object>>}
      */

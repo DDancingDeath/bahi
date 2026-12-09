@@ -1754,8 +1754,6 @@ export default {
     'ui.health.policy_ok': "इस डिवाइस पर ठीक ({runs} हाल की बार)",
     'ui.health.policy_ok_one': "इस डिवाइस पर ठीक (हाल में 1 बार)",
     'ui.health.no_policies': "अभी कोई रोलबैक नियम नहीं।",
-    'ui.health.banner_line': "{check}: आज सिर्फ़ {rate}% पास (लक्ष्य {target}%, {runs} बार)",
-    'ui.health.open_health': "ऐप की सेहत खोलें",
     'ui.health.policy_effect': "billChecksBlocking में \"telemetryOnly\": false — जिस फ़ोन पर यह लागू होगा, वहाँ मालिक और मैनेजर से वजह नहीं पूछी जाएगी: जो रोक वे हटा सकते थे, वह चेतावनी बन जाएगी और अपने-आप हटी रोक के रूप में (बदलावों के रिकॉर्ड में भी) सेव होगी। बाकी सदस्यों के लिए रोक बनी रहेगी। पक्की रोक (भुगतान का बँटवारा, उधार के लिए नाम, गलत रेट/मात्रा) हमेशा सेव रोकेगी।",
     // Roles & access (#84)
     'msg.roles.edit_window_closed': "बिल सेव करने के बाद सिर्फ {days} दिन तक बदले या रद्द किए जा सकते हैं। मालिक से पूछें।",
@@ -2005,8 +2003,6 @@ export default {
     'ui.anom.nothing_to_review': "जाँचने को कुछ नहीं",
     'ui.anom.no_issues': "कोई गड़बड़ी नहीं",
     'ui.anom.review_chip': "जाँच {n}",
-    'ui.anom.health_chip': "ऐप की सेहत {n}",
-    'ui.anom.health_alert': "आज ऐप की कुछ जाँचें लक्ष्य से नीचे हैं",
     'ui.anom.review_alert': "जाँचने को कुछ है",
     'ui.anom.all_clear': "कोई गड़बड़ी नहीं · जाँचने को कुछ नहीं",
     'ui.anom.all_anomalies_n': "सभी गड़बड़ियाँ ({n})",

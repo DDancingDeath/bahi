@@ -1754,8 +1754,6 @@ export default {
     'ui.health.policy_ok': "fine on this device ({runs} recent runs)",
     'ui.health.policy_ok_one': "fine on this device (1 recent run)",
     'ui.health.no_policies': "No rollback rules yet.",
-    'ui.health.banner_line': "{check}: only {rate}% passed today (target {target}%, {runs} runs)",
-    'ui.health.open_health': "Open app health",
     'ui.health.policy_effect': "billChecksBlocking with \"telemetryOnly\": false — on a phone where it trips, the owner and managers are no longer asked for a reason: a block they could override becomes a warning and is saved as an \"auto-rollback\" override (and in the audit log). Other members are still blocked. Hard blocks (payment split, name for Due, bad rate/quantity) always stop the save.",
     // Roles & access (#84)
     'msg.roles.edit_window_closed': "Bills can be changed or voided only for {days} days after saving. Ask the owner.",
@@ -2005,8 +2003,6 @@ export default {
     'ui.anom.nothing_to_review': "Nothing to review",
     'ui.anom.no_issues': "No issues",
     'ui.anom.review_chip': "Review {n}",
-    'ui.anom.health_chip': "App health {n}",
-    'ui.anom.health_alert': "Some app checks are below target today",
     'ui.anom.review_alert': "Something to review",
     'ui.anom.all_clear': "No anomalies · Nothing to review",
     'ui.anom.all_anomalies_n': "All anomalies ({n})",

@@ -138,7 +138,7 @@ test.describe('Today layout', () => {
     });
 });
 
-test('Reminders and the Day report: one line each in Needs attention, start closed (unless the report opens itself) and remember a tap', async ({ page, problems }) => {
+test('Reminders and the Day report: one line each in Needs attention, start closed and remember a tap', async ({ page, problems }) => {
     await login(page, 'owner');
     await showTab(page, 'day');
     const reminders = page.locator('#todayRemindersToggle');
@@ -146,8 +146,7 @@ test('Reminders and the Day report: one line each in Needs attention, start clos
     await expect(reminders).toBeVisible({ timeout: 30000 });
     await expect(report).toBeVisible({ timeout: 30000 });
     await expect(reminders).toHaveAttribute('aria-expanded', 'false');
-    const auto = await page.evaluate(() => !!document.querySelector('[data-day-report-sev="high"], [data-day-report-health]'));
-    if (!auto) await expect(report).toHaveAttribute('aria-expanded', 'false');
+    await expect(report).toHaveAttribute('aria-expanded', 'false');
     await expect(reminders).toContainText('Backup');
     const order = await page.evaluate(() => [...document.querySelectorAll('#dayReportCard, #todayReminders')].map(e => e.id));
     expect(order).toEqual(['dayReportCard', 'todayReminders']);
