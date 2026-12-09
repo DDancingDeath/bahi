@@ -18,7 +18,7 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
 - **Settings › Printing & receipts** (everyone): Bluetooth printer (switch on, status, show the bill before printing,
   saved and found printers, Scan, Test print, Disconnect, and **Check the printer**: the connection check, Print a test
   page, Print a photo; [printing.md](../printing.md)) and **Printed bill**: the bottom line, the bill's QR code,
-  the bill language (Mixed by default: English header, Hindi items and totals; D-064), print darkness and logo are the same on every phone; the owner, or a manager allowed in Roles &
+  the bill language (Mixed by default: English header, Hindi items and totals), print darkness and logo are the same on every phone; the owner, or a manager allowed in Roles &
   access, changes them (others see them). The printer and paper width stay on each phone. A saved printer that is
   in use but not connected (after the app restarts) has **Connect**. The same Bluetooth printer controls open from
   the printer button next to the bell on Billing ([billing.md](billing.md)).
