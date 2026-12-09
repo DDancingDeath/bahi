@@ -7,7 +7,6 @@ import { BottomNav } from './ui/bottom-nav.js';
 import { VoiceMic } from './ui/voice-mic.js';
 import { rememberPrintNote } from './utils/print-note.js';
 import { PhotoWeights } from './ui/photo-weights.js';
-import { AskAiSetting } from './ui/ask-ai-setting.js';
 import { AskShortcut } from './ui/ask-shortcut.js';
 import { PrinterShortcut } from './ui/printer-shortcut.js';
 import { CrashReports } from './services/crash-reports.js';
@@ -79,7 +78,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261210d-items-multiline';
+const BUILD_ID = '20261210e-ask-gemini';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1161,7 +1160,6 @@ window.app = {
     },
     // #558 PR 2: the owner's per-phone AI cash check switch (dev builds only)
     askAi: {
-        setOn: (on) => AskAiSetting.setOn(on),
         setAll: (on) => SettingsManager.saveAskAiAll(on)
     },
     askShortcut: {
@@ -1615,6 +1613,7 @@ window.app = {
         toggleKind: (id, key) => loadAsk().then(m => m.toggleKind(id, key)),
         openCash: () => loadAsk().then(m => m.openCash()),
         clear: () => loadAsk().then(m => m.clear()),
+        retry: (id) => loadAsk().then(m => m.retry(id)),
         mic: () => loadAsk().then(m => m.mic()),
         toggleSpeaker: () => loadAsk().then(m => m.toggleSpeaker()),
         toggleSpeak: (id) => loadAsk().then(m => m.toggleSpeak(id)),

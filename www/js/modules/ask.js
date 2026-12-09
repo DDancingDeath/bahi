@@ -1,9 +1,14 @@
 /**
- * @fileoverview Ask page (#88): a box for questions. With the owner's "AI answers in Ask" switch on
- * and the phone online, every question goes to Gemini first (ASK-9, D-033: utils/ask-ai.js, read-only
- * tools over the phone's data, checked answers); otherwise, and whenever AI can't answer, utils/ask.js
- * understands the question by its words and answers with the home pages' own functions, offline.
- * This module gathers AppState and renders. Imported on first open.
+ * @fileoverview Ask page (#88, D-067): a box for questions that works only online, through Gemini.
+ * This module is the page's controller: it submits, cancels, renders and keeps focus. The use case is
+ * services/ask.js (identity taken once, one deadline, one cancellation scope, limits), the data each
+ * person may see services/ask-data.js, the tools utils/ask-tools.js and the checks
+ * utils/ask-grounding.js. When Gemini used one of the app's own answers (today's totals, dues, stock,
+ * item reports, the cash gap) the app shows it as its own card, with the same figures as the pages
+ * and its buttons (Change, Excel / CSV, Load older bills after a confirm), under Gemini's checked
+ * points. A question can be spoken: the clip goes to Gemini to be written down, then is dropped, and the
+ * text is scrubbed of contact info before it is asked. Gemini's checked spoken summary is read aloud with
+ * Gemini's voice (always for a spoken question; for a typed one with Read answers aloud on). Imported on first open.
  * @module modules/ask
  */
 
@@ -13,16 +18,12 @@ import { FirebaseService } from '../firebase/firestore-service.js';
 import { t, tn, getLang } from '../i18n/index.js';
 import { formatKg, formatRate, formatRupees, moneyText } from '../utils/money.js';
 import { can } from '../utils/role-access.js';
-import { parseQuestion, answerQuestion, cashGapDate } from '../utils/ask.js';
-import { CashManagementManager } from './cash-management.js';
+import { answerQuestion } from '../utils/ask.js';
 import { GAP_NORMAL_BELOW } from '../utils/cash-gap.js';
-import { QUESTION_MAX, SHOW_LEFT_BELOW, aiKilled, aiUsesLeft, nextAiUse, perMinute, refundAiUse } from '../utils/ask-ai-gate.js';
-import { askAiOn } from '../ui/ask-ai-setting.js';
+import { SHOW_LEFT_BELOW, askState } from '../utils/ask-ai-gate.js';
+import { AskAiSetting, askAiAvailable } from '../ui/ask-ai-setting.js';
 import { ASK_HINTS, askContext, clearAskContext } from '../ui/ask-shortcut.js';
 import { safeSetItem } from '../utils/storage-full.js';
-import { todayLocalISO } from '../utils/dates.js';
-import { pickReplayBase } from '../utils/finance-calc.js';
-import { historyLoadedFrom, isFullHistoryLoaded } from '../utils/history-window.js';
 import { icon } from '../ui/icons.js';
 import { track } from '../services/usage.js';
 import { approxStockNote } from '../utils/stock-check.js';
@@ -36,14 +37,13 @@ import { getQuotaStatus } from '../firebase/firestore-meter.js';
 import { Exporter } from '../services/exporter.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { historyCutoff } from '../utils/role-access.js';
-import { SPEAKER_KEY, heardQuestion, shouldSpeak, speakerOn, speechLang, spokenSummary } from '../utils/ask-speech.js';
-import { voiceEngine } from '../ui/voice-mic.js';
-import { localVoice, onVoicesChanged, speakText, stopSpeech } from '../ui/local-voice.js';
+import { SPEAKER_KEY, shouldSpeak, speakerOn, spokenText } from '../utils/ask-speech.js';
+import { createRun, questionsLeft, refreshKillSwitch, runQuestion, speakSummary, transcribeQuestion } from '../services/ask.js';
+import { micSupported, play, record, revoke, soundUrl, stop as stopSound } from '../services/ask-voice.js';
 
 const esc = (s) => Helpers.escapeHtml(String(s ?? ''));
-/** Suggestion chips (generic, never a party or item name): the last two only with AI answers. */
+/** Suggestion chips (generic, never a party or item name). */
 const CHIPS = ['sales', 'due', 'expenses', 'summary', 'stock_alerts'];
-const AI_CHIPS = new Set(['summary', 'stock_alerts']);
 const CHIPS_MAX = 5;
 /** AI answers' page buttons: page → handler and label. */
 const AI_LINKS = {
@@ -52,7 +52,19 @@ const AI_LINKS = {
     stock: ["nav.showTab('stock', event)", 'ui.nav.stocks'], insights: ["nav.showTab('insights', event)", 'ui.nav.insights'],
     statements: ["nav.showTab('statements', event)", 'ui.nav.statements'], history: ["nav.showTab('history', event)", 'ui.nav.history']
 };
+/** Why Ask couldn't answer → its own line; anything else is "couldn't answer this time". */
+const FAIL_KEYS = new Set(['offline', 'limit', 'rate', 'killed', 'unavailable', 'quota', 'timeout', 'grounding', 'app-check']);
+/** Worth a "Try again" button (a limit or the owner's switch is not). */
+const RETRY = new Set(['error', 'timeout', 'grounding', 'tool-errors', 'turns', 'call-cap', 'settings', 'rate', 'quota', 'app-check', 'offline']);
+/** Metric → its name, for a figure whose sentence doesn't say what it is (utils/ask-grounding.js). */
+const METRIC_LABELS = {
+    sales: 'ui.ask.metric_sales', purchases: 'ui.ask.metric_purchases', profit: 'ui.ask.metric_profit', grossProfit: 'ui.ask.metric_profit',
+    businessExpenses: 'ui.ask.metric_expenses', due: 'ui.ask.metric_due', dueNow: 'ui.ask.metric_due', net: 'ui.ask.metric_net',
+    moneyIn: 'ui.ask.metric_money_in', moneyOut: 'ui.ask.metric_money_out'
+};
 const MAX_ANSWERS = 10;
+/** One question's deadline, from the moment it is asked. */
+const TOTAL_MS = 60000;
 /** A quick figure reads about one stats doc per kind and year: more kinds than this wait for the bills. */
 const QUICK_MAX_KINDS = 20;
 const PAGE_NAMES = { day: 'ui.ask.open_today', due: 'ui.ask.open_outstanding', stock: 'ui.ask.open_stock' };
@@ -63,214 +75,180 @@ const parties = (n) => tn('ui.ask.parties_count', n);
 let seq = 0;
 /** A bill as a button that opens it in History (the same call as Anomalies); id and type escaped for the handler. */
 const billButton = (type, billId, label) => `<button type="button" class="btn btn-sm btn-ghost ask-bill" data-onclick="history.viewBill('id:${Helpers.escapeJsAttr(billId)}', '${Helpers.escapeJsAttr(type)}')">${esc(label)}</button>`;
-/** Today's AI questions on this phone, per owner (`<key>.<uid>`: {day, count}). */
-const AI_USES_KEY = 'happa.askAiUses';
-/** The last minute's AI question times on this phone, per owner. */
-const AI_TIMES_KEY = 'happa.askAiTimes';
-/** The kill switch (settings/app) is read again at most this often while asking. */
-const KILL_CHECK_MS = 60000;
-let killCheckedAt = 0;
 /** An AI answer slower than this counts as slow (usage counter). */
 const AI_SLOW_MS = 15000;
-const readJson = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
 /** The oldest bill's time per collection: one read per signed-in person, shared by questions asked meanwhile. */
 let oldest = { uid: undefined, promises: new Map() };
+const online = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+/** The language Gemini's voice speaks: Hindi for Devanagari text, else the app language. */
+const voiceLang = (text) => (/[\u0900-\u097F]/.test(String(text || '')) || getLang() === 'hi' ? 'hi' : 'en');
 
 export const AskManager = {
     answers: [],
     /** The answer being read aloud (its id), or null. */
     speaking: null,
-    /** Bumped on every start and stop, so a stopped utterance's late "end" changes nothing. */
+    /** Bumped on every start and stop, so a stopped voice's late "end" or a late reply changes nothing. */
     speakToken: 0,
-    /** The mic's listen while it runs (voice-billing.js openSession). */
-    session: null,
-    micBusy: false,
-    micCancelled: false,
+    /** Cancels the voice request in flight. */
+    speakCtrl: null,
     /** Counts leaving the Ask page: an answer that comes after the person left is not said. */
     leaves: 0,
+    /** Bumped by Clear and sign-out: every question asked before is dropped when it comes back. */
+    gen: 0,
+    /** Questions in flight (cancelled by Clear and sign-out). */
+    runs: new Set(),
+    /** The mic: 'idle', 'starting' (asking for the mic), 'listening' or 'writing' (Gemini writes it down). */
+    micState: 'idle',
+    /** Bumped when the mic is cancelled (Clear, sign-out, leaving Ask, offline): a late clip or text is dropped. */
+    micGen: 0,
+    micCtrl: null,
+    micRec: null,
+    /** Tests: fakes for Gemini's three calls. */
+    aiSend: null,
+    aiSpeak: null,
+    aiTranscribe: null,
 
     init() {
         this.renderChips();
         this.renderAnswers();
         this.setPlaceholder(askContext());
-        this.applyVoice();
-        const input = document.getElementById('askInput');
-        if (input && !window.matchMedia?.('(pointer: coarse)')?.matches) input.focus();
+        // Turned off by the owner: read the switch again (at most once a minute), it may be back on
+        if (this.applyState() === 'killed' && online()) refreshKillSwitch().catch(() => {});
+        const input = /** @type {?HTMLInputElement} */ (document.getElementById('askInput'));
+        if (input && !input.disabled && !window.matchMedia?.('(pointer: coarse)')?.matches) input.focus();
     },
 
-    /** D-055: the mic shows where this device can listen, the speaker switch where it has a voice. */
-    applyVoice() {
-        const mic = document.getElementById('askMic');
-        if (mic) mic.hidden = !voiceEngine();
+    /**
+     * Ask's state on this phone now (D-067): 'ok', or why it can't answer.
+     * @returns {'ok'|'unavailable'|'offline'|'killed'}
+     */
+    state() {
+        return askState({ available: askAiAvailable(), online: online(), killed: AskAiSetting.killed() });
+    },
+
+    /** The box, the chips and the speaker switch as the state allows, and a line saying why not. */
+    applyState() {
+        const state = this.state();
+        const ok = state === 'ok';
+        const note = document.getElementById('askState');
+        if (note) {
+            note.hidden = ok;
+            note.textContent = ok ? '' : t(`ui.ask.state_${state}`);
+        }
+        ['askInput', 'askSubmit'].forEach((id) => {
+            const el = /** @type {?HTMLInputElement} */ (document.getElementById(id));
+            if (el) el.disabled = !ok;
+        });
+        document.querySelectorAll('#askExamples .ask-example').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = !ok; });
+        const mic = ok && micSupported();
+        const micBtn = document.getElementById('askMic');
+        if (micBtn) micBtn.hidden = !mic;
+        const hint = document.getElementById('askMicHint');
+        if (hint) hint.hidden = !mic;
+        if (!mic) this.cancelMic();
         const box = document.getElementById('askSpeaker');
         if (box) {
-            box.hidden = !this.canSpeak();
+            box.hidden = !ok;
             box.setAttribute('aria-pressed', this.speakerOn() ? 'true' : 'false');
         }
-        if (!this.voicesHooked && !this.canSpeak()) {
-            // Chrome fills its voice list after the first ask
-            this.voicesHooked = true;
-            onVoicesChanged(() => {
-                this.voicesHooked = false;
-                if (this.canSpeak()) { this.applyVoice(); this.renderAnswers(); }
-            });
-        }
-    },
-
-    /** An on-device voice in English or Hindi exists. */
-    canSpeak() {
-        return !!(localVoice('en-IN') || localVoice('hi-IN'));
+        if (!ok) this.stopSpeaking();
+        return state;
     },
 
     speakerOn() {
         return speakerOn(typeof localStorage === 'undefined' ? null : localStorage);
     },
 
-    /** The "Read answers aloud" switch (per device). */
+    /** The "Read answers aloud" switch (per device, off until switched on). */
     toggleSpeaker() {
         const on = !this.speakerOn();
         safeSetItem(SPEAKER_KEY, on ? '1' : '0');
         if (!on) this.stopSpeaking();
-        this.applyVoice();
+        this.applyState();
         return on;
     },
 
-    /**
-     * The mic: listen to the question (to the first pause), then ask it and say the answer.
-     * Tapped while listening: stop and use what was heard.
-     */
-    async mic() {
-        if (this.session) {
-            this.session.stop();
-            return undefined;
-        }
-        if (this.micBusy) return undefined;
-        const engine = voiceEngine();
-        if (!engine) {
-            UIManager.showToast(t('msg.ask.mic_unavailable'), 5000);
-            return undefined;
-        }
-        this.micBusy = true;
-        this.micCancelled = false;
-        this.stopSpeaking();
-        const input = /** @type {?HTMLInputElement} */ (document.getElementById('askInput'));
-        const lang = getLang() === 'hi' ? 'hi-IN' : 'en-IN';
-        let V = null;
-        let heard = [];
-        const typed = input?.value || '';
-        try {
-            V = await import('./voice-billing.js');
-            if (engine === 'native') {
-                const plugin = window.Capacitor?.Plugins?.SpeechRecognition;
-                if (!plugin) throw new Error('unavailable');
-                const { available } = await plugin.available();
-                if (!available) throw new Error('no-recogniser');
-                if ((await V.micPermission(plugin)) === 'denied') throw new Error('not-allowed');
-            }
-            this.session = V.openSession(engine, lang, { onPartial: (text) => { if (input) input.value = text; } });
-            this.session.finishOnSilence();
-            this.setListening(true);
-            heard = await this.session.result;
-        } catch (e) {
-            if (input) input.value = typed;
-            const key = V ? V.voiceErrorKey(e?.message || e) : 'msg.voice.failed';
-            if (key) UIManager.showToast(t(key), 5000);
-            return undefined;
-        } finally {
-            this.session = null;
-            this.micBusy = false;
-            this.setListening(false);
-        }
-        if (this.micCancelled) return undefined;
-        const question = heardQuestion(heard);
-        if (!question) {
-            if (input) input.value = typed;
-            UIManager.showToast(t('msg.voice.no_speech'));
-            return undefined;
-        }
-        track('ask.voice');
-        if (input) input.value = '';
-        return this.ask(question, { byVoice: true });
+    /** How the app writes a counted figure: "12 bills", "3 parties", "5 days". */
+    units() {
+        return { bills: n => tn('ui.today.bills_count', n), parties: n => tn('ui.ask.parties_count', n), days: n => tn('ui.ask.days_count', n),
+            items: n => tn('ui.ask.items_count', n), entries: n => tn('ui.ask.entries_count', n) };
     },
 
-    /** Leaving Ask or signing out while the mic listens: drop what was heard, say nothing. */
-    cancelMic() {
-        if (!this.session) return;
-        this.micCancelled = true;
-        this.session.abort();
-    },
-
-    setListening(on) {
-        const btn = document.getElementById('askMic');
-        if (btn) {
-            btn.classList.toggle('voice-listening', on);
-            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-            const label = t(on ? 'ui.ask.mic_stop' : 'ui.ask.mic');
-            btn.setAttribute('aria-label', label);
-            btn.setAttribute('title', label);
-        }
-        const input = document.getElementById('askInput');
-        if (input) {
-            if (on) input.placeholder = t('ui.ask.listening');
-            else this.setPlaceholder(askContext());
-        }
-    },
-
-    /** The answer's lines as shown (AI points first, then the app's lines), outside the Change controls. */
-    answerLines(id) {
-        const el = document.querySelector(`#askAnswers .ask-answer[data-ask-id="${id}"]`);
-        if (!el) return [];
-        return [...el.querySelectorAll('.ask-bullets li, .ask-line')]
-            .filter(n => !n.closest('.ask-change, .ask-ai-tag'))
-            .map(n => n.textContent || '');
+    /** Metric names in the app language (a figure the model put in a sentence that doesn't say what it is). */
+    labels() {
+        return Object.fromEntries(Object.entries(METRIC_LABELS).map(([k, key]) => [k, t(key)]));
     },
 
     /**
-     * Reads one answer's short summary aloud (D-055): utils/ask-speech.js picks 1-2 sentences of
-     * what the answer shows, contact info removed; an on-device voice says it.
-     * @returns {boolean} true when it is being said
+     * Says one answer's checked summary with Gemini's voice (D-067); the first time it is made (one
+     * spoken answer of the day's allowance), then the same sound is replayed. A summary with no
+     * checked sentence says a line with no figures, so a wrong number is never said.
+     * @returns {Promise<boolean>} true when it plays
      */
-    speak(id) {
+    async speak(id) {
         const entry = this.mine().find(e => e.id === id);
-        if (!entry?.answer || entry.answer.state === 'running') return false;
-        const text = spokenSummary(this.answerLines(id));
-        if (!text) return false;
+        if (!entry?.answer || entry.answer.state === 'running' || entry.answer.state === 'failed' || this.state() !== 'ok') return false;
+        this.stopSpeaking();
         const token = ++this.speakToken;
-        const ok = speakText(text, speechLang(text), {
-            onEnd: () => {
-                if (this.speakToken !== token) return;
-                this.speaking = null;
-                this.updateSpeakButtons();
-            }
-        });
-        if (!ok) {
-            this.speaking = null;
-            this.updateSpeakButtons();
-            return false;
-        }
         this.speaking = id;
         this.updateSpeakButtons();
-        track('ask.spoken');
-        return true;
+        const done = () => {
+            if (this.speakToken !== token) return;
+            this.speaking = null;
+            this.updateSpeakButtons();
+        };
+        try {
+            if (!entry.sound) {
+                const text = spokenText(entry.ai?.spoken, t('ui.ask.spoken_fallback'));
+                const ctrl = new AbortController();
+                this.speakCtrl = ctrl;
+                const wav = await speakSummary({
+                    text, lang: voiceLang(text), uid: this.uid() || '', signal: ctrl.signal,
+                    live: () => this.speakToken === token, speak: this.aiSpeak || undefined
+                });
+                // Stopped, a new question, Ask left or the answer cleared while Gemini spoke: nothing is played
+                if (this.speakToken !== token || !this.mine().includes(entry)) return false;
+                entry.sound = soundUrl(wav);
+            }
+            if (this.speakToken !== token || !this.mine().includes(entry)) return false;
+            await play(entry.sound, done);
+            track('ask.spoken');
+            return true;
+        } catch (e) {
+            if (this.speakToken === token) {
+                done();
+                const reason = e?.askReason || (/429|resource_exhausted|quota/i.test(String(e?.message || '')) ? 'quota' : '');
+                if (reason !== 'cancelled') UIManager.showToast(t(reason === 'voice-limit' ? 'msg.ask.voice_limit' : reason === 'quota' ? 'ui.ask.fail_quota' : 'msg.ask.speak_failed'), 4000);
+            }
+            return false;
+        }
     },
 
     /** An answer's Listen / Stop button. */
     toggleSpeak(id) {
         if (this.speaking === id) {
             this.stopSpeaking();
-            return false;
+            return Promise.resolve(false);
         }
-        const ok = this.speak(id);
-        if (!ok) UIManager.showToast(t('msg.ask.no_voice'), 4000);
-        return ok;
+        return this.speak(id);
     },
 
     stopSpeaking() {
-        if (this.speaking === null) return;
         this.speakToken++;
+        this.speakCtrl?.abort();
+        this.speakCtrl = null;
+        stopSound();
+        if (this.speaking === null) return;
         this.speaking = null;
-        stopSpeech();
         this.updateSpeakButtons();
+    },
+
+    /** The answer's sound is made again next time (its card changed, or it is cleared). */
+    forgetSpeech(entry) {
+        if (!entry) return;
+        if (this.speaking === entry.id) this.stopSpeaking();
+        revoke(entry.sound);
+        entry.sound = null;
     },
 
     updateSpeakButtons() {
@@ -281,9 +259,9 @@ export const AskManager = {
         });
     },
 
-    /** An answer's Listen button ('' while it is still coming or this device has no voice). */
+    /** An answer's Listen button ('' while it is coming, when it failed, or when Ask can't answer now). */
     speakHtml(entry) {
-        if (!entry.answer || entry.answer.state === 'running' || !this.canSpeak()) return '';
+        if (!entry.answer || entry.answer.state === 'running' || entry.answer.state === 'failed' || entry.busy || this.state() !== 'ok') return '';
         const on = this.speaking === entry.id;
         return `<button type="button" class="btn btn-sm btn-ghost ask-speak" data-ask-speak="${esc(entry.id)}" aria-pressed="${on ? 'true' : 'false'}" `
             + `data-onclick="ask.toggleSpeak('${Helpers.escapeJsAttr(entry.id)}')">${esc(t(on ? 'ui.ask.speak_stop' : 'ui.ask.speak'))}</button>`;
@@ -292,8 +270,8 @@ export const AskManager = {
     /** From the app-bar button: the box focused (phones too), with the page's hint as placeholder. */
     focus(fromPage = '') {
         this.setPlaceholder(fromPage);
-        const input = document.getElementById('askInput');
-        if (input) setTimeout(() => input.focus(), 120);
+        const input = /** @type {?HTMLInputElement} */ (document.getElementById('askInput'));
+        if (input && !input.disabled) setTimeout(() => input.focus(), 120);
     },
 
     setPlaceholder(fromPage) {
@@ -306,241 +284,248 @@ export const AskManager = {
     renderChips() {
         const host = document.getElementById('askExamples');
         if (!host) return;
-        const ai = askAiOn();
-        const list = CHIPS.filter(k => ai || !AI_CHIPS.has(k)).slice(0, CHIPS_MAX).map(k => t(`ui.ask.chip_${k}`));
-        host.innerHTML = list
-            .map(q => `<button type="button" class="chip ask-example" data-onclick="ask.ask('${Helpers.escapeJsAttr(q)}')">${esc(q)}</button>`)
+        const off = this.state() !== 'ok';
+        host.innerHTML = CHIPS.slice(0, CHIPS_MAX).map(k => t(`ui.ask.chip_${k}`))
+            .map(q => `<button type="button" class="chip ask-example"${off ? ' disabled' : ''} data-onclick="ask.ask('${Helpers.escapeJsAttr(q)}')">${esc(q)}</button>`)
             .join('');
         host.hidden = this.mine().length > 0;
     },
 
+    /**
+     * The mic button: starts recording a question; while listening, a tap ends it (the clip so far is
+     * written down); while starting or writing, a tap cancels. The clip goes to Gemini once and is
+     * dropped; the text, scrubbed of contact info, is asked at once and its answer said aloud.
+     * @returns {Promise<?string>} the question asked, or null
+     */
+    async mic() {
+        if (this.micState === 'listening') {
+            this.micRec?.stop();
+            return null;
+        }
+        if (this.micState !== 'idle') {
+            this.cancelMic();
+            return null;
+        }
+        if (this.state() !== 'ok' || !micSupported()) {
+            UIManager.showToast(t('msg.ask.mic_unavailable'), 4000);
+            return null;
+        }
+        const uid = this.uid() || '';
+        if (questionsLeft(uid) < 1) {
+            UIManager.showToast(t('ui.ask.fail_limit'), 4000);
+            return null;
+        }
+        this.stopSpeaking();
+        const gen = ++this.micGen;
+        const ctrl = new AbortController();
+        this.micCtrl = ctrl;
+        const current = () => this.micGen === gen && !ctrl.signal.aborted && this.uid() === (uid || null);
+        this.setMic('starting');
+        /** @type {?{mimeType: string, data: string}} */
+        let audio = null;
+        try {
+            const rec = record({ signal: ctrl.signal, onListening: () => { if (current()) this.setMic('listening'); } });
+            this.micRec = rec;
+            audio = await rec.done;
+        } catch (e) {
+            if (!current()) return null;
+            this.endMic();
+            UIManager.showToast(t(e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'msg.ask.mic_denied' : 'msg.ask.mic_unavailable'), 5000);
+            return null;
+        }
+        this.micRec = null;
+        if (!current()) return null;
+        if (!audio) {
+            this.endMic();
+            UIManager.showToast(t('msg.ask.mic_nothing'), 4000);
+            return null;
+        }
+        this.setMic('writing');
+        let text = '';
+        try {
+            text = await transcribeQuestion({ audio, lang: getLang(), uid, signal: ctrl.signal, live: current, transcribe: this.aiTranscribe || undefined });
+        } catch (e) {
+            if (!current()) return null;
+            this.endMic();
+            const reason = e?.askReason || (/429|resource_exhausted|quota/i.test(String(e?.message || '')) ? 'quota' : '');
+            const key = reason === 'voice-limit' ? 'msg.ask.voice_limit' : FAIL_KEYS.has(reason) ? `ui.ask.fail_${reason}` : 'msg.ask.mic_failed';
+            UIManager.showToast(t(key), 5000);
+            return null;
+        } finally {
+            // The clip is never kept
+            audio = null;
+        }
+        if (!current()) return null;
+        this.endMic();
+        if (!text) {
+            UIManager.showToast(t('msg.ask.mic_nothing'), 4000);
+            return null;
+        }
+        track('ask.mic');
+        await this.ask(text, { byVoice: true });
+        return text;
+    },
+
+    /** The mic is let go and anything it brings back is dropped (no toast). */
+    cancelMic() {
+        this.micGen++;
+        this.micCtrl?.abort();
+        this.endMic();
+    },
+
+    endMic() {
+        this.micCtrl = null;
+        this.micRec = null;
+        this.setMic('idle');
+    },
+
+    /** The mic button and its status line for a mic state. */
+    setMic(state) {
+        this.micState = state;
+        const btn = document.getElementById('askMic');
+        if (btn) {
+            const busy = state !== 'idle';
+            btn.classList.toggle('voice-listening', state === 'listening');
+            btn.setAttribute('aria-pressed', busy ? 'true' : 'false');
+            const label = t(state === 'listening' ? 'ui.ask.mic_stop' : busy ? 'ui.ask.mic_cancel' : 'ui.ask.mic');
+            btn.setAttribute('aria-label', label);
+            btn.setAttribute('title', label);
+        }
+        const line = document.getElementById('askMicState');
+        if (line) {
+            line.hidden = state === 'idle';
+            line.textContent = state === 'idle' ? '' : t(`ui.ask.mic_${state}`);
+        }
+    },
+
+    /** Every question in flight is dropped: nothing it brings back is shown or said. */
+    cancelAll() {
+        this.cancelMic();
+        this.gen++;
+        this.runs.forEach(r => r.cancel());
+        this.runs.clear();
+        this.stopSpeaking();
+    },
+
     /** Clear the answers: the chips come back. */
     clear() {
-        this.stopSpeaking();
+        this.cancelAll();
         const uid = this.uid();
+        this.answers.filter(a => a.uid === uid).forEach(a => this.forgetSpeech(a));
         this.answers = this.answers.filter(a => a.uid !== uid);
         this.renderAnswers();
     },
 
     submit(event) {
         event?.preventDefault?.();
-        const input = document.getElementById('askInput');
+        const input = /** @type {?HTMLInputElement} */ (document.getElementById('askInput'));
         const text = String(input?.value || '').trim();
-        if (!text) return;
+        if (!text) return undefined;
         if (input) input.value = '';
         return this.ask(text);
     },
 
+    /**
+     * A question (typed, a chip or spoken): shown at once with "…", answered by Gemini (services/ask.js).
+     * @param {string} text
+     * @param {{byVoice?: boolean}} [opts] byVoice: the answer is said aloud whatever the switch
+     */
     async ask(text, { byVoice = false } = {}) {
-        const question = String(text || '').trim().slice(0, QUESTION_MAX);
+        const question = String(text || '').trim().slice(0, 500);
         if (!question) return undefined;
         this.stopSpeaking();
-        // Both answer paths add their entry with the next id before their first wait
-        const id = `a${seq + 1}`;
-        const leaves = this.leaves;
-        const answer = askAiOn() ? await this.aiAnswer(question) : await this.localAnswer(question);
-        // Said only while it is still the newest answer: a slower earlier one never talks over a later question
-        if (shouldSpeak({ byVoice, speaker: this.speakerOn() }) && this.leaves === leaves && this.mine()[0]?.id === id) this.speak(id);
-        return answer;
+        const entry = { uid: this.uid(), id: `a${++seq}`, question, byVoice, answer: { intent: 'ai', state: 'running' } };
+        this.answers = [entry, ...this.mine()].slice(0, MAX_ANSWERS);
+        this.renderAnswers();
+        return this.run(entry);
     },
 
-    /** Adds the entry (or puts its new answer in place) and redraws. */
-    show(entry, replace) {
-        if (!replace) this.answers = [entry, ...this.mine()].slice(0, MAX_ANSWERS);
-        this.renderAnswers();
+    /** "Try again" on an answer that failed. */
+    retry(id) {
+        const entry = this.mine().find(e => e.id === id);
+        if (!entry || entry.answer?.state !== 'failed' || this.state() !== 'ok') return Promise.resolve(undefined);
+        return this.run(entry);
+    },
+
+    /**
+     * Runs (or re-runs) one entry's question. Its result is used only while the entry is still on the
+     * page, from the same run, for the same person; then the app's card is built from the same snapshot.
+     * @param {Object} entry
+     */
+    async run(entry) {
+        const gen = this.gen;
+        entry.runId = (entry.runId || 0) + 1;
+        const runId = entry.runId;
+        const current = () => this.gen === gen && entry.runId === runId && this.mine().includes(entry);
+        this.forgetAi(entry);
+        entry.q = null;
+        entry.answer = { intent: 'ai', state: 'running' };
+        this.renderEntry(entry);
+        const run = createRun({ totalMs: TOTAL_MS, isCurrent: current });
+        this.runs.add(run);
+        const leaves = this.leaves;
+        const started = Date.now();
+        let res;
+        try {
+            res = await runQuestion(run, { question: entry.question, page: askContext(), lang: getLang(), labels: this.labels(), units: this.units(), send: this.aiSend || undefined });
+        } finally {
+            this.runs.delete(run);
+        }
+        if (!current()) return undefined;
+        track('ask.ai');
+        if (!res.ok) {
+            track('ask.ai_fallback');
+            track(`ask.ai_fallback.${res.reason}`);
+            entry.answer = { intent: 'ai', state: 'failed', reason: res.reason, left: res.left };
+            this.renderEntry(entry, { announce: true });
+            return entry.answer;
+        }
+        track(res.reply.dropped ? 'ask.ai_dropped' : 'ask.ai_answered');
+        if (Date.now() - started > AI_SLOW_MS) track('ask.ai_slow');
+        entry.ai = { ...res.reply, left: res.left };
+        // The last card the model asked for: a later call corrects an earlier one ("Rmesh", then "Ramesh")
+        const card = res.cards[res.cards.length - 1];
+        if (card) {
+            entry.q = card;
+            entry.busy = true;
+            try {
+                const answer = await this.cardAnswer(entry, res.ctx);
+                if (!current()) return undefined;
+                entry.answer = answer;
+            } finally {
+                entry.busy = false;
+            }
+        } else {
+            entry.answer = { intent: 'ai', state: 'done' };
+        }
+        this.renderEntry(entry, { announce: true });
+        // Said for a spoken question, or with the speaker on; while Ask is open and this is still the newest answer
+        if (shouldSpeak({ byVoice: !!entry.byVoice, speaker: this.speakerOn() }) && this.leaves === leaves && this.mine()[0] === entry) await this.speak(entry.id);
         return entry.answer;
     },
 
     /**
-     * The word parser's answer (ASK-1 … ASK-8), offline; `replace`: the AI entry it stands in for.
-     * @param {string} text
-     * @param {?Object} [replace]
+     * The app's own card for the typed question Gemini's tool used (ASK-1 … ASK-8), from the same
+     * role-scoped snapshot the tool read: the same figures as the pages, with this person's limits.
+     * @param {Object} entry
+     * @param {Rec} ctx services/ask-data.js askContext()
      */
-    async localAnswer(text, replace = null) {
-        const q = parseQuestion(text);
-        const entry = replace || { uid: this.uid(), id: `a${++seq}`, question: text };
-        entry.q = q;
-        if (q.intent === 'cash_gap') {
-            entry.answer = await this.cashGapAnswer(q);
-            return this.show(entry, replace);
-        }
-        if (q.intent === 'item_report') {
-            if (!replace) entry.answer = null;
-            entry.answer = await this.reportAnswer(entry);
-            return this.show(entry, replace);
-        }
-        let stockReady = true;
-        let stockFailed = false;
-        if (q.intent === 'item_stock' && q.subject) {
-            try {
-                await FirebaseService.getStock();
-            } catch (e) {
-                console.warn('Ask: stock not loaded:', e?.message || e);
-                stockFailed = true;
-            }
-            stockReady = !stockFailed && AppState.stockReady !== false;
-        }
-        const answer = answerQuestion(q, {
-            bills: { purchases: AppState.purchaseHistory, retailSales: AppState.retailSalesHistory, wholesaleSales: AppState.salesHistory },
-            expenses: AppState.expensesHistory,
-            stock: AppState.stock,
-            items: AppState.items,
-            settings: AppState.settings
-        }, {
-            role: AppState.userRole,
-            wholesale: can(AppState.userRole, 'wholesale', AppState.settings?.roleAccess),
-            stockReady,
-            today: new Date()
-        });
-        if (answer.intent === 'item_stock') Object.assign(answer, { failed: stockFailed, approx: stockFailed ? null : AppState.stockApprox || null });
-        entry.answer = answer;
-        return this.show(entry, replace);
-    },
-
-    /**
-     * ASK-9 (D-033): Gemini first. Shows "…" at once, then the checked AI answer; when AI can't
-     * answer (offline, a limit, the kill switch, an error, nothing checked), the word parser's.
-     * @param {string} text
-     */
-    async aiAnswer(text) {
-        const page = askContext();
-        const entry = { uid: this.uid(), id: `a${++seq}`, question: text, answer: { intent: 'ai', state: 'running' } };
-        this.show(entry);
-        const started = Date.now();
-        const res = await this.runAskAi(text, page).catch(err => ({ ok: false, reason: 'error', err }));
-        track('ask.ai');
-        if (res.ok) {
-            entry.answer = { intent: 'ai', state: 'done', ...res.reply, left: res.left };
-            track(res.reply.dropped ? 'ask.ai_dropped' : 'ask.ai_answered');
-            if (Date.now() - started > AI_SLOW_MS) track('ask.ai_slow');
-            if (this.mine().includes(entry)) this.renderAnswers();
-            return entry.answer;
-        }
-        track('ask.ai_fallback');
-        track(`ask.ai_fallback.${res.reason}`);
-        const answer = await this.localAnswer(text, entry);
-        if (answer && typeof answer === 'object') answer.left = res.left;
-        if (this.mine().includes(entry)) this.renderAnswers();
-        return answer;
-    },
-
-    /**
-     * One AI question within the guardrails (docs/ai.md): online, the kill switch, 50 a day and 5 a
-     * minute on this phone, a total time limit. Resolves {ok, reply, left} or {ok: false, reason, left}.
-     */
-    async runAskAi(text, page) {
-        const uid = this.uid() || '';
-        const day = todayLocalISO();
-        const usesKey = `${AI_USES_KEY}.${uid}`;
-        const record = readJson(usesKey);
-        const left = aiUsesLeft(record, day);
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, reason: 'offline', left };
-        if (left <= 0) return { ok: false, reason: 'limit', left };
-        const timesKey = `${AI_TIMES_KEY}.${uid}`;
-        const minute = perMinute(readJson(timesKey), Date.now());
-        if (!minute.ok) return { ok: false, reason: 'rate', left };
-        // Charged before any wait, so questions asked meanwhile see it; given back when the kill switch says no
-        safeSetItem(usesKey, JSON.stringify(nextAiUse(record, day)));
-        safeSetItem(timesKey, JSON.stringify(minute.times));
-        const refund = (reason) => {
-            safeSetItem(usesKey, JSON.stringify(refundAiUse(readJson(usesKey), day)));
-            return { ok: false, reason, left };
+    async cardAnswer(entry, ctx) {
+        const q = entry.q;
+        if (q.intent === 'item_report') return this.reportAnswer(entry);
+        const a = ctx.access;
+        const src = {
+            bills: { purchases: ctx.data.purchases, retailSales: ctx.data.retailSales, wholesaleSales: ctx.data.wholesaleSales },
+            expenses: ctx.data.expenses, stock: ctx.data.stock, items: ctx.data.items, settings: ctx.settings,
+            sessions: q.intent === 'cash_gap' ? (ctx.cash?.[q.date]?.sessions || []) : [], voided: ctx.voided
         };
-        try {
-            const settings = await FirebaseService.loadAppSettings({ refresh: Date.now() - killCheckedAt > KILL_CHECK_MS });
-            killCheckedAt = Date.now();
-            if (aiKilled(settings)) return refund('killed');
-        } catch (e) {
-            return refund('settings');
+        const answer = answerQuestion(q, src, { role: a.role, wholesale: a.wholesale, reports: a.reports, stockReady: ctx.stockReady, today: ctx.now, limitFrom: a.limitFrom, cfg: ctx.cfg });
+        if (answer.intent === 'item_stock') Object.assign(answer, { failed: !!ctx.stockFailed, approx: ctx.stockFailed ? null : AppState.stockApprox || null });
+        if (answer.intent === 'cash_gap') {
+            if (q.notLoaded && answer.status === 'no-session') answer.notLoaded = true;
+            if (a.role === 'owner') track('ask.cash_gap');
         }
-        const nowLeft = left - 1;
-        const [AI, help] = await Promise.all([import('../utils/ask-ai.js'), this.helpIndex()]);
-        const ctx = await this.aiContext(help, AI.questionLang(text));
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), AI.TOTAL_MS);
-        try {
-            const send = this.aiSend || (await import('../firebase/ask-ai.js')).askAiSend({ lang: ctx.lang, today: day, page, signal: ctrl.signal });
-            const run = await AI.runAskLoop({
-                send, ctx, question: text, page, deadline: Date.now() + AI.TOTAL_MS, onTool: () => track('ask.ai_tool')
-            });
-            if (!run.ok) return { ok: false, reason: run.reason, left: nowLeft };
-            const reply = AI.groundAskReply(AI.parseAskReply(run.text), run.ledger, { question: text });
-            if (!reply) return { ok: false, reason: 'grounding', left: nowLeft };
-            return { ok: true, reply, left: nowLeft };
-        } catch (err) {
-            console.warn('Ask: AI answer not used:', err?.message || err);
-            return { ok: false, reason: AI.fallbackReason(err, { online: typeof navigator === 'undefined' || navigator.onLine !== false }), left: nowLeft };
-        } finally {
-            clearTimeout(timer);
-        }
-    },
-
-    /** The owner-guide index for helpSearch (scripts/build-help-index.js), fetched once; [] when it can't be. */
-    helpIndex() {
-        if (!this.helpPromise) {
-            this.helpPromise = (typeof fetch === 'function' ? fetch('js/data/help-index.json').then(r => (r.ok ? r.json() : [])) : Promise.resolve([])).catch(() => []);
-            this.helpPromise.then(list => { if (!list.length) this.helpPromise = null; });
-        }
-        return this.helpPromise;
-    },
-
-    /** What the AI tools read: the pages' own inputs (as Money builds them), stock, cash days, cancelled bills. */
-    async aiContext(help, lang) {
-        const now = new Date();
-        const today = todayLocalISO();
-        const yesterday = cashGapDate({ daysAgo: 1 }, now);
-        const sessions = [...await this.gapSessions(today), ...await this.gapSessions(yesterday)];
-        const voided = {};
-        Object.entries(REPORT_COLLECTIONS).forEach(([kind, coll]) => { voided[kind] = FirebaseService.voidedBills?.(coll) || []; });
-        const full = isFullHistoryLoaded();
-        const loadedFrom = full ? 0 : Number(historyLoadedFrom()) || 0;
-        let stockReady = AppState.stockReady !== false;
-        try { await FirebaseService.getStock(); } catch { stockReady = false; }
-        return {
-            now, lang, help, sessions, voided, fullHistory: full, loadedFrom, stockReady, stockApprox: AppState.stockApprox || null,
-            cfg: insightsSettings(AppState.settings?.insights), settings: AppState.settings, thresholds: AppState.settings?.checkThresholds || {},
-            data: {
-                purchases: AppState.purchaseHistory || [], wholesaleSales: AppState.salesHistory || [], retailSales: AppState.retailSalesHistory || [],
-                stockAdjustments: AppState.stockAdjustments || [], expenses: AppState.expensesHistory || [], withdrawals: AppState.withdrawalsHistory || [],
-                items: AppState.items || [], stock: AppState.stock || {}, sessions: [], duesComplete: true,
-                base: pickReplayBase({ checkpoint: FirebaseService.getStockCheckpointState?.() || null, fullHistory: full, from: loadedFrom })
-            }
-        };
-    },
-
-    /**
-     * ASK-8 (#558): why a closed cash day is short or over, from the bills, cancelled bills, expenses
-     * and cash sessions already on this phone (no server read; offline too). Owner only.
-     */
-    async cashGapAnswer(q) {
-        const owner = AppState.userRole === 'owner';
-        const date = owner ? cashGapDate(q, new Date()) : null;
-        const sessions = date ? await this.gapSessions(date) : [];
-        const voided = {};
-        Object.entries(REPORT_COLLECTIONS).forEach(([kind, coll]) => { voided[kind] = FirebaseService.voidedBills?.(coll) || []; });
-        const answer = answerQuestion(q, {
-            bills: { purchases: AppState.purchaseHistory, retailSales: AppState.retailSalesHistory, wholesaleSales: AppState.salesHistory },
-            expenses: AppState.expensesHistory,
-            items: AppState.items,
-            settings: AppState.settings,
-            sessions,
-            voided
-        }, { role: AppState.userRole, today: new Date() });
-        if (owner) track('ask.cash_gap');
         return answer;
-    },
-
-    /** The day's cash sessions held in memory (Cash, Today), else the phone's offline copy: never a server read. */
-    async gapSessions(date) {
-        const held = [CashManagementManager.todaySession, ...(CashManagementManager.cachedSessions || [])]
-            .filter(s => s && s.date === date);
-        if (held.length) return held;
-        try {
-            return await FirebaseService.loadCashSessionsForDate(date, { source: 'cache' }) || [];
-        } catch (e) {
-            console.warn('Ask: cash day not on this phone:', e?.message || e);
-            return [];
-        }
     },
 
     /** A cash day in the answer opens Today › Cash, as the Day report does. */
@@ -549,15 +534,27 @@ export const AskManager = {
         setTimeout(() => window.app?.day?.showSubTab('cash'), 150);
     },
 
-    /** Sign-out: nothing of this person's answers stays on the page. */
+    /**
+     * The card was changed by hand (or its older bills loaded): Gemini's points and summary were about
+     * the card as it was, so they go (never a stale figure on screen or aloud).
+     */
+    forgetAi(entry) {
+        if (!entry) return;
+        entry.ai = null;
+        this.forgetSpeech(entry);
+    },
+
+    /** Sign-out: nothing of this person's answers stays on the page, and nothing in flight comes back. */
     reset() {
-        this.stopSpeaking();
-        this.cancelMic();
+        this.cancelAll();
+        this.answers.forEach(a => this.forgetSpeech(a));
         this.answers = [];
         clearAskContext();
         oldest = { uid: undefined, promises: new Map() };
         const host = document.getElementById('askAnswers');
         if (host) host.innerHTML = '';
+        const live = document.getElementById('askLive');
+        if (live) live.textContent = '';
     },
 
     uid() {
@@ -573,6 +570,88 @@ export const AskManager = {
     /** The role may see wholesale bills (all sales are retail only without it). */
     wholesale() {
         return AppState.userRole === 'owner' || can(AppState.userRole, 'wholesale', AppState.settings?.roleAccess);
+    },
+
+    /** One answer's box. */
+    entryNodeHtml(a) {
+        return `<div class="ask-answer" data-ask-id="${esc(a.id)}"><div class="ask-question">${esc(a.question)}</div>${this.entryHtml(a)}${this.speakHtml(a)}${this.leftHtml(a.ai || a.answer)}</div>`;
+    },
+
+    /** The whole list (a question added, Clear, sign-in): the chips hide while there are answers. */
+    renderAnswers() {
+        const host = document.getElementById('askAnswers');
+        if (!host) return;
+        this.answers = this.mine();
+        host.innerHTML = this.answers.map(a => this.entryNodeHtml(a)).join('')
+            + (this.answers.length ? `<button type="button" class="btn btn-sm btn-ghost ask-clear" data-onclick="ask.clear()">${esc(t('ui.ask.clear'))}</button>` : '');
+        const chips = document.getElementById('askExamples');
+        if (chips) chips.hidden = this.answers.length > 0;
+    },
+
+    /**
+     * One answer redrawn in place (its stable id): the others and the focus stay; with `announce` the
+     * screen reader hears this answer only.
+     * @param {Object} entry
+     * @param {{announce?: boolean}} [opts]
+     */
+    renderEntry(entry, { announce = false } = {}) {
+        const host = document.getElementById('askAnswers');
+        const node = host?.querySelector(`.ask-answer[data-ask-id="${entry.id}"]`);
+        if (!node) {
+            this.renderAnswers();
+        } else {
+            const active = /** @type {?HTMLElement} */ (document.activeElement);
+            const inside = active && node.contains(active);
+            const key = inside ? (active.dataset.askCtl ? `[data-ask-ctl="${active.dataset.askCtl}"]`
+                : active.dataset.askSpeak ? `[data-ask-speak="${active.dataset.askSpeak}"]`
+                    : [...active.classList].filter(c => c.startsWith('ask-')).map(c => `.${c}`).join('')) : '';
+            const tmp = document.createElement('div');
+            tmp.innerHTML = this.entryNodeHtml(entry);
+            const fresh = /** @type {HTMLElement} */ (tmp.firstElementChild);
+            node.replaceWith(fresh);
+            if (key) /** @type {?HTMLElement} */ (fresh.querySelector(key))?.focus();
+        }
+        if (announce) {
+            const live = document.getElementById('askLive');
+            const box = host?.querySelector(`.ask-answer[data-ask-id="${entry.id}"]`);
+            const first = box?.querySelector('.ask-bullets li, .ask-line');
+            if (live) live.textContent = `${entry.question}: ${first?.textContent || ''}`;
+        }
+    },
+
+    /** One question's answer: Gemini's points, then the app's own card when Gemini used one (D-067). */
+    entryHtml(e) {
+        if (!e.answer) return '';
+        if (e.answer.intent === 'ai') return this.aiHtml(e.answer, e.ai, e.id);
+        return (e.ai ? this.pointsHtml(e.ai) : '') + this.answerHtml(e.answer, e.id);
+    },
+
+    /** A Gemini answer with no card: "…" while it comes, a line why when it couldn't answer (and Try again), else its points. */
+    aiHtml(a, ai, id = '') {
+        if (a.state === 'running') return `<div class="ask-line ask-thinking" aria-busy="true">${esc(t('ui.ask.ai_thinking'))}</div>`;
+        if (a.state === 'failed') {
+            const line = `<div class="ask-line ask-failed">${esc(t(`ui.ask.fail_${FAIL_KEYS.has(a.reason) ? a.reason : 'error'}`))}</div>`;
+            const again = id && RETRY.has(a.reason) ? `<button type="button" class="btn btn-sm ask-open ask-retry" data-onclick="ask.retry('${Helpers.escapeJsAttr(id)}')">${esc(t('ui.ask.try_again'))}</button>` : '';
+            return line + again;
+        }
+        return ai ? this.pointsHtml(ai) : '';
+    },
+
+    /** Gemini's checked points: a tiny "AI" tag with ⓘ, the bullets (escaped text) and the app's own page buttons. */
+    pointsHtml(ai) {
+        const bullets = ai.bullets?.length ? `<ul class="ask-bullets">${ai.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : '';
+        const advice = ai.advice ? `<div class="ask-line">${esc(t('ui.ask.ai_advice'))}</div>` : '';
+        const links = (ai.links || []).filter(l => AI_LINKS[l]).map(l => `<button type="button" class="btn btn-sm ask-open" data-onclick="${AI_LINKS[l][0]}">${esc(t(AI_LINKS[l][1]))}</button>`).join('');
+        if (!bullets && !advice && !links) return '';
+        const tag = `<div class="ask-ai-tag"><span class="tag">${esc(t('ui.ask.ai_tag'))}</span>`
+            + `<details class="ask-ai-info"><summary class="btn btn-ghost btn-sm btn-icon" aria-label="${esc(t('ui.ask.ai_info_label'))}">${icon('info', 'i-sm')}</summary>`
+            + `<span class="ask-ai-note">${esc(t('ui.ask.ai_note'))}</span></details></div>`;
+        return tag + bullets + advice + links;
+    },
+
+    /** "N questions left today", only below SHOW_LEFT_BELOW. */
+    leftHtml(a) {
+        return a && Number.isFinite(a.left) && a.left < SHOW_LEFT_BELOW ? `<div class="ask-left">${esc(tn('ui.ask.ai_left', a.left))}</div>` : '';
     },
 
     /**
@@ -613,7 +692,7 @@ export const AskManager = {
                 .then((quick) => {
                     if (!quick) return;
                     answer.quick = quick;
-                    if (entry.answer === answer && this.mine().includes(entry)) this.renderAnswers();
+                    if (entry.answer === answer && this.mine().includes(entry)) this.renderEntry(entry);
                 });
         }
         return answer;
@@ -670,14 +749,15 @@ export const AskManager = {
         const quota = getQuotaStatus();
         if (quota.quota.count || quota.overCap) {
             entry.answer = { ...a, stopped: true };
-            this.renderAnswers();
+            if (this.mine().includes(entry)) this.renderEntry(entry);
             return;
         }
         const text = a.estimate ? t('msg.ask.load_confirm', { count: a.estimate.toLocaleString('en-IN') }) : t('msg.ask.load_confirm_unknown');
         if (!(await UIManager.showModal(text, t('msg.ask.load_title'), true, { confirmLabel: t('ui.confirm.load_bills') }))) return;
         entry.busy = true;
+        this.forgetAi(entry);
         entry.answer = { ...a, loading: true, failed: false };
-        this.renderAnswers();
+        if (this.mine().includes(entry)) this.renderEntry(entry);
         try {
             for (const type of reportBillTypes(a.billType, this.wholesale())) {
                 await FirebaseService.readReportBills(REPORT_COLLECTIONS[type], a.period.loadFrom);
@@ -689,7 +769,7 @@ export const AskManager = {
         } finally {
             entry.busy = false;
         }
-        this.renderAnswers();
+        if (this.mine().includes(entry)) this.renderEntry(entry);
     },
 
     /** "Change": the report's bills, period or grouping picked by hand, answered again. */
@@ -717,13 +797,14 @@ export const AskManager = {
 
     async rerun(entry, q, field) {
         entry.busy = true;
+        this.forgetAi(entry);
         try {
             entry.q = q;
             entry.answer = await this.reportAnswer(entry);
         } finally {
             entry.busy = false;
         }
-        this.renderAnswers();
+        if (this.mine().includes(entry)) this.renderEntry(entry);
         if (field) document.querySelector(`[data-ask-ctl="${entry.id}-${field}"]`)?.focus();
     },
 
@@ -859,6 +940,7 @@ export const AskManager = {
         const billLabel = (c) => (c.billNumber ? `#${c.billNumber}` : t('ui.ask.gap_bill'));
         if (a.notAllowed) return line(t('ui.ask.gap_owner_only'));
         if (a.otherDay) return line(t('ui.ask.gap_other_day')) + openCash;
+        if (a.notLoaded) return line(t('ui.ask.gap_not_loaded', { day })) + openCash;
         if (a.status === 'no-session') return line(t('ui.ask.gap_no_session', { day })) + openCash;
         if (a.status === 'open') return line(t('ui.ask.gap_open', { day })) + openCash;
         if (a.status === 'not-counted') return line(t('ui.ask.gap_not_counted', { day })) + openCash;
@@ -899,40 +981,6 @@ export const AskManager = {
         return head + causes + best + ask + side + line(t('ui.ask.gap_checks_only')) + openCash;
     },
 
-    /** The chips inside an answer the word parser didn't understand. */
-    chipsHtml() {
-        const ai = askAiOn();
-        return `<div class="ask-examples ask-chips-inline">${CHIPS.filter(k => ai || !AI_CHIPS.has(k)).slice(0, CHIPS_MAX).map(k => t(`ui.ask.chip_${k}`))
-            .map(q => `<button type="button" class="chip ask-example" data-onclick="ask.ask('${Helpers.escapeJsAttr(q)}')">${esc(q)}</button>`).join('')}</div>`;
-    },
-
-    renderAnswers() {
-        const host = document.getElementById('askAnswers');
-        if (!host) return;
-        this.answers = this.mine();
-        host.innerHTML = this.answers.map(a => `<div class="ask-answer" data-ask-id="${esc(a.id)}"><div class="ask-question">${esc(a.question)}</div>${this.answerHtml(a.answer, a.id)}${this.speakHtml(a)}${this.leftHtml(a.answer)}</div>`).join('')
-            + (this.answers.length ? `<button type="button" class="btn btn-sm btn-ghost ask-clear" data-onclick="ask.clear()">${esc(t('ui.ask.clear'))}</button>` : '');
-        const chips = document.getElementById('askExamples');
-        if (chips) chips.hidden = this.answers.length > 0;
-    },
-
-    /** The AI answer: a tiny "AI" tag with ⓘ, the checked bullets (escaped text) and the app's own page buttons. */
-    aiHtml(a) {
-        if (a.state === 'running') return `<div class="ask-line ask-thinking" aria-busy="true">${esc(t('ui.ask.ai_thinking'))}</div>`;
-        const tag = `<div class="ask-ai-tag"><span class="tag">${esc(t('ui.ask.ai_tag'))}</span>`
-            + `<details class="ask-ai-info"><summary class="btn btn-ghost btn-sm btn-icon" aria-label="${esc(t('ui.ask.ai_info_label'))}">${icon('info', 'i-sm')}</summary>`
-            + `<span class="ask-ai-note">${esc(t('ui.ask.ai_note'))}</span></details></div>`;
-        const bullets = `<ul class="ask-bullets">${a.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>`;
-        const advice = a.advice ? `<div class="ask-line">${esc(t('ui.ask.ai_advice'))}</div>` : '';
-        const links = a.links.filter(l => AI_LINKS[l]).map(l => `<button type="button" class="btn btn-sm ask-open" data-onclick="${AI_LINKS[l][0]}">${esc(t(AI_LINKS[l][1]))}</button>`).join('');
-        return tag + bullets + advice + links;
-    },
-
-    /** "N AI answers left today", only below SHOW_LEFT_BELOW. */
-    leftHtml(a) {
-        return a && Number.isFinite(a.left) && a.left < SHOW_LEFT_BELOW ? `<div class="ask-left">${esc(tn('ui.ask.ai_left', a.left))}</div>` : '';
-    },
-
     /** One answer as HTML (text from t(), names escaped). */
     answerHtml(a, id) {
         const line = (text) => `<div class="ask-line">${esc(text)}</div>`;
@@ -945,10 +993,6 @@ export const AskManager = {
         case 'ai':
             return this.aiHtml(a);
 
-        case 'today_only':
-            return line(t('ui.ask.today_only'));
-        case 'help':
-            return line(t('ui.ask.help'));
         case 'sales_today':
         case 'purchases_today':
         case 'expenses_today':
@@ -979,12 +1023,12 @@ export const AskManager = {
                     : t('ui.ask.ans_stock_none', { name: itemName(a) }))
                 + (a.approx ? line(pickLang(approxStockNote(a.approx))) : '') + open;
         default:
-            return line(t('ui.ask.unknown')) + this.chipsHtml();
+            return '';
         }
     }
 };
 
-// Leaving Ask stops the mic and the voice (D-055)
+// Leaving Ask stops the voice (D-055); going offline or the owner's switch redraw its state (D-067)
 if (typeof window !== 'undefined') {
     window.addEventListener('aadhat:tabshown', (e) => {
         if (e?.detail?.tabId === 'ask') return;
@@ -992,4 +1036,13 @@ if (typeof window !== 'undefined') {
         AskManager.cancelMic();
         AskManager.stopSpeaking();
     });
+    const redraw = () => {
+        if (!document.getElementById('askInput')) return;
+        AskManager.applyState();
+        AskManager.renderChips();
+        AskManager.renderAnswers();
+    };
+    window.addEventListener('online', redraw);
+    window.addEventListener('offline', redraw);
+    window.addEventListener('happa:askstate', redraw);
 }

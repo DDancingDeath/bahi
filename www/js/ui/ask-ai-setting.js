@@ -1,16 +1,18 @@
 /**
- * @fileoverview "AI answers in Ask" (D-033): the owner's per-phone switch (off by default, kept on
- * this phone) and the shop-wide kill switch (settings/app `askAi.disabled`, owner only: turns AI off
- * on every phone at the next question). Shown only to the owner on a Bahi build with an App Check key.
+ * @fileoverview Ask's shop-wide switch (D-033, D-067). Ask works only online, through Gemini, for
+ * every role that may open Ask on a Bahi build with an App Check key; there is no per-phone switch any
+ * more. The owner's "Allow Ask on all phones" (settings/app `askAi.disabled`) turns it off on every
+ * phone at the next question.
  * @module ui/ask-ai-setting
  */
 
 import { AppState } from '../utils/state.js';
 import { appCheckSiteKey } from '../services/app-check.js';
 import { aiAvailable, aiKilled } from '../utils/ask-ai-gate.js';
-import { safeSetItem } from '../utils/storage-full.js';
+import { canOpenPage } from '../utils/role-access.js';
 
-export const ASK_AI_KEY = 'happa.askAi';
+/** The old "AI answers on this phone" switch (D-033): forgotten (D-067). */
+export const OLD_ASK_AI_KEY = 'happa.askAi';
 
 /** The Firebase project this build talks to ('' when Firebase isn't up). */
 export function projectId(win = window) {
@@ -21,58 +23,56 @@ export function projectId(win = window) {
     }
 }
 
-/** Can the signed-in owner use AI answers on this phone and build at all? */
+/**
+ * The scripted Gemini of the E2E suite: only on an emulator ("demo-") project, never on a Bahi build.
+ * @returns {?Object}
+ */
+export function askAiFake(win = window) {
+    const fake = win.__happaAskAiFake;
+    return fake && projectId(win).startsWith('demo-') ? fake : null;
+}
+
+const canAsk = () => !!AppState.userRole && canOpenPage('ask', AppState.userRole, AppState.settings?.roleAccess);
+
+/** Can the signed-in person use Ask on this phone and build at all? */
 export function askAiAvailable(win = window) {
-    return aiAvailable({ role: AppState.userRole, projectId: projectId(win), siteKey: appCheckSiteKey(win) });
+    if (askAiFake(win)) return canAsk();
+    return aiAvailable({ canAsk: canAsk(), projectId: projectId(win), siteKey: appCheckSiteKey(win) });
 }
 
-/** Available and switched on on this phone (off by default). The shop-wide switch is checked when asking. */
-export function askAiOn(win = window, ls = globalThis.localStorage) {
-    if (!askAiAvailable(win)) return false;
-    try {
-        return ls?.getItem(`${ASK_AI_KEY}.${AppState.currentUser?.uid || ''}`) === 'on';
-    } catch {
-        return false;
-    }
-}
-
-/** settings/app.askAi as read at start-up (the kill switch). */
+/** settings/app.askAi as last read (the kill switch). */
 let shared = null;
 
 export const AskAiSetting = {
     /** @param {*} raw settings/app.askAi */
     setShared(raw) {
+        const before = this.killed();
         shared = raw && typeof raw === 'object' ? { disabled: raw.disabled === true } : null;
         this.apply();
+        if (before !== this.killed() && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('happa:askstate'));
     },
 
     shared() {
         return shared ? { ...shared } : null;
     },
 
-    /** Shows the card only where it can work, with both switches as stored. */
-    apply() {
-        const card = document.getElementById('askAiCard');
-        if (!card) return;
-        const available = askAiAvailable();
-        card.hidden = !available;
-        const box = /** @type {?HTMLInputElement} */ (document.getElementById('settingAskAi'));
-        if (box) {
-            box.checked = available && askAiOn();
-            box.disabled = !available;
-        }
-        const all = /** @type {?HTMLInputElement} */ (document.getElementById('settingAskAiAll'));
-        if (all) {
-            all.checked = !aiKilled({ askAi: shared });
-            all.disabled = !available;
-        }
+    /** The owner turned Ask off for every phone (as last read). */
+    killed() {
+        return aiKilled({ askAi: shared });
     },
 
-    /** @param {boolean} on */
-    setOn(on) {
-        if (!askAiAvailable()) return false;
-        safeSetItem(`${ASK_AI_KEY}.${AppState.currentUser?.uid || ''}`, on ? 'on' : 'off');
-        this.apply();
-        return true;
+    /** The owner's card, only where Ask can work. */
+    apply() {
+        try { localStorage.removeItem(`${OLD_ASK_AI_KEY}.${AppState.currentUser?.uid || ''}`); } catch { /* nothing kept */ }
+        const card = document.getElementById('askAiCard');
+        if (!card) return;
+        const owner = AppState.userRole === 'owner';
+        const available = owner && askAiAvailable();
+        card.hidden = !available;
+        const all = /** @type {?HTMLInputElement} */ (document.getElementById('settingAskAiAll'));
+        if (all) {
+            all.checked = !this.killed();
+            all.disabled = !available;
+        }
     }
 };

@@ -151,7 +151,17 @@ No answers came back, so **the defaults in #111 are accepted as built**, with on
 Root cause and guards: [read-budget.md](read-budget.md) › "Status". A normal day's reads are measured in
 week 1 after the cut-over to bahi-happa.
 
-### Ask AI fallback (#415)
+### Ask (online only, D-067)
 
-PR 4 of #415 (the optional Gemini fallback) is deferred until App Check (#89) and the AI decision
-(#374); see [calculations.md](calculations.md) › Ask.
+1. **Online:** ask "aaj ki bikri": Gemini's short points, then the app's own Today's sales line. Turn the internet
+   off: the box greys out with "Ask needs the internet"; the rest of the app works.
+2. **Speaker:** switch on Read answers aloud, ask again: the summary is read in the app's language; Listen replays
+   it, Stop stops it, leaving Ask stops it.
+3. **Mic:** tap the mic, say "aaj ki bikri", pause: "Writing down your question…", then it is asked and read aloud
+   (with the switch off too). Say a phone number in a question: it shows as removed. In the Android app the first tap
+   asks to allow the mic.
+4. **A manager's phone:** ask "lah kitna kharida is mahine": kg and bill counts only, no ₹, no Excel.
+4. **Owner's switch:** Settings › Billing tools › Allow Ask on all phones off: Ask on another phone says the owner
+   turned it off. Switch it back on.
+
+See [calculations.md](calculations.md) › Ask and [ai.md](ai.md).

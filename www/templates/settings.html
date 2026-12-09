@@ -243,16 +243,12 @@
         </div>
 
         <div class="panel panel-pad set-panel" id="askAiCard" hidden>
-            <h3 class="set-title" data-i18n="ui.settings.ask_ai">AI answers in Ask</h3>
+            <h3 class="set-title" data-i18n="ui.settings.ask_ai">Ask</h3>
             <label class="set-toggle">
-                <span data-i18n="ui.settings.ask_ai_toggle">AI answers on this phone</span>
-                <input type="checkbox" class="switch" id="settingAskAi" disabled data-onchange="askAi.setOn(this.checked)">
-            </label>
-            <label class="set-toggle">
-                <span data-i18n="ui.settings.ask_ai_all">Allow AI on all phones</span>
+                <span data-i18n="ui.settings.ask_ai_all">Allow Ask on all phones</span>
                 <input type="checkbox" class="switch" id="settingAskAiAll" disabled data-onchange="askAi.setAll(this.checked)">
             </label>
-            <p class="setting-description" data-i18n="ui.settings.ask_ai_hint">Owner only. Ask sends the question and the shop's figures to Google's Gemini, never phone numbers or other contact details. At most 50 a day. Turn off "Allow AI on all phones" to stop it everywhere at once.</p>
+            <p class="setting-description" data-i18n="ui.settings.ask_ai_hint">Owner only. Ask works only online: it sends the question and the shop's figures to Google's Gemini, never phone numbers, addresses or other contact details. Turn this off to stop Ask on every phone at once.</p>
         </div>
     </section>
 
