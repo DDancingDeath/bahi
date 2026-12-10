@@ -363,9 +363,16 @@ describe('who sees it: the owner switch, every role, devices that can take a pho
         clicks.mockRestore();
     });
 
-    test('off by default: the button stays hidden and a tap opens nothing', () => {
+    test('on by default (D-088): unset shows the button', () => {
         AppState.userRole = 'owner';
         PhotoWeights.apply();
+        expect(document.getElementById('photoWeightsPurchase').hidden).toBe(false);
+        expect(document.getElementById('settingPhotoWeights').checked).toBe(true);
+    });
+
+    test('switched off: the button stays hidden and a tap opens nothing', () => {
+        AppState.userRole = 'owner';
+        PhotoWeights.setShared({ enabled: false });
         expect(document.getElementById('photoWeightsPurchase').hidden).toBe(true);
         const click = jest.spyOn(document.getElementById('photoWeightsInput'), 'click');
         expect(PhotoWeights.pick('purchase')).toBe(false);
@@ -403,13 +410,13 @@ describe('who sees it: the owner switch, every role, devices that can take a pho
         online.mockRestore();
     });
 
-    test('the switch: only the owner saves it, for every phone; a manager cannot; start-up without it is off', async () => {
+    test('the switch: only the owner saves it, for every phone; a manager cannot; start-up without it is on, an explicit off stays off', async () => {
         const save = jest.spyOn(FirebaseService, 'savePhotoWeightsSettings').mockResolvedValue(undefined);
         jest.spyOn(AuditService, 'note').mockImplementation(() => {});
         AppState.userRole = 'manager';
-        await expect(SettingsManager.savePhotoWeights(true)).resolves.toBe(false);
+        await expect(SettingsManager.savePhotoWeights(false)).resolves.toBe(false);
         expect(save).not.toHaveBeenCalled();
-        expect(PhotoWeights.shared()).toEqual({ enabled: false });
+        expect(PhotoWeights.shared()).toEqual({ enabled: true });
 
         AppState.userRole = 'owner';
         await expect(SettingsManager.savePhotoWeights(true)).resolves.toBe(true);
@@ -422,6 +429,8 @@ describe('who sees it: the owner switch, every role, devices that can take a pho
 
         AppState.userRole = 'staff';
         await SettingsManager.applySharedSettings({ laborRate: 6 });
+        expect(PhotoWeights.shared()).toEqual({ enabled: true });
+        await SettingsManager.applySharedSettings({ laborRate: 6, photoWeights: { enabled: false } });
         expect(PhotoWeights.shared()).toEqual({ enabled: false });
         expect(document.getElementById('photoWeightsPurchase').hidden).toBe(true);
     });

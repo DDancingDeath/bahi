@@ -16,7 +16,20 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   **Reset to default** goes back to Modern Minimal and System. Printed bills look the same in every theme. Also item names
   in Hindi and, on phones, swiping between pages.
 - **Settings › Bottom bar** (anyone in the Aadhat): the 4 pages on the phone's bottom bar and their order. Drag a page by its handle, or use ▲▼; ✕ removes it; **Add page** opens a list of the pages you may open. **More** stays last; pages not on the bar are in More. Saved for you, so it follows you to any phone. **Reset to default** goes back to the shop default (else Billing · Today · History · Items). The owner's **Set as shop default** makes this list the bar of everyone who has not chosen their own. A page you may no longer open leaves the bar and another takes its place. On a computer the sidebar lists the same pages first.
-- **Settings › Printing & receipts** (everyone): Bluetooth printer (switch on, status,
+- **Settings › Notifications** (everyone; its own row next to Bottom bar, no longer under Help & about): this
+  phone only. **Phone notifications** is **on by default**: the first start after sign-in asks the phone once and then
+  registers it for push (Android app from rc27); refused, the switch shows off with an ⓘ and the app doesn't ask again; an
+  off you chose stays off. Then **Updates from others** (Rate changes, Item edits, Cash opened, Cash closed, Bills due (owner,
+  managers: a recurring bill due in 3 days or overdue, RB-13); all on by default), **Reminders** (To do, Udhaar summary (owner,
+  managers), Rent due (Rentals), Backup check (owner); all on), the **Daily summary time** (9:30 am) and **Send test
+  notification** (owner and managers: the **Test notifications** panel instead: this phone now / in 15 s / by push in ~30 s,
+  other phones, and this phone's status; docs/notifications.md "How to test"). Help is behind ⓘ. In the Android app reminders
+  come at their time even with the app closed; in the browser only while the app is open (docs/notifications.md).
+- **Settings › Updates** (everyone): only the app's updates: **Version** (in the Android app the installed app's
+  version and build), **Web** (the web build), the update offer when a newer app is out, **What's new** (the release notes,
+  the same `changelog.json` as /download), **Get the latest app ›** (this project's /download page), **Share on WhatsApp** /
+  **Share app** (the link and the latest changes). The web app updates itself when it opens (service worker).
+- **Settings › Printing & receipts** (everyone): Bluetooth printer (switch, on by default on each phone (Bluetooth is asked only when scanning or printing), status,
   saved and found printers, Scan, Test print, Disconnect, and **Check the printer**: the connection check, Print a test
   page, Print a photo; [printing.md](../printing.md)) and **Printed bill**: the bottom line, the bill's QR code,
   the bill language (Mixed by default: English header, Hindi items and totals), print darkness and logo are the same on every phone; the owner, or a manager allowed in Roles &
@@ -25,8 +38,8 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   the printer button next to the bell on Billing ([billing.md](billing.md)).
 - **Settings › Billing tools** (everyone): **Ignore differences under ₹[5]** (BF-IGNORE; on by default; whole
   rupees 1–100; the owner, or a manager allowed in Roles & access, changes it for everyone; off = Cash + Online + Due must
-  match the bill), Voice billing and Beep after listening (per device), and **Photo of weights**
-  (on or off for everyone; only the owner switches it). The owner also sees
+  match the bill), Voice billing (per device; on by default where the device can listen; the microphone is asked at the first use) and Beep after listening (per device), and **Photo of weights**
+  (on or off for everyone, on by default; only the owner switches it; the camera opens only from a tap). The owner also sees
   **Ask** (ASK-9, owner): Allow Ask on all phones (on at first; off stops Ask on every phone at once). Ask has no switch per phone any more: it works whenever the phone is online; see [Ask](ask.md).
 - **Settings › Aadhat** (owner and managers; a manager changes them only when Roles & access allows): business name
   and details, UPI ID (name@handle, checked by the app and the rules), labour rate and package weight, bill checks, bill numbers and this phone's code, opening stock.
@@ -44,12 +57,8 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   new one), **Roles & access** (pick Manager or Member, then one row per permission; edit window in days; Save for
   everyone; members don't see profit, stock value, purchase rates or past cash days unless the owner turns them on)
   and **Rentals roles**.
-- **Settings › Help & about** (everyone): install the app, App updates (version, What's new, share, download page),
-  About, Usage on this phone, **Notifications** (this phone only: **Phone notifications** on or off, then Bell updates, Bills due (owner, managers: a recurring bill due in 3 days or overdue, RB-13), To do reminders,
-  Udhaar summary (owner, managers), Rent due (Rentals) and Backup check (owner) one by one, the daily summary time
-  (9:30 am) and **Send test notification** (owner and managers: the **Test notifications** panel instead: this phone now / in 15 s / by push in ~30 s, other phones, and this phone's status; docs/notifications.md "How to test"). The phone asks to allow notifications only when you switch them on or send a
-  test; if it was refused, the card says where to allow them in the phone's settings. In the Android app reminders come at
-  their time even with the app closed; in the browser only while the app is open. docs/notifications.md). Crash reports have no switch: in the Android app they are always on
+- **Settings › Help & about** (everyone): install the app, About and Usage on this phone (Notifications and App updates
+  have their own rows). Crash reports have no switch: in the Android app they are always on
   (owner decision, 24 Nov 2026; docs/error-reporting.md says exactly what is sent).
 - **Admin › Users**: counts, a link to Settings › Team (where approving, roles, password resets and
   **Remove from shop** now are; Restore brings a removed person back as a pending registration) and Activity by person.

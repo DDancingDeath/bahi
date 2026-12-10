@@ -45,12 +45,14 @@
         <div class="panel set-groups" id="settingsGroups">
             <button type="button" class="row row-1" data-settings-open="appearance" data-onclick="settings.openGroup('appearance')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-palette"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.appearance">Appearance</span><span class="row-meta" data-i18n="ui.settings.group_appearance_hint">Light or dark, theme, Hindi item names</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
             <button type="button" class="row row-1" data-settings-open="bar" hidden data-onclick="settings.openGroup('bar')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-grid"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_bar">Bottom bar</span><span class="row-meta" data-i18n="ui.settings.group_bar_hint">Its pages and their order</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
+            <button type="button" class="row row-1" data-settings-open="notifications" data-onclick="settings.openGroup('notifications')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.common.notifications">Notifications</span><span class="row-meta" data-i18n="ui.settings.group_notifications_hint">This phone, updates from others, reminders</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
+            <button type="button" class="row row-1" data-settings-open="updates" data-onclick="settings.openGroup('updates')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-refresh"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_updates">Updates</span><span class="row-meta" data-i18n="ui.settings.group_updates_hint">Version, what&#39;s new, latest app</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
             <button type="button" class="row row-1" data-settings-open="printing" data-onclick="settings.openGroup('printing')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-printer"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_printing">Printing &amp; receipts</span><span class="row-meta" data-i18n="ui.settings.group_printing_hint">Bluetooth printer and the printed bill</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
             <button type="button" class="row row-1" data-settings-open="billing" data-onclick="settings.openGroup('billing')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-mic"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_billing">Billing tools</span><span class="row-meta" data-i18n="ui.settings.group_billing_hint">Voice billing, photo of weights</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
             <button type="button" class="row row-1" data-settings-open="shop" hidden data-onclick="settings.openGroup('shop')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-wheat"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.biz.shop">Aadhat</span><span class="row-meta" data-i18n="ui.settings.group_shop_hint">Business name, UPI, labour, bill checks</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
             <button type="button" class="row row-1" data-settings-open="rentals" hidden data-onclick="settings.openGroup('rentals')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-home"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.biz.rentals">Rentals</span><span class="row-meta" data-i18n="ui.settings.group_rentals_hint">Rent due day, yearly increase, electricity rate</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
             <button type="button" class="row row-1" data-settings-open="team" hidden data-onclick="settings.openGroup('team')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-users"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_team">Team</span><span class="row-meta" data-i18n="ui.settings.group_team_hint">Roles &amp; access, people</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
-            <button type="button" class="row row-1" data-settings-open="help" data-onclick="settings.openGroup('help')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chat"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_help">Help &amp; about</span><span class="row-meta" data-i18n="ui.settings.group_help_hint">Install, updates, about, usage</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
+            <button type="button" class="row row-1" data-settings-open="help" data-onclick="settings.openGroup('help')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chat"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_help">Help &amp; about</span><span class="row-meta" data-i18n="ui.settings.group_help_hint">Install, about, usage</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
         </div>
     </section>
 
@@ -128,6 +130,146 @@
             </div>
         </div>
         <template id="navBarIcons"><svg class="i" data-icon="grip" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg><svg class="i navbar-up" data-icon="up" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg><svg class="i" data-icon="down" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg><svg class="i" data-icon="remove" aria-hidden="true" focusable="false"><use href="#i-x"/></svg><svg class="i" data-icon="more" aria-hidden="true" focusable="false"><use href="#i-grid"/></svg><svg class="i i-sm" data-icon="fixed" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg></template>
+    </section>
+
+    <!-- Notifications (D-088): this phone's switches, filled by modules/phone-notify.js -->
+    <section class="settings-section settings-group" id="settingsNotifications" data-settings-group="notifications" aria-labelledby="settingsNotificationsTitle" hidden>
+        <div class="set-bar">
+            <button type="button" class="btn btn-icon" data-onclick="settings.back()" aria-label="Back to the list" data-i18n-aria-label="ui.settings.back"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevL"/></svg></button>
+            <h2 class="set-group-title grow" id="settingsNotificationsTitle" tabindex="-1" data-i18n="ui.common.notifications">Notifications</h2>
+            <details class="menu info-tip" id="notifPlatformTip" hidden><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" id="notifPlatformNote"></div></details>
+        </div>
+        <div class="panel panel-pad set-panel" id="notifSettingsCard" hidden>
+            <div class="set-line" data-notify-phone>
+                <label class="set-toggle">
+                    <span data-i18n="ui.notify.master">Phone notifications</span>
+                    <input type="checkbox" class="switch" id="settingPhoneNotifications" data-onchange="notifications.setPhone(this.checked)">
+                </label>
+                <details class="menu info-tip" id="notifPermNote" hidden><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" id="notifPermText"></div></details>
+            </div>
+            <div class="set-head"><h4 class="set-subtitle grow" data-i18n="ui.notify.group_updates">Updates from others</h4><details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.notify.updates_hint">In the bell and on the phone. Switched off: still listed in the bell, without a pop-up or count. Role changes always come.</div></details></div>
+            <div class="set-rows">
+            <div data-notify-update="rate">
+                <label class="set-toggle">
+                    <span data-i18n="ui.notify.update_rate">Rate changes</span>
+                    <input type="checkbox" class="switch" id="notifUpdateRate" data-onchange="notifications.setUpdate('rate', this.checked)">
+                </label>
+            </div>
+            <div data-notify-update="item">
+                <label class="set-toggle">
+                    <span data-i18n="ui.notify.update_item">Item edits</span>
+                    <input type="checkbox" class="switch" id="notifUpdateItem" data-onchange="notifications.setUpdate('item', this.checked)">
+                </label>
+            </div>
+            <div data-notify-update="cashOpen">
+                <label class="set-toggle">
+                    <span data-i18n="ui.notify.update_cash_open">Cash opened</span>
+                    <input type="checkbox" class="switch" id="notifUpdateCashOpen" data-onchange="notifications.setUpdate('cashOpen', this.checked)">
+                </label>
+            </div>
+            <div data-notify-update="cashClose">
+                <label class="set-toggle">
+                    <span data-i18n="ui.notify.update_cash_close">Cash closed</span>
+                    <input type="checkbox" class="switch" id="notifUpdateCashClose" data-onchange="notifications.setUpdate('cashClose', this.checked)">
+                </label>
+            </div>
+            <div data-notify-update="billsDue">
+                <label class="set-toggle">
+                    <span data-i18n="ui.notify.update_bills_due">Bills due</span>
+                    <input type="checkbox" class="switch" id="notifUpdateBillsDue" data-onchange="notifications.setUpdate('billsDue', this.checked)">
+                </label>
+            </div>
+            </div>
+            <div data-notify-phone>
+            <div class="set-head"><h4 class="set-subtitle grow" data-i18n="ui.notify.group_reminders">Reminders</h4><details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.notify.summary_time_hint">Udhaar summary, rent due and backup check come at this time.</div></details></div>
+            <div data-notify-type="todo">
+                <label class="set-toggle">
+                    <span data-i18n="ui.notify.type_todo">To do reminders</span>
+                    <input type="checkbox" class="switch" id="notifTypeTodo" data-onchange="notifications.setType('todo', this.checked)">
+                </label>
+            </div>
+            <div data-notify-type="udhaar">
+                <label class="set-toggle">
+                    <span data-i18n="ui.notify.type_udhaar">Udhaar summary</span>
+                    <input type="checkbox" class="switch" id="notifTypeUdhaar" data-onchange="notifications.setType('udhaar', this.checked)">
+                </label>
+            </div>
+            <div data-notify-type="rent">
+                <label class="set-toggle">
+                    <span data-i18n="ui.notify.type_rent">Rent due</span>
+                    <input type="checkbox" class="switch" id="notifTypeRent" data-onchange="notifications.setType('rent', this.checked)">
+                </label>
+            </div>
+            <div data-notify-type="backup">
+                <label class="set-toggle">
+                    <span data-i18n="ui.notify.type_backup">Backup check</span>
+                    <input type="checkbox" class="switch" id="notifTypeBackup" data-onchange="notifications.setType('backup', this.checked)">
+                </label>
+            </div>
+            <div data-notify-time>
+                <label class="set-toggle">
+                    <span data-i18n="ui.notify.summary_time">Daily summary time</span>
+                    <input type="time" class="input notif-time" id="notifSummaryTime" value="09:30" data-onchange="notifications.setTime(this.value)">
+                </label>
+            </div>
+            <div class="set-actions" id="notifTestBtnRow">
+                <button class="btn" type="button" data-onclick="notifications.test()" data-i18n="ui.notify.test">Send test notification</button>
+            </div>
+            </div>
+            <details id="notifTestPanel" class="notif-tests" hidden>
+                <summary class="set-subtitle" data-i18n="ui.notify.tests_title">Test notifications</summary>
+                <p class="setting-description" data-i18n="ui.notify.tests_hint">Try each kind and see whether it arrives. At most 5 tests a minute.</p>
+                <div class="notif-test" data-notify-test="now">
+                    <button class="btn btn-tonal" type="button" data-onclick="notifications.runTest('now')" data-i18n="ui.notify.test_now">This phone, now</button>
+                    <p class="setting-description" data-i18n="ui.notify.test_now_hint">A notification on this phone at once.</p>
+                    <p class="setting-description notif-test-result" role="status" data-notify-result="now"></p>
+                </div>
+                <div class="notif-test" data-notify-test="later">
+                    <button class="btn btn-tonal" type="button" data-onclick="notifications.runTest('later')" data-i18n="ui.notify.test_later">This phone, in 15 s</button>
+                    <p class="setting-description" data-i18n="ui.notify.test_later_hint">Background test: press Home now. It should come in 15 seconds.</p>
+                    <p class="setting-description notif-test-result" role="status" data-notify-result="later"></p>
+                </div>
+                <div class="notif-test" data-notify-test="push">
+                    <button class="btn btn-tonal" type="button" data-onclick="notifications.runTest('push')" data-i18n="ui.notify.test_push">This phone by push, in about 30 s</button>
+                    <p class="setting-description" data-i18n="ui.notify.test_push_hint">Closed-app test: then swipe the app away. A real push arrives in about 30 seconds (at most 5 minutes).</p>
+                    <p class="setting-description notif-test-result" role="status" data-notify-result="push"></p>
+                </div>
+                <div class="notif-test" data-notify-test="others">
+                    <div class="field">
+                        <label for="notifTestTo" data-i18n="ui.notify.test_to">Send to</label>
+                        <select class="input" id="notifTestTo"></select>
+                    </div>
+                    <button class="btn btn-tonal" type="button" id="notifTestOthersBtn" data-onclick="notifications.runTest('others')" data-i18n="ui.notify.test_others">Send to other phones</button>
+                    <p class="setting-description" data-i18n="ui.notify.test_others_hint">A test in their bell: a pop-up if their app is open, a phone notification if it is in the background or closed.</p>
+                    <p class="setting-description notif-test-result" role="status" data-notify-result="others"></p>
+                </div>
+                <h4 class="set-subtitle" data-i18n="ui.notify.status_title">This phone</h4>
+                <div id="notifTestStatus"></div>
+                <div class="set-actions">
+                    <button class="btn btn-ghost btn-sm" type="button" data-onclick="notifications.refreshTestStatus()" data-i18n="ui.notify.status_check">Check again</button>
+                </div>
+            </details>
+        </div>
+    </section>
+
+    <!-- Updates (D-088): only the app's version and updates; modules/app-updates.js -->
+    <section class="settings-section settings-group" id="settingsUpdates" data-settings-group="updates" aria-labelledby="settingsUpdatesTitle" hidden>
+        <div class="set-bar">
+            <button type="button" class="btn btn-icon" data-onclick="settings.back()" aria-label="Back to the list" data-i18n-aria-label="ui.settings.back"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevL"/></svg></button>
+            <h2 class="set-group-title grow" id="settingsUpdatesTitle" tabindex="-1" data-i18n="ui.settings.group_updates">Updates</h2>
+            <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.settings.updates_help">The web app updates itself when it opens. The phone app: Get the latest app opens the download page. Share sends the link and the latest changes.</div></details>
+        </div>
+        <div class="panel panel-pad set-panel" id="appUpdatesCard">
+            <div class="set-kv"><span data-i18n="ui.settings.version">Version</span> <span id="appVersionText">-</span></div>
+            <div class="set-kv"><span data-i18n="ui.settings.web_version">Web</span> <span id="appWebVersionText">-</span></div>
+            <p class="setting-description tone-warn" id="appUpdateOffer" role="status" hidden></p>
+            <div class="set-actions">
+                <button class="btn" type="button" data-onclick="updates.showWhatsNew()" data-i18n="ui.settings.what_s_new">What's new</button>
+                <button class="btn btn-tonal" type="button" data-onclick="updates.openDownloadPage()"><span data-i18n="ui.settings.get_latest_app">Get the latest app</span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
+                <button class="btn" type="button" data-onclick="updates.shareOnWhatsApp()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg><span data-i18n="ui.settings.share_on_whatsapp">Share on WhatsApp</span></button>
+                <button class="btn" type="button" id="shareAppNativeBtn" hidden data-onclick="updates.shareNative()" data-i18n="ui.settings.share_app">Share app</button>
+            </div>
+        </div>
     </section>
 
     <section class="settings-section settings-group" id="settingsPrinting" data-settings-group="printing" aria-labelledby="settingsPrintingTitle" hidden>
@@ -250,7 +392,7 @@
             </label>
             <p class="setting-description" data-i18n="ui.settings.voice_beep_hint">A high beep when the line was understood, a low one when not. Saved on this device.</p>
             <details class="page-help"><summary class="btn btn-ghost btn-sm"><span data-i18n="ui.common.about">About</span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></summary>
-                <p class="setting-description" data-i18n="ui.settings.voice_billing_hint">Off unless you switch it on. Tap "Speak the line" on Billing and say the item, weight and rate, e.g. "10 kg rice 30 rupees"; join several lines with "and", and say "customer" before a name. You see what was understood (and hear it, unless muted) before anything is filled: one line fills the form, several are added to the bill only after OK. Voice never saves. The phone's or browser's speech service turns speech into text (usually Google's; it may need the internet); the app keeps no recording or text. Saved on this device.</p>
+                <p class="setting-description" data-i18n="ui.settings.voice_billing_hint">On unless you switch it off (where the device can listen). Tap "Speak the line" on Billing and say the item, weight and rate, e.g. "10 kg rice 30 rupees"; join several lines with "and", and say "customer" before a name. You see what was understood (and hear it, unless muted) before anything is filled: one line fills the form, several are added to the bill only after OK. Voice never saves. The phone's or browser's speech service turns speech into text (usually Google's; it may need the internet); the app keeps no recording or text. Saved on this device.</p>
             </details>
         </div>
 
@@ -264,7 +406,7 @@
             <p class="setting-description" id="photoWeightsOwnerOnly" hidden data-i18n="ui.settings.photo_weights_owner_only">Only the owner can change this.</p>
             <p class="setting-description tone-warn" id="photoWeightsNeedsSetup" hidden data-i18n="ui.settings.photo_weights_needs_setup">Not working in this app yet: the app's security check (App Check) must be set up first. Until then the button stays hidden.</p>
             <details class="page-help"><summary class="btn btn-ghost btn-sm"><span data-i18n="ui.common.about">About</span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></summary>
-                <p class="setting-description" data-i18n="ui.settings.photo_weights_hint">Off unless the owner switches it on. Then everyone sees “Photo of weights” on Purchase billing: take a photo of the weight sheet, check the weights and add them to the bag weights. Nothing is saved until the bill is saved. The photo is sent to Google’s Gemini to be read and is not kept. Photograph only the weights, not names or phone numbers. Saved for everyone.</p>
+                <p class="setting-description" data-i18n="ui.settings.photo_weights_hint">On unless the owner switches it off. Everyone sees “Photo of weights” on Purchase billing: take a photo of the weight sheet, check the weights and add them to the bag weights. Nothing is saved until the bill is saved. The photo is sent to Google’s Gemini to be read and is not kept. Photograph only the weights, not names or phone numbers. Saved for everyone.</p>
             </details>
         </div>
 
@@ -442,19 +584,6 @@
         </div>
 
         <div class="panel panel-pad set-panel">
-            <h3 class="set-title" data-i18n="ui.settings.app_updates">App updates</h3>
-            <div class="set-kv"><span data-i18n="ui.settings.version">Version</span> <span id="appVersionText">-</span></div>
-            <p class="setting-description tone-warn" id="appUpdateOffer" role="status" hidden></p>
-            <div class="set-actions">
-                <button class="btn" type="button" data-onclick="updates.showWhatsNew()" data-i18n="ui.settings.what_s_new">What's new</button>
-                <button class="btn" type="button" data-onclick="updates.shareOnWhatsApp()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg><span data-i18n="ui.settings.share_on_whatsapp">Share on WhatsApp</span></button>
-                <button class="btn" type="button" id="shareAppNativeBtn" hidden data-onclick="updates.shareNative()" data-i18n="ui.settings.share_app">Share app</button>
-                <button class="btn" type="button" data-onclick="updates.openDownloadPage()" data-i18n="ui.settings.download_page">Download page</button>
-            </div>
-            <p class="setting-description" data-i18n="ui.settings.send_app_link_latest">Send the app link and latest changes to everyone who uses the app</p>
-        </div>
-
-        <div class="panel panel-pad set-panel">
             <h3 class="set-title" data-i18n="ui.settings.about">About</h3>
             <div class="set-kv"><span data-i18n="ui.settings.app">App</span> <span data-i18n="ui.app.name">Bahi</span></div>
             <p class="setting-description" data-i18n="ui.app.by_brand">by happa</p>
@@ -474,120 +603,6 @@
                 <button class="btn" type="button" data-onclick="usage.copy()" data-i18n="ui.usage.copy">Copy</button>
                 <button class="btn" type="button" data-onclick="usage.clear()" data-i18n="ui.usage.clear">Clear</button>
             </div>
-        </div>
-
-        <div class="panel panel-pad set-panel" id="notifSettingsCard" hidden>
-            <h3 class="set-title" data-i18n="ui.common.notifications">Notifications</h3>
-            <div data-notify-phone>
-                <label class="set-toggle">
-                    <span data-i18n="ui.notify.master">Phone notifications</span>
-                    <input type="checkbox" class="switch" id="settingPhoneNotifications" data-onchange="notifications.setPhone(this.checked)">
-                </label>
-                <p class="setting-description" id="notifPermNote" role="status" hidden></p>
-            </div>
-            <h4 class="set-subtitle" data-i18n="ui.notify.group_updates">Updates from others</h4>
-            <p class="setting-description" data-i18n="ui.notify.updates_hint">In the bell and on the phone. Switched off: still listed in the bell, without a pop-up or count. Role changes always come.</p>
-            <div data-notify-update="rate">
-                <label class="set-toggle">
-                    <span data-i18n="ui.notify.update_rate">Rate changes</span>
-                    <input type="checkbox" class="switch" id="notifUpdateRate" data-onchange="notifications.setUpdate('rate', this.checked)">
-                </label>
-            </div>
-            <div data-notify-update="item">
-                <label class="set-toggle">
-                    <span data-i18n="ui.notify.update_item">Item edits</span>
-                    <input type="checkbox" class="switch" id="notifUpdateItem" data-onchange="notifications.setUpdate('item', this.checked)">
-                </label>
-            </div>
-            <div data-notify-update="cashOpen">
-                <label class="set-toggle">
-                    <span data-i18n="ui.notify.update_cash_open">Cash opened</span>
-                    <input type="checkbox" class="switch" id="notifUpdateCashOpen" data-onchange="notifications.setUpdate('cashOpen', this.checked)">
-                </label>
-            </div>
-            <div data-notify-update="cashClose">
-                <label class="set-toggle">
-                    <span data-i18n="ui.notify.update_cash_close">Cash closed</span>
-                    <input type="checkbox" class="switch" id="notifUpdateCashClose" data-onchange="notifications.setUpdate('cashClose', this.checked)">
-                </label>
-            </div>
-            <div data-notify-update="billsDue">
-                <label class="set-toggle">
-                    <span data-i18n="ui.notify.update_bills_due">Bills due</span>
-                    <input type="checkbox" class="switch" id="notifUpdateBillsDue" data-onchange="notifications.setUpdate('billsDue', this.checked)">
-                </label>
-            </div>
-            <div data-notify-phone>
-            <h4 class="set-subtitle" data-i18n="ui.notify.group_reminders">Reminders</h4>
-            <div data-notify-type="todo">
-                <label class="set-toggle">
-                    <span data-i18n="ui.notify.type_todo">To do reminders</span>
-                    <input type="checkbox" class="switch" id="notifTypeTodo" data-onchange="notifications.setType('todo', this.checked)">
-                </label>
-            </div>
-            <div data-notify-type="udhaar">
-                <label class="set-toggle">
-                    <span data-i18n="ui.notify.type_udhaar">Udhaar summary</span>
-                    <input type="checkbox" class="switch" id="notifTypeUdhaar" data-onchange="notifications.setType('udhaar', this.checked)">
-                </label>
-            </div>
-            <div data-notify-type="rent">
-                <label class="set-toggle">
-                    <span data-i18n="ui.notify.type_rent">Rent due</span>
-                    <input type="checkbox" class="switch" id="notifTypeRent" data-onchange="notifications.setType('rent', this.checked)">
-                </label>
-            </div>
-            <div data-notify-type="backup">
-                <label class="set-toggle">
-                    <span data-i18n="ui.notify.type_backup">Backup check</span>
-                    <input type="checkbox" class="switch" id="notifTypeBackup" data-onchange="notifications.setType('backup', this.checked)">
-                </label>
-            </div>
-            <div data-notify-time>
-                <div class="field">
-                    <label for="notifSummaryTime" data-i18n="ui.notify.summary_time">Daily summary time</label>
-                    <input type="time" class="input" id="notifSummaryTime" value="09:30" data-onchange="notifications.setTime(this.value)">
-                </div>
-                <p class="setting-description" data-i18n="ui.notify.summary_time_hint">Udhaar summary, rent due and backup check come at this time.</p>
-            </div>
-            <div class="set-actions" id="notifTestBtnRow">
-                <button class="btn" type="button" data-onclick="notifications.test()" data-i18n="ui.notify.test">Send test notification</button>
-            </div>
-            <p class="setting-description" id="notifPlatformNote"></p>
-            </div>
-            <details id="notifTestPanel" class="notif-tests" hidden>
-                <summary class="set-subtitle" data-i18n="ui.notify.tests_title">Test notifications</summary>
-                <p class="setting-description" data-i18n="ui.notify.tests_hint">Try each kind and see whether it arrives. At most 5 tests a minute.</p>
-                <div class="notif-test" data-notify-test="now">
-                    <button class="btn btn-tonal" type="button" data-onclick="notifications.runTest('now')" data-i18n="ui.notify.test_now">This phone, now</button>
-                    <p class="setting-description" data-i18n="ui.notify.test_now_hint">A notification on this phone at once.</p>
-                    <p class="setting-description notif-test-result" role="status" data-notify-result="now"></p>
-                </div>
-                <div class="notif-test" data-notify-test="later">
-                    <button class="btn btn-tonal" type="button" data-onclick="notifications.runTest('later')" data-i18n="ui.notify.test_later">This phone, in 15 s</button>
-                    <p class="setting-description" data-i18n="ui.notify.test_later_hint">Background test: press Home now. It should come in 15 seconds.</p>
-                    <p class="setting-description notif-test-result" role="status" data-notify-result="later"></p>
-                </div>
-                <div class="notif-test" data-notify-test="push">
-                    <button class="btn btn-tonal" type="button" data-onclick="notifications.runTest('push')" data-i18n="ui.notify.test_push">This phone by push, in about 30 s</button>
-                    <p class="setting-description" data-i18n="ui.notify.test_push_hint">Closed-app test: then swipe the app away. A real push arrives in about 30 seconds (at most 5 minutes).</p>
-                    <p class="setting-description notif-test-result" role="status" data-notify-result="push"></p>
-                </div>
-                <div class="notif-test" data-notify-test="others">
-                    <div class="field">
-                        <label for="notifTestTo" data-i18n="ui.notify.test_to">Send to</label>
-                        <select class="input" id="notifTestTo"></select>
-                    </div>
-                    <button class="btn btn-tonal" type="button" id="notifTestOthersBtn" data-onclick="notifications.runTest('others')" data-i18n="ui.notify.test_others">Send to other phones</button>
-                    <p class="setting-description" data-i18n="ui.notify.test_others_hint">A test in their bell: a pop-up if their app is open, a phone notification if it is in the background or closed.</p>
-                    <p class="setting-description notif-test-result" role="status" data-notify-result="others"></p>
-                </div>
-                <h4 class="set-subtitle" data-i18n="ui.notify.status_title">This phone</h4>
-                <div id="notifTestStatus"></div>
-                <div class="set-actions">
-                    <button class="btn btn-ghost btn-sm" type="button" data-onclick="notifications.refreshTestStatus()" data-i18n="ui.notify.status_check">Check again</button>
-                </div>
-            </details>
         </div>
     </section>
 </div>

@@ -32,14 +32,14 @@ describe('settingsView (pure)', () => {
 
     const visible = (p) => SETTINGS_GROUPS.filter(g => settingsView(p)[g].visible);
     test.each([
-        ['staff', null, undefined, ['appearance', 'bar', 'printing', 'billing', 'help']],
-        ['staff', 'member', undefined, ['appearance', 'bar', 'printing', 'billing', 'rentals', 'help']],
-        ['staff', 'manager', undefined, ['appearance', 'bar', 'printing', 'billing', 'rentals', 'help']],
-        ['manager', null, undefined, ['appearance', 'bar', 'printing', 'billing', 'shop', 'help']],
-        ['manager', null, { manager: { shopSettings: true } }, ['appearance', 'bar', 'printing', 'billing', 'shop', 'help']],
-        ['manager', 'manager', undefined, ['appearance', 'bar', 'printing', 'billing', 'shop', 'rentals', 'help']],
-        ['owner', null, undefined, ['appearance', 'bar', 'printing', 'billing', 'shop', 'rentals', 'team', 'help']],
-        ['none', 'manager', undefined, ['appearance', 'printing', 'billing', 'rentals', 'help']]
+        ['staff', null, undefined, ['appearance', 'bar', 'notifications', 'updates', 'printing', 'billing', 'help']],
+        ['staff', 'member', undefined, ['appearance', 'bar', 'notifications', 'updates', 'printing', 'billing', 'rentals', 'help']],
+        ['staff', 'manager', undefined, ['appearance', 'bar', 'notifications', 'updates', 'printing', 'billing', 'rentals', 'help']],
+        ['manager', null, undefined, ['appearance', 'bar', 'notifications', 'updates', 'printing', 'billing', 'shop', 'help']],
+        ['manager', null, { manager: { shopSettings: true } }, ['appearance', 'bar', 'notifications', 'updates', 'printing', 'billing', 'shop', 'help']],
+        ['manager', 'manager', undefined, ['appearance', 'bar', 'notifications', 'updates', 'printing', 'billing', 'shop', 'rentals', 'help']],
+        ['owner', null, undefined, ['appearance', 'bar', 'notifications', 'updates', 'printing', 'billing', 'shop', 'rentals', 'team', 'help']],
+        ['none', 'manager', undefined, ['appearance', 'notifications', 'updates', 'printing', 'billing', 'rentals', 'help']]
     ])('%s / rent %s / access %j sees %j', (userRole, rentRole, roleAccess, groups) => {
         expect(visible({ userRole, rentRole, roleAccess })).toEqual(groups);
     });
@@ -98,11 +98,11 @@ describe('Settings page sections (jsdom)', () => {
         ['languageSettingsCard', 'accountCard'].forEach(id => expect(document.getElementById(id).closest('#settingsHome')).not.toBeNull());
         expect(document.querySelector('[data-onclick="auth.logout()"]').closest('#settingsHome')).not.toBeNull();
         expect(document.getElementById('settingUserName').value).toBe('Asha');
-        expect(rows()).toEqual(['appearance', 'bar', 'printing', 'billing', 'help']);
+        expect(rows()).toEqual(['appearance', 'bar', 'notifications', 'updates', 'printing', 'billing', 'help']);
         expect(BusinessSwitcher.loadSettings).not.toHaveBeenCalled();
         as('owner');
         SettingsManager.renderSections();
-        expect(rows()).toEqual(['appearance', 'bar', 'printing', 'billing', 'shop', 'rentals', 'team', 'help']);
+        expect(rows()).toEqual(['appearance', 'bar', 'notifications', 'updates', 'printing', 'billing', 'shop', 'rentals', 'team', 'help']);
     });
 
     test('every setting lives in its group', () => {
@@ -112,8 +112,26 @@ describe('Settings page sections (jsdom)', () => {
         expect(['voiceBillingCard', 'settingVoiceBeep', 'photoWeightsCard'].map(inGroup)).toEqual(['billing', 'billing', 'billing']);
         expect(['businessDetailsCard', 'upiCard', 'labourSettingsCard', 'billChecksCard', 'billNumbersCard', 'openingStockCard'].map(inGroup)).toEqual(Array(6).fill('shop'));
         expect(['roleAccessGrid', 'rolePeopleList'].map(inGroup)).toEqual(['team', 'team']);
-        expect(['installAppCard', 'appVersionText', 'usageCard', 'notifSettingsCard'].map(inGroup)).toEqual(Array(4).fill('help'));
+        expect(['installAppCard', 'usageCard'].map(inGroup)).toEqual(['help', 'help']);
+        expect(['notifSettingsCard', 'settingPhoneNotifications', 'notifUpdateRate', 'notifTypeTodo', 'notifSummaryTime', 'notifTestPanel'].map(inGroup)).toEqual(Array(6).fill('notifications'));
+        expect(['appVersionText', 'appWebVersionText', 'appUpdateOffer', 'shareAppNativeBtn'].map(inGroup)).toEqual(Array(4).fill('updates'));
         expect(inGroup('settingsRentalsBody')).toBe('rentals');
+    });
+
+    test('Notifications and Updates: own rows next to Bottom bar for every role; Help & about keeps neither (D-088)', () => {
+        as('staff');
+        jest.spyOn(NavigationManager, 'noteRoute').mockImplementation(() => {});
+        SettingsManager.open('notify');
+        expect(open()).toEqual(['notifications']);
+        expect(SettingsManager.openGroup('updates')).toBe('updates');
+        const updates = document.getElementById('settingsUpdates').textContent;
+        expect(updates).toMatch(/Version/);
+        expect(updates).toMatch(/What's new/);
+        expect(updates).toMatch(/Get the latest app/);
+        expect(updates).not.toMatch(/Roles|Admin|Diagnostics|Team|Notifications/);
+        const help = document.getElementById('settingsHelp');
+        expect(help.querySelector('#notifSettingsCard, #appVersionText, [data-onclick^="updates."]')).toBeNull();
+        expect(groupOf('app-updates')).toBe('updates');
     });
 
     test('member: a deep link to Team or Aadhat shows the list, never the group', () => {
@@ -137,7 +155,7 @@ describe('Settings page sections (jsdom)', () => {
         SettingsManager.open('shop');
         expect(open()).toEqual(['shop']);
         expect(shown('settingsHome')).toBe(false);
-        expect(rows()).toEqual(['appearance', 'bar', 'printing', 'billing', 'shop', 'help']);
+        expect(rows()).toEqual(['appearance', 'bar', 'notifications', 'updates', 'printing', 'billing', 'shop', 'help']);
         expect(document.getElementById('settingBusinessName').disabled).toBe(true);
         expect(document.getElementById('settingLaborRate').disabled).toBe(true);
         expect(document.getElementById('settingCheck_cashOkRs').disabled).toBe(true);
@@ -294,7 +312,11 @@ describe('routes and deep links land on their group', () => {
         ['settings-rentals', 'settings', 'rentals'],
         ['settings-team', 'settings', 'team'],
         ['settings-roles', 'settings', 'team'],
-        ['settings-help', 'settings', 'help']
+        ['settings-help', 'settings', 'help'],
+        ['settings-notifications', 'settings', 'notifications'],
+        ['settings-notify', 'settings', 'notifications'],
+        ['settings-updates', 'settings', 'updates'],
+        ['settings-app-updates', 'settings', 'updates']
     ])('%s opens %s (%s)', (route, tab, section) => {
         expect(resolveRoute(route)).toMatchObject({ tab, section });
         NavigationManager.showTabFromNav(route);

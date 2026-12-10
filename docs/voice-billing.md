@@ -1,6 +1,6 @@
 # Voice billing (#81, #131, #498)
 
-Status: in the app, **off by default**: the whole bill by voice (#498: party, lines, bag
+Status: in the app, **on by default where the device can listen** (D-088; an explicit off on the device is kept; no speech engine: off and no mic, quietly): the whole bill by voice (#498: party, lines, bag
 weights, rate, payment, labour, note, day) through one check sheet, from one mic beside the
 Customer field (Purchase and Retail sale), hold-to-talk, and a spoken readback (#81 A1–A3). The web header
 (#266) and the Android recogniser (#267) are in, so it runs in Chrome and in the Android

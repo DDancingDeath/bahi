@@ -1,7 +1,6 @@
 /**
  * @fileoverview Photo of weights (#374): the Billing button and the owner's switch. The button shows
- * only when the owner has switched the feature on for the shop (settings/app.photoWeights, off by
- * default), this build can read photos (App Check key) and this device can pick a photo. Everyone may
+ * only when the shop's switch is on (settings/app.photoWeights, on unless the owner switched it off, D-088), this build can read photos (App Check key) and this device can pick a photo. Everyone may
  * use it (owner, manager, members). The camera opens from the tap itself (a file input needs the user's
  * gesture: Camera or Gallery is asked first, everywhere); the reading code loads
  * with import() once a photo is taken. Purchase only for now.
@@ -19,12 +18,12 @@ export const PHOTO_FORMS = Object.freeze({
     purchase: { input: 'photoWeightsInput', weightInput: 'newWeight' }
 });
 
-/** settings/app.photoWeights as read at start-up (kept here like the printer's shared receipt). */
-let sharedSetting = { enabled: false };
+/** settings/app.photoWeights as read at start-up (kept here like the printer's shared receipt). On by default (D-088). */
+let sharedSetting = { enabled: true };
 
-/** Does the owner's shop-wide switch say on? */
+/** Does the owner's shop-wide switch say on? Unset = on (D-088); only an explicit off is off. */
 export function photoWeightsOn(setting = sharedSetting) {
-    return setting?.enabled === true;
+    return setting?.enabled !== false;
 }
 
 /** Can this device pick or take a photo (a file input)? */
@@ -46,9 +45,9 @@ export function photoReadingReady(win = window) {
     return appCheckSiteKey(win) !== '';
 }
 
-/** settings/app.photoWeights as stored (only `enabled` is used). */
+/** settings/app.photoWeights as stored (only `enabled` is used; unset = on, D-088). */
 export function photoWeightsSettings(raw) {
-    return { enabled: raw?.enabled === true };
+    return { enabled: raw?.enabled !== false };
 }
 
 const focusWeight = (mode) => document.getElementById(PHOTO_FORMS[mode]?.weightInput)?.focus();

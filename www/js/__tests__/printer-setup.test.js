@@ -92,7 +92,12 @@ describe('printer settings (pure)', () => {
             printers: [{ deviceId: 'AA', deviceName: 'Shop', widthMm: 58 }],
             receipt: { footer: '', qr: false, lang: 'mixed', density: 'normal' }
         });
-        expect(normalizePrinterSettings(null)).toMatchObject({ enabled: false, deviceId: null, printers: [] });
+        expect(normalizePrinterSettings(null)).toMatchObject({ enabled: true, deviceId: null, printers: [] });
+    });
+
+    test('the printer switch is on when unset (D-088); an explicit off is kept', () => {
+        expect(normalizePrinterSettings({}).enabled).toBe(true);
+        expect(normalizePrinterSettings({ enabled: false }).enabled).toBe(false);
     });
 
     test('paper width maps to dots; anything else is 58 mm', () => {

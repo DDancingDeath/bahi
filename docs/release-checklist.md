@@ -51,7 +51,7 @@ Test against the live site and the RC APK, not the emulator.
       the old project's cached settings and drafts would stay on the phone, so for that
       one release users uninstall the old APK first (after it has synced) and sign in again.
 - [ ] After opening: still signed in, the language, the printer and any
-      unsynced bills are still there; Settings › Help & about › About shows the new version.
+      unsynced bills are still there; Settings › Updates shows the new version.
 - [ ] The "What's new" sheet shows once, in the app language.
 - [ ] As the owner: Statements › Accountant CSV › CSV opens the share sheet with the
       file (save it to Files or Drive and open it); cancelling the sheet saves nothing.
@@ -102,7 +102,7 @@ rc12 and rc13 were built for `happa-bfc07` (myhappa). Since the cut-over (16 Nov
 project's `settings/app.minClientVersion` is 6, so those APKs show "This app version is outdated.
 Please update the app to continue." and stop syncing, and its Firestore rules refuse every write.
 
-- [ ] Every shop phone runs rc14 or later (Settings › Help & about › About). A phone still on rc12/rc13:
+- [ ] Every shop phone runs rc14 or later (Settings › Updates). A phone still on rc12/rc13:
       open it online once (anything not yet synced to happa-bfc07 can't sync any more: re-enter it in
       Bahi), uninstall it, install the latest APK from https://bahi-happa.web.app/download and sign in
       with the same email and password (logins were copied with the same uid and password).

@@ -37,15 +37,19 @@ app also drops any arrival marked with their own uid. The one exception is a `te
 to the sender's own phones, and `bills_due` (a reminder, not a change: it goes to its writer too). Notification text is what the bell already shows;
 amounts appear only in the Udhaar summary (owner, managers) and Rent due (Rentals roles).
 
-## Settings › Help & about › Notifications (every platform)
+## Settings › Notifications (every platform)
+
+Its own row in Settings, next to Appearance and Bottom bar (D-088; it was under Help & about; `settings-notify` opens it).
+Help behind ⓘ: the page's ⓘ says how this platform delivers, each group's ⓘ its hint.
 
 - **Phone notifications** (master switch, this phone only). The phone's permission (Android 13+
   POST_NOTIFICATIONS through the plugin's `requestPermissions`, or `Notification.requestPermission()`
-  in a browser) is asked **only** when this is switched on or **Send test notification** is tapped,
-  never at start (the old start-up request in `MainActivity` is gone). Refused: the switch stays off,
-  a toast and the card say where to allow it (phone settings › Apps › this app › Notifications, or the
-  browser's site settings). Unset, the switch is on in the Android app once the phone allows
-  notifications, and in the browser only for those who had the old "Desktop notifications" on.
+  in a browser) is asked **once at the first start after sign-in** (D-088, `PhoneNotify.askOnce`; the
+  stored `asked` flag stops it repeating; phones need rc27 for this), then only when this is switched on or
+  **Send test notification** is tapped. Refused: the switch shows off with an ⓘ saying where to allow it
+  (phone settings › Apps › this app › Notifications, or the browser's site settings), with no further prompts.
+  Unset, the switch is **on** everywhere once the phone allows notifications (D-088); an explicit off is kept.
+  Allowed: the push device token is registered at once (`syncPush`).
 - **Updates from others** (per kind, on by default, work even with phone notifications off):
   **Rate changes** (everyone), **Item edits** (owner), **Cash opened**, **Cash closed** and **Bills due**
   (owner and managers; RB-13). Each switch decides the bell's toast and badge **and** the phone notification for that
@@ -58,7 +62,7 @@ amounts appear only in the Udhaar summary (owner, managers) and Rent due (Rental
   **Udhaar summary** (owner and managers, on), **Rent due** (Rentals roles, on), **Backup check**
   (owner, on). A kind someone can't see in the app is not offered.
 - **Daily summary time** (default 9:30 am): Udhaar summary, Rent due and Backup check.
-- Stored per phone in localStorage `happa.notify` (`{on, todo, udhaar, rent, backup, time, rate, item, cashOpen, cashClose, billsDue}`;
+- Stored per phone in localStorage `happa.notify` (`{on, asked, todo, udhaar, rent, backup, time, rate, item, cashOpen, cashClose, billsDue}`;
   unset = on). The update kind keys are `UPDATE_KINDS` in `js/utils/notification-format.js`
   (`role` is listed there but always on).
 
@@ -225,7 +229,7 @@ there, "In production").
 
 ## How to test
 
-Settings › Help & about › Notifications › **Test notifications** (owner and managers; Members keep the
+Settings › Notifications › **Test notifications** (owner and managers; Members keep the
 single "Send test notification"). The panel is closed at first: opening it reads the team for the picker
 (owner: the profiles; managers: the team directory) and this phone's device doc, so Settings itself
 reads nothing more. Each button shows its result under it; at most 5 tests a minute per

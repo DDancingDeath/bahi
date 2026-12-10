@@ -61,7 +61,8 @@ export function normalizePrinterSettings(raw) {
     const deviceId = s.deviceId ? String(s.deviceId) : null;
     const current = printers.find(p => p.deviceId === deviceId);
     return {
-        enabled: !!s.enabled,
+        // D-088: on unless switched off on this phone; Bluetooth is asked only when scanning or printing
+        enabled: typeof s.enabled === 'boolean' ? s.enabled : true,
         deviceId,
         deviceName: current ? current.deviceName : null,
         printers: printers.slice(0, MAX_SAVED_PRINTERS),

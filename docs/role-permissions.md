@@ -881,10 +881,10 @@ its units), signed with their uid; only the owner edits or deletes one. They are
 Aadhat cash.
 
 Settings is a short list (language, account, then one row per group); each group is a sub-page with Back
-(the phone's back gesture returns to the list too). Everyone sees Appearance, Printing & receipts, Billing tools
+(the phone's back gesture returns to the list too). Everyone sees Appearance, Notifications, Updates (D-088), Printing & receipts, Billing tools
 (the Photo of weights switch stays owner-only) and Help & about; Settings › Aadhat shows for the Aadhat owner and
 managers (edits per `shopSettings`), Settings › Rentals for the Rentals owner and managers, Settings › Team (Roles &
-access, People) for the owner only. Routes: `settings` (the list), `settings-appearance`, `settings-printing`,
+access, People) for the owner only. Routes: `settings` (the list), `settings-appearance`, `settings-notifications`, `settings-updates`, `settings-printing`,
 `settings-billing`, `settings-shop`, `settings-rentals`, `settings-team`, `settings-help`; old ones keep working:
-`settings-common` (→ the list), `settings-roles` (→ Team), `admin-configure` and `settings-aadhat` (→ Aadhat), and
+`settings-common` (→ the list), `settings-roles` (→ Team), `admin-configure` and `settings-aadhat` (→ Aadhat), `settings-notify` (→ Notifications), `settings-app-updates` (→ Updates), and
 Admin's old Configure tab opens Settings › Aadhat. A group the role may not see opens the list instead.

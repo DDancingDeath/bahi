@@ -363,7 +363,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   rent, deposit, amount and electricity rate, Crew and Recurring bills amounts, the low-stock alert, voice Correct boxes); in the Item
   dialog the rates' unit is said once, in a small "Rates (₹/kg)" line above the Purchase / Wholesale / Retail groups
   (`.rates-unit-head`); a rate chip holds only the number (its accessible name says "₹ per kg"). `.settings-card` and `.danger-btn` are
-  deleted (Admin no longer uses them). The card hooks `#notifSettingsCard`, `#installAppCard`, `#roleAccessCard`, the printer buttons and the
+  deleted (Admin no longer uses them). The card hooks `#notifSettingsCard` (Settings › Notifications), `#installAppCard`, `#roleAccessCard`, the printer buttons and the
   native share button start `hidden`; their scripts set `hidden` with `style.display`. App health: sections are panels,
   tables `.table`, pass rates tinted cells, and Today's below-target banner a `.notice.neg`. Anomalies: filters are
   `.field`s in a panel with a `.search-field`, List | Patterns are `.tabs`, rows (also on Today's Day report) are `.row`s

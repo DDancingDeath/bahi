@@ -80,7 +80,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261210y-rules-scope';
+const BUILD_ID = '20261210z-settings-notif';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1824,7 +1824,8 @@ window.app = {
         showWhatsNew: () => AppUpdatesManager.showWhatsNew(),
         shareOnWhatsApp: () => AppUpdatesManager.shareOnWhatsApp(),
         shareNative: () => AppUpdatesManager.shareNative(),
-        openDownloadPage: () => AppUpdatesManager.openDownloadPage()
+        openDownloadPage: () => AppUpdatesManager.openDownloadPage(),
+        renderSettings: () => AppUpdatesManager.renderSettings()
     },
 
     // UI

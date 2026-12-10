@@ -33,7 +33,7 @@ the data came from the phone's copy (`fromCache`) or the server.
 
 ## 2. Voice billing (#81)
 
-Switch it on first: **Settings › Billing tools › Voice billing** (per phone, off by default). Details:
+Switch it on first: **Settings › Billing tools › Voice billing** (per phone, on by default where the phone can listen). Details:
 [voice-billing.md](voice-billing.md).
 
 1. **Mic prompt:** tap 🎤 on the purchase form. Android asks once for the microphone: allow it. The

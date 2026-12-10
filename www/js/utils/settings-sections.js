@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * @fileoverview Which Settings groups a user sees and may edit. Everyone: Appearance,
- * Bottom bar (anyone with an Aadhat role),
+ * Bottom bar (anyone with an Aadhat role), Notifications, Updates,
  * Printing & receipts, Billing tools, Help & about. Aadhat (internal id 'shop') for its
  * owner/manager, Rentals for anyone with a rentals role (its defaults editable by its owner/manager),
  * Team (Roles & access, People) for the owner.
@@ -14,10 +14,10 @@ import { can } from './role-access.js';
 export const BUSINESSES = Object.freeze(['shop', 'rentals']);
 
 /** The groups in the order of the main Settings list. */
-export const SETTINGS_GROUPS = Object.freeze(['appearance', 'bar', 'printing', 'billing', 'shop', 'rentals', 'team', 'help']);
+export const SETTINGS_GROUPS = Object.freeze(['appearance', 'bar', 'notifications', 'updates', 'printing', 'billing', 'shop', 'rentals', 'team', 'help']);
 
-/** Old route sections that now live in a group (Roles & access is in Team). */
-const SECTION_GROUP = Object.freeze({ roles: 'team' });
+/** Old route sections that now live in a group (Roles & access is in Team; D-088 aliases). */
+const SECTION_GROUP = Object.freeze({ roles: 'team', notify: 'notifications', 'app-updates': 'updates' });
 
 /**
  * 'owner' | 'manager' | 'member' | null: the user's role in the Aadhat business.
@@ -44,7 +44,7 @@ export function rentRoleOf(userRole, rentRole) {
 
 /**
  * @param {{userRole?: string, rentRole?: string, roleAccess?: Rec, aadhat?: boolean}} p - aadhat: false when Aadhat is off for the person (D-086)
- * @returns {Record<'appearance'|'bar'|'printing'|'billing'|'shop'|'rentals'|'team'|'help', GroupAccess>}
+ * @returns {Record<'appearance'|'bar'|'notifications'|'updates'|'printing'|'billing'|'shop'|'rentals'|'team'|'help', GroupAccess>}
  */
 export function settingsView({ userRole, rentRole, roleAccess, aadhat = true } = {}) {
     const shopRole = aadhat === false && userRole !== 'owner' ? null : shopRoleOf(userRole);
@@ -55,6 +55,9 @@ export function settingsView({ userRole, rentRole, roleAccess, aadhat = true } =
         appearance: everyone,
         // D-080: the shop's bottom bar (Rentals has its own pages on the bar)
         bar: { visible: shopRole !== null, editable: shopRole !== null },
+        // D-088: their own groups, not under Help & about; the kinds inside follow the role (phone-notify.js)
+        notifications: everyone,
+        updates: everyone,
         printing: everyone,
         billing: everyone,
         shop: {
@@ -71,14 +74,15 @@ export function settingsView({ userRole, rentRole, roleAccess, aadhat = true } =
 }
 
 /**
- * The group a settings-* route opens (null = the main list): 'settings-roles' → Team,
+ * The group a settings-* route opens (null = the main list): 'settings-roles' → Team, 'settings-notify' →
+ * Notifications, 'settings-app-updates' → Updates,
  * 'settings-common' and unknown sections → the list.
  * @param {?string|undefined} section
  * @returns {?string}
  */
 export function groupOf(section) {
     const s = /** @type {string} */ (section);
-    const group = SECTION_GROUP[/** @type {'roles'} */ (s)] || s;
+    const group = SECTION_GROUP[/** @type {keyof typeof SECTION_GROUP} */ (s)] || s;
     return SETTINGS_GROUPS.includes(group) ? group : null;
 }
 

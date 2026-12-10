@@ -75,8 +75,7 @@ export function allowedTypes({ role, rentals = false }) {
 
 /**
  * The choices on this phone with their defaults. `on` is the master switch; it needs the phone's
- * permission (never asked at start). Unset, it follows `defaultOn` (the Android app: on; the
- * browser: the old Desktop notifications switch).
+ * permission (asked once at the first start, D-088). Unset, it follows `defaultOn` (on everywhere since D-088).
  * @param {?Rec} stored
  * @param {{role?: ?string, rentals?: boolean, granted?: boolean, defaultOn?: boolean}} who
  * `updates` (per update kind; a role change is always on) also decide the bell's toast and badge,

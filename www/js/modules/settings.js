@@ -1,6 +1,6 @@
 /**
  * @fileoverview Settings: a short main list (language, account, then one row per group) and
- * a sub-page per group: Appearance, Printing & receipts, Billing tools, Aadhat (internal id
+ * a sub-page per group: Appearance, Bottom bar, Notifications, Updates, Printing & receipts, Billing tools, Aadhat (internal id
  * 'shop'), Rentals (loaded on demand from js/rentals), Team and Help & about. Which groups
  * show: utils/settings-sections.js.
  * @module modules/settings
@@ -62,7 +62,7 @@ const MAX_BUSINESS_DETAILS = 120;
 const MAX_UPI = 60;
 /** Group id → its section's element id. */
 const GROUP_IDS = Object.freeze({
-    appearance: 'settingsAppearance', bar: 'settingsBar', printing: 'settingsPrinting', billing: 'settingsBilling', shop: 'settingsShop',
+    appearance: 'settingsAppearance', bar: 'settingsBar', notifications: 'settingsNotifications', updates: 'settingsUpdates', printing: 'settingsPrinting', billing: 'settingsBilling', shop: 'settingsShop',
     rentals: 'settingsRentals', team: 'settingsTeam', help: 'settingsHelp'
 });
 
@@ -613,6 +613,8 @@ export class SettingsManager {
     static renderGroup(view = this.currentView()) {
         if (this.group === 'shop') this.renderShop(view.shop.editable);
         if (this.group === 'bar') NavBarManager.render();
+        if (this.group === 'notifications') window.app?.notifications?.refreshSettings?.();
+        if (this.group === 'updates') window.app?.updates?.renderSettings?.();
         if (this.group === 'billing') {
             this.renderIgnoreDiff(this.canEditShop());
             PhotoWeights.apply();
