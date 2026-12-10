@@ -6,6 +6,16 @@
       "androidVersionCode": 1,
       "notes": {
         "en": [
+          "Print prints at once to the remembered printer (or the only paired one): no preview, no confirm.",
+          "Printed bill: the old slip's columns and wording, with \"by happa\" at the bottom.",
+          "History: Delete a bill without giving a reason; Void is now called Delete.",
+          "Settings › Bottom bar: each person picks their 4 pages and their order; the owner sets the shop default.",
+          "Roles & access: every page in one list, and which rates each role can see.",
+          "More pages look like Insights: one control row, one-line rows, forms in sheets, help behind ⓘ.",
+          "Bill kinds have one colour each everywhere: Purchase blue, Retail green, Wholesale amber.",
+          "Many calculation fixes in totals, profit, cash and statements.",
+          "Data limit: one bell alert a day instead of a banner; sign-in keeps working past the daily limit.",
+          "Download page shows the app's real build date.",
           "Printed bill: Mixed language by default, like the old app (English header, Hindi items and totals). Long names wrap; lines before labour say Amount.",
           "Photo of weights: take it with the camera or pick it from the gallery, crop it before reading, and it then shrinks to a small picture.",
           "Money is simpler: Worth, Profit and Spending tabs, one headline each with ▲▼ against the last period, and charts you can zoom.",
@@ -48,6 +58,16 @@
           "Many smaller fixes across the app."
         ],
         "hi": [
+          "प्रिंट दबाते ही याद रखे प्रिंटर (या अकेले जुड़े प्रिंटर) पर छपता है: न झलक, न पुष्टि।",
+          "छपा बिल: पुरानी पर्ची जैसे कॉलम और शब्द, नीचे \"by happa\"।",
+          "इतिहास: बिल बिना कारण बताए हटाएँ; रद्द अब हर जगह हटाएँ कहलाता है।",
+          "सेटिंग › नीचे की पट्टी: हर व्यक्ति अपने 4 पेज और उनका क्रम चुने; मालिक दुकान का डिफ़ॉल्ट तय करे।",
+          "भूमिकाएँ और पहुँच: सारे पेज एक सूची में, और कौन-सी भूमिका कौन-से रेट देखे।",
+          "बाकी सब के पेज कारोबार जैसे: एक लाइन में नियंत्रण, एक-लाइन पंक्तियाँ, फ़ॉर्म शीट में, मदद ⓘ में।",
+          "हर बिल प्रकार का एक रंग, हर जगह: खरीद नीला, खुदरा हरा, थोक पीला।",
+          "कुल, मुनाफ़ा, नकद और बही-खाते के हिसाब में कई सुधार।",
+          "डेटा सीमा: पेज पर पट्टी की जगह दिन में एक घंटी सूचना; दैनिक सीमा के बाद भी लॉगिन चलता है।",
+          "डाउनलोड पेज पर ऐप के बनने की असली तारीख।",
           "छपा बिल: पहले से मिला-जुला, पुराने ऐप जैसा (ऊपर अंग्रेज़ी, आइटम और कुल हिंदी में)। लंबे नाम अगली लाइन में; मज़दूरी से पहले की लाइनों पर रकम लिखा।",
           "वज़न की फ़ोटो: कैमरे से लें या गैलरी से चुनें, पढ़ने से पहले काटें, फिर वह छोटी तस्वीर बन जाती है।",
           "हिसाब अब आसान: कुल पूंजी, मुनाफ़ा और खर्च टैब, हर एक में एक मुख्य आंकड़ा, पिछली अवधि से ▲▼, और ज़ूम होने वाले चार्ट।",
