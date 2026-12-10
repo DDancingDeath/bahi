@@ -36,10 +36,23 @@
   display: none;
 }
 
-.set-panel > .set-title {
+.set-panel > .set-title,
+.set-head > .set-title {
   margin: 0;
   font-size: var(--fs-lead);
   font-weight: var(--w-strong);
+}
+
+/* A card's title on one line with its ⓘ and ⋯ (D-078): the help and the less used actions behind a tap */
+.set-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.set-head > .set-title {
+  flex: 1;
+  min-width: 0;
 }
 
 .set-subtitle {
@@ -393,7 +406,7 @@ body.no-perm-contacts [data-perm~="contacts"] {
 }
 
 .set-groups > .row {
-  min-height: 64px;
+  min-height: var(--tap-min);
 }
 
 .set-groups > .row > .i {
@@ -404,6 +417,11 @@ body.no-perm-contacts [data-perm~="contacts"] {
 .set-groups .row-title,
 .set-groups .row-meta {
   display: block;
+}
+
+.set-groups > .row-1 > .lead-icon {
+  width: 32px;
+  height: 32px;
 }
 
 /* Your name and its Save on one line */

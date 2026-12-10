@@ -61,3 +61,5 @@ still to be paid, Today shows **Salaries due** with the total and how many crew 
 **Open Crew** brings you here.
 
 Saving needs the internet.
+
+**Layout.** One control row at the top: ‹ month ›, ⓘ and a compact **＋** (Add member). Each member is one line (name, pay a month, the month's state). An open member's line: the name, ⋯ (Share month, Edit, Mark as left, Delete) and **＋** (Record payment). Add, pay, edit and left open in a bottom sheet; Cancel, Esc or a tap outside closes it.

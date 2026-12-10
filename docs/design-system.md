@@ -249,8 +249,21 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   explanation behind a tap. A 32 px ghost ⓘ (`i-info`, `aria-label` "More info") after a short line opens a small floating
   `.panel.menu-list.info-pop` (the ⋯ menu's float, so `ui/menus.js` closes it on a tap elsewhere, Esc or Tab out). Used by the
   rate warning ("⚠️ ₹25 · usual ₹55" ⓘ the full sentence), the Billing labour rule, the voice strip (only what was heard, ⓘ what was
-  filled and the next step), and a page's own explanation: `.page-info` (`surfaces.css`), the ⓘ alone at the top
-  right of Recurring bills and Crew, outside `.page-head` (hidden on phones). A whole block of details (the printer status) is a closed **Disclosure** instead.
+  filled and the next step), a page's own explanation (in the page's control row on Recurring bills and Crew, D-078) and a
+  Settings card's hint (beside its title in a `.set-head`). A whole block of details (the printer status) is a closed **Disclosure** instead.
+- **Page control row** `.page-tools` (`surfaces.css`, D-078, 9 Dec 2026): every page's controls on **one line**, as Insights and
+  Items & rates: a search (`.search-field`, `.history-search`, `.due-search`) or the page's own main control (`.page-tools-main`:
+  Crew's ‹ month ›, Recurring bills' counts, Stock › Adjust's title) takes the room, then ⓘ, a `details.menu` ⋯ for the less used
+  actions and a compact tonal `+` (`.btn-tonal.btn-icon` with an `aria-label`: Add member, Add bill, Add expense, Manual stock
+  adjustment, Record payment). Never a row of big buttons. The list's counts or totals are one muted `.page-sum` line.
+- **One-line row** `.row.row-1` (`surfaces.css`, D-078): a list row on one line, the `.row-title` and its muted `.row-meta` side by
+  side (each ends in "…" when it doesn't fit), the `.row-trail` (tag, amount) at the right; 48 px tall. Crew, Recurring bills,
+  Expenses, Stock and the Settings groups use it; tables stay Insights' `.table.ins-tbl`.
+- **Form sheet** `.form-sheet` (`ui/form-sheet.js`, D-078): a page's form opens in a bottom sheet (a dialog from 600 px) on the
+  shared controller (`openSheet` / `closeSheet`): Crew's and Recurring bills' forms are drawn by the page and moved into the sheet
+  by `sheetForm(key, form)` (ids and handlers unchanged), Expenses' and Stock › Adjust's forms are static sheets in their templates
+  with a `.sheet-head` (title and ×). Cancel / × carry `data-dismiss`, so Esc, Back and a tap outside close it; a save closes it.
+  The sheet strips the form's own card frame; fields are the standard `.field` / `.field-float` inputs.
 - **About help** `details.page-help` (`surfaces.css`): a `-ghost -sm` button-summary ("About" in a Settings card) over the longer text, so the screen keeps a one- or two-line hint and the rest is one tap away (Settings › Billing tools,
   Roles & access). A `summary.btn` never draws the disclosure marker (`forms.css`).
 - **Hero figure** `.hero` (C1): the page's one big figure, plain on the page with no fill: a caption
@@ -282,7 +295,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   "Rest in cash" …): ticking puts what the other rows leave unpaid there, unticking puts 0, and it is ticked whenever the row
   has an amount (D-031, 4 Dec 2026; it was a "Fill" / "Filled ✓" text button from 3.5); the bill lines are a row list in a panel below 1024 px (the same `#billTable`
   cells; desktop keeps the table); Notes and Date sit side by side.
-- **Dues (5.3)**: the owed total is the hero figure, with a `.meter` and its legend (the age groups,
+- **Dues (5.3)**: one control row (search, and the parties' order Amount / Oldest as a compact `<select>` `#dueSort`, D-078); the owed total is the hero figure, with a `.meter` and its legend (the age groups,
   still buttons that filter). Age colours: up to 30 days `--ink-3`, 31–60 `--warning-dot`, 61–90
   `--on-caution-soft`, 90+ `--negative`; dues themselves stay in ink, and ages are `.tag` (`.warn` after 30
   days, `.neg` after 90). The rule is `dueTone(days, amount)` in `utils/aging.js` (History's Due tag and Crew's dues use it too): ₹0 is never coloured, so an empty age group shows a muted dot and amount. Party rows are `.row`s in a panel with an initials avatar drawn from
@@ -327,19 +340,23 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   opens the Needs attention panel full width below the row, closed by default (the doubtful-rate line with ⓘ and Open ›,
   then the low / below-zero items with kg right-aligned, the alert level once behind ⓘ), then the list; items and dead stock are `.row`s in a panel (`[data-stock-item]` is the hook; name and ₹/kg
   left, kg at one decimal in ink / amber when low / red below zero and ≈₹ right; an unmatched bucket takes a tone on its
-  note and kg); the adjustment form is a panel of `.field`s with kg and ₹ … /kg as `.adorn`, the reason a `<select>` on one row with the note, current stock and average
+  note and kg; each item one line, `.row-1`, D-078); Adjust is one control row (Adjustment history, ⋯ with Count stock, a compact `+`)
+  over the history; the `+` opens the adjustment form in a sheet (`#stockAdjustSheet`, D-078): a panel of `.field`s with kg and ₹ … /kg as `.adorn`, the reason a `<select>` on one row with the note, current stock and average
   rate as `.metrics`; adjustments are panels (`[data-history-item]` hook). Sections switch with `hidden`.
 - **History (5.4a, C4)**: a bill is a `.row` (`[data-history-item][data-bill-row]` is the hook, also on Wholesale's recent bills); consecutive rows join into one panel with hairlines. The bill number has its `.mode-dot` (no side stripe), number and amount in ink; online / cash / due are `.tag`s (the Due tag ages with `dueTone`); on Sale with Type All, Retail / Wholesale is a plain `.tag.bill-type-tag` with the kind's dot (D-077), never a coloured badge. Table View and the other desktop lists (Day labour, Rate trends, Recurring bills, Crew) are `.table`s. Bill details are one `.panel`: the head (party, total, then Paid / Due as plain `--ink-2` text, never tinted chips), then weights, items, totals (Labour in ink) and payment as `.bill-view-sec` sections under hairlines; item names follow the item-name language (`lineItemIdentity`), and a weight never wraps inside its number.
-- **Expenses (5.4b)**: Business | Personal is a `.seg`; each form is a `.panel` of `.field`s (₹ as an `.adorn`): type, name,
+- **Expenses (5.4b)**: Business | Personal is a `.seg`; then one control row (search with Filters, a compact `+`, D-078) and the
+  totals line; the `+` opens the section's form in a sheet (`#businessExpenseSheet` / `#personalExpenseSheet`, × closes it and keeps
+  what was typed; Edit opens it filled); each form is a `.panel` of `.field`s (₹ as an `.adorn`): type, name,
   amount, then Date / Paid by / Remarks closed in one `.disclosure` row (`.exp-details`, summary "Today · Cash", not
   remembered per device; opens itself for a day / mode error or a re-entry that isn't today and cash or has remarks;
   owner decision 2026-12-04), with a primary
-  Save and a tonal Print; a section's list is a `.panel` of `.row`s (amount in `.row-trail`, voided rows `.is-voided` with a
+  Save and a tonal Print; a section's list is a `.panel` of one-line `.row-1`s (type · person, when · mode, amount in `.row-trail`; remarks in the details), voided rows `.is-voided` with a
   `.tag`), "Show voided" is a `.switch` and Quick fill is one native `<select>` above the form (owner decision 2026-12-04:
   a dropdown, not chips). Expense details: the amount as a
   `.display-num`, then a `.panel` of label | value `.row`s with sprite icons and the remarks as a `.notice`.
-- **Settings, App health and Anomalies (5.8a)**: Settings is a short list (Language and Account panels, then a `.panel` of
-  `.row`s with a lead icon, title, `.row-meta` subtitle and a chevron, `.set-groups`); each row opens its group, a sub-page
+- **Settings, App health and Anomalies (5.8a)**: Settings is a short list (Language and Account panels, each title with its ⓘ in a
+  `.set-head`, Account's ⋯ holding Change password, Switch user and Log out (D-078), then a `.panel` of one-line
+  `.row-1`s with a lead icon, title, `.row-meta` hint and a chevron, `.set-groups`); each row opens its group, a sub-page
   with a `.set-bar` (Back `-icon` button and the group title, as Statements' `.st-bar`), the same flow on desktop. Each Settings card is a `.panel` (`.set-panel`: its title, `.field`s,
   `.set-toggle` lines with a `.switch` on the right, `.set-kv` label | value lines and `.set-actions` button rows stacked
   with one gap); Language, Appearance (Light / Dark / System with the sun, moon and auto icons) and the Usage range are
@@ -378,7 +395,9 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   **Filter**; folded extras (moved-out balances, Moved out (N)) are `details.rent-more`. Lists are `.panel`s of `.row`s:
   a row with several lines (a tenant, unit or property) is a `.row.rent-entry` (title and figure on top, then details, `.tag`
   statuses with `data-rent-status`, and small `.btn`s); totals are `.metrics`; the yearly-increase note a `.notice.info`; the ⋯ (`details.rent-menu`, the shared floating menu of `ui/menus.js`)
-  menu, Back, Add, Receipts, Deposit, Meter reading and the phone number use sprite icons (the ⚡ electricity tags stay text,
+  menu, Back, Add, Receipts, Deposit, Meter reading and the phone number use sprite icons; a tenant's screen is one bar (‹ Tenants,
+  WhatsApp and a compact `+` Record payment while rent is owed, ⋯ with Receipts and Deposit first) and the tenancy's actions sit in
+  its own ⋯ (`.rent-lease-menu`, D-078) (the ⚡ electricity tags stay text,
   as the characterisation snapshot pins them). Hooks for tests: `data-lease`, `data-unit`, `data-tenant`, `data-property`,
   `.rent-entry`. `rentals.css` loads after `app.css`, so its desktop rules in `desktop.css` are one step more specific
   (`.tab .rent-head`).

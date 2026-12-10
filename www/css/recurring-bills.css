@@ -1,16 +1,11 @@
 /* Recurring bills (#437). Loaded on demand by js/modules/recurring-bills.js, not linked from index.html. */
 .recurring-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); max-width: 900px; }
 .recurring-page h2, .recurring-page h3, .recurring-page h4 { margin: 0; }
-.rb-counts { margin: 0; font-size: var(--fs-sm); }
+.rb-counts { margin: 0; }
 .rb-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
-/* Counts on the left, Add bill on the right above the list (as Rentals' toolbars) */
-.rb-list-head { justify-content: space-between; }
-.rb-list-head .rb-add { margin-left: auto; }
 .recurring-page .row-title, .recurring-page .row-meta { display: block; }
 /* The open bill is marked with a bar: on the soft accent fill some themes' tags and meta text lose contrast */
 .rb-list .row.selected { background: none; box-shadow: var(--stripe-sm) var(--accent); }
-.rb-list .row-trail { display: grid; justify-items: end; gap: var(--sp-1); }
-.rb-list .row-trail .row-meta, .rb-detail .row-meta { white-space: normal; }
 .rb-form, .rb-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
 .rb-form .notice { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 .recurring-page .table { font-size: var(--fs-sm); }
@@ -26,7 +21,8 @@
 .rb-last-day { display: flex; align-items: center; gap: var(--sp-2); }
 /* Bill by bill: the due date, "(usual)" and a credit under the cell's main figure */
 .rb-sub { display: block; font-size: var(--fs-caption); white-space: normal; }
-.rb-detail-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.rb-detail-head { display: flex; align-items: center; gap: var(--sp-2); }
+.rb-detail-head > h3 { flex: 1; min-width: 0; }
 /* A payment's buttons go under its text on a phone, never squeezing the text to nothing */
 .rb-entries .row { flex-wrap: wrap; }
 .rb-entries .row-main { flex: 1 1 12rem; }
@@ -35,3 +31,5 @@
     .rb-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .rb-form h3, .rb-form .rb-actions, .rb-form p, .rb-form .rb-hint, .rb-form .notice { grid-column: 1 / -1; }
 }
+/* The page is a grid with its own gap */
+.recurring-page .page-tools, .recurring-page .page-sum { margin: 0; }

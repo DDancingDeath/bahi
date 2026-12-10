@@ -521,12 +521,107 @@ a.row:active {
   gap: var(--sp-2);
 }
 
-/* A page's ⓘ (Recurring bills, Crew): what the page is, behind one tap at the top right. Outside .page-head, which
-   is hidden on phones (the app bar holds the title there) */
-.page-info {
+/* ---------- Page control row (D-078): as Insights and Items & rates, one line on every page: a search (or the
+   period, or the page's switch), then ⓘ, ⋯ and a compact tonal ＋; never a row of big buttons ---------- */
+.page-tools {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap-min);
+  margin-bottom: var(--sp-3);
+}
+
+.page-tools > .search-field,
+.page-tools > .page-tools-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.page-tools > .page-tools-main {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.page-tools > .btn,
+.page-tools > .menu,
+.page-tools > .info-tip {
+  flex: none;
+}
+
+/* The list's counts or totals: one muted line, no sentence */
+.page-sum {
   margin: 0 0 var(--sp-2);
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* One-line row (D-078): the title, its muted detail on the same line, the trail (amount, tag) at the right */
+.row.row-1 {
+  min-height: var(--tap-min);
+  padding-block: var(--sp-1);
+}
+
+.row-1 > .row-main {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.row-1 .row-title,
+.row-1 .row-meta {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.row-1 .row-title {
+  flex: 0 1 auto;
+  font-weight: var(--w-regular);
+}
+
+.row-1 .row-meta {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.row-1 > .row-trail {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  white-space: nowrap;
+}
+
+/* A page's form in a bottom sheet (ui/form-sheet.js, D-078): the form keeps its fields, the sheet is its frame */
+.form-sheet .dialog-body > .panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.form-sheet .dialog-body > .panel > h3:first-child,
+.form-sheet .dialog-body > .panel > :first-child > h3 {
+  margin-top: 0;
+}
+
+/* A sheet's title with its × (Close: data-dismiss, so Esc, Back and a tap outside press it) */
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+.sheet-head > h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
 }
 
 /* Money figure: the ₹ sign smaller and muted beside the digits (<span class="cur">₹</span>) */

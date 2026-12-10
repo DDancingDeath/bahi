@@ -24,6 +24,7 @@ import { saveBillsDue, billsNotified, markBillsNotified } from '../utils/pay-rem
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { askReason } from '../ui/bill-status.js';
 import { infoTipHtml } from '../ui/info-tip.js';
+import { sheetForm, closeFormSheet } from '../ui/form-sheet.js';
 import { coarsePointer } from '../ui/bottom-nav.js';
 import { disclosureHtml } from '../ui/disclosure.js';
 import { canOpenTab, canVoidExpenseWith } from '../utils/role-access.js';
@@ -101,14 +102,16 @@ const COUNT_KEYS = [['overdue', 'ui.rbills.n_overdue'], ['due', 'ui.rbills.n_due
 function renderSummary(sum) {
     const counts = COUNT_KEYS.filter(([k]) => sum.counts[k] > 0)
         .map(([k, key]) => `<span class="tone-${esc(STATE_TAGS[k])}" data-rb-count="${esc(k)}">${et(key, { n: sum.counts[k] })}</span>`).join(' · ');
-    return `<div class="panel metrics rb-metrics">
+    // One control row (D-078): the bills' counts, ⓘ (what the page is) and a compact + (Add bill)
+    return `<div class="page-tools rb-tools">
+            <p class="page-tools-main page-sum rb-counts">${counts}</p>
+            ${infoTipHtml(t('ui.rbills.info'))}
+            ${canManage() ? `<button type="button" class="btn btn-tonal btn-icon rb-add" data-onclick="recurring.showForm('add')" aria-label="${et('ui.rbills.add')}" title="${et('ui.rbills.add')}">${icon('plus')}</button>` : ''}
+        </div>
+        <div class="panel metrics rb-metrics">
             ${metric('RB-8', 'ui.rbills.due_now', sum.dueNow)}
             ${metric('RB-9', 'ui.rbills.paid_month', sum.paidMonth)}
             ${sum.credit > 0 ? metric('RB-5', 'ui.rbills.credit_total', sum.credit, true) : ''}
-        </div>
-        <div class="rb-actions rb-list-head">
-            <p class="rb-counts">${counts}</p>
-            ${canManage() ? `<button type="button" class="btn btn-tonal rb-add" data-onclick="recurring.showForm('add')">${icon('plus', 'i-sm')} ${et('ui.rbills.add')}</button>` : ''}
         </div>`;
 }
 
@@ -119,9 +122,10 @@ function rowMeta(v) {
     return parts.join(' · ');
 }
 
+/** The list row, one line: name, how often and when next, the current bill's state at the right. */
 function renderRow(v) {
     const open = state.open === v.item.id;
-    return `<button type="button" class="row${open ? ' selected' : ''}" data-rbill="${esc(v.item.id)}" aria-expanded="${open}" data-onclick="recurring.open('${js(v.item.id)}')">
+    return `<button type="button" class="row row-1${open ? ' selected' : ''}" data-rbill="${esc(v.item.id)}" aria-expanded="${open}" data-onclick="recurring.open('${js(v.item.id)}')">
             <span class="row-main"><span class="row-title">${esc(v.item.name)}</span><span class="row-meta">${esc(rowMeta(v))}</span></span>
             <span class="row-trail">${stateTag(v.current)}${creditLine(v)}</span>
         </button>`;
@@ -135,7 +139,7 @@ const options = (pairs, chosen) => pairs.map(([v, text]) => `<option value="${es
 function formActions(save) {
     return `<div class="rb-actions">
             <button type="button" class="btn btn-primary" id="rbSave" data-onclick="recurring.${esc(save)}()">${et('ui.rbills.save')}</button>
-            <button type="button" class="btn btn-ghost" data-onclick="recurring.cancel()">${et('ui.modals.cancel')}</button>
+            <button type="button" class="btn btn-ghost" data-dismiss data-onclick="recurring.cancel()">${et('ui.modals.cancel')}</button>
         </div>`;
 }
 
@@ -280,11 +284,8 @@ function renderDetail(v) {
     const it = v.item;
     const manage = canManage();
     const stopped = it.active === false;
-    const form = state.form === 'bill' && manage ? renderBillForm(v) : state.form === 'pay' ? renderPayForm(v)
-        : state.form === 'edit' && manage ? renderItemForm(it) : state.form === 'stop' && manage ? renderStopForm(v) : '';
-    const keep = manage
-        ? `<button type="button" class="btn btn-tonal btn-sm" data-onclick="recurring.showForm('bill')">${et('ui.rbills.enter_bill_btn')}</button>` : '';
     const more = !manage ? [] : [
+        `<button type="button" class="btn btn-sm btn-ghost" data-onclick="recurring.showForm('bill')">${icon('receipt', 'i-sm')}${et('ui.rbills.enter_bill_btn')}</button>`,
         `<button type="button" class="btn btn-sm btn-ghost" data-onclick="recurring.showForm('edit')">${icon('sliders', 'i-sm')}${et('ui.rbills.edit')}</button>`,
         stopped
             ? `<button type="button" class="btn btn-sm btn-ghost" data-onclick="recurring.restart()">${icon('refresh', 'i-sm')}${et('ui.rbills.restart')}</button>`
@@ -293,18 +294,15 @@ function renderDetail(v) {
             ? `<button type="button" class="btn btn-sm btn-ghost" data-onclick="recurring.deleteItem()">${icon('trash', 'i-sm')}${et('ui.rbills.delete')}</button>` : ''
     ].filter(Boolean);
     const menu = more.length ? `<details class="menu rb-more">
-                    <summary class="btn btn-sm btn-ghost btn-icon" aria-label="${et('ui.rbills.more_actions')}" title="${et('ui.rbills.more_actions')}">${icon('dots', 'i-sm')}</summary>
+                    <summary class="btn btn-ghost btn-icon" aria-label="${et('ui.rbills.more_actions')}" title="${et('ui.rbills.more_actions')}">${icon('dots')}</summary>
                     <div class="panel menu-list">${more.join('')}</div>
                 </details>` : '';
+    // One line: the name, ⋯ (enter the bill, edit, stop, delete) and a compact + (Record payment)
     return `<section class="panel panel-pad rb-detail" id="rbDetail">
-            <div class="rb-detail-head"><h3>${esc(it.name)}</h3>${menu}</div>
+            <div class="rb-detail-head"><h3>${esc(it.name)}</h3>${menu}
+                <button type="button" class="btn btn-tonal btn-icon" data-onclick="recurring.showForm('pay')" aria-label="${et('ui.rbills.record_btn')}" title="${et('ui.rbills.record_btn')}">${icon('plus')}</button></div>
             ${it.note ? `<p class="tone-muted">${esc(it.note)}</p>` : ''}
             <p>${balanceLine(v.balance)}${v.balance > 0 && v.ahead > 0 ? ` · <span class="tone-info">${et('ui.rbills.credit', { amount: formatRupees(v.ahead) })}</span>` : ''}${v.nextDue ? ` · ${et('ui.rbills.next_due', { date: dayName(v.nextDue) })}` : ''}</p>
-            <div class="rb-actions">
-                <button type="button" class="btn btn-primary btn-sm" data-onclick="recurring.showForm('pay')">${et('ui.rbills.record_btn')}</button>
-                ${keep}
-            </div>
-            ${form}
             <h4>${et('ui.rbills.by_period')}</h4>
             ${renderPeriods(v)}
             <h4>${et('ui.rbills.entries')}</h4>
@@ -312,14 +310,31 @@ function renderDetail(v) {
         </section>`;
 }
 
+/** The open form (add, bill, pay, edit, stop), drawn on its own: render() moves it into the page's sheet. */
+function renderForm(open) {
+    const manage = canManage();
+    if (state.form === 'add') return renderItemForm(null);
+    if (!open) return '';
+    if (state.form === 'pay') return renderPayForm(open);
+    if (!manage) return '';
+    if (state.form === 'bill') return renderBillForm(open);
+    if (state.form === 'edit') return renderItemForm(open.item);
+    if (state.form === 'stop') return renderStopForm(open);
+    return '';
+}
+
+const FORM_IDS = ['rbAddForm', 'rbEditForm', 'rbBillForm', 'rbPayForm', 'rbStopForm'];
+
 export function render() {
     const root = byId('recurringBody');
     if (!root) return;
     if (!canSee()) {
+        closeFormSheet('rb');
         root.innerHTML = `<p class="empty">${et('ui.rbills.no_access')}</p>`;
         return;
     }
     if (!state.loaded) {
+        closeFormSheet('rb');
         root.innerHTML = state.error
             ? `<p class="notice neg">${et('msg.rbills.not_loaded')}</p>`
             : skeleton({ label: t('ui.rbills.loading') });
@@ -346,8 +361,9 @@ export function render() {
     const linking = expenseOf(state.linkExp);
     const pickNote = linking ? `<p class="notice info" id="rbLinkPick">${et('ui.rbills.link_pick', { amount: formatRupees(linking.amount), date: dayName(expenseDayOf(linking)) })}</p>` : '';
     root.innerHTML = `${pickNote}${renderSummary(sum)}
-        ${state.form === 'add' ? renderItemForm(null) : ''}
-        ${list}`;
+        ${list}
+        ${renderForm(open)}`;
+    sheetForm('rb', root.querySelector(FORM_IDS.map(id => `#${id}`).join(', ')));
 }
 
 function ensureCss() {
@@ -482,7 +498,7 @@ async function save(key, fn, doneKey, params) {
         return false;
     }
     try {
-        await Helpers.runExclusive(key, '#recurring .btn', fn);
+        await Helpers.runExclusive(key, '#recurring .btn, #rbSheet .btn', fn);
         noteDue();
         state.form = '';
         state.unusual = null;
@@ -688,7 +704,7 @@ export async function removeEntry(itemId, entryId) {
         const reason = await askReason({ titleKey: 'ui.rbills.void_title', explainKey: 'ui.rbills.void_explain', labelKey: 'ui.expenses.void_reason', confirmKey: 'ui.rbills.void', danger: true });
         if (!reason) return;
         try {
-            await Helpers.runExclusive('rbills.remove', '#recurring .btn', () => FirebaseService.voidExpense(expenseId, reason));
+            await Helpers.runExclusive('rbills.remove', '#recurring .btn, #rbSheet .btn', () => FirebaseService.voidExpense(expenseId, reason));
         } catch (e) {
             console.warn('Bill payment not voided:', e?.code || e);
             UIManager.showToast(t(isPermissionDenied(e) ? 'msg.rbills.void_not_allowed' : 'msg.rbills.not_saved'), 'error');

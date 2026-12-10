@@ -7,7 +7,7 @@
 
 import { AppState } from '../utils/state.js';
 import { on, REFRESH } from '../utils/events.js';
-import { UIManager } from '../ui/ui-manager.js';
+import { UIManager, openSheet, closeSheet } from '../ui/ui-manager.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { Helpers } from '../utils/helpers.js';
 import { AuditService } from '../services/audit.js';
@@ -340,6 +340,32 @@ export class ExpensesManager {
         if (mode) mode.value = DEFAULT_EXPENSE_MODE;
         this.setDetailsOpen(category, false);
         this.prepareExpenseForms();
+        this.hideForm(category);
+    }
+
+    /**
+     * Opens a section's form in its bottom sheet (a dialog from 600 px, D-078): the control row's +, or an Edit.
+     * @param {'business'|'personal'} category
+     */
+    static openForm(category) {
+        const sheet = formField(category, 'Sheet');
+        if (sheet && !sheet.classList.contains('active')) openSheet(sheet);
+    }
+
+    /**
+     * × (and Esc, Back or a tap outside, through its data-dismiss): an Edit is cancelled and the expense stays as
+     * it was; a new entry keeps what was typed for the next +.
+     * @param {'business'|'personal'} category
+     */
+    static closeForm(category) {
+        if (this.replacing?.category === category) this.cancelExpenseEdit();
+        this.hideForm(category);
+    }
+
+    /** @param {'business'|'personal'} category */
+    static hideForm(category) {
+        const sheet = formField(category, 'Sheet');
+        if (sheet?.classList.contains('active')) closeSheet(sheet);
     }
 
     /**
@@ -615,15 +641,15 @@ export class ExpensesManager {
             const voided = !isActiveExpense(payment);
             // An Edit's old entry says "Edited", not "Voided"; the entry that replaced it has a small "Edited" too
             const chipKey = voided ? (isEditedExpense(payment) ? 'ui.expenses.edited_chip' : 'ui.void.chip') : payment.replacesId ? 'ui.expenses.edited_chip' : '';
+            // One line (D-078): type · person, when · mode, the chips and amount at the right; remarks in its details
+            const who = payment.personName ? ` · ${Helpers.escapeHtml(payment.personName)}` : '';
             return `
-            <div class="row exp-row${voided ? ' is-voided' : ''}" data-onclick="expenses.viewExpenseDetails('${Helpers.escapeJsAttr(payment.id)}', '${category}')">
+            <div class="row row-1 exp-row${voided ? ' is-voided' : ''}" data-onclick="expenses.viewExpenseDetails('${Helpers.escapeJsAttr(payment.id)}', '${category}')">
                 <div class="row-main">
-                    ${payment.personName ? `<div class="row-title">${Helpers.escapeHtml(payment.personName)}</div>` : ''}
-                    <div class="exp-row-type">${Helpers.escapeHtml(typeLabel(payment.type))}${chipKey ? ` <span class="tag"${voided ? '' : ' data-edited'}>${tx(chipKey)}</span>` : ''} ${SyncStatus.chipHtml(payment.id)}</div>
-                    ${payment.remarks ? `<div class="row-meta exp-row-note">${icon('file', 'i-sm')} ${Helpers.escapeHtml(payment.remarks)}</div>` : ''}
-                    <div class="row-meta">${icon('calendar', 'i-sm')} ${Helpers.escapeHtml(formatDate(payment.date, 'datetime') || payment.date)} • ${modeLabel(payment)}${payment.createdByName ? ` • ${tx('ui.outstanding.by_name', { name: payment.createdByName })}` : ''}</div>
+                    <span class="row-title exp-row-type">${Helpers.escapeHtml(typeLabel(payment.type))}${who}</span>
+                    <span class="row-meta">${Helpers.escapeHtml(formatDate(payment.date, 'datetime') || payment.date)} • ${modeLabel(payment)}</span>
                 </div>
-                <div class="row-trail row-amt exp-row-amt">${moneyHtml(payment.amount, { exact: true })}</div>
+                <div class="row-trail">${chipKey ? `<span class="tag"${voided ? '' : ' data-edited'}>${tx(chipKey)}</span>` : ''}${SyncStatus.chipHtml(payment.id)}<span class="row-amt exp-row-amt">${moneyHtml(payment.amount, { exact: true })}</span></div>
             </div>`;
         }).join('')}</div>`;
     }
@@ -972,6 +998,7 @@ export class ExpensesManager {
         this.updateDetailsSummary(category);
         this.replacing = { id: String(expense.id), category, expense };
         this.renderEditNotice(category);
+        this.openForm(category);
         formField(category, 'Amount')?.focus?.();
     }
 

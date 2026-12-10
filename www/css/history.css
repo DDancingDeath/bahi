@@ -696,15 +696,27 @@
   flex: 1;
 }
 
-.exp-title {
-  margin: var(--sp-5) 0 var(--sp-2);
-  font-size: var(--fs-lead);
-}
-
 .exp-totals {
   margin-bottom: var(--sp-2);
   color: var(--ink-2);
   font-size: var(--fs-sm);
+}
+
+/* One control row (D-078): search with Filters, then the compact + that opens the form's sheet */
+/* (.history-controls wraps on History: two classes so this row stays one line) */
+.history-controls.exp-tools {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.history-controls.exp-tools > .history-search {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* In its sheet the form keeps its own gaps */
+.form-sheet .exp-form {
+  margin-bottom: 0;
 }
 
 .exp-templates {
@@ -735,7 +747,6 @@
 }
 
 .exp-row {
-  align-items: flex-start;
   cursor: pointer;
 }
 
@@ -743,22 +754,6 @@
   background: var(--surface-2);
 }
 
-.exp-row-type {
-  color: var(--ink-2);
-  font-size: var(--fs-sm);
-}
-
-.exp-row-note {
-  font-style: italic;
-}
-
-.exp-row .row-meta > .i {
-  vertical-align: -2px;
-}
-
-.exp-row-amt {
-  font-size: var(--fs-lead);
-}
 
 /* Voided expenses (#99): kept in the list, struck through */
 .exp-row.is-voided {

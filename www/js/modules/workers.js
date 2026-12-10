@@ -25,6 +25,7 @@ import { savePayDue, payDueKept } from '../utils/pay-reminder.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { askReason } from '../ui/bill-status.js';
 import { infoTipHtml } from '../ui/info-tip.js';
+import { sheetForm, closeFormSheet } from '../ui/form-sheet.js';
 import { validateExpenseEntry } from '../utils/expense-entry.js';
 import { salaryExpense, linkCandidates, payExpenseId, payFromExpense, expenseDayOf } from '../utils/linked-expense.js';
 import { isPermissionDenied } from '../utils/record-permissions.js';
@@ -101,10 +102,15 @@ function renderSummary(sum) {
     const latest = state.month >= thisMonth();
     const counts = COUNT_KEYS.filter(([k]) => sum.counts[k] > 0)
         .map(([k, key, tone]) => `<span class="tone-${esc(tone)}" data-wp-count="${esc(k)}">${et(key, { n: sum.counts[k] })}</span>`).join(' · ');
-    return `<div class="wp-month">
-            <button type="button" class="btn btn-icon" data-onclick="workers.step(-1)" aria-label="${et('ui.workers.prev_month')}">${icon('chevL')}</button>
-            <b id="workersMonth">${monthText(state.month)}</b>
-            <button type="button" class="btn btn-icon" data-onclick="workers.step(1)" aria-label="${et('ui.workers.next_month')}"${latest ? ' disabled' : ''}>${icon('chevR')}</button>
+    // One control row (D-078): the month, ⓘ (what the page is) and a compact + (Add member)
+    return `<div class="page-tools wp-tools">
+            <div class="page-tools-main wp-month">
+                <button type="button" class="btn btn-icon btn-ghost" data-onclick="workers.step(-1)" aria-label="${et('ui.workers.prev_month')}">${icon('chevL')}</button>
+                <b id="workersMonth">${monthText(state.month)}</b>
+                <button type="button" class="btn btn-icon btn-ghost" data-onclick="workers.step(1)" aria-label="${et('ui.workers.next_month')}"${latest ? ' disabled' : ''}>${icon('chevR')}</button>
+            </div>
+            ${infoTipHtml(t('ui.workers.info'))}
+            <button type="button" class="btn btn-tonal btn-icon wp-add" data-onclick="workers.showForm('add')" aria-label="${et('ui.workers.add')}" title="${et('ui.workers.add')}">${icon('plus')}</button>
         </div>
         <div class="panel metrics wp-metrics">
             ${metric('WP-7', 'ui.workers.pay_month', sum.pay)}
@@ -112,20 +118,17 @@ function renderSummary(sum) {
             ${metric('WP-9', 'ui.workers.to_pay', sum.toPay)}
             ${metric('WP-10', 'ui.workers.advances', sum.advances)}
         </div>
-        <div class="wp-actions wp-list-head">
-            <p class="wp-counts">${counts}</p>
-            <button type="button" class="btn btn-tonal wp-add" data-onclick="workers.showForm('add')">${icon('plus', 'i-sm')} ${et('ui.workers.add')}</button>
-        </div>`;
+        ${counts ? `<p class="page-sum wp-counts">${counts}</p>` : ''}`;
 }
 
-/** The list row: the month's state; a second line only for an advance carried (the tag holds what is owed). */
+/** The list row, one line: name, pay a month, the month's state (an advance carried, or nothing left, beside it). */
 function renderRow({ worker, balance, view }) {
     const meta = worker.active === false ? t('ui.workers.left') : t('ui.workers.pay_a_month', { amount: formatRupees(monthlyPay(worker, state.month)) });
     const open = state.open === worker.id;
     const { advance } = balanceParts(balance);
     const credit = advance > 0 ? `<span class="row-meta"><span class="tone-info">${et('ui.workers.advance_short', { amount: formatRupees(advance) })}</span></span>` : '';
     const ended = !view.state && !credit ? `<span class="row-meta tone-muted">${et('ui.workers.nothing_left')}</span>` : '';
-    return `<button type="button" class="row${open ? ' selected' : ''}" data-worker="${esc(worker.id)}" aria-expanded="${open}" data-onclick="workers.open('${js(worker.id)}')">
+    return `<button type="button" class="row row-1${open ? ' selected' : ''}" data-worker="${esc(worker.id)}" aria-expanded="${open}" data-onclick="workers.open('${js(worker.id)}')">
             <span class="row-main"><span class="row-title">${esc(worker.name)}</span><span class="row-meta">${esc(meta)}</span></span>
             <span class="row-trail">${stateTag(view, view.since)}${credit}${ended}</span>
         </button>`;
@@ -143,7 +146,7 @@ const options = (keys, chosen) => Object.entries(keys).map(([v, key]) => `<optio
 function formActions(save) {
     return `<div class="wp-actions">
             <button type="button" class="btn btn-primary" id="wpSave" data-onclick="workers.${esc(save)}()">${et('ui.workers.save')}</button>
-            <button type="button" class="btn btn-ghost" data-onclick="workers.cancel()">${et('ui.modals.cancel')}</button>
+            <button type="button" class="btn btn-ghost" data-dismiss data-onclick="workers.cancel()">${et('ui.modals.cancel')}</button>
         </div>`;
 }
 
@@ -264,26 +267,22 @@ const nothingRecorded = (w) => !(w.entries || []).length && !Object.keys(w.linke
 
 function renderDetail(item) {
     const w = item.worker;
-    const form = state.form === 'pay' ? renderPayForm(item) : state.form === 'edit' ? renderEditForm(w) : state.form === 'left' ? renderLeftForm(w) : '';
     const more = [
+        item.row ? `<button type="button" class="btn btn-sm btn-ghost" data-onclick="workers.share()">${icon('wa', 'i-sm')}${et('ui.workers.share')}</button>` : '',
         `<button type="button" class="btn btn-sm btn-ghost" data-onclick="workers.showForm('edit')">${icon('sliders', 'i-sm')}${et('ui.workers.edit')}</button>`,
         w.active === false
             ? `<button type="button" class="btn btn-sm btn-ghost" data-onclick="workers.rejoin()">${icon('refresh', 'i-sm')}${et('ui.workers.rejoin')}</button>`
             : `<button type="button" class="btn btn-sm btn-ghost" data-onclick="workers.showForm('left')">${icon('x', 'i-sm')}${et('ui.workers.mark_left')}</button>`,
         nothingRecorded(w) ? `<button type="button" class="btn btn-sm btn-ghost" data-onclick="workers.deleteMember()">${icon('trash', 'i-sm')}${et('ui.workers.delete')}</button>` : ''
     ].filter(Boolean);
-    const share = item.row ? `<button type="button" class="btn btn-tonal btn-sm" data-onclick="workers.share()">${icon('wa', 'i-sm')} ${et('ui.workers.share')}</button>` : '';
+    // One line: the name, ⋯ (share, edit, left, delete) and a compact + (Record payment)
     return `<section class="panel panel-pad wp-detail" id="wpDetail">
             <div class="wp-detail-head"><h3>${esc(w.name)}</h3><details class="menu wp-more">
-                <summary class="btn btn-sm btn-ghost btn-icon" aria-label="${et('ui.workers.more_actions')}" title="${et('ui.workers.more_actions')}">${icon('dots', 'i-sm')}</summary>
+                <summary class="btn btn-ghost btn-icon" aria-label="${et('ui.workers.more_actions')}" title="${et('ui.workers.more_actions')}">${icon('dots')}</summary>
                 <div class="panel menu-list">${more.join('')}</div>
-            </details></div>
+            </details>
+            <button type="button" class="btn btn-tonal btn-icon" data-onclick="workers.showForm('pay')" aria-label="${et('ui.workers.record_btn')}" title="${et('ui.workers.record_btn')}">${icon('plus')}</button></div>
             <p>${balanceLine(item.balance)}</p>
-            <div class="wp-actions">
-                <button type="button" class="btn btn-primary btn-sm" data-onclick="workers.showForm('pay')">${et('ui.workers.record_btn')}</button>
-                ${share}
-            </div>
-            ${form}
             <h4>${et('ui.workers.by_month')}</h4>
             ${renderMonths(item.months)}
             <h4>${et('ui.workers.entries')}</h4>
@@ -291,14 +290,28 @@ function renderDetail(item) {
         </section>`;
 }
 
+/** The open form (add, pay, edit, left), drawn on its own: render() moves it into the page's sheet. */
+function renderForm(open) {
+    if (state.form === 'add') return renderAddForm();
+    if (!open) return '';
+    if (state.form === 'pay') return renderPayForm(open);
+    if (state.form === 'edit') return renderEditForm(open.worker);
+    if (state.form === 'left') return renderLeftForm(open.worker);
+    return '';
+}
+
+const FORM_IDS = ['wpAddForm', 'wpPayForm', 'wpEditForm', 'wpLeftForm'];
+
 export function render() {
     const root = byId('workersBody');
     if (!root) return;
     if (!isOwner()) {
+        closeFormSheet('wp');
         root.innerHTML = `<p class="empty">${et('ui.workers.owner_only')}</p>`;
         return;
     }
     if (!state.loaded) {
+        closeFormSheet('wp');
         root.innerHTML = state.error
             ? `<p class="notice neg">${et('msg.workers.not_loaded')}</p>`
             : skeleton({ label: t('ui.workers.loading') });
@@ -322,8 +335,9 @@ export function render() {
     })}</div>${open && ended(open) ? detail : ''}` : '';
     const list = items.length ? `${liveHtml}${doneHtml}` : emptyState({ icon: 'users', title: t('ui.workers.none') });
     root.innerHTML = `${renderSummary(sum)}
-        ${state.form === 'add' ? renderAddForm() : ''}
-        ${list}`;
+        ${list}
+        ${renderForm(open)}`;
+    sheetForm('wp', root.querySelector(FORM_IDS.map(id => `#${id}`).join(', ')));
 }
 
 function ensureCss() {
@@ -441,7 +455,7 @@ async function save(key, fn, doneKey, params) {
         return false;
     }
     try {
-        await Helpers.runExclusive(key, '#workers .btn', fn);
+        await Helpers.runExclusive(key, '#workers .btn, #wpSheet .btn', fn);
         noteDue();
         state.form = '';
         state.rejoining = false;
@@ -641,7 +655,7 @@ export async function removeEntry(workerId, entryId) {
         const reason = await askReason({ titleKey: 'ui.workers.void_title', explainKey: 'ui.workers.void_explain', labelKey: 'ui.expenses.void_reason', confirmKey: 'ui.workers.void', danger: true });
         if (!reason) return;
         try {
-            await Helpers.runExclusive('workers.remove', '#workers .btn', () => FirebaseService.voidExpense(expenseId, reason));
+            await Helpers.runExclusive('workers.remove', '#workers .btn, #wpSheet .btn', () => FirebaseService.voidExpense(expenseId, reason));
         } catch (e) {
             console.warn('Crew pay not voided:', e?.code || e);
             UIManager.showToast(t(isPermissionDenied(e) ? 'msg.expenses.void_failed' : 'msg.workers.not_saved'), 'error');

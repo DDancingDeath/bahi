@@ -76,11 +76,11 @@ async function openProperty(page, prop) {
     return page.locator('#rentalsBody');
 }
 
-/** An action under the tenant screen's ⋯ menu (Edit, Agreement, Tenant link, Change unit, Remove). */
+/** An action under the tenant screen's ⋯ menu (Receipts, Deposit, Edit, Agreement, Tenant link, Change unit, Remove). */
 async function tenantMenu(page, name) {
-    const menu = page.locator('#rentalsBody .rent-menu');
+    const menu = page.locator('#rentalsBody .rent-detail-bar .rent-menu');
     if (!(await menu.evaluate(e => e.open))) await menu.locator('summary').click();
-    await button(page.locator('#rentalsBody .rent-menu-list'), name).click();
+    await button(menu.locator('.rent-menu-list'), name).click();
 }
 
 /** The tenant's row on the Rent page (unit-wise view). */

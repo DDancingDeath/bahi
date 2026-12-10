@@ -291,12 +291,12 @@ test('every page template has one page head: a translated h2 without emoji (V1)'
     }
 });
 
-test('Recurring bills and Crew explain themselves with one ⓘ outside the page head, no "About this page" block', () => {
-    for (const [f, key] of [['recurring.html', 'ui.rbills.info'], ['workers.html', 'ui.workers.info']]) {
+test('Recurring bills and Crew explain themselves with one ⓘ in the control row (D-078), no "About this page" block', () => {
+    for (const [f, mod, key] of [['recurring.html', 'recurring-bills.js', 'ui.rbills.info'], ['workers.html', 'workers.js', 'ui.workers.info']]) {
         const html = fs.readFileSync(path.resolve(__dirname, '../../templates', f), 'utf8');
-        expect([f, html.includes('page-help'), html.includes('notice info')]).toEqual([f, false, false]);
-        const tips = [...html.matchAll(/<div class="page-info"><details class="menu info-tip">[\s\S]*?data-i18n="([\w.]+)"[\s\S]*?<\/details><\/div>/g)];
-        expect(tips.map(m => m[1])).toEqual([key]);
+        expect([f, html.includes('page-help'), html.includes('notice info'), html.includes('page-info')]).toEqual([f, false, false, false]);
+        const src = fs.readFileSync(path.resolve(__dirname, '../modules', mod), 'utf8');
+        expect(src).toMatch(new RegExp(`class="page-tools[^"]*">[\\s\\S]{0,800}infoTipHtml\\(t\\('${key.replace(/\./g, '\\.')}'\\)\\)`));
         expect(t(key, null, 'en')).not.toBe(key);
         expect(t(key, null, 'hi')).not.toBe(t(key, null, 'en'));
     }

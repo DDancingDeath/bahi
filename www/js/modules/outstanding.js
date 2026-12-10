@@ -493,7 +493,9 @@ export class OutstandingManager {
             </div>`;
         }).join('');
 
-        const sortBtn = (by, label) => `<button type="button"${this.agingSort === by ? ' class="active"' : ''} aria-pressed="${this.agingSort === by}" data-onclick="outstanding.setAgingSort('${by}')">${label}</button>`;
+        // The parties' order is the control row's select (D-078)
+        const sortSelect = document.getElementById('dueSort');
+        if (sortSelect) sortSelect.value = this.agingSort;
 
         el.innerHTML = `
             <div>
@@ -510,7 +512,6 @@ export class OutstandingManager {
                 ${chaseHtml}
                 <details class="aging-parties"${this.partiesOpen ? ' open' : ''} data-ontoggle="outstanding.setPartiesOpen(this.open)">
                     <summary class="aging-subtitle">${tt('ui.outstanding.by_party', { count: parties.length })}</summary>
-                    <div class="aging-sort"><span id="dueAgingSortLabel">${tt('ui.outstanding.sort')}</span> <div class="seg" role="group" aria-labelledby="dueAgingSortLabel">${sortBtn('amount', tt('ui.outstanding.sort_amount'))} ${sortBtn('age', tt('ui.outstanding.sort_oldest'))}</div></div>
                     <div id="dueAgingParties" class="panel">${rows}</div>
                 </details>
                 <h3 class="aging-subtitle aging-bills-title"><button type="button" class="aging-bills-toggle" id="dueBillsToggle" aria-controls="dueList" aria-expanded="${this.billsShown() ? 'true' : 'false'}" data-onclick="outstanding.toggleBills()">${tt('ui.outstanding.bills_count', { count: bills.length })} ${icon('chevD', 'i-sm')}</button></h3>

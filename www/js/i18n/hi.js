@@ -4641,6 +4641,8 @@ export default {
     'ui.expenses.linked_bill': "नियमित बिल का भुगतान: यह खर्च रद्द करने पर भुगतान भी हटेगा।",
     'ui.expenses.linked_salary': "दल सदस्य का वेतन: यह खर्च रद्द करने पर वेतन की रकम भी हटेगी। इसे सिर्फ़ मालिक रद्द कर सकते हैं।",
     'ui.expenses.link_bill': "नियमित बिल से जोड़ें",
+    'ui.expenses.add_business': "दुकान का खर्च जोड़ें",
+    'ui.expenses.add_personal': "घर का खर्च जोड़ें",
     'ui.confirm.mark_cleared': "चुकता करें",
     'ui.confirm.write_off': "माफ़ करें",
     'ui.confirm.record_payment': "भुगतान लिखें",

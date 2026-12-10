@@ -27,3 +27,5 @@ A due that will never come is taken off with **Write off as bad debt** (on bills
 reason: the bill shows it as written off, the customer's statement keeps it, and Money counts it as a
 bad debt that lowers the profit (M5). A due never just disappears: it goes down only by a payment, a
 write-off or a recorded bill edit, for the owner too (owner decision, 8 Nov 2026).
+
+**Layout.** Search and the parties' order (Amount or Oldest, a compact select) share one row; there is no separate Sort switch above the parties.

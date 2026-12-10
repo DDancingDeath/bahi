@@ -80,7 +80,7 @@ test('recording pay saves one Salaries expense with the entry in one batch; Cash
     await W.init();
     W.open('w1');
     W.showForm('pay');
-    expect([...body().querySelectorAll('[data-wp-seg="mode"] [aria-pressed="true"]')].map(b => b.textContent)).toEqual(['Cash']);
+    expect([...document.querySelectorAll('[data-wp-seg="mode"] [aria-pressed="true"]')].map(b => b.textContent)).toEqual(['Cash']);
     document.getElementById('wpAmount').value = '6000.5';
     await W.savePay();
     expect(FirebaseService.startSaveExpense).not.toHaveBeenCalled();
@@ -209,7 +209,7 @@ test('a background refresh still in flight when the page loads and saves never o
     AppState.currentUser = null;
 });
 
-test('F63/F39: a skeleton while loading; then Add member sits on the right of the counts, above the list', async () => {
+test('F63/F39, D-078: a skeleton while loading; then one control row (month, ⓘ, compact + Add member), the counts above the list; forms open in a sheet', async () => {
     let done;
     repo.loadWorkers.mockReturnValue(new Promise(r => { done = r; }));
     const open = W.init();
@@ -218,10 +218,27 @@ test('F63/F39: a skeleton while loading; then Add member sits on the right of th
     expect(body().textContent).toContain('Loading…');
     done([ramu()]);
     await open;
-    const head = body().querySelector('.wp-list-head');
-    expect(head.querySelector('.wp-counts')).not.toBeNull();
-    expect(head.lastElementChild.matches('button.wp-add[data-onclick="workers.showForm(\'add\')"]')).toBe(true);
-    expect(head.nextElementSibling.classList.contains('wp-list')).toBe(true);
+    const row = body().querySelector('.page-tools');
+    expect(row).toBe(body().firstElementChild);
+    expect(row.querySelector('#workersMonth')).not.toBeNull();
+    expect(row.querySelector('details.info-tip .info-pop').textContent).toMatch(/Monthly pay per member/);
+    const add = row.lastElementChild;
+    expect(add.matches('button.btn-icon.wp-add[data-onclick="workers.showForm(\'add\')"]')).toBe(true);
+    expect(add.getAttribute('aria-label')).toBe('Add member');
+    expect(add.textContent.trim()).toBe('');
+    expect(body().querySelector('.wp-counts').nextElementSibling.classList.contains('wp-list')).toBe(true);
+    expect(body().querySelector('.wp-list .row.row-1[data-worker="w1"]')).not.toBeNull();
+    W.showForm('add');
+    const sheet = document.getElementById('wpSheet');
+    expect(sheet.classList.contains('active')).toBe(true);
+    expect(sheet.querySelector('#wpAddForm')).not.toBeNull();
+    expect(body().querySelector('#wpAddForm')).toBeNull();
+    expect(sheet.querySelector('.app-dialog').getAttribute('aria-labelledby')).toBe(sheet.querySelector('#wpAddForm h3').id);
+    // Cancel (Esc, Back and a tap outside press it: data-dismiss) closes the sheet
+    expect(sheet.querySelector('[data-dismiss][data-onclick="workers.cancel()"]')).not.toBeNull();
+    W.cancel();
+    expect(sheet.classList.contains('active')).toBe(false);
+    expect(sheet.querySelector('#wpAddForm')).toBeNull();
 });
 
 describe('audit 2026-12-08', () => {
@@ -250,9 +267,9 @@ describe('audit 2026-12-08', () => {
         W.open('w1');
         expect(body().querySelector('[data-worker="w1"]').closest('.wp-list').nextElementSibling.id).toBe('wpDetail');
         expect(body().querySelector('#wpDetail').nextElementSibling.querySelector('[data-worker="w2"]')).not.toBeNull();
-        expect([...body().querySelectorAll('#wpDetail .wp-more .menu-list button')].map(b => b.textContent.trim())).toEqual(['Edit', 'Mark as left']);
+        expect([...body().querySelectorAll('#wpDetail .wp-more .menu-list button')].map(b => b.textContent.trim())).toEqual(['Share', 'Edit', 'Mark as left']);
         W.open('w2');
-        expect([...body().querySelectorAll('#wpDetail .wp-more .menu-list button')].map(b => b.textContent.trim())).toEqual(['Edit', 'Mark as left', 'Delete member']);
+        expect([...body().querySelectorAll('#wpDetail .wp-more .menu-list button')].map(b => b.textContent.trim())).toEqual(['Share', 'Edit', 'Mark as left', 'Delete member']);
         jest.spyOn(UIManager, 'showModal').mockResolvedValue(true);
         repo.deleteWorker.mockResolvedValue();
         await W.deleteMember();
@@ -267,9 +284,9 @@ describe('audit 2026-12-08', () => {
         W.open('w1');
         W.showForm('pay');
         expect(document.getElementById('wpAmount').value).toBe('6000');
-        expect(body().querySelector('#wpPayForm .wp-form-head h3 + .info-tip')).not.toBeNull();
-        expect(body().querySelector('#wpPayForm').textContent).not.toContain('Counts once');
-        expect(body().querySelector('#wpPayForm p details')).toBeNull();
+        expect(document.querySelector('#wpPayForm .wp-form-head h3 + .info-tip')).not.toBeNull();
+        expect(document.querySelector('#wpPayForm').textContent).not.toContain('Counts once');
+        expect(document.querySelector('#wpPayForm p details')).toBeNull();
     });
 
     test('a member who starts after the 1st is paid that month for the days from then; leaving mid-month pays up to the last day', async () => {
@@ -370,11 +387,11 @@ describe('owner, 9 Dec 2026', () => {
         W.pick('mode', 'online');
         W.pick('inExp', 'have');
         W.pick('inExp', 'new');
-        expect([...body().querySelectorAll('[data-wp-seg="mode"] [aria-pressed="true"]')].map(b => b.textContent)).toEqual(['Online']);
+        expect([...document.querySelectorAll('[data-wp-seg="mode"] [aria-pressed="true"]')].map(b => b.textContent)).toEqual(['Online']);
         expect(document.getElementById('wpKind').value).toBe('advance');
         W.cancel();
         W.showForm('pay');
-        expect([...body().querySelectorAll('[data-wp-seg="mode"] [aria-pressed="true"]')].map(b => b.textContent)).toEqual(['Cash']);
+        expect([...document.querySelectorAll('[data-wp-seg="mode"] [aria-pressed="true"]')].map(b => b.textContent)).toEqual(['Cash']);
     });
 
     test('Month by month: a later pay shows on the older month it cleared ("in …"); the cards stay the same', async () => {

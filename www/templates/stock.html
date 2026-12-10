@@ -27,7 +27,7 @@
                 <span id="stockSummaryItems"></span><span id="stockSummaryKg"></span><span id="stockSummaryValue" class="stock-line-value" data-perm="stockValue" data-metric="S4"></span><span id="stockSummaryTip"></span>
             </div>
             <div id="stockApprox"></div>
-            <div class="stock-find">
+            <div class="page-tools stock-find">
                 <div class="search-field stock-search">
                     <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
                     <input type="text" class="input"
@@ -45,11 +45,26 @@
         </div>
 
         <div id="stockAdjustmentSection" class="stock-adjust-layout" hidden>
-            <div class="stock-count-bar">
-                <button type="button" class="btn btn-tonal" data-stock-adjust data-onclick="stock.openStockCount()" data-i18n="ui.stock.count_btn">Count stock</button>
+            <!-- One control row (D-078): the list's title, ⋯ (Count stock) and a compact + that opens the adjustment in a sheet -->
+            <div class="page-tools stock-adjust-tools">
+                <h3 class="page-tools-main stock-title" data-i18n="ui.stock.adjustment_history">Adjustment history</h3>
+                <details class="menu stock-adjust-more">
+                    <summary class="btn btn-ghost btn-icon" aria-label="More options" title="More options" data-i18n-aria-label="ui.items.more_options" data-i18n-title="ui.items.more_options"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-dots"/></svg></summary>
+                    <div class="panel menu-list"><button type="button" class="btn btn-ghost" data-stock-adjust data-onclick="stock.openStockCount()" data-i18n="ui.stock.count_btn">Count stock</button></div>
+                </details>
+                <button type="button" class="btn btn-tonal btn-icon" id="stockAdjustAddBtn" data-stock-adjust data-onclick="stock.openAdjustForm()" aria-label="Manual stock adjustment" title="Manual stock adjustment" data-i18n-aria-label="ui.stock.manual_stock_adjustment" data-i18n-title="ui.stock.manual_stock_adjustment"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
             </div>
+            <div id="adjustmentHistory">
+                <div class="empty"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-list"/></svg></span><b data-i18n="ui.stock.no_adjustments_yet">No adjustments yet</b></div>
+            </div>
+
+            <!-- The adjustment in a bottom sheet (a dialog from 600 px, D-078): + opens it; Apply or × closes it -->
+            <div class="scrim app-scrim form-sheet" id="stockAdjustSheet">
+            <div class="app-dialog dialog" role="dialog" aria-modal="true" aria-labelledby="stockAdjustSheetTitle" tabindex="-1">
+            <div class="grabber" aria-hidden="true"></div>
+            <div class="dialog-body">
             <div class="panel panel-pad stock-adjust-form">
-                <h3 class="stock-title" data-i18n="ui.stock.manual_stock_adjustment">Manual stock adjustment</h3>
+                <div class="sheet-head"><h3 class="stock-title" id="stockAdjustSheetTitle" data-i18n="ui.stock.manual_stock_adjustment">Manual stock adjustment</h3><button type="button" class="btn btn-ghost btn-icon" data-dismiss data-onclick="stock.closeAdjustForm()" aria-label="Close" title="Close" data-i18n-aria-label="ui.common.close" data-i18n-title="ui.common.close"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
 
                 <div class="field">
                     <label for="adjustItem" data-i18n="ui.stock.select_item">Select item</label>
@@ -114,10 +129,8 @@
 
                 <button type="button" class="btn btn-primary btn-block" data-stock-adjust data-onclick="stock.applyAdjustment()" data-i18n="ui.stock.apply_adjustment">Apply adjustment</button>
             </div>
-
-            <h3 class="stock-title" data-i18n="ui.stock.adjustment_history">Adjustment history</h3>
-            <div id="adjustmentHistory">
-                <div class="empty"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-list"/></svg></span><b data-i18n="ui.stock.no_adjustments_yet">No adjustments yet</b></div>
+            </div>
+            </div>
             </div>
         </div>
     </div>

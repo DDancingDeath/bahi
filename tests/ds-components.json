@@ -1,6 +1,6 @@
 {
   "_readme": "Design-system component guard (tests/ci/ds-components.js, ds-guard): the selectors written in more than one stylesheet, and per component family the root names of its classes (docs/design-system.md section 7). Both lists may only shrink: a new duplicate selector or a family's new root fails CI. Give a rule one home (the page's file, or a token that desktop.css sets) and build new UI from the shared components (.app-dialog / .sheet, .notice, .seg / .tabs / .chip, .row / .table, .tag, .hero / .metrics, .panel, .empty, .btn). A justified new name goes in \"exceptions\" as \"<selector>\" or \"<family>:<root>\": {\"reason\": \"...\", \"added\": \"#PR or date\"}. NEW-07 (UX audit 2026-11-21) took the duplicates from 88 to 73.",
-  "exceptions": {"card_panel:panel-float":{"reason":"The design system's panel with its title on the top border (a legend, like .field-float's label): .panel.panel-float > .panel-legend in surfaces.css, documented in docs/design-system.md section 3; owner request, Today > Labour first.","added":"2026-11-23"},"card_panel:panel-legend":{"reason":"The legend of .panel-float (see card_panel:panel-float).","added":"2026-11-23"}},
+  "exceptions": {"card_panel:panel-float":{"reason":"The design system's panel with its title on the top border (a legend, like .field-float's label): .panel.panel-float > .panel-legend in surfaces.css, documented in docs/design-system.md section 3; owner request, Today > Labour first.","added":"2026-11-23"},"card_panel:panel-legend":{"reason":"The legend of .panel-float (see card_panel:panel-float).","added":"2026-11-23"},"list_table_row:row-1":{"reason":"The shared one-line row (.row.row-1: title and its muted detail on one line, the trail at the right), a modifier of .row in surfaces.css for every list of the More pages, documented in docs/design-system.md section 3 (D-078).","added":"2026-12-09"},"modal_dialog_sheet:form-sheet":{"reason":"A page's form in the shared .app-scrim > .app-dialog sheet (ui/form-sheet.js, or a static sheet in the page's template): the modifier only drops the form's own card frame, documented in docs/design-system.md section 3 (D-078).","added":"2026-12-09"}},
   "dupSelectors": [
     "#billTable",
     "#billTable td",
@@ -161,8 +161,6 @@
       "draft",
       "due-pp-table",
       "exp",
-      "exp-row-note",
-      "exp-row-type",
       "hl-rows",
       "hl-table",
       "ins-cmp-table",
@@ -176,6 +174,7 @@
       "rh-row",
       "role-table",
       "row",
+      "row-1",
       "row-trail",
       "stock",
       "table",
@@ -195,6 +194,7 @@
       "dialog-actions-stack",
       "dialog-lines",
       "exp-dialog",
+      "form-sheet",
       "item-modal",
       "item-modal-rates",
       "nav-scrim",

@@ -68,3 +68,5 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   Crashlytics (an error that did not close the app), and **Send a test crash**
   closes the app on purpose after a confirm. With crash reports not set up in that version of the app,
   it says so and offers no test crash (docs/error-reporting.md, "Check that reports arrive").
+
+**Layout.** Each card's title has its ⓘ (Language, Account, Lock this phone) instead of a sentence under it; Account's ⋯ holds Change password, Switch user and Log out. The groups are one line each (title and a short hint).

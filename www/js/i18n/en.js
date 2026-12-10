@@ -4641,6 +4641,8 @@ export default {
     'ui.expenses.linked_bill': "A recurring-bill payment: voiding this expense takes the payment off too.",
     'ui.expenses.linked_salary': "A crew member's pay: voiding this expense takes the pay entry off too. Only the owner can void it.",
     'ui.expenses.link_bill': "Link to a recurring bill",
+    'ui.expenses.add_business': "Add business expense",
+    'ui.expenses.add_personal': "Add personal expense",
     'ui.confirm.mark_cleared': "Mark cleared",
     'ui.confirm.write_off': "Write off",
     'ui.confirm.record_payment': "Record payment",

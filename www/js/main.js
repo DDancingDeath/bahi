@@ -78,7 +78,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261210l-kind-colours';
+const BUILD_ID = '20261210m-more-pages-ux';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1405,6 +1405,8 @@ window.app = {
         updateAdjustmentPlaceholder: () => withStock(m => m.updateAdjustmentPlaceholder()),
         applyAdjustment: () => withStock(m => m.applyStockAdjustment()),
         startOpeningStock: () => withStock(m => m.startOpeningStock()),
+        openAdjustForm: () => withStock(m => m.openAdjustForm()),
+        closeAdjustForm: () => withStock(m => m.closeAdjustForm()),
         setReason: (code) => withStock(m => m.setReason(code)),
         noteChanged: () => withStock(m => m.markReasonError('')),
         toggleAttention: () => withStock(m => m.toggleAttention()),
@@ -1551,7 +1553,9 @@ window.app = {
         onSearch: (category) => withExpenses(m => m.onSearch(category)),
         applyTemplate: (category, select) => withExpenses(m => m.applyTemplate(category, select)),
         toggleDetails: (category) => withExpenses(m => m.toggleDetails(category)),
-        setDetailsOpen: (category, open) => withExpenses(m => m.setDetailsOpen(category, open))
+        setDetailsOpen: (category, open) => withExpenses(m => m.setDetailsOpen(category, open)),
+        openForm: (category) => withExpenses(m => m.openForm(category)),
+        closeForm: (category) => withExpenses(m => m.closeForm(category))
     },
     
     // Anomalies (#187, #40): Day report card on Today + Anomalies page (anomalies.js is imported on first use)
