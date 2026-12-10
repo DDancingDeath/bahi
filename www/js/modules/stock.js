@@ -7,7 +7,7 @@
 
 import { AppState } from '../utils/state.js';
 import { on, REFRESH } from '../utils/events.js';
-import { UIManager, openSheet, closeSheet } from '../ui/ui-manager.js';
+import { UIManager } from '../ui/ui-manager.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { AuditService } from '../services/audit.js';
 import { Helpers } from '../utils/helpers.js';
@@ -170,11 +170,10 @@ export class StockManager {
         stockWithDetails.forEach(item => {
             const displayName = (AppState.settings.showHindi && item.hindiName) ? item.hindiName : item.name;
             const div = document.createElement("div");
-            // One line (D-078): name (and its alert bell), ₹/kg, then kg and ≈₹ at the right
-            div.className = "row row-1";
+            div.className = "row";
             div.dataset.stockItem = '';
-            const rateLine = `<span class="row-meta stock-rate" data-perm="profit">${figHtml(item.rate, 'avgRate')}/kg</span>`;
-            const name = `<span class="row-title">${Helpers.escapeHtml(displayName)}</span>`;
+            const rateLine = `<div class="row-meta stock-rate" data-perm="profit">${figHtml(item.rate, 'avgRate')}/kg</div>`;
+            const name = `<div class="row-title">${Helpers.escapeHtml(displayName)}</div>`;
 
             if (item.isOrphan) {
                 // A bucket with no catalogue item: a data problem, shown to everyone with its note
@@ -185,7 +184,7 @@ export class StockManager {
                             <div class="stock-orphan-note ${item.quantity < 0 ? 'tone-neg' : 'tone-warn'}">${icon('triangle', 'i-sm')} ${tx('ui.stock.unmatched')}</div>
                         </div>
                         <div class="row-trail">
-                            <span class="row-amt ${item.quantity < 0 ? 'tone-neg' : 'tone-warn'}">${Helpers.escapeHtml(kgText(item.quantity))}</span>
+                            <div class="row-amt ${item.quantity < 0 ? 'tone-neg' : 'tone-warn'}">${Helpers.escapeHtml(kgText(item.quantity))}</div>
                             ${rateLine}
                         </div>
                 `;
@@ -208,12 +207,12 @@ export class StockManager {
             }
             div.innerHTML = `
                 <div class="row-main">
-                    <span class="stock-name">${name}${bell}</span>
+                    <div class="stock-name">${name}${bell}</div>
                     ${rateLine}
                 </div>
                 <div class="row-trail">
-                    <span class="row-amt ${tone}">${Helpers.escapeHtml(kgText(item.quantity))}${state}</span>
-                    ${item.belowZero ? '' : `<span class="row-meta" data-perm="stockValue">≈${figHtml(itemValue(item))}</span>`}
+                    <div class="row-amt ${tone}">${Helpers.escapeHtml(kgText(item.quantity))}${state}</div>
+                    ${item.belowZero ? '' : `<div class="row-meta" data-perm="stockValue">≈${figHtml(itemValue(item))}</div>`}
                 </div>
             `;
 
@@ -549,22 +548,9 @@ export class StockManager {
         if (target) document.getElementById(target)?.focus();
     }
 
-    /** The adjustment form's bottom sheet (a dialog from 600 px, D-078): Adjust's + opens it. */
-    static openAdjustForm() {
-        const sheet = document.getElementById('stockAdjustSheet');
-        if (sheet && !sheet.classList.contains('active')) openSheet(sheet);
-    }
-
-    /** ×, an Apply that saved, or Esc / Back / a tap outside (its data-dismiss): what was typed stays for the next +. */
-    static closeAdjustForm() {
-        const sheet = document.getElementById('stockAdjustSheet');
-        if (sheet?.classList.contains('active')) closeSheet(sheet);
-    }
-
     /** "Set opening stock": the adjustment form, ready for one item's opening quantity and cost per kg. */
     static startOpeningStock() {
         this.filterStockTab('adjustment');
-        this.openAdjustForm();
         const type = document.getElementById('adjustType');
         if (type) type.value = 'set';
         this.setReason('opening');
@@ -917,10 +903,7 @@ export class StockManager {
             if (!ok) return;
         }
         const saved = await Helpers.runExclusive('stock-adjust', '[data-stock-adjust]', () => this._saveAdjustment(item, plan, currentStock, { adjustType, rate, reasonCode }));
-        if (saved) {
-            this.closeAdjustForm();
-            await this.refreshAfterAdjustment();
-        }
+        if (saved) await this.refreshAfterAdjustment();
     }
 
     static _saveAdjustment(item, plan, currentStock, { adjustType, rate, reasonCode, reversesId, quiet = false }) {
