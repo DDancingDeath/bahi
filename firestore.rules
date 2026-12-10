@@ -25,7 +25,6 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/$(usersCol)/$(request.auth.uid)).data.get('role', '');
     }
 
-
     function settingsAppPath(usersCol) {
       return /databases/$(database)/documents/$(usersCol == 'users' ? 'settings' : 'dev_settings')/app;
     }
@@ -291,7 +290,6 @@ service cloud.firestore {
         && request.resource.data.get('createdAt', null) == request.time;
     }
 
-
     function createdByCaller() {
       return resource.data.get('userId', resource.data.get('createdBy', null)) == request.auth.uid;
     }
@@ -390,7 +388,6 @@ service cloud.firestore {
         && d.get('quantity', null) is number && d.quantity >= 0
         && d.get('itemId', null) != null;
     }
-
 
     function validCashCreate(docId) {
       let d = request.resource.data;
@@ -505,10 +502,6 @@ service cloud.firestore {
         && request.resource.data.get('userId', request.auth.uid) == request.auth.uid;
     }
 
-    function validDraftCreate() {
-      return request.resource.data.get('userId', null) == request.auth.uid;
-    }
-
     function draftUpdateOk() {
       return (resource.data.get('userId', null) == request.auth.uid
           && request.resource.data.get('userId', null) == request.auth.uid)
@@ -519,36 +512,6 @@ service cloud.firestore {
 
     function rateValueOk(d, key) {
       return d.get(key, null) is number || d.get(key, null) is list;
-    }
-
-    function validNotificationCreate(u, docId) {
-      let d = request.resource.data;
-      return (d.get('type', '') in ['cash_open', 'cash_close', 'bills_due'] || (isManagerIn(u)
-        && d.keys().hasOnly(['type', 'action', 'fields', 'itemId', 'itemName', 'itemHindiName',
-                             'rateType', 'rateTypeLabel', 'oldRate', 'newRate', 'newRole',
-                             'changedBy', 'changedByUserId', 'userId', 'eventKey', 'read', 'timestamp'])))
-        && d.get('changedByUserId', null) == request.auth.uid
-        && d.get('userId', null) is string && d.userId.size() > 0 && (d.userId != request.auth.uid || d.type in ['test', 'bills_due'])
-        && d.get('eventKey', null) is string && docId == d.eventKey + '_' + d.userId
-        && d.get('read', null) == false
-        && d.get('timestamp', null) == request.time
-        && d.get('changedBy', '') is string
-        && (d.get('itemId', null) == null || d.itemId is string)
-        && d.get('itemName', '') is string
-        && d.get('itemHindiName', '') is string
-        && (d.get('type', null) == 'rate_change'
-            ? d.get('rateType', null) in ['purchase', 'sale', 'wholesale']
-              && d.get('rateTypeLabel', '') is string
-              && rateValueOk(d, 'oldRate') && rateValueOk(d, 'newRate')
-              && !d.keys().hasAny(['action', 'fields'])
-            : d.get('type', null) == 'role_change' ? roleNoteOk(u, d)
-            : d.type in ['cash_open', 'cash_close', 'bills_due'] ? cashNoteOk(u, d)
-            : d.type == 'test' ? testNoteOk(u, d)
-            : d.get('type', null) == 'item_edit'
-              && d.get('action', null) in ['added', 'updated']
-              && d.get('fields', []) is list
-              && d.get('fields', []).hasOnly(['name', 'hindiName', 'contactPerson'])
-              && !d.keys().hasAny(['rateType', 'rateTypeLabel', 'oldRate', 'newRate']));
     }
 
     function roleNoteOk(u, d) {
@@ -666,7 +629,6 @@ service cloud.firestore {
         : true;
     }
 
-
     function appSettingsGuard(collection, docId) {
       return !(docId == 'app' && collection in ['settings', 'dev_settings'])
         || isOwnerIn(collection == 'settings' ? 'users' : 'dev_users');
@@ -744,12 +706,6 @@ service cloud.firestore {
       return baseName(c) in businessCollections() && isApprovedIn(usersOf(c));
     }
 
-    function shopOn(c) {
-      let u = usersOf(c);
-      let p = get(/databases/$(database)/documents/$(u)/$(request.auth.uid)).data;
-      return inC(c, 'settings') || p.role == 'owner' || ('aadhat' in p ? p.aadhat == true : roleAccessOf(u, p.role).get('aadhat', true) == true);
-    }
-
     function crewOn(u) {
       return isOwnerIn(u) || (isApprovedIn(u) && roleAccessOf(u, myRole(u)).get('crew', false) == true);
     }
@@ -801,7 +757,6 @@ service cloud.firestore {
         && after.size() <= 30
         && (!(id in after) || worthAccountOk(after[id]));
     }
-
 
     function checkpointRules(usersCol, docId) {
       let d = request.resource.data;
@@ -992,7 +947,6 @@ service cloud.firestore {
         && shortStringOrAbsent(d, 'userName', 200)
         && shortStringOrAbsent(d, 'userRole', 32);
     }
-
 
     function rentRoleIn(usersCol) {
       return request.auth != null && exists(/databases/$(database)/documents/$(usersCol)/$(request.auth.uid))
@@ -1808,6 +1762,43 @@ service cloud.firestore {
     }
 
     match /{collection}/{docId} {
+      function shopOn(c) {
+        let u = usersOf(c);
+        let p = get(/databases/$(database)/documents/$(u)/$(request.auth.uid)).data;
+        return inC(c, 'settings') || p.role == 'owner' || ('aadhat' in p ? p.aadhat == true : roleAccessOf(u, p.role).get('aadhat', true) == true);
+      }
+      function validDraftCreate() {
+        return request.resource.data.get('userId', null) == request.auth.uid;
+      }
+      function validNotificationCreate(u, docId) {
+        let d = request.resource.data;
+        return (d.get('type', '') in ['cash_open', 'cash_close', 'bills_due'] || (isManagerIn(u)
+          && d.keys().hasOnly(['type', 'action', 'fields', 'itemId', 'itemName', 'itemHindiName',
+                               'rateType', 'rateTypeLabel', 'oldRate', 'newRate', 'newRole',
+                               'changedBy', 'changedByUserId', 'userId', 'eventKey', 'read', 'timestamp'])))
+          && d.get('changedByUserId', null) == request.auth.uid
+          && d.get('userId', null) is string && d.userId.size() > 0 && (d.userId != request.auth.uid || d.type in ['test', 'bills_due'])
+          && d.get('eventKey', null) is string && docId == d.eventKey + '_' + d.userId
+          && d.get('read', null) == false
+          && d.get('timestamp', null) == request.time
+          && d.get('changedBy', '') is string
+          && (d.get('itemId', null) == null || d.itemId is string)
+          && d.get('itemName', '') is string
+          && d.get('itemHindiName', '') is string
+          && (d.get('type', null) == 'rate_change'
+              ? d.get('rateType', null) in ['purchase', 'sale', 'wholesale']
+                && d.get('rateTypeLabel', '') is string
+                && rateValueOk(d, 'oldRate') && rateValueOk(d, 'newRate')
+                && !d.keys().hasAny(['action', 'fields'])
+              : d.get('type', null) == 'role_change' ? roleNoteOk(u, d)
+              : d.type in ['cash_open', 'cash_close', 'bills_due'] ? cashNoteOk(u, d)
+              : d.type == 'test' ? testNoteOk(u, d)
+              : d.get('type', null) == 'item_edit'
+                && d.get('action', null) in ['added', 'updated']
+                && d.get('fields', []) is list
+                && d.get('fields', []).hasOnly(['name', 'hindiName', 'contactPerson'])
+                && !d.keys().hasAny(['rateType', 'rateTypeLabel', 'oldRate', 'newRate']));
+      }
       allow get: if businessAccess(collection) && shopOn(collection)
         && canReadRecord(baseName(collection), usersOf(collection), docId, true);
       allow list: if businessAccess(collection) && shopOn(collection)
@@ -1898,7 +1889,6 @@ service cloud.firestore {
         && appSettingsGuard(collection, docId)
         && canDeleteRecord(baseName(collection), usersOf(collection), docId);
     }
-
 
     function validAnomaly(usersCol) {
       let d = request.resource.data;
