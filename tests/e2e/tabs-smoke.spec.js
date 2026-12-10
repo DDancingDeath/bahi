@@ -68,8 +68,9 @@ const STEPS = [
     { name: 'Outstanding › Sale', route: 'due', page: 'due', act: "window.app.outstanding.filterDue('sale', { target: document.querySelector('#due .filter-sale') })", roles: A, expect: '#due .filter-sale.active' },
     { name: 'Outstanding › Wholesale', route: 'wholesale-outstanding', page: 'due', roles: OM, expect: '#dueSaleKinds [data-due-kind="wholesale"].active' },
     { name: 'Money › Profit', route: 'money-profit', page: 'money', roles: OM, expect: '#moneyProfit' },
-    // One Cash home (F62): money-cash opens Profit's "Money in and out", which links to Today › Cash
-    { name: 'Money › Money in and out', route: 'money-cash', page: 'money', roles: OM, expect: '#moneyProfit #moneyCash [data-go="day-cash"]' },
+    // In & out (D-096): Money in − out, the day chart and Sales & purchases; money-cash opens its Money in and out, which links to Today › Cash (F62)
+    { name: 'Money › In & out', route: 'money-inout', page: 'money', roles: OM, expect: '#moneyInOut:not([hidden]) #moneyNetCash' },
+    { name: 'Money › Money in and out', route: 'money-cash', page: 'money', roles: OM, expect: '#moneyInOut #moneyCash:not([hidden]) [data-go="day-cash"]' },
     { name: 'Money › Spending', route: 'money-spending', page: 'money', roles: OM, expect: '#moneySpending' },
     { name: 'Money › Worth', route: 'money-worth', page: 'money', roles: OM, expect: '#moneyWorth' },
     // Labour day by day: owner and manager, from the bills and expenses already loaded (no reads of its own)
@@ -149,7 +150,7 @@ const ROUTE_READY = {
 // Pages each role may not open: showTab must land somewhere else.
 const BLOCKED = {
     manager: [['admin', 'admin'], ['workers', 'workers']],
-    staff: [['wholesale-sales', 'wholesale-sales'], ['money', 'money'], ['money-cash', 'money'], ['money-labour', 'money'],
+    staff: [['wholesale-sales', 'wholesale-sales'], ['money', 'money'], ['money-cash', 'money'], ['money-inout', 'money'], ['money-labour', 'money'],
         ['insights', 'insights'], ['insights-items', 'insights'], ['insights-item', 'insights'], ['rate-trends', 'insights'],
         ['statements', 'statements'], ['anomalies', 'anomalies'], ['health', 'health'], ['admin', 'admin'], ['diagnostics', 'diagnostics'], ['workers', 'workers']]
 };

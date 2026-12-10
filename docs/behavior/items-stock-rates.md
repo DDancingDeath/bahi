@@ -695,6 +695,12 @@ See B-INS-052.
 - **Status:** `As built` (#216)
 - **Source:** `www/js/modules/diagnostics.js` (`runNumberChecks`, `renderNumberChecks`), `www/js/utils/number-checks.js` (`NUMBER_CHECK_TOLERANCE`, `MAX_ROWS`)
 
+### B-STK-112 Stock check under Number checks
+- **Behavior:** Under Number checks (only on that tab), a **Stock check** card for the period chosen on Money ("For 1–10 Dec 2026, the period chosen on Money"): Stock at the start, + Purchases (at line rate), − Cost of what was sold, ± Stock corrections, = Stock at the end, each opening its breakdown; then "✓ Stock adds up", "Off by ₹X: goods sold beyond stock (see ⓘ by Profit)." when the Profit ⓘ explains it (D-099), else "Stock doesn't add up by ₹X: …" (more than ₹1; opens why); then **Purchases** (after labour, ⓘ). Before the loaded bills: "Older bills are not loaded…". The sold-beyond-stock note in Money › Profit's ⓘ links here (**Stock check ›**) when the gap shows. Figures are Money's (its summary); nothing is read.
+- **Who:** owner; manager with Stock ₹ value.
+- **Status:** `Decided` (D-096; was Money › Profit's Stock check, B-CASH-112).
+- **Source:** `www/templates/diagnostics.html` (diagStockCheck), `www/js/modules/diagnostics.js` (renderStockCheck, openStockCheck), `www/js/modules/money.js` (stockCheckHtml).
+
 ### B-STK-111 Daily number checks become flags
 - **Behavior:** Once a day, when an owner's or manager's phone is idle (at least 30 s after start), online and the stock and data are confirmed by the server, the checks run by themselves; each mismatch row becomes one anomaly "Number check: …" filed under its bill (opens it), item (opens Stock) or cash day, e.g. "Rice is at −25 kg: sold more than bought. Enter the missing purchase or count the stock." AC2, AC3, AC5, AC6 are high, the rest medium. A mismatch already stored is not written again (its review is kept); at most 50 new flags a run, high first.
 - **Who:** owner, manager phones.

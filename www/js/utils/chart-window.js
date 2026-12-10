@@ -105,15 +105,16 @@ export function panWindow(win, dt, bounds) {
  * @param {number} to
  * @param {number} width
  * @param {string} [lang]
+ * @param {{months?: boolean}} [opts] months: month ticks at the least (under month bars)
  * @returns {Array<{t: number, label: string}>}
  */
-export function timeTicks(from, to, width, lang = 'en') {
+export function timeTicks(from, to, width, lang = 'en', { months: monthsOnly = false } = {}) {
     const fit = Math.max(2, Math.floor(width / 48));
     const days = (to - from) / DAY_MS;
     const dayLabel = (/** @type {string} */ d) => `${Number(d.slice(8, 10))} ${monthLabel(d.slice(0, 7), lang, false)}`;
     /** @type {Array<{t: number, label: string}>} */
     const out = [];
-    const dayStep = [1, 2, 7, 14].find(s => days / s <= fit);
+    const dayStep = monthsOnly ? undefined : [1, 2, 7, 14].find(s => days / s <= fit);
     if (dayStep) {
         let t = istDayStartMs(istDayKey(from));
         if (dayStep >= 7) t = istDayStartMs(istWeekStart(t));

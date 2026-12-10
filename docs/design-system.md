@@ -287,8 +287,10 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   (profit, cash drawer, accounts, the labour notes, a takeaway that only restates its headline, `restates`) are behind an
   **Info tip**; goods sold beyond the recorded stock (enough to make profit an estimate) are said at the start of the Profit headline's ⓘ, with **Fix on Stock ›** (D-099; `infoTipHtml(text, { lead })`), not as a warning row; labour
   day by day has no tab: it opens from Today › Labour (a ‹ bar on top) in Today's order (Deducted · Estimated pay · Paid);
-  money in / out use Today's words (Total in, Total out, Net) and come first on Profit, the profit steps behind one
-  `details` row (How we got here ▾); Spending's takeaways are an Info tip on "By category" (8 Dec 2026).
+  money in / out use Today's words (Total in, Total out) and sit on their own tab, **In & out**, behind a tap on its
+  headline Money in − out; the profit steps open under Profit's headline when it is tapped (the headline button carries
+  `data-toggle` + `aria-expanded` and a chevron; its Info tip ends with a link, `data-reveal`, to the same block; D-096);
+  Spending's takeaways are an Info tip on "By category" (8 Dec 2026). The tabs are Worth · Profit · Spending · In & out.
 - **Billing (3.5)**: the totals are a plain panel (the payable is the big ink figure, Total paid a plain row);
   each payment row has a plain tick box (`.pay-fill > #cashCheckbox` …, a 44 px label, no visible word; named
   "Rest in cash" …): ticking puts what the other rows leave unpaid there, unticking puts 0, and it is ticked whenever the row
@@ -450,7 +452,8 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   rescales to the series shown, the tooltip names only them, and the choice is kept per chart for the visit. Several
   amounts of one period are bars side by side (Sales | Purchases) or stacked when they add up (Cash | Online; the tooltip
   adds the total). Two views of one card are a `.seg` switch beside its title (Out | In); a figure the owner reads on its own
-  gets its own card instead (Profit by month, Sales & purchases by month, D-065). A stack with many parts (Spending by
+  gets its own card instead (Profit by month, Sales & purchases, D-065). A chart whose bars change with the zoom names
+  them in its title (`titleId` / `titleKeys`: "by month", "by day", "by week"), and month bars get month ticks (D-096). A stack with many parts (Spending by
   month) shows the top 5 + Other as chips; a series that is not part of the total (`apart`, Withdrawals) is drawn outlined
   (`outline`) and listed after the tooltip's Total. A series may carry its own `label` (a category name) instead of a `labelKey`.
 - **Tones** for text written by scripts: `.tone-pos`, `.tone-neg`, `.tone-warn`, `.tone-info`,

@@ -8,6 +8,7 @@
             <button type="button" class="active" data-money-section="worth" role="tab" aria-selected="true" data-onclick="money.setSection('worth')" data-i18n="ui.money.tab_worth">Worth</button>
             <button type="button" data-money-section="profit" role="tab" aria-selected="false" data-onclick="money.setSection('profit')" data-i18n="ui.money.tab_profit">Profit</button>
             <button type="button" data-money-section="spending" role="tab" aria-selected="false" data-onclick="money.setSection('spending')" data-i18n="ui.money.tab_spending">Spending</button>
+            <button type="button" data-money-section="inout" role="tab" aria-selected="false" data-onclick="money.setSection('inout')" data-i18n="ui.money.tab_inout">In &amp; out</button>
         </div>
         <div class="period ins-period period-compact" id="moneyPeriodBar" hidden>
             <button type="button" class="btn btn-icon" data-onclick="money.step(-1)" aria-label="Earlier" data-i18n-aria-label="ui.money.earlier"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevL"/></svg></button>
@@ -40,34 +41,60 @@
             <h3 class="section-title" id="moneyCmpTitle"></h3>
             <div class="panel panel-pad ins-scroll" id="moneyCmpTable"></div>
         </div>
-        <!-- Profit (D-050): one headline, the period against the previous one, the two charts; the rest behind a tap -->
+        <!-- Profit (D-050, D-096): one headline (a tap shows how it is worked out), the period's rows, Profit by month -->
         <section class="ins-section" id="moneyProfit" data-money-pane="profit" hidden>
             <div class="hero" data-perm="profit">
                 <div class="hero-head"><span class="metric-label" id="moneyProfitLabel"></span> <span class="ins-takeaway-tip" data-takeaway id="moneyProfitTakeaway"></span></div>
-                <button type="button" class="hero-tap ins-tap" data-breakdown="profit">
-                    <span class="hero-num" data-metric="M6" id="moneyProfitValue">—</span>
+                <button type="button" class="hero-tap ins-tap" data-toggle="moneyLadder" aria-expanded="false" aria-controls="moneyLadder">
+                    <span class="mp-figrow"><span class="hero-num" data-metric="M6" id="moneyProfitValue">—</span><svg class="i i-sm ins-chev" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></span>
                     <span class="ins-compare" id="moneyProfitCompare"></span>
                 </button>
                 <div class="ins-caveats" id="moneyProfitCaveats"></div>
             </div>
+            <!-- How profit is worked out (D-096): under the headline, opened by a tap on it or from its ⓘ (which also says how profit is counted); its rows still open their sheets -->
+            <div class="panel ins-ladder" id="moneyLadder" hidden>
+                <div class="row ins-tap" data-breakdown="sales" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.sales">Sales</span><span class="row-amt" data-metric="M1" id="moneySales">—</span></div>
+                <div class="row ins-sub row-meta" id="moneySalesSplit"></div>
+                <div class="row ins-tap" data-perm="profit" data-breakdown="cogs" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.cogs_minus">− Cost of what was sold</span><span class="row-amt" data-metric="M2" id="moneyCogs">—</span></div>
+                <div class="row ins-total ins-tap" data-perm="profit" data-breakdown="gross" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.gross_eq">= Profit on goods</span><span class="row-amt" data-metric="M3" id="moneyGross">—</span></div>
+                <div class="row ins-tap" data-breakdown="business" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.business_minus">− Business expenses</span><span class="row-amt" data-metric-ref="M4" id="moneyBusinessTerm">—</span></div>
+                <div class="row ins-tap" data-breakdown="labour" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.labour_cut_plus">+ Labour cut from bills</span><span class="row-amt" data-metric-ref="M7" id="moneyLabourCut">—</span></div>
+                <div class="row ins-tap" data-breakdown="badDebts" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.bad_debts_minus">− Dues written off</span><span class="row-amt" data-metric="M5" id="moneyBadDebts">—</span></div>
+                <div class="row" id="moneyDiffsRow" hidden><span class="row-main" data-i18n="ui.money.diffs_plus">± Payment differences</span><span class="row-amt" data-metric="M27" id="moneyDiffs">—</span></div>
+                <div class="row ins-total ins-tap" data-perm="profit" data-breakdown="profit" role="button" tabindex="0"><span class="row-main" id="moneyProfitEqLabel"></span><span class="row-amt" data-metric-ref="M6" id="moneyProfitTerm">—</span></div>
+            </div>
             <!-- The period's figures with ▲▼ against the previous period (or last year, or a period B); no table (D-050) -->
-            <div class="panel mp-deltas" id="moneyProfitRows"></div>
-            <div class="ins-caveats" id="moneyCashCaveats"></div>
-            <!-- Two chart cards (D-065): Profit by month, then Sales & purchases by month; one Build month history prompt under both -->
+            <div class="panel mp-deltas" id="moneyProfitRows" data-metric="M16"></div>
             <div data-perm="profit" id="moneyProfitCard">
                 <h3 class="section-title" data-i18n="ui.money.profit_by_month">Profit by month</h3>
-                <div class="panel panel-pad"><div class="tc" id="moneyProfitChart" data-metric="M11"></div></div>
-            </div>
-            <div>
-                <h3 class="section-title" data-i18n="ui.money.sales_by_month">Sales &amp; purchases by month</h3>
                 <div class="panel panel-pad">
-                    <div class="tc" id="moneySalesChart" data-metric-ref="M16"></div>
-                    <div class="ins-build" id="moneyBuildHistory"></div>
+                    <div class="tc" id="moneyProfitChart" data-metric="M11"></div>
+                    <div class="ins-build" id="moneyProfitBuild"></div>
                 </div>
+            </div>
+        </section>
+
+        <!-- In & out (D-096): money actually received − paid, then the cash flow and the sales & purchases charts -->
+        <section class="ins-section" id="moneyInOut" data-money-pane="inout" hidden>
+            <div class="hero">
+                <div class="hero-head"><span class="metric-label" data-i18n="ui.cmp.row_M14">Money in − out</span> <span class="ins-takeaway-tip" id="moneyNetCashTip"></span></div>
+                <button type="button" class="hero-tap ins-tap" data-toggle="moneyCash" aria-expanded="false" aria-controls="moneyCash">
+                    <span class="mp-figrow"><span class="hero-num" data-metric-ref="M14" id="moneyNetCash">—</span><svg class="i i-sm ins-chev" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></span>
+                    <span class="ins-compare" id="moneyNetCashCompare"></span>
+                </button>
+                <span class="row-meta" data-i18n="ui.money.cash_bank_sub">cash + bank</span>
+                <div class="ins-caveats" id="moneyCashCaveats"></div>
+            </div>
+            <!-- Money in and out for the period (F62), opened from the headline; the cash drawer itself lives in Today › Cash -->
+            <div class="panel" id="moneyCash" hidden>
+                <div class="row ins-tap" data-breakdown="moneyIn" role="button" tabindex="0"><span class="row-main"><span class="row-title"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-arrIn"/></svg><span data-i18n="ui.money.money_in">Money in</span></span><span class="row-meta" id="moneyInSplit"></span></span><span class="row-amt" data-metric="M12" id="moneyIn">—</span></div>
+                <div class="row ins-tap" data-breakdown="moneyOut" role="button" tabindex="0"><span class="row-main"><span class="row-title"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-arrOut"/></svg><span data-i18n="ui.money.money_out">Money out</span></span><span class="row-meta" id="moneyOutSplit"></span></span><span class="row-amt" data-metric="M13" id="moneyOut">—</span></div>
+                <div class="row"><span class="row-main"><span class="row-title"><span data-i18n="ui.money.cash_drawer">Cash drawer</span> <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note"><span data-i18n="ui.money.cash_drawer_hint">Open, add and close the cash in Today › Cash</span></div></details></span></span><button type="button" class="btn btn-ghost btn-sm" data-go="day-cash"><span data-i18n="ui.money.open">Open</span> ›</button></div>
+                <div class="row ins-total ins-tap" data-breakdown="netCash" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.net_cash_eq">= Money in − out</span><span class="row-amt" data-metric-ref="M14" id="moneyNetCashTerm">—</span></div>
             </div>
             <!-- Money in and out by day, cash and online stacked: Out | In, Out first (D-050, D-065) -->
             <div>
-                <div class="mp-chart-head"><h3 class="section-title" data-i18n="ui.money.cash_by_day">Money in and out by day</h3>
+                <div class="mp-chart-head"><h3 class="section-title" id="moneyFlowTitle" data-i18n="ui.money.cash_by_day">Money in and out by day</h3>
                     <div class="seg mp-switch" role="group" aria-label="Chart" data-i18n-aria-label="ui.money.chart_view">
                         <button type="button" data-view="flow:out" aria-pressed="true" data-i18n="ui.money.view_out">Out</button>
                         <button type="button" data-view="flow:in" aria-pressed="false" data-i18n="ui.money.view_in">In</button>
@@ -77,33 +104,12 @@
                     <div class="tc" id="moneyInChart" data-metric="M14" hidden></div>
                 </div>
             </div>
-            <!-- How we got here (owner, 8 Dec): the profit ladder behind one tap; its rows still open their sheets -->
-            <details class="panel ins-details" id="moneyLadder">
-                <summary class="row"><span class="row-main" data-i18n="ui.money.how_we_got_here">How we got here</span><svg class="i i-sm ins-chev" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></summary>
-                <div class="ins-ladder-tip"><details class="menu info-tip" data-perm="profit" id="moneyProfitCaption"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note"><span data-i18n="ui.money.profit_caption_tip">Profit counts all sales made, credit sales too. The cash that came in is under Money in and out, below.</span></div></details></div>
-                    <div class="row ins-tap" data-breakdown="sales" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.sales">Sales</span><span class="row-amt" data-metric="M1" id="moneySales">—</span></div>
-                    <div class="row ins-sub row-meta" id="moneySalesSplit"></div>
-                    <div class="row ins-tap" data-perm="profit" data-breakdown="cogs" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.cogs_minus">− Cost of what was sold</span><span class="row-amt" data-metric="M2" id="moneyCogs">—</span></div>
-                    <div class="row ins-total ins-tap" data-perm="profit" data-breakdown="gross" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.gross_eq">= Profit on goods</span><span class="row-amt" data-metric="M3" id="moneyGross">—</span></div>
-                    <div class="row ins-tap" data-breakdown="business" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.business_minus">− Business expenses</span><span class="row-amt" data-metric-ref="M4" id="moneyBusinessTerm">—</span></div>
-                    <div class="row ins-tap" data-breakdown="labour" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.labour_cut_plus">+ Labour cut from bills</span><span class="row-amt" data-metric-ref="M7" id="moneyLabourCut">—</span></div>
-                    <div class="row ins-tap" data-breakdown="badDebts" role="button" tabindex="0"><span class="row-main" data-i18n="ui.money.bad_debts_minus">− Dues written off</span><span class="row-amt" data-metric="M5" id="moneyBadDebts">—</span></div>
-                    <div class="row" id="moneyDiffsRow" hidden><span class="row-main" data-i18n="ui.money.diffs_plus">± Payment differences</span><span class="row-amt" data-metric="M27" id="moneyDiffs">—</span></div>
-                    <div class="row ins-total ins-tap" data-perm="profit" data-breakdown="profit" role="button" tabindex="0"><span class="row-main" id="moneyProfitEqLabel"></span><span class="row-amt" data-metric-ref="M6" id="moneyProfitTerm">—</span></div>
-            </details>
-            <!-- Money in and out for the period (F62); the cash drawer itself lives in Today › Cash -->
-            <details class="panel ins-details" id="moneyCash">
-                <summary class="row"><span class="row-main" data-i18n="ui.money.money_in_out">Money in and out</span><svg class="i i-sm ins-chev" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></summary>
-                <div class="row ins-tap" data-breakdown="moneyIn" role="button" tabindex="0"><span class="row-main"><span class="row-title"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-arrIn"/></svg><span data-i18n="ui.money.money_in">Money in</span></span><span class="row-meta" id="moneyInSplit"></span></span><span class="row-amt" data-metric="M12" id="moneyIn">—</span></div>
-                <div class="row ins-tap" data-breakdown="moneyOut" role="button" tabindex="0"><span class="row-main"><span class="row-title"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-arrOut"/></svg><span data-i18n="ui.money.money_out">Money out</span></span><span class="row-meta" id="moneyOutSplit"></span></span><span class="row-amt" data-metric="M13" id="moneyOut">—</span></div>
-                <div class="row"><span class="row-main"><span class="row-title"><span data-i18n="ui.money.cash_drawer">Cash drawer</span> <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note"><span data-i18n="ui.money.cash_drawer_hint">Open, add and close the cash in Today › Cash</span></div></details></span></span><button type="button" class="btn btn-ghost btn-sm" data-go="day-cash"><span data-i18n="ui.money.open">Open</span> ›</button></div>
-            </details>
-            <div data-perm="stockValue">
-                <details class="panel ins-details" id="moneyStockCheck">
-                    <summary class="row"><span class="row-main" data-i18n="ui.money.stock_movement">Stock check</span><svg class="i i-sm ins-chev" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></summary>
-                    <div id="moneyStockMovement" data-metric="M17"></div>
-                    <div class="row"><span class="row-main"><span data-i18n="ui.money.bought_after_labour">Purchases</span> <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note"><span data-i18n="ui.money.purchases_tip">Purchase bill totals, after the labour cut from them.</span></div></details></span><span class="row-amt" data-metric="M16" id="moneyPurchases">—</span></div>
-                </details>
+            <div>
+                <h3 class="section-title" id="moneySalesTitle" data-i18n="ui.money.sales_by_month">Sales &amp; purchases by month</h3>
+                <div class="panel panel-pad">
+                    <div class="tc" id="moneySalesChart" data-metric-ref="M16"></div>
+                    <div class="ins-build" id="moneyBuildHistory"></div>
+                </div>
             </div>
         </section>
 
@@ -122,7 +128,7 @@
             </div>
             <!-- Spending by month, stacked by category (SP-CHART, D-065) -->
             <div>
-                <h3 class="section-title" data-i18n="ui.money.spending_by_month">Spending by month</h3>
+                <h3 class="section-title" id="moneySpendTitle" data-i18n="ui.money.spending_by_month">Spending by month</h3>
                 <div class="panel panel-pad"><div class="tc" id="moneySpendChart" data-metric-ref="M4"></div></div>
             </div>
             <div data-perm="personalExpenses">
@@ -205,6 +211,4 @@
             </details>
         </section>
     </div>
-
-    <div class="ins-checks" id="moneyChecks"></div>
 </div>

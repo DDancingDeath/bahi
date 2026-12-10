@@ -533,15 +533,15 @@ See B-INS-072 to B-INS-077.
 ## Money: page and periods
 
 ### B-CASH-086 Who sees Money
-- **Behavior:** Money follows Roles & access › Money (on for managers, off for members by default). Inside it: the profit headline, Profit by month, cost of goods and Kept in business need **Profit and average cost**; the net worth headline, its "since" line, Net worth over time and the Stock check need **Stock ₹ value**; personal expenses, withdrawals and the Personal / Withdrawals chart series need **See everyone's personal expenses**; bank balances need owner or manager with Money.
+- **Behavior:** Money follows Roles & access › Money (on for managers, off for members by default). Inside it: the profit headline, Profit by month, cost of goods and Kept in business need **Profit and average cost**; the net worth headline, its "since" line and Net worth over time need **Stock ₹ value** (the Stock check is in Number checks since D-096, B-STK-112); the In & out tab needs nothing more than Money; personal expenses, withdrawals and the Personal / Withdrawals chart series need **See everyone's personal expenses**; bank balances need owner or manager with Money.
 - **Who:** as stated.
 - **Status:** `Decided` (U-09 defaults; #74).
 - **Source:** `docs/role-permissions.md`, `www/templates/money.html` (`data-perm`), `www/js/utils/role-access.js` (canReadWorthAccounts).
 
-### B-CASH-087 Tabs Worth · Profit · Spending
-- **Behavior:** The tabs are **Worth · Profit · Spending** (कुल पूंजी · मुनाफ़ा · खर्च) and Money opens on Worth. The tab last opened stays open until the app is closed (nothing stored). Links such as Money › Profit, › Spending, › Cash (opens Profit with Money in and out open) still open their own tab; an old Money › Labour link opens the labour day by day, or Worth for a role that can't see it.
+### B-CASH-087 Tabs Worth · Profit · Spending · In & out
+- **Behavior:** The tabs are **Worth · Profit · Spending · In & out** (कुल पूंजी · मुनाफ़ा · खर्च · आया-गया) and Money opens on Worth. The tab last opened stays open until the app is closed (nothing stored). Links such as Money › Profit, › Spending, › In & out (`money-inout`), › Cash (`money-cash`: opens In & out with Money in and out open) still open their own tab; an old Money › Labour link opens the labour day by day, or Worth for a role that can't see it. Profit, Spending and In & out share one period.
 - **Who:** roles with Money.
-- **Status:** `Decided` (D-047).
+- **Status:** `Decided` (D-047, D-096).
 - **Source:** #619, `www/js/modules/money.js` (init, setSection, showSection).
 
 ### B-CASH-088 One headline a tab, sentences behind ⓘ
@@ -651,9 +651,9 @@ See B-INS-072 to B-INS-077.
 ## Money › Profit
 
 ### B-CASH-105 Profit headline
-- **Behavior:** **Profit (earned)** (मुनाफ़ा (कमाया)) = profit on goods − business expenses + labour cut from bills − dues written off ± payment differences (M6). It reads **Profit (earned, estimate)** while more than a little was sold beyond the recorded stock (more than ₹1,000 or 5% of the period's sales); then the ⓘ by the headline (no warning, D-099) starts with "3 items were sold beyond stock (Gehu, Chaval, Dal), so profit may be about ₹X too high.", how many kg, why the Stock check is off by another amount when it is, and **Fix on Stock ›** (Stock › Current stock, Needs attention open), then its usual takeaways. Under the headline: "▲ ₹42,000 (+15%) vs Nov" (green up, red down; no % across a sign change; nothing without a baseline). Tapping the figure opens its breakdown.
+- **Behavior:** **Profit (earned)** (मुनाफ़ा (कमाया)) = profit on goods − business expenses + labour cut from bills − dues written off ± payment differences (M6). It reads **Profit (earned, estimate)** while more than a little was sold beyond the recorded stock (more than ₹1,000 or 5% of the period's sales); then the ⓘ by the headline (no warning, D-099) starts with "3 items were sold beyond stock (Gehu, Chaval, Dal), so profit may be about ₹X too high.", how many kg, why the Stock check is off by another amount when it is, and **Fix on Stock ›** (Stock › Current stock, Needs attention open), then its usual takeaways. Under the headline: "▲ ₹42,000 (+15%) vs Nov" (green up, red down; no % across a sign change; nothing without a baseline). Tapping the figure opens (and closes) how profit is worked out right under it (B-CASH-108); after the note and the takeaways the ⓘ says "Profit counts all sales made, credit sales too…" and ends with **How profit is worked out ›**, which opens the same. When the Stock check is off too and the person may open it, the note has **Stock check ›** (Number checks, B-STK-112).
 - **Who:** roles with Money and Profit.
-- **Status:** `Decided` (D-038, D-048, D-049, D-050, D-099).
+- **Status:** `Decided` (D-038, D-048, D-049, D-050, D-099, D-096).
 - **Source:** #612, #620, #622, `www/js/modules/money.js` (renderProfit, uncostedTipHtml, fixOnStock), `www/js/utils/finance-calc.js` (profitOf).
 
 ### B-CASH-106 Labour counts once in profit
@@ -663,40 +663,48 @@ See B-INS-072 to B-INS-077.
 - **Source:** #612, `www/js/utils/finance-calc.js` (profitOf), `docs/calculations.md` M6, M7.
 
 ### B-CASH-107 Profit rows
-- **Behavior:** Under the headline, rows **Sales**, **Purchases** (after labour), **Business expenses** and **Money in − out** ("cash + bank" under it; ⓘ: money actually received − actually paid, cash and online; withdrawals not in it), each with its ▲▼ against the baseline: the % change, else the ₹ change when a % means nothing; green when better for the shop (expenses up is red, purchases neutral). Sales, Business expenses and Money in − out open their breakdown.
+- **Behavior:** Under the headline, rows **Sales**, **Purchases** (after labour; ⓘ "Purchase bill totals, after the labour cut from them.") and **Business expenses**, each with its ▲▼ against the baseline: the % change, else the ₹ change when a % means nothing; green when better for the shop (expenses up is red, purchases neutral). Sales and Business expenses open their breakdown. Money in − out moved to In & out (B-CASH-121). Then **Profit by month** is the tab's only chart.
 - **Who:** roles with Money.
-- **Status:** `Decided` (D-050).
+- **Status:** `Decided` (D-050, D-096).
 - **Source:** #622, `www/js/modules/money.js` (renderProfitRows), `www/js/modules/money-view.js` (deltaPillHtml).
 
-### B-CASH-108 How we got here
-- **Behavior:** Closed by default. An ⓘ: "Profit counts all sales made, credit sales too…". Rows: Sales ("N bills" and **Retail and wholesale split ›** to Insights › Items), − Cost of what was sold, = Profit on goods ("₹12 per ₹100 sold"), − Business expenses, + Labour cut from bills, − Dues written off, ± Payment differences (only when not ₹0), = Profit (or = Profit (estimate)). Each row (except payment differences) opens its breakdown.
+### B-CASH-108 How profit is worked out (was "How we got here")
+- **Behavior:** No card of its own (D-096): hidden until the profit headline (or **How profit is worked out ›** in its ⓘ) is tapped, then shown right under the headline, above the rows; a tap on the headline closes it. Rows: Sales ("N bills" and **Retail and wholesale split ›** to Insights › Items), − Cost of what was sold, = Profit on goods ("₹12 per ₹100 sold"), − Business expenses, + Labour cut from bills, − Dues written off, ± Payment differences (only when not ₹0), = Profit (or = Profit (estimate)). Each row (except payment differences) opens its breakdown.
 - **Who:** roles with Money; cost, profit on goods and = Profit need Profit.
-- **Status:** `Decided` (D-045, D-038, D-048).
-- **Source:** #617, `www/templates/money.html` (moneyLadder).
+- **Status:** `Decided` (D-045, D-038, D-048, D-096).
+- **Source:** #617, `www/templates/money.html` (moneyLadder), `www/js/modules/money.js` (showBlock).
 
 ### B-CASH-109 Money in and out
-- **Behavior:** Closed by default: **Money in** (cash X · online Y; received at the sale + dues received), **Money out** (paid at the purchase + dues paid + all expenses, business and personal, by their mode) and **Cash drawer** (ⓘ "Open, add and close the cash in Today › Cash") with **Open ›**. The chart **Money in and out by day** has **Out | In** (Out first; the choice kept for the visit): a bar a day (a week beyond 90 days), cash and online stacked, total in the tooltip, **Open ›** opens Money for that day. Withdrawals are not in it.
+- **Behavior:** On **In & out** (D-096; was a closed card on Profit), hidden until the Money in − out headline (or **Money in and out ›** in its ⓘ) is tapped: **Money in** (cash X · online Y; received at the sale + dues received), **Money out** (paid at the purchase + dues paid + all expenses, business and personal, by their mode) and **Cash drawer** (ⓘ "Open, add and close the cash in Today › Cash") with **Open ›**, then **= Money in − out** (opens its breakdown). The chart **Money in and out by day** (on In & out, under the headline) has **Out | In** (Out first; the choice kept for the visit): a bar a day (a week beyond 90 days), cash and online stacked, total in the tooltip, **Open ›** opens Money for that day. Withdrawals are not in it.
 - **Who:** roles with Money.
-- **Status:** `Decided` (D-045, D-050, D-065).
-- **Source:** #617, #622, #637, `www/js/modules/money.js` (renderCash, setView).
+- **Status:** `Decided` (D-045, D-050, D-065, D-096).
+- **Source:** #617, #622, #637, `www/js/modules/money.js` (renderInOut, setView).
 
-### B-CASH-110 Profit by month and Sales & purchases by month
-- **Behavior:** Two chart cards: **Profit by month** (a bar a month, a loss below ₹0 in red, last year's month beside it) and **Sales & purchases by month** (a pair a month; zoomed into the period, a day each). Each has range chips 3m · 6m · 1y · All (1y first), zoom, Reset, tooltip with **Open ›** and series chips (tap to hide or show; one always stays; kept for the visit). Months come from the loaded bills and the month snapshots (two years back), starting at the first month with a figure. A month whose snapshot is stale or from an older calculation has no bar.
+### B-CASH-110 Profit by month (Profit) and Sales & purchases (In & out)
+- **Behavior:** **Profit by month** on Profit (a bar a month, a loss below ₹0 in red, last year's month beside it) and **Sales & purchases** on In & out, last (a pair a month; zoomed into the period, a day each). A chart's title names the bars drawn: "… by month", "… by day" zoomed into the period, "… by week" beyond 90 days (also Money in and out by day and Spending by month); under month bars the axis shows month names, never weekly dates. Each has range chips 3m · 6m · 1y · All (1y first), zoom, Reset, tooltip with **Open ›** and series chips (tap to hide or show; one always stays; kept for the visit). Months come from the loaded bills and the month snapshots (two years back), starting at the first month with a figure. A month whose snapshot is stale or from an older calculation has no bar.
 - **Who:** roles with Money; Profit by month needs Profit.
-- **Status:** `Decided` (D-065, D-050).
-- **Source:** #637, `www/js/modules/money.js` (renderTrendCharts, chart).
+- **Status:** `Decided` (D-065, D-050, D-096).
+- **Source:** #637, `www/js/modules/money.js` (renderTrendCharts, chart), `www/js/ui/time-chart.js` (syncTitle, barGran), `www/js/utils/chart-window.js` (timeTicks).
 
 ### B-CASH-111 Build / Rebuild month history
-- **Behavior:** Under the charts, when older months are missing or stale: an ⓘ and **Build month history** (reads every bill once and saves one summary per month; "Month history saved for N months"). When months were saved by an older calculation the owner instead sees **Rebuild history ›** (ⓘ says why), which also rebuilds the rate history's carried-over month. While running the button says "Building…".
+- **Behavior:** Under Profit by month and under Sales & purchases (the same prompt in both tabs), when older months are missing or stale: an ⓘ and **Build month history** (reads every bill once and saves one summary per month; "Month history saved for N months"). When months were saved by an older calculation the owner instead sees **Rebuild history ›** (ⓘ says why), which also rebuilds the rate history's carried-over month. While running the button says "Building…".
 - **Who:** owner and managers whose phone has the personal rows; Rebuild owner only.
 - **Status:** `Decided` (D-076).
 - **Source:** #635, `www/js/modules/money-month-snapshots.js` (buildHistory, rebuildStale).
 
 ### B-CASH-112 Stock check
-- **Behavior:** Closed by default: Stock at the start, + Purchases (at line rate), − Cost of what was sold, ± Stock corrections, = Stock at the end, each opening its breakdown; then "✓ Stock adds up", or the gap: "Off by ₹X: goods sold beyond stock (see ⓘ by Profit)." when the Profit ⓘ explains it (D-099), else "Stock doesn't add up by ₹X: …" (more than ₹1). Then **Purchases** (after labour; ⓘ "Purchase bill totals, after the labour cut from them.").
+- **Behavior:** `Removed` from Money (D-096): it is in Settings › Number checks (B-STK-112), with the same rows and note ("see ⓘ by Profit" when the Profit ⓘ explains the gap). Was: closed by default: Stock at the start, + Purchases (at line rate), − Cost of what was sold, ± Stock corrections, = Stock at the end, each opening its breakdown; then "✓ Stock adds up", or the gap: "Off by ₹X: goods sold beyond stock (see ⓘ by Profit)." when the Profit ⓘ explains it (D-099), else "Stock doesn't add up by ₹X: …" (more than ₹1). Then **Purchases** (after labour; ⓘ "Purchase bill totals, after the labour cut from them.").
 - **Who:** roles with Money and Stock ₹ value.
-- **Status:** `As built` (2026-12-04 relabel; the "see ⓘ by Profit" wording D-099).
-- **Source:** `www/js/modules/money.js` (renderStockMovement, stockNoteHtml).
+- **Status:** `Removed` (D-096).
+- **Source:** `www/js/modules/money.js` (stockCheckHtml, stockNoteHtml, used by Number checks).
+
+## Money › In & out
+
+### B-CASH-121 In & out tab
+- **Behavior:** Fourth Money tab **In & out** (आया-गया), with the same period row as Profit and Spending. Headline **Money in − out** (M14; "cash + bank" under it), its ▲▼ line against Profit's baseline (CMP-BASE), and an ⓘ (money actually received − actually paid, cash and online; withdrawals not in it; Profit (earned) is different) ending with **Money in and out ›**. A tap on the figure opens Money in and out under it (B-CASH-109). Then **Money in and out by day** (Out | In) and **Sales & purchases** with Build month history (B-CASH-110, B-CASH-111). No extra permission beyond Money.
+- **Who:** roles with Money.
+- **Status:** `Decided` (D-096).
+- **Source:** `www/templates/money.html` (moneyInOut), `www/js/modules/money.js` (renderInOut).
 
 ## Money › Spending
 
@@ -741,10 +749,10 @@ See B-INS-072 to B-INS-077.
 - **Source:** #215, `www/js/ui/finance-breakdown-sheet.js`, `www/js/utils/finance-breakdown.js` (CARDS, PAGE_SIZE).
 
 ### B-CASH-119 Check line
-- **Behavior:** At the bottom of Money: "✓ Numbers match Dues, the cash drawer and Stock" or "⚠ Some numbers don't add up. Open Number checks" (opens Diagnostics), the same answer as Number checks with the same ₹1 allowance, plus items adding up to sales.
+- **Behavior:** `Removed` (D-096): Money has no check line; Number checks keeps its own status. Was: at the bottom of Money: "✓ Numbers match Dues, the cash drawer and Stock" or "⚠ Some numbers don't add up. Open Number checks" (opens Diagnostics), the same answer as Number checks with the same ₹1 allowance, plus items adding up to sales.
 - **Who:** roles with Money.
-- **Status:** `As built` (AC10).
-- **Source:** `www/js/modules/money.js` (renderChecks).
+- **Status:** `Removed` (D-096).
+- **Source:** `www/js/modules/money.js`.
 
 ### B-CASH-120 Doubtful rate notice
 - **Behavior:** A loaded bill with a line 5× or ⅕ of the item's usual rate shows a notice with **Open bill** on Profit (any bill type the role may see) and Worth (purchases).

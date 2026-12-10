@@ -23,7 +23,7 @@ const template = (name) => fs.readFileSync(path.join(ROOT, 'www/templates', name
 const PAGES = {
     'money.html': {
         root: 'money',
-        states: ['profit', 'cash', 'spending', 'worth'].map(s => () => MoneyManager.init(s))
+        states: ['profit', 'cash', 'inout', 'spending', 'worth'].map(s => () => MoneyManager.init(s))
     },
     'insights.html': {
         root: 'insights',

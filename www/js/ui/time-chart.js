@@ -280,10 +280,11 @@ export function createTimeChart(spec) {
         draw() {
             const canvas = this.canvases()[0];
             if (!canvas || !this.data || !this.win) return;
-            const ctx = canvas.getContext?.('2d');
-            if (!ctx) return;
             const visible = this.visible();
             const pts = this.points().filter(p => this.known(p, visible));
+            this.syncTitle(pts);
+            const ctx = canvas.getContext?.('2d');
+            if (!ctx) return;
             const wrap = canvas.parentElement;
             const empty = wrap?.querySelector(':scope > .tc-nodata');
             if (!pts.length) {
@@ -332,6 +333,26 @@ export function createTimeChart(spec) {
             this.renderTip();
         },
 
+        /** The bars drawn: 'month', 'week' or 'day' (null for a line or no bars). */
+        barGran(pts) {
+            if (spec.kind === 'line' || !pts.length) return null;
+            const g = pts[0].gran || 'day';
+            return pts.every(p => (p.gran || 'day') === g) ? g : null;
+        },
+
+        /**
+         * A chart title that names its bars (D-096): `spec.titleKeys[gran]` into `spec.titleId`, so "by month" is said only
+         * over month bars ("by day" zoomed into the period, "by week" beyond 90 days). Hidden charts leave it alone.
+         */
+        syncTitle(pts) {
+            if (!spec.titleId || !spec.titleKeys || this.host()?.hidden) return;
+            const key = spec.titleKeys[this.barGran(pts) || ''];
+            const el = key ? document.getElementById(spec.titleId) : null;
+            if (!el || el.dataset.i18n === key) return;
+            el.dataset.i18n = key;
+            el.textContent = t(key);
+        },
+
         axes(ctx, L, scale, y, w, h, plotH, pts) {
             ctx.strokeStyle = token('--line');
             ctx.lineWidth = 1;
@@ -350,7 +371,8 @@ export function createTimeChart(spec) {
             ctx.textBaseline = 'alphabetic';
             // Bars: a date under the middle of its bar (a tick on a bar's start), none at the right edge
             const starts = spec.kind !== 'line' ? new Map(pts.map(p => [p.start, p])) : null;
-            timeTicks(this.win.from, this.win.to, L.plotW, getLang()).forEach(tk => {
+            // Month bars get month ticks (D-096): a short window of months never shows day dates under them
+            timeTicks(this.win.from, this.win.to, L.plotW, getLang(), { months: this.barGran(pts) === 'month' }).forEach(tk => {
                 if (starts && tk.t >= this.win.to - 1) return;
                 const bar = starts?.get(tk.t);
                 const x = bar ? L.x(this.mid(bar)) : L.x(tk.t);

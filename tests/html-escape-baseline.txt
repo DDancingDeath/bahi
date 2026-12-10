@@ -69,6 +69,7 @@ www/js/modules/day.js: tone ? ` ${tone}` : '' ← tone
 www/js/modules/day.js: tone ← { match: 'tone-pos', short: 'tone-neg', extra: 'tone-warn' }[count.kind]
 www/js/modules/day.js: type
 www/js/modules/day.js: type
+www/js/modules/diagnostics.js: MoneyManager.stockCheckHtml(MoneyManager.summary(r)) (sink)
 www/js/modules/health.js: html (sink)
 www/js/modules/history.js: (toMoney(item.total) ?? toMoney(item.amount)) === null ? '—' : formatAmount(toMoney(item.total) ?? toMoney(item.amount), { exact: true }) ← formatAmount(toMoney(item.total) ?? toMoney(item.amount), { exact: true })
 www/js/modules/history.js: billTableHtml(bills, { openings: this.pageOpenings, voided: this.pageVoided, typeTags: type === 'sale' && this.pageKind === 'all', groupOf:  (sink)
@@ -117,6 +118,7 @@ www/js/modules/money-view.js: height
 www/js/modules/money-view.js: height
 www/js/modules/money-view.js: height
 www/js/modules/money-view.js: items (markup via map(({ c, label }) => { const arrow = c.dir === 'up' ? '▲' : c.dir === 'down' ? '▼' : '＝'; const text = c.dir === 'same' ? t('ui.money.same_as',) .dir)
+www/js/modules/money-view.js: lead ← link.lead
 www/js/modules/money-view.js: link
 www/js/modules/money-view.js: link
 www/js/modules/money-view.js: tag ← onTap
@@ -127,10 +129,13 @@ www/js/modules/money-worth-accounts.js: ref ? ` data-metric-ref="${ref}"` : '' �
 www/js/modules/money.js: card
 www/js/modules/money.js: compareTableHtml(this.compareRows(m, b), { a, b: labels.b }) (sink via this.html)
 www/js/modules/money.js: delta ← deltaPillHtml(compareDelta(x.value, base?.[x.id]), x.tone, x.id)
+www/js/modules/money.js: deltaLineHtml(compareDelta(m.M14, base.fig?.M14), base.label) (sink via this.html)
 www/js/modules/money.js: deltaLineHtml(compareDelta(m.M6.total, base.fig?.M6), base.label) (sink via this.html)
-www/js/modules/money.js: takeawayTipHtml(profitTakeaways({ profit: m.M6.total, vsLastYear: vsLy, vsPrevious: vsPrev, lastYearLabel: labels.ly, previousLabel: labels. (sink via this.html)
+www/js/modules/money.js: html (sink via this.html)
 www/js/modules/money.js: takeawayTipHtml(spendingTakeaways({ business: m.M4.total, vsLastYear: vsLy, topCategory: cats[0] ? catName(cats[0].category) : null, withdra (sink via this.html)
 www/js/modules/money.js: tap ← x.card
+www/js/modules/money.js: tipWithLinkHtml([takeawayText(said), t('ui.money.profit_caption_tip')].filter(Boolean).join(' '), { label: t('ui.money.how_profit_worked'),  (sink via this.html)
+www/js/modules/money.js: tipWithLinkHtml(t('ui.money.cash_change_tip'), { label: t('ui.money.money_in_out'), reveal: 'moneyCash' }) (sink via this.html)
 www/js/modules/money.js: value (sink)
 www/js/modules/money.js: warningNotesHtml('money-cash', 'moneyCashWarn', this.caveatsHtml(m, ['M12', 'M14'])) (sink via this.html)
 www/js/modules/money.js: warningNotesHtml('money-profit', 'moneyProfitWarn', [...this.caveatsHtml(m, ['M2', 'M6'], ['uncosted']), doubtfulRatesNoticeHtml(['purchase' (sink via this.html)
