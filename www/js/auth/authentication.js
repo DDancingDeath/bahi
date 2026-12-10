@@ -21,6 +21,8 @@ import { PushNotify } from '../modules/push-notify.js';
 const BACKOFF_KEY = 'happaLoginBackoff';
 /** How long Wait and sync waits for the server before saying it is still not sent (U-03). */
 const LOGOUT_SYNC_WAIT_MS = 60000;
+/** D-093: the waiting card checks again on return to the app / back online at most this often. */
+const PENDING_WAKE_GAP_MS = 15000;
 
 const clearBackoff = () => {
     try { localStorage.removeItem(BACKOFF_KEY); } catch (_) { /* nothing stored */ }
@@ -345,11 +347,12 @@ const AuthManager = {
      * the app) and the person is signed out. Pending / rejected / removed: signed out with the
      * reason. Approved: the app starts.
      * @param {Object} user - the Firebase user
-     * @param {{email: string, name?: string, form?: string, createdKey?: string, createdKind?: string}} opts
-     *   form: the card that shows the result; createdKey / createdKind: the text when a profile was made
-     * @returns {Promise<'created'|'pending'|'rejected'|'disabled'|'signed-in'>}
+     * @param {{email: string, name?: string, form?: string, createdKey?: string, createdKind?: string, stillWanted?: function(): boolean}} opts
+     *   form: the card that shows the result; createdKey / createdKind: the text when a profile was made;
+     *   stillWanted: false once the person left (signed out) while the profile was being read
+     * @returns {Promise<'created'|'pending'|'rejected'|'disabled'|'signed-in'|'signed-out'>}
      */
-    async completeSignIn(user, { email, name = '', form = 'login', createdKey = 'msg.common.account_pending_approval_wait_admin', createdKind = 'info' }) {
+    async completeSignIn(user, { email, name = '', form = 'login', createdKey = 'msg.common.account_pending_approval_wait_admin', createdKind = 'info', stillWanted = () => true }) {
         const profile = userProfile(user.uid);
         let userDoc = await profile.read();
 
@@ -372,6 +375,8 @@ const AuthManager = {
         }
 
         const userData = userDoc.data;
+
+        if (!stillWanted()) return 'signed-out';
 
         if (userData.status === 'pending') {
             this.showMessage(form, t('msg.common.account_pending_approval_wait_admin'), 'info');
@@ -695,9 +700,21 @@ const AuthManager = {
     /** The signed-in user waiting for approval (U-24), while the waiting card shows. */
     pendingUser: null,
 
+    /** Counts the times the waiting card was left: a check started before then must not open the app. */
+    pendingSession: 0,
+
+    /** Stops the waiting card's watch on the person's profile (D-093); null when not watching. */
+    stopPendingWatch: null,
+    pendingWatchUid: null,
+
+    /** The check in flight (Check again, or the automatic one), shared so two never run at once. */
+    pendingCheck: null,
+    lastPendingCheck: 0,
+    pendingWakeHandler: null,
+
     /**
-     * Waiting for approval (U-24): the person stays signed in and sees what happens next, with
-     * Check again and Sign out, instead of being signed out with a one-line message.
+     * Waiting for approval (U-24): the person stays signed in on a short card with Check again
+     * and Sign out. The app opens by itself once the owner approves (D-093).
      * @param {Object} user - the Firebase user
      * @param {string} [name]
      */
@@ -718,11 +735,15 @@ const AuthManager = {
         card.hidden = false;
         const screen = document.getElementById('authScreen');
         if (screen) screen.style.display = 'flex';
+        this.watchPending(user);
         return true;
     },
 
     /** Back to the sign-in forms (signed out). */
     hidePending() {
+        this.pendingSession++;
+        this.pendingCheck = null;
+        this.unwatchPending();
         this.pendingUser = null;
         const card = document.getElementById('pendingCard');
         if (card) card.hidden = true;
@@ -734,28 +755,124 @@ const AuthManager = {
         }
     },
 
-    /** Check again: the same checks as a sign-in (profile from the server); approved starts the app. */
-    async checkPending() {
+    /**
+     * D-093: listens to the person's own profile (the rules let them read it while pending: one
+     * read to start, one when the owner changes it). A change away from pending runs the same
+     * check as Check again, so approval opens the app and a rejection shows its reason. Coming
+     * back to the app or back online checks once too (the listener may have stopped meanwhile).
+     * @param {Object} user
+     */
+    watchPending(user) {
+        const uid = user?.uid;
+        if (!uid) return;
+        if (!this.pendingWakeHandler) {
+            this.pendingWakeHandler = () => this.onPendingWake();
+            window.addEventListener('online', this.pendingWakeHandler);
+            document.addEventListener('visibilitychange', this.pendingWakeHandler);
+        }
+        if (this.stopPendingWatch && this.pendingWatchUid === uid) return;
+        this.stopProfileWatch();
+        this.pendingWatchUid = uid;
+        try {
+            this.stopPendingWatch = userProfile(uid).watch(snap => {
+                if (this.pendingUser?.uid !== uid) return;
+                if (!snap.exists || snap.fromCache || snap.data?.status === 'pending') return;
+                const check = () => this.checkPending({ quiet: true });
+                // A check that read the profile before this change may still say pending: check once more after it
+                if (this.pendingCheck) {
+                    this.pendingCheck.then(result => { if (result === 'pending' && this.pendingUser?.uid === uid) check(); });
+                } else {
+                    check();
+                }
+            }, error => {
+                console.warn('Approval not watched:', error?.code || error);
+                if (this.pendingWatchUid === uid) {
+                    this.stopPendingWatch = null;
+                    this.pendingWatchUid = null;
+                }
+            });
+        } catch (error) {
+            console.warn('Approval not watched:', error?.code || error);
+            this.stopPendingWatch = null;
+            this.pendingWatchUid = null;
+        }
+    },
+
+    stopProfileWatch() {
+        const stop = this.stopPendingWatch;
+        this.stopPendingWatch = null;
+        this.pendingWatchUid = null;
+        if (stop) {
+            try { stop(); } catch (error) { console.warn('Approval watch not stopped:', error?.code || error); }
+        }
+    },
+
+    /** Stops the listener and the foreground / online checks (the card is left). */
+    unwatchPending() {
+        this.stopProfileWatch();
+        if (this.pendingWakeHandler) {
+            window.removeEventListener('online', this.pendingWakeHandler);
+            document.removeEventListener('visibilitychange', this.pendingWakeHandler);
+            this.pendingWakeHandler = null;
+        }
+    },
+
+    /** Back in the app or back online while waiting: one quiet check (at most every 15 s), and the listener again. */
+    onPendingWake() {
+        const user = this.pendingUser;
+        if (!user || document.visibilityState === 'hidden') return;
+        if (navigator.onLine === false) return;
+        if (Date.now() - this.lastPendingCheck < PENDING_WAKE_GAP_MS) return;
+        this.watchPending(user);
+        this.checkPending({ quiet: true });
+    },
+
+    /**
+     * Check again: the same checks as a sign-in (profile from the server); approved starts the app.
+     * quiet (the automatic check): no "Not yet" or network text on the card.
+     * @param {{quiet?: boolean}} [opts]
+     */
+    checkPending({ quiet = false } = {}) {
+        if (this.pendingCheck) {
+            if (!quiet) this.pendingCheck.then(result => { if (result === 'pending') this.showPendingNote('msg.auth.still_waiting'); });
+            return this.pendingCheck;
+        }
+        const check = this.runPendingCheck(quiet).finally(() => {
+            if (this.pendingCheck === check) this.pendingCheck = null;
+        });
+        this.pendingCheck = check;
+        return check;
+    },
+
+    showPendingNote(key) {
+        const msg = document.getElementById('pendingMessage');
+        if (msg && this.pendingUser) msg.textContent = t(key);
+    },
+
+    async runPendingCheck(quiet) {
         const user = this.pendingUser || firebase.auth().currentUser;
         if (!user) {
             this.hidePending();
             return 'signed-out';
         }
+        this.lastPendingCheck = Date.now();
+        const session = this.pendingSession;
         const btn = document.getElementById('pendingCheckBtn');
         if (btn) btn.disabled = true;
         try {
-            const result = await this.completeSignIn(user, { email: user.email || '', name: user.displayName || '' });
+            const result = await this.completeSignIn(user, {
+                email: user.email || '', name: user.displayName || '',
+                stillWanted: () => this.pendingSession === session
+            });
             if (result === 'pending' || result === 'created') {
-                const msg = document.getElementById('pendingMessage');
-                if (msg) msg.textContent = t('msg.auth.still_waiting');
-            } else {
+                if (!quiet) this.showPendingNote('msg.auth.still_waiting');
+            } else if (result !== 'signed-out') {
                 this.hidePending();
             }
             return result;
         } catch (error) {
             console.warn('Approval not checked:', error?.code || error);
-            const msg = document.getElementById('pendingMessage');
-            if (msg) msg.textContent = t('msg.auth.err_network');
+            if (!quiet) this.showPendingNote('msg.auth.err_network');
             return 'error';
         } finally {
             if (btn) btn.disabled = false;

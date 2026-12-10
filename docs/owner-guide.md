@@ -149,6 +149,13 @@ offline and sent later).
 3. Open the extra bill and tap **Delete** (a reason such as **Duplicate** is optional). A bill
    that already has later payments can't be deleted: ask the developer.
 
+### A new worker signed up
+
+1. Their phone shows **Waiting for the owner** with one line: "Ask the owner to let you in."
+2. Approve them in **Settings › Team › Show people › Waiting to join** (choose the role there).
+3. Their phone opens the app by itself within a few seconds (or when they next open it); they can
+   also tap **Check again**.
+
 ### A phone was lost, or someone left
 
 1. Someone else: **Admin › Users › Delete** them. They can't sign in or register
