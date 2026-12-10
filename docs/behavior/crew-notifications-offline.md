@@ -1,6 +1,6 @@
 # Crew, notifications and the app on the phone
 
-> Part of the [behavior spec](README.md). Describes main as of 786dc9bd (10 Dec 2026).
+> Part of the [behavior spec](README.md). Describes main as of b2fde4a5 (10 Dec 2026).
 
 ## Crew page: who and how it opens
 
@@ -456,52 +456,56 @@ See B-ACC-018.
 ## Phone notifications: Settings
 
 ### B-APP-076 Where the settings live
-- **Behavior:** Settings › Help & about › **Notifications** card. All choices are for this phone only.
+- **Behavior:** Settings › **Notifications**, its own row right after Appearance and Bottom bar, for everyone (the kinds inside follow the role; B-ACC-126). It was a card in Help & about; old links to it open the new page (B-ACC-130). All choices are for this phone only. Help sits behind ⓘ: the one beside the page title is the platform note (B-APP-082), and each group's ⓘ its hint ("In the bell and on the phone. Switched off: still listed in the bell, without a pop-up or count. Role changes always come."; Reminders: "Udhaar summary, rent due and backup check come at this time.").
 - **Who:** Everyone signed in.
-- **Status:** `As built`
-- **Source:** `www/templates/settings.html` (`notifSettingsCard`), `www/js/modules/phone-notify.js` (`renderSettings`).
+- **Status:** `Decided` (D-088 / #663)
+- **Source:** #663, `www/templates/settings.html` (`settingsNotifications`, `notifSettingsCard`), `www/js/modules/phone-notify.js` (`renderSettings`), `www/js/utils/settings-sections.js`.
 
 ### B-APP-077 Phone notifications switch
-- **Behavior:** **Phone notifications** (फ़ोन पर सूचनाएं) is the master switch. It is shown only where the phone/browser can show notifications. Unset, it is on in the Android app once the phone allows notifications, and in a browser only for those who had the old "Desktop notifications" on. Switching it on asks the phone's permission; allowed: toast "Phone notifications on" (Android) or "Notifications on (while the app is open)" (browser).
+- **Behavior:** **Phone notifications** (फ़ोन पर सूचनाएं) is the master switch. It is shown only where the phone/browser can show notifications. Unset, it is **on** on every phone and browser once the phone allows notifications (B-APP-136); an off chosen on this phone is kept. Switching it on asks the phone's permission; allowed: toast "Phone notifications on" (Android) or "Notifications on (while the app is open)" (browser).
 - **Who:** Everyone signed in.
-- **Status:** `As built`
-- **Source:** #518, `phone-notify.js` (`setOn`), `utils/phone-reminders.js` (`notifyPrefs`).
+- **Status:** `Decided` (D-088 / #663 on by default)
+- **Source:** #518, #663, `phone-notify.js` (`setOn`, `prefs`), `utils/phone-reminders.js` (`notifyPrefs`), `phone-notify.test.js`.
 
 ### B-APP-078 Permission asked only on a tap
-- **Behavior:** The phone's notification permission is asked only when Phone notifications is switched on or a test is sent, never at app start. Refused: the switch stays off, toast "Notifications are blocked. Allow them for this app in the phone's settings, then try again.", and the card says where to allow them (Android: phone settings › Apps › this app › Notifications; browser: the site settings by the lock).
-- **Who:** Everyone signed in.
-- **Status:** `As built`
-- **Source:** #518, `phone-notify.js` (`askNotifyPermission`, `setOn`), `ui.notify.denied_app`, `ui.notify.denied_web`.
+- **Status:** Removed (D-088 / #663)
+- Replaced by B-APP-136: the phone is now asked once by itself at the first start after sign-in.
 
 ### B-APP-079 Updates from others switches
-- **Behavior:** **Updates from others** (दूसरों के बदलाव): **Rate changes** (everyone), **Item edits** (owner), **Cash opened**, **Cash closed**, **Bills due** (owner and managers). On by default. Each decides that kind's toast, badge and phone notification; a switched-off kind is still listed in the inbox (marked read when it opens) but doesn't pop up, count or reach the status bar. They work even with Phone notifications off. Role changes always come. A kind the role can't get is not shown.
+- **Behavior:** **Updates from others** (दूसरों के बदलाव): **Rate changes** (everyone), **Item edits** (owner), **Cash opened**, **Cash closed**, **Bills due** (owner and managers). On by default (a kind never switched, a new kind too, is on). Each decides that kind's toast, badge and phone notification; a switched-off kind is still listed in the inbox (marked read when it opens) but doesn't pop up, count or reach the status bar. They work even with Phone notifications off. Role changes always come. A kind the role can't get is not shown.
 - **Who:** Per role as listed.
-- **Status:** `Decided` (D-036 for Bills due; the other kinds #550)
-- **Source:** #550, `notification-format.js` (`updateKindsFor`, `wantsUpdate`), `phone-notify.js` (`setUpdate`).
+- **Status:** `Decided` (D-036 for Bills due; the other kinds #550; on by default D-088 / #663)
+- **Source:** #550, #663, `notification-format.js` (`updateKindsFor`, `wantsUpdate`), `phone-notify.js` (`setUpdate`).
 
 ### B-APP-080 Reminder switches
-- **Behavior:** **Reminders** (only where phone notifications work): **To do reminders** (everyone), **Dues summary** (बकाया का सार; owner and managers), **Rent due** (Rentals roles), **Backup check** (owner). On by default; greyed while Phone notifications is off. A kind the person can't see in the app is not offered.
+- **Behavior:** **Reminders** (only where phone notifications work): **To do reminders** (everyone), **Dues summary** (बकाया का सार; owner and managers), **Rent due** (Rentals roles), **Backup check** (owner). On by default (unset = on); greyed while Phone notifications is off. A kind the person can't see in the app is not offered.
 - **Who:** Per role as listed.
-- **Status:** `As built`
-- **Source:** `phone-reminders.js` (`allowedTypes`, `notifyPrefs`), `phone-notify.js` (`setType`).
+- **Status:** `Decided` (D-088 / #663 on by default)
+- **Source:** #663, `phone-reminders.js` (`allowedTypes`, `notifyPrefs`), `phone-notify.js` (`setType`).
 
 ### B-APP-081 Daily summary time
-- **Behavior:** **Daily summary time**, default 9:30 am, is when Dues summary, Rent due and Backup check come. Shown only when one of those is offered; greyed while Phone notifications is off.
+- **Behavior:** **Daily summary time**, default 9:30 am, is when Dues summary, Rent due and Backup check come. It is a row in the Reminders list, its hint behind the Reminders ⓘ. Shown only when one of those is offered; greyed while Phone notifications is off.
 - **Who:** Owner, managers, Rentals roles.
-- **Status:** `As built`
-- **Source:** `phone-reminders.js` (`DEFAULT_SUMMARY_TIME`), `phone-notify.js` (`setTime`).
+- **Status:** `Decided` (D-088 / #663 its row and ⓘ); the 9:30 default `As built`
+- **Source:** #663, `phone-reminders.js` (`DEFAULT_SUMMARY_TIME`), `phone-notify.js` (`setTime`).
 
 ### B-APP-082 Platform note
-- **Behavior:** Under the card, by platform: Android with push "Bell updates come even when the app is closed. Reminders come at their time (Android may bring them a few minutes late). A To do without a time comes at 9:00 am."; Android without push "Bell updates come while the app is in the background. …"; browser with push "Bell updates come even when the browser is closed. Reminders at their time with the app closed need the Android app."; browser without push "In the browser, notifications come only while the app is open (also in another tab or in the background). …"
+- **Behavior:** Behind the ⓘ beside the Notifications title (shown only where notifications work), by platform: Android with push "Bell updates come even when the app is closed. Reminders come at their time (Android may bring them a few minutes late). A To do without a time comes at 9:00 am."; Android without push "Bell updates come while the app is in the background. …"; browser with push "Bell updates come even when the browser is closed. Reminders at their time with the app closed need the Android app."; browser without push "In the browser, notifications come only while the app is open (also in another tab or in the background). …"
 - **Who:** Everyone signed in.
-- **Status:** `As built`
-- **Source:** `phone-notify.js` (`renderSettings`), `ui.notify.note_*`.
+- **Status:** `Decided` (D-088 / #663 behind ⓘ); the wording `As built`
+- **Source:** #663, `phone-notify.js` (`renderSettings`: `notifPlatformTip`), `ui.notify.note_*`.
 
 ### B-APP-083 Send test notification (members)
 - **Behavior:** People without the test panel get one button **Send test notification**. It shows "Test: notifications work on this phone." now; in the Android app a second "Test (10 seconds later): this one also comes with the app closed." comes 10 s later. Toasts: "Sent. Close the app or lock the phone: another one comes in about 10 seconds." (Android) / "Sent. Look in the notification area." (browser); "Notifications aren't available on this device."; "The test notification couldn't be shown."
 - **Who:** Members (and anyone without the test panel).
 - **Status:** `As built`
 - **Source:** #518, `phone-notify.js` (`sendTest`).
+
+### B-APP-136 Permission asked once at the first start
+- **Behavior:** The first time the app starts after sign-in on a phone where the person never switched Phone notifications on or off and the phone hasn't answered yet, the phone asks to allow notifications once by itself (the app goes on starting meanwhile). It is remembered on this phone and never asked again by itself; the Android app needs rc27 or later for this. Allowed: the phone registers for push at once (B-APP-095), reminders are scheduled and the switch shows on. After that the permission is asked only when Phone notifications is switched on or a test is sent. Refused (now or later): the switch shows off with an ⓘ beside it saying where to allow them (Android: phone settings › Apps › this app › Notifications; browser: the site settings by the lock), and nothing asks again by itself; switching it on then gives the toast "Notifications are blocked. Allow them for this app in the phone's settings, then try again."
+- **Who:** Everyone signed in.
+- **Status:** `Decided` (D-088 / #663)
+- **Source:** #518, #663, `phone-notify.js` (`askOnce`, `askNotifyPermission`, `setOn`; `asked` in `happa.notify`), `ui.notify.denied_app`, `ui.notify.denied_web`, `phone-notify.test.js`.
 
 ## Phone notifications: what comes when
 
@@ -574,10 +578,10 @@ See B-ACC-018.
 - **Source:** #552, `utils/push-device.js` (`pushDeviceDoc`), `service-worker.js` (`push`).
 
 ### B-APP-095 Push registration of this phone
-- **Behavior:** A phone registers for push at sign-in, when a switch or the language changes, and at least once a week. Switching Phone notifications off unregisters it; signing out unregisters it first (waits at most 3 s), so a shared phone gets nothing for the last person. Needs an APK built with the sender URL (rc19 or later).
+- **Behavior:** A phone registers for push at sign-in, right after the phone allows notifications at the first start (B-APP-136), when a switch or the language changes, and at least once a week. Switching Phone notifications off unregisters it; signing out unregisters it first (waits at most 3 s), so a shared phone gets nothing for the last person. Needs an APK built with the sender URL (rc19 or later).
 - **Who:** Everyone signed in.
-- **Status:** `As built`
-- **Source:** #552, `www/js/modules/push-notify.js` (`sync`, `forget`), `push-device.js` (`PUSH_REFRESH_MS`).
+- **Status:** `Decided` (D-088 / #663 for the first-start registration); otherwise `As built`
+- **Source:** #552, #663, `www/js/modules/push-notify.js` (`sync`, `forget`), `push-device.js` (`PUSH_REFRESH_MS`), `phone-notify.js` (`askOnce` then `syncPush`).
 
 ### B-APP-096 No push on test data
 - **Behavior:** On localhost and previews (the `dev_` test data) push is off: no registration and no trigger.
@@ -757,11 +761,11 @@ See B-ACC-001.
 - **Status:** `As built`
 - **Source:** `www/js/modules/app-updates.js` (`maybeShowWhatsNew`, `renderWhatsNew`), `utils/release-info.js` (`whatsNewToShow`, `whatsNewContent`).
 
-### B-APP-125 App updates card in Settings
-- **Behavior:** Settings › Help & about › **App updates**: Version (the APK's own version in the app, e.g. "1.0.0-rc26 (856)"; the web version in the browser), the update offer line when one is offered, and buttons **What's new** (the running version's notes, else the latest; "Could not load release notes"), **Share on WhatsApp**, **Share app** (only where the phone can share), **Download page**. Hint: "Send the app link and latest changes to everyone who uses the app".
+### B-APP-125 Settings › Updates
+- **Behavior:** Settings › **Updates** (its own row for everyone; it was App updates in Help & about, B-ACC-131) holds only the app's updates: **Version** (the APK's own version in the app, e.g. "1.0.0-rc26 (856)"; the web version in the browser), **Web** (the web build, e.g. "20261210z"; "-" when unknown), the update offer line when one is offered, and buttons **What's new** (the running version's notes, else the latest; "Could not load release notes"), **Get the latest app ›** (opens the download page), **Share on WhatsApp**, **Share app** (only where the phone can share). The ⓘ beside the title: "The web app updates itself when it opens. The phone app: Get the latest app opens the download page. Share sends the link and the latest changes."
 - **Who:** Everyone signed in.
-- **Status:** `As built`
-- **Source:** `app-updates.js` (`renderSettings`), `www/templates/settings.html`.
+- **Status:** `Decided` (D-088 / #663)
+- **Source:** #663, `app-updates.js` (`renderSettings`), `www/templates/settings.html` (`settingsUpdates`, `appUpdatesCard`), `settings-sections.test.js`.
 
 ### B-APP-126 Share the app
 - **Behavior:** The share text: "Bahi app vX", "What's new:" with "• note" lines, then "Download the app:" and the download page link, in the app language. Share app uses the phone's share sheet; if it isn't there, WhatsApp. A failed share: "Share failed".
@@ -770,10 +774,10 @@ See B-ACC-001.
 - **Source:** `release-info.js` (`buildShareMessage`), `app-updates.js` (`shareNative`).
 
 ### B-APP-127 Android update card
-- **Behavior:** In the Android app only, the latest release is checked on GitHub at most every 12 hours. When it is newer than the installed APK (a final release ranks above its rcs), a card at the top of Today (never on Billing) says "Update available: v{version}" (नया वर्ज़न … उपलब्ध है) with **Download** (opens the download page), **Later** (hides it for 24 hours) and × (skips this version). Settings › App updates shows the offer too.
+- **Behavior:** In the Android app only, the latest release is checked on GitHub at most every 12 hours. When it is newer than the installed APK (a final release ranks above its rcs), a card at the top of Today (never on Billing) says "Update available: v{version}" (नया वर्ज़न … उपलब्ध है) with **Download** (opens the download page), **Later** (hides it for 24 hours) and × (skips this version). Settings › Updates shows the offer too.
 - **Who:** Android app users.
-- **Status:** `Decided` (D-003: updates reach phones via the in-app card; placement off Billing U-39)
-- **Source:** #509, `app-updates.js` (`checkForAndroidUpdate`, `renderUpdateBanner`), `release-info.js` (`updateToOffer`, `UPDATE_CHECK_INTERVAL_MS`).
+- **Status:** `Decided` (D-003: updates reach phones via the in-app card; placement off Billing U-39; the offer in Settings › Updates D-088 / #663)
+- **Source:** #509, #663, `app-updates.js` (`checkForAndroidUpdate`, `renderUpdateBanner`), `release-info.js` (`updateToOffer`, `UPDATE_CHECK_INTERVAL_MS`).
 
 ### B-APP-128 Outdated app is blocked
 See B-ACC-002.

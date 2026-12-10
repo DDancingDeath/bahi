@@ -1,6 +1,6 @@
 # Sign-in, team, roles & access, settings and the app shell
 
-> Part of the [behavior spec](README.md). Describes main as of 786dc9bd (10 Dec 2026).
+> Part of the [behavior spec](README.md). Describes main as of b2fde4a5 (10 Dec 2026).
 
 Roles as stored and shown: `owner` = **Owner** (मालिक), `manager` = **Manager** (मैनेजर), `staff` = **Member** (सदस्य; the
 screen never says "staff"). "Aadhat" (आढ़त) is the shop business; "Rentals" (किराया) the second business.
@@ -579,16 +579,22 @@ See B-APP-002 to B-APP-004.
 ## Settings: main list
 
 ### B-ACC-092 Settings main list
-- **Behavior:** Settings opens on a short list: **Language**, **Account**, **Lock this phone** (owners and managers), then one row per group with a short hint: Appearance, Bottom bar (Aadhat on), Printing & receipts, Billing tools, Aadhat (owners and managers with Aadhat on), Rentals (anyone with a Rentals role), Team (owners), Help & about. Rows a person may not open are not shown. Card help sits behind ⓘ; Account's actions behind ⋯.
+- **Behavior:** Settings opens on a short list: **Language**, **Account**, **Lock this phone** (owners and managers), then one row per group with a short hint: Appearance, Bottom bar (Aadhat on), Notifications ("This phone, updates from others, reminders"), Updates ("Version, what's new, latest app"), Printing & receipts, Billing tools, Aadhat (owners and managers with Aadhat on), Rentals (anyone with a Rentals role), Team (owners), Help & about ("Install, about, usage"). Notifications and Updates show for everyone. Rows a person may not open are not shown. Card help sits behind ⓘ; Account's actions behind ⋯.
 - **Who:** everyone.
-- **Status:** `Decided` (D-078 one-line rows, help behind ⓘ)
-- **Source:** `www/templates/settings.html` (#settingsHome), `www/js/utils/settings-sections.js` (settingsView), `settings-sections.test.js`.
+- **Status:** `Decided` (D-078 one-line rows, help behind ⓘ; D-088 / #663 Notifications and Updates as their own rows)
+- **Source:** #663, `www/templates/settings.html` (#settingsHome), `www/js/utils/settings-sections.js` (settingsView, SETTINGS_GROUPS), `settings-sections.test.js`.
 
 ### B-ACC-093 Opening a group and Back
 - **Behavior:** A row opens its group on its own page with a ‹ Back; Back (or the phone's back) returns to the list with focus on that row. A link to a group the person may not see shows the list. Leaving Appearance cancels a theme preview. Rentals settings load only when that group opens.
 - **Who:** everyone.
 - **Status:** `As built`
 - **Source:** `www/js/modules/settings.js` (open, openGroup, back, showGroup), `navigation.js` (ROUTES settings-*).
+
+### B-ACC-130 Old links to Notifications and App updates
+- **Behavior:** A link to the old Help & about › Notifications (`#settings-notify`) opens Settings › Notifications, and one to Help & about › App updates (`#settings-app-updates`) opens Settings › Updates, each with ‹ Back to the list.
+- **Who:** everyone.
+- **Status:** `Decided` (D-088 / #663)
+- **Source:** #663, `navigation.js` (ROUTES settings-notify, settings-app-updates), `settings-sections.js` (groupOf), `settings-sections.test.js`.
 
 ## Language
 
@@ -709,10 +715,10 @@ See B-APP-002 to B-APP-004.
 ## Settings › Printing & receipts
 
 ### B-ACC-112 Printer per phone, printed bill for everyone
-- **Behavior:** The Bluetooth printer (switch "Enable Bluetooth printer", status, saved and found printers, Scan, Test print, Disconnect, Check the printer) and the paper width stay on each phone. **Printed bill** (bottom line max 80, bill QR code, Bill language — Mixed (like old app) by default, English, Hindi — Print darkness Light / Normal / Dark, logo, Preview the bill) is the same on every phone; only the owner, or a manager allowed in Roles & access, changes it; others see it greyed with "Only the owner, or a manager allowed in Roles & access, can change these." Until the shop saves its own, a phone with older local choices offers them once to the owner or an allowed manager: "Use this phone's choices for all phones". Printing details: docs/printing.md.
+- **Behavior:** The Bluetooth printer (switch "Enable Bluetooth printer", status, saved and found printers, Scan, Test print, Disconnect, Check the printer) and the paper width stay on each phone. The switch is on by default on every phone (an off chosen on the phone is kept), so the printer controls show at once; Bluetooth is asked only when scanning or printing (B-BILL-119). **Printed bill** (bottom line max 80, bill QR code, Bill language — Mixed (like old app) by default, English, Hindi — Print darkness Light / Normal / Dark, logo, Preview the bill) is the same on every phone; only the owner, or a manager allowed in Roles & access, changes it; others see it greyed with "Only the owner, or a manager allowed in Roles & access, can change these." Until the shop saves its own, a phone with older local choices offers them once to the owner or an allowed manager: "Use this phone's choices for all phones". Printing details: docs/printing.md.
 - **Who:** everyone; editing as stated.
-- **Status:** `Decided` (D-064 Mixed default; #107 shared printed bill)
-- **Source:** `www/templates/settings.html` (#printerPanel, #receiptSettingsCard), `settings.js` (renderReceiptOptions, offerReceiptShare).
+- **Status:** `Decided` (D-064 Mixed default; #107 shared printed bill; D-088 / #663 printer switch on by default)
+- **Source:** #663, `www/templates/settings.html` (#printerPanel, #receiptSettingsCard), `settings.js` (renderReceiptOptions, offerReceiptShare), `www/js/utils/printer-settings.js` (normalizePrinterSettings), `printer-setup.test.js`.
 
 ## Settings › Billing tools
 
@@ -723,16 +729,16 @@ See B-APP-002 to B-APP-004.
 - **Source:** `settings.js` (renderIgnoreDiff, saveIgnoreDiff), `www/js/utils/bill-checks.js` (ignoreDiffOn).
 
 ### B-ACC-114 Voice billing and beep
-- **Behavior:** "Fill a bill line by speaking" (off unless switched on) and "Beep after listening" (greyed while voice billing is off), both saved on this device. Where speech is not available: "Not available on this device."
+- **Behavior:** "Fill a bill line by speaking" (on by default where the device can listen; an off chosen on the device is kept; the microphone is asked at the first use) and "Beep after listening" (greyed while voice billing is off), both saved on this device. Where speech is not available it is off and shows "Not available on this device."
 - **Who:** everyone, per device.
-- **Status:** `As built`
-- **Source:** `www/templates/settings.html` (#voiceBillingCard), docs/voice-billing.md.
+- **Status:** `Decided` (D-088 / #663 on by default)
+- **Source:** #663, `www/templates/settings.html` (#voiceBillingCard), `www/js/ui/voice-mic.js` (isOn), docs/voice-billing.md, `voice-billing.test.js`.
 
 ### B-ACC-115 Photo of weights switch
-- **Behavior:** "Read bag weights from a photo", off unless the owner switches it on; saved for everyone. Others see it greyed with "Only the owner can change this." Without the app's security check set up: "Not working in this app yet…" and the Billing button stays hidden.
+- **Behavior:** "Read bag weights from a photo", on unless the owner switches it off ("On unless the owner switches it off. …"); saved for everyone. Others see it greyed with "Only the owner can change this." Without the app's security check set up: "Not working in this app yet…" and the Billing button stays hidden.
 - **Who:** owners change; everyone sees.
-- **Status:** `Decided` (D-015 off until the owner turns it on)
-- **Source:** `settings.js` (savePhotoWeights), `www/js/ui/photo-weights.js`.
+- **Status:** `Decided` (D-088 / #663 on unless the owner switches it off; it replaced D-015's off until switched on)
+- **Source:** #663, `settings.js` (savePhotoWeights), `www/js/ui/photo-weights.js` (photoWeightsOn, photoWeightsSettings), `photo-weights.test.js`.
 
 ### B-ACC-116 Allow Ask on all phones
 - **Behavior:** Owners (where Ask can work) see **Ask**: "Allow Ask on all phones", on at first; off stops Ask on every phone at once. Saved for everyone.
@@ -788,11 +794,11 @@ See B-APP-002 to B-APP-004.
 
 ## Settings › Help & about
 
-### B-ACC-124 Install, updates, about
-- **Behavior:** **Install app** (when the browser offers it: "Install app on this device", else the hint for Chrome / Edge and iPhone Safari); **App updates**: Version, What's new, Share on WhatsApp, Share app (Android), Download page; **About**: "App Bahi", "by happa", the tagline. Crash reports have no switch: always on in the Android app.
+### B-ACC-124 Install and about
+- **Behavior:** Help & about holds only **Install app** (B-APP-130), **About** ("App Bahi", "by happa", the tagline) and **Usage on this phone** (B-ACC-125). Notifications and App updates are no longer here: they are Settings › Notifications (B-ACC-126) and Settings › Updates (B-ACC-131). Crash reports have no switch: always on in the Android app.
 - **Who:** everyone.
-- **Status:** `Decided` (crash reports always on: owner decision 24 Nov 2026, ba893632)
-- **Source:** `www/templates/settings.html` (#settingsHelp), docs/pages/settings.md, docs/error-reporting.md.
+- **Status:** `Decided` (crash reports always on: owner decision 24 Nov 2026, ba893632; D-088 / #663 Notifications and Updates moved out)
+- **Source:** #663, `www/templates/settings.html` (#settingsHelp), docs/pages/settings.md, docs/error-reporting.md.
 
 ### B-ACC-125 Usage on this phone
 - **Behavior:** "What is used most on this phone. Kept only on this phone; nothing is sent." Ranges **Today**, **Last 7 days**, **Last 30 days**; **Copy** and **Clear**; empty: "Nothing counted yet."
@@ -800,11 +806,21 @@ See B-APP-002 to B-APP-004.
 - **Status:** `As built`
 - **Source:** `www/js/ui/usage-view.js`, `www/js/utils/usage-stats.js`.
 
-### B-ACC-126 Notifications card
-- **Behavior:** This phone only: **Phone notifications** (on by default in the Android app once allowed; the phone asks to allow only when switched on or a test is sent), "Updates from others" (Rate changes, Item edits, Cash opened, Cash closed, Bills due; role changes always come), reminders (To do, Dues summary, Rent due, Backup check — each only for roles that get it) and "Daily summary time" (09:30). **Send test notification**, or for owners and managers the **Test notifications** panel. Details: docs/notifications.md.
+## Settings › Notifications
+
+### B-ACC-126 Notifications group
+- **Behavior:** Settings › **Notifications** is its own row, right after Bottom bar (it was a card in Help & about). This phone only: **Phone notifications** (on by default; the first start after sign-in asks the phone once, B-APP-136), "Updates from others" (Rate changes, Item edits, Cash opened, Cash closed, Bills due; role changes always come), "Reminders" (To do, Dues summary, Rent due, Backup check — each only for roles that get it; all on by default) with "Daily summary time" (09:30) in that list. **Send test notification**, or for owners and managers the **Test notifications** panel. Hints are behind ⓘ. Details: B-APP-076 to B-APP-083, B-APP-136, docs/notifications.md.
 - **Who:** everyone; rows per role.
-- **Status:** `Decided` (D-024, D-036 for push and bills due)
-- **Source:** `www/js/modules/phone-notify.js` (renderSettings), `www/js/utils/phone-reminders.js` (DEFAULT_SUMMARY_TIME, notifyPrefs).
+- **Status:** `Decided` (D-024, D-036 for push and bills due; D-088 / #663 own row, on by default)
+- **Source:** #663, `www/templates/settings.html` (#settingsNotifications), `www/js/modules/phone-notify.js` (renderSettings), `www/js/utils/phone-reminders.js` (DEFAULT_SUMMARY_TIME, notifyPrefs).
+
+## Settings › Updates
+
+### B-ACC-131 Updates group
+- **Behavior:** Settings › **Updates** is its own row, right after Notifications, for everyone. It holds only the app's version and updates (it was App updates in Help & about): see B-APP-125.
+- **Who:** everyone.
+- **Status:** `Decided` (D-088 / #663)
+- **Source:** #663, `www/templates/settings.html` (#settingsUpdates), `settings-sections.js` (updates), `settings-sections.test.js`.
 
 ## First run
 

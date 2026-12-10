@@ -1,6 +1,6 @@
 # Billing
 
-> Part of the [behavior spec](README.md). Describes main as of 786dc9bd (10 Dec 2026).
+> Part of the [behavior spec](README.md). Describes main as of b2fde4a5 (10 Dec 2026).
 
 Covers the Billing page (Purchase and Retail sale), the Wholesale page's bill form, saving, printing, the
 printed slip, WhatsApp sharing, drafts and auto-save, editing and deleting a bill, voice billing, photo of
@@ -703,10 +703,10 @@ See B-INS-041.
 ## Voice billing
 
 ### B-BILL-111 Voice billing switch and mic
-- **Behavior:** Off by default; switched on per phone in Settings › Billing tools › Voice billing. When on, a square 🎤 ("Speak the bill") sits right of the Customer box on Purchase and Retail sale (with voice off the name box takes the whole row). Hold, speak, let go; a quick tap listens to the first pause. Letting go off the mic: "Let go off the mic: nothing used." First use in the Android app asks for the microphone ("Microphone allowed. Now hold the mic and speak."); refused, or no recogniser, or offline each have their own message.
+- **Behavior:** On by default where the device can listen (has a speech engine); with none it is off, quietly, and no mic shows. An off chosen on the phone is kept (Settings › Billing tools › Voice billing, per phone, B-ACC-114). When on, a square 🎤 ("Speak the bill") sits right of the Customer box on Purchase and Retail sale (with voice off the name box takes the whole row). Hold, speak, let go; a quick tap listens to the first pause. Letting go off the mic: "Let go off the mic: nothing used." First use in the Android app asks for the microphone ("Microphone allowed. Now hold the mic and speak."); refused, or no recogniser, or offline each have their own message.
 - **Who:** everyone, per phone.
-- **Status:** `As built` (#498).
-- **Source:** `docs/voice-billing.md`, `www/js/ui/voice-mic.js`, `www/js/modules/voice-billing.js`.
+- **Status:** `Decided` (D-088 / #663 on by default); the mic `As built` (#498).
+- **Source:** #663, `docs/voice-billing.md`, `www/js/ui/voice-mic.js` (isOn), `www/js/modules/voice-billing.js`, `voice-billing.test.js`.
 
 ### B-BILL-112 What voice understands
 - **Behavior:** In any order, Hindi or English: party ("Ramesh se", "customer Ramesh"), lines ("gehun 10 kilo 25"), bag weights ("wheat bags 23, 24.5, 22 at 25"), "rate 26", payment ("cash 500", "online 300", "udhaar 200"), the rest ("baaki udhaar", "baaki cash"), whole bill ("pura cash"), labour on purchases ("labour 60", "labour 6 per bag", "labour band"), "note …", and for the owner on a new bill the day ("kal"). Others saying a day get "Date not changed (…): only the owner can change a bill's date, and not on an edited bill."
@@ -729,10 +729,10 @@ See B-INS-041.
 ## Photo of weights
 
 ### B-BILL-115 Photo of weights switch and button
-- **Behavior:** Purchase only. Hidden until the owner switches it on (Settings › Billing tools › Photo of weights, for every phone) and the build has App Check. Then a camera button beside Weight asks **Camera** or **Gallery**, then **Crop** (drag / resize the box, **Turn 90°**, **Retake**, **Use**; the box is remembered on the phone). Only the cropped part is read. Offline: "No internet. Please type the weights." and the cursor goes to Weight.
+- **Behavior:** Purchase only. Shown unless the owner switched it off (Settings › Billing tools › Photo of weights, for every phone; on by default, B-ACC-115), when the build has App Check and the device can pick a photo. A camera button beside Weight asks **Camera** or **Gallery** (the camera opens only from that tap), then **Crop** (drag / resize the box, **Turn 90°**, **Retake**, **Use**; the box is remembered on the phone). Only the cropped part is read. Offline: "No internet. Please type the weights." and the cursor goes to Weight.
 - **Who:** switch: owner; button: everyone when on.
-- **Status:** `Decided` (D-070, D-015).
-- **Source:** `#638`, `docs/photo-weights.md`, `www/js/ui/photo-weights.js`.
+- **Status:** `Decided` (D-070; D-088 / #663 on unless the owner switches it off, replacing D-015's off until switched on).
+- **Source:** `#638`, #663, `docs/photo-weights.md`, `www/js/ui/photo-weights.js` (photoWeightsOn), `photo-weights.test.js`.
 
 ### B-BILL-116 Checking and adding photo weights
 - **Behavior:** "Check the weights" lists the weights first with the photo as a small thumbnail ("Photo ›" opens it with numbered boxes). Unclear ones are yellow; crossed-out ones are listed apart ("Add back"). Each can be changed or removed, more added; "N bags · X kg" shown and checked against a total or count written on the sheet (a mismatch warns only). A bag over 100 kg is asked as when typed. **Add N weights** only adds the chips ("N weights added. Pick the item and rate, then tap Add to bill."); it never adds a line or saves. The photo is never kept. Limit used up: "Photo reading limit reached for today — please type the weights."
@@ -757,10 +757,10 @@ See B-INS-041.
 - **Source:** `#503`, `www/js/ui/printer-shortcut.js`, `docs/printing.md`.
 
 ### B-BILL-119 Saved printers and Nearby devices
-- **Behavior:** Up to 5 printers are saved on the phone, each with its paper width (58 mm or 80 mm). Android 12+ needs Nearby devices before any connect; a banner "The printer needs Bluetooth permission (Nearby devices)." offers **Allow**; refused: "Android did not allow it. Open Android Settings › Apps › this app › Permissions and allow Nearby devices." Disconnect only drops the link until the next Print.
+- **Behavior:** The printer switch is on by default on each phone (B-ACC-112), and Bluetooth is asked only when scanning or printing. Up to 5 printers are saved on the phone, each with its paper width (58 mm or 80 mm). Android 12+ needs Nearby devices before any connect; a banner "The printer needs Bluetooth permission (Nearby devices)." offers **Allow**; refused: "Android did not allow it. Open Android Settings › Apps › this app › Permissions and allow Nearby devices." Disconnect only drops the link until the next Print.
 - **Who:** everyone (per phone).
-- **Status:** `Decided` (D-081 for Disconnect); `As built` otherwise.
-- **Source:** `printer-settings.js` (MAX_SAVED_PRINTERS), `printer.js` (bluetoothPermission, rememberPrinter).
+- **Status:** `Decided` (D-081 for Disconnect; D-088 / #663 switch on by default, Bluetooth asked only when scanning or printing); `As built` otherwise.
+- **Source:** #663, `printer-settings.js` (MAX_SAVED_PRINTERS, normalizePrinterSettings), `printer.js` (bluetoothPermission, rememberPrinter), `printer-setup.test.js`.
 
 ### B-BILL-120 Check the printer
 - **Behavior:** In the printer panel: a connection check list (printer and paper width, Bluetooth on/off, Nearby devices, connected now, last print time and result; **Check connection** refreshes it). **Print a test page**: one line in the printer's own font, then a picture with shop name, date and time, app version, printer and paper width, an English and a Hindi line, a 1 mm ruler, a QR code and "Test OK" ("Test page sent to the printer. Check the paper."). **Print a photo**: Take photo / Choose photo, fitted to the paper (384 dots at 58 mm, 576 at 80 mm), at most 1,200 dots tall, black-and-white pattern (Atkinson or Floyd–Steinberg), brightness and contrast; **Print** shows "Printing… N%" and **Stop printing**.

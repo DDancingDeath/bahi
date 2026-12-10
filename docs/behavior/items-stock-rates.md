@@ -1,6 +1,6 @@
 # Items, stock and rates
 
-> Part of the [behavior spec](README.md). Describes main as of 786dc9bd (10 Dec 2026).
+> Part of the [behavior spec](README.md). Describes main as of b2fde4a5 (10 Dec 2026).
 
 Roles: **owner**, **manager**, **member** (stored as `staff`). "Rates they can see" means the Roles & access switches
 Purchase · Retail · Wholesale (D-079); defaults: managers see all three, members see Retail only. "Stock value" and

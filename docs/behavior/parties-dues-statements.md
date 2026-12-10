@@ -1,6 +1,6 @@
 # Parties, dues, payments and statements
 
-> Part of the [behavior spec](README.md). Describes main as of 786dc9bd (10 Dec 2026).
+> Part of the [behavior spec](README.md). Describes main as of b2fde4a5 (10 Dec 2026).
 
 Roles: **owner**, **manager**, **member** (stored as `staff`). "Sees Dues" = the Roles & access switch **Dues page**
 (on by default for managers and members; the owner always). Figures follow [calculations.md](../calculations.md)

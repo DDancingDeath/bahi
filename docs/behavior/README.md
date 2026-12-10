@@ -1,6 +1,6 @@
 # Behavior spec
 
-> **Status:** Living spec · **Owner:** Hitesh (owner) · **Describes:** main as of 786dc9bd (10 Dec 2026) · **Decision:** D-089
+> **Status:** Living spec · **Owner:** Hitesh (owner) · **Describes:** main as of b2fde4a5 (10 Dec 2026) · **Decision:** D-089
 
 **What this is:** the list of how Bahi is **supposed to behave today**, one numbered entry per
 behavior: what the user sees, what happens when they do something, who can do it, the defaults,

@@ -1,6 +1,6 @@
 # Today, Cash, Expenses and Money
 
-> Part of the [behavior spec](README.md). Describes main as of 786dc9bd (10 Dec 2026).
+> Part of the [behavior spec](README.md). Describes main as of b2fde4a5 (10 Dec 2026).
 
 Figures follow [calculations.md](../calculations.md); the spec IDs in brackets (T1, C7, M6…) point there. Examples use ₹ with Indian grouping.
 
