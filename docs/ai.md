@@ -25,7 +25,7 @@ The mic shows "Don't say phone numbers or addresses." Voice billing keeps its ow
 
 ## Ask (ASK-9)
 
-**Turns:** only `user` and `model` turns are sent; the app's tool results go back as a `user` turn of `functionResponse` parts. The Gemini Developer API refuses a `function` turn (400 "Role 'function' is not supported"), which made every question fail after #646 (D-ASKFIX).
+**Turns:** only `user` and `model` turns are sent; the app's tool results go back as a `user` turn of `functionResponse` parts. The Gemini Developer API refuses a `function` turn (400 "Role 'function' is not supported"), which made every question fail after #646 (D-096).
 
 **Flow.** Every Ask question goes to Gemini through Firebase AI Logic (the photo-of-weights setup:
 vendored `firebase/ai`, a second Firebase app, App Check limited-use tokens). The layers:
@@ -83,7 +83,7 @@ points; changing a report by hand drops Gemini's points and summary for it.
   prompts: keep prompt / response logging off.
 - **Telemetry:** usage counters only (asked, answered, parts dropped, couldn't answer and why, a tool call, slow,
   read aloud); never the question, the answer or any figure. A question, spoken question or spoken answer that
-  fails also goes to **Diagnostics › Errors** as a warning (D-ASKFIX): the reason, the HTTP status, Google's reason
+  fails also goes to **Diagnostics › Errors** as a warning (D-096): the reason, the HTTP status, Google's reason
   code, the start of the error message (contact info scrubbed, no URL) and the tools tried.
 
 ## Guardrails
@@ -102,7 +102,7 @@ points; changing a report by hand drops Gemini's points and summary for it.
 | Output | Contact info or an address: the sentence goes; claims to have changed data go | `checkSentence` | "an unknown reference, a record id, contact info…" |
 | Output | The spoken summary: the same checks, at most 2 sentences, 280 characters; nothing left → "The answer is on the screen." | `groundSpoken`, `spokenText` | "the spoken summary gets the same checks", `ask-voice.test.js` |
 | Control | "Allow Ask on all phones" (owner, `settings/app.askAi.disabled`, no rules change), read again before asking (at most once a minute) | `ui/ask-ai-setting.js`, `aiKilled` | "kill switch" |
-| Control | Terminal states with their own line (offline, limit, per-minute, quota, Google busy (5xx or overloaded), not set up (403 / 404), refused (400, an app bug), owner's switch, settings not read, unavailable, too slow, not checked, security check, error) and Try again where it helps; each failure reported to Diagnostics (D-ASKFIX) | `runQuestion`, `fallbackReason`, `reportFailure`, `aiHtml` | "a line why, never a local answer", "tried again in place" |
+| Control | Terminal states with their own line (offline, limit, per-minute, quota, Google busy (5xx or overloaded), not set up (403 / 404), refused (400, an app bug), owner's switch, settings not read, unavailable, too slow, not checked, security check, error) and Try again where it helps; each failure reported to Diagnostics (D-096) | `runQuestion`, `fallbackReason`, `reportFailure`, `aiHtml` | "a line why, never a local answer", "tried again in place" |
 | Evals | Scripted-model golden set in CI: business summary, top items, a party's due, an item's stock, an item report, today's sales, an app-help question, a Hindi question, a comparison; tool choice, card and checked output | `tests/ci/ask-ai-evals.test.js` | — |
 
 No live model is called in CI. Live-model evals (pass@k, pass^k on the golden set, weekly, with a budget)

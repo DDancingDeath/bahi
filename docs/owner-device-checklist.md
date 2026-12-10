@@ -159,7 +159,7 @@ week 1 after the cut-over to bahi-happa.
    it, Stop stops it, leaving Ask stops it.
 3. **Mic:** tap the mic, say "aaj ki bikri", pause: "Writing down your question…", then it is asked and read aloud
    (with the switch off too). Say a phone number in a question: it shows as removed. In the Android app the first tap
-   asks to allow the mic; it needs an APK built with `MODIFY_AUDIO_SETTINGS` (D-ASKFIX), an older one says the next
+   asks to allow the mic; it needs an APK built with `MODIFY_AUDIO_SETTINGS` (D-096), an older one says the next
    update fixes it.
 4. **A manager's phone:** ask "lah kitna kharida is mahine": kg and bill counts only, no ₹, no Excel.
 4. **Owner's switch:** Settings › Billing tools › Allow Ask on all phones off: Ask on another phone says the owner
