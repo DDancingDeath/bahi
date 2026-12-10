@@ -84,7 +84,7 @@ export function askAiSend({ lang, today, page = '', access, signal, deps } = /**
                 systemInstruction: systemPrompt({ lang, today, page, role }),
                 tools: [{ functionDeclarations: toolsFor(access) }],
                 toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
-                generationConfig: { temperature: 0, maxOutputTokens: 900 }
+                generationConfig: { temperature: 0, maxOutputTokens: 2048 }
             }, { timeout: PER_CALL_MS });
         }
         const result = await model.generateContent({ contents }, signal ? { signal } : undefined);

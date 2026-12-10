@@ -33,7 +33,7 @@ async function ensureStockCheckpoint(browser) {
 const fakeGemini = (page, routes) => page.addInitScript((r) => {
     window.__happaAskAiFake = {
         send: async (contents) => {
-            if (contents.some(c => c.role === 'function')) return { calls: [], text: JSON.stringify({ bullets: [], links: [], spoken: '' }) };
+            if (contents.some(c => c.parts?.some(p => p.functionResponse))) return { calls: [], text: JSON.stringify({ bullets: [], links: [], spoken: '' }) };
             const q = contents[0].parts[0].text.replace(/^\[Opened from: [^\]]*\] /, '');
             const route = r[q];
             return route ? { calls: [{ name: route[0], args: route[1] }], text: '' } : { calls: [], text: JSON.stringify({ bullets: ['?'], links: [] }) };

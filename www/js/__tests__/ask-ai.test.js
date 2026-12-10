@@ -8,7 +8,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { ASK_AI_MODEL, ASK_TTS_MODEL, MAX_TOOL_CALLS, PER_CALL_MS, groundAskReply, groundSpoken, isAdviceQuestion, parseAskReply, questionLang, runAskLoop, systemPrompt } from '../utils/ask-ai.js';
+import { ASK_AI_MODEL, ASK_TTS_MODEL, MAX_TOOL_CALLS, PER_CALL_MS, errorInfo, fallbackReason, groundAskReply, groundSpoken, isAdviceQuestion, parseAskReply, questionLang, runAskLoop, systemPrompt } from '../utils/ask-ai.js';
 import { ROWS_MAX, TOOL_DECLARATIONS, capResult, readPeriod, runAskTool, searchHelp, toolsFor } from '../utils/ask-tools.js';
 import { checkSentence, idOf, newEvidence, toEvidence } from '../utils/ask-grounding.js';
 import { scrubText, scrubPayload, hasContact } from '../utils/contact-scrub.js';
@@ -83,7 +83,7 @@ function scripted(steps) {
 const call = (name, args) => ({ name, args });
 const calls = (...list) => ({ calls: list });
 const reply = (bullets, links = [], spoken = '') => ({ calls: [], text: JSON.stringify({ bullets, links, spoken }) });
-const responses = (contents) => contents.filter(c => c.role === 'function').flatMap(c => c.parts.map(p => p.functionResponse.response));
+const responses = (contents) => contents.filter(c => c.parts?.some(p => p.functionResponse)).flatMap(c => c.parts.map(p => p.functionResponse.response));
 const lastResponse = (contents) => responses(contents).slice(-1)[0];
 /** A tool's result as the model would get it, with this run's evidence. */
 const asModel = (ctx, name, args, ev = newEvidence()) => ({ ev, out: toEvidence(runAskTool(ctx, name, args, ev).result, ev) });
@@ -372,6 +372,35 @@ describe('the loop', () => {
         expect(sent).not.toMatch(/House no|MG Road/);
         expect(sent).toContain('Maahi');
         expect(run.cards).toEqual([{ intent: 'sales_today' }]);
+    });
+
+    test('only user and model turns go out: tool results go back as a user turn (Gemini refuses a "function" role with 400)', async () => {
+        const { send, seen } = scripted([calls(call('todayTotal', { what: 'sales' })), reply(['done'])]);
+        await runAskLoop({ send, ctx: ctxFor(), question: "Today's sales" });
+        const last = seen[seen.length - 1];
+        expect(last.every(c => c.role === 'user' || c.role === 'model')).toBe(true);
+        expect(last[last.length - 1]).toEqual(expect.objectContaining({ role: 'user', parts: [expect.objectContaining({ functionResponse: expect.objectContaining({ name: 'todayTotal' }) })] }));
+    });
+
+    test.each([
+        [{ message: 'AI: Error fetching from https://x/v1beta/m:generateContent: [400 ] Role \'function\' is not supported. (AI/fetch-error)' }, 'rejected'],
+        [{ customErrorData: { status: 404 }, message: 'model not found' }, 'setup'],
+        [{ customErrorData: { status: 403 }, message: 'API not enabled' }, 'setup'],
+        [{ customErrorData: { status: 401 }, message: 'Firebase App Check token is invalid.' }, 'app-check'],
+        [{ message: 'AppCheck: 403 error. Attempts allowed again after 01d (appCheck/initial-throttle).' }, 'app-check'],
+        [{ customErrorData: { status: 429 }, message: '[429 ] Gemini Developer API is overloaded. GEMINI_DEVELOPER_OVERLOADED' }, 'busy'],
+        [{ customErrorData: { status: 503 }, message: 'unavailable' }, 'busy'],
+        [{ customErrorData: { status: 429 }, message: 'RESOURCE_EXHAUSTED' }, 'quota'],
+        [{ name: 'AbortError' }, 'timeout'],
+        [new Error('something else'), 'error']
+    ])('a failed call says why: %j → %s', (err, want) => {
+        expect(fallbackReason(err)).toBe(want);
+    });
+
+    test('a failure is reported with its status and reason, never contact info or the URL', () => {
+        const info = errorInfo({ code: 'fetch-error', customErrorData: { status: 400, errorDetails: [{ reason: 'BAD_ROLE' }] }, message: 'AI: Error fetching from https://firebasevertexai.googleapis.com/v1beta/x: [400 ] bad for 9876543210' });
+        expect(info).toEqual(expect.objectContaining({ status: 400, code: 'fetch-error', why: 'BAD_ROLE' }));
+        expect(info.message).not.toMatch(/9876543210|https?:/);
     });
 
     test(`at most ${MAX_TOOL_CALLS} calls, then it stops`, async () => {

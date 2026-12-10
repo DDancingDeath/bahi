@@ -61,6 +61,12 @@ the sound of your question goes to Google to be written down. It is not kept, an
 e-mail, UPI id or address from the written question before it is shown, asked or read aloud. The mic needs the
 internet and Ask allowed; the first time, the phone asks to allow the mic.
 
+**When it can't answer** it says why: no internet, today's questions used up, Google's Gemini busy (try again in a
+minute), Google's limit used up, Ask not set up for the shop, turned off by the owner, too slow, or figures that
+couldn't be checked. The owner sees the details of each failure in Diagnostics › Errors. The mic says why it can't
+start too: not allowed, no mic, the mic busy with a call or another app, or (in an Android app built before this fix)
+that the next app update fixes it.
+
 **Limits on this phone, per person.** 100 questions a day (the count shows when fewer than 15 are left), 60 voice
 calls a day (writing down a spoken question and reading an answer aloud each count one), and at most 15 requests to Gemini a minute from this phone for everything together (a question is
 2 to 4, a spoken question 1 more, a spoken answer 1). "Allow Ask on all phones" (owner, Settings › Billing tools) turns Ask off on every phone

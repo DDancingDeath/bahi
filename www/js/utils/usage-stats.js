@@ -33,7 +33,7 @@ export const USAGE_EVENTS = Object.freeze([
     'photo_weights.read', 'photo_weights.added', 'photo_weights.edited',
     'ask.cash_gap', 'ask.ai', 'ask.ai_answered', 'ask.ai_dropped', 'ask.ai_fallback', 'ask.ai_tool', 'ask.ai_slow',
     'ask.ai_fallback.offline', 'ask.ai_fallback.limit', 'ask.ai_fallback.rate', 'ask.ai_fallback.killed', 'ask.ai_fallback.settings', 'ask.ai_fallback.quota', 'ask.ai_fallback.app-check', 'ask.ai_fallback.timeout', 'ask.ai_fallback.error', 'ask.ai_fallback.grounding', 'ask.ai_fallback.call-cap', 'ask.ai_fallback.tool-errors', 'ask.ai_fallback.turns',
-    'ask.ai_fallback.unavailable', 'ask.spoken', 'ask.mic'
+    'ask.ai_fallback.unavailable', 'ask.ai_fallback.busy', 'ask.ai_fallback.setup', 'ask.ai_fallback.rejected', 'ask.spoken', 'ask.mic'
 ]);
 
 const PAGE_EVENT = /^page\.[a-z][a-z0-9-]{0,39}$/;
