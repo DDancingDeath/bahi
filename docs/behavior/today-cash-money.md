@@ -651,10 +651,10 @@ See B-INS-072 to B-INS-077.
 ## Money › Profit
 
 ### B-CASH-105 Profit headline
-- **Behavior:** **Profit (earned)** (मुनाफ़ा (कमाया)) = profit on goods − business expenses + labour cut from bills − dues written off ± payment differences (M6). It reads **Profit (earned, estimate)** while more than a little was sold beyond the recorded stock (more than ₹1,000 or 5% of the period's sales); then one closed warning "⚠ Some items sold beyond stock: Gehu, Chaval…" says how many kg and about how much profit is too high (and why the Stock check is off by another amount). Under the headline: "▲ ₹42,000 (+15%) vs Nov" (green up, red down; no % across a sign change; nothing without a baseline). Tapping the figure opens its breakdown.
+- **Behavior:** **Profit (earned)** (मुनाफ़ा (कमाया)) = profit on goods − business expenses + labour cut from bills − dues written off ± payment differences (M6). It reads **Profit (earned, estimate)** while more than a little was sold beyond the recorded stock (more than ₹1,000 or 5% of the period's sales); then the ⓘ by the headline (no warning, D-099) starts with "3 items were sold beyond stock (Gehu, Chaval, Dal), so profit may be about ₹X too high.", how many kg, why the Stock check is off by another amount when it is, and **Fix on Stock ›** (Stock › Current stock, Needs attention open), then its usual takeaways. Under the headline: "▲ ₹42,000 (+15%) vs Nov" (green up, red down; no % across a sign change; nothing without a baseline). Tapping the figure opens its breakdown.
 - **Who:** roles with Money and Profit.
-- **Status:** `Decided` (D-038, D-048, D-049, D-050).
-- **Source:** #612, #620, #622, `www/js/modules/money.js` (renderProfit, uncostedWarningHtml), `www/js/utils/finance-calc.js` (profitOf).
+- **Status:** `Decided` (D-038, D-048, D-049, D-050, D-099).
+- **Source:** #612, #620, #622, `www/js/modules/money.js` (renderProfit, uncostedTipHtml, fixOnStock), `www/js/utils/finance-calc.js` (profitOf).
 
 ### B-CASH-106 Labour counts once in profit
 - **Behavior:** Goods are costed at the bill line rate (before labour) and wages paid to labourers are a business expense, so the labour cut from the purchase bills is added back: profit's labour cost is paid − cut, counted once.
@@ -693,9 +693,9 @@ See B-INS-072 to B-INS-077.
 - **Source:** #635, `www/js/modules/money-month-snapshots.js` (buildHistory, rebuildStale).
 
 ### B-CASH-112 Stock check
-- **Behavior:** Closed by default: Stock at the start, + Purchases (at line rate), − Cost of what was sold, ± Stock corrections, = Stock at the end, each opening its breakdown; then "✓ Stock adds up", or the gap: "Off by ₹X: goods sold beyond stock (see the note above)." when the cost-not-known warning shows, else "Stock doesn't add up by ₹X: …" (more than ₹1). Then **Purchases** (after labour; ⓘ "Purchase bill totals, after the labour cut from them.").
+- **Behavior:** Closed by default: Stock at the start, + Purchases (at line rate), − Cost of what was sold, ± Stock corrections, = Stock at the end, each opening its breakdown; then "✓ Stock adds up", or the gap: "Off by ₹X: goods sold beyond stock (see ⓘ by Profit)." when the Profit ⓘ explains it (D-099), else "Stock doesn't add up by ₹X: …" (more than ₹1). Then **Purchases** (after labour; ⓘ "Purchase bill totals, after the labour cut from them.").
 - **Who:** roles with Money and Stock ₹ value.
-- **Status:** `As built` (2026-12-04 relabel).
+- **Status:** `As built` (2026-12-04 relabel; the "see ⓘ by Profit" wording D-099).
 - **Source:** `www/js/modules/money.js` (renderStockMovement, stockNoteHtml).
 
 ## Money › Spending

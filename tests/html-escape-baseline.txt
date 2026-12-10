@@ -132,7 +132,6 @@ www/js/modules/money.js: takeawayTipHtml(profitTakeaways({ profit: m.M6.total, v
 www/js/modules/money.js: takeawayTipHtml(spendingTakeaways({ business: m.M4.total, vsLastYear: vsLy, topCategory: cats[0] ? catName(cats[0].category) : null, withdra (sink via this.html)
 www/js/modules/money.js: tap ← x.card
 www/js/modules/money.js: value (sink)
-www/js/modules/money.js: warningHtml({ key: 'money-cost-unknown', id: 'moneyCostWarn', summary: esc(shown ? t('ui.money.sold_beyond_stock', { items: shown }) : t('ui (sink via this.html)
 www/js/modules/money.js: warningNotesHtml('money-cash', 'moneyCashWarn', this.caveatsHtml(m, ['M12', 'M14'])) (sink via this.html)
 www/js/modules/money.js: warningNotesHtml('money-profit', 'moneyProfitWarn', [...this.caveatsHtml(m, ['M2', 'M6'], ['uncosted']), doubtfulRatesNoticeHtml(['purchase' (sink via this.html)
 www/js/modules/money.js: warningNotesHtml('money-spend', 'moneySpendWarn', this.caveatsHtml(m, ['M4'])) (sink via this.html)
@@ -456,6 +455,8 @@ www/js/ui/finance-breakdown-sheet.js: groupOptions(b.rows) (markup via map(g => 
 www/js/ui/finance-breakdown-sheet.js: value
 www/js/ui/icons.js: name
 www/js/ui/icons.js: size ? ` ${size}` : '' ← size
+www/js/ui/info-tip.js: lead ← o.lead
+www/js/ui/info-tip.js: o (markup via infoTipHtml .lead)
 www/js/ui/last-saved.js: iconHtml (sink)
 www/js/ui/manual-reminders.js: REMINDER_PARTY_MAX
 www/js/ui/manual-reminders.js: REMINDER_TITLE_MAX

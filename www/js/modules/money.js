@@ -41,7 +41,7 @@ import { APP_IDENTITY } from '../config/app-identity.js';
 import { PrinterService } from '../services/printer.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
-import { warningHtml, warningNotesHtml } from '../ui/disclosure.js';
+import { warningNotesHtml } from '../ui/disclosure.js';
 import { expenseTypeLabelKey } from '../utils/linked-expense.js';
 import { doubtfulRatesNoticeHtml } from '../ui/doubtful-rates.js';
 import { billingSeesRates } from '../ui/rate-access.js';
@@ -699,11 +699,12 @@ export const MoneyManager = {
     },
 
     /**
-     * One collapsed "⚠ Some items sold beyond stock: Gehu, Chaval… ▾" when enough was sold beyond the recorded stock
-     * to make profit an estimate (the uncosted caveat, UNCOSTED-MATERIAL); behind the tap, by how much and, when the
-     * Stock check is off too, why its ₹ is another number.
+     * The start of the Profit ⓘ (D-099; no banner) when enough was sold beyond the recorded stock to make profit an
+     * estimate (the uncosted caveat, UNCOSTED-MATERIAL): "3 items were sold beyond stock (Gehu, Chaval, Dal), so profit
+     * may be about ₹X too high." (up to 3 names, biggest first), how many kg, why the Stock check is off by another ₹
+     * when it is, and "Fix on Stock ›" (Stock › Current stock, Needs attention open). '' without the caveat.
      */
-    uncostedWarningHtml(m) {
+    uncostedTipHtml(m) {
         const c = (m.caveats || []).find(x => x.key === 'uncosted');
         if (!c) return '';
         const hi = getLang() === 'hi';
@@ -711,14 +712,30 @@ export const MoneyManager = {
         const shown = names.slice(0, 3).join(', ') + (names.length > 3 ? '…' : '');
         const line = (text) => `<p>${esc(screenMinus(text))}</p>`;
         const gap = this.stockGap(m);
-        return warningHtml({
-            key: 'money-cost-unknown', id: 'moneyCostWarn',
-            summary: esc(shown ? t('ui.money.sold_beyond_stock', { items: shown }) : t('ui.money.cost_unknown')),
-            body: [
-                line(t(`ui.money.caveat_${caveatKey(c)}`, { qty: c.qty, amount: formatAmount(c.estimate ?? 0) })),
-                gap === null ? '' : line(t('ui.money.cost_unknown_gap', { amount: formatAmount(gap) }))
-            ].join('')
-        });
+        const known = caveatKey(c) === 'uncosted';
+        const head = names.length
+            ? line(tn(known ? 'ui.money.sold_beyond_tip' : 'ui.money.sold_beyond_tip_unknown', names.length, { items: shown, amount: formatAmount(c.estimate ?? 0) }))
+            : '';
+        const fix = routeAvailable('stock')
+            ? `<p><button type="button" class="btn btn-ghost btn-sm" data-fix-stock data-onclick="money.fixOnStock()">${esc(t('ui.money.fix_on_stock', { page: t('ui.nav.stocks') }))} ›</button></p>`
+            : '';
+        return `<div class="mp-uncosted" data-uncosted-tip>${head}`
+            + line(t(names.length ? 'ui.money.sold_beyond_kg' : `ui.money.caveat_${caveatKey(c)}`, { qty: c.qty, amount: formatAmount(c.estimate ?? 0) }))
+            + (gap === null ? '' : line(t('ui.money.cost_unknown_gap', { amount: formatAmount(gap) })))
+            + `${fix}</div>`;
+    },
+
+    /** "Fix on Stock ›" in the Profit ⓘ (D-099): Stock › Current stock with Needs attention open (items below zero). */
+    async fixOnStock() {
+        document.querySelectorAll('#money details.info-tip[open]').forEach(d => d.removeAttribute('open'));
+        const nav = window.app?.nav;
+        if (!nav) return;
+        try {
+            await nav.showTab('stock');
+            await window.app?.stock?.openAttention?.();
+        } catch (e) {
+            console.warn('Money: opening Stock failed:', e);
+        }
     },
 
     renderProfit({ m, prev, ly, b, labels, r, now }) {
@@ -741,9 +758,8 @@ export const MoneyManager = {
             driver: null,
             salesVsLastYear: change(m.M1.total, ly?.M1 ?? null),
             noSales
-        })));
-        this.html('moneyProfitCaveats', this.uncostedWarningHtml(m)
-            + warningNotesHtml('money-profit', 'moneyProfitWarn', [...this.caveatsHtml(m, ['M2', 'M6'], ['uncosted']), doubtfulRatesNoticeHtml(['purchase', 'retail', 'wholesale'].filter(k => billingSeesRates(k)))]));
+        }), this.uncostedTipHtml(m)));
+        this.html('moneyProfitCaveats', warningNotesHtml('money-profit', 'moneyProfitWarn', [...this.caveatsHtml(m, ['M2', 'M6'], ['uncosted']), doubtfulRatesNoticeHtml(['purchase', 'retail', 'wholesale'].filter(k => billingSeesRates(k)))]));
         this.html('moneySales', moneyHtml(m.M1.total, TM));
         const splitLink = routeAvailable('insights-items')
             ? ` <button type="button" class="btn btn-ghost btn-sm" data-go="insights-items" data-metric-ref="I2">${esc(t('ui.money.split_link'))} ›</button>` : '';
@@ -805,11 +821,11 @@ export const MoneyManager = {
             + this.stockNoteHtml(m));
     },
 
-    /** Under the Stock check: ✓ adds up; off by ₹X, explained in "Cost not known" above when that is shown; else a warning. */
+    /** Under the Stock check: ✓ adds up; off by ₹X, explained in the Profit ⓘ when that says so (D-099); else a warning. */
     stockNoteHtml(m) {
         const gap = this.stockGap(m);
         if (gap === null) return `<div class="notice pos ins-stock-note">${icon('check', 'i-sm')}<span class="grow"><span class="sr-only">✓ </span>${esc(t('ui.money.check_ok'))}</span></div>`;
-        // "See above" only where the profit block (and so the Cost not known warning) is shown
+        // "See ⓘ by Profit" only where the profit block (and so its ⓘ with the sold-beyond-stock note) is shown
         if (this.can('profit') && m.caveats.some(c => c.key === 'uncosted')) {
             return `<p class="ins-hint ins-stock-note ins-tap" data-breakdown="stockCheck" role="button" tabindex="0">${esc(screenMinus(t('ui.money.gap_see_cost', { amount: formatAmount(gap) })))}</p>`;
         }

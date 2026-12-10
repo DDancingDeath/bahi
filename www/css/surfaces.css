@@ -335,6 +335,15 @@ a.row:active {
   white-space: normal;
 }
 
+/* A tip with a lead (infoTipHtml lead) is in paragraphs */
+.info-pop p {
+  margin: 0 0 var(--sp-2);
+}
+
+.info-pop p:last-child {
+  margin-bottom: 0;
+}
+
 /* A panel that opens something when tapped */
 .panel-tap {
   cursor: pointer;

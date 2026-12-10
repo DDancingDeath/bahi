@@ -489,7 +489,7 @@ describe('taps, caveats and checks', () => {
         expect(document.getElementById('moneyProfitLabel').textContent).toBe('Profit (earned)');
     });
 
-    test('profit is "(estimate)" while some kg sold has no cost yet, and the reason is said once (O-18)', () => {
+    test('profit is "(estimate)" while some kg sold has no cost yet, and the reason is said once (O-18)', async () => {
         AppState.items.push({ id: 'i-dal', name: 'Dal', hindiName: 'दाल' });
         AppState.retailSalesHistory.push({ id: 'rDal', date: '2026-10-05T10:00:00', customerName: 'Ram', items: [{ itemId: 'i-dal', name: 'Dal', qty: 12, rate: 50, total: 600 }],
             total: 600, cashPayment: 600, onlinePayment: 0, dueAmount: 0, payment: { cash: 600, online: 0, due: 0, total: 600 } });
@@ -499,18 +499,42 @@ describe('taps, caveats and checks', () => {
         const text = (id) => document.getElementById(id).textContent;
         expect(text('moneyProfitLabel')).toBe('Profit (earned, estimate)');
         expect(text('moneyProfitEqLabel')).toBe('= Profit (estimate)');
-        // One collapsed "Some items sold beyond stock: Dal": the profit estimate and the Stock check's other ₹ explained inside (D-049)
-        expect(text('moneyProfitCaveats')).toMatch(/^Some items sold beyond stock: DalCost not known for 12 kg sold before it was bought; profit may be about ₹\d+ too high\.The Stock check is off by ₹\d+ for the same reason/);
-        expect(document.getElementById('moneyCostWarnBody').hidden).toBe(true);
-        expect(document.querySelectorAll('#moneyProfitCaveats .page-warning')).toHaveLength(1);
+        // No banner (D-099): the Profit ⓘ starts with the sold-beyond-stock note, the kg, the Stock check's other ₹ and Fix on Stock
+        expect(document.querySelector('#moneyProfitCaveats .page-warning')).toBeNull();
+        expect(document.getElementById('moneyCostWarnBody')).toBeNull();
+        const tip = document.querySelector('#moneyProfitTakeaway .info-tip [data-uncosted-tip]');
+        expect(tip.textContent).toMatch(/^1 item was sold beyond stock \(Dal\), so profit may be about ₹\d+ too high\.12 kg were sold before their purchase was written, so their cost is not known\.The Stock check is off by ₹\d+ for the same reason/);
+        expect(tip.querySelector('[data-fix-stock]')).toBeNull(); // no Stock page in this test's DOM
         expect(document.querySelector('#moneyStockMovement .ins-stock-note').classList.contains('warn')).toBe(false);
-        expect(text('moneyStockMovement')).toMatch(/see the note above/);
-        expect(text('moneyProfitTakeaway')).not.toMatch(/kg|cost/i);
+        expect(text('moneyStockMovement')).toMatch(/see ⓘ by Profit/);
+        // The takeaways after the note do not say the reason again (O-18)
+        const rest = [...document.querySelectorAll('#moneyProfitTakeaway .info-pop > p')].map(p => p.textContent).join(' ');
+        expect(rest).not.toMatch(/kg|cost/i);
+        const stockPage = document.body.appendChild(document.createElement('div'));
+        stockPage.id = 'stock';
+        const showTab = jest.fn(() => Promise.resolve());
+        const openAttention = jest.fn();
+        const prevApp = window.app;
+        window.app = { ...prevApp, nav: { ...prevApp?.nav, showTab }, stock: { openAttention } };
+        try {
+            MoneyManager.render();
+            const fix = document.querySelector('#moneyProfitTakeaway [data-uncosted-tip] [data-fix-stock]');
+            expect(fix.textContent).toBe('Fix on Stock ›');
+            expect(fix.getAttribute('data-onclick')).toBe('money.fixOnStock()');
+            await MoneyManager.fixOnStock();
+            expect(showTab).toHaveBeenCalledWith('stock');
+            expect(openAttention).toHaveBeenCalled();
+        } finally {
+            window.app = prevApp;
+            stockPage.remove();
+        }
         setLang('hi');
         try {
             MoneyManager.render();
             expect(text('moneyProfitLabel')).toBe('मुनाफ़ा (कमाया, अनुमान)');
             expect(text('moneyProfitEqLabel')).toBe('= मुनाफ़ा (अनुमान)');
+            expect(document.querySelector('#moneyProfitTakeaway [data-uncosted-tip]').textContent).toMatch(/^1 आइटम स्टॉक से ज़्यादा बिका \(दाल\), इसलिए मुनाफ़ा लगभग ₹\d+ ज़्यादा दिख सकता है।/);
+            expect(text('moneyStockMovement')).toMatch(/मुनाफ़े के पास ⓘ देखें/);
         } finally {
             setLang('en');
         }

@@ -285,7 +285,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   period is one row at 360 px (`.period.period-compact`: ‹ label › with the label on one line, the period menu as a calendar
   icon over its `<select>` (`.period-menu`), Compare & share as a sliders icon button); captions that only explain a figure
   (profit, cash drawer, accounts, the labour notes, a takeaway that only restates its headline, `restates`) are behind an
-  **Info tip**; goods sold beyond the recorded stock (enough to make profit an estimate) are one `warningHtml` row "⚠ Some items sold beyond stock: Gehu, Chaval…"; labour
+  **Info tip**; goods sold beyond the recorded stock (enough to make profit an estimate) are said at the start of the Profit headline's ⓘ, with **Fix on Stock ›** (D-099; `infoTipHtml(text, { lead })`), not as a warning row; labour
   day by day has no tab: it opens from Today › Labour (a ‹ bar on top) in Today's order (Deducted · Estimated pay · Paid);
   money in / out use Today's words (Total in, Total out, Net) and come first on Profit, the profit steps behind one
   `details` row (How we got here ▾); Spending's takeaways are an Info tip on "By category" (8 Dec 2026).
