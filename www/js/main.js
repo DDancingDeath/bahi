@@ -53,7 +53,8 @@ import { NotificationsManager } from './modules/notifications.js';
 import { PhoneNotify } from './modules/phone-notify.js';
 import { NotifyTests } from './modules/notify-tests.js';
 import { markStartup, noteStartup, logStartupTimings } from './utils/startup-timings.js';
-import { bootStep, hideBootSplash } from './ui/boot-splash.js';
+import { bootStep, bootProgress, bootFailed, hideBootSplash } from './ui/boot-splash.js';
+import { readStartProfile, startProfileChanged } from './utils/start-profile.js';
 
 // Import template loader utility
 import { TemplateLoader, SHELL_TEMPLATES, EAGER_PAGES } from './utils/template-loader.js';
@@ -80,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261211q-profit-oversold-tip';
+const BUILD_ID = '20261211r-boot-screen';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -89,6 +90,8 @@ console.log(
 window.__AADHAT_BUILD__ = BUILD_ID;
 // Deferred Firebase SDK + firebaseConfig.js have run before any module code.
 markStartup('sdk-and-modules-loaded');
+// The app's code loaded and runs (js/boot/boot-splash.js checks this at the page's load event, D-097)
+window.happaMainRan = true;
 // Speed check (#83): long tasks are only counted, read when Diagnostics › Status runs a check.
 startLongTaskRecorder();
 
@@ -543,8 +546,11 @@ async function initializeUserData() {
         const userId = AppState.currentUser?.uid || firebase.auth().currentUser?.uid;
         if (userId) {
             const profile = userProfile(userId);
-            let userDoc = await profile.read();
-            markStartup('profile', { fromCache: userDoc.fromCache });
+            // D-097: the phone's copy after PROFILE_SERVER_WAIT_MS; the server's copy still checks it (below)
+            const opened = await readStartProfile(profile);
+            let userDoc = opened.doc;
+            markStartup('profile', { fromCache: userDoc.fromCache, serverLater: !!opened.later });
+            bootProgress();
             // A stale offline-cache copy must not lock out a user who has since been approved
             if (!userDoc.exists || userDoc.data.status === 'pending') {
                 userDoc = await profile.read({ source: 'server' }).catch(() => userDoc);
@@ -591,6 +597,10 @@ async function initializeUserData() {
                 // #124: remember this phone; a person's first sign-in on another phone is flagged for review
                 SecurityMonitor.checkDevice(userId)
                     .catch(e => console.warn('Device check not saved:', e?.code || e));
+                // Opened with the phone's copy: the server's copy changes who this is (status, role, areas) → open again with it
+                opened.later?.then(doc => {
+                    if (AppState.currentUser?.uid === userId && startProfileChanged(userData, doc)) window.location.reload();
+                }).catch(e => console.warn('Profile not checked with the server:', e?.code || e));
             } else {
                 // User document doesn't exist
                 notShown();
@@ -642,6 +652,7 @@ async function initializeUserData() {
         }
         
         markStartup('listeners', { online: navigator.onLine });
+        bootProgress();
 
         // Notifications: the profile is loaded, so the uid is known (#12).
         const notifUid = AppState.currentUser?.uid || firebase.auth().currentUser?.uid;
@@ -876,7 +887,16 @@ document.addEventListener('DOMContentLoaded', async function() {
     await langReady;
     bootStep(t('ui.boot.starting'));
     ThemeManager.init(CHOICE_AT_LOAD);
-    await injectTemplates();
+    try {
+        await injectTemplates();
+        // A template that did not load comes back empty (TemplateLoader.loadTemplate)
+        if (!document.getElementById('authScreen')) throw new Error('login screen template not loaded');
+    } catch (e) {
+        // No login screen or app shell to show: reload once, else Try again (boot/boot-splash.js)
+        console.error('Start-up screens not loaded:', e);
+        bootFailed();
+        return;
+    }
     markStartup('shell');
     bootStep(t('ui.boot.signing_in'));
     watchSystemBars();

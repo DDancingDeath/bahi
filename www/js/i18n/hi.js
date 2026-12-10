@@ -1525,7 +1525,6 @@ export default {
     'ui.boot.signing_in': "लॉगिन जाँच रहे हैं…",
     'ui.boot.loading_data': "आपका डेटा आ रहा है…",
     'ui.boot.loading': "ऐप खुल रहा है…",
-    'ui.boot.slow': "इंटरनेट धीमा है। यह पेज खुला रखें, अभी खुल रहा है।",
     'ui.boot.retry': "फिर से कोशिश करें",
     'ui.settings.packets_above_weight_get': "इससे भारी बोरी पर मज़दूरी लगती है",
     'ui.settings.printer_connected_to': "{deviceName} से जुड़ा है",

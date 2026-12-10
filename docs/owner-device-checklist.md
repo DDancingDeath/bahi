@@ -112,8 +112,9 @@ Navigation) and once on an Android 11–14 phone, in Light and in Dark (Settings
 On the shop phone with the APK built from #519 (or the first release with it), Light and Dark.
 
 1. **Start-up:** close the app fully and open it: the Bahi splash stays until the "Loading…" screen
-   shows, with no white or blank screen between them (also in Dark). On slow data the screen says
-   "Slow internet…" and offers Try again.
+   shows, with no white or blank screen between them (also in Dark). While it opens, a page turns over
+   the logo. Only when the start is really stuck (12 s and no progress) does the screen say
+   "Slow internet…" and offer Try again; a start that failed reloads once by itself.
 2. **Phone lock:** Settings › Lock this phone, set a PIN and 2 minutes. Leave the app for 3 minutes and
    come back: the lock shows. Swipe the app away and open it again: the lock still shows. While it is
    locked, the recent apps view shows no amounts and screenshots are blocked. Five wrong PINs make it

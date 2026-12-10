@@ -10,7 +10,27 @@
         window.location.reload();
     });
 
+    // Registering checks for a new version, and a new version downloads every app file again (several MB)
+    // and then reloads the page. Started at once, that download shared the phone's connection with the
+    // start-up's own reads after every deploy (D-097): register once the start-up screen is gone, or
+    // after REGISTER_LATEST_MS at the latest, so a start that never finishes still gets a fixed version.
+    const REGISTER_LATEST_MS = 30000;
+    let registered = false;
+    const registerOnce = () => {
+        if (registered) return;
+        registered = true;
+        register();
+    };
     window.addEventListener('load', () => {
+        if (!document.getElementById('bootSplash')) {
+            registerOnce();
+            return;
+        }
+        window.addEventListener('happa:boot-done', registerOnce, { once: true });
+        setTimeout(registerOnce, REGISTER_LATEST_MS);
+    });
+
+    function register() {
         let pending;
         try {
             pending = Promise.resolve(navigator.serviceWorker.register('/service-worker.js'));
@@ -40,5 +60,5 @@
                 });
             })
             .catch(err => console.warn('[SW] Registration failed:', err));
-    });
+    }
 })();

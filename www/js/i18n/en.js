@@ -1524,7 +1524,6 @@ export default {
     'ui.boot.signing_in': "Checking sign-in…",
     'ui.boot.loading_data': "Loading your data…",
     'ui.boot.loading': "Loading…",
-    'ui.boot.slow': "Slow internet. Keep this page open, it is still loading.",
     'ui.boot.retry': "Try again",
     'ui.settings.no_devices_found': "No devices found. Make sure your printer is powered on and in pairing mode.",
     'ui.settings.packets_above_weight_get': "Packets above this weight get a labour charge",
