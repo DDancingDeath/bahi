@@ -488,8 +488,11 @@ async function auditOneDay({ fake, moment, at, label, open, cmp, unknown, T, pas
         const scr = {};
         MoneyManager.init('profit');
         Object.assign(scr, { M1_sales: shown('moneySales'), M2_cogs: shown('moneyCogs'), M6_profit: shown('moneyProfitValue'), M16_purchases: shown('moneyPurchases') });
-        const movement = [...document.querySelectorAll('#moneyStockMovement .ins-line span:last-child')].map(el => shownNumber(el.textContent));
-        const movementText = document.getElementById('moneyStockMovement')?.textContent || '';
+        // The Stock check is shown in Settings › Number checks (D-096), drawn by Money's own stockCheckHtml for Money's period
+        const stockBox = document.createElement('div');
+        stockBox.innerHTML = MoneyManager.lastSummary ? MoneyManager.stockCheckHtml(MoneyManager.lastSummary) : '';
+        const movement = [...stockBox.querySelectorAll('.ins-line span:last-child')].map(el => shownNumber(el.textContent));
+        const movementText = stockBox.textContent || '';
         MoneyManager.init('cash');
         scr.M14_net = shown('moneyNetCash');
         MoneyManager.init('spending');

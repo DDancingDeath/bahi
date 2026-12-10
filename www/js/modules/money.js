@@ -23,8 +23,8 @@ import {
 import { pickReplayBase } from '../utils/finance-calc.js';
 import { historyLoadedFrom, isFullHistoryLoaded, ensureHistoryFrom } from '../utils/history-window.js';
 import {
-    moneySummary, periodRange, comparisonRanges, change, fiscalYearLabel, periodCompare, itemSummary,
-    roundTo, sharePct, addsUp, moneyInOutByDay, salesPurchasesByDay, compareDelta, expensePer100Sales, drawerTerm, stepDayOrWeek,
+    moneySummary, periodRange, comparisonRanges, change, fiscalYearLabel, periodCompare,
+    roundTo, sharePct, moneyInOutByDay, salesPurchasesByDay, compareDelta, expensePer100Sales, drawerTerm, stepDayOrWeek,
     dayOrWeekSpan, periodHasRecords, DRAWER_MAX_AGE_DAYS
 } from '../utils/business-metrics.js';
 import { dayBars, daysMs } from '../utils/chart-window.js';
@@ -35,7 +35,7 @@ import { profitTakeaways, noSalesTakeaway, spendingTakeaways, caveatKey } from '
 import { can, canOpenSection } from '../utils/role-access.js';
 import { Exporter } from '../services/exporter.js';
 import { dataSignature } from '../utils/render-memo.js';
-import { runNumberChecks, failedChecks, overAllowance } from '../utils/number-checks.js';
+import { overAllowance } from '../utils/number-checks.js';
 import { openExternal } from '../utils/open-external.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import { PrinterService } from '../services/printer.js';
@@ -53,7 +53,7 @@ import {
 import { infoTipHtml } from '../ui/info-tip.js';
 import { createTimeChart } from '../ui/time-chart.js';
 import { spendingSplit, spendingByDay } from '../utils/spending-chart.js';
-import { esc, TM, SESSION_TTL_MS, routeAvailable, takeawayTipHtml, deltaLineHtml, deltaPillHtml } from './money-view.js';
+import { esc, TM, SESSION_TTL_MS, routeAvailable, takeawayTipHtml, takeawayText, tipWithLinkHtml, deltaLineHtml, deltaPillHtml } from './money-view.js';
 import { MoneyLabour } from './money-labour.js';
 import { MoneyWithdrawals } from './money-withdrawals.js';
 import { MoneyWorthAccounts } from './money-worth-accounts.js';
@@ -63,9 +63,9 @@ import { sessionForDate } from '../utils/cash-session.js';
 import { expectedCash } from '../utils/calc/cash.js';
 export { routeAvailable, takeawayParams, takeawayHtml, compareHtml, vsItem, barsSvg } from './money-view.js';
 
-const SECTIONS = ['profit', 'spending', 'labour', 'worth'];
-/** Money in and out is a block of Profit (F62); 'cash' (route money-cash) opens it there. */
-const sectionOf = (s) => (s === 'cash' ? 'profit' : s);
+const SECTIONS = ['profit', 'spending', 'inout', 'labour', 'worth'];
+/** Money in and out is the In & out tab's headline breakdown (F62, D-096); 'cash' (route money-cash) opens it there. */
+const sectionOf = (s) => (s === 'cash' ? 'inout' : s);
 
 const listIds = new WeakMap();
 let nextListId = 1;
@@ -93,7 +93,6 @@ export const MoneyManager = {
     building: false,
     lastSummary: null,
     summaryCache: { sig: null, map: new Map(), computed: 0 },
-    checksCache: null,
     /** Set by the first init(): a data refresh before it (the page's first open) would draw the default tab, not the route's. */
     opened: false,
 
@@ -123,9 +122,28 @@ export const MoneyManager = {
     },
 
     revealCash() {
-        const box = document.getElementById('moneyCash');
-        if (box) box.open = true;
-        box?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+        this.showBlock('moneyCash', true);
+        document.getElementById('moneyCash')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    },
+
+    /**
+     * The block a headline opens (D-096): Profit's working (moneyLadder) and In & out's Money in and out (moneyCash), shown
+     * under their headline; `open` null toggles. Every [data-toggle] naming it says whether it is open.
+     */
+    showBlock(id, open = null) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.hidden = open === null ? !el.hidden : !open;
+        document.querySelectorAll(`#money [data-toggle="${id}"]`).forEach(b => b.setAttribute('aria-expanded', String(!el.hidden)));
+    },
+
+    /** Number checks › Stock check (M17 moved there, D-096), for the period Money shows. */
+    openStockCheck() {
+        const nav = window.app?.nav;
+        if (!nav) return Promise.resolve();
+        return Promise.resolve(nav.showTab('diagnostics'))
+            .then(() => window.app?.diagnostics?.openStockCheck?.())
+            .catch(e => console.warn('Money: opening the stock check failed:', e));
     },
 
     /**
@@ -141,10 +159,13 @@ export const MoneyManager = {
             : p.gran === 'week' ? t('ui.money.tip_week', { day: formatDay(p.start, { lang: lang(), year: false }) }) : formatDay(p.start, { lang: lang() }));
         const open = (p) => (p.gran === 'month' ? this.openMonth(p.key) : this.openDays(p));
         const cashOnline = [{ id: 'cash', labelKey: 'ui.money.series_cash', color: 'wholesale' }, { id: 'online', labelKey: 'ui.money.series_online', color: 'purchase' }];
+        // A title that names the bars drawn (D-096): a bar a month, a day when zoomed into the period, a week beyond 90 days
+        const salesTitle = { titleId: 'moneySalesTitle', titleKeys: { month: 'ui.money.sales_by_month', week: 'ui.money.sales_by_week', day: 'ui.money.sales_by_day' } };
+        const flowTitle = { titleId: 'moneyFlowTitle', titleKeys: { month: 'ui.money.cash_by_month', week: 'ui.money.cash_by_week', day: 'ui.money.cash_by_day' } };
         const specs = {
             sales: {
                 id: 'moneySalesChart', kind: 'group', labelKey: 'ui.money.sales_by_month', chips: ['3m', '6m', '1y', 'all'], defaultChip: '1y',
-                minSpan: daysMs(7), date: day, onOpen: open,
+                minSpan: daysMs(7), date: day, onOpen: open, ...salesTitle,
                 series: [{ id: 'sales', labelKey: 'ui.money.series_sales', color: 'retail' }, { id: 'purchases', labelKey: 'ui.money.series_purchases', color: 'purchase' }]
             },
             profit: {
@@ -154,15 +175,16 @@ export const MoneyManager = {
             },
             in: {
                 id: 'moneyInChart', kind: 'stack', labelKey: 'ui.money.view_in', chips: ['1m', '3m', '6m', '1y', 'all'], defaultChip: '3m',
-                date: day, onOpen: open, series: cashOnline
+                date: day, onOpen: open, series: cashOnline, ...flowTitle
             },
             out: {
                 id: 'moneyOutChart', kind: 'stack', labelKey: 'ui.money.view_out', chips: ['1m', '3m', '6m', '1y', 'all'], defaultChip: '3m',
-                date: day, onOpen: open, series: cashOnline
+                date: day, onOpen: open, series: cashOnline, ...flowTitle
             },
             spend: {
                 id: 'moneySpendChart', kind: 'stack', labelKey: 'ui.money.spending_by_month', chips: ['3m', '6m', '1y', 'all'], defaultChip: '1y',
                 minSpan: daysMs(7), date: day, onOpen: open,
+                titleId: 'moneySpendTitle', titleKeys: { month: 'ui.money.spending_by_month', week: 'ui.money.spending_by_week', day: 'ui.money.spending_by_day' },
                 // Set on each render from the data (renderSpendChart): the top categories, Other, Labour, Crew pay, Personal, Withdrawals
                 series: []
             },
@@ -559,9 +581,8 @@ export const MoneyManager = {
         const ctx = { m, prev, ly, b, labels, r, now, cfg: this.cfg() };
         this.renderProfit(ctx);
         if (this.section === 'profit') this.renderProfitRows(ctx);
-        if (this.section === 'profit') this.renderCash(ctx);
+        if (this.section === 'inout') this.renderInOut(ctx);
         if (this.section === 'spending') this.renderSpending(ctx);
-        this.renderChecks(ctx);
     },
 
     /**
@@ -580,7 +601,6 @@ export const MoneyManager = {
         this.renderCompare(null, null, {});
         const m = this.summary(r, { sessions: this.sessions(r), detail: true });
         this.renderWorth({ m, now });
-        this.renderChecks({ m });
     },
 
     /** Shows the figures, or hides all of them behind the "not loaded" message. */
@@ -600,7 +620,6 @@ export const MoneyManager = {
         this.lastSummary = null;
         this.html('moneyNotLoaded', `<div class="empty"><p>${esc(t('ui.money.older_not_loaded', { period: this.periodLabel(r) }))}</p>`
             + `<button type="button" class="btn btn-tonal" data-onclick="money.loadOlder()">${esc(t('ui.money.load_older'))}</button></div>`);
-        this.html('moneyChecks', '');
     },
 
     /** A's headline figures, as figuresFor() gives them for a comparison period. */
@@ -693,6 +712,11 @@ export const MoneyManager = {
         });
     },
 
+    /** Number checks › Stock check is open to this person: owner and managers (Number checks) who see stock value. */
+    seesStockCheck() {
+        return (AppState.userRole === 'owner' || AppState.userRole === 'manager') && this.can('stockValue');
+    },
+
     /** M17's check gap, when it is more than the checks' ₹1 allowance; else null. */
     stockGap(m) {
         return m.M17 ? overAllowance(m.M17.gap) : null;
@@ -719,10 +743,13 @@ export const MoneyManager = {
         const fix = routeAvailable('stock')
             ? `<p><button type="button" class="btn btn-ghost btn-sm" data-fix-stock data-onclick="money.fixOnStock()">${esc(t('ui.money.fix_on_stock', { page: t('ui.nav.stocks') }))} ›</button></p>`
             : '';
+        // The Stock check is in Settings › Number checks (D-096), for those who open it there
+        const stockCheck = gap !== null && this.seesStockCheck()
+            ? `<p><button type="button" class="btn btn-ghost btn-sm" data-open-stock-check>${esc(t('ui.money.stock_movement'))} ›</button></p>` : '';
         return `<div class="mp-uncosted" data-uncosted-tip>${head}`
             + line(t(names.length ? 'ui.money.sold_beyond_kg' : `ui.money.caveat_${caveatKey(c)}`, { qty: c.qty, amount: formatAmount(c.estimate ?? 0) }))
             + (gap === null ? '' : line(t('ui.money.cost_unknown_gap', { amount: formatAmount(gap) })))
-            + `${fix}</div>`;
+            + `${fix}${stockCheck}</div>`;
     },
 
     /** "Fix on Stock ›" in the Profit ⓘ (D-099): Stock › Current stock with Needs attention open (items below zero). */
@@ -753,12 +780,16 @@ export const MoneyManager = {
             count: m.M1.count, day: !!r.day, week: !!r.week,
             month: r.month ? formatMonth(r.from, { lang: getLang() }) : null, ongoing: r.to > now.getTime()
         });
-        this.html('moneyProfitTakeaway', takeawayTipHtml(profitTakeaways({
+        const said = profitTakeaways({
             profit: m.M6.total, vsLastYear: vsLy, vsPrevious: vsPrev, lastYearLabel: labels.ly, previousLabel: labels.prev,
             driver: null,
             salesVsLastYear: change(m.M1.total, ly?.M1 ?? null),
             noSales
-        }), this.uncostedTipHtml(m)));
+        });
+        // The headline's ⓘ (D-099, D-096): the sold-beyond-stock note first, then the takeaways and how profit is counted,
+        // then "How profit is worked out ›", which opens the working under the headline
+        this.html('moneyProfitTakeaway', tipWithLinkHtml([takeawayText(said), t('ui.money.profit_caption_tip')].filter(Boolean).join(' '),
+            { label: t('ui.money.how_profit_worked'), reveal: 'moneyLadder', lead: this.uncostedTipHtml(m) }));
         this.html('moneyProfitCaveats', warningNotesHtml('money-profit', 'moneyProfitWarn', [...this.caveatsHtml(m, ['M2', 'M6'], ['uncosted']), doubtfulRatesNoticeHtml(['purchase', 'retail', 'wholesale'].filter(k => billingSeesRates(k)))]));
         this.html('moneySales', moneyHtml(m.M1.total, TM));
         const splitLink = routeAvailable('insights-items')
@@ -773,9 +804,9 @@ export const MoneyManager = {
         if (diffsRow) diffsRow.hidden = !m.M27;
         this.html('moneyBadDebts', moneyHtml(m.M5, TM));
         this.html('moneyProfitTerm', moneyHtml(m.M6.total, TM));
-        this.html('moneyPurchases', `${moneyHtml(m.M16.total, TM)}${esc(` · ${tn('ui.money.bills', m.M16.count)}`)}`);
-        this.renderStockMovement(m);
-        if (onProfit) this.renderTrendCharts(m, r, now);
+        // Without the profit switch the headline (and so its tap) is hidden: the working's other rows stay shown (D-096)
+        if (!this.can('profit')) this.showBlock('moneyLadder', true);
+        if (onProfit) this.renderTrendCharts(m, r, now, { profit: true });
     },
 
     /**
@@ -789,16 +820,15 @@ export const MoneyManager = {
     },
 
     /**
-     * Profit's rows (D-050): Sales, Purchases, Business expenses and Money in − out, each with its ▲▼ against the
-     * baseline (none when it has no figures). A row opens its breakdown.
+     * Profit's rows (D-050): Sales, Purchases and Business expenses, each with its ▲▼ against the baseline (none when it
+     * has no figures). A row opens its breakdown. Money in − out is the In & out tab's headline (D-096).
      */
     renderProfitRows({ m, prev, ly, b, labels }) {
         const base = this.baseline({ prev, ly, b, labels }).fig;
         const rows = [
             { id: 'M1', key: 'ui.money.sales', value: m.M1.total, card: 'sales', tone: 1 },
-            { id: 'M16', key: 'ui.money.bought_after_labour', value: m.M16.total, card: null, tone: 0 },
-            { id: 'M4', key: 'ui.money.business_expenses', value: m.M4.total, card: 'business', tone: -1 },
-            { id: 'M14', key: 'ui.cmp.row_M14', value: m.M14, card: 'netCash', tone: 1, sub: t('ui.money.cash_bank_sub'), tip: t('ui.money.cash_change_tip'), elId: 'moneyNetCash' }
+            { id: 'M16', key: 'ui.money.bought_after_labour', value: m.M16.total, card: null, tone: 0, tip: t('ui.money.purchases_tip'), elId: 'moneyPurchases' },
+            { id: 'M4', key: 'ui.money.business_expenses', value: m.M4.total, card: 'business', tone: -1 }
         ];
         this.html('moneyProfitRows', rows.map(x => {
             const tap = x.card ? ` ins-tap" data-breakdown="${x.card}" role="button" tabindex="0` : '';
@@ -809,19 +839,27 @@ export const MoneyManager = {
         }).join(''));
     },
 
-    renderStockMovement(m) {
-        const s = m.M17;
-        if (!s) { this.html('moneyStockMovement', `<p class="empty">${esc(t('ui.money.caveat_history'))}</p>`); return; }
+    /**
+     * Stock check (M17), shown in Settings › Number checks since D-096: opening stock + bought − cost of what was sold ±
+     * corrections = closing, the note under it, and Purchases (M16) with its ⓘ. Rows open their breakdowns
+     * (`data-breakdown`, openBreakdown). Markup only.
+     */
+    stockCheckHtml(m) {
+        const s = m?.M17;
+        const purchases = `<div class="row"><span class="row-main"><span>${esc(t('ui.money.bought_after_labour'))}</span> ${infoTipHtml(t('ui.money.purchases_tip'))}</span>`
+            + `<span class="row-amt" data-metric-ref="M16">${moneyHtml(m.M16.total, TM)}${esc(` · ${tn('ui.money.bills', m.M16.count)}`)}</span></div>`;
+        if (!s) return `<p class="empty">${esc(t('ui.money.caveat_history'))}</p>${purchases}`;
         const row = (k, v, card) => `<div class="row ins-line ins-tap" data-breakdown="${card}" role="button" tabindex="0"><span class="row-main">${esc(t(k))}</span><span class="row-amt">${esc(moneyText(v, 'signed'))}</span></div>`;
-        this.html('moneyStockMovement', row('ui.money.opening_stock', s.opening, 'stockOpening')
+        return row('ui.money.opening_stock', s.opening, 'stockOpening')
             + row('ui.money.plus_bought', s.purchases, 'stockPurchases')
             + row('ui.money.cogs_minus', s.cogs, 'cogs')
             + row('ui.money.corrections', s.adjustments, 'stockAdjustments')
             + row('ui.money.closing_stock', s.closing, 'stockClosing')
-            + this.stockNoteHtml(m));
+            + this.stockNoteHtml(m)
+            + purchases;
     },
 
-    /** Under the Stock check: ✓ adds up; off by ₹X, explained in the Profit ⓘ when that says so (D-099); else a warning. */
+    /** Under the Stock check: ✓ adds up; off by ₹X, explained in the Profit ⓘ when that says so (D-099); else a warning (shown in Number checks, D-096). */
     stockNoteHtml(m) {
         const gap = this.stockGap(m);
         if (gap === null) return `<div class="notice pos ins-stock-note">${icon('check', 'i-sm')}<span class="grow"><span class="sr-only">✓ </span>${esc(t('ui.money.check_ok'))}</span></div>`;
@@ -833,11 +871,11 @@ export const MoneyManager = {
     },
 
     /**
-     * The Profit tab's two chart cards (D-050, D-065): Profit by month (M11, last year's month beside it), then Sales &
-     * purchases by month (M1, M16 a month; a day each when zoomed into the period), from the loaded months and the month
-     * snapshots (2 years back); a bar's "Open ›" opens that month or day.
+     * The month charts (D-050, D-065): Profit's Profit by month (M11, last year's month beside it) and In & out's Sales &
+     * purchases (M1, M16 a month; a day each when zoomed into the period; D-096), from the loaded months and the month
+     * snapshots (2 years back); a bar's "Open ›" opens that month or day. Both tabs get the Build month history prompt.
      */
-    renderTrendCharts(m, r, now) {
+    renderTrendCharts(m, r, now, { profit = false, sales = false } = {}) {
         const keys = lastMonthKeys(now.getTime(), 25);
         const current = monthKeyOf(now.getTime());
         const figs = (k) => {
@@ -855,12 +893,14 @@ export const MoneyManager = {
         const month = (fn) => keys.map((k, i) => ({ key: k, ...monthBounds(k), gran: 'month', values: fn(all[i], k) }))
             .map(({ from, to, ...p }) => ({ ...p, start: from, end: to }))
             .filter((p, i) => first !== -1 && i >= first);
-        this.chart('sales').setData({
-            points: month(f => ({ sales: num(f?.M1), purchases: num(f?.M16) })),
-            fine: dayBars(r.from, endUpToNow(r.to, now), (ks) => salesPurchasesByDay(m.detail, ks)),
-            now: now.getTime()
-        });
-        if (this.can('profit')) {
+        if (sales) {
+            this.chart('sales').setData({
+                points: month(f => ({ sales: num(f?.M1), purchases: num(f?.M16) })),
+                fine: dayBars(r.from, endUpToNow(r.to, now), (ks) => salesPurchasesByDay(m.detail, ks)),
+                now: now.getTime()
+            });
+        }
+        if (profit && this.can('profit')) {
             this.chart('profit').setData({ points: month((f, k) => ({ profit: num(f?.M6), ly: num(figuresFromSnapshot(this.snapshots[lyKey(k)])?.M6) })), now: now.getTime() });
         }
         this.syncViews();
@@ -871,16 +911,27 @@ export const MoneyManager = {
         const canBuild = this.writesSnapshots();
         // M2: months saved by an older calculation are not shown; the owner rebuilds them (and the rate history's carried month) in one tap
         const outdated = [...keys, ...keys.map(lyKey), ...cmpKeys].some(k => isOutdated(this.snapshots[k]));
+        const build = (html) => ['moneyProfitBuild', 'moneyBuildHistory'].forEach(id => this.html(id, html));
         if (outdated && canBuild && AppState.userRole === 'owner') {
-            this.html('moneyBuildHistory', `<button type="button" class="btn btn-ghost btn-sm" data-rebuild-history ${this.building ? 'disabled' : ''} data-onclick="money.buildHistory()">${esc(t(this.building ? 'ui.money.building' : 'ui.money.rebuild_history'))}</button>${infoTipHtml(t('ui.money.rebuild_history_help'))}`);
+            build(`<button type="button" class="btn btn-ghost btn-sm" data-rebuild-history ${this.building ? 'disabled' : ''} data-onclick="money.buildHistory()">${esc(t(this.building ? 'ui.money.building' : 'ui.money.rebuild_history'))}</button>${infoTipHtml(t('ui.money.rebuild_history_help'))}`);
             return;
         }
-        this.html('moneyBuildHistory', (missing || stale) && canBuild
+        build((missing || stale) && canBuild
             ? `${infoTipHtml(t(stale ? 'ui.money.stale_hint' : 'ui.money.build_hint'))}<button type="button" class="btn btn-sm" ${this.building ? 'disabled' : ''} data-onclick="money.buildHistory()">${esc(t(this.building ? 'ui.money.building' : 'ui.money.build_history'))}</button>`
             : '');
     },
 
-    renderCash({ m, r, now }) {
+    /**
+     * In & out (D-096): Money in − out (M14, "cash + bank") with its ▲▼ against Profit's baseline (CMP-BASE); a tap, or
+     * "Money in and out ›" in its ⓘ, opens Money in (M12) and Money out (M13) under it. Then Money in and out by day
+     * (Out | In) and Sales & purchases with Build month history.
+     */
+    renderInOut({ m, prev, ly, b, labels, r, now }) {
+        const base = this.baseline({ prev, ly, b, labels });
+        this.html('moneyNetCash', moneyHtml(m.M14, TM));
+        this.html('moneyNetCashTerm', moneyHtml(m.M14, TM));
+        this.html('moneyNetCashCompare', deltaLineHtml(compareDelta(m.M14, base.fig?.M14), base.label));
+        this.html('moneyNetCashTip', tipWithLinkHtml(t('ui.money.cash_change_tip'), { label: t('ui.money.money_in_out'), reveal: 'moneyCash' }));
         this.html('moneyCashCaveats', warningNotesHtml('money-cash', 'moneyCashWarn', this.caveatsHtml(m, ['M12', 'M14'])));
         this.html('moneyIn', moneyHtml(m.M12.total, TM));
         this.html('moneyOut', moneyHtml(m.M13.total, TM));
@@ -891,6 +942,7 @@ export const MoneyManager = {
         this.chart('in').setData({ points: side('inCash', 'inOnline'), now: now.getTime() });
         this.chart('out').setData({ points: side('outCash', 'outOnline'), now: now.getTime() });
         this.syncViews();
+        this.renderTrendCharts(m, r, now, { sales: true });
     },
 
     renderSpending({ m, prev, ly, b, labels, r, now }) {
@@ -970,31 +1022,6 @@ export const MoneyManager = {
         });
     },
 
-    /**
-     * The check line says what Diagnostics › Number checks says (and, through its daily flags, Today's Day report):
-     * the same checks (runNumberChecks) with the same ₹1 allowance, plus AC10 (items add up to sales).
-     */
-    renderChecks({ m }) {
-        const okItems = addsUp(itemSummary(m), 'sales', m.M1.total);
-        const ok = okItems && !failedChecks(this.numberChecks()).length;
-        this.html('moneyChecks', `<button type="button" class="notice ins-checkline ${ok ? 'pos ok' : 'warn'}" data-go="diagnostics">${ok ? icon('check', 'i-sm') : icon('triangle', 'i-sm')}<span class="grow"><span class="sr-only">${ok ? '✓' : '⚠'} </span>${esc(t(ok ? 'ui.money.checks_ok' : 'ui.money.checks_warn'))}</span></button>`);
-    },
-
-    /** runNumberChecks on the loaded data, once per data change (no drawer session: AC6 is Today › Cash's). */
-    numberChecks() {
-        const sig = dataSignature();
-        if (this.checksCache?.sig !== sig) {
-            this.checksCache = {
-                sig,
-                results: runNumberChecks({
-                    items: AppState.items || [], purchases: AppState.purchaseHistory || [], wholesaleSales: AppState.salesHistory || [],
-                    retailSales: AppState.retailSalesHistory || [], stockAdjustments: AppState.stockAdjustments || []
-                }, { fullHistory: isFullHistoryLoaded() })
-            };
-        }
-        return this.checksCache.results;
-    },
-
     // ---- taps
 
     setupTaps() {
@@ -1003,8 +1030,21 @@ export const MoneyManager = {
         page.dataset.taps = '1';
         const handler = (e) => {
             if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+            // "How profit is worked out ›" / "Money in and out ›" in a headline's ⓘ: closes the note, opens the block under it
+            const reveal = e.target.closest('[data-reveal]');
+            if (reveal && e.type === 'click') {
+                reveal.closest('details')?.removeAttribute('open');
+                this.showBlock(reveal.dataset.reveal, true);
+                document.getElementById(reveal.dataset.reveal)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+                return;
+            }
+            // "Stock check ›" in the Profit ⓘ: Number checks › Stock check (D-096)
+            const stockLink = e.target.closest('[data-open-stock-check]');
+            if (stockLink && e.type === 'click') { stockLink.closest('details')?.removeAttribute('open'); this.openStockCheck(); return; }
             // An ⓘ in a row opens its note, not the row
             if (e.target.closest('.info-tip')) return;
+            const toggle = e.target.closest('[data-toggle]');
+            if (toggle) { if (e.type === 'click') this.showBlock(toggle.dataset.toggle); return; }
             const go = e.target.closest('[data-go]');
             if (go) { e.preventDefault(); window.app?.nav?.showTab(go.dataset.go); return; }
             if (e.target.closest('[data-open-accounts]')) { this.openAccountsBox(true); return; }

@@ -123,16 +123,19 @@ describe('figures on screen == oracle (this month)', () => {
         const tip = MoneyManager.chart('in').tipModel(day);
         expect(tip.lines).toEqual([`Cash ${moneyText(day.values.cash, 'signed')}`, `Online / UPI ${moneyText(day.values.online, 'signed')}`,
             `Total ${moneyText(Math.round((day.values.cash + day.values.online) * 100) / 100, 'signed')}`]);
-        expect(document.getElementById('moneyCash').open).toBe(true);
+        // money-cash opens In & out with Money in and out open under its headline
+        expect(MoneyManager.section).toBe('inout');
+        expect(document.getElementById('moneyCash').hidden).toBe(false);
+        expect(document.querySelector('[data-toggle="moneyCash"]').getAttribute('aria-expanded')).toBe('true');
     });
 
-    test('one Cash home (F62): no Cash tab; Profit shows money in and out with a link to Today › Cash; money-cash opens it there', () => {
+    test('one Cash home (F62): no Cash tab; In & out shows money in and out with a link to Today › Cash; money-cash opens it there', () => {
         expect(document.querySelector('#money [data-money-section="cash"]')).toBeNull();
         expect(document.querySelector('#money [data-money-pane="cash"]')).toBeNull();
-        MoneyManager.init('profit');
+        MoneyManager.init('inout');
         const w = O.metrics(data, OCT);
         const block = document.getElementById('moneyCash');
-        expect(block.closest('[data-money-pane]').dataset.moneyPane).toBe('profit');
+        expect(block.closest('[data-money-pane]').dataset.moneyPane).toBe('inout');
         expect(shown('moneyNetCash')).toBe(rupee(w.M14_net));
         expect(shown('moneyIn')).toBe(rupee(w.M12_inCash + w.M12_inOnline));
         expect(block.querySelector('[data-go="day-cash"]')).not.toBeNull();
@@ -142,17 +145,72 @@ describe('figures on screen == oracle (this month)', () => {
         block.scrollIntoView = scroll;
         MoneyManager.setSection('spending');
         MoneyManager.setSection('cash');
-        expect(MoneyManager.section).toBe('profit');
-        expect(document.getElementById('moneyProfit').hidden).toBe(false);
+        expect(MoneyManager.section).toBe('inout');
+        expect(document.getElementById('moneyInOut').hidden).toBe(false);
+        expect(block.hidden).toBe(false);
         expect(scroll).toHaveBeenCalled();
     });
 
-    test('tabs are Worth · Profit · Spending; Worth opens first, a route opens its tab, the last tab is kept', () => {
+    test('In & out (D-096): Money in − out is the headline; a tap on it, or its ⓘ link, opens Money in and out; Profit keeps only profit', () => {
+        MoneyManager.init('inout');
+        const w = O.metrics(data, OCT);
+        const pane = document.getElementById('moneyInOut');
+        expect(pane.querySelector('.hero #moneyNetCash')).not.toBeNull();
+        expect(shown('moneyNetCash')).toBe(rupee(w.M14_net));
+        expect(shown('moneyNetCashTerm')).toBe(rupee(w.M14_net));
+        expect(pane.querySelector('.hero').textContent).toContain('cash + bank');
+        // Order: headline, Money in and out (closed), the day chart, then Sales & purchases with Build month history
+        const order = ['moneyNetCash', 'moneyCash', 'moneyOutChart', 'moneySalesChart', 'moneyBuildHistory'].map(id => document.getElementById(id));
+        order.slice(1).forEach((el, i) => expect(order[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+        const block = document.getElementById('moneyCash');
+        expect(block.hidden).toBe(true);
+        const head = pane.querySelector('[data-toggle="moneyCash"]');
+        head.click();
+        expect(block.hidden).toBe(false);
+        expect(head.getAttribute('aria-expanded')).toBe('true');
+        head.click();
+        expect(block.hidden).toBe(true);
+        const tip = document.getElementById('moneyNetCashTip');
+        expect(tip.textContent).toContain(t('ui.money.cash_change_tip'));
+        tip.querySelector('details').open = true;
+        tip.querySelector('[data-reveal="moneyCash"]').click();
+        expect(block.hidden).toBe(false);
+        expect(tip.querySelector('details').open).toBe(false);
+        // Profit: no Money in − out row, no Money in and out, no in/out or sales charts
+        const profit = document.getElementById('moneyProfit');
+        MoneyManager.setSection('profit');
+        expect(profit.querySelector('[data-cmp-row="M14"], #moneyNetCash, #moneyCash, #moneyOutChart, #moneySalesChart')).toBeNull();
+        expect([...profit.querySelectorAll('[data-cmp-row]')].map(r => r.dataset.cmpRow)).toEqual(['M1', 'M16', 'M4']);
+        expect(profit.querySelector('#moneyProfitChart')).not.toBeNull();
+    });
+
+    test('Profit (D-096): a tap on the headline, or "How profit is worked out ›" in its ⓘ, opens the working; no How we got here, Stock check or check line', () => {
+        MoneyManager.init('profit');
+        const profit = document.getElementById('moneyProfit');
+        expect(profit.querySelector('details#moneyLadder, #moneyStockCheck, #moneyStockMovement')).toBeNull();
+        expect(document.getElementById('moneyChecks')).toBeNull();
+        expect(profit.textContent).not.toContain('How we got here');
+        const ladder = document.getElementById('moneyLadder');
+        expect(ladder.hidden).toBe(true);
+        // The working comes right under the headline, before the rows
+        expect(profit.querySelector('.hero').nextElementSibling).toBe(ladder);
+        profit.querySelector('[data-toggle="moneyLadder"]').click();
+        expect(ladder.hidden).toBe(false);
+        expect(shown('moneyProfitTerm')).toBe(shown('moneyProfitValue'));
+        profit.querySelector('[data-toggle="moneyLadder"]').click();
+        expect(ladder.hidden).toBe(true);
+        const link = document.querySelector('#moneyProfitTakeaway [data-reveal="moneyLadder"]');
+        expect(link.textContent).toContain('How profit is worked out');
+        link.click();
+        expect(ladder.hidden).toBe(false);
+    });
+
+    test('tabs are Worth · Profit · Spending · In & out; Worth opens first, a route opens its tab, the last tab is kept', () => {
         const tabs = () => [...document.querySelectorAll('#money [data-money-section]')];
-        expect(tabs().map(b => b.dataset.moneySection)).toEqual(['worth', 'profit', 'spending']);
+        expect(tabs().map(b => b.dataset.moneySection)).toEqual(['worth', 'profit', 'spending', 'inout']);
         setLang('hi');
         try {
-            expect(tabs().map(b => t(b.dataset.i18n))).toEqual(['कुल पूंजी', 'मुनाफ़ा', 'खर्च']);
+            expect(tabs().map(b => t(b.dataset.i18n))).toEqual(['कुल पूंजी', 'मुनाफ़ा', 'खर्च', 'आया-गया']);
         } finally { setLang('en'); }
         expect(FIRST_SECTION).toBe('worth');
         MoneyManager.section = FIRST_SECTION;
@@ -171,6 +229,12 @@ describe('figures on screen == oracle (this month)', () => {
         expect(MoneyManager.section).toBe('profit');
         MoneyManager.init('spending');
         expect(document.getElementById('moneySpending').hidden).toBe(false);
+        MoneyManager.init('inout');
+        expect(document.getElementById('moneyInOut').hidden).toBe(false);
+        expect(document.getElementById('moneyProfit').hidden).toBe(true);
+        expect(document.getElementById('moneyPeriodBar').hidden).toBe(false);
+        MoneyManager.init();
+        expect(MoneyManager.section).toBe('inout');
     });
 
     test('Spending section: M4, M8, M9, M10 and categories adding up to M4', () => {
@@ -263,7 +327,7 @@ describe('comparisons and takeaways', () => {
         // Last year not loaded, no snapshot: Profit compares with the previous period, the same days of last month (D-050)
         const line = () => document.getElementById('moneyProfitCompare').textContent;
         expect(line()).toMatch(/^[▲▼＝] ₹[\d,]+( \([+−]\d+%\))? vs 1–21 Sep$/);
-        expect(document.querySelectorAll('#moneyProfitRows [data-cmp-delta]').length).toBe(4);
+        expect(document.querySelectorAll('#moneyProfitRows [data-cmp-delta]').length).toBe(3);
         setLang('hi');
         try {
             MoneyManager.render();
@@ -357,7 +421,10 @@ describe('comparisons and takeaways', () => {
         expect(document.getElementById('moneyCmpCard').hidden).toBe(true);
         expect(document.querySelector('#money table.ins-cmp-table, #moneyProfit table')).toBeNull();
         expect(document.getElementById('moneyProfitCompare').textContent).toMatch(/ vs Sep 2026$/);
-        expect([...document.querySelectorAll('#moneyProfitRows [data-cmp-row]')].map(r => r.dataset.cmpRow)).toEqual(['M1', 'M16', 'M4', 'M14']);
+        expect([...document.querySelectorAll('#moneyProfitRows [data-cmp-row]')].map(r => r.dataset.cmpRow)).toEqual(['M1', 'M16', 'M4']);
+        // In & out's headline compares with the same baseline (D-096)
+        MoneyManager.setSection('inout');
+        expect(document.getElementById('moneyNetCashCompare').textContent).toMatch(/ vs Sep 2026$/);
         for (const section of ['spending', 'worth']) {
             MoneyManager.setSection(section);
             expect(document.getElementById('moneyCmpCard').hidden).toBe(true);
@@ -484,7 +551,9 @@ describe('taps, caveats and checks', () => {
         jest.spyOn(FirebaseService, 'getStockCheckpointState').mockReturnValue(null);
         MoneyManager.init('profit');
         expect(document.getElementById('moneyProfitValue').textContent).toBe('—');
-        expect(document.getElementById('moneyProfitTakeaway').textContent).toBe('');
+        // No takeaway: the ⓘ says how profit is counted, then links to the working
+        expect(document.querySelector('#moneyProfitTakeaway .info-pop-text').textContent).toBe(t('ui.money.profit_caption_tip'));
+        expect(document.querySelector('#moneyProfitTakeaway [data-reveal]').textContent).toBe('How profit is worked out ›');
         expect(document.getElementById('moneyProfitCaveats').textContent).toMatch(/Cost not known: .*Build month history/);
         expect(document.getElementById('moneyProfitLabel').textContent).toBe('Profit (earned)');
     });
@@ -505,8 +574,18 @@ describe('taps, caveats and checks', () => {
         const tip = document.querySelector('#moneyProfitTakeaway .info-tip [data-uncosted-tip]');
         expect(tip.textContent).toMatch(/^1 item was sold beyond stock \(Dal\), so profit may be about ₹\d+ too high\.12 kg were sold before their purchase was written, so their cost is not known\.The Stock check is off by ₹\d+ for the same reason/);
         expect(tip.querySelector('[data-fix-stock]')).toBeNull(); // no Stock page in this test's DOM
-        expect(document.querySelector('#moneyStockMovement .ins-stock-note').classList.contains('warn')).toBe(false);
-        expect(text('moneyStockMovement')).toMatch(/see ⓘ by Profit/);
+        // The Stock check is in Number checks (D-096): its note points to this ⓘ, and the note links to it
+        const stock = document.createElement('div');
+        stock.innerHTML = MoneyManager.stockCheckHtml(MoneyManager.lastSummary);
+        expect(stock.querySelector('.ins-stock-note').classList.contains('warn')).toBe(false);
+        expect(stock.textContent).toMatch(/see ⓘ by Profit/);
+        expect(tip.querySelector('[data-open-stock-check]').textContent).toBe('Stock check ›');
+        const open = jest.spyOn(MoneyManager, 'openStockCheck').mockResolvedValue();
+        tip.querySelector('[data-open-stock-check]').click();
+        expect(open).toHaveBeenCalled();
+        open.mockRestore();
+        // After the note: the takeaways and how profit is counted, then the link to the working (D-096)
+        expect(document.querySelector('#moneyProfitTakeaway .info-pop > [data-reveal="moneyLadder"]')).not.toBeNull();
         // The takeaways after the note do not say the reason again (O-18)
         const rest = [...document.querySelectorAll('#moneyProfitTakeaway .info-pop > p')].map(p => p.textContent).join(' ');
         expect(rest).not.toMatch(/kg|cost/i);
@@ -534,7 +613,9 @@ describe('taps, caveats and checks', () => {
             expect(text('moneyProfitLabel')).toBe('मुनाफ़ा (कमाया, अनुमान)');
             expect(text('moneyProfitEqLabel')).toBe('= मुनाफ़ा (अनुमान)');
             expect(document.querySelector('#moneyProfitTakeaway [data-uncosted-tip]').textContent).toMatch(/^1 आइटम स्टॉक से ज़्यादा बिका \(दाल\), इसलिए मुनाफ़ा लगभग ₹\d+ ज़्यादा दिख सकता है।/);
-            expect(text('moneyStockMovement')).toMatch(/मुनाफ़े के पास ⓘ देखें/);
+            const stockHi = document.createElement('div');
+            stockHi.innerHTML = MoneyManager.stockCheckHtml(MoneyManager.lastSummary);
+            expect(stockHi.textContent).toMatch(/मुनाफ़े के पास ⓘ देखें/);
         } finally {
             setLang('en');
         }
@@ -575,7 +656,6 @@ describe('taps, caveats and checks', () => {
             expect(document.getElementById('moneyBody').hidden).toBe(true);
             expect(document.getElementById('moneyNotLoaded').hidden).toBe(false);
             expect(document.getElementById('moneyNotLoaded').textContent).toMatch(/not loaded/);
-            expect(document.getElementById('moneyChecks').textContent).toBe('');
             expect(visibleRupees()).toEqual([]);
             MoneyManager.step(1);
             expect(document.getElementById('moneyBody').hidden).toBe(false);
@@ -583,33 +663,59 @@ describe('taps, caveats and checks', () => {
         }
     });
 
-    test('the checks line says the page adds up', () => {
-        MoneyManager.init('profit');
-        expect(document.getElementById('moneyChecks').textContent).toMatch(/Numbers match/);
-    });
-
-    test('the checks line says what Number checks says, the source of the Day report\'s flags, with its ₹1 allowance', () => {
+    test('no check line on Money (D-096): when Number checks fails, Money shows no banner; Number checks keeps its own status', () => {
         const run = () => runNumberChecks({
             items: AppState.items, purchases: AppState.purchaseHistory, wholesaleSales: AppState.salesHistory,
             retailSales: AppState.retailSalesHistory, stockAdjustments: AppState.stockAdjustments
         });
-        const line = () => document.getElementById('moneyChecks').textContent;
+        const line = () => document.getElementById('money').textContent;
         const setDue = (due) => {
             AppState.retailSalesHistory = AppState.retailSalesHistory.map(b => (b.id === 'r1' ? { ...b, payment: { ...b.payment, due } } : b));
         };
         setDue(250.5);
         MoneyManager.init('profit');
         expect(numberCheckFlags(run(), NOW)).toEqual([]);
-        expect(line()).toMatch(/Numbers match/);
+        expect(line()).not.toMatch(/Numbers match/);
         // ₹5 off the bill total: Number checks fails AC2 and files a flag for Today's Day report; the line agrees
         setDue(255);
         MoneyManager.render();
         expect(numberCheckFlags(run(), NOW).map(f => f.type)).toEqual(['numcheck-ac2']);
-        expect(line()).toMatch(/don't add up/);
+        expect(line()).not.toMatch(/don't add up|Number checks/);
+        expect(document.querySelector('#money [data-go="diagnostics"]')).toBeNull();
+    });
+
+    test('Number checks › Stock check (D-096): Money\'s Stock check for Money\'s period, for the owner and managers who see stock value', async () => {
+        const { DiagnosticsManager } = await import('../modules/diagnostics.js');
+        document.body.insertAdjacentHTML('beforeend', fs.readFileSync(path.join(ROOT, 'www/templates/diagnostics.html'), 'utf8'));
+        MoneyManager.init('profit');
+        const card = document.getElementById('diagStockCheck');
+        const show = async () => { DiagnosticsManager.activeTab = 'numbers'; DiagnosticsManager.renderNumberChecks(); await DiagnosticsManager.renderStockCheck(); };
+        await show();
+        expect(card.hidden).toBe(false);
+        const m = MoneyManager.summary(MoneyManager.range());
+        const rows = [...card.querySelectorAll('#diagStockMovement .ins-line')];
+        expect(rows.map(r => r.dataset.breakdown)).toEqual(['stockOpening', 'stockPurchases', 'cogs', 'stockAdjustments', 'stockClosing']);
+        expect(rows[0].querySelector('.row-amt').textContent).toBe(moneyText(m.M17.opening, 'signed'));
+        expect(rows[4].querySelector('.row-amt').textContent).toBe(moneyText(m.M17.closing, 'signed'));
+        expect(card.querySelector('.ins-stock-note')).not.toBeNull();
+        expect(card.textContent).toContain('Purchases');
+        expect(document.getElementById('diagStockPeriod').textContent).toContain('1–21 Oct 2026');
+        const open = jest.spyOn(FinanceBreakdownSheet, 'open').mockImplementation(() => {});
+        rows[0].click();
+        expect(open.mock.calls[0][0]).toBe('stockOpening');
+        // Another Diagnostics tab hides it; a manager sees it; a manager without stock value does not
+        await DiagnosticsManager.showTab('status').catch(() => {});
+        expect(card.hidden).toBe(true);
+        AppState.userRole = 'manager';
+        await show();
+        expect(card.hidden).toBe(false);
+        AppState.settings = { roleAccess: { manager: { stockValue: false } } };
+        await show();
+        expect(card.hidden).toBe(true);
     });
 
     test('charts (D-050): a day bar and a month bar say their figures and "Open ›" opens that day or month', () => {
-        MoneyManager.init('profit');
+        MoneyManager.init('inout');
         const inChart = MoneyManager.chart('in');
         const day = inChart.data.points.find(p => p.key === '2026-10-05');
         expect(inChart.tipModel(day).date).toBe(formatDay('2026-10-05'));
@@ -617,18 +723,21 @@ describe('taps, caveats and checks', () => {
         expect(getInsightsContext().preset).toBe('range:2026-10-05:2026-10-05');
         expect(document.getElementById('moneyPeriodLabel').textContent).toMatch(/5 Oct/);
         setInsightsContext({ preset: 'this-month' });
-        // Two cards (D-065): Profit by month first, then Sales & purchases by month, both shown; no switch between them
-        const cards = [...document.querySelectorAll('#moneyProfit .tc')].map(el => el.id);
-        expect(cards.slice(0, 2)).toEqual(['moneyProfitChart', 'moneySalesChart']);
-        expect(document.getElementById('moneyProfitChart').hidden).toBe(false);
+        // Profit has one chart, Profit by month; In & out has Money in and out by day, then Sales & purchases (D-096)
+        expect([...document.querySelectorAll('#moneyProfit .tc')].map(el => el.id)).toEqual(['moneyProfitChart']);
+        expect([...document.querySelectorAll('#moneyInOut .tc')].map(el => el.id)).toEqual(['moneyOutChart', 'moneyInChart', 'moneySalesChart']);
         expect(document.getElementById('moneySalesChart').hidden).toBe(false);
         expect(document.querySelector('#money [data-view^="trend:"]')).toBeNull();
-        expect(document.querySelectorAll('#money #moneyBuildHistory').length).toBe(1);
+        // Build month history under each tab's month chart
+        expect(document.querySelector('#moneyInOut #moneyBuildHistory')).not.toBeNull();
+        expect(document.querySelector('#moneyProfit #moneyProfitBuild')).not.toBeNull();
         // Out | In, Out first and shown (D-065)
         expect([...document.querySelectorAll('#money [data-view^="flow:"]')].map(b => [b.dataset.view, b.getAttribute('aria-pressed')]))
             .toEqual([['flow:out', 'true'], ['flow:in', 'false']]);
         expect(document.getElementById('moneyOutChart').hidden).toBe(false);
         expect(document.getElementById('moneyInChart').hidden).toBe(true);
+        MoneyManager.setSection('profit');
+        expect(document.getElementById('moneyProfitChart').hidden).toBe(false);
         const profit = MoneyManager.chart('profit');
         const sep = profit.data.points.find(p => p.key === '2026-09');
         expect(profit.tipModel(sep).date).toBe('Sep 2026');
@@ -639,7 +748,7 @@ describe('taps, caveats and checks', () => {
     });
 
     test('Sales & purchases: a month a pair of bars (M1, M16); zoomed into the period, a day each, adding up to M1 and M16', () => {
-        MoneyManager.init('profit');
+        MoneyManager.init('inout');
         const chart = MoneyManager.chart('sales');
         const m = MoneyManager.summary(MoneyManager.range(), { detail: true });
         const oct = chart.data.points.find(p => p.key === '2026-10');
@@ -651,10 +760,19 @@ describe('taps, caveats and checks', () => {
         // Zoomed inside the period's days: day bars; the year view: months
         expect(chart.points({ from: chart.data.fine[0].start, to: chart.data.fine[20].end }).every(p => p.gran === 'day')).toBe(true);
         expect(chart.points(chart.chipWin('1y')).every(p => p.gran === 'month')).toBe(true);
+        // The title names the bars drawn (D-096): "by month" over month bars, "by day" zoomed into the period
+        const title = () => document.getElementById('moneySalesTitle').textContent;
+        expect(title()).toBe('Sales & purchases by month');
+        chart.win = { from: chart.data.fine[0].start, to: chart.data.fine[20].end };
+        chart.draw();
+        expect(title()).toBe('Sales & purchases by day');
+        expect(document.getElementById('moneySalesTitle').dataset.i18n).toBe('ui.money.sales_by_day');
+        chart.applyChip('1y');
+        expect(title()).toBe('Sales & purchases by month');
     });
 
     test('series chips (D-050): a tap hides a series, the axis rescales to what is shown and the tooltip names only it; one always stays', () => {
-        MoneyManager.init('profit');
+        MoneyManager.init('inout');
         const chart = MoneyManager.chart('sales');
         try {
             const legend = [...document.querySelectorAll('#moneySalesChart .tc-legend [data-series]')];
@@ -1338,14 +1456,19 @@ describe('what each role sees (Roles & access)', () => {
         expect(document.getElementById('moneyCash').textContent).not.toMatch(/Biggest|Tap a day/);
         asMember({ profit: false });
         MoneyManager.render();
-        // Without profit: the Profit by month card is hidden by its data-perm; Sales & purchases by month stays; the rows stay
+        // Without profit: the Profit by month card is hidden by its data-perm; In & out (its tab, headline and charts) has none
         expect(document.getElementById('moneyProfitChart').closest('[data-perm="profit"]')).not.toBeNull();
-        expect(document.getElementById('moneySalesChart').closest('[data-perm]')).toBeNull();
+        for (const id of ['moneySalesChart', 'moneyNetCash', 'moneyOutChart', 'moneyCash']) expect(document.getElementById(id).closest('[data-perm]')).toBeNull();
+        expect(document.querySelector('[data-money-section="inout"]').closest('[data-perm]')).toBeNull();
         expect(document.getElementById('moneySalesChart').hidden).toBe(false);
-        expect(document.querySelector('#moneyProfitRows [data-cmp-row="M14"]')).not.toBeNull();
+        expect(shown('moneyNetCash')).not.toBeNaN();
+        // The profit headline (and its tap) is hidden: the working's rows without the profit switch stay shown
+        MoneyManager.setSection('profit');
+        expect(document.getElementById('moneyLadder').hidden).toBe(false);
+        expect(document.getElementById('moneyLabourCut').closest('[data-perm]')).toBeNull();
     });
     test('Out | In keeps the last choice for the visit (D-065)', () => {
-        MoneyManager.init('profit');
+        MoneyManager.init('inout');
         MoneyManager.setView('flow', 'in');
         MoneyManager.render();
         expect(document.getElementById('moneyInChart').hidden).toBe(false);

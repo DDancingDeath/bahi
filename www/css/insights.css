@@ -74,6 +74,12 @@
 }
 .hero-tap > .metric-label { display: block; }
 .hero-tap > .hero-num { display: block; margin-top: var(--sp-1); color: var(--ink); }
+/* A headline that opens the block under it (D-096: Profit's working, In & out's Money in and out): figure and chevron */
+.hero-tap > .mp-figrow { display: flex; align-items: center; gap: var(--sp-1); margin-top: var(--sp-1); }
+.mp-figrow > .hero-num { color: var(--ink); }
+.hero-tap[aria-expanded="true"] .ins-chev { transform: rotate(180deg); }
+.info-pop > .info-pop-text { display: block; }
+.info-pop > .info-pop-link { margin-top: var(--sp-1); padding-left: 0; }
 
 /* A group: section title above a panel (as on Today) */
 div.ins-wide,

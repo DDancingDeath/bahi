@@ -10,6 +10,7 @@ import { formatAmount, moneyText, screenMinus } from '../utils/money.js';
 import { change } from '../utils/business-metrics.js';
 import { moneyHtml } from '../ui/components.js';
 import { infoTipHtml } from '../ui/info-tip.js';
+import { icon } from '../ui/icons.js';
 
 /** How long Money keeps a period's cash sessions before reading them again. */
 export const SESSION_TTL_MS = 10 * 60 * 1000;
@@ -57,8 +58,30 @@ export function takeawayHtml(list) {
  * @returns {string}
  */
 export function takeawayTipHtml(list, lead = '') {
-    const text = (list || []).map(x => screenMinus(t(x.key, takeawayParams(x.params)))).join(' ');
+    const text = takeawayText(list);
     return infoTipHtml(text, { lead });
+}
+
+/** Takeaways as one plain sentence run ('' when none). */
+export function takeawayText(list) {
+    return (list || []).map(x => screenMinus(t(x.key, takeawayParams(x.params)))).join(' ');
+}
+
+/**
+ * A headline's ⓘ that also opens a block under the headline (D-096): the lead (if any, e.g. Profit's sold-beyond-stock
+ * note, D-099), the note (if any), then a link button (`data-reveal` = the block's id), e.g. "How profit is worked out ›".
+ * @param {string} text plain text, escaped here; may be empty
+ * @param {{label: string, reveal: string, lead?: string}} link lead: HTML the caller has escaped, shown first
+ * @returns {string}
+ */
+export function tipWithLinkHtml(text, link) {
+    const label = t('ui.common.more_info');
+    const note = String(text ?? '').trim();
+    const lead = link.lead || '';
+    return '<details class="menu info-tip">'
+        + `<summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="${esc(label)}" title="${esc(label)}">${icon('info', 'i-sm')}</summary>`
+        + `<div class="panel menu-list info-pop" role="note">${lead}${!note ? '' : lead ? `<p class="info-pop-text">${esc(note)}</p>` : `<span class="info-pop-text">${esc(note)}</span>`}`
+        + `<button type="button" class="btn btn-ghost btn-sm info-pop-link" data-reveal="${esc(link.reveal)}">${esc(link.label)} ›</button></div></details>`;
 }
 
 /**

@@ -10,4 +10,11 @@
         <!-- Content loaded dynamically by DiagnosticsManager -->
         <p class="empty diag-loading" data-i18n="ui.diagnostics.loading_diagnostics_data">Loading diagnostics data…</p>
     </div>
+
+    <!-- Number checks › Stock check (M17; moved from Money › Profit, D-096): owner and managers who see stock value -->
+    <section class="panel panel-pad diag-card diag-stockcheck ins-page" id="diagStockCheck" data-perm="stockValue" hidden>
+        <h3 class="section-title" data-i18n="ui.money.stock_movement">Stock check</h3>
+        <p class="diag-hint" id="diagStockPeriod"></p>
+        <div id="diagStockMovement" data-metric="M17"></div>
+    </section>
 </div>

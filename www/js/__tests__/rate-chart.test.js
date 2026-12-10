@@ -66,6 +66,10 @@ describe('range chips and the range filter', () => {
         const months = timeTicks(istMonthStartMs('2026-01'), istMonthStartMs('2026-12'), 320);
         expect(months.map(x => x.label)).toEqual(['Jan 26', 'Mar', 'May', 'Jul', 'Sep', 'Nov']);
         expect(timeTicks(istMonthStartMs('2026-10'), istMonthStartMs('2027-03'), 300).map(x => x.label)).toEqual(['Oct 26', 'Nov', 'Dec', 'Jan 27', 'Feb', 'Mar']);
+        // Under month bars, a one-month window is labelled with its month, never with weekly dates (D-096)
+        const dec = [istMonthStartMs('2026-12'), istMonthStartMs('2027-01')];
+        expect(timeTicks(dec[0], dec[1], 300).map(x => x.label)).toEqual(['7 Dec', '14 Dec', '21 Dec', '28 Dec']);
+        expect(timeTicks(dec[0], dec[1], 300, 'en', { months: true }).map(x => x.label)).toEqual(['Dec 26', 'Jan 27']);
     });
 
     test('the axis ends on a round step above the largest value (no clipped top label)', () => {

@@ -31,6 +31,7 @@ const PAGES = [
     { name: 'Stock › Adjustment', route: 'stock', act: "window.app.stock.filterTab('adjustment')", page: 'stock' },
     { name: 'Money › Profit', route: 'money-profit', page: 'money' },
     { name: 'Money › Spending', route: 'money-spending', page: 'money' },
+    { name: 'Money › In & out', route: 'money-inout', page: 'money' },
     { name: 'Money › Worth', route: 'money-worth', page: 'money' },
     { name: 'Money › Labour', route: 'money-labour', page: 'money' },
     { name: 'Insights › Items', route: 'insights-items', page: 'insights' },

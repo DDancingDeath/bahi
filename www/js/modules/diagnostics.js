@@ -40,6 +40,7 @@ import { CashManagementManager } from './cash-management.js';
 import { formatKg } from '../utils/money.js';
 import { icon } from '../ui/icons.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
+import { can } from '../utils/role-access.js';
 
 const isOwner = () => AppState.userRole === 'owner';
 /** Number checks (#216) are for owners and managers; errors and audit logs stay owner-only. */
@@ -220,6 +221,7 @@ const DiagnosticsManager = {
             </div>`;
         if (!this.numberChecks) {
             container.innerHTML = `${head}${emptyState({ icon: 'clipCheck', title: t('ui.numchecks.not_run') })}`;
+            this.renderStockCheck().catch(err => console.error('Diagnostics: stock check failed:', err));
             return;
         }
         const cards = this.numberChecks.results.map(r => {
@@ -244,6 +246,56 @@ const DiagnosticsManager = {
         }).join('');
         container.innerHTML = `${head}${this.numberChecksSummaryHtml(this.numberChecks.results)}<div class="diagnostics-list">${cards}</div>
             <p class="diag-hint">${e(t('ui.numchecks.footer'))}</p>`;
+        this.renderStockCheck().catch(err => console.error('Diagnostics: stock check failed:', err));
+    },
+
+    /** Stock check (M17) is under Number checks (D-096) for owners and managers who see stock value. */
+    seesStockCheck() {
+        return canRunNumberChecks() && can(AppState.userRole, 'stockValue', AppState.settings?.roleAccess);
+    },
+
+    /**
+     * Number checks › Stock check (D-096, from Money › Profit): the same rows as Money had, for the period Money shows
+     * (Money's own summary, so the figures are Money's); rows open Money's breakdowns. Hidden on the other tabs.
+     */
+    async renderStockCheck() {
+        const card = document.getElementById('diagStockCheck');
+        if (!card) return;
+        if (this.activeTab !== 'numbers' || !this.seesStockCheck()) { card.hidden = true; return; }
+        const { MoneyManager } = await import('./money.js');
+        if (this.activeTab !== 'numbers') { card.hidden = true; return; }
+        const r = MoneyManager.range();
+        const period = document.getElementById('diagStockPeriod');
+        if (period) period.textContent = t('ui.numchecks.stock_period', { period: MoneyManager.periodLabel(r) });
+        const box = document.getElementById('diagStockMovement');
+        if (box) {
+            box.innerHTML = MoneyManager.covered(r.from)
+                ? MoneyManager.stockCheckHtml(MoneyManager.summary(r))
+                : `<p class="empty">${Helpers.escapeHtml(t('ui.money.older_not_loaded', { period: MoneyManager.periodLabel(r) }))}</p>`;
+        }
+        if (!card.dataset.taps) {
+            card.dataset.taps = '1';
+            const open = (e) => {
+                if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+                if (e.target.closest('.info-tip')) return;
+                const el = e.target.closest('[data-breakdown]');
+                if (!el) return;
+                if (e.type === 'keydown') e.preventDefault();
+                MoneyManager.openBreakdown(el.dataset.breakdown);
+            };
+            card.addEventListener('click', open);
+            card.addEventListener('keydown', open);
+        }
+        card.hidden = false;
+    },
+
+    /** Money's "Stock check ›": Number checks with the Stock check in view. */
+    async openStockCheck() {
+        if (!canRunNumberChecks()) return;
+        this.activeTab = 'numbers';
+        await this.showTab('numbers');
+        await this.renderStockCheck();
+        document.getElementById('diagStockCheck')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
     },
 
     /**
@@ -458,6 +510,8 @@ const DiagnosticsManager = {
     async showTab(tab) {
         this.activeTab = !isOwner() ? 'numbers' : tab;
         this.renderTabs();
+        const stock = document.getElementById('diagStockCheck');
+        if (stock && this.activeTab !== 'numbers') stock.hidden = true;
 
         if (this.activeTab === 'numbers') {
             this.renderNumberChecks();

@@ -107,9 +107,9 @@ const ROUTES = Object.freeze({
     'statements-item': { tab: 'items', nav: 'rates', id: 'rates' }
 });
 
-// Money / Insights / Statements (redesign): '<page>-<section>' opens a section, e.g. 'money-cash'.
+// Money / Insights / Statements (redesign): '<page>-<section>' opens a section, e.g. 'money-inout' (In & out; 'money-cash' opens its Money in and out).
 const SECTION_PAGES = Object.freeze({
-    money: ['profit', 'cash', 'spending', 'labour', 'worth'],
+    money: ['profit', 'cash', 'spending', 'inout', 'labour', 'worth'],
     insights: ['items', 'parties'],
     statements: ['month', 'fy', 'party', 'export', 'csv', 'accountant']
 });
