@@ -741,6 +741,9 @@ describe('Settings', () => {
         const rates = document.getElementById('roleRates');
         expect(rates.tagName).toBe('DETAILS');
         expect(rates.open).toBe(false);
+        // First in the card, its summary names each role's kinds (found without scrolling past the pages)
+        expect(document.getElementById('roleAccessGrid').firstElementChild).toBe(rates);
+        expect(document.getElementById('roleRatesNow').textContent).toBe('Manager: Purchase · Retail · Wholesale; Member: Retail');
         expect(['purchaseRates', 'retailRates', 'wholesaleRates'].map(p => document.getElementById(`ra-staff-${p}`).checked)).toEqual([false, true, false]);
         expect(['purchaseRates', 'retailRates', 'wholesaleRates'].map(p => document.getElementById(`ra-manager-${p}`).checked)).toEqual([true, true, true]);
         // Without purchase rates, profit and stock value go too (they reveal the cost)
