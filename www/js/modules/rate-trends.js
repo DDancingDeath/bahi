@@ -29,10 +29,11 @@ import {
 import { ITEM_RATE_KINDS, cutoffMonth, cutoffWeek, itemRateSeries, lowestRate, mergeHistoryEntries, rateChangeRows, rateSteps } from '../utils/item-rate-series.js';
 import {
     INSIGHT_RULES, RANGE_CHIPS, chartPoints, chipWindow, dayBuckets, defaultChip, discountLeak, discountLeakLoaded, inWindow, kgTip, linesByItem, mixedPoints, niceScale,
-    pickGranularity,
+    maskPoints, pickGranularity,
     rangeMargin, rankInsights, rateNow, rateTip, seasonTip, staleRate
 } from '../utils/rate-chart.js';
 import { RateChartView } from '../ui/rate-chart-view.js';
+import { seesRates } from '../ui/rate-access.js';
 import { isSettledYear } from '../utils/product-traffic.js';
 
 const CURSOR_KEY = 'aadhatRateStatsBackfill';
@@ -59,6 +60,10 @@ const STOP_KEYS = { quota: 'ui.trends.stop_quota', budget: 'ui.trends.stop_budge
 
 const esc = (v) => Helpers.escapeHtml(v == null ? '' : String(v));
 const canSee = () => AppState.userRole === 'owner' || AppState.userRole === 'manager';
+/** The kinds whose rates this role sees (Roles & access › Rates they can see, D-079); margins need all of them. */
+const kindsShown = () => ITEM_RATE_KINDS.filter(k => seesRates(k));
+const allKindsShown = () => kindsShown().length === ITEM_RATE_KINDS.length;
+const kindsHidden = () => ITEM_RATE_KINDS.filter(k => !seesRates(k));
 const isOwner = () => AppState.userRole === 'owner';
 const num = (n) => Math.round(Number(n) || 0).toLocaleString('en-IN');
 const kgText = (n) => `${num(n)} kg`;
@@ -221,7 +226,7 @@ export const RateTrendsManager = {
     /** '⚠' for a discount leak in the last month, '▲' / '▼' for a stale rate, or '' (loaded bills and kept rate changes only). */
     itemFlag(item) {
         const cutoff = this.cutoffMs();
-        if (!cutoff || !item?.id) return '';
+        if (!cutoff || !item?.id || !allKindsShown()) return '';
         const lines = this.itemLinesCached(item.id);
         if (lines.length < INSIGHT_RULES.minBills) return '';
         const cache = readJson(`${HISTORY_CACHE_PREFIX}${item.id}`);
@@ -585,6 +590,19 @@ export const RateTrendsManager = {
         this.drawYearChart();
     },
 
+    /** The year chart's rate: Purchase or Sale (retail + wholesale), only one the role sees in full (D-079); null: none. */
+    yearKind() {
+        const ok = { purchase: seesRates('purchase'), sale: seesRates('retail') && seesRates('wholesale') };
+        const pick = ok[this.compareKind] ? this.compareKind : (['purchase', 'sale'].find(k => ok[k]) || null);
+        const select = /** @type {?HTMLSelectElement} */ (document.getElementById('rtCompareKind'));
+        if (select) {
+            [...select.options].forEach(o => { o.hidden = !ok[o.value === 'sale' ? 'sale' : 'purchase']; o.disabled = o.hidden; });
+            if (pick) select.value = pick;
+            select.hidden = !pick;
+        }
+        return pick;
+    },
+
     /** Year docs of one item (one read per year of history; cached for the session). */
     async itemYearDocs(itemId) {
         let docs = this.statsByItem.get(itemId);
@@ -735,7 +753,8 @@ export const RateTrendsManager = {
             const values = (this.period === 'week' ? this.series?.[k]?.weekly : this.series?.[k]?.monthly) || {};
             Object.keys(values).forEach(p => { if (!from || p >= from) items[k][p] = values[p]; });
         });
-        const periods = this.periodAxis([...rows.map(r => r.period), ...ITEM_RATE_KINDS.flatMap(k => Object.keys(items[k]))]);
+        kindsHidden().forEach(k => { bills[k] = {}; items[k] = {}; });
+        const periods = this.periodAxis([...rows.map(r => r.period), ...kindsShown().flatMap(k => Object.keys(items[k]))]);
         return { periods, bills, items, cut, rows };
     },
 
@@ -795,14 +814,16 @@ export const RateTrendsManager = {
             el.innerHTML = emptyState({ icon: 'trend', title: t('ui.trends.no_history_item') });
             return;
         }
-        const outlooks = ITEM_RATE_KINDS.map(kind => this.outlookFor(kind));
+        const shownKinds = kindsShown();
+        if (!shownKinds.length) { el.innerHTML = ''; return; }
+        const outlooks = shownKinds.map(kind => this.outlookFor(kind));
         // None of the rates has enough history: one line instead of three identical cards (U-76)
         if (outlooks.every(o => o.status !== 'ok')) {
             el.innerHTML = `<div class="rt-outlook rt-outlook-none"><div class="rt-outlook-head">${esc(t('ui.trends.not_enough_all'))}</div>
                 <div class="rt-muted">${esc(explainOutlook(outlooks[0]))}</div></div>`;
             return;
         }
-        el.innerHTML = ITEM_RATE_KINDS.map((kind, i) => {
+        el.innerHTML = shownKinds.map((kind, i) => {
             const label = fieldLabel(kind);
             const o = outlooks[i];
             const why = explainOutlook(o);
@@ -835,19 +856,21 @@ export const RateTrendsManager = {
             el.innerHTML = emptyState({ icon: 'trend', title: t('ui.trends.no_data') });
             return;
         }
+        const cols = ['purchase', 'wholesale', 'retail'].filter(k => seesRates(k));
+        const margin = allKindsShown();
         const body = periods.slice().reverse().map(p => {
             const r = byPeriod.get(p);
             const fromItems = cut && p > cut;
             const rate = (k) => moneyText(fromItems ? items[k][p] : bills[k][p], 'rate');
             if (!r && !fromItems) return '';
-            return `<tr><td>${esc(this.periodLabel(p))}</td><td>${rate('purchase')}</td><td>${rate('wholesale')}</td><td>${rate('retail')}</td>
+            return `<tr><td>${esc(this.periodLabel(p))}</td>${cols.map(k => `<td>${rate(k)}</td>`).join('')}
                 <td class="rt-src">${esc(t(fromItems ? 'ui.trends.src_items' : 'ui.trends.src_bills'))}</td>
-                <td class="${r?.margin < 0 ? 'rt-neg' : ''}">${moneyText(r ? r.margin : null, 'rate')}</td>
+                ${margin ? `<td class="${r?.margin < 0 ? 'rt-neg' : ''}">${moneyText(r ? r.margin : null, 'rate')}</td>` : ''}
                 <td>${kgText(r?.kgBought)}</td><td>${kgText(r?.kgSold)}</td><td>${r ? r.bills : 0}</td></tr>`;
         }).join('');
         el.innerHTML = `<table class="table" data-rt-table><thead><tr>
-            <th>${esc(t(this.period === 'week' ? 'ui.trends.th_week' : 'ui.trends.th_month'))}</th><th>${esc(t('ui.trends.purchase'))}</th><th>${esc(t('ui.trends.wholesale'))}</th>
-            <th>${esc(t('ui.trends.retail'))}</th><th>${esc(t('ui.trends.rate_source'))}</th><th>${esc(t('ui.trends.margin_kg'))}</th>
+            <th>${esc(t(this.period === 'week' ? 'ui.trends.th_week' : 'ui.trends.th_month'))}</th>${cols.map(k => `<th>${esc(t(KIND_KEYS[k]))}</th>`).join('')}
+            <th>${esc(t('ui.trends.rate_source'))}</th>${margin ? `<th>${esc(t('ui.trends.margin_kg'))}</th>` : ''}
             <th>${esc(t('ui.trends.bought'))}</th><th>${esc(t('ui.trends.sold'))}</th><th>${esc(t('ui.trends.bills'))}</th></tr></thead>
             <tbody>${body}</tbody></table>`;
     },
@@ -860,8 +883,8 @@ export const RateTrendsManager = {
             el.innerHTML = emptyState({ icon: 'trend', title: t('ui.trends.steps_after_history') });
             return;
         }
-        const rows = rateChangeRows(this.series);
-        const current = ITEM_RATE_KINDS.map(k => `${esc(t(KIND_KEYS[k]))}: ${moneyText(this.series?.[k]?.current ?? null, 'rate')}`).join(' · ');
+        const rows = rateChangeRows(this.series).filter(r => seesRates(r.kind));
+        const current = kindsShown().map(k => `${esc(t(KIND_KEYS[k]))}: ${moneyText(this.series?.[k]?.current ?? null, 'rate')}`).join(' · ');
         const head = `<div class="rt-muted">${esc(t('ui.trends.current_items_rate'))} ${current}</div>`;
         if (!rows.length) {
             el.innerHTML = `${head}${emptyState({ icon: 'trend', title: t('ui.trends.no_items_changes', { date: dateText(cutoff) }) })}`;
@@ -982,9 +1005,12 @@ export const RateTrendsManager = {
         // A history carried from the old app has no bills before the cutoff: days start there
         const dailyFrom = lines.length ? Math.max(loadedFrom, isCarriedHistory(this.meta) ? cutoffMs : 0) : null;
         const day = chartPoints(dayBuckets(lines), 'day', opts).filter(p => dailyFrom !== null && p.start >= dailyFrom);
+        const hidden = kindsHidden();
+        const mask = (list) => maskPoints(list, hidden);
+        hidden.forEach(k => { if (steps) steps[k] = null; if (lowSteps) lowSteps[k] = null; });
         return {
-            itemId, now, cutoffMs, lines, steps, lowSteps, historyRead, dailyFrom, loadedFrom,
-            points: { day, week: chartPoints(this.weekB, 'week', opts), month: chartPoints(this.monthB, 'month', opts) }
+            itemId, now, cutoffMs, lines: lines.filter(l => !hidden.includes(l.kind)), steps, lowSteps, historyRead, dailyFrom, loadedFrom,
+            points: { day: mask(day), week: mask(chartPoints(this.weekB, 'week', opts)), month: mask(chartPoints(this.monthB, 'month', opts)) }
         };
     },
 
@@ -1009,6 +1035,7 @@ export const RateTrendsManager = {
         RateChartView.setData({
             ...input,
             colors: { purchase: chartColor('purchase'), retail: chartColor('retail'), wholesale: chartColor('wholesale'), bought: chartColor('bought'), sold: chartColor('sold') },
+            allowed: kindsShown(),
             // Kg here comes from the history built from bills, not from the bills Insights › Items reads (U-76)
             kgNote: this.meta?.backfillDone ? 'ui.trends.no_data' : 'ui.trends.kg_needs_history',
             onRange: (win, chip) => this.onChartRange(win, chip)
@@ -1028,7 +1055,7 @@ export const RateTrendsManager = {
     renderCurrentRates() {
         const el = document.getElementById('rtRateNow');
         if (!el) return;
-        const list = ['purchase', 'retail', 'wholesale'].filter(k => ITEM_RATE_KINDS.includes(k))
+        const list = ['purchase', 'retail', 'wholesale'].filter(k => ITEM_RATE_KINDS.includes(k) && seesRates(k))
             .map(k => [k, this.series?.[k]?.current ?? null]).filter(([, v]) => v !== null && Number.isFinite(Number(v)))
             .map(([k, v]) => `${t(KIND_KEYS[k])} ${rateNow(v)}`);
         el.textContent = list.length ? t('ui.trends.rate_now', { list: list.join(' · ') }) : '';
@@ -1044,7 +1071,8 @@ export const RateTrendsManager = {
             const g = pickGranularity(w, d.dailyFrom);
             return inWindow(g === 'day' ? mixedPoints(d.points.day, d.points.week, d.dailyFrom) : d.points[g], w);
         };
-        const margin = rangeMargin(pts(win));
+        const all = allKindsShown();
+        const margin = all ? rangeMargin(pts(win)) : null;
         let marginBefore = null;
         if (margin && chip && chip !== 'all') {
             const span = win.to - win.from;
@@ -1055,9 +1083,9 @@ export const RateTrendsManager = {
             margin,
             marginBefore,
             leak: discountLeakLoaded(d.lines, d.lowSteps, win, d.cutoffMs, d.loadedFrom),
-            stale: d.historyRead ? staleRate(d.lines, d.steps, d.cutoffMs, d.now, d.points.week) : null,
+            stale: all && d.historyRead ? staleRate(d.lines, d.steps, d.cutoffMs, d.now, d.points.week) : null,
             // On an item page the busy line above already names the cheapest months (D-052)
-            season: this.embed ? null : seasonTip(d.points.month)
+            season: this.embed || !seesRates('purchase') ? null : seasonTip(d.points.month)
         });
     },
 
@@ -1129,7 +1157,9 @@ export const RateTrendsManager = {
         const canvas = document.getElementById('rtYearChart');
         const c = this.prepYearCanvas(canvas, 220);
         if (!c) return;
-        const series = monthSeries(this.monthB, this.compareKind);
+        const kind = this.yearKind();
+        if (!kind) { this.yearChart = null; this.noData(c); return; }
+        const series = monthSeries(this.monthB, kind);
         const years = [...new Set(Object.keys(series).map(m => Number(m.slice(0, 4))))].sort((a, b) => b - a).slice(0, YEAR_COLORS.length);
         const overlay = yearOverlay(series, years);
         const thisYear = Number(istMonthKey(Date.now()).slice(0, 4));

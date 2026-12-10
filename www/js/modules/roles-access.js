@@ -1,6 +1,6 @@
 /**
- * @fileoverview Settings → Roles & access (#84): the owner chooses, per role,
- * which pages and numbers managers and members see, how far back History goes
+ * @fileoverview Settings → Roles & access (#84, D-079): the owner chooses, per role,
+ * which pages, numbers and rates managers and members see, how far back History goes
  * and for how many days bills can be edited or deleted.
  * @module modules/roles-access
  */
@@ -15,33 +15,27 @@ import { icon } from '../ui/icons.js';
 import { CHANGED_ELSEWHERE, NEEDS_INTERNET, writeErrorKey } from '../utils/write-conflict.js';
 import { t } from '../i18n/index.js';
 import {
-    CONFIGURABLE_ROLES, PAGE_PERMISSIONS, SECTION_PERMISSIONS, SETTINGS_PERMISSIONS, MAX_EDIT_DAYS, MAX_HISTORY_DAYS,
-    normalizeRoleAccess, PERSONAL_CHOSEN
+    CONFIGURABLE_ROLES, SECTION_PERMISSIONS, RATE_PERMISSIONS, COST_PERMISSIONS, SETTINGS_PERMISSIONS, SWITCH_PERMISSIONS,
+    MAX_EDIT_DAYS, MAX_HISTORY_DAYS, normalizeRoleAccess, PERSONAL_CHOSEN, chosenKey
 } from '../utils/role-access.js';
+import { PAGES, PAGE_GROUPS, GROUP_LABEL_KEYS } from '../utils/page-registry.js';
 
 const ROLE_LABEL_KEYS = { manager: 'ui.roles.manager', staff: 'ui.roles.member' };
 const PERMISSION_LABEL_KEYS = {
-    finance: 'ui.roles.perm_finance',
-    reports: 'ui.roles.perm_reports',
-    analytics: 'ui.roles.perm_analytics',
-    wholesale: 'ui.roles.perm_wholesale',
-    recurringBills: 'ui.roles.perm_recurring_bills',
     personalExpenses: 'ui.roles.perm_personal_expenses',
     personalAdd: 'ui.roles.perm_personal_add',
     profit: 'ui.roles.perm_profit',
     stockValue: 'ui.roles.perm_stock_value',
     oldCashSessions: 'ui.roles.perm_old_cash_sessions',
-    purchaseRates: 'ui.roles.perm_purchase_rates',
     contacts: 'ui.roles.perm_contacts',
     shopSettings: 'ui.roles.perm_shop_settings',
     historyDays: 'ui.roles.perm_history_days',
     editDays: 'ui.roles.perm_edit_days'
 };
+const RATE_LABEL_KEYS = { purchaseRates: 'ui.trends.purchase', retailRates: 'ui.trends.retail', wholesaleRates: 'ui.trends.wholesale' };
+// Page | Owner | Manager | Member: the same widths in every table, so the switches line up
+const COLS = '<colgroup><col><col class="role-col"><col class="role-col"><col class="role-col"></colgroup>';
 const DAY_LIMITS = { historyDays: MAX_HISTORY_DAYS, editDays: MAX_EDIT_DAYS };
-// Applied by the app only; the database rules don't enforce these yet (docs/role-permissions.md).
-const CLIENT_ONLY = new Set(['historyDays']);
-// Notes next to switches (#98: personal expense totals stay in the drawer and month summaries).
-const NOTE_KEYS = { historyDays: 'ui.roles.client_only_note', personalExpenses: 'ui.roles.personal_totals_note' };
 
 const fieldId = (role, permission) => `ra-${role}-${permission}`;
 
@@ -61,10 +55,10 @@ export class RolesAccessManager {
         AuthManager.applyRoleBasedRestrictions();
     }
 
-    /** The role whose switches show (U-52: one role at a time, full-width rows on a phone). */
-    static shownRole = 'staff';
-
-    /** Draws the owner-only Roles & access card in Settings: pick a role, then one row per permission. */
+    /**
+     * Draws the owner-only Roles & access card in Settings: one table of every page (utils/page-registry.js,
+     * grouped as More) × Owner | Manager | Member, then the numbers, the rates they can see (folded), settings and days.
+     */
     static render() {
         const card = document.getElementById('roleAccessCard');
         if (!card) return;
@@ -80,28 +74,45 @@ export class RolesAccessManager {
         }
         const e = Helpers.escapeHtml;
         const access = this.current();
-        const shown = CONFIGURABLE_ROLES.includes(this.shownRole) ? this.shownRole : 'staff';
-        const name = (p) => `${e(t(PERMISSION_LABEL_KEYS[p]))}${NOTE_KEYS[p] ? `<small class="role-access-note">${e(t(NOTE_KEYS[p]))}</small>` : ''}`;
-        const aria = (r, p) => e(`${t(PERMISSION_LABEL_KEYS[p])} – ${t(ROLE_LABEL_KEYS[r])}`);
-        const toggle = (r, p) => `<label class="set-toggle role-toggle"><span>${name(p)}</span>
-            <input type="checkbox" class="switch" id="${fieldId(r, p)}" aria-label="${aria(r, p)}"${access[r][p] ? ' checked' : ''}></label>`;
-        const days = (r, p) => `<div class="field role-days"><label for="${fieldId(r, p)}">${name(p)}</label>
-            <input type="number" class="input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="0" max="${DAY_LIMITS[p]}" step="1" id="${fieldId(r, p)}" value="${e(access[r][p])}"></div>`;
-        const group = (key) => `<h4 class="set-subtitle role-access-group">${e(t(key))}</h4>`;
-        const list = (r) => `<div class="role-list" data-role-list="${r}"${r === shown ? '' : ' hidden'}>
-                ${group('ui.roles.group_pages')}${PAGE_PERMISSIONS.map(p => toggle(r, p)).join('')}
-                ${group('ui.roles.group_numbers')}${SECTION_PERMISSIONS.map(p => toggle(r, p)).join('')}
-                ${r === 'manager' ? `${group('ui.roles.group_settings')}${SETTINGS_PERMISSIONS.map(p => toggle(r, p)).join('')}` : ''}
-                ${group('ui.roles.group_days')}${days(r, 'historyDays')}${days(r, 'editDays')}
-            </div>`;
+        const roleName = (r) => t(ROLE_LABEL_KEYS[r]);
+        const yes = `<span class="role-fixed" title="${e(t('ui.roles.always'))}">${icon('check', 'i-sm')}<span class="sr-only">${e(t('ui.roles.always'))}</span></span>`;
+        const no = `<span class="role-fixed role-fixed-off" title="${e(t('ui.roles.not_allowed'))}">—<span class="sr-only">${e(t('ui.roles.not_allowed'))}</span></span>`;
+        const toggle = (r, p, label) => {
+            const off = COST_PERMISSIONS.includes(p) && !access[r].purchaseRates;
+            const sync = p === 'purchaseRates' ? ` data-onchange="roles.syncCost('${r}')"` : '';
+            return `<input type="checkbox" class="switch" id="${fieldId(r, p)}" aria-label="${e(`${label} – ${roleName(r)}`)}"${access[r][p] ? ' checked' : ''}${off ? ' disabled' : ''}${sync}>`;
+        };
+        const row = (label, cells) => `<tr><th scope="row">${e(label)}</th><td>${yes}</td>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+        const switchRow = (p, label, roles = CONFIGURABLE_ROLES) => row(label, CONFIGURABLE_ROLES.map(r => (roles.includes(r) ? toggle(r, p, label) : no)));
+        const pageCells = (page) => {
+            const label = t(page.label);
+            if (page.perm) return CONFIGURABLE_ROLES.map(r => toggle(r, /** @type {string} */ (page.perm), label));
+            if (page.rentals) return CONFIGURABLE_ROLES.map(() => `<span class="role-fixed role-per-person">${e(t('ui.roles.per_person'))}</span>`);
+            if (page.roles) return CONFIGURABLE_ROLES.map(r => (page.roles.includes(r) ? yes : no));
+            return CONFIGURABLE_ROLES.map(() => yes);
+        };
+        const groupRow = (key) => `<tr class="role-sect"><th scope="colgroup" colspan="4">${e(t(key))}</th></tr>`;
+        const head = `<thead><tr><th scope="col">${e(t('ui.roles.page'))}</th><th scope="col">${e(t('ui.roles.owner'))}</th>${CONFIGURABLE_ROLES.map(r => `<th scope="col">${e(roleName(r))}</th>`).join('')}</tr></thead>`;
+        const table = (rows, withHead = false) => `<table class="table role-table">${COLS}${withHead ? head : ''}<tbody>${rows}</tbody></table>`;
+        const pages = PAGE_GROUPS.map(g => {
+            const list = PAGES.filter(p => p.group === g);
+            return list.length ? groupRow(GROUP_LABEL_KEYS[g]) + list.map(p => row(t(p.label), pageCells(p))).join('') : '';
+        }).join('');
+        const numbers = groupRow('ui.roles.group_numbers') + SECTION_PERMISSIONS.map(p => switchRow(p, t(PERMISSION_LABEL_KEYS[p]))).join('');
+        const rates = RATE_PERMISSIONS.map(p => switchRow(p, t(RATE_LABEL_KEYS[p]))).join('');
+        const settings = groupRow('ui.roles.group_settings') + SETTINGS_PERMISSIONS.map(p => switchRow(p, t(PERMISSION_LABEL_KEYS[p]), ['manager'])).join('');
+        const days = (p) => row(t(PERMISSION_LABEL_KEYS[p]), CONFIGURABLE_ROLES.map(r => `<input type="number" class="input role-days-input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="0" max="${DAY_LIMITS[p]}" step="1" id="${fieldId(r, p)}" aria-label="${e(`${t(PERMISSION_LABEL_KEYS[p])} – ${roleName(r)}`)}" value="${e(access[r][p])}">`));
         grid.innerHTML = `
-            <div class="seg role-pick" role="group" aria-label="${e(t('ui.roles.pick_role'))}">
-                ${CONFIGURABLE_ROLES.map(r => `<button type="button" data-role-pick="${r}" aria-pressed="${r === shown}" data-onclick="roles.showRole('${r}')">${e(t(ROLE_LABEL_KEYS[r]))}</button>`).join('')}
-            </div>
-            ${CONFIGURABLE_ROLES.map(list).join('')}
-            <p class="setting-description">${e(t('ui.roles.days_short'))}</p>
+            ${table(pages + numbers, true)}
+            <details class="role-rates" id="roleRates">
+                <summary class="row"><span class="row-main">${e(t('ui.roles.group_rates'))}</span>${icon('chevD', 'i-sm')}</summary>
+                ${table(rates)}
+            </details>
+            ${table(settings + groupRow('ui.roles.group_days') + days('historyDays') + days('editDays'))}
             <details class="page-help"><summary class="btn btn-ghost btn-sm"><span>${e(t('ui.common.about'))}</span>${icon('chevD', 'i-sm')}</summary>
-                <p class="setting-description">${e(t('ui.roles.history_days_hint'))}</p>
+                <p class="setting-description">${e(t('ui.roles.rates_hint'))}</p>
+                <p class="setting-description">${e(t('ui.roles.personal_totals_note'))}</p>
+                <p class="setting-description">${e(t('ui.roles.history_days_hint'))} ${e(t('ui.roles.client_only_note'))}</p>
                 <p class="setting-description">${e(t('ui.roles.edit_days_hint', { max: MAX_EDIT_DAYS }))}</p>
             </details>`;
         const status = document.getElementById('roleAccessStatus');
@@ -109,14 +120,18 @@ export class RolesAccessManager {
     }
 
     /**
-     * Shows one role's switches; the other role's stay in the form, so Save keeps both.
+     * Purchase rates off: profit and stock ₹ value go off with them (they reveal the cost); on: they can be chosen again.
      * @param {string} role
      */
-    static showRole(role) {
+    static syncCost(role) {
         if (!CONFIGURABLE_ROLES.includes(role)) return;
-        this.shownRole = role;
-        document.querySelectorAll('#roleAccessGrid [data-role-list]').forEach(el => { /** @type {HTMLElement} */ (el).hidden = el.getAttribute('data-role-list') !== role; });
-        document.querySelectorAll('#roleAccessGrid [data-role-pick]').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-role-pick') === role)));
+        const on = !!(/** @type {?HTMLInputElement} */ (document.getElementById(fieldId(role, 'purchaseRates'))))?.checked;
+        COST_PERMISSIONS.forEach(p => {
+            const el = /** @type {?HTMLInputElement} */ (document.getElementById(fieldId(role, p)));
+            if (!el) return;
+            el.disabled = !on;
+            if (!on) el.checked = false;
+        });
     }
 
     /** Values on the screen, normalized (missing/invalid → defaults, days clamped). */
@@ -124,7 +139,7 @@ export class RolesAccessManager {
         const raw = {};
         for (const role of CONFIGURABLE_ROLES) {
             raw[role] = {};
-            for (const p of [...PAGE_PERMISSIONS, ...SECTION_PERMISSIONS, ...SETTINGS_PERMISSIONS]) {
+            for (const p of SWITCH_PERMISSIONS) {
                 const el = document.getElementById(fieldId(role, p));
                 if (el) raw[role][p] = !!el.checked;
             }
@@ -149,6 +164,10 @@ export class RolesAccessManager {
         }
         const before = this.current();
         const next = this.readForm();
+        // A kind's rate switch changed for a role: Billing follows that switch from now on (chosenKey, D-079)
+        for (const role of CONFIGURABLE_ROLES) {
+            RATE_PERMISSIONS.forEach(p => { next[role][chosenKey(p)] = before[role][chosenKey(p)] || next[role][p] !== before[role][p]; });
+        }
         const changes = [];
         for (const role of CONFIGURABLE_ROLES) {
             for (const [p, value] of Object.entries(next[role])) {

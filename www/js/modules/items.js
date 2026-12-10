@@ -36,6 +36,7 @@ import { moneyHtml, emptyState } from '../ui/components.js';
  */
 import { safeSetItem } from '../utils/storage-full.js';
 import { canOpenTab, canOpenSection } from '../utils/role-access.js';
+import { seesRates } from '../ui/rate-access.js';
 
 const SORT_KEY = 'happa.itemsSort';
 
@@ -563,6 +564,7 @@ const ItemsManager = {
 
     // Export items to Excel
     async exportToExcel() {
+        if (!this.seesAllRates()) { UIManager.showToast(t('msg.roles.rates_hidden')); return; }
         try {
             await this.downloadItemsWorkbook();
             UIManager.showToast(t('msg.items.items_exported_successfully'));
@@ -602,6 +604,8 @@ const ItemsManager = {
         const input = event.target;
         const file = input.files[0];
         if (!file) return;
+        // The sheet holds every kind's rates: a role with some hidden neither reads nor writes them that way (D-079)
+        if (!this.seesAllRates()) { input.value = ''; UIManager.showToast(t('msg.roles.rates_hidden')); return; }
         
         try {
             await ensureXLSX();
@@ -681,6 +685,11 @@ const ItemsManager = {
         this.renderItemsTable('');
     },
 
+    /** The role sees every kind's rates (Roles & access › Rates they can see). */
+    seesAllRates() {
+        return ['purchase', 'retail', 'wholesale'].every(k => seesRates(k));
+    },
+
     /** The item page (Insights › item) may open for this role. */
     mayOpenItemPage() {
         return !!window.app?.insights?.openItem && canOpenSection('insights', 'item', AppState.userRole, AppState.settings?.roleAccess);
@@ -710,13 +719,15 @@ const ItemsManager = {
         
         // Check user role for permissions
         const isStaff = AppState.userRole === 'staff';
+        // Rates they can see (D-079): a hidden kind's column is empty and hidden (data-perm)
+        const shows = { purchase: seesRates('purchase'), retail: seesRates('retail'), wholesale: seesRates('wholesale') };
         
         // Hide/show wholesale column and action buttons based on role
         const wholesaleColumns = document.querySelectorAll('.wholesale-column');
         const actionButtons = document.getElementById('itemsActionButtons');
         
         wholesaleColumns.forEach(col => {
-            col.style.display = isStaff ? 'none' : '';
+            col.style.display = shows.wholesale ? '' : 'none';
         });
         
         if (actionButtons) {
@@ -754,19 +765,9 @@ const ItemsManager = {
                 if (!all.length) return Helpers.escapeHtml(UNKNOWN_AMOUNT);
                 return all.map(r => `<span class="rate-line">${Helpers.escapeHtml(formatAmount(r, 'rate'))}</span>`).join('');
             };
-            const purchaseRates = rateList(item.rates);
-            const wholesaleRates = rateList(item.wholesaleRates);
-            const saleRates = rateList(item.saleRates);
-            
-            // Calculate average rate from stock for staff view
-            let avgRate = '-';
-            if (isStaff && AppState.stock) {
-                // Stock is keyed by catalogue id (stock-replay resolves names to ids)
-                const stockEntry = AppState.stock[item.id];
-                if (stockEntry && stockEntry.rate) {
-                    avgRate = formatRate(stockEntry.rate);
-                }
-            }
+            const purchaseRates = shows.purchase ? rateList(item.rates) : '';
+            const wholesaleRates = shows.wholesale ? rateList(item.wholesaleRates) : '';
+            const saleRates = shows.retail ? rateList(item.saleRates) : '';
             
             const archived = isArchivedItem(item);
             const archivedChip = archived
@@ -788,12 +789,12 @@ const ItemsManager = {
                 };
             }
             
-            // Staff: name, buy, retail. Others: name, buy, retail, wholesale
+            // Name, then the kinds whose rates the role sees (Buy, Retail, Wholesale)
             row.innerHTML = `
                     <td class="ins-name rates-name">${nameHtml}</td>
                     <td data-perm="purchaseRates" class="num rates-figs rates-col-buy">${purchaseRates}</td>
-                    <td class="num rates-figs rates-col-retail">${saleRates}</td>${isStaff ? '' : `
-                    <td class="num wholesale-column rates-figs rates-col-wholesale">${wholesaleRates}</td>`}
+                    <td data-perm="retailRates" class="num rates-figs rates-col-retail">${saleRates}</td>${shows.wholesale ? `
+                    <td data-perm="wholesaleRates" class="num wholesale-column rates-figs rates-col-wholesale">${wholesaleRates}</td>` : ''}
                 `;
             tbody.appendChild(row);
         });
@@ -801,7 +802,7 @@ const ItemsManager = {
         const clear = document.getElementById('itemsSearchClear');
         if (clear) clear.hidden = !searchQuery.trim();
         if (sortedItems.length === 0) {
-            const colspan = isStaff ? '3' : '4';
+            const colspan = String(1 + Object.values(shows).filter(Boolean).length);
             // One empty search answer across pages (U-72): what was searched, and Clear search
             const empty = searchQuery.trim()
                 ? emptyState({ icon: 'search', title: t('ui.common.no_match_for', { q: searchQuery.trim() }), action: { onclick: 'items.clearSearch()', label: t('ui.common.clear_search') } })
@@ -972,7 +973,7 @@ const ItemsManager = {
         if (!el || typeof FirebaseService.loadRateHistory !== 'function') return;
         try {
             const [h] = await FirebaseService.loadRateHistory(id, 1);
-            if (!h || this.currentEditingItemId !== id) return;
+            if (!h || this.currentEditingItemId !== id || !seesRates(h.field)) return;
             el.textContent = t('ui.rate_history.last_change', {
                 date: formatDay(h.at, { lang: getLang(), year: false }),
                 field: fieldLabel(h.field), old: formatHistoryValue(h.field, h.old), new: formatHistoryValue(h.field, h.new)
@@ -1011,7 +1012,9 @@ const ItemsManager = {
      */
     historyListHtml(entries) {
         const e = (v) => Helpers.escapeHtml(v);
-        if (!entries || entries.length === 0) {
+        // Rates they can see (D-079): no history of a hidden kind
+        entries = (entries || []).filter(h => seesRates(h.field));
+        if (entries.length === 0) {
             return `<p class="rates-dlg-note">${e(t('ui.rate_history.no_changes'))}</p>`;
         }
         return entries.map(h => {
@@ -1091,21 +1094,28 @@ const ItemsManager = {
                 <button type="button" class="btn btn-ghost btn-icon" data-onclick="items.deleteModalRate('sale', ${idx})" aria-label="${Helpers.escapeHtml(t('ui.items.remove_rate', { rate: rate }))}">${icon('x', 'i-sm')}</button>
             </div>
         `).join('');
+        // Rates they can see (D-079): a hidden kind's rates are neither shown nor editable; saving keeps them as they are
+        [[purchaseContainer, 'purchase'], [wholesaleContainer, 'wholesale'], [saleContainer, 'sale']].forEach(([el, kind]) => {
+            if (!seesRates(kind)) el.innerHTML = '';
+        });
     },
     
     // Add rate in modal
     addModalRate(type) {
+        if (!seesRates(type)) return;
         this.modalRates[type].push('');
         this.renderModalRates();
     },
     
     // Update rate in modal
     updateModalRate(type, index, value) {
+        if (!seesRates(type)) return;
         this.modalRates[type][index] = Number(value);
     },
     
     // Delete rate in modal
     deleteModalRate(type, index) {
+        if (!seesRates(type)) return;
         this.modalRates[type].splice(index, 1);
         this.renderModalRates();
     },

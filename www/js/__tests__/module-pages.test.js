@@ -21,6 +21,8 @@ import { Helpers } from '../utils/helpers.js';
 import { AppState } from '../utils/state.js';
 import { createFakeFirestore } from './__mocks__/fake-firestore.js';
 import { SAMPLE_ITEMS, sampleItems } from '../../../tests/fixtures/sample-items.js';
+import { PAGES } from '../utils/page-registry.js';
+import { t } from '../i18n/index.js';
 import { formatRupees } from '../utils/money.js';
 
 let toast;
@@ -725,21 +727,32 @@ describe('Settings', () => {
         expect(document.getElementById('ra-staff-editDays').value).toBe('2');
         expect(document.getElementById('roleAccessGrid').textContent).toContain('Member');
         expect(document.getElementById('roleAccessGrid').textContent).not.toMatch(/staff/i);
-        // Personal expenses: totals still count (#98); History days is enforced by the app only.
-        const notes = [...document.querySelectorAll('#roleAccessGrid .role-access-note')]
-            .map(n => [n.closest('.role-toggle, .role-days').querySelector('input').id, n.textContent]);
-        const totals = 'Totals still count in the cash drawer and month summaries; individual entries and notes are hidden.';
-        const phoneOnly = 'Hidden on the phone only: someone with technical skill could still read it.';
-        expect(notes).toEqual([
-            ['ra-manager-personalExpenses', totals], ['ra-manager-historyDays', phoneOnly],
-            ['ra-staff-personalExpenses', totals], ['ra-staff-historyDays', phoneOnly]
-        ]);
-        // On a phone one role shows at a time (U-52): Member first, Manager on the picker
-        expect(document.querySelector('[data-role-list="staff"]').hidden).toBe(false);
-        expect(document.querySelector('[data-role-list="manager"]').hidden).toBe(true);
-        RolesAccessManager.showRole('manager');
-        expect(document.querySelector('[data-role-list="manager"]').hidden).toBe(false);
-        expect(document.querySelector('[data-role-pick="manager"]').getAttribute('aria-pressed')).toBe('true');
+        // One table of every page (D-079), grouped as More: Crew owner only, Rentals per person, switches for the rest
+        const rows = [...document.querySelectorAll('#roleAccessGrid tbody tr:not(.role-sect)')];
+        const rowOf = (label) => rows.find(r => r.querySelector('th')?.textContent === label);
+        PAGES.forEach(p => expect(rowOf(t(p.label))).toBeTruthy());
+        const groups = [...document.querySelectorAll('#roleAccessGrid .role-sect')].map(r => r.textContent.trim());
+        expect(groups.slice(0, 5)).toEqual(['Daily', 'Money', 'Manage', 'Rentals', 'Setup']);
+        expect(rowOf('Crew').querySelectorAll('input').length).toBe(0);
+        expect(rowOf('Crew').textContent).toContain('No');
+        expect(rowOf('Rentals').textContent).toContain('Per person');
+        expect(document.getElementById('ra-staff-dues').checked).toBe(true);
+        // Rates they can see: folded; today's defaults (members: retail only; managers: all three)
+        const rates = document.getElementById('roleRates');
+        expect(rates.tagName).toBe('DETAILS');
+        expect(rates.open).toBe(false);
+        expect(['purchaseRates', 'retailRates', 'wholesaleRates'].map(p => document.getElementById(`ra-staff-${p}`).checked)).toEqual([false, true, false]);
+        expect(['purchaseRates', 'retailRates', 'wholesaleRates'].map(p => document.getElementById(`ra-manager-${p}`).checked)).toEqual([true, true, true]);
+        // Without purchase rates, profit and stock value go too (they reveal the cost)
+        expect(document.getElementById('ra-staff-profit').disabled).toBe(true);
+        document.getElementById('ra-manager-purchaseRates').checked = false;
+        RolesAccessManager.syncCost('manager');
+        expect(['profit', 'stockValue'].map(p => document.getElementById(`ra-manager-${p}`)).map(el => [el.checked, el.disabled])).toEqual([[false, true], [false, true]]);
+        document.getElementById('ra-manager-purchaseRates').checked = true;
+        RolesAccessManager.syncCost('manager');
+        expect(document.getElementById('ra-manager-profit').disabled).toBe(false);
+        document.getElementById('ra-manager-profit').checked = true;
+        document.getElementById('ra-manager-stockValue').checked = true;
 
         // Personal expenses start off (#98); what the owner saves here is a choice (marked)
         expect(document.getElementById('ra-manager-personalExpenses').checked).toBe(false);

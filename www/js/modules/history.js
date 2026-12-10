@@ -42,6 +42,7 @@ import { moneyHtml, moneyInText, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { syncFilterCount, toggleFilterPanel } from '../ui/filter-panel.js';
 import { lineItemIdentity } from '../utils/item-catalog.js';
+import { billingSeesRates } from '../ui/rate-access.js';
 import { billLabour, billLineTotal, billTotal, hasBillAmount, isActiveBill, isOpeningRecord, readPayment, UNKNOWN_AMOUNT, formatRupees, formatAmount, formatKg, formatWeight, toMoney } from '../utils/money.js';
 
 const L = (key, params) => Helpers.escapeHtml(t(key, params));
@@ -690,13 +691,14 @@ export class HistoryManager {
             }
         });
         
-        // Build items table
+        // Build items table; a kind whose rates the role doesn't see shows kg only (D-079: a line's amount gives its rate)
+        const showRates = billingSeesRates(type);
         const itemsHTML = bill.items.map(item => `
             <tr>
                 <td>${Helpers.escapeHtml(lineName(item))}</td>
-                <td class="num">${toMoney(item.rate) === null ? '—' : formatAmount(item.rate, 'rate')}</td>
+                ${showRates ? `<td class="num">${toMoney(item.rate) === null ? '—' : formatAmount(item.rate, 'rate')}</td>` : ''}
                 <td class="num">${formatKg(item.qty || item.quantity)}</td>
-                <td class="num"><strong>${(toMoney(item.total) ?? toMoney(item.amount)) === null ? '—' : formatAmount(toMoney(item.total) ?? toMoney(item.amount), { exact: true })}</strong></td>
+                ${showRates ? `<td class="num"><strong>${(toMoney(item.total) ?? toMoney(item.amount)) === null ? '—' : formatAmount(toMoney(item.total) ?? toMoney(item.amount), { exact: true })}</strong></td>` : ''}
             </tr>
         `).join('');
         
@@ -769,9 +771,9 @@ export class HistoryManager {
                     <thead>
                         <tr>
                             <th>${L('ui.common.item_2')}</th>
-                            <th class="num">${L('ui.history.rate_rs')}</th>
+                            ${showRates ? `<th class="num">${L('ui.history.rate_rs')}</th>` : ''}
                             <th class="num">${L('ui.history.qty_kg')}</th>
-                            <th class="num">${L('ui.history.total_rs')}</th>
+                            ${showRates ? `<th class="num">${L('ui.history.total_rs')}</th>` : ''}
                         </tr>
                     </thead>
                     <tbody>
@@ -851,6 +853,7 @@ export class HistoryManager {
                 `<div class="notice bill-window-note">${icon('lock', 'i-sm')}<span class="grow">${L('msg.roles.edit_window_closed', { days: accessFor(AppState.userRole, who.raw).editDays })}</span></div>`);
         }
         this.renderPrintStatus();
+        if (!showRates) ['billReprintBtn', 'billShareBtn'].forEach(id => { const b = document.getElementById(id); if (b) { b.hidden = true; b.style.display = 'none'; } });
         
         UIManager.openSheet(document.getElementById('billDetailsOverlay'));
     }
@@ -1289,6 +1292,7 @@ export class HistoryManager {
             UIManager.showToast(t('msg.common.bill_not_found'));
             return;
         }
+        if (this.ratesHidden(current)) return;
         try {
             await PrinterService.printBill(buildReprintPayload(current.bill, current.type));
         } catch (error) {
@@ -1313,14 +1317,26 @@ export class HistoryManager {
         host.insertAdjacentHTML('beforeend', `
             <div class="bill-print-status" id="billPrintStatus" data-state="${Helpers.escapeHtml(st ? st.s : 'none')}">
                 <span class="bill-print-status__text">${icon('printer', 'i-sm')} ${Helpers.escapeHtml(printStatusText(current.bill, (e) => PrinterService.errorText(e)))}</span>
-                ${retry ? `<button type="button" class="btn btn-sm" data-onclick="history.retryPrint()">${L('ui.print_status.retry')}</button>` : ''}
+                ${retry && billingSeesRates(current.type) ? `<button type="button" class="btn btn-sm" data-onclick="history.retryPrint()">${L('ui.print_status.retry')}</button>` : ''}
                 ${markHand ? `<button type="button" class="btn btn-sm" data-onclick="history.markPrintedByHand()">${L('ui.print_status.mark_hand')}</button>` : ''}
             </div>`);
     }
 
+    /**
+     * Rates they can see (D-079): a bill of a kind whose rates the role doesn't see is not printed or shared
+     * (the slip and the message carry every rate); says so.
+     * @param {{type: string}} current
+     * @returns {boolean} true when refused
+     */
+    static ratesHidden(current) {
+        if (billingSeesRates(current.type)) return false;
+        UIManager.showToast(t('msg.roles.rates_hidden'));
+        return true;
+    }
+
     static async retryPrint() {
         const current = this.currentBill();
-        if (!current) return;
+        if (!current || this.ratesHidden(current)) return;
         try {
             await PrinterService.printBill({ ...buildReprintPayload(current.bill, current.type), isCopy: false });
         } catch (error) {
@@ -1346,6 +1362,7 @@ export class HistoryManager {
             UIManager.showToast(t('msg.common.bill_not_found'));
             return undefined;
         }
+        if (this.ratesHidden(current)) return undefined;
         return shareBill(buildReprintPayload(current.bill, current.type), {
             type: current.type, text: buildBillShareText(current.bill, current.type, { catalogue: AppState.items }), asText
         });

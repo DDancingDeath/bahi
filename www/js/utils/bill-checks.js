@@ -23,6 +23,7 @@ import { parseAnyBillDate, startOfLocalDay } from './dates.js';
 import { t } from '../i18n/index.js';
 import { computeShortfallsFrom, stockKeyFor, stockWarnOnlyNote, stockedItemKeys } from './stock-check.js';
 import { duplicateCheckNameKey } from './parties.js';
+import { billingSeesRateKind, canSeeRateKind } from './role-access.js';
 
 /**
  * Defaults from the owner questionnaire (#106; blank answer = default).
@@ -185,6 +186,17 @@ function rateIssues(line, field, ctx, rates, extra) {
     if (usual && !rateConfirmed(line)) {
         const ratio = rate / usual;
         const facts = { rate, usual, usualSource: found?.source };
+        // A role that doesn't see this kind's rates is told the rate is unusual, never the usual rate
+        if (ctx.showUsual === false) {
+            const slip = unitSlip(rate, usual);
+            if (slip || ratio > m + 1e-9 || ratio < 1 / m - 1e-9) {
+                out.push(issue(slip || ratio > 1 ? 'rate-high' : 'rate-low', field, 'warn',
+                    `${who}${perKg(rate)} is far from the usual rate`,
+                    `${who}${perKg(rate)} सामान्य रेट से बहुत अलग है`,
+                    { ...extra, rate, ...(slip ? { suggestRate: slip.suggest } : {}) }));
+            }
+            return out.concat(belowCost());
+        }
         const slip = unitSlip(rate, usual);
         if (slip) {
             out.push(issue('rate-high', field, 'warn',
@@ -201,16 +213,18 @@ function rateIssues(line, field, ctx, rates, extra) {
                 `${who}${perKg(rate)} सामान्य ${perKg(usual)} के 1/${m} से कम है`, { ...extra, ...facts }));
         }
     }
-    if (ctx.kind !== 'purchase') {
+    return out.concat(belowCost());
+
+    /** @returns {Array<Rec>} */
+    function belowCost() {
+        if (ctx.kind === 'purchase') return [];
         const cost = avgCost(line, ctx);
-        if (cost && rate < cost - 1e-9) {
-            // Cost figures are shown to owner/manager only (#84 is still open).
-            out.push(issue('below-cost', field, 'warn',
-                ctx.showCost ? `Selling below average cost ${formatRupees(cost, 'ratePaise')}` : 'Selling below cost — check the rate',
-                ctx.showCost ? `औसत लागत ${formatRupees(cost, 'ratePaise')} से कम में बिक्री` : 'लागत से कम में बिक्री — रेट जाँचें', extra));
-        }
+        if (!cost || rate >= cost - 1e-9) return [];
+        // Cost figures only for owner/manager who see purchase rates (#84, D-079).
+        return [issue('below-cost', field, 'warn',
+            ctx.showCost ? `Selling below average cost ${formatRupees(cost, 'ratePaise')}` : 'Selling below cost — check the rate',
+            ctx.showCost ? `औसत लागत ${formatRupees(cost, 'ratePaise')} से कम में बिक्री` : 'लागत से कम में बिक्री — रेट जाँचें', extra)];
     }
-    return out;
 }
 
 /**
@@ -617,7 +631,9 @@ export function buildCheckContext(state, kind, { now = Date.now(), editingBill =
         // #33 (should retail reduce stock?) is open: retail oversell only warns, as before.
         oversellCanBlock: kind === 'wholesale',
         ownerEntry: s.userRole === 'owner',
-        showCost: canOverride(s.userRole)
+        // Rates they can see (D-079): the average cost needs purchase rates; the usual rate needs this kind's rates
+        showCost: canOverride(s.userRole) && canSeeRateKind('purchase', s.userRole, s.settings?.roleAccess),
+        showUsual: billingSeesRateKind(kind, s.userRole, s.settings?.roleAccess)
     };
 }
 

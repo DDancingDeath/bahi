@@ -32,7 +32,10 @@ import {
 } from '../utils/statements.js';
 import { statementPdf, shareStatementPdf } from '../services/statement-share.js';
 import { whatsAppReminderUrl } from '../utils/due-reminder.js';
-import { can } from '../utils/role-access.js';
+import { billingSeesRateKind, can, RATE_KIND_PERMISSIONS } from '../utils/role-access.js';
+
+/** The role sees this bill kind's rates (perms(); other rows, e.g. stock corrections: yes). */
+const seesKind = (perms, kind) => !RATE_KIND_PERMISSIONS[kind] || perms[RATE_KIND_PERMISSIONS[kind]] !== false;
 import { getInsightsContext } from '../utils/insights-context.js';
 import { monthBounds, monthKeyOf } from '../utils/month-snapshots.js';
 import { Exporter } from '../services/exporter.js';
@@ -255,7 +258,14 @@ export const StatementsManager = {
     /** Section permissions (Roles & access): lines a role may not see are left out of the screen and every export. */
     perms() {
         const may = (p) => can(AppState.userRole, p, AppState.settings?.roleAccess);
-        return { profit: may('profit'), personalExpenses: may('personalExpenses'), stockValue: may('stockValue'), purchaseRates: may('purchaseRates') };
+        return {
+            profit: may('profit'), personalExpenses: may('personalExpenses'), stockValue: may('stockValue'),
+            // Rates they can see (D-079), per bill kind
+            // Sales rates as on bills until the owner changes their switches (chosenKey); purchase rates by their switch, as before
+            purchaseRates: may('purchaseRates'),
+            retailRates: billingSeesRateKind('retail', AppState.userRole, AppState.settings?.roleAccess),
+            wholesaleRates: billingSeesRateKind('wholesale', AppState.userRole, AppState.settings?.roleAccess)
+        };
     },
 
     /** CSV language: the app's, or English when "CSV in English" is on. */
@@ -663,7 +673,7 @@ export const StatementsManager = {
         const tc = (k) => t(k, null, cl);
         // Average cost and purchase rates need purchaseRates; stock value needs stockValue; below-cost needs profit.
         const showCost = perms.purchaseRates;
-        const rateOf = (r) => (r.kind === 'purchase' && !perms.purchaseRates ? '' : r.rate);
+        const rateOf = (r) => (seesKind(perms, r.kind) ? r.rate : '');
         // Fits a 390 px sheet (owner, 8 Dec): short dates, kind and bill on one cut line, numbers never wrap; a bill row opens its bill
         const oneYear = new Set(l.rows.map(r => (r.t ? new Date(r.t).getFullYear() : null)).filter(Boolean)).size <= 1;
         const body = l.rows.map(r => {
@@ -697,12 +707,12 @@ export const StatementsManager = {
         const bills = new Set(rows.map(r => `${r.type}|${r.billNo}|${r.date}`)).size;
         const html = `<p>${esc(t('ui.statements.csv_ready', { lines: tn('ui.statements.n_lines', rows.length), bills: tn('ui.statements.n_bills', bills) }))}</p>`;
         const cl = this.csvLang();
-        const rates = this.perms().purchaseRates;
+        const perms = this.perms();
         const csvHeader = ['date', 'time', 'type', 'bill_no', 'party', 'item', 'kg', 'rate', 'line_amount', 'labour', 'amount_after_labour', 'bill_total', 'cash', 'online', 'due']
             .map(k => t(`ui.statements.csv_${k}`, null, cl));
-        // Without purchaseRates the purchase lines keep kg and the bill's money, not the rate per kg.
+        // A kind whose rates the role doesn't see keeps kg and the bill's money, not the rate per kg (D-079).
         const csvRows = rows.map(r => {
-            const hide = r.type === 'purchase' && !rates;
+            const hide = !seesKind(perms, r.type);
             return [csvDay(r.date), csvTime(r.date), this.kindLabel(r.type, cl), r.billNo, r.party, r.item, r.qty, hide ? '' : r.rate, hide ? '' : r.lineAmount, r.labour, hide ? '' : r.amount, r.billTotal, r.cash, r.online, r.due];
         });
         // Printed: totals per bill type first (bills = rows with a bill total), then every CSV row in the CSV's columns (landscape).

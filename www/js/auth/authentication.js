@@ -6,6 +6,7 @@ import { Helpers } from '../utils/helpers.js';
 import { t, tn } from '../i18n/index.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import { canOpenPage, hiddenPermissionClasses } from '../utils/role-access.js';
+import { pageOf } from '../utils/page-registry.js';
 import { shopRoleOf, rentRoleOf } from '../utils/settings-sections.js';
 import { userProfile, createProfileIfMissing, workerEmailDomain } from '../firebase/repos/users.js';
 import { loginEmailFor } from '../utils/worker-accounts.js';
@@ -905,49 +906,15 @@ const AuthManager = {
             }
         });
         
-        // Hide/show nav menu items
+        // Menu links: every page's rule from the one page list (utils/page-registry.js, D-079)
         const navItems = document.querySelectorAll('.nav-menu a');
         navItems.forEach(item => {
             const onclick = item.getAttribute('data-onclick');
             const tabId = onclick?.match(/showTab\('([^']+)'/)?.[1];
-            if (tabId) {
-                if (['money', 'insights', 'statements', 'wholesale-sales'].includes(tabId)) {
-                    item.hidden = !mayOpen(tabId);
-                }
-                
-                // Anomalies (#187): owner/manager only until #84 decides otherwise
-                if (tabId === 'anomalies') {
-                    item.hidden = !isOwnerOrManager;
-                }
-                
-                // App health / Test in Production (#217): owner/manager only
-                if (tabId === 'health') {
-                    item.hidden = !isOwnerOrManager;
-                }
-                
-                // Diagnostics: owner; managers see only Number checks (#216)
-                if (tabId === 'diagnostics') {
-                    item.hidden = !isOwnerOrManager;
-                }
-                
-                if (tabId === 'admin') {
-                    item.hidden = !isOwner;
-                }
-
-                // Workers / Salaries (#373): owner only
-                if (tabId === 'workers') {
-                    item.hidden = !isOwner;
-                }
-
-                // Recurring bills (#437): Roles & access (on for every role by default)
-                if (tabId === 'recurring') {
-                    item.hidden = !mayOpen('recurring');
-                }
-                
-                if (tabId === 'sales') {
-                    item.hidden = !mayOpen('wholesale-sales');
-                }
-            }
+            if (!tabId) return;
+            const page = pageOf(tabId);
+            if (page) item.hidden = !mayOpen(page.tab);
+            else if (tabId === 'sales') item.hidden = !mayOpen('wholesale-sales');
         });
 
         // Sections marked data-perm="<permission>" (styles.css hides them via these body classes)
@@ -974,13 +941,12 @@ const AuthManager = {
             }
         });
 
-        // One-item leftovers (U-87): a menu group with nothing left to open goes, and its
-        // heading goes when a single link is left
+        // More keeps its group headings for every role (D-079): a group goes only when nothing in it is left to open
         document.querySelectorAll('.nav-menu .nav-group').forEach(group => {
             const shown = [...group.querySelectorAll('a')].filter(a => !a.hidden).length;
             group.hidden = shown === 0;
             const title = group.querySelector('.nav-group-title');
-            if (title) title.hidden = shown === 1;
+            if (title) title.hidden = false;
         });
     }
 };

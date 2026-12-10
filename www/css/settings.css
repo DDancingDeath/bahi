@@ -350,6 +350,8 @@ body.no-perm-profit [data-perm~="profit"],
 body.no-perm-stockValue [data-perm~="stockValue"],
 body.no-perm-oldCashSessions [data-perm~="oldCashSessions"],
 body.no-perm-purchaseRates [data-perm~="purchaseRates"],
+body.no-perm-retailRates [data-perm~="retailRates"],
+body.no-perm-wholesaleRates [data-perm~="wholesaleRates"],
 body.no-perm-contacts [data-perm~="contacts"] {
   display: none !important;
 }
@@ -778,31 +780,71 @@ body.no-perm-contacts [data-perm~="contacts"] {
   border-color: var(--preview-apply-line);
 }
 
-/* Roles & access on a phone (U-52): one role at a time, a full-width row per permission */
-.role-pick {
-  margin-bottom: var(--sp-3);
+/* Roles & access (D-079): pages × Owner | Manager | Member, the same column widths in every table */
+.role-table {
+  table-layout: fixed;
+  width: 100%;
+  margin-bottom: var(--sp-2);
 }
 
-.role-list[hidden] {
-  display: none;
+.role-table .role-col {
+  width: 64px;
 }
 
-.role-toggle {
-  border-bottom: 1px solid var(--line);
-  padding: var(--sp-2) 0;
+.role-table th[scope="row"] {
+  font-weight: var(--w-body, 400);
+  overflow-wrap: anywhere;
 }
 
-.role-toggle .switch {
-  flex: none;
+.role-table td {
+  height: 40px;
+  padding: 0 var(--sp-1);
+  text-align: center;
+  vertical-align: middle;
 }
 
-.role-list .role-access-group {
-  margin: var(--sp-4) 0 var(--sp-1);
+.role-table th[scope="row"] {
+  padding-left: var(--sp-2);
+}
+
+.role-table input[type="checkbox"].switch {
+  width: 36px;
+  height: 22px;
+}
+
+.role-table .role-sect th {
+  padding-top: var(--sp-3);
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  font-weight: var(--w-label);
+}
+
+.role-fixed {
   color: var(--ink-3);
 }
 
-.role-days {
-  margin-top: var(--sp-3);
+.role-per-person {
+  font-size: var(--fs-caption);
+}
+
+.role-table input[type="number"].role-days-input {
+  width: 56px;
+  min-width: 0;
+  padding: var(--sp-1);
+  text-align: center;
+}
+
+.role-rates > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.role-rates > summary::-webkit-details-marker {
+  display: none;
+}
+
+.role-rates[open] > summary .i {
+  transform: rotate(180deg);
 }
 
 /* Settings › Team: add a worker without email (U-56) */

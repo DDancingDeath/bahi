@@ -9,7 +9,7 @@ import { AppState } from '../utils/state.js';
 const NOW = 1_800_000_000_000;
 const DAY = 24 * 60 * 60 * 1000;
 
-const MEMBER_HIDDEN = ['no-perm-personalExpenses', 'no-perm-profit', 'no-perm-stockValue', 'no-perm-oldCashSessions', 'no-perm-purchaseRates'];
+const MEMBER_HIDDEN = ['no-perm-personalExpenses', 'no-perm-profit', 'no-perm-stockValue', 'no-perm-oldCashSessions', 'no-perm-purchaseRates', 'no-perm-wholesaleRates'];
 
 describe('Roles & access settings (#84)', () => {
     test('missing settings keep today\'s behaviour (and the 2-day edit window of #87)', () => {

@@ -10,15 +10,26 @@
  */
 
 import { isActiveBill, isActiveExpense } from './money.js';
+import { PAGES, SECTION_ROLES } from './page-registry.js';
 
 /** Roles the owner configures ('staff' is shown as "Member"). The owner always has full access. */
 export const CONFIGURABLE_ROLES = ['manager', 'staff'];
 
-export const PAGE_PERMISSIONS = ['finance', 'reports', 'analytics', 'wholesale', 'recurringBills'];
-export const SECTION_PERMISSIONS = ['personalExpenses', 'personalAdd', 'profit', 'stockValue', 'oldCashSessions', 'purchaseRates', 'contacts'];
+/** Page switches, in menu order (utils/page-registry.js). */
+export const PAGE_PERMISSIONS = PAGES.filter(p => p.perm).map(p => /** @type {string} */ (p.perm));
+export const SECTION_PERMISSIONS = ['personalExpenses', 'personalAdd', 'profit', 'stockValue', 'oldCashSessions', 'contacts'];
+/**
+ * Rates they can see (D-079), per bill kind. Without purchase rates every figure that reveals cost goes too
+ * (profit, margins, below cost, stock ₹ value): normalizeRoleAccess turns profit and stockValue off with it.
+ */
+export const RATE_PERMISSIONS = ['purchaseRates', 'retailRates', 'wholesaleRates'];
+/** @type {Readonly<Object<string, string>>} */
+export const RATE_KIND_PERMISSIONS = Object.freeze({ purchase: 'purchaseRates', retail: 'retailRates', wholesale: 'wholesaleRates' });
+/** Switches that need purchase rates: they reveal the cost of goods. */
+export const COST_PERMISSIONS = ['profit', 'stockValue'];
 /** Managers only: may edit the Aadhat settings (Settings › Aadhat; firestore.rules check it on settings/app). */
 export const SETTINGS_PERMISSIONS = ['shopSettings'];
-export const SWITCH_PERMISSIONS = [...PAGE_PERMISSIONS, ...SECTION_PERMISSIONS, ...SETTINGS_PERMISSIONS];
+export const SWITCH_PERMISSIONS = [...PAGE_PERMISSIONS, ...SECTION_PERMISSIONS, ...RATE_PERMISSIONS, ...SETTINGS_PERMISSIONS];
 
 /**
  * Personal expenses are off for managers and members unless the owner turned them on (#98).
@@ -34,6 +45,15 @@ export const PERSONAL_CHOSEN = 'personalExpensesChosen';
  * roleAccess.<role>.personalAdd, missing = on. Personal expenses (read all) implies it.
  */
 export const PERSONAL_ADD = 'personalAdd';
+
+/**
+ * Billing used to offer every kind's preset rates to every role (members need them for purchase bills). Until the
+ * owner changes a kind's switch in a role's Rates they can see (D-079), Billing keeps doing so for that kind;
+ * Roles & access sets the kind's mark (`purchaseRatesChosen`, …) then.
+ * @param {string} permission - RATE_PERMISSIONS
+ * @returns {string}
+ */
+export const chosenKey = (permission) => `${permission}Chosen`;
 
 export const DEFAULT_EDIT_DAYS = 2;
 export const MAX_EDIT_DAYS = 30;
@@ -51,17 +71,24 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const ROLE_ACCESS_DEFAULTS = Object.freeze({
     manager: Object.freeze({
+        dues: true, expenses: true, stock: true, ask: true,
         finance: true, reports: true, analytics: true, wholesale: true, recurringBills: true,
-        personalExpenses: false, personalAdd: true, profit: true, stockValue: true, oldCashSessions: true, purchaseRates: true, contacts: true,
-        shopSettings: false, historyDays: 0, editDays: DEFAULT_EDIT_DAYS
+        personalExpenses: false, personalAdd: true, profit: true, stockValue: true, oldCashSessions: true, contacts: true,
+        purchaseRates: true, retailRates: true, wholesaleRates: true,
+        shopSettings: false, purchaseRatesChosen: false, retailRatesChosen: false, wholesaleRatesChosen: false,
+        historyDays: 0, editDays: DEFAULT_EDIT_DAYS
     }),
     staff: Object.freeze({
+        dues: true, expenses: true, stock: true, ask: true,
         finance: false, reports: false, analytics: false, wholesale: false,
         // Members pay the regular bills (#437)
         recurringBills: true,
         // Members don't see the shop's margins by default (U-09): profit, stock value, purchase rates, past cash days
-        personalExpenses: false, personalAdd: true, profit: false, stockValue: false, oldCashSessions: false, purchaseRates: false, contacts: true,
-        shopSettings: false, historyDays: 0, editDays: DEFAULT_EDIT_DAYS
+        personalExpenses: false, personalAdd: true, profit: false, stockValue: false, oldCashSessions: false, contacts: true,
+        // Items & rates showed members the retail rates only (D-079 keeps that)
+        purchaseRates: false, retailRates: true, wholesaleRates: false,
+        shopSettings: false, purchaseRatesChosen: false, retailRatesChosen: false, wholesaleRatesChosen: false,
+        historyDays: 0, editDays: DEFAULT_EDIT_DAYS
     })
 });
 
@@ -71,18 +98,47 @@ const OWNER_ACCESS = Object.freeze({
 });
 
 /**
- * Page ids (navigation tab ids) that a permission controls. The stored keys kept
+ * Page ids (navigation tab ids) that a permission controls, from utils/page-registry.js. The stored keys kept
  * their old names when the pages were replaced (phase 5): 'finance' opens Money,
  * 'analytics' Insights and 'reports' Statements, so roles keep what they had.
  */
 /** @type {Readonly<Object<string, string>>} */
-export const TAB_PERMISSIONS = Object.freeze({
-    money: 'finance',
-    insights: 'analytics',
-    statements: 'reports',
-    'wholesale-sales': 'wholesale',
-    recurring: 'recurringBills'
-});
+export const TAB_PERMISSIONS = Object.freeze(Object.fromEntries(PAGES.filter(p => p.perm).map(p => [p.tab, /** @type {string} */ (p.perm)])));
+
+/**
+ * Whether the role sees the rates of a bill kind (Roles & access › Rates they can see). Unknown kinds: yes.
+ * @param {string} kind - 'purchase' | 'retail' | 'wholesale'
+ * @param {string} role
+ * @param {*} [raw]
+ * @returns {boolean}
+ */
+export function canSeeRateKind(kind, role, raw) {
+    const p = RATE_KIND_PERMISSIONS[kind];
+    return !p || can(role, p, raw);
+}
+
+/**
+ * Billing's preset rates, usual rate and rate check for a kind: as canSeeRateKind once the owner has changed the role's
+ * kind's switch (chosenKey); before that, every kind, as Billing always did.
+ * @param {string} kind
+ * @param {string} role
+ * @param {*} [raw]
+ * @returns {boolean}
+ */
+export function billingSeesRateKind(kind, role, raw) {
+    const p = RATE_KIND_PERMISSIONS[kind];
+    return canSeeRateKind(kind, role, raw) || !p || accessFor(role, raw)[chosenKey(p)] !== true;
+}
+
+/**
+ * The bill kinds whose rates the role sees.
+ * @param {string} role
+ * @param {*} [raw]
+ * @returns {string[]}
+ */
+export function rateKindsFor(role, raw) {
+    return Object.keys(RATE_KIND_PERMISSIONS).filter(k => canSeeRateKind(k, role, raw));
+}
 
 /**
  * @param {*} value
@@ -114,7 +170,9 @@ export function normalizeRoleAccess(raw) {
         for (const p of SWITCH_PERMISSIONS) entry[p] = typeof r[p] === 'boolean' ? r[p] : def[p];
         if (r[PERSONAL_CHOSEN] !== true) entry.personalExpenses = def.personalExpenses;
         entry[PERSONAL_CHOSEN] = true;
+        RATE_PERMISSIONS.forEach(p => { entry[chosenKey(p)] = r[chosenKey(p)] === true; });
         if (role !== 'manager') entry.shopSettings = false;
+        if (!entry.purchaseRates) COST_PERMISSIONS.forEach(p => { entry[p] = false; });
         entry.historyDays = wholeDays(r.historyDays, def.historyDays, MAX_HISTORY_DAYS);
         entry.editDays = wholeDays(r.editDays, def.editDays, MAX_EDIT_DAYS);
         out[role] = entry;
@@ -173,17 +231,12 @@ export function canReadWorthAccounts(role, raw) {
 export const canEditWorthAccounts = canReadWorthAccounts;
 
 /**
- * Pages whose rules are fixed by role (not configurable in Roles & access).
+ * Pages (and page parts) whose rules are fixed by role (not configurable in Roles & access), from utils/page-registry.js.
  * @type {Readonly<Object<string, ReadonlyArray<string>>>}
  */
 export const TAB_ROLES = Object.freeze({
-    admin: Object.freeze(['owner']),
-    workers: Object.freeze(['owner']),
-    diagnostics: Object.freeze(['owner', 'manager']),
-    anomalies: Object.freeze(['owner', 'manager']),
-    'rate-trends': Object.freeze(['owner', 'manager']),
-    'labour-history': Object.freeze(['owner', 'manager']),
-    health: Object.freeze(['owner', 'manager'])
+    ...Object.fromEntries(PAGES.filter(p => p.roles).map(p => [p.tab, /** @type {ReadonlyArray<string>} */ (p.roles)])),
+    ...SECTION_ROLES
 });
 
 /**
@@ -369,5 +422,5 @@ export function historyCutoff(role, raw, now = Date.now()) {
  */
 export function hiddenPermissionClasses(role, raw) {
     const access = accessFor(role, raw);
-    return SECTION_PERMISSIONS.filter(p => !access[p]).map(p => `no-perm-${p}`);
+    return [...SECTION_PERMISSIONS, ...RATE_PERMISSIONS].filter(p => !access[p]).map(p => `no-perm-${p}`);
 }

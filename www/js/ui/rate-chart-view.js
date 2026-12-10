@@ -466,13 +466,19 @@ export const RateChartView = {
     },
 
     syncSeries() {
-        document.querySelectorAll('[data-rt-series]').forEach(b => b.setAttribute('aria-pressed', String(this.shown(b.dataset.rtGroup).has(b.dataset.rtSeries))));
+        const allowed = this.data?.allowed;
+        document.querySelectorAll('[data-rt-series]').forEach(b => {
+            b.setAttribute('aria-pressed', String(this.shown(b.dataset.rtGroup).has(b.dataset.rtSeries)));
+            // A kind whose rates the role doesn't see has no chip (D-079)
+            if (b.dataset.rtGroup === 'kinds') b.hidden = !!allowed && !allowed.includes(b.dataset.rtSeries);
+        });
     },
 
-    /** The rate kinds drawn: those shown. */
+    /** The rate kinds drawn: those shown that the role sees. */
     kinds() {
         const on = this.shown('kinds');
-        return KINDS.filter(k => on.has(k));
+        const allowed = this.data?.allowed;
+        return KINDS.filter(k => on.has(k) && (!allowed || allowed.includes(k)));
     },
 
     /** Shows the values at an instant (a callout was tapped). */
