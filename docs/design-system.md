@@ -253,15 +253,14 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   Settings card's hint (beside its title in a `.set-head`). A whole block of details (the printer status) is a closed **Disclosure** instead.
 - **Page control row** `.page-tools` (`surfaces.css`, D-078, 9 Dec 2026): every page's controls on **one line**, as Insights and
   Items & rates: a search (`.search-field`, `.history-search`, `.due-search`) or the page's own main control (`.page-tools-main`:
-  Crew's ‹ month ›, Recurring bills' counts, Stock › Adjust's title) takes the room, then ⓘ, a `details.menu` ⋯ for the less used
-  actions and a compact tonal `+` (`.btn-tonal.btn-icon` with an `aria-label`: Add member, Add bill, Add expense, Manual stock
-  adjustment, Record payment). Never a row of big buttons. The list's counts or totals are one muted `.page-sum` line.
+  Crew's ‹ month ›, Recurring bills' counts) takes the room, then ⓘ, a `details.menu` ⋯ for the less used
+  actions and a compact tonal `+` (`.btn-tonal.btn-icon` with an `aria-label`: Add member, Add bill, Add expense, Record payment). Never a row of big buttons. The list's counts or totals are one muted `.page-sum` line.
 - **One-line row** `.row.row-1` (`surfaces.css`, D-078): a list row on one line, the `.row-title` and its muted `.row-meta` side by
   side (each ends in "…" when it doesn't fit), the `.row-trail` (tag, amount) at the right; 48 px tall. Crew, Recurring bills,
-  Expenses, Stock and the Settings groups use it; tables stay Insights' `.table.ins-tbl`.
+  Expenses and the Settings groups use it (Stock keeps its two-line rows, D-091); tables stay Insights' `.table.ins-tbl`.
 - **Form sheet** `.form-sheet` (`ui/form-sheet.js`, D-078): a page's form opens in a bottom sheet (a dialog from 600 px) on the
   shared controller (`openSheet` / `closeSheet`): Crew's and Recurring bills' forms are drawn by the page and moved into the sheet
-  by `sheetForm(key, form)` (ids and handlers unchanged), Expenses' and Stock › Adjust's forms are static sheets in their templates
+  by `sheetForm(key, form)` (ids and handlers unchanged), Expenses' form is a static sheet in its template
   with a `.sheet-head` (title and ×). Cancel / × carry `data-dismiss`, so Esc, Back and a tap outside close it; a save closes it.
   The sheet strips the form's own card frame; fields are the standard `.field` / `.field-float` inputs.
 - **About help** `details.page-help` (`surfaces.css`): a `-ghost -sm` button-summary ("About" in a Settings card) over the longer text, so the screen keeps a one- or two-line hint and the rest is one tap away (Settings › Billing tools,
@@ -340,8 +339,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   opens the Needs attention panel full width below the row, closed by default (the doubtful-rate line with ⓘ and Open ›,
   then the low / below-zero items with kg right-aligned, the alert level once behind ⓘ), then the list; items and dead stock are `.row`s in a panel (`[data-stock-item]` is the hook; name and ₹/kg
   left, kg at one decimal in ink / amber when low / red below zero and ≈₹ right; an unmatched bucket takes a tone on its
-  note and kg; each item one line, `.row-1`, D-078); Adjust is one control row (Adjustment history, ⋯ with Count stock, a compact `+`)
-  over the history; the `+` opens the adjustment form in a sheet (`#stockAdjustSheet`, D-078): a panel of `.field`s with kg and ₹ … /kg as `.adorn`, the reason a `<select>` on one row with the note, current stock and average
+  note and kg; two lines, D-091); Adjust: a tonal Count stock button, then the adjustment form on the page (D-091; beside the history from 1024 px), a panel of `.field`s with kg and ₹ … /kg as `.adorn`, the reason a `<select>` on one row with the note, current stock and average
   rate as `.metrics`; adjustments are panels (`[data-history-item]` hook). Sections switch with `hidden`.
 - **History (5.4a, C4)**: a bill is a `.row` (`[data-history-item][data-bill-row]` is the hook, also on Wholesale's recent bills); consecutive rows join into one panel with hairlines. The bill number has its `.mode-dot` (no side stripe), number and amount in ink; online / cash / due are `.tag`s (the Due tag ages with `dueTone`); on Sale with Type All, Retail / Wholesale is a plain `.tag.bill-type-tag` with the kind's dot (D-077), never a coloured badge. Table View and the other desktop lists (Day labour, Rate trends, Recurring bills, Crew) are `.table`s. Bill details are one `.panel`: the head (party, total, then Paid / Due as plain `--ink-2` text, never tinted chips), then weights, items, totals (Labour in ink) and payment as `.bill-view-sec` sections under hairlines; item names follow the item-name language (`lineItemIdentity`), and a weight never wraps inside its number.
 - **Expenses (5.4b)**: Business | Personal is a `.seg`; then the section's add form, open on the page (D-085: no `+`,

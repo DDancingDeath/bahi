@@ -275,9 +275,9 @@ Purchase · Retail · Wholesale (D-079); defaults: managers see all three, membe
 - **Source:** #581, `stock.js` (`renderSummary`), `www/js/utils/calc/stock.js` (`stockSummary`, `stockValue`)
 
 ### B-STK-043 The list rows
-- **Behavior:** One line per item: name (and its alert bell) and the average cost per kg ("₹19.3/kg", at most one decimal) on the left; kg at one decimal and "≈₹2,345" (whole rupees) on the right. Kg is plain ink, amber below the item's low-stock level, red below zero (with "Low stock" / "Below zero" for screen readers). Below-zero rows show no ≈₹.
+- **Behavior:** Two lines per item: the name (and its alert bell) with kg at one decimal on the right; under it the average cost per kg ("₹19.3/kg", at most one decimal) on the left and "≈₹2,345" (whole rupees) on the right. Kg is plain ink, amber below the item's low-stock level, red below zero (with "Low stock" / "Below zero" for screen readers). Below-zero rows show no ≈₹.
 - **Who:** everyone; ₹/kg per Profit, ≈₹ per Stock value.
-- **Status:** `Decided` (D-027, D-059)
+- **Status:** `Decided` (D-027, D-059, D-091)
 - **Source:** `stock.js` (`renderStock`), WEIGHT-TEXT, MONEY-TEXT `avgRate`
 
 ### B-STK-044 Which items are listed and in what order
@@ -377,10 +377,10 @@ Purchase · Retail · Wholesale (D-079); defaults: managers see all three, membe
 ## Stock: Adjust
 
 ### B-STK-059 Adjust tab layout
-- **Behavior:** One row: the title **Adjustment history**, a **⋯** with **Count stock** (स्टॉक गिनें), and a compact **+** ("Manual stock adjustment") that opens the form in a bottom sheet (a dialog on wide screens). Below: the adjustment history.
+- **Behavior:** A **Count stock** (स्टॉक गिनें) button at the top right, then the "Manual stock adjustment" form on the page, then **Adjustment history** and its list. On wide screens (1024 px and up) the form is on the left and the history on the right.
 - **Who:** owner, manager. A member who reaches it gets "You do not have permission to access stock adjustments".
-- **Status:** `Decided` (D-078)
-- **Source:** #641, `www/templates/stock.html`, `stock.js` (`openAdjustForm`, `filterStockTab`)
+- **Status:** `Decided` (D-091, superseding D-078 for Stock)
+- **Source:** `www/templates/stock.html`, `stock.js` (`filterStockTab`)
 
 ### B-STK-060 The adjustment form
 - **Behavior:** "Manual stock adjustment" (हाथ से स्टॉक सुधार): **Select item** (items A–Z by the shown name; archived only while they hold stock, "(Archived)"); once picked, **Current stock** (kg, up to 3 decimals) and **Avg purchase rate** (when known, Profit on); **Adjustment type**: Add stock (default) / Remove stock / Set stock (placeholder "Quantity to add" / "Quantity to remove" / "New stock quantity"); **Quantity** kg; **Rate (optional)** ₹/kg with placeholder "Average cost if empty"; **Reason and note**; **Apply adjustment**.
@@ -413,7 +413,7 @@ Purchase · Retail · Wholesale (D-079); defaults: managers see all three, membe
 - **Source:** #635, `stock-adjust.js`, `stock-replay.js` (`set`)
 
 ### B-STK-065 Set opening stock shortcut
-- **Behavior:** **Set opening stock** (on the empty Stock list) opens the Adjust tab with the form open, type Set stock, reason Opening stock, the rate box empty and the item list focused.
+- **Behavior:** **Set opening stock** (on the empty Stock list) opens the Adjust tab with type Set stock, reason Opening stock, the rate box empty and the item list focused.
 - **Who:** owner, manager.
 - **Status:** `As built` (F15)
 - **Source:** `stock.js` (`startOpeningStock`)
@@ -431,10 +431,10 @@ Purchase · Retail · Wholesale (D-079); defaults: managers see all three, membe
 - **Source:** `stock-replay.js` (`set`)
 
 ### B-STK-068 Saving an adjustment, also offline
-- **Behavior:** Apply saves at once on the phone and closes the sheet; the quantity, rate, note and reason are cleared. Toast: "Stock adjustment applied successfully", or offline "Saved on this phone, will sync". If the server later refuses it, "Failed to apply adjustment" shows and the stock is worked out again. Closing the sheet with × / Esc / Back without applying keeps what was typed for the next **+**. "Set to" and a capped remove wait while stock is not final (B-STK-039).
+- **Behavior:** Apply saves at once on the phone; the quantity, rate, note and reason are cleared. Toast: "Stock adjustment applied successfully", or offline "Saved on this phone, will sync". If the server later refuses it, "Failed to apply adjustment" shows and the stock is worked out again. "Set to" and a capped remove wait while stock is not final (B-STK-039).
 - **Who:** owner, manager.
 - **Status:** `As built`
-- **Source:** `stock.js` (`applyStockAdjustment`, `_saveAdjustment`, `closeAdjustForm`)
+- **Source:** `stock.js` (`applyStockAdjustment`, `_saveAdjustment`)
 
 ### B-STK-069 Large adjustments are flagged
 - **Behavior:** An adjustment that changes stock by more than 20 kg (Settings › checks `stockAdjustFlagKg`) is saved with a flag "Large stock adjustment: 35 kg (more than 20 kg)", which shows as an anomaly. An adjustment with no reason (older records) is the low anomaly "Stock adjusted without reason".
@@ -467,7 +467,7 @@ Purchase · Retail · Wholesale (D-079); defaults: managers see all three, membe
 - **Source:** `stock-adjust.js` (`canReverseAdjustment`), `stock.js` (`reverseAdjustment`, id `rev_<id>`)
 
 ### B-STK-074 Stock count
-- **Behavior:** ⋯ › **Count stock** opens "Stock count": "Write the kg you counted. Items left blank are not changed. Each change is saved as an adjustment with the reason Physical count." and one box per non-archived item, A–Z, with "Now: 12.5 kg". **Continue** checks the boxes ("A count must be 0 or more kg"; nothing differs: "Nothing to change: the counts match the stock"), then asks "Set the stock of 3 items to the counted kg?" (**Save count**). Each changed item gets a Set adjustment with reason Physical count; an item counted up from zero or below gets a cost as in B-STK-066. Toast "Stock count saved: 3 items".
+- **Behavior:** **Count stock** opens "Stock count": "Write the kg you counted. Items left blank are not changed. Each change is saved as an adjustment with the reason Physical count." and one box per non-archived item, A–Z, with "Now: 12.5 kg". **Continue** checks the boxes ("A count must be 0 or more kg"; nothing differs: "Nothing to change: the counts match the stock"), then asks "Set the stock of 3 items to the counted kg?" (**Save count**). Each changed item gets a Set adjustment with reason Physical count; an item counted up from zero or below gets a cost as in B-STK-066. Toast "Stock count saved: 3 items".
 - **Who:** owner, manager.
 - **Status:** `As built` (#146)
 - **Source:** `stock.js` (`openStockCount`), `stock-adjust.js` (`stockCountPlan`)

@@ -202,6 +202,17 @@ describe('StockManager.applyStockAdjustment', () => {
         expect(document.querySelector('[data-reason]')).toBeNull();
         StockManager.startOpeningStock();
         expect(select.value).toBe('opening');
+        expect(document.getElementById('adjustType').value).toBe('set');
+        expect(document.activeElement).toBe(document.getElementById('adjustItem'));
+        // D-091: Stock keeps its earlier layout: Count stock visible, the form on the page, then the history; no sheet
+        const section = document.getElementById('stockAdjustmentSection');
+        expect(section.hidden).toBe(false);
+        expect(section.querySelector(':scope > .stock-count-bar > button[data-onclick="stock.openStockCount()"]')).not.toBeNull();
+        const form = section.querySelector(':scope > .stock-adjust-form');
+        expect(form.contains(select)).toBe(true);
+        expect(form.compareDocumentPosition(document.getElementById('adjustmentHistory')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(document.getElementById('stockAdjustSheet')).toBeNull();
+        expect(document.getElementById('stockAdjustAddBtn')).toBeNull();
     });
 
     test('stock the server has not confirmed yet (#59): "set to" and a capped remove wait; add and remove do not', async () => {
