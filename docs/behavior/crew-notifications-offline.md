@@ -1,6 +1,6 @@
 # Crew, notifications and the app on the phone
 
-> Part of the [behavior spec](README.md). Describes main as of b2fde4a5 (10 Dec 2026).
+> Part of the [behavior spec](README.md). Describes main as of 59933181 (10 Dec 2026).
 
 ## Crew page: who and how it opens
 
@@ -331,10 +331,10 @@ See B-ACC-004 (log in) and B-ACC-008 (forgot password).
 - **Source:** `notification-format.js` (`idsToMarkRead`), `notifications.js` (`markAllRead`).
 
 ### B-APP-055 Row tap goes to the thing
-- **Behavior:** A rate change or item edit opens Items & rates searched for that item; cash opened/closed opens Today › Cash; a bill due opens Recurring bills at that bill; an edit opens its list; a role change and a test only close the sheet.
+- **Behavior:** A rate change or item edit opens Items & rates searched for that item; cash opened/closed opens Today › Cash; a bill due opens Recurring bills at that bill; a big bill opens that bill (B-APP-137); an edit opens its list; a role change and a test only close the sheet.
 - **Who:** Everyone signed in.
-- **Status:** `As built`
-- **Source:** `notifications.js` (`openNotification`), `notification-format.js` (`describeNotification`).
+- **Status:** `As built`; the big bill tap `Decided` (D-087 / #662)
+- **Source:** #662, `notifications.js` (`openNotification`), `notification-format.js` (`describeNotification`).
 
 ### B-APP-056 Row time
 - **Behavior:** Each row shows who (when known) and a relative time: "just now", "N min ago", "N h ago", "yesterday", "N days ago" (Hindi अभी, N मिनट पहले…); holding/hovering shows the IST date and time.
@@ -403,6 +403,12 @@ See B-ACC-004 (log in) and B-ACC-008 (forgot password).
 - **Who:** Everyone signed in.
 - **Status:** `As built`
 - **Source:** `notification-format.js`.
+
+### B-APP-137 Big bill
+- **Behavior:** When a purchase, retail or wholesale bill is saved at or above the owner's Big bill amount (B-APP-138), new or by an edit that takes it from under the amount to at or above it, the owners (and the managers when the owner chose "managers too") get "Big bill: {bill no.} · {first name or Walk-in} · ₹{total}" (Hindi "बड़ा बिल: … · सीधा ग्राहक · ₹…"), never the person who saved it. Only the party's first name, and never a word with 3 or more digits or an @. Once per bill: a later edit, a second phone or a re-crossing after a delete and restore never notifies again; an edit that makes the bill smaller doesn't check. The phone that saves reads the shop's amount again at that save, so a changed amount applies to the next bill on every phone (offline: the value read at start-up). It has no per-phone switch under "Updates from others": it reaches the phone whenever Phone notifications is on. Tap (bell, phone or push) opens that bill; the Android app before rc27 only opens the app.
+- **Who:** Sent by anyone who saves a bill; owners receive, managers when chosen.
+- **Status:** `Decided` (D-087 / #662)
+- **Source:** #662, `www/js/utils/big-bill.js` (`crossesBigBill`, `bigBillDocs`, `bigBillText`, `partyFirstName`), `firebase/repos/notifications.js`, `repos/bill-save.js`, `repos/bill-edit.js`, `push-sender/Core.js`, `firestore.rules` (`cashNoteOk`), `docs/notifications.md`.
 
 ## Notifications: owner alerts and the data limit
 
@@ -476,6 +482,12 @@ See B-ACC-018.
 - **Who:** Per role as listed.
 - **Status:** `Decided` (D-036 for Bills due; the other kinds #550; on by default D-088 / #663)
 - **Source:** #550, #663, `notification-format.js` (`updateKindsFor`, `wantsUpdate`), `phone-notify.js` (`setUpdate`).
+
+### B-APP-138 Big bill setting
+- **Behavior:** Below the Updates from others switches, for the owner only: "Big bill at or above ₹[50000]" (बड़ा बिल, इतने या ज़्यादा का) with an ⓘ ("A purchase, retail or wholesale bill saved at or above this amount: the owner gets a notification, not the person who made the bill. Once per bill. For every phone.") and its switch, **on** by default at ₹50,000; then "Big bill: managers too" (बड़ा बिल: मैनेजर को भी), off by default. Whole rupees, ₹1,000 or more (up to ₹10,00,00,000); anything else gives the toast "Enter whole rupees, ₹1,000 or more." and keeps the old amount. The amount and "managers too" are greyed while the switch is off. It is one setting for the whole shop, not this phone: a change saves for everyone ("Settings saved for everyone"; when the save fails "Not saved for everyone — check the internet and try again" and the old value comes back) and applies to the next bill. Others don't see it.
+- **Who:** Owner.
+- **Status:** `Decided` (D-087 / #662)
+- **Source:** #662, `www/templates/settings.html` (`bigBillSetting`), `www/js/ui/big-bill-setting.js`, `www/js/modules/settings.js` (`saveBigBill`), `utils/big-bill.js` (`BIG_BILL_DEFAULT`, `BIG_BILL_MIN`, `parseBigBillAmount`).
 
 ### B-APP-080 Reminder switches
 - **Behavior:** **Reminders** (only where phone notifications work): **To do reminders** (everyone), **Dues summary** (बकाया का सार; owner and managers), **Rent due** (Rentals roles), **Backup check** (owner). On by default (unset = on); greyed while Phone notifications is off. A kind the person can't see in the app is not offered.
@@ -552,10 +564,10 @@ See B-ACC-018.
 - **Source:** `phone-notify.js` (`start`, `reschedule`, `stop`).
 
 ### B-APP-091 Tapping a phone notification
-- **Behavior:** Opens the app on: the bell (bell updates), Today › Cash (a single cash opened/closed), Recurring bills at that bill (a single bill due), Today with Reminders open (To do), Outstanding retail (Dues summary), Rentals › Rent (Rent due), the backup check (Backup check). From a cold start it goes there once signed in. In a browser the open tab is focused, else `/?notify=<page>` opens.
+- **Behavior:** Opens the app on: the bell (bell updates), Today › Cash (a single cash opened/closed), Recurring bills at that bill (a single bill due), that bill (a single big bill, B-APP-137), Today with Reminders open (To do), Outstanding retail (Dues summary), Rentals › Rent (Rent due), the backup check (Backup check). From a cold start it goes there once signed in. In a browser the open tab is focused, else `/?notify=<page>` opens.
 - **Who:** Everyone signed in.
-- **Status:** `As built`
-- **Source:** `phone-notify.js` (`route`), `www/service-worker.js` (`notificationclick`).
+- **Status:** `As built`; the big bill tap `Decided` (D-087 / #662)
+- **Source:** #662, `phone-notify.js` (`route`), `www/service-worker.js` (`notificationclick`).
 
 ### B-APP-092 Android notification look
 - **Behavior:** Two channels, "Bahi" (bell updates, tests) and "Reminders" ("To do, dues, rent and backup reminders"), both high importance; small icon the Bahi mark in white.
@@ -572,7 +584,7 @@ See B-ACC-018.
 - **Source:** #552, #559, `www/js/firebase/push-trigger.js`, `push-sender/`.
 
 ### B-APP-094 Who gets a push
-- **Behavior:** Each of the recipient's registered phones, only with Phone notifications on and that kind's switch not off (a test needs only Phone notifications). Several new ones for a phone come as one ("Bahi: 3 new"). The text is the bell's own words in the phone's language, then "— who". With the app on screen Android shows nothing (toast + badge instead); a browser with a Bahi tab visible shows nothing.
+- **Behavior:** Each of the recipient's registered phones, only with Phone notifications on and that kind's switch not off (a test and a big bill need only Phone notifications). Several new ones for a phone come as one ("Bahi: 3 new"). The text is the bell's own words in the phone's language, then "— who". With the app on screen Android shows nothing (toast + badge instead); a browser with a Bahi tab visible shows nothing.
 - **Who:** Recipients.
 - **Status:** `Decided` (D-024)
 - **Source:** #552, `utils/push-device.js` (`pushDeviceDoc`), `service-worker.js` (`push`).
@@ -590,10 +602,10 @@ See B-ACC-018.
 - **Source:** `push-notify.js` (`kind`), `push-trigger.js`.
 
 ### B-APP-097 Push tap
-- **Behavior:** Tapping a push opens the bell, or Recurring bills at that bill for a single bill due; also from a cold start.
+- **Behavior:** Tapping a push opens the bell, Recurring bills at that bill for a single bill due, or that bill for a single big bill (the Android app before rc27 just opens the app); also from a cold start.
 - **Who:** Recipients.
-- **Status:** `As built`
-- **Source:** `push-notify.js` (`init`), `docs/notifications.md`.
+- **Status:** `As built`; the big bill tap `Decided` (D-087 / #662)
+- **Source:** #662, `push-notify.js` (`init`), `push-sender/Core.js` (`routeOf`), `docs/notifications.md`.
 
 ## Test notifications panel
 

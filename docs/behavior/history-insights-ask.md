@@ -1,6 +1,6 @@
 # History, Insights, Ask and attention
 
-> Part of the [behavior spec](README.md). Describes main as of b2fde4a5 (10 Dec 2026).
+> Part of the [behavior spec](README.md). Describes main as of 59933181 (10 Dec 2026).
 
 ## History: tabs, search row and filters
 

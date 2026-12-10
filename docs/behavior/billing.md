@@ -1,6 +1,6 @@
 # Billing
 
-> Part of the [behavior spec](README.md). Describes main as of b2fde4a5 (10 Dec 2026).
+> Part of the [behavior spec](README.md). Describes main as of 59933181 (10 Dec 2026).
 
 Covers the Billing page (Purchase and Retail sale), the Wholesale page's bill form, saving, printing, the
 printed slip, WhatsApp sharing, drafts and auto-save, editing and deleting a bill, voice billing, photo of

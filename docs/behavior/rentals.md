@@ -1,6 +1,6 @@
 # Rentals
 
-> Part of the [behavior spec](README.md). Describes main as of b2fde4a5 (10 Dec 2026).
+> Part of the [behavior spec](README.md). Describes main as of 59933181 (10 Dec 2026).
 
 Rentals is the second business in the app, next to Aadhat. Number definitions (RENT-*, REM-*) are in
 [calculations.md](../calculations.md); the user help page is [docs/pages/rentals.md](../pages/rentals.md); the
