@@ -142,13 +142,14 @@ describe('one receipt layout for the print and the WhatsApp picture', () => {
             return texts().map(e => e[1]);
         };
 
-        test('no language set prints Mixed: English header, Hindi table and totals, "कुल:" once', async () => {
+        test('no language set prints Mixed: English header, Hindi table and totals worded like the old slip', async () => {
             setLang('en');
             const shown = await render(null);
             expect(shown).toEqual(expect.arrayContaining(['Receipt', 'Bill: P20261209-026', 'Customer: Test Party', 'Note: sample note']));
             expect(shown).toEqual(expect.arrayContaining(['वस्तु', 'दर(₹)', 'मात्रा(kg)', 'कुल(₹)', 'धान', 'Jau']));
-            expect(shown).toEqual(expect.arrayContaining(['रकम:', 'मजदूरी:', 'कुल:', 'कुल भुगतान:']));
-            expect(shown.filter(s => s === 'कुल:')).toHaveLength(1);
+            expect(shown).toEqual(expect.arrayContaining(['मजदूरी:', 'कुल:', 'कुल भुगतान:', 'by happa']));
+            // the old slip: कुल before labour and कुल after it (D-083)
+            expect(shown.filter(s => s === 'कुल:')).toHaveLength(2);
             expect(shown).not.toContain('Total:');
             expect(shown).not.toContain('रसीद');
             // a Hindi app changes nothing on a Mixed slip
@@ -156,13 +157,13 @@ describe('one receipt layout for the print and the WhatsApp picture', () => {
             expect(await render(null)).toEqual(shown);
         });
 
-        test('English and Hindi stay whole-slip choices; "Total" only on the payable line', async () => {
+        test('English and Hindi stay whole-slip choices, worded like the old slip', async () => {
             const en = await render('en');
-            expect(en).toEqual(expect.arrayContaining(['Receipt', 'Item', 'Dhan', 'Amount:', 'Labour:', 'Total:', 'Total paid:', 'Customer: Test Party']));
-            expect(en.filter(s => s === 'Total:')).toHaveLength(1);
+            expect(en).toEqual(expect.arrayContaining(['Receipt', 'Item', 'Dhan', 'Labour:', 'Total:', 'Total paid:', 'Customer: Test Party']));
+            expect(en.filter(s => s === 'Total:')).toHaveLength(2);
             const hi = await render('hi');
-            expect(hi).toEqual(expect.arrayContaining(['रसीद', 'बिल: P20261209-026', 'ग्राहक: Test Party', 'नोट: sample note', 'रकम:']));
-            expect(hi.filter(s => s === 'कुल:')).toHaveLength(1);
+            expect(hi).toEqual(expect.arrayContaining(['रसीद', 'बिल: P20261209-026', 'ग्राहक: Test Party', 'नोट: sample note', 'कुल:']));
+            expect(hi.filter(s => s === 'कुल:')).toHaveLength(2);
         });
 
         test('a long item name goes on to a second line instead of being cut', async () => {

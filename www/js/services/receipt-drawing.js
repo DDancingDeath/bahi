@@ -15,7 +15,6 @@ import { parseAnyBillDate } from '../utils/dates.js';
 import { getLang, t, tn } from '../i18n/index.js';
 import { PAPER_DOTS, receiptTextLang } from '../utils/printer-settings.js';
 import { encodeQr } from '../utils/qr-code.js';
-import { APP_IDENTITY } from '../config/app-identity.js';
 import { canvasToEscPos } from './printer.js';
 import { weightGrid } from '../utils/weight-grid.js';
 import { lineItemIdentity } from '../utils/item-catalog.js';
@@ -135,10 +134,10 @@ class ReceiptDrawing {
         return lineItemIdentity(item, AppState.items, (receiptTextLang(this._receipt?.lang, 'body') || getLang()) === 'hi').label;
     }
 
-    /** "3 bags × ₹6" from the bill's stored working ("6 × 3"), when it still gives the labour taken off. */
+    /** "6 × 3" (rate × bags, as the old app printed it) from the bill's stored working, when it still gives the labour taken off. */
     _labourWords(billData, labour) {
         const parts = labourWorkingParts(billData.laborCalc, labour);
-        return parts ? this._tn('ui.print.labour_bags', parts.bags, { rate: formatRupees(parts.rate, 'rate') }) : '';
+        return parts ? this._t('ui.print.labour_calc', { rate: parts.rate, count: parts.bags }) : '';
     }
 
     /** Footer line and bill QR (#107), below the totals. */
@@ -180,9 +179,9 @@ class ReceiptDrawing {
         return y;
     }
 
-    /** The app's name, small and last on the slip (U-89; it was the "by happa" mark, #109). */
+    /** "by happa", small and last on every slip and shared picture, in English in every receipt language (#109, D-083). */
     _drawMakerFooter(ctx, config, y) {
-        return this._createDrawingUtils(ctx, config).drawCenter(APP_IDENTITY.appName, y + config.spacing.small, config.fonts.small);
+        return this._createDrawingUtils(ctx, config).drawCenter(t('ui.app.by_brand', undefined, 'en'), y + config.spacing.small, config.fonts.small);
     }
 
     _drawReceiptHeader(ctx, billData, config, utils, y) {
@@ -249,18 +248,20 @@ class ReceiptDrawing {
         const rows = billData.items.map((item) => {
             return [this._itemName(item), String(item.rate), formatKg(item.qty), String(Math.round(item.total))];
         });
-        // Rate, Qty and Total are as wide as their widest cell, right-aligned from the paper edge; the name gets the rest
+        // The old app's columns (D-083): Item, Rate, Qty and Total start where they did on its 58 mm slip, left-aligned;
+        // a column moves left only when its widest cell would run into the next one or off the paper
         const gap = 10;
-        const right = [];
-        let edge = config.width - 2;
+        const start = [config.columns.item, config.columns.rate, config.columns.quantity, config.columns.total];
+        let next = config.width - 2;
         for (let c = 3; c >= 1; c--) {
-            right[c] = edge;
-            edge -= Math.max(widthIn(headFont, head[c]), ...rows.map((r) => widthIn(bodyFont, r[c]))) + gap;
+            const widest = Math.max(widthIn(headFont, head[c]), ...rows.map((r) => widthIn(bodyFont, r[c])));
+            start[c] = Math.min(start[c], next - widest);
+            next = start[c] - gap;
         }
-        const nameRoom = edge - config.columns.item;
+        const nameRoom = next - start[0];
         const cell = (font, text, c) => {
             ctx.font = font;
-            ctx.fillText(text, c > 0 ? right[c] - ctx.measureText(text).width : config.columns.item, y);
+            ctx.fillText(text, start[c], y);
         };
         // a long name goes on to more lines (word by word; a word wider than the column breaks by letter)
         const wrapName = (text) => {
@@ -325,9 +326,9 @@ class ReceiptDrawing {
         
         // printed only when it differs from the payable as printed, or labour comes between them (BILL-LINES)
         const showSubtotal = labour > 0 || formatRupees(subtotal) !== formatRupees(amountPayable);
-        // the lines before labour are the "Amount"; "Total" is only the payable line below
+        // the lines before labour read "कुल" / "Total" like the old app's slip (D-083)
         if (showSubtotal) {
-            ctx.fillText(`${this._t('ui.print.amount')}:`, config.padding.left, y);
+            ctx.fillText(`${this._t('ui.print.lines_total')}:`, config.padding.left, y);
             const totalText = formatRupees(subtotal);
             const totalWidth = ctx.measureText(totalText).width;
             ctx.fillText(totalText, config.width - totalWidth - config.padding.left, y);
