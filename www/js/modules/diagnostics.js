@@ -34,6 +34,7 @@ import { teamPeople } from '../utils/team-directory.js';
 
 const tx = (key, params) => Helpers.escapeHtml(t(key, params));
 import { runNumberChecks } from '../utils/number-checks.js';
+import { numberCheckFinding } from '../utils/number-check-flags.js';
 import { isFullHistoryLoaded } from '../utils/history-window.js';
 import { CashManagementManager } from './cash-management.js';
 import { formatKg } from '../utils/money.js';
@@ -169,17 +170,42 @@ const DiagnosticsManager = {
         });
     },
 
+    /** What a difference row is about: the item, the bill (kind · number · party · day) or the cash day. */
+    numberCheckRowLabel(row) {
+        const r = row.ref || {};
+        const kinds = { purchase: t('ui.numchecks.kind_purchase'), retail: t('ui.numchecks.kind_retail'), wholesale: t('ui.numchecks.kind_wholesale') };
+        return r.item ? String(r.item)
+            : r.kind ? [kinds[r.kind] || r.kind, r.number, r.party, r.day].filter(Boolean).join(' · ')
+                : String(r.day || '');
+    },
+
     /** One difference row: what it is about, expected, found, difference. */
     numberCheckRowHtml(row) {
         const e = (v) => Helpers.escapeHtml(String(v ?? ''));
-        const r = row.ref || {};
-        const kinds = { purchase: t('ui.numchecks.kind_purchase'), retail: t('ui.numchecks.kind_retail'), wholesale: t('ui.numchecks.kind_wholesale') };
-        const label = r.item ? r.item
-            : r.kind ? [kinds[r.kind] || r.kind, r.number, r.party, r.day].filter(Boolean).join(' · ')
-                : r.day || '';
+        const label = this.numberCheckRowLabel(row);
         const fmt = (v) => (row.unit === 'qty' ? e(formatKg(v)) : moneyHtml(v, { exact: true }));
         return `<tr><td>${e(label)}</td><td class="num">${fmt(row.expected)}</td>` +
             `<td class="num">${fmt(row.actual)}</td><td class="num tone-neg">${fmt(row.diff)}</td></tr>`;
+    },
+
+    /**
+     * The run in one box at the top (D-100): each failed check by its id with its first difference in
+     * words and both numbers, so a screenshot says which check and what it found; else all correct.
+     */
+    numberChecksSummaryHtml(results) {
+        const e = (v) => Helpers.escapeHtml(String(v ?? ''));
+        const failed = results.filter(r => r.status === 'fail' && r.rows.length);
+        if (!failed.length) {
+            return `<p class="notice pos ok diag-numchecks-result" data-failed="">${icon('check', 'i-sm')}<span class="grow">${e(t('ui.numchecks.summary_ok'))}</span></p>`;
+        }
+        const items = failed.map(r => {
+            const row = r.rows[0];
+            const label = r.id === 'AC8' ? '' : this.numberCheckRowLabel(row);
+            const more = r.problems > 1 ? ` ${e(t('ui.numchecks.summary_more', { count: r.problems - 1 }))}` : '';
+            return `<li><strong lang="zxx" translate="no">${e(r.id)}</strong> ${label ? `${e(label)} — ` : ''}${e(numberCheckFinding(r, row))}${more}</li>`;
+        }).join('');
+        return `<div class="notice warn diag-numchecks-result" role="status" data-failed="${e(failed.map(r => r.id).join(' '))}">${icon('triangle', 'i-sm')}
+            <div class="grow"><strong>${e(t('ui.numchecks.summary_fail', { count: failed.length }))}</strong><ul>${items}</ul></div></div>`;
     },
 
     /** Number checks tab: pass/fail per check with the differences. */
@@ -216,7 +242,7 @@ const DiagnosticsManager = {
                     ${note}${table}
                 </div>`;
         }).join('');
-        container.innerHTML = `${head}<div class="diagnostics-list">${cards}</div>
+        container.innerHTML = `${head}${this.numberChecksSummaryHtml(this.numberChecks.results)}<div class="diagnostics-list">${cards}</div>
             <p class="diag-hint">${e(t('ui.numchecks.footer'))}</p>`;
     },
 

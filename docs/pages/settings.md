@@ -69,7 +69,9 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   a big cash gap…) and each mismatch the daily number checks found ("Number check: …", on
   its bill, item or cash day); tap "Looks right" on each, or ⋯ for Open, Correct rate and "I corrected it".
 - **Diagnostics › Number checks**: the always-true checks run on this phone's data
-  (bill split, payments, dates, dues, drawer, stock).
+  (bill split, payments, dates, dues, drawer, stock); a box at the top names each check that
+  fails with its first difference and both numbers (screenshot it). An item below zero (AC8) is
+  fixed by entering its missing purchase or counting its stock.
 - **Diagnostics › Audit logs**: CSV (in English) or Print / PDF of the entries listed;
   **Errors**: Export report (the errors with names, numbers and secrets removed, plus this
   phone's status) to send to whoever fixes the app. Both are written in the audit log.

@@ -40,16 +40,43 @@ describe('number checks on loaded data', () => {
         expect(r.rows[0]).toMatchObject({ expected: 100, actual: 200 });
     });
 
-    test('AC1 + AC8: goods sold before their purchase leave a value gap and negative stock', () => {
+    test('AC8, not AC1: goods sold before their purchase leave negative stock; the value adds up (#215, F8, D-100)', () => {
         const [ac1, ac8] = checkStock({
             items,
             purchases: [{ date: '2026-10-02T10:00:00', items: [{ itemId: 'i-rice', qty: 10, rate: 30 }] }],
             retailSales: [{ date: '2026-10-01T10:00:00', items: [{ itemId: 'i-rice', qty: 15, rate: 40 }] }],
             wholesaleSales: [], stockAdjustments: []
         });
-        expect(ac1.status).toBe('fail');
-        expect(ac1.rows[0]).toMatchObject({ ref: { item: 'Rice' }, expected: 300, actual: 0, diff: 300 });
+        expect(ac1.status).toBe('pass');
+        expect(ac8.status).toBe('fail');
         expect(ac8.rows[0]).toMatchObject({ ref: { item: 'Rice' }, actual: -5, unit: 'qty' });
+    });
+
+    test('an item sold beyond stock and refilled at another rate passes both once back above zero (D-100)', () => {
+        const [ac1, ac8] = checkStock({
+            items,
+            purchases: [
+                { date: '2026-10-01T09:00:00', items: [{ itemId: 'i-rice', qty: 10, rate: 30, total: 300 }] },
+                { date: '2026-10-03T09:00:00', items: [{ itemId: 'i-rice', qty: 10, rate: 40, total: 400 }] }
+            ],
+            retailSales: [{ date: '2026-10-02T10:00:00', items: [{ itemId: 'i-rice', qty: 15, rate: 45 }] }],
+            wholesaleSales: [], stockAdjustments: []
+        });
+        // Before D-100: expected 300 − 15 × 30 + 400 = 250, found 5 kg × 40 = 200 → "1 to fix" for good
+        expect([ac1.status, ac8.status]).toEqual(['pass', 'pass']);
+    });
+
+    test('AC1 still lists a stock value that does not add up', () => {
+        // A supplier return of more than is on hand: the replay keeps ₹0, the line takes ₹450 off
+        const [ac1] = checkStock({
+            items,
+            purchases: [
+                { date: '2026-10-01T09:00:00', items: [{ itemId: 'i-rice', qty: 10, rate: 30, total: 300 }] },
+                { date: '2026-10-02T09:00:00', items: [{ itemId: 'i-rice', qty: -15, rate: 30 }] }
+            ],
+            retailSales: [], wholesaleSales: [], stockAdjustments: []
+        });
+        expect(ac1.rows[0]).toMatchObject({ ref: { item: 'Rice' }, expected: -150, actual: 0 });
     });
 
     test('AC1/AC8 are skipped until the full history is loaded', () => {
@@ -115,6 +142,14 @@ describe('Diagnostics → Number checks tab', () => {
         expect(card.textContent).toContain('₹100');
         expect(card.querySelector('img')).toBeNull();
         expect(card.innerHTML).toContain('&lt;img');
+        // D-100: one box on top names the failed check and both numbers (a screenshot says it all)
+        const summary = document.querySelector('.diag-numchecks-result');
+        expect(summary.dataset.failed).toBe('AC2');
+        expect(summary.textContent).toMatch(/AC2.*Retail · <b>R1<\/b>.*Bill total = cash \+ online \+ due: expected ₹500, found ₹400/s);
+        expect(summary.querySelector('img')).toBeNull();
+        AppState.retailSalesHistory = [];
+        DiagnosticsManager.runNumberChecks();
+        expect(document.querySelector('.diag-numchecks-result').dataset.failed).toBe('');
     });
 
     test('other users cannot open Diagnostics', async () => {
