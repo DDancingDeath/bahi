@@ -92,22 +92,24 @@ export class RolesAccessManager {
             return CONFIGURABLE_ROLES.map(() => yes);
         };
         const groupRow = (key) => `<tr class="role-sect"><th scope="colgroup" colspan="4">${e(t(key))}</th></tr>`;
-        const head = `<thead><tr><th scope="col">${e(t('ui.roles.page'))}</th><th scope="col">${e(t('ui.roles.owner'))}</th>${CONFIGURABLE_ROLES.map(r => `<th scope="col">${e(roleName(r))}</th>`).join('')}</tr></thead>`;
-        const table = (rows, withHead = false) => `<table class="table role-table">${COLS}${withHead ? head : ''}<tbody>${rows}</tbody></table>`;
+        const head = (first = 'ui.roles.page') => `<thead><tr><th scope="col">${e(t(first))}</th><th scope="col">${e(t('ui.roles.owner'))}</th>${CONFIGURABLE_ROLES.map(r => `<th scope="col">${e(roleName(r))}</th>`).join('')}</tr></thead>`;
+        const table = (rows, withHead = false, first = undefined) => `<table class="table role-table">${COLS}${withHead ? head(first) : ''}<tbody>${rows}</tbody></table>`;
         const pages = PAGE_GROUPS.map(g => {
             const list = PAGES.filter(p => p.group === g);
             return list.length ? groupRow(GROUP_LABEL_KEYS[g]) + list.map(p => row(t(p.label), pageCells(p))).join('') : '';
         }).join('');
         const numbers = groupRow('ui.roles.group_numbers') + SECTION_PERMISSIONS.map(p => switchRow(p, t(PERMISSION_LABEL_KEYS[p]))).join('');
-        const rates = RATE_PERMISSIONS.map(p => switchRow(p, t(RATE_LABEL_KEYS[p]))).join('');
+        // Rates they can see (D-079), first in the card: folded, its summary names each role's kinds now
+        const rates = table(RATE_PERMISSIONS.map(p => switchRow(p, t(RATE_LABEL_KEYS[p]))).join(''), true, 'ui.common.rate');
+        const ratesNow = CONFIGURABLE_ROLES.map(r => `${roleName(r)}: ${RATE_PERMISSIONS.filter(p => access[r][p]).map(p => t(RATE_LABEL_KEYS[p])).join(' · ') || t('ui.roles.not_allowed')}`).join('; ');
         const settings = groupRow('ui.roles.group_settings') + SETTINGS_PERMISSIONS.map(p => switchRow(p, t(PERMISSION_LABEL_KEYS[p]), ['manager'])).join('');
         const days = (p) => row(t(PERMISSION_LABEL_KEYS[p]), CONFIGURABLE_ROLES.map(r => `<input type="number" class="input role-days-input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="0" max="${DAY_LIMITS[p]}" step="1" id="${fieldId(r, p)}" aria-label="${e(`${t(PERMISSION_LABEL_KEYS[p])} – ${roleName(r)}`)}" value="${e(access[r][p])}">`));
         grid.innerHTML = `
-            ${table(pages + numbers, true)}
             <details class="role-rates" id="roleRates">
-                <summary class="row"><span class="row-main">${e(t('ui.roles.group_rates'))}</span>${icon('chevD', 'i-sm')}</summary>
-                ${table(rates)}
+                <summary class="row"><span class="row-main"><span class="row-title">${e(t('ui.roles.group_rates'))} ›</span><span class="row-meta" id="roleRatesNow">${e(ratesNow)}</span></span>${icon('chevD', 'i-sm')}</summary>
+                ${rates}
             </details>
+            ${table(pages + numbers, true)}
             ${table(settings + groupRow('ui.roles.group_days') + days('historyDays') + days('editDays'))}
             <details class="page-help"><summary class="btn btn-ghost btn-sm"><span>${e(t('ui.common.about'))}</span>${icon('chevD', 'i-sm')}</summary>
                 <p class="setting-description">${e(t('ui.roles.rates_hint'))}</p>
