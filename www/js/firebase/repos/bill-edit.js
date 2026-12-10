@@ -14,7 +14,8 @@ import {
     findRecord, forgetRecord, noteLocalRecordWrite, noteMonthWrite, prepareStockRecord
 } from '../core/history-window.js';
 import { noteStockWrite } from '../core/stock-checkpoint.js';
-import { isActiveBill } from '../../utils/money.js';
+import { isActiveBill, billTotal } from '../../utils/money.js';
+import { notifyBigBill } from './notifications.js';
 import { getWithRetry } from '../core/reads.js';
 import { billEditsRef, keepEditCount, keepStoredCreatedAt, newAuditId, setAuditEntry } from './bill-fields.js';
 import { withCanonicalDue } from './bill-due.js';
@@ -38,9 +39,11 @@ export async function updateBillChecked(collKey, record, { reason = null, audit 
     const ref = getDb().collection(col(collKey)).doc(String(record.id));
     const why = cleanReason(reason);
     const entry = audit ? { id: newAuditId(), data: audit } : null;
+    let prevTotal = null;
     await getDb().runTransaction(async tx => {
         const snap = await tx.get(ref);
         const stored = snap.exists ? snap.data() : null;
+        prevTotal = stored ? billTotal(stored) : null;
         if (stored && !isActiveBill(stored)) {
             throw Object.assign(new Error('This bill was voided'), { code: 'voided' });
         }
@@ -74,6 +77,8 @@ export async function updateBillChecked(collKey, record, { reason = null, audit 
     noteStockWrite(collKey, previous, record, { oldUnknown: true });
     noteMonthWrite(collKey, previous, record);
     noteLocalRecordWrite(collKey, String(record.id), record);
+    // An edit that takes the bill over the Big bill amount (D-087), in the background
+    notifyBigBill(collKey, record, prevTotal);
     return record;
 }
 

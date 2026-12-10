@@ -3902,6 +3902,37 @@ function defineSuite(prefix) {
         await assertSucceeds(sendAs('manager1', billNote('manager1', 'owner2', { eventKey: 'rb-on' })));
     });
 
+    t('notifications: big bill (D-087): anyone to owners and managers about a saved bill, never to themselves; once', async () => {
+        const bigNote = (actor, recipient, extra = {}) => ({
+            type: 'big_bill', billId: 'bb1', kind: 'purchases', billNo: 'P20261210-001', party: 'Ramesh', amount: 52000, date: '10/12/2026, 1:30:00 pm',
+            changedBy: 'Ramesh', changedByUserId: actor, read: false, timestamp: serverTimestamp(), userId: recipient,
+            eventKey: `bigbill-purchases-bb1-${actor}`, ...extra });
+        await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection(`${prefix}purchases`).doc('bb1').set({ total: 52000 }));
+        for (const actor of ['staff1', 'manager1', 'legacyOwner']) {
+            await assertSucceeds(sendAs(actor, bigNote(actor, 'owner2')));
+            await assertSucceeds(sendAs(actor, bigNote(actor, actor === 'manager1' ? 'owner2' : 'manager1', { eventKey: `bb-m-${actor}` })));
+            await assertFails(sendAs(actor, bigNote(actor, 'staff1', { eventKey: `s-${actor}` })));
+            await assertFails(sendAs(actor, bigNote(actor, actor, { eventKey: `self-${actor}` })));
+            await assertFails(sendAs(actor, bigNote(actor, 'owner2', { eventKey: `m-${actor}`, message: 'Call 98000' })));
+            await assertFails(sendAs(actor, bigNote(actor, 'owner2', { eventKey: `a-${actor}`, amount: 'lots' })));
+            await assertFails(sendAs(actor, bigNote('owner2', 'owner2', { eventKey: `f-${actor}` })));
+            await assertFails(sendAs(actor, bigNote(actor, 'owner2', { eventKey: `p-${actor}`, pushed: true })));
+            // only a bill that is there, in a bill collection
+            await assertFails(sendAs(actor, bigNote(actor, 'owner2', { eventKey: `b-${actor}`, billId: 'nope' })));
+            await assertFails(sendAs(actor, bigNote(actor, 'owner2', { eventKey: `k-${actor}`, kind: 'users', billId: actor })));
+        }
+        // a second write of the same notification is refused (an update): one per bill
+        await assertFails(sendAs('legacyOwner', bigNote('staff1', 'owner2', { changedByUserId: 'legacyOwner' })));
+        await assertFails(sendAs('pending1', bigNote('pending1', 'owner2', { eventKey: 'bb-pending' })));
+    });
+
+    t('settings/app.bigBill (D-087): the owner only', async () => {
+        const big = { bigBill: { on: true, amount: 10000, managers: true }, bigBillUpdatedAt: 1 };
+        await assertSucceeds(as('legacyOwner').collection(`${prefix}settings`).doc('app').set(big, { merge: true }));
+        await assertFails(as('manager1').collection(`${prefix}settings`).doc('app').set(big, { merge: true }));
+        await assertFails(as('staff1').collection(`${prefix}settings`).doc('app').set(big, { merge: true }));
+    });
+
     t('notifications: owner and manager send test notifications to team members and themselves only', async () => {
         const testNote = (actor, recipient, extra = {}) => ({
             type: 'test', changedBy: 'Boss', changedByUserId: actor,

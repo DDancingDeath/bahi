@@ -23,6 +23,7 @@ import {
     BILL_MONEY_FIELDS, keepEditCount, keepStoredCreatedAt, logRetryEdit, withServerCreatedAt
 } from './bill-fields.js';
 import { withCanonicalDue } from './bill-due.js';
+import { notifyBigBill } from './notifications.js';
 
 /** Payment signature of the last new-bill write this device sent, by `${collKey}/${id}` (#70). */
 export const sentBillPaymentSigs = new Map();
@@ -444,6 +445,13 @@ export async function retryBillSave(collKey, record, ref, previous, key, { creat
     return record;
 }
 
+/** A new bill saved: the Big bill notification in the background (D-087); the save never waits for it. */
+function bigBillAfter(collKey, record) {
+    // Not stored even on this phone: its retry notifies
+    if (record && !unconfirmedBills.has(record)) notifyBigBill(collKey, record, null);
+    return record;
+}
+
 /** FirebaseService methods that save a new bill; spread into FirebaseService (`this` is FirebaseService). */
 export const billSaveMethods = {
     /**
@@ -459,7 +467,7 @@ export const billSaveMethods = {
      * @returns {Promise<Object>} The saved purchase with ID
      */
     async savePurchase(purchase, options) {
-        return saveBill('purchases', purchase, 'savePurchase', options);
+        return bigBillAfter('purchases', await saveBill('purchases', purchase, 'savePurchase', options));
     },
 
     /**
@@ -474,7 +482,7 @@ export const billSaveMethods = {
      * @returns {Promise<Object>} The saved sale with ID
      */
     async saveWholesaleSale(sale, options) {
-        return saveBill('wholesaleSales', sale, 'saveWholesaleSale', options);
+        return bigBillAfter('wholesaleSales', await saveBill('wholesaleSales', sale, 'saveWholesaleSale', options));
     },
 
     /**
@@ -489,7 +497,7 @@ export const billSaveMethods = {
      * @returns {Promise<Object>} The saved sale with ID
      */
     async saveRetailSale(sale, options) {
-        return saveBill('retailSales', sale, 'saveRetailSale', options);
+        return bigBillAfter('retailSales', await saveBill('retailSales', sale, 'saveRetailSale', options));
     },
 
     /**

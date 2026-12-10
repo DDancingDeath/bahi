@@ -9,6 +9,7 @@
 import { toJsDate, displayLocale } from './dates.js';
 import { getLang } from '../i18n/index.js';
 import { formatRate, formatRupees } from './money.js';
+import { BIG_BILL_TYPE, BIG_BILL_KINDS, bigBillText } from './big-bill.js';
 
 /**
  * Per-kind switches for updates from others, stored in localStorage `happa.notify` under these
@@ -250,6 +251,13 @@ export function describeNotification(n = {}) {
     if (type === BILLS_DUE_TYPE) {
         const text = billDueText(n);
         return { icon: '📅', en: text.en, hi: text.hi, who: '', target: { tab: 'recurring', billId: clean(n.billId) || null } };
+    }
+
+    if (type === BIG_BILL_TYPE) {
+        const text = bigBillText(n);
+        const kind = BIG_BILL_KINDS[n.kind];
+        const id = clean(n.billId);
+        return { icon: '🧾', en: text.en, hi: text.hi, who, target: kind && id ? { tab: 'history', bill: { kind, id } } : { tab: 'history' } };
     }
 
     if (type === TEST_TYPE) {

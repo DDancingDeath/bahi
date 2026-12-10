@@ -35,6 +35,8 @@ describe('push text matches the bell', () => {
         { type: 'bills_due', billId: 'b1', itemName: 'बिजली', stage: 'soon', days: 1, amount: 125000, changedBy: 'Ram' },
         { type: 'bills_due', billId: 'b1', itemName: 'Water', stage: 'soon', days: 0, amount: 0, changedBy: 'Ram' },
         { type: 'bills_due', billId: 'b1', itemName: '', stage: 'overdue', days: 0, amount: 3700, changedBy: 'Ram' },
+        { type: 'big_bill', billId: 'b2', kind: 'purchases', billNo: 'P20261210-001', party: 'Ramesh', amount: 125000.4, changedBy: 'Sita' },
+        { type: 'big_bill', billId: 'b2', kind: 'retailSales', billNo: '', party: '', amount: 50000, changedBy: '' },
         { type: 'stale_outbox', message: 'Writes not sent', messageHi: 'नहीं भेजा', byName: 'Ram' },
         { type: 'mystery' }
     ];
@@ -115,6 +117,17 @@ describe('who gets what', () => {
         const both = PushCore.planSends([notif('rb_u1', bill), notif('a_u1', rate)], devices, P);
         expect(both[0].body.message.data).toEqual({ route: 'bell' });
         expect(PushCore.routeOf({ ...bill, billId: '../x' })).toBe('bell');
+    });
+
+    test('big bill (D-087): no switch of its own; one opens that bill', () => {
+        expect(PushCore.wants({ ...on, kinds: { billsDue: false, rate: false } }, 'big_bill')).toBe(true);
+        const big = { type: 'big_bill', userId: 'u1', billId: 'b9', kind: 'wholesaleSales', billNo: 'W20261210-004', party: 'Ramesh', amount: 52000, changedBy: 'Sita', timestamp: '2026-12-11T04:00:00Z' };
+        const devices = { u1: [device('u1', 'h1', { token: 'A', platform: 'android', on: true, lang: 'en', kinds: {} })] };
+        const [android] = PushCore.planSends([notif('bb_u1', big)], devices, P);
+        expect(android.body.message.notification.body).toBe('Big bill: W20261210-004 · Ramesh · ₹52,000 — Sita');
+        expect(android.body.message.data).toEqual({ route: 'bill:wholesale:b9' });
+        expect(PushCore.routeOf({ ...big, kind: 'users' })).toBe('bell');
+        expect(PushCore.routeOf({ ...big, billId: '../x' })).toBe('bell');
     });
 
     test('FCM answers', () => {

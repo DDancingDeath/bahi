@@ -80,7 +80,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261210z-settings-notif';
+const BUILD_ID = '20261211a-big-bill';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1232,6 +1232,7 @@ window.app = {
             NotificationsManager.renderBadge();
         },
         setTime: (value) => PhoneNotify.setTime(value),
+        setBigBill: (field, value) => SettingsManager.saveBigBill(field, value),
         test: () => PhoneNotify.sendTest(),
         runTest: (kind) => NotifyTests.run(kind),
         refreshTestStatus: () => NotifyTests.renderStatus(true),

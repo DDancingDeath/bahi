@@ -179,6 +179,18 @@
                     <input type="checkbox" class="switch" id="notifUpdateBillsDue" data-onchange="notifications.setUpdate('billsDue', this.checked)">
                 </label>
             </div>
+            <div id="bigBillSetting" hidden>
+                <div class="set-toggle">
+                    <span><label for="settingBigBillAmount" data-i18n="ui.notify.big_bill">Big bill at or above</label></span>
+                    <div class="adorn adorn-wide"><span class="adorn-pre" aria-hidden="true">₹</span><input type="number" class="input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="1000" step="1" id="settingBigBillAmount" placeholder="50000" data-onchange="notifications.setBigBill('amount', this.value)" /></div>
+                    <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.notify.big_bill_help">A purchase, retail or wholesale bill saved at or above this amount: the owner gets a notification, not the person who made the bill. Once per bill. For every phone.</div></details>
+                    <input type="checkbox" class="switch" id="settingBigBill" aria-label="Big bill" data-i18n-aria-label="ui.notify.big_bill_switch" data-onchange="notifications.setBigBill('on', this.checked)">
+                </div>
+                <label class="set-toggle">
+                    <span data-i18n="ui.notify.big_bill_managers">Big bill: managers too</span>
+                    <input type="checkbox" class="switch" id="settingBigBillManagers" data-onchange="notifications.setBigBill('managers', this.checked)">
+                </label>
+            </div>
             </div>
             <div data-notify-phone>
             <div class="set-head"><h4 class="set-subtitle grow" data-i18n="ui.notify.group_reminders">Reminders</h4><details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.notify.summary_time_hint">Udhaar summary, rent due and backup check come at this time.</div></details></div>

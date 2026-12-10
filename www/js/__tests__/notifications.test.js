@@ -27,6 +27,7 @@ import { FirebaseService } from '../firebase/firestore-service.js';
 import { NotificationsManager, notificationErrorMessage } from '../modules/notifications.js';
 import { ItemsManager } from '../modules/items.js';
 import { createFakeFirestore } from './__mocks__/fake-firestore.js';
+import { notifyBigBill } from '../firebase/repos/notifications.js';
 import { saveRentReminder, saveLeaseReminders } from '../utils/reminders.js';
 import { toLocalISODate } from '../utils/dates.js';
 import { recordQuotaAlert, QUOTA_ALERT_KEY } from '../utils/quota-guard.js';
@@ -546,6 +547,75 @@ describe('Firestore paths (fake Firestore)', () => {
             expect(UIManager.showToast.mock.calls[0][0]).toMatch(/database index/);
             expect(TelemetryService.logWarning).toHaveBeenCalledWith('Notifications listener failed', expect.objectContaining({ code: 'failed-precondition' }));
             expect(document.getElementById('notifBell').classList.contains('notif-error')).toBe(true);
+        });
+    });
+
+    describe('Big bill (D-087)', () => {
+        const bill = (id, total, extra = {}) => ({ id, billNumber: `P-${id}`, customerName: 'Ramesh Kisan 9876543210', total, items: [], ...extra });
+        const notes = () => [...fake.raw('notifications').entries()];
+        const setAmount = (amount, managers = false) => fake.seed('settings', [{ id: 'app', bigBill: { on: true, amount, managers } }]);
+        beforeEach(() => {
+            AppState.currentUser = { uid: 'u3' };
+            AppState.userName = 'Staff';
+            AppState.userRole = 'staff';
+            fake.seed('settings', [{ id: 'team', people: {
+                owner1: { name: 'O', role: 'owner' }, owner2: { name: 'O2', role: 'owner' }, mgr: { name: 'M', role: 'manager' }, u3: { name: 'U', role: 'staff' }
+            } }]);
+            setAmount(10000);
+        });
+        afterEach(() => {
+            AppState.currentUser = { uid: 'owner1' };
+            AppState.userName = 'Owner';
+            AppState.userRole = 'owner';
+        });
+
+        test('under the amount: nothing; at it: the owners, with the bill, the first name and the total', async () => {
+            expect(await notifyBigBill('purchases', bill('b1', 9999.5))).toBe(0);
+            expect(await notifyBigBill('purchases', bill('b2', 10000))).toBe(2);
+            const docs = notes();
+            expect(docs.map(([id]) => id).sort()).toEqual(['bigbill-purchases-b2_owner1', 'bigbill-purchases-b2_owner2']);
+            const { timestamp, ...doc } = docs[0][1];
+            expect(doc).toMatchObject({ type: 'big_bill', billId: 'b2', kind: 'purchases', billNo: 'P-b2', party: 'Ramesh', amount: 10000,
+                changedBy: 'Staff', changedByUserId: 'u3', eventKey: 'bigbill-purchases-b2', read: false });
+            expect(JSON.stringify(doc)).not.toMatch(/9876/);
+            expect(describeNotification(doc)).toMatchObject({ en: 'Big bill: P-b2 · Ramesh · ₹10,000', who: 'Staff',
+                target: { tab: 'history', bill: { kind: 'purchase', id: 'b2' } } });
+        });
+
+        test('managers only when the owner chose them; never the person who saved it', async () => {
+            setAmount(10000, true);
+            AppState.currentUser = { uid: 'owner1' };
+            AppState.userRole = 'owner';
+            FirebaseService.forgetPeopleCaches();
+            expect(await notifyBigBill('wholesaleSales', bill('w1', 25000, { customerName: '' }))).toBe(2);
+            expect(notes().map(([, d]) => d.userId).sort()).toEqual(['mgr', 'owner2']);
+            expect(notes()[0][1].party).toBe('');
+            expect(describeNotification(notes()[0][1]).en).toBe('Big bill: P-w1 · Walk-in · ₹25,000');
+        });
+
+        test('a changed amount applies to the next save (read at save time)', async () => {
+            expect(await notifyBigBill('retailSales', bill('r1', 30000))).toBe(2);
+            setAmount(50000);
+            expect(await notifyBigBill('retailSales', bill('r2', 30000))).toBe(0);
+            fake.raw('settings').set('app', { bigBill: { on: false, amount: 10000 } });
+            expect(await notifyBigBill('retailSales', bill('r3', 90000))).toBe(0);
+        });
+
+        test('once per bill: an edit that stays above, or grows, is not a new event; an edit that crosses is', async () => {
+            await notifyBigBill('purchases', bill('b1', 12000));
+            await notifyBigBill('purchases', bill('b1', 12000));
+            expect(notes()).toHaveLength(2);
+            expect(await notifyBigBill('purchases', bill('b1', 15000), 12000)).toBe(0);
+            expect(await notifyBigBill('purchases', bill('b2', 15000), 8000)).toBe(2);
+            expect(new Set(notes().map(([, d]) => d.eventKey))).toEqual(new Set(['bigbill-purchases-b1', 'bigbill-purchases-b2']));
+            expect(await notifyBigBill('purchases', bill('b1', 20000, { voided: true }), 5000)).toBe(0);
+        });
+
+        test('an edit through updatePurchase notifies when it crosses the amount', async () => {
+            fake.seed('purchases', [bill('e1', 4000)]);
+            await FirebaseService.updatePurchase(bill('e1', 11000), { reason: 'rate fixed' });
+            for (let i = 0; i < 5; i++) await fake.settle();
+            expect(notes().map(([id]) => id).sort()).toEqual(['bigbill-purchases-e1_owner1', 'bigbill-purchases-e1_owner2']);
         });
     });
 });
