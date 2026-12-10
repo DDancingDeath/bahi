@@ -115,7 +115,7 @@ describe('i18n catalogues', () => {
         const keys = new Set(files.flatMap(f => [...fs.readFileSync(f, 'utf8').matchAll(/<label\b[^]*?<\/label>/g)]
             .filter(m => m[0].length < 600).map(m => firstKey(m[0])).filter(Boolean)));
         ['ui.expenses.expense_type', 'ui.expenses.date', 'ui.expenses.paid_by', 'ui.expenses.person_name_optional',
-            'ui.expenses.remarks_optional', 'ui.billing.bill_date', 'ui.checks.reason_to_save_anyway'].forEach(k => expect(keys).toContain(k));
+            'ui.expenses.note_optional', 'ui.billing.bill_date', 'ui.checks.reason_to_save_anyway'].forEach(k => expect(keys).toContain(k));
         const colon = [...keys].flatMap(k => [['en', en[k]], ['hi', hi[k]]].filter(([, v]) => /[:：]\s*$/.test(v || '')).map(([l, v]) => `${l} ${k}: ${v}`));
         expect(colon).toEqual([]);
     });

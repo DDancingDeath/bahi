@@ -222,11 +222,7 @@ test('a focused floating-label field draws no ring over its label', async ({ pag
     }, id);
     for (const [tab, id] of [['billing', 'newWeight'], ['expenses', 'businessExpenseDate'], ['expenses', 'businessExpenseAmount']]) {
         await showTab(page, tab);
-        // The expense form is a sheet behind the page's + (D-078); the date sits in its closed details row (2026-12-04)
-        if (tab === 'expenses') await page.evaluate(() => window.app.expenses.openForm('business'));
-        if (id === 'businessExpenseDate') await page.evaluate(() => window.app.expenses.setDetailsOpen('business', true));
         const r = await ring(id);
-        if (tab === 'expenses') await page.evaluate(() => window.app.expenses.closeForm('business'));
         expect(r.focused, id).toBe(true);
         expect(r.outline, id).toBe('none');
         expect(r.shadow, id).toMatch(/inset/);

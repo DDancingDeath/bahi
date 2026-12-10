@@ -31,7 +31,7 @@ import { expenseMode, formatAmount, isActiveExpense, isPersonalExpense, moneyTex
 import { entryAmount } from '../utils/calc/billing.js';
 import { DEFAULT_EXPENSE_MODE, expenseDateFields, expenseDayRange, isEditedExpense, validateExpenseEntry } from '../utils/expense-entry.js';
 import { toLocalISODate, formatDate, formatDayTime } from '../utils/dates.js';
-import { personalDayKey } from '../utils/personal-expenses.js';
+import { personalDayKey, canAddPersonalExpenses } from '../utils/personal-expenses.js';
 import { sessionForDate } from '../utils/cash-session.js';
 import { expenseTemplates, expenseTotals, expenseTypes, filterExpenses, isExpenseSearch, sameExpenseType } from '../utils/expense-list.js';
 
@@ -198,8 +198,6 @@ export class ExpensesManager {
         const day = dateInput?.dataset.picked && dateInput.value ? dateInput.value : toLocalISODate(now);
         const problem = validateExpenseEntry({ day, mode }, { role: AppState.userRole, roleAccess: AppState.settings?.roleAccess, now });
         if (problem) {
-            // The day and mode are in the closed details row: open it to show what to fix
-            this.setDetailsOpen(category, true);
             UIManager.showModal(t(problem.key, problem.params));
             return null;
         }
@@ -224,6 +222,7 @@ export class ExpensesManager {
      * today unless the user picked another day.
      */
     static prepareExpenseForms() {
+        this.applyAddRoles();
         const range = expenseDayRange({ role: AppState.userRole, roleAccess: AppState.settings?.roleAccess });
         ['business', 'personal'].forEach(category => {
             const input = formField(category, 'Date');
@@ -241,55 +240,7 @@ export class ExpensesManager {
             }
             input.disabled = false;
             if (!input.dataset.picked || !input.value) input.value = range.max;
-            const box = formField(category, 'Details');
-            if (box && !box.dataset.prepared) {
-                box.dataset.prepared = '1';
-                box.addEventListener('change', () => this.updateDetailsSummary(category));
-                box.addEventListener('input', () => this.updateDetailsSummary(category));
-            }
-            this.updateDetailsSummary(category);
         });
-    }
-
-    /**
-     * The closed details row of a form (2026-12-04): "Today · Cash", the day as "3 Dec" when it
-     * isn't today, then the remarks when there are any.
-     * @param {'business'|'personal'} category
-     * @returns {string} plain text
-     */
-    static detailsSummary(category) {
-        const today = toLocalISODate(new Date());
-        const day = formField(category, 'Date')?.value || today;
-        const mode = formField(category, 'Mode')?.value || DEFAULT_EXPENSE_MODE;
-        const remarks = formField(category, 'Remarks')?.value.trim() || '';
-        return [
-            day === today ? t('ui.expenses.details_today') : formatDate(day, 'datetime'),
-            t(mode === 'online' ? 'ui.expenses.mode_online' : 'ui.expenses.mode_cash'),
-            remarks
-        ].filter(Boolean).join(' · ');
-    }
-
-    /** @param {'business'|'personal'} category */
-    static updateDetailsSummary(category) {
-        const el = formField(category, 'DetailsSummary');
-        if (el) el.textContent = this.detailsSummary(category);
-    }
-
-    /**
-     * Opens or closes a form's Date / Paid by / Remarks (closed by default and after a save).
-     * @param {'business'|'personal'} category
-     * @param {boolean} open
-     */
-    static setDetailsOpen(category, open) {
-        const toggle = formField(category, 'DetailsToggle');
-        const body = formField(category, 'DetailsBody');
-        if (toggle) toggle.setAttribute('aria-expanded', String(open));
-        if (body) body.hidden = !open;
-    }
-
-    /** @param {'business'|'personal'} category */
-    static toggleDetails(category) {
-        this.setDetailsOpen(category, formField(category, 'DetailsToggle')?.getAttribute('aria-expanded') !== 'true');
     }
 
     /**
@@ -338,23 +289,26 @@ export class ExpensesManager {
         }
         const mode = formField(category, 'Mode');
         if (mode) mode.value = DEFAULT_EXPENSE_MODE;
-        this.setDetailsOpen(category, false);
         this.prepareExpenseForms();
         this.hideForm(category);
     }
 
     /**
-     * Opens a section's form in its bottom sheet (a dialog from 600 px, D-078): the control row's +, or an Edit.
+     * An Edit (D-085): the section's add form, open on the page, moves into its bottom sheet (a dialog from 600 px)
+     * until the edit is saved or cancelled.
      * @param {'business'|'personal'} category
      */
     static openForm(category) {
         const sheet = formField(category, 'Sheet');
-        if (sheet && !sheet.classList.contains('active')) openSheet(sheet);
+        const form = formField(category, 'Inline');
+        const body = formField(category, 'SheetBody');
+        if (!sheet || !form || !body) return;
+        if (form.parentElement !== body) body.appendChild(form);
+        if (!sheet.classList.contains('active')) openSheet(sheet);
     }
 
     /**
-     * × (and Esc, Back or a tap outside, through its data-dismiss): an Edit is cancelled and the expense stays as
-     * it was; a new entry keeps what was typed for the next +.
+     * × (and Esc, Back or a tap outside, through its data-dismiss): the edit is cancelled and the expense stays as it was.
      * @param {'business'|'personal'} category
      */
     static closeForm(category) {
@@ -362,10 +316,28 @@ export class ExpensesManager {
         this.hideForm(category);
     }
 
-    /** @param {'business'|'personal'} category */
+    /** Closes the edit sheet and puts the form back on the page. @param {'business'|'personal'} category */
     static hideForm(category) {
         const sheet = formField(category, 'Sheet');
         if (sheet?.classList.contains('active')) closeSheet(sheet);
+        const form = formField(category, 'Inline');
+        const slot = formField(category, 'Slot');
+        if (form && slot && form.parentElement !== slot) slot.appendChild(form);
+    }
+
+    /**
+     * Who adds which expenses on this page: Business with the Expenses page, Personal with "Add own personal
+     * expenses" (D-068); the personal list only for roles that see everyone's. A role that may only add personal
+     * expenses gets the Personal form alone.
+     */
+    static applyAddRoles() {
+        const raw = AppState.settings?.roleAccess;
+        const personal = canAddPersonalExpenses(AppState.userRole, raw);
+        const business = canOpenTab('expenses', AppState.userRole, raw);
+        const tabs = { business: document.getElementById('businessExpenseTab'), personal: document.getElementById('personalExpenseTab') };
+        if (tabs.personal) tabs.personal.hidden = !personal;
+        if (tabs.business) tabs.business.hidden = !business;
+        if (!business && personal && document.getElementById('personalExpenseSection')?.hidden) this.filterExpenseTab('personal');
     }
 
     /**
@@ -396,7 +368,7 @@ export class ExpensesManager {
      * @param {Event} [evt] - Optional click event for button styling
      */
     static filterExpenseTab(view, evt) {
-        if (view === 'personal' && !can(AppState.userRole, 'personalExpenses', AppState.settings?.roleAccess)) {
+        if (view === 'personal' && !canAddPersonalExpenses(AppState.userRole, AppState.settings?.roleAccess)) {
             UIManager.showToast(t('msg.roles.section_not_allowed'));
             return;
         }
@@ -993,9 +965,6 @@ export class ExpensesManager {
             dateInput.value = day;
             if (day !== toLocalISODate(new Date())) dateInput.dataset.picked = '1';
         }
-        const today = toLocalISODate(new Date());
-        this.setDetailsOpen(category, (!!day && day !== today) || expenseMode(expense) !== DEFAULT_EXPENSE_MODE || !!expense.remarks);
-        this.updateDetailsSummary(category);
         this.replacing = { id: String(expense.id), category, expense };
         this.renderEditNotice(category);
         this.openForm(category);

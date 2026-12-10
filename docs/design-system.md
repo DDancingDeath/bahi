@@ -344,13 +344,11 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   over the history; the `+` opens the adjustment form in a sheet (`#stockAdjustSheet`, D-078): a panel of `.field`s with kg and ₹ … /kg as `.adorn`, the reason a `<select>` on one row with the note, current stock and average
   rate as `.metrics`; adjustments are panels (`[data-history-item]` hook). Sections switch with `hidden`.
 - **History (5.4a, C4)**: a bill is a `.row` (`[data-history-item][data-bill-row]` is the hook, also on Wholesale's recent bills); consecutive rows join into one panel with hairlines. The bill number has its `.mode-dot` (no side stripe), number and amount in ink; online / cash / due are `.tag`s (the Due tag ages with `dueTone`); on Sale with Type All, Retail / Wholesale is a plain `.tag.bill-type-tag` with the kind's dot (D-077), never a coloured badge. Table View and the other desktop lists (Day labour, Rate trends, Recurring bills, Crew) are `.table`s. Bill details are one `.panel`: the head (party, total, then Paid / Due as plain `--ink-2` text, never tinted chips), then weights, items, totals (Labour in ink) and payment as `.bill-view-sec` sections under hairlines; item names follow the item-name language (`lineItemIdentity`), and a weight never wraps inside its number.
-- **Expenses (5.4b)**: Business | Personal is a `.seg`; then one control row (search with Filters, a compact `+`, D-078) and the
-  totals line; the `+` opens the section's form in a sheet (`#businessExpenseSheet` / `#personalExpenseSheet`, × closes it and keeps
-  what was typed; Edit opens it filled); each form is a `.panel` of `.field`s (₹ as an `.adorn`): type, name,
-  amount, then Date / Paid by / Remarks closed in one `.disclosure` row (`.exp-details`, summary "Today · Cash", not
-  remembered per device; opens itself for a day / mode error or a re-entry that isn't today and cash or has remarks;
-  owner decision 2026-12-04), with a primary
-  Save and a tonal Print; a section's list is a `.panel` of one-line `.row-1`s (type · person, when · mode, amount in `.row-trail`; remarks in the details), voided rows `.is-voided` with a
+- **Expenses (5.4b)**: Business | Personal is a `.seg`; then the section's add form, open on the page (D-085: no `+`,
+  `#businessExpenseSlot` / `#personalExpenseSlot`, no autofocus): a `.panel` of `.field`s two to a row (`.exp-pair`: amount (₹ as an
+  `.adorn`, `inputmode=decimal`) | type, Paid by (Cash) | Date (today), Note | person), with a primary
+  Save and a tonal Print icon; below it one control row (search with Filters, D-078) and the totals line; Edit moves the form into the section's sheet
+  (`#businessExpenseSheet` / `#personalExpenseSheet`, titled "Edit expense"; ×, Esc or Back cancels the edit and puts the form back); a section's list is a `.panel` of one-line `.row-1`s (type · person, when · mode, amount in `.row-trail`; remarks in the details), voided rows `.is-voided` with a
   `.tag`), "Show voided" is a `.switch` and Quick fill is one native `<select>` above the form (owner decision 2026-12-04:
   a dropdown, not chips). Expense details: the amount as a
   `.display-num`, then a `.panel` of label | value `.row`s with sprite icons and the remarks as a `.notice`.

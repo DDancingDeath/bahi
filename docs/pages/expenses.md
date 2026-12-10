@@ -33,4 +33,4 @@ the search box and a **Filters** button. Filters opens a panel under the row wit
 the filters that are not at their default. Owner decision 2026-12-04: search and Filters on one row,
 as on History.
 
-**Layout.** Business | Personal, then one row: search with Filters and a compact **＋** that opens the expense form in a bottom sheet (Quick fill, type, person, amount, Today · Cash, Save expense, Print expense). × or Esc closes it and keeps what was typed for the next **＋**; Edit opens it filled. Each expense is one line: type · person, when · how paid, the amount; remarks are in its details.
+**Layout.** Business | Personal, then the add form, open at the top: Quick fill, then two fields a row (amount and type, paid by (Cash) and date (today), note and person), Save expense and Print. Opening the page doesn't pop the keyboard. Below it, one row with search and Filters, then the list. Edit opens the same form, filled, in a bottom sheet; × or Esc cancels the edit. A person who may only add their own personal expenses sees the Personal form alone. Each expense is one line: type · person, when · how paid, the amount; remarks are in its details.

@@ -1567,8 +1567,6 @@ window.app = {
         toggleFilters: (category) => withExpenses(m => m.toggleFilters(category)),
         onSearch: (category) => withExpenses(m => m.onSearch(category)),
         applyTemplate: (category, select) => withExpenses(m => m.applyTemplate(category, select)),
-        toggleDetails: (category) => withExpenses(m => m.toggleDetails(category)),
-        setDetailsOpen: (category, open) => withExpenses(m => m.setDetailsOpen(category, open)),
         openForm: (category) => withExpenses(m => m.openForm(category)),
         closeForm: (category) => withExpenses(m => m.closeForm(category))
     },
