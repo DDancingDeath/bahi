@@ -16,9 +16,7 @@ jest.mock('../ui/ui-manager.js', () => ({
         showToast: jest.fn(),
         showModal: jest.fn(async () => true),
         withLoading: jest.fn(async (fn) => fn())
-    },
-    openSheet: jest.fn((el) => el.classList.add('active')),
-    closeSheet: jest.fn((el) => el.classList.remove('active'))
+    }
 }));
 jest.mock('../ui/infinite-scroll.js', () => ({ attachOlderHistoryScroll: jest.fn() }));
 
@@ -183,13 +181,9 @@ describe('StockManager.applyStockAdjustment', () => {
         expect(note.hasAttribute('aria-invalid')).toBe(false);
         StockManager.setReason('other');
         note.value = 'spoiled';
-        const close = jest.spyOn(StockManager, 'closeAdjustForm');
         await StockManager.applyStockAdjustment();
         expect(note.hasAttribute('aria-invalid')).toBe(false);
         expect(FirebaseService.startSaveStockAdjustment).toHaveBeenCalledWith(expect.objectContaining({ reasonCode: 'other' }));
-        // D-078: a saved adjustment closes its sheet
-        expect(close).toHaveBeenCalledTimes(1);
-        close.mockRestore();
         StockManager.setReason('');
         select.setAttribute('aria-invalid', 'true');
         StockManager.setReason('count');
@@ -208,16 +202,17 @@ describe('StockManager.applyStockAdjustment', () => {
         expect(document.querySelector('[data-reason]')).toBeNull();
         StockManager.startOpeningStock();
         expect(select.value).toBe('opening');
-        // D-078: the form is a sheet; Adjust shows its history under one control row (⋯ Count stock, compact +)
-        const sheet = document.getElementById('stockAdjustSheet');
-        expect(sheet.contains(select)).toBe(true);
-        expect(sheet.classList.contains('active')).toBe(true);
-        expect(sheet.querySelector('[data-dismiss][data-onclick="stock.closeAdjustForm()"]')).not.toBeNull();
-        const row = document.querySelector('#stockAdjustmentSection > .page-tools');
-        expect(row.querySelector('.menu-list [data-onclick="stock.openStockCount()"]')).not.toBeNull();
-        expect(row.lastElementChild.matches('button.btn-icon[data-onclick="stock.openAdjustForm()"]')).toBe(true);
-        StockManager.closeAdjustForm();
-        expect(sheet.classList.contains('active')).toBe(false);
+        expect(document.getElementById('adjustType').value).toBe('set');
+        expect(document.activeElement).toBe(document.getElementById('adjustItem'));
+        // D-091: Stock keeps its earlier layout: Count stock visible, the form on the page, then the history; no sheet
+        const section = document.getElementById('stockAdjustmentSection');
+        expect(section.hidden).toBe(false);
+        expect(section.querySelector(':scope > .stock-count-bar > button[data-onclick="stock.openStockCount()"]')).not.toBeNull();
+        const form = section.querySelector(':scope > .stock-adjust-form');
+        expect(form.contains(select)).toBe(true);
+        expect(form.compareDocumentPosition(document.getElementById('adjustmentHistory')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(document.getElementById('stockAdjustSheet')).toBeNull();
+        expect(document.getElementById('stockAdjustAddBtn')).toBeNull();
     });
 
     test('stock the server has not confirmed yet (#59): "set to" and a capped remove wait; add and remove do not', async () => {
