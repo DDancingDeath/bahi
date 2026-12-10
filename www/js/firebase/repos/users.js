@@ -166,7 +166,7 @@ const PROFILE_WRITE_WAIT_MS = 20000;
  * Creates the pending profile of a new account in a transaction (which reads from
  * the server, never the offline cache), so an existing - possibly already
  * approved - profile is never overwritten. `createdAt` is the server time.
- * Past the daily read limit (the transaction's read refused, D-082) a listener checks
+ * Past the daily read limit (the transaction's read refused, D-084) a listener checks
  * the server instead, then the profile is written: only the account itself may create
  * it, and the rules refuse that write over an existing profile.
  * @param {string} uid
