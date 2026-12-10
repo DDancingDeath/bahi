@@ -16,6 +16,7 @@ import { t, tn, getLang } from '../i18n/index.js';
 import { pickLang } from '../i18n/localize.js';
 import { AppState } from '../utils/state.js';
 import { rentRoleOf } from '../utils/settings-sections.js';
+import { myRentRole } from '../ui/person-areas.js';
 import { toLocalISODate, formatDayTime, formatTimeOfDay } from '../utils/dates.js';
 import { on, REMINDERS_CHANGED } from '../utils/events.js';
 import { rentBellItems, bellSeen, markBellSeen, leaseReminderText } from '../utils/reminders.js';
@@ -70,7 +71,7 @@ const NotificationsManager = {
     quotaTimerAt: 0,
 
     rentItems() {
-        if (!this.uid || !rentRoleOf(AppState.userRole, AppState.rentRole)) return { items: [], more: 0 };
+        if (!this.uid || !rentRoleOf(AppState.userRole, myRentRole())) return { items: [], more: 0 };
         try {
             return rentBellItems(localStorage, this.uid, toLocalISODate(new Date()).slice(0, 7));
         } catch (_) {

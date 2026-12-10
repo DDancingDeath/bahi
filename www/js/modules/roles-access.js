@@ -16,9 +16,10 @@ import { CHANGED_ELSEWHERE, NEEDS_INTERNET, writeErrorKey } from '../utils/write
 import { t } from '../i18n/index.js';
 import {
     CONFIGURABLE_ROLES, SECTION_PERMISSIONS, RATE_PERMISSIONS, COST_PERMISSIONS, SETTINGS_PERMISSIONS, SWITCH_PERMISSIONS,
-    MAX_EDIT_DAYS, MAX_HISTORY_DAYS, normalizeRoleAccess, PERSONAL_CHOSEN, chosenKey
+    MAX_EDIT_DAYS, MAX_HISTORY_DAYS, normalizeRoleAccess, PERSONAL_CHOSEN, chosenKey, personAreas, rentRoleFor
 } from '../utils/role-access.js';
 import { PAGES, PAGE_GROUPS, GROUP_LABEL_KEYS } from '../utils/page-registry.js';
+import { applyPersonAreas, profileAreas } from '../ui/person-areas.js';
 
 const ROLE_LABEL_KEYS = { manager: 'ui.roles.manager', staff: 'ui.roles.member' };
 const PERMISSION_LABEL_KEYS = {
@@ -52,6 +53,7 @@ export class RolesAccessManager {
     static applyShared(appSettings) {
         AppState.settings.roleAccess = normalizeRoleAccess(appSettings?.roleAccess);
         try { localStorage.setItem('settings', JSON.stringify(AppState.settings)); } catch (_) { /* storage full/blocked */ }
+        applyPersonAreas();
         AuthManager.applyRoleBasedRestrictions();
     }
 
@@ -94,7 +96,9 @@ export class RolesAccessManager {
         const groupRow = (key) => `<tr class="role-sect"><th scope="colgroup" colspan="4">${e(t(key))}</th></tr>`;
         const head = (first = 'ui.roles.page') => `<thead><tr><th scope="col">${e(t(first))}</th><th scope="col">${e(t('ui.roles.owner'))}</th>${CONFIGURABLE_ROLES.map(r => `<th scope="col">${e(roleName(r))}</th>`).join('')}</tr></thead>`;
         const table = (rows, withHead = false, first = undefined) => `<table class="table role-table">${COLS}${withHead ? head(first) : ''}<tbody>${rows}</tbody></table>`;
-        const pages = PAGE_GROUPS.map(g => {
+        // Aadhat and Rentals (D-086) head the card: the role's defaults for new people; Rentals' pages are its own
+        const areas = table(switchRow('aadhat', t('ui.biz.shop')) + switchRow('rentals', t('ui.biz.rentals')), true, 'ui.roles.area');
+        const pages = PAGE_GROUPS.filter(g => g !== 'rentals').map(g => {
             const list = PAGES.filter(p => p.group === g);
             return list.length ? groupRow(GROUP_LABEL_KEYS[g]) + list.map(p => row(t(p.label), pageCells(p))).join('') : '';
         }).join('');
@@ -105,6 +109,8 @@ export class RolesAccessManager {
         const settings = groupRow('ui.roles.group_settings') + SETTINGS_PERMISSIONS.map(p => switchRow(p, t(PERMISSION_LABEL_KEYS[p]), ['manager'])).join('');
         const days = (p) => row(t(PERMISSION_LABEL_KEYS[p]), CONFIGURABLE_ROLES.map(r => `<input type="number" class="input role-days-input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="0" max="${DAY_LIMITS[p]}" step="1" id="${fieldId(r, p)}" aria-label="${e(`${t(PERMISSION_LABEL_KEYS[p])} – ${roleName(r)}`)}" value="${e(access[r][p])}">`));
         grid.innerHTML = `
+            <div id="roleAreas">${areas}<p class="setting-description">${e(t('ui.roles.area_hint'))}</p></div>
+            <h4 class="set-subtitle role-aadhat-title">${e(t('ui.roles.aadhat_pages'))}</h4>
             <details class="role-rates" id="roleRates">
                 <summary class="row"><span class="row-main"><span class="row-title">${e(t('ui.roles.group_rates'))} ›</span><span class="row-meta" id="roleRatesNow">${e(ratesNow)}</span></span>${icon('chevD', 'i-sm')}</summary>
                 ${rates}
@@ -166,6 +172,11 @@ export class RolesAccessManager {
         }
         const before = this.current();
         const next = this.readForm();
+        // Each role keeps Aadhat or Rentals (D-086): a new person with neither could open nothing
+        if (CONFIGURABLE_ROLES.some(r => !next[r].aadhat && !next[r].rentals)) {
+            UIManager.showToast(t('msg.roles.area_needed'));
+            return false;
+        }
         // A kind's rate switch changed for a role: Billing follows that switch from now on (chosenKey, D-079)
         for (const role of CONFIGURABLE_ROLES) {
             RATE_PERMISSIONS.forEach(p => { next[role][chosenKey(p)] = before[role][chosenKey(p)] || next[role][p] !== before[role][p]; });
@@ -178,6 +189,7 @@ export class RolesAccessManager {
         }
         AppState.settings.roleAccess = next;
         try { localStorage.setItem('settings', JSON.stringify(AppState.settings)); } catch (_) { /* storage full/blocked */ }
+        applyPersonAreas();
         AuthManager.applyRoleBasedRestrictions();
         this.render();
         try {
@@ -230,46 +242,77 @@ export class RolesAccessManager {
         return true;
     }
 
-    /** Each user's Aadhat role (changed in Admin › Users) and Rentals role (changed here). */
+    /** The person's areas now (D-086): their own choice, else their role's defaults. */
+    static areasOf(u) {
+        return personAreas(u.role, profileAreas(u), AppState.settings?.roleAccess);
+    }
+
+    /**
+     * Each person's row (D-086): name, Aadhat role, and their Aadhat and Rentals switches (their own choice; the role's
+     * defaults until set). Saved at once. The owner has both; someone without an Aadhat role only Rentals.
+     */
     static renderPeople() {
         const box = document.getElementById('rolePeopleList');
         if (!box) return;
         if (AppState.userRole !== 'owner' || !this.people) { box.innerHTML = ''; return; }
         const e = Helpers.escapeHtml;
         const shopRole = (r) => t(`ui.role.${r === 'owner' || r === 'manager' ? r : r === 'staff' ? 'member' : 'none'}`);
-        const rentOptions = [['', 'ui.rent.access_none'], ['manager', 'ui.rent.access_manager'], ['member', 'ui.rent.access_member']];
+        const on = `<span class="role-fixed" title="${e(t('ui.roles.always'))}">${icon('check', 'i-sm')}<span class="sr-only">${e(t('ui.roles.always'))}</span></span>`;
+        const off = `<span class="role-fixed role-fixed-off">—<span class="sr-only">${e(t('ui.roles.not_allowed'))}</span></span>`;
+        const sw = (u, area, checked) => `<input type="checkbox" class="switch" data-area="${area}" aria-label="${e(`${t(area === 'aadhat' ? 'ui.biz.shop' : 'ui.biz.rentals')} – ${u.name || ''}`)}"${checked ? ' checked' : ''} data-onchange="roles.setArea('${Helpers.escapeJsAttr(u.id)}', '${area}', this.checked)">`;
         const rows = this.people
             .filter(u => !['pending', 'rejected', 'disabled'].includes(u.status) && (u.role || u.rentRole))
             .map(u => {
                 const owner = u.role === 'owner';
-                const rent = owner ? e(t('ui.role.owner'))
-                    : `<select aria-label="${e(t('ui.roles.rentals_role'))}" data-onchange="roles.setRentRole('${Helpers.escapeJsAttr(u.id)}', this.value)">${rentOptions.map(([v, k]) => `<option value="${v}"${(u.rentRole || '') === v ? ' selected' : ''}>${e(t(k))}</option>`).join('')}</select>`;
+                const shop = u.role === 'manager' || u.role === 'staff';
+                const a = this.areasOf(u);
                 const founder = owner && u.id === this.firstOwnerUid ? ` <span class="tag">${e(t('ui.owners.founder'))}</span>` : '';
-                return `<tr><td>${e(u.name || u.email || '')}${founder}</td><td>${e(shopRole(u.role))}</td><td>${rent}</td></tr>`;
+                return `<tr data-person="${e(u.id)}"><th scope="row">${e(u.name || u.email || '')}${founder}<span class="row-meta">${e(shopRole(u.role))}</span></th>`
+                    + `<td>${owner ? on : shop ? sw(u, 'aadhat', a.aadhat) : off}</td><td>${owner ? on : sw(u, 'rentals', !!a.rentals)}</td></tr>`;
             }).join('');
-        box.innerHTML = `<h4 class="set-subtitle">${e(t('ui.roles.rentals_roles_title'))}</h4>
+        box.innerHTML = `<h4 class="set-subtitle">${e(t('ui.team.areas'))}</h4>
             <table class="table role-table role-people">
-                <thead><tr><th>${e(t('ui.roles.person'))}</th><th>${e(t('ui.roles.shop_role'))}</th><th>${e(t('ui.roles.rentals_role'))}</th></tr></thead>
+                <colgroup><col><col class="role-col"><col class="role-col"></colgroup>
+                <thead><tr><th scope="col">${e(t('ui.roles.person'))}</th><th scope="col">${e(t('ui.biz.shop'))}</th><th scope="col">${e(t('ui.biz.rentals'))}</th></tr></thead>
                 <tbody>${rows}</tbody>
-            </table>
-            <p class="setting-description">${e(t('ui.roles.people_hint'))}</p>`;
+            </table>`;
     }
 
-    /** Owner: a user's Rentals role ('manager' | 'member' | none). */
-    static async setRentRole(userId, role) {
+    /**
+     * Owner: a person's Aadhat or Rentals on or off (D-086), saved at once (users/{uid}.aadhat, .rentRole: their
+     * Rentals role, at their Aadhat role's level, or null for off). One of the two stays on.
+     * @param {string} userId
+     * @param {'aadhat'|'rentals'} area
+     * @param {boolean} on
+     * @returns {Promise<boolean>} true when saved
+     */
+    static async setArea(userId, area, on) {
         if (AppState.userRole !== 'owner') return false;
-        const value = ['manager', 'member'].includes(role) ? role : null;
+        const u = this.people?.find(x => x.id === userId);
+        if (!u || u.role === 'owner' || !['aadhat', 'rentals'].includes(area)) return false;
+        const shop = u.role === 'manager' || u.role === 'staff';
+        if (area === 'aadhat' && !shop) return false;
+        const now = this.areasOf(u);
+        const next = { aadhat: area === 'aadhat' ? !!on : now.aadhat, rentals: area === 'rentals' ? !!on : !!now.rentals };
+        if (shop && !next.aadhat && !next.rentals) {
+            UIManager.showToast(t('msg.team.area_needed'));
+            this.renderPeople();
+            return false;
+        }
+        const data = area === 'aadhat' ? { aadhat: !!on }
+            : { rentRole: on ? (['manager', 'member'].includes(u.rentRole) ? u.rentRole : rentRoleFor(u.role)) : null };
         try {
-            await FirebaseService.updateUser(userId, { rentRole: value });
+            await FirebaseService.updateUser(userId, data);
         } catch (error) {
-            console.error('Rentals role not saved:', error);
+            console.error('Areas not saved:', error);
             UIManager.showToast(t('msg.rent.save_failed'));
             this.renderPeople();
             return false;
         }
-        const u = this.people?.find(x => x.id === userId);
-        if (u) u.rentRole = value;
-        UIManager.showToast(t('msg.rent.access_saved'));
+        Object.assign(u, data);
+        AuditService.log(AuditService.ACTIONS.CHANGE_ROLE_ACCESS, { changes: `${userId}.${area}=${!!on}` }).catch(e => console.warn('Audit log failed:', e));
+        UIManager.showToast(t('msg.team.areas_saved', { name: u.name || '' }));
+        this.renderPeople();
         return true;
     }
 }

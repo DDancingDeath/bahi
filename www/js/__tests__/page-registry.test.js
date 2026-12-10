@@ -12,6 +12,10 @@ import { AuthManager } from '../auth/authentication.js';
 import { AppState } from '../utils/state.js';
 import { maskPoints } from '../utils/rate-chart.js';
 import { buildCheckContext, evaluateBill } from '../utils/bill-checks.js';
+import { personAreas } from '../utils/role-access.js';
+import { applyPersonAreas, profileAreas } from '../ui/person-areas.js';
+import { NavigationManager } from '../ui/navigation.js';
+import { settingsView } from '../utils/settings-sections.js';
 
 const TEMPLATES = path.resolve(__dirname, '../../templates');
 const NAV = fs.readFileSync(path.join(TEMPLATES, 'navigation.html'), 'utf8');
@@ -152,5 +156,42 @@ describe('Rates they can see (D-079)', () => {
         const purchase = { kind: 'purchase', items: [{ itemId: 'w', name: 'Wheat', rate: 200, qty: 1, total: 200 }] };
         expect(evaluateBill(purchase, buildCheckContext(state('staff'), 'purchase')).map(i => i.en).join()).toMatch(/usual ₹20\.00/);
         expect(evaluateBill(purchase, buildCheckContext(state('staff', { staff: { purchaseRatesChosen: true } }), 'purchase')).map(i => i.en).join()).not.toMatch(/₹20\.00/);
+    });
+});
+
+describe('Aadhat and Rentals per person (D-086)', () => {
+    const manager = (data) => { AppState.userRole = 'manager'; AppState.profileAreas = profileAreas(data); return applyPersonAreas(); };
+    afterEach(() => { AppState.userRole = null; delete AppState.profileAreas; applyPersonAreas(); delete AppState.settings.roleAccess; });
+
+    test('the person\'s own choice wins over the role\'s defaults; null Rentals is off', () => {
+        expect(personAreas('manager', profileAreas({}))).toEqual({ aadhat: true, rentals: null });
+        expect(personAreas('manager', profileAreas({}), { manager: { rentals: true } })).toEqual({ aadhat: true, rentals: 'manager' });
+        expect(personAreas('staff', profileAreas({}), { staff: { rentals: true, aadhat: false } })).toEqual({ aadhat: false, rentals: 'member' });
+        expect(personAreas('manager', profileAreas({ rentRole: null }), { manager: { rentals: true } })).toEqual({ aadhat: true, rentals: null });
+        expect(personAreas('manager', profileAreas({ aadhat: true }), { manager: { aadhat: false } }).aadhat).toBe(true);
+        expect(personAreas('none', profileAreas({ rentRole: 'member' }))).toEqual({ aadhat: false, rentals: 'member' });
+        expect(personAreas('owner', profileAreas({ aadhat: false, rentRole: null }))).toEqual({ aadhat: true, rentals: 'owner' });
+    });
+
+    test('two managers: one on Aadhat, one on Rentals, each sees and opens only their area', () => {
+        AppState.settings = AppState.settings || {};
+        const view = () => {
+            document.body.innerHTML = NAV + ['billing', 'money', 'settings'].map(id => `<div id="${id}" class="tab"></div>`).join('');
+            AuthManager.applyRoleBasedRestrictions();
+            return [...document.querySelectorAll('.nav-menu a')].filter(a => !a.hidden && tabOf(a)).map(tabOf);
+        };
+        manager({ aadhat: true, rentRole: null });
+        expect(view()).toEqual(expect.arrayContaining(['billing', 'money', 'settings']));
+        expect(NavigationManager.canOpenRoute('billing')).toBe(true);
+        expect(settingsView({ userRole: 'manager', rentRole: null, aadhat: true }).rentals.visible).toBe(false);
+
+        manager({ aadhat: false, rentRole: 'manager' });
+        expect(view()).toEqual(['settings']);
+        expect(NavigationManager.canOpenRoute('billing')).toBe(false);
+        expect(NavigationManager.canOpenRoute('money')).toBe(false);
+        expect(NavigationManager.canOpenRoute('settings-team')).toBe(true);
+        expect(NavigationManager.refusedTabFallback('billing')).toBe('settings');
+        const sv = settingsView({ userRole: 'manager', rentRole: 'manager', aadhat: false });
+        expect([sv.shop.visible, sv.bar.visible, sv.rentals.visible]).toEqual([false, false, true]);
     });
 });

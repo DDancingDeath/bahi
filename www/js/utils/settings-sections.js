@@ -43,11 +43,11 @@ export function rentRoleOf(userRole, rentRole) {
 /** @typedef {{visible: boolean, editable: boolean}} GroupAccess */
 
 /**
- * @param {{userRole?: string, rentRole?: string, roleAccess?: Rec}} p
+ * @param {{userRole?: string, rentRole?: string, roleAccess?: Rec, aadhat?: boolean}} p - aadhat: false when Aadhat is off for the person (D-086)
  * @returns {Record<'appearance'|'bar'|'printing'|'billing'|'shop'|'rentals'|'team'|'help', GroupAccess>}
  */
-export function settingsView({ userRole, rentRole, roleAccess } = {}) {
-    const shopRole = shopRoleOf(userRole);
+export function settingsView({ userRole, rentRole, roleAccess, aadhat = true } = {}) {
+    const shopRole = aadhat === false && userRole !== 'owner' ? null : shopRoleOf(userRole);
     const rentalsRole = rentRoleOf(userRole, rentRole);
     const everyone = { visible: true, editable: true };
     const owner = userRole === 'owner';

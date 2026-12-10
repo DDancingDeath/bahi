@@ -11,10 +11,11 @@ import { NavigationManager } from './navigation.js';
 import { UIManager } from './ui-manager.js';
 import { t, loadAllCatalogues } from '../i18n/index.js';
 import { rentRoleOf } from '../utils/settings-sections.js';
+import { aadhatOn, myRentRole } from './person-areas.js';
 
 /** 'owner' | 'manager' | 'member' | null: what this user may do in Rentals. */
 export function rentalsRole(state = AppState) {
-    return rentRoleOf(state?.userRole, state?.rentRole);
+    return rentRoleOf(state?.userRole, state === AppState ? myRentRole() : state?.rentRole);
 }
 
 let current = 'shop';
@@ -40,7 +41,8 @@ export const BusinessSwitcher = {
     /** After the first screen is shown: show the switch (if allowed) and start on Shop. */
     init() {
         const sw = document.getElementById('bizSwitch');
-        if (sw) sw.hidden = !rentalsRole();
+        // Both areas on: the switch; one area only (D-086): that area, no switch
+        if (sw) sw.hidden = !rentalsRole() || !aadhatOn();
         if (!tabListenerBound) {
             tabListenerBound = true;
             window.addEventListener('aadhat:tabshown', (e) => {
@@ -48,6 +50,7 @@ export const BusinessSwitcher = {
             });
         }
         apply('shop');
+        if (!aadhatOn() && rentalsRole()) this.openRentals('rent').catch(e => console.warn('Rentals not opened:', e));
     },
 
     /** Loads the Rentals code once (dynamic import, never at start-up). */
@@ -70,6 +73,7 @@ export const BusinessSwitcher = {
 
     async set(biz) {
         if (biz === 'rentals' && rentalsRole()) return this.openRentals('rent');
+        if (!aadhatOn()) return undefined;
         openSeq++;
         apply('shop');
         rentals?.leave();

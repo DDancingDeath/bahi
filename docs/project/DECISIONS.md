@@ -85,6 +85,7 @@ this repo.
 | D-076 | Cash drawer and history: a session past midnight, closing re-reads, rebuild outdated months, net worth "since", back-dated bank rows, older bills in rate trends | Accepted |
 | D-079 | One page list drives More, the route guard and Roles & access; More keeps its headings for every role; Rates they can see per role | Accepted |
 | D-083 | Printed bill: the old slip's columns and wording; "by happa" at the bottom | Accepted |
+| D-086 | Aadhat and Rentals per person, with role defaults; Crew is a switch | Accepted |
 
 ---
 
@@ -612,3 +613,14 @@ this repo.
 - **Decision** Each section's add form is on the page, open, above the list: Quick fill, then two fields a row (Amount on the number pad | Expense type, Paid by (Cash) | Date (today), Note | Person), Save and a Print icon. No `+`; nothing takes focus when the page opens, so the keyboard stays down. The Date / Paid by / Remarks disclosure row is gone (the fields are always shown). Search, Filters, totals and the list follow below. Edit moves the same form into the section's sheet ("Edit expense"); ×, Esc or Back cancels the edit and puts it back. The Personal form follows "Add own personal expenses" (`canAddPersonalExpenses`); the personal list still needs "See personal expenses", so a member who may only add their own gets the Personal form without the list.
 - **Consequences** No figure, calculation, rule or read changes; the form, its checks and Save are the same.
 - **Confirmation** `expense-list.test.js` (form open on the page, Edit in the sheet and back, Personal form without the list), `expense-date-mode.test.js` (Edit fills the form in its sheet); e2e `menu-focus.spec.js` (the fields on the page).
+
+### D-086 — Aadhat and Rentals per person, with role defaults; Crew is a Roles & access switch
+- **Status** Accepted · **Date** 2026-12-10 · **Decider** Owner (10 Dec: "two managers: one works on Aadhat, the other on Rentals"; "one member may pay the other workers") · **Related** D-079, [role-permissions.md](../role-permissions.md), [security.md](../security.md)
+- **Context** Rentals was only a per-person Rentals role the owner could not find; Aadhat could not be turned off for a person; Crew was the owner's only.
+- **Decision**
+  - Roles & access starts with **Aadhat** and **Rentals** per role (defaults: Aadhat on, Rentals off), the defaults for new people; the page switches sit under Aadhat.
+  - Each person has their own Aadhat and Rentals: set when approving (Role, Aadhat, Rentals together, filled from the role) and on their row in Settings › Team; one stays on. Their choice wins over the role's.
+  - Aadhat off: Rentals and Settings only (menu, routes, no shop reads; rules refuse business reads and creates). Rentals off: no Rentals.
+  - **Crew** is a switch per role, off by default: see the crew, add and edit members, record pay with its Salaries expense. One switch, not two levels: recording pay needs the salaries anyway. Deleting a member and voiding a salary expense stay the owner's.
+- **Consequences** Rules: `shopOn` on business get / list / create (not on updates, which kept batched payments under the 1000-expression limit), `rentRoleOf` with the role default, `crewOn` on workers and salary expenses. Rentals' level follows the Aadhat role (Manager → Rentals manager).
+- **Confirmation** `page-registry.test.js` (two managers, per-person areas), `module-pages.test.js` (approve, the card), `rentals-language.test.js` (per-person switches), `workers-page.test.js`; rules tests "two managers…", "role defaults…", "Crew…".

@@ -31,6 +31,7 @@ import { salaryExpense, linkCandidates, payExpenseId, payFromExpense, expenseDay
 import { isPermissionDenied } from '../utils/record-permissions.js';
 import { ageInDays, dueTone } from '../utils/aging.js';
 import { openExternal } from '../utils/open-external.js';
+import { canOpenPage } from '../utils/role-access.js';
 
 const esc = (v) => Helpers.escapeHtml(v == null ? '' : String(v));
 const js = (v) => Helpers.escapeJsAttr(v);
@@ -45,6 +46,8 @@ const monthShort = (key) => formatMonth(`${key}-01`, { lang: getLang(), year: St
 const dayName = (day) => formatDay(day, { lang: getLang(), year: String(day).slice(0, 4) !== todayLocalISO().slice(0, 4) });
 const thisMonth = () => monthKeyOf(new Date());
 const isOwner = () => AppState.userRole === 'owner';
+// Crew is a Roles & access switch (D-086): the owner, and managers / members with Crew on
+const mayUse = () => canOpenPage('workers', AppState.userRole, AppState.settings?.roleAccess);
 const isShown = () => byId('workers')?.classList.contains('active');
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 const lastDayOf = (month) => `${month}-${String(daysInMonth(`${month}-01`)).padStart(2, '0')}`;
@@ -258,7 +261,7 @@ function renderEntries(worker) {
         return `<div class="row" data-entry="${esc(e.id)}">
             <span class="row-main"><span class="row-title">${moneyText(e.amount)} · ${et(KIND_KEYS[e.kind] || KIND_KEYS.pay)}${mark}</span>
             <span class="row-meta">${et('ui.workers.entry_meta', { month: monthShort(e.month), date: dayName(e.date), mode: t(MODE_KEYS[e.mode] || MODE_KEYS.cash) })}${e.note ? ` · ${esc(e.note)}` : ''}</span></span>
-            ${add}<button type="button" class="btn btn-ghost btn-sm" data-onclick="workers.removeEntry('${js(worker.id)}', '${js(e.id)}')">${et(inMoney ? 'ui.workers.void' : 'ui.workers.remove')}</button>
+            ${add}${inMoney && !isOwner() ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-onclick="workers.removeEntry('${js(worker.id)}', '${js(e.id)}')">${et(inMoney ? 'ui.workers.void' : 'ui.workers.remove')}</button>`}
         </div>`;
     }).join('');
 }
@@ -273,7 +276,7 @@ function renderDetail(item) {
         w.active === false
             ? `<button type="button" class="btn btn-sm btn-ghost" data-onclick="workers.rejoin()">${icon('refresh', 'i-sm')}${et('ui.workers.rejoin')}</button>`
             : `<button type="button" class="btn btn-sm btn-ghost" data-onclick="workers.showForm('left')">${icon('x', 'i-sm')}${et('ui.workers.mark_left')}</button>`,
-        nothingRecorded(w) ? `<button type="button" class="btn btn-sm btn-ghost" data-onclick="workers.deleteMember()">${icon('trash', 'i-sm')}${et('ui.workers.delete')}</button>` : ''
+        nothingRecorded(w) && isOwner() ? `<button type="button" class="btn btn-sm btn-ghost" data-onclick="workers.deleteMember()">${icon('trash', 'i-sm')}${et('ui.workers.delete')}</button>` : ''
     ].filter(Boolean);
     // One line: the name, ⋯ (share, edit, left, delete) and a compact + (Record payment)
     return `<section class="panel panel-pad wp-detail" id="wpDetail">
@@ -305,7 +308,7 @@ const FORM_IDS = ['wpAddForm', 'wpPayForm', 'wpEditForm', 'wpLeftForm'];
 export function render() {
     const root = byId('workersBody');
     if (!root) return;
-    if (!isOwner()) {
+    if (!mayUse()) {
         closeFormSheet('wp');
         root.innerHTML = `<p class="empty">${et('ui.workers.owner_only')}</p>`;
         return;
@@ -361,10 +364,10 @@ function noteDue(list = state.workers, uid = AppState.currentUser?.uid) {
  */
 export async function refreshPayDue() {
     const uid = AppState.currentUser?.uid;
-    if (!isOwner() || !uid) return false;
+    if (!mayUse() || !uid) return false;
     const seq = state.seq;
     const list = await repo.loadWorkers();
-    if (AppState.currentUser?.uid !== uid || !isOwner()) return false;
+    if (AppState.currentUser?.uid !== uid || !mayUse()) return false;
     // The page opened or saved meanwhile: its figure is newer than this read
     if (seq !== state.seq || state.loaded) return false;
     noteDue(list, uid);
@@ -378,7 +381,7 @@ export async function refreshPayDue() {
  * @param {{coll: string, docId: string, payId: string}} unlinked
  */
 export async function payVoided(unlinked) {
-    if (!unlinked || unlinked.coll !== 'workers' || !isOwner()) return false;
+    if (!unlinked || unlinked.coll !== 'workers' || !mayUse()) return false;
     if (state.loaded) {
         const w = state.workers.find(x => x.id === unlinked.docId);
         if (w) {
@@ -401,7 +404,7 @@ export async function init() {
     state.loaded = false;
     state.error = false;
     render();
-    if (!isOwner()) return;
+    if (!mayUse()) return;
     const seq = ++state.seq;
     try {
         const list = await repo.loadWorkers();
@@ -547,7 +550,7 @@ export async function savePay() {
 export async function addToMoney(workerId, entryId) {
     const w = state.workers.find(x => x.id === workerId);
     const e = w?.entries?.find(x => x.id === entryId);
-    if (!e || !isOwner() || payExpenseId(w, e)) return;
+    if (!e || !mayUse() || payExpenseId(w, e)) return;
     const ok = await save('workers.money', async () => {
         const { record, committed } = FirebaseService.startSaveExpense(expenseFor(w, e), { withBatch: repo.linkedWrite(w.id, e.id) });
         await committed;

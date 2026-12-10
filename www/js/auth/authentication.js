@@ -7,6 +7,7 @@ import { t, tn } from '../i18n/index.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import { canOpenPage, hiddenPermissionClasses } from '../utils/role-access.js';
 import { pageOf } from '../utils/page-registry.js';
+import { aadhatBlocks, myRentRole } from '../ui/person-areas.js';
 import { shopRoleOf, rentRoleOf } from '../utils/settings-sections.js';
 import { userProfile, createProfileIfMissing, workerEmailDomain } from '../firebase/repos/users.js';
 import { loginEmailFor } from '../utils/worker-accounts.js';
@@ -877,7 +878,7 @@ const AuthManager = {
         const isOwnerOrManager = AppState.userRole === 'owner' || AppState.userRole === 'manager';
         const isOwner = AppState.userRole === 'owner';
         const roleAccess = AppState.settings?.roleAccess;
-        const mayOpen = (tabId) => canOpenPage(tabId, AppState.userRole, roleAccess);
+        const mayOpen = (tabId) => !aadhatBlocks(tabId) && canOpenPage(tabId, AppState.userRole, roleAccess);
         
         // Update username display in navigation
         const userNameDisplay = document.getElementById('currentUserName');
@@ -885,7 +886,7 @@ const AuthManager = {
         const roleDisplay = document.getElementById('currentUserRole');
         if (roleDisplay) {
             // The shop role, else the Rentals role (a Rentals-only user); none: no label and no separator
-            const role = shopRoleOf(AppState.userRole) || rentRoleOf(AppState.userRole, AppState.rentRole);
+            const role = shopRoleOf(AppState.userRole) || rentRoleOf(AppState.userRole, myRentRole());
             if (role) {
                 roleDisplay.setAttribute('data-i18n', `ui.role.${role}`);
                 roleDisplay.textContent = t(`ui.role.${role}`);

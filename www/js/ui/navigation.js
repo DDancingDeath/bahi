@@ -7,6 +7,7 @@ import { t } from '../i18n/index.js';
 import { closeTopDialog, trapFocus } from '../utils/keyboard-shortcuts.js';
 import { TemplateLoader } from '../utils/template-loader.js';
 import { MENU } from './menus.js';
+import { aadhatBlocks } from './person-areas.js';
 
 export { trapFocus };
 
@@ -129,6 +130,8 @@ function resolveRoute(tabId) {
 
 /** 'page' when the page itself is refused, 'section' when only the route's extra permission is, else null. */
 function refusal(route) {
+    // Aadhat off for this person (D-086): only Rentals and Settings
+    if (aadhatBlocks(route.tab)) return 'page';
     const raw = AppState.settings?.roleAccess;
     if (!canOpenPage(route.tab, AppState.userRole, raw)) return 'page';
     if (route.section && !canOpenSection(route.tab, route.section, AppState.userRole, raw)) return 'section';
@@ -390,12 +393,14 @@ const NavigationManager = {
     // Owner/manager-only pages fall back to Today (Trends and Product traffic to Insights); pages switched off in Roles & access to Billing
     refusedTabFallback(tabId) {
         const route = resolveRoute(tabId);
+        if (aadhatBlocks(route.tab)) return 'settings';
         if (refusal(route) === 'section') return route.tab;
         return roleMayOpenRoute(route) ? 'billing' : 'day';
     },
 
     refusedMessage(tabId) {
         const route = resolveRoute(tabId);
+        if (aadhatBlocks(route.tab)) return t('msg.roles.aadhat_off');
         if (refusal(route) === 'section') return t('msg.roles.tab_role_only');
         return t(roleMayOpenRoute(route) ? 'msg.roles.page_not_allowed' : 'msg.roles.page_role_only');
     },

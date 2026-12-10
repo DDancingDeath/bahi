@@ -556,6 +556,27 @@ describe('Admin → Users', () => {
         expect(document.getElementById('adminActiveUsers').textContent).toContain('Newbie');
     });
 
+    test('approve (D-086): Aadhat and Rentals beside the role, filled from the role defaults; one must stay on', async () => {
+        AppState.settings = { ...(AppState.settings || {}), roleAccess: { manager: { rentals: true } } };
+        try {
+            await AdminManager.renderTeam();
+            const sw = (k) => document.getElementById(`area-${k}-new1`);
+            expect([sw('aadhat').checked, sw('rentals').checked]).toEqual([true, false]);
+            document.getElementById('role-new1').value = 'manager';
+            AdminManager.pendingRoleChanged('new1');
+            expect([sw('aadhat').checked, sw('rentals').checked]).toEqual([true, true]);
+            sw('aadhat').checked = false;
+            sw('rentals').checked = false;
+            await AdminManager.approveUser('new1');
+            expect(fake.raw('users').get('new1').status).not.toBe('active');
+            sw('rentals').checked = true;
+            await AdminManager.approveUser('new1');
+            expect(fake.raw('users').get('new1')).toMatchObject({ role: 'manager', status: 'active', aadhat: false, rentRole: 'manager' });
+        } finally {
+            delete AppState.settings.roleAccess;
+        }
+    });
+
     test('reject keeps the profile as rejected (#84), only after confirmation', async () => {
         const modal = jest.spyOn(UIManager, 'showModal').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
         await AdminManager.rejectUser('new1');
@@ -730,19 +751,21 @@ describe('Settings', () => {
         // One table of every page (D-079), grouped as More: Crew owner only, Rentals per person, switches for the rest
         const rows = [...document.querySelectorAll('#roleAccessGrid tbody tr:not(.role-sect)')];
         const rowOf = (label) => rows.find(r => r.querySelector('th')?.textContent === label);
-        PAGES.forEach(p => expect(rowOf(t(p.label))).toBeTruthy());
+        PAGES.filter(p => p.group !== 'rentals').forEach(p => expect(rowOf(t(p.label))).toBeTruthy());
         const groups = [...document.querySelectorAll('#roleAccessGrid .role-sect')].map(r => r.textContent.trim());
-        expect(groups.slice(0, 5)).toEqual(['Daily', 'Money', 'Manage', 'Rentals', 'Setup']);
-        expect(rowOf('Crew').querySelectorAll('input').length).toBe(0);
-        expect(rowOf('Crew').textContent).toContain('No');
-        expect(rowOf('Rentals').textContent).toContain('Per person');
+        expect(groups.slice(0, 4)).toEqual(['Daily', 'Money', 'Manage', 'Setup']);
+        // Crew is a switch, off for both roles by default (D-086)
+        expect([document.getElementById('ra-manager-crew').checked, document.getElementById('ra-staff-crew').checked]).toEqual([false, false]);
+        // Aadhat and Rentals head the card (D-086): on / off per role
+        expect([document.getElementById('ra-staff-aadhat').checked, document.getElementById('ra-staff-rentals').checked]).toEqual([true, false]);
+        expect(document.getElementById('roleAccessGrid').firstElementChild.id).toBe('roleAreas');
         expect(document.getElementById('ra-staff-dues').checked).toBe(true);
         // Rates they can see: folded; today's defaults (members: retail only; managers: all three)
         const rates = document.getElementById('roleRates');
         expect(rates.tagName).toBe('DETAILS');
         expect(rates.open).toBe(false);
         // First in the card, its summary names each role's kinds (found without scrolling past the pages)
-        expect(document.getElementById('roleAccessGrid').firstElementChild).toBe(rates);
+        expect(document.getElementById('roleAreas').nextElementSibling.nextElementSibling).toBe(rates);
         expect(document.getElementById('roleRatesNow').textContent).toBe('Manager: Purchase · Retail · Wholesale; Member: Retail');
         expect(['purchaseRates', 'retailRates', 'wholesaleRates'].map(p => document.getElementById(`ra-staff-${p}`).checked)).toEqual([false, true, false]);
         expect(['purchaseRates', 'retailRates', 'wholesaleRates'].map(p => document.getElementById(`ra-manager-${p}`).checked)).toEqual([true, true, true]);

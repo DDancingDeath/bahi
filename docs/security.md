@@ -470,7 +470,7 @@ The rework kept every check; these helpers were folded into the function or bloc
 | Old helper | Now in |
 |---|---|
 | `isSignedIn`, `profilePath`, `isApproved`, `isAdmin` | written out (`request.auth != null`, the profile path, `isApprovedIn('users')`, `isOwnerIn('users')`) |
-| `businessCollections`, `devBusinessCollections`, `stockCollections`, `billCollections` | `businessAccess`, the business `match`, `canDeleteRecord` |
+| `businessCollections`, `stockCollections`, `billCollections` | `businessAccess`, the business `match`, `canDeleteRecord` |
 | `canCreateRecord`, `canUpdateRecord`, `canUpdateBill`, `clientGateOn` | the business `match /{collection}/{docId}`, `writesCurrentClient` |
 | `voidFields`, `voidOk`, `editCountOk`, `canFullyEditBill` | `billUpdateAs` |
 | `billTimeOk`, `noBackdatedCash` | `validBillCreate` |
@@ -665,6 +665,9 @@ as they were before the rework; see the table above).
 - `validTelemetryEntry()`: One document per sync of a grouped error (telemetry.js syncToFirestore).
 - `rentProfile()`: RENTALS (#170): rent_* collections (dev_rent_* in development), roles per business (#149). The shop owner owns every business; anyone else needs users/{uid}.rentRole = 'manager' | 'member' (set by the owner). A shop role alone gives no rentals access, and a rentals role alone (shop role 'none') gives no shop access. See docs/rentals-design.md.
 - `rentRoleIn()`: 'owner' | 'manager' | 'member' | '' (no access). The profile is read once (rules have an expression budget per request).
+- `rentRoleOf(p, u)` (D-086): the person's own `rentRole` ('manager' | 'member'); `rentRole: null` is Rentals off; with no `rentRole` field at all, the role's default `roleAccess.<role>.rentals` (manager → 'manager', member → 'member'), one settings/app read only for such a person.
+- `shopOn(c)` (D-086): Aadhat on for the caller: their own `aadhat` (bool) else `roleAccess.<role>.aadhat` (default on); the owner always; settings stays readable (version check, Roles & access). Checked on the business `get`, `list` and `create` only: on every update of a batch (payments over many bills) it pushed requests past the 1000-expression limit, and someone without Aadhat reads no bill to update.
+- `crewOn(u)` (D-086): the owner, or an approved role with `roleAccess.<role>.crew == true` (default off). It opens workers/{id} read, create and update (delete stays the owner's) and lets a Salaries expense carry `workerId` (the role's Expenses switch still applies); voiding a salary expense stays the owner's. `shopOn` puts the owner first, so an owner promoted from a person with Aadhat off keeps shop data.
 - `rentUser()` (was `canWriteRent()`): Owner decision (2026-10-25): anyone with a rentals role records payments and keeps the records up to date. Deletes and Access stay owner-only; correcting a charge's amount stays owner/manager.
 - `nextMonth()`: The month after 'YYYY-MM'.
 - `rentThisMonth()`: This month in India (IST = UTC+5:30), as 'YYYY-MM'.
@@ -750,6 +753,9 @@ Bills: only an owner deletes them, and only once voided (#75, OD-14: everyone el
 - `reminderEditOk()`: Owner / manager edit an open reminder: title, date (a changed one in the create range), party, repeat.
 
 #### Worker pay (#373): workers/{id}
+
+Who: the owner, and roles with Crew on in Roles & access (`crewOn`, D-086).
+
 
 - `wpOk()`: { name (1-60), startMonth 'YYYY-MM', active, pays [1-24 steps {from 'YYYY-MM', amount int 0 … 1 crore}; the first from = startMonth], entries [≤ 3,000], linked? (map entry id → expense id, the owner's "Add to Money figures" for an older entry), updatedAt = server time }. Owner only: read, create, update, delete (prod and `dev_`). Created with no entries. An update keeps the entries, adds exactly one at the end with every earlier one unchanged (the app's arrayUnion; two phones never overwrite each other), or removes exactly one (the rest unchanged: every remaining entry was already there and none is doubled, `hasAll` + `toSet().size()`). The first and the newest pay step and the newest entry are shape-checked (the rules cannot loop; the others were checked when they were added).
 - `wpEntryOk()`: { id (1-40), month 'YYYY-MM' (the month's pay it counts towards), date 'YYYY-MM-DD', amount int 1 … 1 crore, kind 'pay' | 'advance', mode 'cash' | 'online', note? (≤ 120), expenseId? (the expense that counts it in Money, WP-12) }.
