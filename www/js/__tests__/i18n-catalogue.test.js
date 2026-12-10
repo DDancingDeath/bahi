@@ -101,7 +101,7 @@ describe('i18n catalogues', () => {
     it('Hindi values have no English words (U-49/U-50), apart from names, units and file types', () => {
         // Brand and product names, units and file types readers know in Latin letters
         const ALLOWED = new Set(['Bahi', 'happa', 'UPI', 'PDF', 'CSV', 'JSON', 'Excel', 'WhatsApp', 'Google', 'GPay',
-            'Chrome', 'Edge', 'Safari', 'iPhone', 'iPad', 'kg', 'MB', 'GB', 'ms', 'v', 'DELETE']);
+            'Chrome', 'Edge', 'Safari', 'iPhone', 'iPad', 'kg', 'MB', 'GB', 'ms', 'v', 'DELETE', 'SBI']);
         // Owner-only rule names typed into the App health rules box exactly as shown
         const CODE_WORDS = { 'ui.health.policy_effect': ['billChecksBlocking', 'telemetryOnly', 'false'] };
         const latin = Object.entries(hi).flatMap(([k, v]) => (String(v).replace(/\{\w+\}/g, ' ').match(/[A-Za-z][A-Za-z0-9]*/g) || [])

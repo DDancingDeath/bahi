@@ -399,8 +399,10 @@ export const MoneyWorthAccounts = {
         const drawerRow = `<div class="row ins-line" data-drawer="${esc(drawer.state)}"><span class="row-main"><span class="row-title">${esc(t(drawer.state === 'open' ? 'ui.money.drawer_cash' : drawerKnown ? 'ui.money.drawer_last' : 'ui.money.drawer_cash'))}</span>`
             + `${drawerMeta ? `<span class="row-meta">${esc(drawerMeta)}</span>` : ''}</span>`
             + `<span class="row-trail"><span class="row-amt" data-metric-ref="${drawer.state === 'open' ? 'C7' : 'C9'}">${drawerKnown ? moneyHtml(drawer.amount, TM) : '—'}</span> ${go('cash-management')}</span></div>`;
-        // The accounts' total (bank books at their running balance); tap for the list (D-050)
-        const bankOnly = (now2?.list || []).every(a => a.type !== 'liability');
+        // The accounts' total (bank books at their running balance); tap for the list (D-050).
+        // "Bank / UPI" only when every entry is a bank book; money lent, owed or anything else makes it "Other money" (D-095)
+        const accList = now2?.list || [];
+        const bankOnly = accList.length > 0 && accList.every(a => a.book);
         const accLabel = t(bankOnly ? 'ui.money.bank_upi' : 'ui.money.bank_accounts');
         const accountsRow = `<div class="row ins-line"><span class="row-main">${esc(accLabel)}</span><span class="row-trail"><span class="row-amt" data-input>${moneyHtml(accounts, TM)}</span> `
             + `<button type="button" class="btn btn-ghost btn-icon btn-sm" data-open-accounts aria-label="${esc(t('ui.money.other_accounts'))}" title="${esc(t('ui.money.other_accounts'))}">${icon('chevR', 'i-sm')}</button></span></div>`;

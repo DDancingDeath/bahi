@@ -1819,6 +1819,14 @@ describe('Money › Worth bank book (BANK-1…BANK-4) and net worth since last m
         expect(num(bookRow())).toBe(Math.round(want - 1500));
     });
 
+    test('D-095: the Worth row reads "Bank / UPI" only with bank books; money lent or owed makes it "Other money"', async () => {
+        const label = () => document.querySelector('#moneyWorthTerms [data-open-accounts]').closest('.row').querySelector('.row-main').textContent;
+        await openWorth({ b1: { name: 'SBI', balance: 50000, type: 'asset', asOf: DAY_BEFORE(), book: true } });
+        expect(label()).toBe(t('ui.money.bank_upi'));
+        await openWorth({ b1: { name: 'SBI', balance: 50000, type: 'asset', asOf: DAY_BEFORE(), book: true }, l1: { name: 'Ramesh (lent)', balance: 5000, type: 'asset', asOf: DAY_BEFORE() } });
+        expect(label()).toBe(t('ui.money.bank_accounts'));
+    });
+
     test('tap: the movements since the opening, newest first, with the opening row last', async () => {
         const acc = { name: 'SBI', balance: 50000, type: 'asset', asOf: DAY_BEFORE(), book: true };
         await openWorth({ b1: acc });
