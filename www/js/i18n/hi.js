@@ -1529,7 +1529,6 @@ export default {
     'ui.printer.state_connected': "जुड़ा है",
     'ui.printer.state_connecting': "जुड़ रहा है…",
     'ui.printer.state_not_connected': "जुड़ा नहीं है",
-    'ui.settings.print_preview_first': "प्रिंट से पहले बिल दिखाएँ",
     'ui.settings.saved_printers': "सेव किए प्रिंटर",
     'ui.settings.paper_width': "कागज़ की चौड़ाई",
     'ui.settings.paper_mm': "{mm} मिमी",

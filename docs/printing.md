@@ -23,6 +23,17 @@ connect" to the `telemetry` collection (Diagnostics) too. No MAC address.
 The website has no Bluetooth path (no Web Bluetooth / Web Serial transport): Settings says
 "Printing works in the Android app", and Billing's printer button is not shown.
 
+### One-tap Print (D-081)
+
+Every Print (Billing's save and print, History's Reprint, the last saved bill, statements, expenses,
+rent receipts) goes through `PrinterService.ensurePrinter()`: the printer in use; else the last saved
+one, even after Disconnect or with the switch off (Disconnect is cleared and the switch turned on); else,
+when Nearby devices is already allowed (Android 12+) and Bluetooth is on, the phone's only paired device,
+which is then saved as the printer in use. Nothing is asked and there is no preview first. Only with no
+printer known does Billing ask **Save only** / Cancel, and other prints show the picture. A failed print keeps
+the bill saved and shows its picture with Print to try again. Plain JavaScript over the plugin's `list()`:
+no native change.
+
 ### Billing's printer button
 
 `www/js/ui/printer-shortcut.js`: a button in the app bar next to the bell, on Billing and

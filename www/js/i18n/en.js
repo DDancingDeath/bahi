@@ -1529,7 +1529,6 @@ export default {
     'ui.printer.state_connected': "Connected",
     'ui.printer.state_connecting': "Connecting…",
     'ui.printer.state_not_connected': "Not connected",
-    'ui.settings.print_preview_first': "Show the bill before printing",
     'ui.settings.saved_printers': "Saved printers",
     'ui.settings.paper_width': "Paper width",
     'ui.settings.paper_mm': "{mm} mm",

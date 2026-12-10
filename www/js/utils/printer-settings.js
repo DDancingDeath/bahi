@@ -1,6 +1,6 @@
 // @ts-check
 // Printer settings on this phone (#130, #107): saved printers, which one is in
-// use, each printer's paper width and the preview-before-print choice. What the
+// use and each printer's paper width. What the
 // printed bill shows is shared by every phone (settings/app.receipt); the older
 // per-phone choices are only used until a shared one exists. Pure: the caller
 // stores the returned object.
@@ -8,7 +8,7 @@
 /**
  * @typedef {{deviceId: string, deviceName: ?string, widthMm: number}} SavedPrinter
  * @typedef {{footer: string, qr: boolean, lang: string, density: string}} ReceiptOptions
- * @typedef {{enabled: boolean, deviceId: ?string, deviceName: ?string, previewFirst: boolean, printers: SavedPrinter[], receipt: ReceiptOptions}} PrinterSettings
+ * @typedef {{enabled: boolean, deviceId: ?string, deviceName: ?string, printers: SavedPrinter[], receipt: ReceiptOptions}} PrinterSettings
  */
 
 /** Printable dots per line at 203 dpi. */
@@ -44,7 +44,7 @@ export function paperDots(widthMm) {
 
 /**
  * Reads any stored shape (old: one deviceId/deviceName) into
- * { enabled, deviceId, deviceName, previewFirst, printers: [{ deviceId, deviceName, widthMm }] }.
+ * { enabled, deviceId, deviceName, printers: [{ deviceId, deviceName, widthMm }] }.
  * @param {*} raw
  * @returns {PrinterSettings}
  */
@@ -64,7 +64,6 @@ export function normalizePrinterSettings(raw) {
         enabled: !!s.enabled,
         deviceId,
         deviceName: current ? current.deviceName : null,
-        previewFirst: !!s.previewFirst,
         printers: printers.slice(0, MAX_SAVED_PRINTERS),
         receipt: normalizeReceiptOptions(s.receipt)
     };
