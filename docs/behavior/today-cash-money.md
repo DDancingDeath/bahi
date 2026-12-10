@@ -156,10 +156,10 @@ See B-INS-072 to B-INS-077.
 - **Status:** `As built`.
 - **Source:** `www/js/modules/day.js` (renderDetails).
 
-### B-CASH-025 Items tables
-- **Behavior:** Closed line: **Items** "10 bought · 6 sold" (distinct items on purchases · distinct items on sales). Opened: one table per bill type that has lines (Purchase, Retail sale, Wholesale sale), each headed with its number of bills: Item | kg | ₹/kg | Total, one line per item, highest total first. An item is one row however its lines were named (found by its id, else its English or Hindi name), named in the app's item language; unknown names read "Unknown". ₹/kg = value ÷ kg (paise only when there are some; blank with no kg). A small **×N** shows when the item is on N > 1 bills of that type. A long name ends in "…". No total row (lines are before labour, so they don't add up to the tiles).
-- **Who:** everyone; the Wholesale table only for roles that may open Wholesale.
-- **Status:** `Decided` (owner 2026-12-04: one row per item, app item language).
+### B-CASH-025 Items lists
+- **Behavior:** Closed line: **Items** "10 bought · 6 sold" (distinct items on purchases · distinct items on sales). Opened: one list per bill type that has lines (Purchase, Retail sale, Wholesale sale), each headed with its number of bills, two lines per item like Stock (D-094): the name (and ×N) with the total on the right, then the kg with the ₹/kg on the right; no column header; highest total first. An item is one row however its lines were named (found by its id, else its English or Hindi name), named in the app's item language; unknown names read "Unknown". ₹/kg = value ÷ kg (paise only when there are some; blank with no kg). A small **×N** shows when the item is on N > 1 bills of that type. A long name ends in "…". No total row (lines are before labour, so they don't add up to the tiles).
+- **Who:** everyone; the Wholesale list only for roles that may open Wholesale. A role without a bill type's rates (`purchaseRates` / `retailRates` / `wholesaleRates`) sees that list's names and kg, not the total or ₹/kg.
+- **Status:** `Decided` (owner 2026-12-04: one row per item, app item language; owner 2026-12-10: two lines like Stock, D-094).
 - **Source:** #557, `www/js/utils/calc/today.js` (itemRows), `www/js/modules/day.js` (itemsTableHtml).
 
 ### B-CASH-026 Today's bills row

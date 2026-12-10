@@ -476,14 +476,18 @@ describe('Today (day.js)', () => {
         expect(require('fs').readFileSync(require('path').join(__dirname, '../../css/surfaces.css'), 'utf8')).toMatch(/\.meter\[hidden\] \{\s*display: none;\s*\}/);
     });
 
-    test('items: one table per bill type (Item | kg | ₹/kg | Total), retail and wholesale apart, highest total first, no total row', () => {
+    test('items: two-line rows like Stock per bill type (D-094): name | Total, then kg | ₹/kg; highest total first, no header, no total row', () => {
         DayManager.loadTodayData();
-        const rows = (id) => [...document.querySelectorAll(`#${id} tbody tr`)].map(tr => [...tr.children].map(c => c.textContent));
-        expect([...document.querySelectorAll('#todayPurchaseItems thead th')].map(th => th.textContent)).toEqual(['Item', 'kg', '₹/kg', 'Total']);
-        expect(rows('todayPurchaseItems')).toEqual([['Rice', '60', '25.50', money(1530)], ['Wheat', '35', '30', money(1050)]]);
-        expect(rows('todayRetailItems')).toEqual([['Rice', '12.5', '36', money(450)], ['Wheat', '12', '28.75', money(345)]]);
-        expect(rows('todayWholesaleItems')).toEqual([['Rice', '140', '35.71', money(5000)]]);
-        expect(document.querySelector('.today-items tfoot')).toBeNull();
+        const q = (row, s) => row.querySelector(s)?.textContent ?? null;
+        const rows = (id) => [...document.querySelectorAll(`#${id} > .row`)].map(r => [q(r, '.row-main .row-title'), q(r, '.row-main .row-meta'), q(r, '.row-trail .row-amt'), q(r, '.row-trail .row-meta')]);
+        expect(document.querySelector('.today-items table, .today-items th')).toBeNull();
+        expect(rows('todayPurchaseItems')).toEqual([['Rice', '60 kg', money(1530), '₹25.50/kg'], ['Wheat', '35 kg', money(1050), '₹30/kg']]);
+        expect(rows('todayRetailItems')).toEqual([['Rice', '12.5 kg', money(450), '₹36/kg'], ['Wheat', '12 kg', money(345), '₹28.75/kg']]);
+        expect(rows('todayWholesaleItems')).toEqual([['Rice', '140 kg', money(5000), '₹35.71/kg']]);
+        // Total and ₹/kg hide with that bill type's rates permission; the kg stays
+        expect(['todayPurchaseItems', 'todayRetailItems', 'todayWholesaleItems'].map(id => [...document.querySelectorAll(`#${id} [data-perm]`)].map(el => [el.className, el.dataset.perm])[0]))
+            .toEqual([['row-trail', 'purchaseRates'], ['row-trail', 'retailRates'], ['row-trail', 'wholesaleRates']]);
+        expect(document.querySelector('.today-items .row-main [data-perm]')).toBeNull();
         expect(document.querySelector('.today-items-n')).toBeNull(); // ×N only when an item is on more than one bill
         expect(document.querySelector('#todayItemsToggle .disclosure-summary').textContent).toBe('2 bought · 2 sold');
     });
@@ -491,7 +495,7 @@ describe('Today (day.js)', () => {
     test('items: ×N when the item is on N > 1 bills of that type', () => {
         AppState.retailSalesHistory.push({ id: 'r3', date: '2026-10-21T13:00:00', total: 60, items: [{ name: 'Wheat', qty: 2, rate: 30, total: 60 }], payment: { cash: 60 } });
         DayManager.loadTodayData();
-        const badges = [...document.querySelectorAll('#todayRetailItems .today-items-n')].map(b => [b.closest('th').querySelector('.today-items-name').textContent, b.textContent]);
+        const badges = [...document.querySelectorAll('#todayRetailItems .today-items-n')].map(b => [b.closest('.row').querySelector('.today-items-name').textContent, b.textContent]);
         expect(badges).toEqual([['Wheat', '×2']]);
     });
 

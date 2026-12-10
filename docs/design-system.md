@@ -257,7 +257,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   actions and a compact tonal `+` (`.btn-tonal.btn-icon` with an `aria-label`: Add member, Add bill, Record payment). Never a row of big buttons. The list's counts or totals are one muted `.page-sum` line.
 - **One-line row** `.row.row-1` (`surfaces.css`, D-078): a list row on one line, the `.row-title` and its muted `.row-meta` side by
   side (each ends in "…" when it doesn't fit), the `.row-trail` (tag, amount) at the right; 48 px tall. Crew, Recurring bills
-  and the Settings groups use it (Stock keeps its two-line rows, D-091; Expenses its taller rows, D-092); tables stay Insights' `.table.ins-tbl`.
+  and the Settings groups use it (Stock keeps its two-line rows, D-091; Expenses its taller rows, D-092; Today › Items uses Stock's two lines: name ×N | total, then kg | ₹/kg, D-094); tables stay Insights' `.table.ins-tbl`.
 - **Form sheet** `.form-sheet` (`ui/form-sheet.js`, D-078): a page's form opens in a bottom sheet (a dialog from 600 px) on the
   shared controller (`openSheet` / `closeSheet`): Crew's and Recurring bills' forms are drawn by the page and moved into the sheet
   by `sheetForm(key, form)` (ids and handlers unchanged),
