@@ -513,3 +513,42 @@ describe('search', () => {
         expect(itemMatchesSearch(item, '  ')).toBe(true);
     });
 });
+
+describe('Rates they can see (D-079)', () => {
+    const cells = () => [...document.querySelectorAll('#itemsViewTableBody tr')].find(r => r.textContent.includes('Gehu'));
+    beforeEach(() => {
+        AppState.items = [{ id: 'b', name: 'Gehu', rates: [30], saleRates: [35], wholesaleRates: [33] }];
+    });
+
+    test('members by default: retail only; no buy or wholesale figure is in the page', () => {
+        AppState.userRole = 'staff';
+        ItemsManager.renderItemsTable();
+        const row = cells();
+        expect(row.querySelector('.rates-col-retail').textContent).toContain('35');
+        expect(row.querySelector('.rates-col-buy').textContent.trim()).toBe('');
+        expect(row.querySelector('.rates-col-wholesale')).toBeNull();
+        expect(row.textContent).not.toMatch(/30|33/);
+    });
+
+    test('a manager without purchase rates: the edit sheet neither shows nor changes them, and saving keeps them', async () => {
+        AppState.userRole = 'manager';
+        AppState.settings.roleAccess = { manager: { purchaseRates: false } };
+        ItemsManager.renderItemsTable();
+        expect(cells().querySelector('.rates-col-buy').textContent.trim()).toBe('');
+        expect(cells().querySelector('.rates-col-wholesale').textContent).toContain('33');
+        ItemsManager.openEditModal('b');
+        expect(document.getElementById('itemModalPurchaseRates').innerHTML).toBe('');
+        expect(document.getElementById('itemModalSaleRates').innerHTML).toContain('35');
+        ItemsManager.addModalRate('purchase');
+        ItemsManager.updateModalRate('purchase', 0, '99');
+        await ItemsManager.saveItemFromModal();
+        expect(FirebaseService.saveItem.mock.calls.at(-1)[0].rates).toEqual([30]);
+    });
+
+    test('the Excel export / import (every kind\'s rates) is refused while any kind is hidden', async () => {
+        AppState.userRole = 'manager';
+        AppState.settings.roleAccess = { manager: { wholesaleRates: false } };
+        await ItemsManager.exportToExcel();
+        expect(UIManager.showToast).toHaveBeenCalledWith(expect.stringMatching(/rates are hidden/));
+    });
+});

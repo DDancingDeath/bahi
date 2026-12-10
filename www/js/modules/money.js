@@ -44,6 +44,7 @@ import { icon } from '../ui/icons.js';
 import { warningHtml, warningNotesHtml } from '../ui/disclosure.js';
 import { expenseTypeLabelKey } from '../utils/linked-expense.js';
 import { doubtfulRatesNoticeHtml } from '../ui/doubtful-rates.js';
+import { billingSeesRates } from '../ui/rate-access.js';
 import {
     compareBarHtml, writeBar, compareTableHtml, compareTarget, choosePreset, chooseCompare, applyDates, applySaved,
     saveCurrentRange, removeCurrentRange, periodText, presetSelectValue, summaryLines, summaryText, summaryCanvas,
@@ -742,7 +743,7 @@ export const MoneyManager = {
             noSales
         })));
         this.html('moneyProfitCaveats', this.uncostedWarningHtml(m)
-            + warningNotesHtml('money-profit', 'moneyProfitWarn', [...this.caveatsHtml(m, ['M2', 'M6'], ['uncosted']), doubtfulRatesNoticeHtml(['purchase', 'retail', 'wholesale'])]));
+            + warningNotesHtml('money-profit', 'moneyProfitWarn', [...this.caveatsHtml(m, ['M2', 'M6'], ['uncosted']), doubtfulRatesNoticeHtml(['purchase', 'retail', 'wholesale'].filter(k => billingSeesRates(k)))]));
         this.html('moneySales', moneyHtml(m.M1.total, TM));
         const splitLink = routeAvailable('insights-items')
             ? ` <button type="button" class="btn btn-ghost btn-sm" data-go="insights-items" data-metric-ref="I2">${esc(t('ui.money.split_link'))} ›</button>` : '';

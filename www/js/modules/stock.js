@@ -310,7 +310,8 @@ export class StockManager {
             const label = t('ui.doubtful.open', { no: first.billNumber || '' }).trim();
             billLine = `<li class="stock-attn-line stock-doubtful" data-stock-doubtful>`
                 + `<span class="stock-attn-name tone-warn">${icon('triangle', 'i-sm')}${Helpers.escapeHtml(tn('ui.doubtful.short', bills.length, { n: formatAmount(bills.length) }))}</span>`
-                + infoTipHtml(detail)
+                // The notice names the purchase rates (D-079)
+                + (can(AppState.userRole, 'purchaseRates', AppState.settings?.roleAccess) ? infoTipHtml(detail) : '')
                 + `<button type="button" class="btn btn-ghost btn-sm" aria-label="${Helpers.escapeHtml(label)}" data-onclick="history.viewBill('id:${Helpers.escapeJsAttr(first.id)}', '${Helpers.escapeJsAttr(first.kind)}')">${tx('ui.doubtful.open_short')} ›</button>`
                 + '</li>';
         }
@@ -762,8 +763,8 @@ export class StockManager {
                         </div>
                         <div class="row-trail">
                             <div class="row-amt tone-neg">${e(kgText(r.quantity))}</div>
-                            <div class="row-meta">≈ ${figHtml(r.value)}</div>
-                            <div class="row-meta">${txMoney('ui.deadstock.avg_rate', { rate: formatRupees(r.rate, 'avgRate') }, r.rate, 'avgRate')}</div>
+                            <div class="row-meta" data-perm="stockValue">≈ ${figHtml(r.value)}</div>
+                            <div class="row-meta" data-perm="stockValue">${txMoney('ui.deadstock.avg_rate', { rate: formatRupees(r.rate, 'avgRate') }, r.rate, 'avgRate')}</div>
                         </div>
                 </div>`;
             }).join('')}</div>` + (rows.some(r => r.uncertain)
@@ -1078,7 +1079,7 @@ export class StockManager {
                     </div>
                     <div class="history-date">${Helpers.escapeHtml(formatDate(adj.date, 'datetime') || adj.date || t('ui.stock.unknown_date'))}${adj.createdByName ? ` • ${tx('ui.outstanding.by_name', { name: adj.createdByName })}` : ''}</div>
                     <div class="stock-adj-body">
-                        ${displayRate > 0 ? `<div>${txMoney('ui.stock.rate_per_kg', { rate: formatAmount(displayRate, 'rate') }, displayRate, 'rate')}${valueImpact ? ` • ${txMoney('ui.stock.value', { amount: formatAmount(valueShown) }, valueShown)}` : ''}</div>` : ''}
+                        ${displayRate > 0 ? `<div data-perm="stockValue">${txMoney('ui.stock.rate_per_kg', { rate: formatAmount(displayRate, 'rate') }, displayRate, 'rate')}${valueImpact ? ` • ${txMoney('ui.stock.value', { amount: formatAmount(valueShown) }, valueShown)}` : ''}</div>` : ''}
                         <div>
                             ${formatKg(adj.previousStock)} kg → ${formatKg(adj.newStock)} kg
                             ${Number(adj.rawQuantity) > Number(adj.quantity) ? ` ${tx('ui.stock.capped', { qty: formatKg(adj.rawQuantity) })}` : ''}

@@ -17,6 +17,7 @@ import { formatKg, formatRate, formatRupees, readLineItem } from '../utils/money
 import { AppState } from '../utils/state.js';
 import { lineItemIdentity } from '../utils/item-catalog.js';
 import { t } from '../i18n/index.js';
+import { billingSeesRates } from './rate-access.js';
 import { buildSheet, openSheet, closeSheet } from './ui-manager.js';
 
 /**
@@ -63,19 +64,21 @@ function askFixOrConfirm({ kind, title, message, fix, confirm, use }) {
 /**
  * Asks whether an extreme rate is right.
  * About 100× today's rate (BF-UNITSLIP) also offers the per-kg rate ("use").
- * @param {{label: string, qty: number, rate: number, todayRate: number, amount: number, todayAmount: number}} c
+ * A role that doesn't see the kind's rates in Billing (D-079) is asked without today's rate.
+ * @param {{label: string, qty: number, rate: number, todayRate: number, amount: number, todayAmount: number, kind?: string}} c
  * @returns {Promise<'fix'|'confirm'|'use'>}
  */
-export function askRateCheck({ label, qty, rate, todayRate, amount, todayAmount }) {
+export function askRateCheck({ label, qty, rate, todayRate, amount, todayAmount, kind }) {
     const slip = unitSlip(rate, todayRate);
-    const prompt = t('msg.rate_check.prompt', {
+    const shown = !kind || billingSeesRates(kind);
+    const prompt = t(shown ? 'msg.rate_check.prompt' : 'msg.rate_check.prompt_hidden', {
         item: label || '', kg: formatKg(qty), rate: formatRate(rate), amount: formatRupees(amount),
         today: formatRate(todayRate), todayAmount: formatRupees(todayAmount)
     });
     return askFixOrConfirm({
         kind: 'rate',
         title: t('ui.rate_check.title'),
-        message: slip ? `${t('msg.rate_check.per_quintal', { rate: formatRate(rate), today: formatRate(todayRate) })} ${prompt}` : prompt,
+        message: slip && shown ? `${t('msg.rate_check.per_quintal', { rate: formatRate(rate), today: formatRate(todayRate) })} ${prompt}` : prompt,
         fix: t('ui.rate_check.fix'),
         confirm: t('ui.rate_check.confirm', { rate: formatRate(rate) }),
         ...(slip ? { use: t('ui.rate_check.use', { rate: formatRate(slip.suggest) }) } : {})
@@ -137,7 +140,7 @@ export async function checkLineRate({ kind, item, label, rate, qty, rateInputId,
     if (kept.saved) return { ok: true, rateCheck: kept.rateCheck };
     const hit = extremeRate(rate, todaysRates(item, kind));
     if (!hit) return { ok: true, rateCheck: null };
-    const choice = await askRateCheck({ label, qty, rate, todayRate: hit.todayRate, ...rateCheckFigures({ rate, qty, todayRate: hit.todayRate }) });
+    const choice = await askRateCheck({ label, qty, rate, kind, todayRate: hit.todayRate, ...rateCheckFigures({ rate, qty, todayRate: hit.todayRate }) });
     if (choice === 'use') {
         putRate(rateInputId, /** @type {{suggest: number}} */ (unitSlip(rate, hit.todayRate)).suggest);
         return { ok: false, rateCheck: null };
@@ -228,7 +231,7 @@ export async function confirmLineRates(draft) {
     for (const { index, todayRate } of linesNeedingRateCheck(items, AppState.items, draft.kind, saved)) {
         const line = items[index];
         const { rate, qty } = readLineItem(line);
-        const choice = await askRateCheck({ label: lineItemIdentity(line, AppState.items, AppState.settings?.showHindi).label, qty, rate, todayRate, ...rateCheckFigures({ rate, qty, todayRate }) });
+        const choice = await askRateCheck({ label: lineItemIdentity(line, AppState.items, AppState.settings?.showHindi).label, qty, rate, kind: draft.kind, todayRate, ...rateCheckFigures({ rate, qty, todayRate }) });
         if (choice === 'use') return { ok: false, index, use: /** @type {{suggest: number}} */ (unitSlip(rate, todayRate)).suggest, confirmed };
         if (choice !== 'confirm') return { ok: false, index, confirmed };
         line.rateCheck = rateCheckRecord({ rate, todayRate, ...who() });

@@ -33,6 +33,10 @@ setting is missing or invalid.
 
 | id | English | हिंदी | Manager default | Member default | Enforced |
 |---|---|---|---|---|---|
+| `dues` | Dues page (D-079) | बकाया पेज | on | on | client |
+| `expenses` | Expenses page (D-079) | खर्च पेज | on | on | client |
+| `stock` | Stock page (D-079) | स्टॉक पेज | on | on | client |
+| `ask` | Ask page (D-079) | पूछें पेज | on | on | client |
 | `finance` | Money page (the stored id kept the old Finance page's name) | हिसाब पेज | on | off | client; **rules** for withdrawals |
 | `reports` | Statements page (stored id of the old Reports page); for managers also Ask's item reports, in kg and bill counts only (calculations.md ASK-5, ASK-6) | बही-खाता पेज | on | off | client; **rules** for withdrawals |
 | `analytics` | Insights page (stored id of the old Analytics page; its Seasons section hosts Rate trends and Product traffic, so it also keeps their owner/manager rule, and `reports` opens Seasons too; to-do cards with ₹ lost or ₹ per ₹100 need `profit`) | कारोबार पेज | on | off | client; **rules** for withdrawals |
@@ -43,7 +47,10 @@ setting is missing or invalid.
 | `profit` | Profit and average cost | मुनाफा और औसत लागत | on | **off** (U-09) | client |
 | `stockValue` | Stock ₹ value (Stock shows every role the real kg; the ₹ value only with this on, U-09) | स्टॉक की ₹ कीमत | on | **off** (U-09) | client |
 | `oldCashSessions` | Past cash days | पिछले दिनों का कैश | on | **off** (U-09) | client (rules: phase 2) |
-| `purchaseRates` | See purchase rates | खरीद रेट देखें | on | **off** (U-09) | client (Rates page only) |
+| `purchaseRates` | Rates they can see › Purchase (D-079; off also turns `profit` and `stockValue` off) | खरीद | on | **off** (U-09) | client |
+| `retailRates` | Rates they can see › Retail (D-079) | खुदरा | on | on | client |
+| `wholesaleRates` | Rates they can see › Wholesale (D-079) | थोक | on | **off** | client |
+| `purchaseRatesChosen`, `retailRatesChosen`, `wholesaleRatesChosen` | (not switches) set when the owner changes that kind's switch for the role; until then Billing and bills show that kind's rates, as before | – | false | false | client |
 | `contacts` | Pick names from phone contacts (Q52 of #111) | फ़ोन के संपर्कों से नाम चुनें | on | on | client (the three 👤 pick-contact buttons on Billing and Wholesale; the phone's contacts never reach the database; the Android app asks for the Contacts permission on the first tap, #495) |
 | `shopSettings` | Change Aadhat settings (labour, bill checks, business name, printed bill) | आढ़त की सेटिंग बदलें | off | – (managers only) | **client + rules** |
 | `historyDays` | History: days back (0 = all) | इतिहास: कितने दिन पीछे तक (0 = सभी) | 0 | 0 | client only (see "Server-side read rules") |
@@ -79,6 +86,7 @@ setting is missing or invalid.
   For everyone, the owner included, each section stamp a write sets (`labour`, `checks`, `business`,
   `receipt`, `tip`, `roleAccess` + `UpdatedAt` / `UpdatedBy`) must be an int (ms) and a string of at
   most 128 characters (`settingsStampsOk`); stamps already stored are not re-checked.
+- **One page list (D-079).** `www/js/utils/page-registry.js` lists every page with its More group and rule (a switch above, fixed roles, Rentals' per-person role, or everyone). `TAB_PERMISSIONS` / `TAB_ROLES`, More's link hiding (`applyRoleBasedRestrictions`) and the Roles & access table read it; `page-registry.test.js` fails when a page element or menu link is missing from it. Roles & access shows every page: fixed ones locked (Crew owner; Admin owner; Anomalies, App health, Diagnostics owner and manager), Rentals as "Per person" (the Rentals roles below), Billing, Today, History, Items & rates and Settings always on.
 - Pages that read owner/manager-only collections (Admin, Crew / Salaries, Diagnostics, Anomalies, Insights › Seasons (Trends and Product traffic),
   App health) and the stock adjustment / item edit actions are not in the list: their rules are
   fixed and the setting could not open them. `TAB_ROLES` in `role-access.js` lists them (Admin and
@@ -94,7 +102,19 @@ setting is missing or invalid.
 - Old page ids redirect (redesign phase 5): `finance*` → Money, `reports*` → Statements,
   `analytics*` → Insights, with the same switches (`finance`, `reports`, `analytics`), so every
   role keeps what it had.
-- `purchaseRates`: hides the Purchase rates column on the Rates page and the purchase-rate
+- **Rates they can see** (`purchaseRates`, `retailRates`, `wholesaleRates`, D-079; folded in the table): a hidden kind's
+  rates are not shown or editable in Items & rates (column, edit sheet, rate history; the Excel export/import is refused
+  while any kind is hidden), item pages, Rate trends (series, table, outlook, callouts, year chart; the margin needs all
+  three), Statements (rate columns, CSV), Anomalies (bill checks of that kind) and, once the owner has chosen the
+  kind for the role (`…RatesChosen`), Billing (quick rates, usual rate, today's rate in the rate check) and bills (History's
+  rate and line amount columns, its table view, Reprint, Print again and Share). Without Purchase, profit and stock
+  ₹ value go too: average cost, margins, below cost, Money and Insights profit, stock value on Stock and Money.
+  **This is hiding in the app only**: rates are fields of `items` and bill documents that every approved user reads,
+  and Firestore rules cannot hide a field. Proposal (not built): keep purchase rates in a separate
+  `itemCosts/{itemId}` document (owner and managers with purchase rates read it; rules about 300 bytes, which need
+  room found first), write them there from the item sheet, and stop writing `items.rates`. Purchase bills keep their
+  rates (the bill is the record), so History stays a leak for roles that may open purchase bills.
+- Old wording of `purchaseRates`: hides the Purchase rates column on the Rates page and the purchase-rate
   fields of the item form. Billing keeps showing purchase rates because members need them to
   make purchase bills; they also stay readable in the data.
 - #154 asked for "narrow only". The owner's later decision is per-role control, so the owner can
@@ -109,11 +129,13 @@ setting is missing or invalid.
 
 ```js
 roleAccess: {
-  manager: { finance: true, reports: true, analytics: true, wholesale: true, recurringBills: true,
+  manager: { dues: true, expenses: true, stock: true, ask: true, retailRates: true, wholesaleRates: true,
+             finance: true, reports: true, analytics: true, wholesale: true, recurringBills: true,
              personalExpenses: false, personalExpensesChosen: true, personalAdd: true, profit: true, stockValue: true,
              oldCashSessions: true, purchaseRates: true, contacts: true, shopSettings: false,
              historyDays: 0, editDays: 2 },
-  staff:   { finance: false, reports: false, analytics: false, wholesale: false, recurringBills: true,
+  staff:   { dues: true, expenses: true, stock: true, ask: true, retailRates: true, wholesaleRates: false,
+             finance: false, reports: false, analytics: false, wholesale: false, recurringBills: true,
              personalExpenses: false, personalExpensesChosen: true, personalAdd: true, profit: false, stockValue: false,
              oldCashSessions: false, purchaseRates: false, contacts: true, shopSettings: false,
              historyDays: 0, editDays: 2 }

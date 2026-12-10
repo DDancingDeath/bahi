@@ -249,6 +249,26 @@ export function chartPoints(buckets, gran, { steps = null, cutoffMs = 0, now }) 
     }).sort((a, b) => a.start - b.start);
 }
 
+/**
+ * Chart points without the rates of the kinds a role doesn't see (Roles & access, D-079): their actual and set
+ * rates, bills and sections go; the margin and the sell rate (they mix kinds) go when any kind is hidden.
+ * Kg bought and sold stay.
+ * @param {Array<Rec>} points chartPoints()
+ * @param {ReadonlyArray<string>} hidden kinds
+ * @returns {Array<Rec>}
+ */
+export function maskPoints(points, hidden) {
+    if (!hidden || !hidden.length) return points;
+    return (points || []).map(p => {
+        const actual = { ...p.actual };
+        const set = { ...p.set };
+        const bills = { ...p.bills };
+        const sections = { ...p.sections };
+        hidden.forEach(k => { actual[k] = null; set[k] = null; bills[k] = 0; sections[k] = null; });
+        return { ...p, actual, set, bills, sections, sell: null, margin: null };
+    });
+}
+
 // ---------- tooltip text ----------
 
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

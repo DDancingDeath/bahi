@@ -167,36 +167,40 @@ www/js/modules/retail-sale.js: i
 www/js/modules/retail-sale.js: index
 www/js/modules/retail-sale.js: index
 www/js/modules/retail-sale.js: lineNameHtml(lineLabel(item), item.weights)
-www/js/modules/roles-access.js: CONFIGURABLE_ROLES (markup via map(list))
-www/js/modules/roles-access.js: CONFIGURABLE_ROLES (markup via map(r => `<button type="button" data-role-pick="${r}" aria-pressed="${r === shown}" data-onclick="roles.showRole('${r}')">${e(t(ROLE_LABEL_KEYS[))
+www/js/modules/roles-access.js: CONFIGURABLE_ROLES (markup via map(r => (roles.includes(r) ? toggle(r, p, label) : no)))
+www/js/modules/roles-access.js: CONFIGURABLE_ROLES (markup via map(r => `<input type="number" class="input role-days-input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" min="0" max="${DAY_LIMITS[p))
+www/js/modules/roles-access.js: CONFIGURABLE_ROLES (markup via map(r => toggle(r, /** @type {string} */ (page.perm), label)))
+www/js/modules/roles-access.js: COST_PERMISSIONS (markup via forEach(p => { const el = /** @type {?HTMLInputElement} */ (document.getElementById(fieldId(role, p))); if (!el) return; el.disabled = !on; if (!on)))
 www/js/modules/roles-access.js: DAY_LIMITS[p] ← DAY_LIMITS = { historyDays: MAX_HISTORY_DAYS, editDays: MAX_EDIT_DAYS }
-www/js/modules/roles-access.js: PAGE_PERMISSIONS (markup via map(p => toggle(r, p)))
-www/js/modules/roles-access.js: SECTION_PERMISSIONS (markup via map(p => toggle(r, p)))
-www/js/modules/roles-access.js: SETTINGS_PERMISSIONS (markup via map(p => toggle(r, p)))
+www/js/modules/roles-access.js: PAGES (markup via map(p => row(t(p.label), pageCells(p))))
+www/js/modules/roles-access.js: RATE_PERMISSIONS (markup via map(p => switchRow(p, t(RATE_LABEL_KEYS[p]))))
+www/js/modules/roles-access.js: SECTION_PERMISSIONS (markup via map(p => switchRow(p, t(PERMISSION_LABEL_KEYS[p]))))
+www/js/modules/roles-access.js: SETTINGS_PERMISSIONS (markup via map(p => switchRow(p, t(PERMISSION_LABEL_KEYS[p]), ['manager'])))
+www/js/modules/roles-access.js: c
+www/js/modules/roles-access.js: cells (markup via map(c => `<td>${c}</td>`))
 www/js/modules/roles-access.js: fieldId(r, p) ← role | permission
 www/js/modules/roles-access.js: fieldId(r, p) ← role | permission
-www/js/modules/roles-access.js: fieldId(r, p) ← role | permission
 www/js/modules/roles-access.js: p (markup via fieldId)
 www/js/modules/roles-access.js: p (markup via fieldId)
 www/js/modules/roles-access.js: p (markup via fieldId)
 www/js/modules/roles-access.js: p (markup via fieldId)
 www/js/modules/roles-access.js: p (markup via fieldId)
+www/js/modules/roles-access.js: p (markup via pageCells .perm)
+www/js/modules/roles-access.js: p (markup via switchRow)
+www/js/modules/roles-access.js: p (markup via switchRow)
+www/js/modules/roles-access.js: p (markup via switchRow)
 www/js/modules/roles-access.js: p (markup via toggle)
-www/js/modules/roles-access.js: p (markup via toggle)
-www/js/modules/roles-access.js: p (markup via toggle)
-www/js/modules/roles-access.js: r
-www/js/modules/roles-access.js: r
-www/js/modules/roles-access.js: r
-www/js/modules/roles-access.js: r (markup via days)
-www/js/modules/roles-access.js: r (markup via days)
+www/js/modules/roles-access.js: page.perm (markup via toggle)
 www/js/modules/roles-access.js: r (markup via fieldId)
 www/js/modules/roles-access.js: r (markup via fieldId)
-www/js/modules/roles-access.js: r (markup via fieldId)
-www/js/modules/roles-access.js: r (markup via toggle)
 www/js/modules/roles-access.js: r (markup via toggle)
 www/js/modules/roles-access.js: r (markup via toggle)
 www/js/modules/roles-access.js: role (markup via fieldId)
 www/js/modules/roles-access.js: role (markup via fieldId)
+www/js/modules/roles-access.js: role (markup via fieldId)
+www/js/modules/roles-access.js: role (markup via fieldId)
+www/js/modules/roles-access.js: rows
+www/js/modules/roles-access.js: sync ← r
 www/js/modules/roles-access.js: v
 www/js/modules/settings.js: PAPER_WIDTHS (markup via map(mm => `<option value="${mm}"${p.widthMm === mm ? ' selected' : ''}>${Helpers.escapeHtml(t('ui.settings.paper_mm', { mm }))}</option>`))
 www/js/modules/settings.js: index

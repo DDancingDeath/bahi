@@ -1340,7 +1340,7 @@ describe('what each role sees (Roles & access)', () => {
         expect(refs).toEqual(expect.arrayContaining(['O4', 'O3']));
         expect(document.getElementById('moneyWorthValue').textContent).toBe('—');
         expect(document.getElementById('moneyWorthTakeaway').textContent).toBe('');
-        AppState.settings = { roleAccess: { staff: { finance: true, stockValue: true } } };
+        AppState.settings = { roleAccess: { staff: { finance: true, stockValue: true, purchaseRates: true } } };
         MoneyManager.render();
         const again = [...document.querySelectorAll('#moneyWorthTerms [data-metric-ref]')].map(el => el.dataset.metricRef);
         expect(again).toEqual(expect.arrayContaining(['S4']));
@@ -1593,7 +1593,7 @@ describe('Money › Worth shared accounts (#74, settings/accounts)', () => {
     test('a member with Money on: no read of bank balances, M15 without them and a note saying so; a manager with Money sees them', async () => {
         FirebaseService.loadWorthAccounts.mockResolvedValue({ a1: { name: 'Bank', balance: 100, type: 'asset' } });
         AppState.userRole = 'staff';
-        AppState.settings = { roleAccess: { staff: { finance: true, stockValue: true } } };
+        AppState.settings = { roleAccess: { staff: { finance: true, stockValue: true, purchaseRates: true } } };
         await openWorth();
         expect(FirebaseService.loadWorthAccounts).not.toHaveBeenCalled();
         const note = t('ui.money.accounts_owner_manager');
@@ -1901,7 +1901,7 @@ describe('Money › Worth bank book (BANK-1…BANK-4) and net worth since last m
         expect(chart.hoverPoint().key).toBe(key(at(1)));
         // A role with stock value but not the accounts: the snapshots' net worth counts the accounts, so no line
         AppState.userRole = 'staff';
-        AppState.settings = { roleAccess: { staff: { finance: true, stockValue: true } } };
+        AppState.settings = { roleAccess: { staff: { finance: true, stockValue: true, purchaseRates: true } } };
         MoneyManager.render();
         expect(document.getElementById('moneyWorthTrend').hidden).toBe(true);
     });

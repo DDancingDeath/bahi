@@ -117,7 +117,7 @@ test('phone on its side: the sheet fits under the bar and scrolls', async ({ pag
 });
 
 // The sidebar links each role sees today (authentication.js applyRoleBasedRestrictions): unchanged by 4.2
-// Ask is a daily page; a group left with no page for the role is not shown (U-87)
+// Ask is a daily page; a group left with no page for the role is not shown (D-079)
 const NAV = {
     owner: {
         Daily: ['billing', 'day', 'history', 'rates', 'due', 'wholesale-sales', 'expenses', 'stock', 'ask'],
@@ -210,8 +210,8 @@ for (const role of ['owner', 'manager', 'staff']) {
         await login(page, role);
         await showTab(page, 'billing');
         const groups = await sidebar(page);
-        // A group left with one link shows no heading (U-87)
-        const want = Object.fromEntries(Object.entries(NAV[role]).map(([g, links]) => [g, { titleShown: links.length > 1, links }]));
+        // Every role sees each group's heading; a group with no page left goes (D-079)
+        const want = Object.fromEntries(Object.entries(NAV[role]).map(([g, links]) => [g, { titleShown: true, links }]));
         expect(groups).toEqual(want);
         // Alt+1…9 hints follow the shortcuts; the business switch shows only with a Rentals role
         await expect(page.locator('#sideNav a[data-onclick*="\'billing\'"]')).toHaveAttribute('aria-keyshortcuts', 'Alt+1');

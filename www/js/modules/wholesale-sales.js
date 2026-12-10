@@ -50,6 +50,7 @@ import {
     restInDue, shownAmount, tickRest, typedAmount, validatePaymentSplit, wholesaleLiveProfit, withClearedFromDue, withLineRate
 } from '../utils/calc/billing.js';
 import { askEditReason, BillingManager, commitBillEdit, editCheckContext, syncBillNotes } from './billing.js';
+import { billingSeesRates, billingRates } from '../ui/rate-access.js';
 
 /** Wholesale bills shown under the entry form (the rest are in History › Wholesale). */
 const RECENT_SALES = 5;
@@ -195,13 +196,14 @@ export class WholesaleSalesManager {
             return;
         } else {
             availableStockEl.textContent = formatKg(stockData.quantity);
-            avgRateEl.textContent = formatAmount(stockData.rate, 'rate');
+            // Average cost reveals the purchase rate (D-079)
+            avgRateEl.textContent = billingSeesRates('purchase') ? formatAmount(stockData.rate, 'rate') : '-';
         }
         
         // Check if item has predefined wholesale rates
-        if (item.wholesaleRates && item.wholesaleRates.length > 0) {
+        if (billingRates(item, 'wholesaleRates').length > 0) {
             // Use first wholesale rate as default
-            const firstValidRate = item.wholesaleRates.find(rate => rate && rate > 0);
+            const firstValidRate = billingRates(item, 'wholesaleRates').find(rate => rate && rate > 0);
             sellRateEl.value = firstValidRate || "";
         } else {
             sellRateEl.value = "";

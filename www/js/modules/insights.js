@@ -36,6 +36,7 @@ import { warningNotesHtml } from '../ui/disclosure.js';
 import { attachScrollCue } from '../ui/scroll-cue.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { STORAGE_FULL_KEY } from '../utils/storage-full.js';
+import { seesRates } from '../ui/rate-access.js';
 import {
     compareBarHtml, writeBar, compareTarget, choosePreset, chooseCompare, applyDates, applySaved, saveCurrentRange,
     removeCurrentRange, periodText, presetSelectValue, toggleCompareBar
@@ -437,7 +438,8 @@ export const InsightsManager = {
         if (this.itemsData?.below.has(itemKey)) return { mark: '⚠', title: t('ui.insights.flag_below_cost') };
         const RT = this.rateTrends;
         const item = (AppState.items || []).find(i => i.id === itemKey);
-        if (!RT || !item || !RT.meta) return null;
+        // Stale and discount marks compare every kind's rates: only for a role that sees them all (D-079)
+        if (!RT || !item || !RT.meta || !['purchase', 'retail', 'wholesale'].every(k => seesRates(k))) return null;
         try {
             const f = RT.itemFlag(item);
             if (f === '⚠') return { mark: '⚠', title: t('ui.insights.flag_discount') };
@@ -492,7 +494,7 @@ export const InsightsManager = {
         let rows = d.rows.filter(x => matches(x.item, q) || matches(x.itemHi, q) || (!q && !x.itemKey));
         if (this.chip === 'losing') rows = rows.filter(x => x.itemKey && ((x.profit !== null && x.profit < 0) || d.below.has(x.itemKey)));
         const sortField = { profit: 'profit', kg: 'qty', sales: 'sales', margin: 'per100' }[this.sort];
-        rows = rows.slice().sort(byNumber(this.sort === 'profit' && !profitOn ? 'sales' : sortField));
+        rows = rows.slice().sort(byNumber((this.sort === 'profit' || this.sort === 'margin') && !profitOn ? 'sales' : sortField));
         body = rows.map(x => {
             const c = cmpOn ? change(x.sales, d.baseByKey.get(x.itemKey)?.sales ?? null) : null;
             return `<tr${x.itemKey ? ` data-item="${esc(x.itemKey)}"` : ''}>${nameCell(x.itemKey, nameOf(x))}`
@@ -679,7 +681,7 @@ export const InsightsManager = {
         this.html('insightsItemParties', html);
     },
 
-    /** The item's preset rates from Items & rates, every one, per kind (Buy only with purchase rates, Wholesale not for staff). */
+    /** The item's preset rates from Items & rates, every one, per kind the role sees (Rates they can see, D-079). */
     renderItemRates() {
         const card = document.getElementById('insightsItemRatesCard');
         if (!card) return;
@@ -689,9 +691,9 @@ export const InsightsManager = {
         if (!item) return;
         const staff = AppState.userRole === 'staff';
         const kinds = [
-            ['purchase', 'rates', 'ui.items.short_buy', this.may('purchaseRates')],
-            ['retail', 'saleRates', 'ui.items.short_retail', true],
-            ['wholesale', 'wholesaleRates', 'ui.items.short_wholesale', !staff]
+            ['purchase', 'rates', 'ui.items.short_buy', seesRates('purchase')],
+            ['retail', 'saleRates', 'ui.items.short_retail', seesRates('retail')],
+            ['wholesale', 'wholesaleRates', 'ui.items.short_wholesale', seesRates('wholesale')]
         ];
         this.html('insightsItemRates', '<tbody>' + kinds.filter(k => k[3]).map(([kind, field, label]) => {
             const { all } = rateSummary(item[field]);

@@ -36,6 +36,7 @@ import { prepareBillDate, renderBillDateLine, revealBillDate } from '../ui/bill-
 import { autoSaveSummary, nextBillNumberHint, restoreFigures } from '../utils/calc/billing.js';
 import { formatDateTimeIN, formatDate } from '../utils/dates.js';
 import { isArchivedItem } from '../utils/item-catalog.js';
+import { billingRates } from '../ui/rate-access.js';
 import { onUnsavedBillCheck } from '../ui/navigation.js';
 
 const EDIT_OFFLINE_KEY = 'msg.billing.edit_offline';
@@ -704,8 +705,8 @@ const BillingManager = {
         
         if (itemIndex !== undefined && itemIndex !== '') {
             const item = AppState.items[parseInt(itemIndex)];
-            if (item && item.rates && item.rates.length > 0) {
-                item.rates.forEach(rate => {
+            if (item) {
+                billingRates(item, 'rates').forEach(rate => {
                     const option = document.createElement('option');
                     option.value = rate;
                     rateDatalist.appendChild(option);
@@ -731,8 +732,8 @@ const BillingManager = {
         
         if (itemIndex !== undefined && itemIndex !== '') {
             const item = AppState.items[parseInt(itemIndex)];
-            if (item && item.saleRates && item.saleRates.length > 0) {
-                item.saleRates.forEach(rate => {
+            if (item) {
+                billingRates(item, 'saleRates').forEach(rate => {
                     const option = document.createElement('option');
                     option.value = rate;
                     rateDatalist.appendChild(option);

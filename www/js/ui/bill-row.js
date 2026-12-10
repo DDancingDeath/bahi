@@ -17,6 +17,7 @@ import { billDateOf } from '../utils/history-filters.js';
 import { ageInDays, dueTone } from '../utils/aging.js';
 import { printStatusOf } from '../utils/print-status.js';
 import { SyncStatus } from './sync-status.js';
+import { billingSeesRates } from './rate-access.js';
 
 const L = (key, params) => Helpers.escapeHtml(t(key, params));
 
@@ -283,9 +284,11 @@ function addToggleChip(list, { id, count, on, onToggle, kind, showKey, hideKey }
 function tableItemsHtml(bill) {
     const items = Array.isArray(bill?.items) ? bill.items : [];
     if (isOpeningRecord(bill) || items.length === 0) return Helpers.escapeHtml(billItemsText(bill));
+    // Rates they can see (D-079): kg only for a kind whose rates the role doesn't see
+    const showRate = billingSeesRates(bill?.type || (bill?.isPurchase ? 'purchase' : ''));
     return items.map(item => {
         const rate = item?.rate === undefined || item?.rate === null || item?.rate === '' ? '—' : formatRate(item.rate);
-        return `<div class="bill-table__item">${Helpers.escapeHtml(lineItemName(item))} · ${formatKg(item?.qty || item?.quantity)} kg × ${rate}</div>`;
+        return `<div class="bill-table__item">${Helpers.escapeHtml(lineItemName(item))} · ${formatKg(item?.qty || item?.quantity)} kg${showRate ? ` × ${rate}` : ''}</div>`;
     }).join('');
 }
 

@@ -30,6 +30,7 @@ import { icon } from '../ui/icons.js';
 import { moneyHtml, emptyState, skeleton } from '../ui/components.js';
 import { formatDate } from '../utils/dates.js';
 import { disclosureHtml, refocusDisclosure, setDisclosureOpen } from '../ui/disclosure.js';
+import { seesRates } from '../ui/rate-access.js';
 
 const esc = (v) => Helpers.escapeHtml(v == null ? '' : String(v));
 const jsAttr = (v) => Helpers.escapeJsAttr(String(v ?? ''));
@@ -39,7 +40,8 @@ const DAY_MS = 86400000;
 function mergeVisible(detected, stored) {
     const stockFrom = firstStockTimes({ purchases: AppState.purchaseHistory, stockAdjustments: AppState.stockAdjustments }, AppState.items);
     const shown = withoutUnstockedOversell(mergeAnomalies(withoutStoredVoidTwins(detected, stored), stored), { stockFrom, catalogue: AppState.items || [], stock: AppState.stock || {} });
-    return withoutVoidedBillChecks(shown, loadedVoided());
+    // Rates they can see (D-079): a bill check names the bill's rates, so none for a kind the role doesn't see
+    return withoutVoidedBillChecks(shown, loadedVoided()).filter(a => !a.billType || seesRates(a.billType));
 }
 const STORED_TTL_MS = 2 * 60 * 1000;
 /** Today card: server read at most every 30 min per user/device (persisted across reopens). */
