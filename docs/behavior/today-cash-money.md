@@ -583,15 +583,15 @@ See B-INS-072 to B-INS-077.
 ## Money › Worth
 
 ### B-CASH-094 Net worth headline
-- **Behavior:** **Net worth** = stock value + to receive + bank and other accounts + drawer cash − to pay (M15), each due counted once, with "▲ ₹5,000 since 1 Dec" under it (B-CASH-103). It is "—" until the stock value and the accounts are known.
+- **Behavior:** **Net worth** = stock value + to receive + other money (bank, lent, owed and other amounts) + drawer cash − to pay (M15), each due counted once, with "▲ ₹5,000 since 1 Dec" under it (B-CASH-103). It is "—" until the stock value and the other money are known.
 - **Who:** roles with Money and Stock ₹ value.
 - **Status:** `Decided` (owner #39).
 - **Source:** `www/js/utils/business-metrics.js` (netWorth), `www/js/modules/money-worth-accounts.js` (renderWorth).
 
 ### B-CASH-095 Worth rows
-- **Behavior:** Rows in order: **Stock value** › (Stock), **To receive** › (Dues), **Cash in drawer** › (Today › Cash), **Bank / UPI** › (opens the accounts; reads "Bank and accounts" when an "I owe this" account exists) and **To pay** shown negative (−₹34,436) › (Dues).
-- **Who:** roles with Money; Stock value with Stock ₹ value; Bank / UPI owner and managers.
-- **Status:** `Decided` (D-050).
+- **Behavior:** Rows in order: **Stock value** › (Stock), **To receive** › (Dues), **Cash in drawer** › (Today › Cash), **Other money** › (opens the list; reads "Bank / UPI" when every entry is a Bank, with UPI book, D-095) and **To pay** shown negative (−₹34,436) › (Dues).
+- **Who:** roles with Money; Stock value with Stock ₹ value; Other money owner and managers.
+- **Status:** `Decided` (D-050; wording D-095).
 - **Source:** #622, `www/js/modules/money-worth-accounts.js` (renderWorth).
 
 ### B-CASH-096 Drawer cash in net worth
@@ -601,19 +601,19 @@ See B-INS-072 to B-INS-077.
 - **Source:** #608, #613, `www/js/utils/business-metrics.js` (drawerTerm, DRAWER_MAX_AGE_DAYS), `www/js/modules/money.js` (drawerNow, openDrawerExpected).
 
 ### B-CASH-097 Bank balances private to owner and managers
-- **Behavior:** Members never read bank balances: their net worth leaves the accounts out and the accounts area says "Bank balances: owner and managers only (not in this net worth)".
+- **Behavior:** Members never read bank balances: their net worth leaves the accounts out and the list's area says "Bank and other money: owner and managers only (not in this net worth)".
 - **Who:** members.
 - **Status:** `Decided` (#74).
 - **Source:** `www/js/utils/role-access.js` (canReadWorthAccounts), `firestore.rules` (settings/accounts).
 
-### B-CASH-098 Bank, savings and other accounts
-- **Behavior:** Behind a tap, **Bank, savings and other accounts** (ⓘ: the same on all phones, whole rupees; how a Bank, with UPI book works). Each account: icon, name, "as of 7 Dec" ("date not known" for old ones), amount (an "I owe this" one with −). **Add account** opens a form: Name (1–40), Balance (whole rupees, 0 or more), **I have this / I owe this / Bank, with UPI**, **Balance as of** (today by default, not after today), Save. Tapping an account opens the form to update or **Remove** it. The same name (any case) is the same account; renaming onto another account's name says "Another account has this name."; at most 30 ("At most 30 accounts."). A save shows at once on this phone; a failure: "Account not saved. Check the internet and try again." Empty: "No accounts yet. Add your bank or savings below."
+### B-CASH-098 Bank, lent, owed and other money
+- **Behavior:** Behind a tap, **Bank, lent, owed and other money** (ⓘ: the same on all phones, whole rupees; how a Bank, with UPI book works). An entry is any amount: a bank or savings balance, money lent to someone, money owed to someone, gold or anything else. Each entry: icon, name, "as of 7 Dec" ("date not known" for old ones), amount (an "Owe" one with −). **Add amount** opens a form: Name (1–40; hint "e.g. SBI, Ramesh (lent), Gold"), Amount (whole rupees, 0 or more), **Have or lent / Owe / Bank, with UPI**, **Amount as of** (today by default, not after today), Save. Tapping an entry opens the form to update or **Remove** it. The same name (any case) is the same entry; renaming onto another entry's name says "Another amount has this name."; at most 30 ("At most 30 amounts."). A save shows at once on this phone; a failure: "Amount not saved. Check the internet and try again." Empty: "Nothing added yet. Add bank balances, money lent or owed, and other money below."
 - **Who:** owner and managers with Money.
-- **Status:** `Decided` (#74; D-042 for "as of").
+- **Status:** `Decided` (#74; D-042 for "as of"; wording D-095).
 - **Source:** #74, #608, `www/js/modules/money-worth-accounts.js` (saveAccount, editAccount, removeAccount), `www/js/utils/business-metrics.js` (accountEntry, MAX_WORTH_ACCOUNTS).
 
 ### B-CASH-099 Old balances nudge
-- **Behavior:** An account balance more than 7 days old, or with no date, gets one closed warning row above the list ("Balance is 12 days old", "2 balances are old (oldest 12 days)"); opened: "Tap the account to update it." (editors) or "Ask the owner to update it.". Saving it again with today's date clears it. Bank books are never nudged.
+- **Behavior:** An amount more than 7 days old, or with no date, gets one closed warning row above the list ("Amount is 12 days old", "2 amounts are old (oldest 12 days)"); opened: "Tap the amount to update it." (editors) or "Ask the owner to update it.". Saving it again with today's date clears it. Bank books are never nudged.
 - **Who:** owner and managers with Money.
 - **Status:** `Decided` (D-042 ACC-ASOF).
 - **Source:** #608, `www/js/utils/business-metrics.js` (oldAccounts, ACCOUNT_OLD_DAYS).
