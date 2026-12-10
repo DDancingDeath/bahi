@@ -38,7 +38,9 @@ import { Exporter } from '../services/exporter.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { historyCutoff } from '../utils/role-access.js';
 import { SPEAKER_KEY, shouldSpeak, speakerOn, spokenText } from '../utils/ask-speech.js';
-import { createRun, questionsLeft, refreshKillSwitch, runQuestion, speakSummary, transcribeQuestion } from '../services/ask.js';
+import { createRun, questionsLeft, refreshKillSwitch, reportFailure, runQuestion, speakSummary, transcribeQuestion } from '../services/ask.js';
+import { errorInfo } from '../utils/ask-ai.js';
+import { micErrorKey } from '../utils/ask-mic.js';
 import { micSupported, play, record, revoke, soundUrl, stop as stopSound } from '../services/ask-voice.js';
 
 const esc = (s) => Helpers.escapeHtml(String(s ?? ''));
@@ -53,9 +55,9 @@ const AI_LINKS = {
     statements: ["nav.showTab('statements', event)", 'ui.nav.statements'], history: ["nav.showTab('history', event)", 'ui.nav.history']
 };
 /** Why Ask couldn't answer → its own line; anything else is "couldn't answer this time". */
-const FAIL_KEYS = new Set(['offline', 'limit', 'rate', 'killed', 'unavailable', 'quota', 'timeout', 'grounding', 'app-check']);
+const FAIL_KEYS = new Set(['offline', 'limit', 'rate', 'killed', 'unavailable', 'quota', 'timeout', 'grounding', 'app-check', 'busy', 'setup', 'rejected', 'settings']);
 /** Worth a "Try again" button (a limit or the owner's switch is not). */
-const RETRY = new Set(['error', 'timeout', 'grounding', 'tool-errors', 'turns', 'call-cap', 'settings', 'rate', 'quota', 'app-check', 'offline']);
+const RETRY = new Set(['error', 'timeout', 'grounding', 'tool-errors', 'turns', 'call-cap', 'settings', 'rate', 'quota', 'app-check', 'offline', 'busy']);
 /** Metric → its name, for a figure whose sentence doesn't say what it is (utils/ask-grounding.js). */
 const METRIC_LABELS = {
     sales: 'ui.ask.metric_sales', purchases: 'ui.ask.metric_purchases', profit: 'ui.ask.metric_profit', grossProfit: 'ui.ask.metric_profit',
@@ -80,6 +82,22 @@ const AI_SLOW_MS = 15000;
 /** The oldest bill's time per collection: one read per signed-in person, shared by questions asked meanwhile. */
 let oldest = { uid: undefined, promises: new Map() };
 const online = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+/**
+ * In the Android app: does Android say the mic is allowed for the app (the speech plugin's permission is
+ * RECORD_AUDIO)? null on the website or when it can't tell.
+ * @returns {Promise<?boolean>}
+ */
+async function nativeMicAllowed() {
+    try {
+        const cap = typeof window === 'undefined' ? null : window.Capacitor;
+        if (!cap?.isNativePlatform?.()) return null;
+        const plugin = cap.Plugins?.SpeechRecognition;
+        if (!plugin?.checkPermissions) return null;
+        return (await plugin.checkPermissions())?.speechRecognition === 'granted';
+    } catch {
+        return null;
+    }
+}
 /** The language Gemini's voice speaks: Hindi for Devanagari text, else the app language. */
 const voiceLang = (text) => (/[\u0900-\u097F]/.test(String(text || '')) || getLang() === 'hi' ? 'hi' : 'en');
 
@@ -330,7 +348,9 @@ export const AskManager = {
         } catch (e) {
             if (!current()) return null;
             this.endMic();
-            UIManager.showToast(t(e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'msg.ask.mic_denied' : 'msg.ask.mic_unavailable'), 5000);
+            const appMicAllowed = e?.name === 'NotAllowedError' ? await nativeMicAllowed() : null;
+            UIManager.showToast(t(micErrorKey(e, { appMicAllowed })), 6000);
+            reportFailure(`mic-start-${e?.name || 'error'}`, e, { errorInfo }, { appMicAllowed: String(appMicAllowed) });
             return null;
         }
         this.micRec = null;

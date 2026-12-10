@@ -30,7 +30,7 @@ function router(plan, write) {
     const results = [];
     return async (contents) => {
         const last = contents[contents.length - 1];
-        if (last.role === 'function') results.push(...last.parts.map(p => p.functionResponse.response));
+        if (last.parts?.some(p => p.functionResponse)) results.push(...last.parts.map(p => p.functionResponse.response));
         if (step < plan.length) return { calls: plan[step++].map(([name, args]) => ({ name, args })) };
         return { calls: [], text: JSON.stringify(write(results)) };
     };

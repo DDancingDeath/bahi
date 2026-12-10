@@ -367,6 +367,7 @@ const LAZY_ASSETS = [
     '/js/services/ask.js',
     '/js/services/ask-data.js',
     '/js/services/ask-voice.js',
+    '/js/utils/ask-mic.js',
     '/js/utils/wav.js',
     '/js/utils/ask.js',
     '/js/utils/ask-report.js',

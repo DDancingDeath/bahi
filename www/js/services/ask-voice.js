@@ -9,6 +9,7 @@
  */
 
 import { downsample, encodeWav, rms, stopReason, toBase64 } from '../utils/wav.js';
+import { retryPlainAudio } from '../utils/ask-mic.js';
 
 /** @type {?HTMLAudioElement} */
 let playing = null;
@@ -121,7 +122,11 @@ export function record({ signal, onListening, limits = MIC_LIMITS } = {}) {
         };
         signal?.addEventListener?.('abort', () => finish(false), { once: true });
         if (signal?.aborted) finish(false);
-        navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } }).then((s) => {
+        const md = navigator.mediaDevices;
+        // The plainest request again when the phone refuses the extra settings
+        md.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } })
+            .catch(err => (retryPlainAudio(err) && !settled ? md.getUserMedia({ audio: true }) : Promise.reject(err)))
+            .then((s) => {
             stream = s;
             // Dropped or stopped while the phone asked for permission: let the mic go at once
             if (settled || signal?.aborted || stopped) {

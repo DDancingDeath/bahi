@@ -35,7 +35,7 @@ const ROUTES = {
 };
 /** A scripted Gemini: the question's tool first, then a short reply with no figures of its own. */
 async function router(contents) {
-    if (contents.some(c => c.role === 'function')) return { calls: [], text: JSON.stringify({ bullets: ['Here it is.'], links: [], spoken: 'Here it is.' }) };
+    if (contents.some(c => c.parts?.some(p => p.functionResponse))) return { calls: [], text: JSON.stringify({ bullets: ['Here it is.'], links: [], spoken: 'Here it is.' }) };
     const question = contents[0].parts[0].text.replace(/^\[Opened from: [^\]]*\] /, '');
     const route = ROUTES[question];
     if (!route) throw new Error(`no route for ${question}`);

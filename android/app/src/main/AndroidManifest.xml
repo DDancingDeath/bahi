@@ -73,6 +73,11 @@
     <!-- Voice billing (#81, off by default): asked at runtime only when the user taps the mic.
          The WebView has no Web Speech API, so the speech-recognition plugin uses Android's recogniser. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Ask's mic (D-067) records in the WebView (getUserMedia). Capacitor's BridgeWebChromeClient asks for
+         RECORD_AUDIO and MODIFY_AUDIO_SETTINGS together and denies the page if either is missing, so without
+         this line the page always got NotAllowedError although the mic was allowed. A normal permission:
+         granted at install, never asked. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <queries>
         <intent>

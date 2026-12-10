@@ -141,6 +141,26 @@ export function reasonOf(err, AI) {
 }
 
 /**
+ * A question that got no answer goes to Diagnostics › Errors as a warning (D-ASKFIX): the reason, the
+ * HTTP status, code and Google's reason, the start of the message (scrubbed), the tools tried. Never
+ * the question, the answer or any figure. Best effort: never into the caller.
+ * @param {string} reason
+ * @param {*} err
+ * @param {*} AI utils/ask-ai.js
+ * @param {Object<string, string>} [extra]
+ */
+export function reportFailure(reason, err, AI, extra = {}) {
+    if (reason === 'offline' || reason === 'limit' || reason === 'killed') return;
+    try {
+        const info = err ? AI.errorInfo(err) : { status: 0, code: '', why: '', message: '' };
+        const line = `Ask: no answer (${reason}${info.status ? `, ${info.status}` : ''}${info.why ? `, ${info.why}` : ''})`;
+        import('./telemetry.js')
+            .then(m => m.TelemetryService?.logWarning?.(line, { reason, ...info, ...extra }))
+            .catch(() => {});
+    } catch { /* reporting only */ }
+}
+
+/**
  * Answers one question within the guardrails (docs/ai.md). Resolves {ok, reply, cards, ctx, left} or
  * {ok: false, reason, left}.
  * @param {ReturnType<typeof createRun>} run
@@ -163,6 +183,7 @@ export async function runQuestion(run, { question, page = '', lang, labels = {},
             }
         } catch (e) {
             charge.refund();
+            reportFailure('settings', e, AI);
             return { ok: false, reason: 'settings', left };
         }
         if (!run.live()) throw failure('cancelled');
@@ -171,13 +192,21 @@ export async function runQuestion(run, { question, page = '', lang, labels = {},
         const model = fakeSend || (await import('../firebase/ask-ai.js')).askAiSend({ lang: ctx.lang, today: todayLocalISO(), page, access: run.who.access, signal: run.signal });
         const send = (contents) => scheduled(() => model(contents), run);
         const out = await AI.runAskLoop({ send, ctx, question, page, deadline: run.deadline, live: () => run.live() });
-        if (!out.ok) return { ok: false, reason: out.reason === 'cancelled' && Date.now() > run.deadline ? 'timeout' : out.reason, left: charge.left };
+        if (!out.ok) {
+            const reason = out.reason === 'cancelled' && Date.now() > run.deadline ? 'timeout' : out.reason;
+            if (reason !== 'cancelled') reportFailure(reason, null, AI, { tools: out.trace.map((/** @type {*} */ t) => `${t.name}:${t.ok ? 'ok' : 'no'}`).join(',') });
+            return { ok: false, reason, left: charge.left };
+        }
         const reply = AI.groundAskReply(AI.parseAskReply(out.text), out.ev, { question, card: out.cards.length > 0, lang, labels, units });
-        if (!reply) return { ok: false, reason: 'grounding', left: charge.left };
+        if (!reply) {
+            reportFailure('grounding', null, AI);
+            return { ok: false, reason: 'grounding', left: charge.left };
+        }
         return { ok: true, reply, cards: out.cards, ctx, trace: out.trace, left: charge.left };
     } catch (err) {
         if (!err?.askReason) console.warn('Ask: no answer:', err?.message || err);
         const reason = err?.name === 'AbortError' ? (Date.now() > run.deadline ? 'timeout' : 'cancelled') : reasonOf(err, AI);
+        if (reason !== 'cancelled') reportFailure(reason, err, AI);
         return { ok: false, reason, left: charge.left };
     }
 }
@@ -198,6 +227,7 @@ export async function speakSummary({ text, lang, uid, signal, live, speak: fakeS
         return await scheduled(() => speak({ text, lang, signal }), run);
     } catch (err) {
         if (err?.askReason === 'cancelled' || err?.name === 'AbortError') charge.refund();
+        else reportFailure(`speak-${err?.askReason || 'error'}`, err, await import('../utils/ask-ai.js'));
         throw err;
     }
 }
@@ -224,6 +254,7 @@ export async function transcribeQuestion({ audio, lang, uid, signal, live, trans
         return AI.cleanTranscript(text);
     } catch (err) {
         if (err?.askReason === 'cancelled' || err?.name === 'AbortError') charge.refund();
+        else reportFailure(`mic-${err?.askReason || 'error'}`, err, AI);
         throw err;
     }
 }

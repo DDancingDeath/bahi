@@ -16,6 +16,9 @@ import { _resetAskService } from '../services/ask.js';
 import { DAILY_VOICE_CAP } from '../utils/ask-ai-gate.js';
 import { cleanTranscript } from '../utils/ask-ai.js';
 import { downsample, encodeWav, stopReason } from '../utils/wav.js';
+import { micErrorKey } from '../utils/ask-mic.js';
+import en from '../i18n/en.js';
+import hi from '../i18n/hi.js';
 
 const mockMic = { supported: true, next: null };
 jest.mock('../services/ask-voice.js', () => {
@@ -29,7 +32,7 @@ const NOW = new Date(2026, 9, 21, 15);
 const TODAY = '2026-10-21';
 const reply = (bullets, spoken = '') => ({ calls: [], text: JSON.stringify({ bullets, links: [], spoken }) });
 const sales = () => [{ calls: [{ name: 'todayTotal', args: { what: 'sales' } }] }, (c) => {
-    const r = c.filter(x => x.role === 'function').slice(-1)[0].parts[0].functionResponse.response;
+    const r = c.filter(x => x.parts?.some(p => p.functionResponse)).slice(-1)[0].parts[0].functionResponse.response;
     return reply([`Sales today are ${r.amount}.`], `Sales today are ${r.amount}. Call Ramu on 9876543210.`);
 }];
 function scripted(steps) {
@@ -274,6 +277,22 @@ describe('Ask page: speaker', () => {
         expect(AskManager.aiTranscribe).not.toHaveBeenCalled();
     });
 
+    test('in the Android app, "not allowed" while Android says the mic is allowed asks for the app update, not a setting', async () => {
+        const savedCap = window.Capacitor;
+        window.Capacitor = { isNativePlatform: () => true, Plugins: { SpeechRecognition: { checkPermissions: jest.fn(async () => ({ speechRecognition: 'granted' })) } } };
+        try {
+            recorder({ fail: Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' }) });
+            expect(await AskManager.mic()).toBe(null);
+            expect(document.getElementById('toast').textContent).toMatch(/next app update fixes it/);
+            window.Capacitor.Plugins.SpeechRecognition.checkPermissions.mockResolvedValue({ speechRecognition: 'denied' });
+            recorder({ fail: Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' }) });
+            await AskManager.mic();
+            expect(document.getElementById('toast').textContent).toMatch(/mic isn't allowed/);
+        } finally {
+            window.Capacitor = savedCap;
+        }
+    });
+
     test('no voice calls left: the clip is not sent', async () => {
         localStorage.setItem('happa.askVoiceUses.u1', JSON.stringify({ day: TODAY, count: DAILY_VOICE_CAP }));
         recorder();
@@ -302,5 +321,85 @@ describe('the spoken clip and its text', () => {
         expect(stopReason({ elapsedMs: 4000, heard: true, quietMs: 1600 }, limits)).toBe('silence');
         expect(stopReason({ elapsedMs: 6000, heard: false, quietMs: 6000 }, limits)).toBe('nothing');
         expect(stopReason({ elapsedMs: 3000, heard: true, quietMs: 500 }, limits)).toBe('');
+    });
+});
+
+describe('the mic starting (Android WebView and browsers)', () => {
+    test.each([
+        ['NotAllowedError', null, 'msg.ask.mic_denied'],
+        ['NotAllowedError', false, 'msg.ask.mic_denied'],
+        ['NotAllowedError', true, 'msg.ask.mic_app_update'],
+        ['PermissionDeniedError', null, 'msg.ask.mic_denied'],
+        ['NotFoundError', null, 'msg.ask.mic_none'],
+        ['NotReadableError', null, 'msg.ask.mic_busy'],
+        ['AbortError', null, 'msg.ask.mic_busy'],
+        ['SecurityError', null, 'msg.ask.mic_unavailable'],
+        ['OverconstrainedError', null, 'msg.ask.mic_unavailable'],
+        ['Weird', null, 'msg.ask.mic_start_failed']
+    ])('%s (app says allowed: %s) → %s', (name, appMicAllowed, key) => {
+        expect(micErrorKey({ name }, { appMicAllowed })).toBe(key);
+    });
+
+    test('every mic message exists in English and Hindi', () => {
+        ['mic_denied', 'mic_app_update', 'mic_none', 'mic_busy', 'mic_unavailable', 'mic_start_failed'].forEach((k) => {
+            expect(en[`msg.ask.${k}`]).toBeTruthy();
+            expect(hi[`msg.ask.${k}`]).toBeTruthy();
+        });
+    });
+
+    /** Web Audio and getUserMedia as a WebView gives them: no MediaRecorder at all. */
+    function fakeAudio({ fail = [] } = {}) {
+        const track = { stop: jest.fn() };
+        const asked = [];
+        const node = { connect: jest.fn(), disconnect: jest.fn(), onaudioprocess: null };
+        const saved = { md: navigator.mediaDevices, Ctx: window.AudioContext, MR: window.MediaRecorder };
+        Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: jest.fn(async (c) => { asked.push(c); const f = fail.shift(); if (f) throw Object.assign(new Error(f), { name: f }); return { getTracks: () => [track] }; }) } });
+        window.AudioContext = function FakeCtx() {
+            this.sampleRate = 48000;
+            this.destination = {};
+            this.resume = jest.fn(async () => {});
+            this.close = jest.fn(async () => {});
+            this.createMediaStreamSource = () => ({ connect: jest.fn(), disconnect: jest.fn() });
+            this.createScriptProcessor = () => node;
+        };
+        delete window.MediaRecorder;
+        const restore = () => { Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: saved.md }); window.AudioContext = saved.Ctx; if (saved.MR) window.MediaRecorder = saved.MR; };
+        return { track, asked, node, restore };
+    }
+    const realRecord = jest.requireActual('../services/ask-voice.js').record;
+    const flush = () => new Promise(r => setTimeout(r, 0));
+
+    test('the clip is always a 16 kHz WAV (no MediaRecorder format needed) and the mic is let go after', async () => {
+        const f = fakeAudio();
+        try {
+            const rec = realRecord({});
+            await flush();
+            const loud = new Float32Array(4096).fill(0.3);
+            f.node.onaudioprocess({ inputBuffer: { getChannelData: () => loud } });
+            rec.stop();
+            const clip = await rec.done;
+            expect(clip.mimeType).toBe('audio/wav');
+            expect(atob(clip.data).slice(0, 4)).toBe('RIFF');
+            expect(f.track.stop).toHaveBeenCalled();
+        } finally { f.restore(); }
+    });
+
+    test('a phone that refuses the extra settings is asked once more for plain audio', async () => {
+        const f = fakeAudio({ fail: ['OverconstrainedError'] });
+        try {
+            const rec = realRecord({});
+            await flush();
+            expect(f.asked).toEqual([expect.objectContaining({ audio: expect.objectContaining({ channelCount: 1 }) }), { audio: true }]);
+            rec.stop();
+            await rec.done;
+        } finally { f.restore(); }
+    });
+
+    test('a refusal reaches the page with its own name', async () => {
+        const f = fakeAudio({ fail: ['NotAllowedError'] });
+        try {
+            await expect(realRecord({}).done).rejects.toEqual(expect.objectContaining({ name: 'NotAllowedError' }));
+            expect(f.asked).toHaveLength(1);
+        } finally { f.restore(); }
     });
 });

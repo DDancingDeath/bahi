@@ -154,7 +154,9 @@ export async function runAskLoop({ send, ctx, question, page = '', maxCalls = MA
             if (out.ok) okInTurn++;
             return { functionResponse: { name, response } };
         });
-        contents.push({ role: 'function', parts });
+        // The Gemini Developer API takes only 'user' and 'model' turns: tool results go back as a user turn
+        // (a 'function' turn is refused with 400 "Role 'function' is not supported")
+        contents.push({ role: 'user', parts });
         failedTurns = okInTurn ? 0 : failedTurns + 1;
         if (failedTurns >= 2) return { ok: false, reason: 'tool-errors', ev, cards, trace, sent: contents };
     }
@@ -220,15 +222,48 @@ export function groundAskReply(reply, ev, { question = '', card = false, lang = 
     return { bullets, links, dropped, advice: isAdviceQuestion(question), spoken: groundSpoken(reply?.spoken, ev, { lang, labels, units }) };
 }
 /**
+ * The HTTP status of a failed Gemini call (Firebase AI Logic puts it in customErrorData, and in
+ * the message as "[400 ]"), or 0.
+ * @param {*} err
+ * @returns {number}
+ */
+export function httpStatus(err) {
+    const s = Number(err?.customErrorData?.status ?? err?.status);
+    if (Number.isFinite(s) && s >= 100) return s;
+    const m = /\[(\d{3})\s/.exec(String(err?.message || ''));
+    return m ? Number(m[1]) : 0;
+}
+
+/**
+ * What is reported about a failed call (Diagnostics): status, code and Google's reason, and the
+ * first part of the message with contact info scrubbed. Never the question or the answer.
+ * @param {*} err
+ * @returns {{status: number, code: string, why: string, message: string}}
+ */
+export function errorInfo(err) {
+    const details = err?.customErrorData?.errorDetails;
+    const why = Array.isArray(details) ? String(details.find((/** @type {Rec} */ d) => d?.reason)?.reason || '') : '';
+    const message = String(err?.message || err || '').replace(/https?:\/\/\S+/g, '<url>');
+    return { status: httpStatus(err), code: String(err?.code || err?.name || ''), why, message: scrubText(message).slice(0, 200) };
+}
+
+/**
  * Why the AI answer was not used.
  * @param {*} err
  * @param {{online?: boolean}} [opts]
- * @returns {'offline'|'quota'|'app-check'|'timeout'|'error'}
+ * @returns {'offline'|'busy'|'quota'|'app-check'|'setup'|'rejected'|'timeout'|'error'}
  */
 export function fallbackReason(err, { online = true } = {}) {
     if (!online) return 'offline';
+    const status = httpStatus(err);
+    // Google's servers are busy (a 429 that says so, or 5xx): not this shop's limit
+    if (/OVERLOADED|UNAVAILABLE/.test(String(err?.message || '')) || (status >= 500 && status < 600)) return 'busy';
     if (isQuotaError(err)) return 'quota';
-    if (err?.code === 'app-check' || /app.?check/i.test(String(err?.message || ''))) return 'app-check';
+    if (status === 401 || err?.code === 'app-check' || /app.?check/i.test(String(err?.message || ''))) return 'app-check';
+    // Not set up: the API is off for the project, no permission, or the model is not there
+    if (status === 403 || status === 404) return 'setup';
+    // Google refused the request itself: an app bug, retrying won't help
+    if (status === 400) return 'rejected';
     if (err?.name === 'AbortError' || err?.code === 'timeout') return 'timeout';
     return 'error';
 }
