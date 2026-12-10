@@ -247,7 +247,7 @@ service cloud.firestore {
             && d.get('voided', false) == true
             && d.get('voidedAt', null) == request.time
             && d.get('voidedBy', null) == request.auth.uid
-            && reasonOk(d.get('voidReason', null))
+            && (!('voidReason' in d) || (d.voidReason is string && d.voidReason.size() <= 300))
             && (!('voidedByName' in d) || (d.voidedByName is string && d.voidedByName.size() <= 200))
             && d.get('openDue', false) == false
             && resource.data.get('payments', []).size() == 0

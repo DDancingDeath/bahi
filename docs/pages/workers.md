@@ -33,7 +33,7 @@ or online. **Already entered in Expenses**, when you typed it into Expenses your
 (those within 3 days, the same amount first) and no new expense is added. It then counts in Money ›
 Spending (Salaries), in Today's business expenses and paid figures, and, **only when paid in cash**, in
 the cash drawer (Expected cash goes down by it). Online pay never changes the drawer or the cash counts.
-**Void** takes a wrong entry off together with its expense (voiding the expense in Expenses does the
+**Delete** takes a wrong entry off together with its expense (voiding the expense in Expenses does the
 same; only the owner can void a salary expense). Entries recorded before this have a **Not counted in
 Money** mark: they are in no Money figure until you tap **Add to Money figures** on each one. Salary
 expenses are listed in Expenses like any other business expense; voiding one there updates this page and

@@ -570,6 +570,13 @@ input[type="checkbox"].switch:focus-visible,
   box-shadow: var(--chip-on-ring);
 }
 
+/* Delete a bill: optional one-tap reasons */
+.void-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-2);
+}
+
 /* ---------- Period control (U-61): ‹ label › and a preset chip, one look on Money, Insights, Workers ----------
    .period is the component (Money, Insights and Statements keep .ins-period as a hook); .wp-month is an old hook */
 :is(.period, .wp-month) {

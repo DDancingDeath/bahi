@@ -28,7 +28,7 @@ import { buildBillRow, buildOpeningGroup, addOpeningToggle, billTableHtml, print
 import { printStatusOf, recordPrint } from '../utils/print-status.js';
 import { STORAGE_FULL_KEY } from '../utils/storage-full.js';
 import { accessFor, canDeleteBillWith, canOpenPage, canVoidBillWith, historyCutoff, withinBillEditWindow } from '../utils/role-access.js';
-import { askReason, billNoteHtml, editsRowHtml, payAmountHtml, renderEditsList, setBillActions, setBillDetailsTitle, voidedBannerHtml } from '../ui/bill-status.js';
+import { askVoidReason, billNoteHtml, editsRowHtml, payAmountHtml, renderEditsList, setBillActions, setBillDetailsTitle, voidedBannerHtml } from '../ui/bill-status.js';
 import { voidBlocker } from '../utils/bill-edits.js';
 import { buildReprintPayload, buildBillShareText } from '../utils/bill-share.js';
 import { shareBill } from '../services/bill-image-share.js';
@@ -906,8 +906,8 @@ export class HistoryManager {
 
     /**
      * Void the open bill (#75): who may (canVoidBillWith), not with later payments
-     * (voidBlocker), needs the internet and a reason. The bill stays in History
-     * marked Voided and stops counting everywhere.
+     * (voidBlocker), needs the internet; the reason is optional. Shown as Delete: the bill stays in History
+     * under Deleted and stops counting everywhere.
      */
     static async confirmVoidBill() {
         if (Helpers.isBusy('bill-void')) return;
@@ -936,8 +936,8 @@ export class HistoryManager {
             UIManager.showToast(t('msg.void.needs_internet'));
             return;
         }
-        const reason = await askReason({ titleKey: 'ui.void.title', explainKey: 'ui.void.explain', labelKey: 'ui.void.reason_label', confirmKey: 'ui.void.confirm', danger: true });
-        if (!reason) return;
+        const reason = await askVoidReason();
+        if (reason === null) return;
         await Helpers.runExclusive('bill-void', '#billVoidBtn', () => this.voidBill(type, bill, reason));
     }
 
@@ -953,7 +953,7 @@ export class HistoryManager {
                     billType: type,
                     amount: billTotal(bill),
                     customer: bill.customerName || 'N/A',
-                    reason
+                    reason: reason || null
                 })
             });
             this.afterBillRemoved();

@@ -214,21 +214,27 @@ function defineSuite(prefix) {
         }
     });
 
-    t('void: a reason (3–300 characters), the caller, the server time; only the void fields; openDue false', async () => {
+    t('void: an optional reason (a string, at most 300), the caller, the server time; only the void fields; openDue false', async () => {
         await seedBill(purchases, 'b', { userId: 'staff1', total: 5, openDue: true, ...fresh() });
         const ref = as('staff1').collection(purchases).doc('b');
-        const { voidReason: _reason, ...noReason } = voidFields('staff1');
-        await assertFails(ref.update(noReason));
-        await assertFails(ref.update(voidFields('staff1', { voidReason: '' })));
-        await assertFails(ref.update(voidFields('staff1', { voidReason: '  x  ' })));
         await assertFails(ref.update(voidFields('staff1', { voidReason: 'x'.repeat(301) })));
+        await assertFails(ref.update(voidFields('staff1', { voidReason: 5 })));
+        await assertFails(ref.update(voidFields('staff1', { voidReason: null })));
         await assertFails(ref.update(voidFields('staff1', { voidedBy: 'manager1' })));
         await assertFails(ref.update(voidFields('staff1', { voidedAt: Timestamp.fromMillis(Date.now() - DAY) })));
         await assertFails(ref.update(voidFields('staff1', { openDue: true })));
         await assertFails(ref.update(voidFields('staff1', { voided: 'yes' })));
         await assertFails(ref.update(voidFields('staff1', { total: 0 })));
-        await assertFails(as('legacyOwner').collection(purchases).doc('b').update(voidFields('legacyOwner', { voidReason: 'no' })));
         await assertSucceeds(ref.update(voidFields('staff1')));
+    });
+
+    t('void: no reason (absent or empty) or a short one is enough (owner, 2026-12-10)', async () => {
+        const { voidReason: _reason, ...noReason } = voidFields('staff1');
+        const cases = [noReason, voidFields('staff1', { voidReason: '' }), voidFields('staff1', { voidReason: 'no' })];
+        for (const [i, fields] of cases.entries()) {
+            await seedBill(purchases, `r${i}`, { userId: 'staff1', total: 5, openDue: true, ...fresh() });
+            await assertSucceeds(as('staff1').collection(purchases).doc(`r${i}`).update(fields));
+        }
     });
 
     t('void: refused while payments recorded after the save exist, for the owner too (their cash legs stay)', async () => {

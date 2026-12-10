@@ -42,12 +42,16 @@ const rows = () => [...document.querySelectorAll('#historyList [data-history-ite
 const shown = (id) => document.getElementById(id).style.display !== 'none';
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 
-function answerReason(text) {
-    return jest.spyOn(UIManager, 'showModalWithHtml').mockImplementation(async (html) => {
+function answerReason(text, chip = '') {
+    return jest.spyOn(UIManager, 'showModalWithHtml').mockImplementation((html) => {
         document.getElementById('modalMessage').innerHTML = html;
-        if (text === null) return false;
-        document.getElementById('reasonInput').value = text;
-        return true;
+        if (text === null) return Promise.resolve(false);
+        // the chips are bound once the dialog shows, so the tap lands after this returns
+        return Promise.resolve().then(() => {
+            if (chip) document.querySelector(`[data-void-reason="${chip}"]`).click();
+            document.getElementById('voidNoteInput').value = text;
+            return true;
+        });
     });
 }
 
@@ -81,19 +85,19 @@ afterEach(() => {
 });
 
 describe('voided bills in History (#75)', () => {
-    test('hidden by default behind the "Show voided bills (N)" switch in Filters; shown greyed with the chip and the reason', () => {
+    test('hidden by default behind the "Show deleted bills (N)" switch in Filters; shown greyed with the chip and the reason', () => {
         HistoryManager.refreshHistory();
         expect(rows()).toEqual([['P-1', false], ['P-2', false]]);
         const toggle = document.getElementById('historyVoidedToggle');
         expect(document.getElementById('historyVoidedField').hidden).toBe(false);
-        expect(document.getElementById('historyVoidedText').textContent).toBe('Show voided bills (1)');
+        expect(document.getElementById('historyVoidedText').textContent).toBe('Show deleted bills (1)');
         expect(toggle.checked).toBe(false);
         expect(document.getElementById('historyFilterCount').hidden).toBe(true);
         HistoryManager.toggleVoided(); // the switch's data-onchange
         expect(rows()).toEqual([['P-void', true], ['P-1', false], ['P-2', false]]);
-        expect(document.querySelector('.bill-group--voided .bill-group__title').textContent).toBe('Voided bills (not counted anywhere)');
+        expect(document.querySelector('.bill-group--voided .bill-group__title').textContent).toBe('Deleted bills (not counted anywhere)');
         const row = document.querySelector('[data-history-item].is-voided');
-        expect(row.querySelector('.voided-chip').textContent).toBe('Voided');
+        expect(row.querySelector('.voided-chip').textContent).toBe('Deleted');
         expect(row.querySelector('.voided-reason').textContent).toBe('Entered twice');
         expect(toggle.checked).toBe(true);
         // Voided bills shown count as one filter on the Filters button
@@ -118,7 +122,7 @@ describe('voided bills in History (#75)', () => {
         await HistoryManager.viewBill('id:P-void', 'purchase');
         const banner = document.querySelector('.bill-voided-notice');
         expect(banner.textContent).toContain('Reason: Entered twice');
-        expect(banner.textContent).toContain('Voided by Ravi');
+        expect(banner.textContent).toContain('Deleted by Ravi');
         expect(['billEditBtn', 'billVoidBtn', 'billReprintBtn', 'billShareBtn', 'billDeleteBtn'].map(shown)).toEqual([false, false, false, false, true]);
         AppState.userRole = 'manager';
         await HistoryManager.viewBill('id:P-void', 'purchase');
@@ -139,7 +143,7 @@ describe('voided bills in History (#75)', () => {
         await HistoryManager.viewBill('id:P-void', 'purchase');
         FirebaseService.deleteVoidedBill.mockRejectedValueOnce(Object.assign(new Error('denied'), { code: 'permission-denied' }));
         await HistoryManager.deleteBill();
-        expect(UIManager.showToast).toHaveBeenLastCalledWith("Bills can't be deleted; void it instead");
+        expect(UIManager.showToast).toHaveBeenLastCalledWith("Bills can't be deleted permanently; use Delete instead");
         await HistoryManager.viewBill('id:P-void', 'purchase');
         FirebaseService.deleteVoidedBill.mockRejectedValueOnce(new Error('offline'));
         await HistoryManager.deleteBill();
@@ -159,29 +163,42 @@ describe('Void (#75)', () => {
         expect(shown('billVoidBtn')).toBe(false);
     });
 
-    test('asks for a reason, voids, logs it and closes the details', async () => {
+    test('Delete asks once (reason optional), voids, logs it and closes the details', async () => {
         AppState.userRole = 'staff';
         await HistoryManager.viewBill('id:P-1', 'purchase');
         const ask = answerReason('  Entered twice ');
         await HistoryManager.confirmVoidBill();
         await flush();
-        expect(ask).toHaveBeenCalledWith(expect.stringContaining('reasonInput'), 'Void this bill?', true, { confirmLabel: 'Void bill', danger: true });
+        expect(ask).toHaveBeenCalledWith(expect.stringContaining('voidNoteInput'), 'Delete this bill?', true, { confirmLabel: 'Delete bill', danger: true });
         // its audit entry goes in the void's own transaction (D-3)
         expect(FirebaseService.voidBill).toHaveBeenCalledWith('purchases', AppState.purchaseHistory[0], 'Entered twice',
             { audit: { action: 'VOID_BILL', details: expect.objectContaining({ billNumber: 'P-1', billType: 'purchase', amount: 500, reason: 'Entered twice' }) } });
         expect(AuditService.log).not.toHaveBeenCalled();
-        expect(UIManager.showToast).toHaveBeenCalledWith('Bill voided');
+        expect(UIManager.showToast).toHaveBeenCalledWith('Bill deleted');
         expect(document.getElementById('billDetailsOverlay').classList.contains('active')).toBe(false);
     });
 
-    test('no reason, or a cancel: nothing is voided', async () => {
+    test('no reason is needed: Delete goes ahead with none; a chip and a note are saved together; a cancel deletes nothing', async () => {
         await HistoryManager.viewBill('id:P-1', 'purchase');
-        answerReason('ok');
-        await HistoryManager.confirmVoidBill();
-        expect(UIManager.showToast).toHaveBeenCalledWith('Write a reason (at least 3 letters).');
         answerReason(null);
         await HistoryManager.confirmVoidBill();
         expect(FirebaseService.voidBill).not.toHaveBeenCalled();
+        answerReason('');
+        await HistoryManager.confirmVoidBill();
+        await flush();
+        expect(FirebaseService.voidBill).toHaveBeenLastCalledWith('purchases', AppState.purchaseHistory[0], '',
+            { audit: { action: 'VOID_BILL', details: expect.objectContaining({ billNumber: 'P-1', reason: null }) } });
+        await HistoryManager.viewBill('id:P-2', 'purchase');
+        answerReason(' typed twice ', 'Duplicate');
+        await HistoryManager.confirmVoidBill();
+        await flush();
+        expect(FirebaseService.voidBill).toHaveBeenLastCalledWith('purchases', AppState.purchaseHistory[1], 'Duplicate · typed twice', expect.anything());
+    });
+
+    test('a deleted bill without a reason shows "—"', async () => {
+        FirebaseService.voidedBills.mockImplementation((coll) => (coll === 'purchases' ? [{ ...VOIDED, voidReason: '' }] : []));
+        await HistoryManager.viewBill('id:P-void', 'purchase');
+        expect(document.querySelector('.bill-voided-notice').textContent).toContain('Reason: —');
     });
 
     test('a bill with payments recorded after it was saved is not voided, and the user is told why', async () => {
@@ -199,7 +216,7 @@ describe('Void (#75)', () => {
         jest.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
         await HistoryManager.viewBill('id:P-1', 'purchase');
         await HistoryManager.confirmVoidBill();
-        expect(UIManager.showToast).toHaveBeenCalledWith('Voiding a bill needs the internet.');
+        expect(UIManager.showToast).toHaveBeenCalledWith('Deleting a bill needs the internet.');
         expect(FirebaseService.voidBill).not.toHaveBeenCalled();
     });
 });

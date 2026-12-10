@@ -8,7 +8,7 @@ test.beforeEach(async () => {
     await seed();
 });
 
-test('edit a purchase from History keeps its money fields and records why; then void it and delete it (OD-14)', async ({ page, problems }, testInfo) => {
+test('edit a purchase from History keeps its money fields and records why; then delete it (void, D-082) and delete it permanently (OD-14)', async ({ page, problems }, testInfo) => {
     const id = `edit_${testInfo.project.name}`;
     const billNumber = `PEDIT-${testInfo.project.name.toUpperCase()}`;
     const newName = `After Edit ${testInfo.project.name}`;
@@ -57,22 +57,24 @@ test('edit a purchase from History keeps its money fields and records why; then 
     await expect(header).toBeVisible();
     await header.click();
     await expect(page.locator('.bill-edits__count')).toHaveText(/Edited 1×/);
+    // D-082: Delete, with an optional reason chip and note
     await page.click('#billVoidBtn');
-    await expect(reason).toBeVisible();
-    await reason.fill('Entered twice');
+    await expect(page.locator('#modalTitle')).toHaveText('Delete this bill?');
+    await page.click('#modalMessage [data-void-reason="Duplicate"]');
+    await page.fill('#voidNoteInput', 'Entered twice');
     await page.click('#modalConfirm');
-    await expectToast(page, /Bill voided/i, 25000);
-    expect(await getDoc('dev_purchases', id)).toMatchObject({ voided: true, voidReason: 'Entered twice', openDue: false, editCount: 1 });
+    await expectToast(page, /Bill deleted/i, 25000);
+    expect(await getDoc('dev_purchases', id)).toMatchObject({ voided: true, voidReason: 'Duplicate · Entered twice', openDue: false, editCount: 1 });
     await expect(page.locator('#historyList [data-history-item]:not(.is-voided)')).toHaveCount(0);
     await page.click('#historyFilterBtn');
     await page.click('#historyVoidedToggle');
-    await expect(page.locator('#historyList [data-history-item].is-voided .voided-reason')).toHaveText('Entered twice');
+    await expect(page.locator('#historyList [data-history-item].is-voided .voided-reason')).toHaveText('Duplicate · Entered twice');
 
     // OD-14: only now (voided) can the owner delete it for good, with its edit records
     await page.locator('#historyList [data-history-item].is-voided .bill-row__link').first().click();
     await page.click('#billDeleteBtn');
     await page.click('#modalConfirm');
-    await expectToast(page, /deleted/i, 25000);
+    await expectToast(page, /deleted permanently/i, 25000);
     expect(await getDoc('dev_purchases', id)).toBeNull();
     expect(await listDocs(`dev_purchases/${id}/edits`)).toEqual([]);
     // each step's audit entry landed with it (D-3)

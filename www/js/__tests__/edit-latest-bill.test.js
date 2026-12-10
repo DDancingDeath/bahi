@@ -112,7 +112,7 @@ describe('BillingManager.latestCopyForEdit', () => {
             .mockResolvedValueOnce({ bill: { ...BILL, voided: true }, changed: true })
             .mockResolvedValueOnce({ bill: null, changed: true });
         await expect(BillingManager.latestCopyForEdit('retail', { ...BILL })).resolves.toBeNull();
-        expect(toast).toHaveBeenLastCalledWith('This bill is already voided.');
+        expect(toast).toHaveBeenLastCalledWith('This bill is already deleted.');
         await expect(BillingManager.latestCopyForEdit('retail', { ...BILL })).resolves.toBeNull();
         expect(toast).toHaveBeenLastCalledWith('Bill not found');
         expect(modal).not.toHaveBeenCalled();

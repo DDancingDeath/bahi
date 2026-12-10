@@ -98,10 +98,10 @@ export const ANOMALY_TYPES = Object.freeze({
     'stock-adjust-no-reason': { en: 'Stock adjusted without reason', hi: 'बिना कारण स्टॉक बदला', severity: 'low' },
     'bill-old-edit': { en: 'Old bill edited', hi: 'पुराना बिल बदला', severity: 'medium' },
     'bill-edit-after-payment': { en: 'Bill edited after payment', hi: 'भुगतान के बाद बिल बदला', severity: 'medium' },
-    'bill-deleted': { en: 'Bill deleted', hi: 'बिल मिटाया', severity: 'high' },
-    'bill-voided': { en: 'Bill voided', hi: 'बिल रद्द किया', severity: 'medium' },
-    'expense-deleted': { en: 'Expense deleted', hi: 'खर्च मिटाया', severity: 'medium' },
-    'expense-voided': { en: 'Expense voided', hi: 'खर्च रद्द किया', severity: 'medium' },
+    'bill-deleted': { en: 'Bill deleted permanently', hi: 'बिल हमेशा के लिए मिटाया', severity: 'high' },
+    'bill-voided': { en: 'Bill deleted', hi: 'बिल हटाया गया', severity: 'medium' },
+    'expense-deleted': { en: 'Expense deleted permanently', hi: 'खर्च हमेशा के लिए मिटाया', severity: 'medium' },
+    'expense-voided': { en: 'Expense deleted', hi: 'खर्च हटाया गया', severity: 'medium' },
     'night-entry': { en: 'Night-time entry', hi: 'रात में एंट्री', severity: 'low' },
     // #124: from the security entries phones write to the audit log
     'access-denied': { en: 'Changes refused again and again', hi: 'बार-बार बदलाव मना हुए', severity: 'high' },
@@ -739,10 +739,10 @@ export function detectAnomalies({ bills = {}, sessions = [], adjustments = [], a
     };
     /** @type {Object<string, (no: string, amount: number, reason?: *) => {en: string, hi: string}>} */
     const AUDIT_TEXT = {
-        'bill-deleted': (no, amount) => ({ en: `Bill${no} deleted (${formatRupees(amount, 'exact')})`, hi: `बिल${no} मिटाया (${formatRupees(amount, 'exact')})` }),
-        'bill-voided': (no, amount, reason) => ({ en: `Bill${no} voided (${formatRupees(amount, 'exact')})${reasonText(reason)}`, hi: `बिल${no} रद्द किया (${formatRupees(amount, 'exact')})${reasonText(reason)}` }),
-        'expense-deleted': (no, amount) => ({ en: `Expense deleted (${formatRupees(amount, 'exact')})`, hi: `खर्च मिटाया (${formatRupees(amount, 'exact')})` }),
-        'expense-voided': (no, amount, reason) => ({ en: `Expense voided (${formatRupees(amount, 'exact')})${reasonText(reason)}`, hi: `खर्च रद्द किया (${formatRupees(amount, 'exact')})${reasonText(reason)}` })
+        'bill-deleted': (no, amount) => ({ en: `Bill${no} deleted permanently (${formatRupees(amount, 'exact')})`, hi: `बिल${no} हमेशा के लिए मिटाया (${formatRupees(amount, 'exact')})` }),
+        'bill-voided': (no, amount, reason) => ({ en: `Bill${no} deleted (${formatRupees(amount, 'exact')})${reasonText(reason)}`, hi: `बिल${no} हटाया गया (${formatRupees(amount, 'exact')})${reasonText(reason)}` }),
+        'expense-deleted': (no, amount) => ({ en: `Expense deleted permanently (${formatRupees(amount, 'exact')})`, hi: `खर्च हमेशा के लिए मिटाया (${formatRupees(amount, 'exact')})` }),
+        'expense-voided': (no, amount, reason) => ({ en: `Expense deleted (${formatRupees(amount, 'exact')})${reasonText(reason)}`, hi: `खर्च हटाया गया (${formatRupees(amount, 'exact')})${reasonText(reason)}` })
     };
     // #75: a void needs no approval, but one by anyone except an owner is flagged. Owners come from the
     // profiles (owner's scan) or the owners' list (else an audit entry's stored role).
@@ -877,8 +877,8 @@ export function detectAnomalies({ bills = {}, sessions = [], adjustments = [], a
         const first = list[0];
         add(makeAnomaly('old-bill-edit-try', { refKind: 'audit', refId: first.id, ...logUser(first) }, {
             at: Number(first.timestamp),
-            en: `Tried to change or void ${billIds.size} bills past their edit window in one day`,
-            hi: `एक दिन में ${billIds.size} बिल बदलाव का समय बीतने के बाद बदलने या रद्द करने की कोशिश`
+            en: `Tried to change or delete ${billIds.size} bills past their edit window in one day`,
+            hi: `एक दिन में ${billIds.size} बिल बदलाव का समय बीतने के बाद बदलने या हटाने की कोशिश`
         }));
     });
 

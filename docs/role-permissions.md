@@ -327,12 +327,12 @@ internet. The list shows voided expenses behind "Show voided", struck through; t
 
 ## Void and edit records (#75, #121)
 
-**Void instead of delete.** The bill details show **Void** (रद्द करें) where Delete was. A void
+**Void instead of delete.** The bill details show **Delete** (हटाएँ; labelled Void until D-082). A void
 keeps the bill and sets `voided: true`, `voidedAt` (server time), `voidedBy` (the caller's uid),
-`voidedByName` and a required `voidReason` (3–300 characters), and turns `openDue` off, in one
+`voidedByName` and an optional `voidReason` (up to 300 characters, '' when none: D-082), and turns `openDue` off, in one
 transaction (`FirebaseService.voidBill`). From then on the bill counts in no figure (VOID in
-docs/calculations.md); History hides it behind "Show voided bills (N)",
-greyed with a "Voided" chip and the reason, and its details show who voided it, when and why.
+docs/calculations.md); History hides it behind "Show deleted bills (N)",
+greyed with a "Deleted" chip and the reason, and its details show who voided it, when and why.
 
 - **Who:** the people who could delete a bill before: the owner any bill; anyone else only their
   own bill inside the role's `editDays` (managers too: a manager may *edit* any bill in the window

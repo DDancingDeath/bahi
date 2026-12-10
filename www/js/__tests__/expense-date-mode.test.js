@@ -221,7 +221,7 @@ describe('Expenses form (#118)', () => {
             const offline = jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
             await ExpensesManager.saveBusinessExpense();
             expect(replace).toHaveBeenCalledTimes(1);
-            expect(toast).toHaveBeenLastCalledWith('Voiding an expense needs the internet.');
+            expect(toast).toHaveBeenLastCalledWith('Deleting an expense needs the internet.');
             ExpensesManager.cancelExpenseEdit();
             ExpensesManager.viewExpenseDetails('x1', 'business');
             expect(ExpensesManager.editExpenseFromModal()).toBe(false);
@@ -281,7 +281,7 @@ describe('Expenses form (#118)', () => {
             const list = () => document.getElementById('businessExpenseHistoryList');
             expect([...list().querySelectorAll('.tag')].map(t => t.textContent)).toEqual(['Edited']);
             ExpensesManager.toggleVoided(true);
-            expect([...list().querySelectorAll('.exp-row.is-voided .tag')].map(t => t.textContent)).toEqual(['Edited', 'Voided']);
+            expect([...list().querySelectorAll('.exp-row.is-voided .tag')].map(t => t.textContent)).toEqual(['Edited', 'Deleted']);
             ExpensesManager.viewExpenseDetails('x2', 'business');
             const details = () => document.getElementById('expenseDetailsContent');
             expect(details().querySelector('[data-edited-from] button').getAttribute('data-onclick')).toBe("expenses.viewExpenseDetails('x1', 'business')");
@@ -306,7 +306,7 @@ describe('Expenses form (#118)', () => {
         ExpensesManager.viewExpenseDetails('x1', 'business');
         await ExpensesManager.voidExpenseFromModal();
         offline.mockRestore();
-        expect(toast).toHaveBeenLastCalledWith('Voiding an expense needs the internet.');
+        expect(toast).toHaveBeenLastCalledWith('Deleting an expense needs the internet.');
         AppState.expensesHistory = [{ ...old, timestamp: NOW.getTime() - 3 * 86400000 }];
         ExpensesManager.viewExpenseDetails('x1', 'business');
         expect(document.getElementById('expenseVoidBtn').style.display).toBe('none');

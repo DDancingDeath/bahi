@@ -120,7 +120,7 @@ describe('Expenses page: search, templates and totals (#90)', () => {
         expect(btn.closest('.history-search').querySelector('#businessExpenseSearch')).not.toBeNull();
         expect(panel.hidden).toBe(true);
         expect(panel.querySelector('#businessExpenseTypeFilter')).not.toBeNull();
-        expect(panel.querySelector('[data-expense-voided-text]').textContent).toBe('Show voided (1)');
+        expect(panel.querySelector('[data-expense-voided-text]').textContent).toBe('Show deleted (1)');
         expect(badge.hidden).toBe(true);
         btn.click();
         expect([panel.hidden, btn.getAttribute('aria-expanded')]).toEqual([false, 'true']);
