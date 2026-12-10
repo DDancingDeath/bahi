@@ -165,39 +165,76 @@ describe('Expenses page: search, templates and totals (#90)', () => {
         expect(picker.options).toHaveLength(0);
     });
 
-    test('the add form is open at the top of the page: amount on a number pad, Cash and today, the list below', () => {
-        const form = document.getElementById('businessExpenseInline');
-        expect(form.parentElement.id).toBe('businessExpenseSlot');
-        expect(form.closest('.dialog')).toBeNull();
-        expect(form.compareDocumentPosition(document.getElementById('businessExpenseHistoryList')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(document.getElementById('businessExpenseAmount').getAttribute('inputmode')).toBe('decimal');
-        expect(document.getElementById('businessExpenseMode').value).toBe('cash');
-        expect(document.getElementById('businessExpenseDate').value).toBe('2026-10-31');
-        expect(document.querySelector('[data-onclick*="expenses.openForm"]')).toBeNull();
-        expect(document.querySelectorAll('#businessExpenseInline [autofocus]')).toHaveLength(0);
+    test('Date, Paid by and Remarks are one closed row whose summary follows the fields', () => {
+        const toggle = document.getElementById('businessExpenseDetailsToggle');
+        const body = document.getElementById('businessExpenseDetailsBody');
+        const summary = () => document.getElementById('businessExpenseDetailsSummary').textContent;
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(body.hidden).toBe(true);
+        expect(summary()).toBe('Today · Cash');
         document.getElementById('businessExpenseMode').value = 'online';
+        document.getElementById('businessExpenseMode').dispatchEvent(new Event('change', { bubbles: true }));
+        const remarks = document.getElementById('businessExpenseRemarks');
+        remarks.value = 'van';
+        remarks.dispatchEvent(new Event('input', { bubbles: true }));
         const date = document.getElementById('businessExpenseDate');
         date.value = '2026-10-03';
         date.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(summary()).toBe('3 Oct · Online · van');
+        expect(body.hidden).toBe(true);
+        toggle.click();
+        expect([toggle.getAttribute('aria-expanded'), body.hidden]).toEqual(['true', false]);
+        toggle.click();
+        expect(body.hidden).toBe(true);
+        // A save or an abandoned edit closes it again, back to today and cash
+        ExpensesManager.setDetailsOpen('business', true);
+        remarks.value = '';
         ExpensesManager.resetExpenseForm('business');
-        expect([document.getElementById('businessExpenseMode').value, date.value]).toEqual(['cash', '2026-10-31']);
-        expect(form.parentElement.id).toBe('businessExpenseSlot');
+        expect([body.hidden, summary()]).toEqual([true, 'Today · Cash']);
     });
 
-    test('Edit moves the form into its sheet; closing cancels the edit and puts it back on the page', () => {
-        const form = document.getElementById('businessExpenseInline');
-        const sheet = document.getElementById('businessExpenseSheet');
-        ExpensesManager.startEdit({ id: 'r', type: 'Tea', amount: 20, day: '2026-10-30', paymentMode: 'online', remarks: 'extra' }, 'business');
-        expect(form.parentElement.id).toBe('businessExpenseSheetBody');
-        expect(sheet.classList.contains('active')).toBe(true);
-        expect(['Amount', 'Mode', 'Date', 'Remarks'].map(n => document.getElementById(`businessExpense${n}`).value)).toEqual(['20', 'online', '2026-10-30', 'extra']);
-        ExpensesManager.closeForm('business');
-        expect(ExpensesManager.replacing).toBeNull();
-        expect(form.parentElement.id).toBe('businessExpenseSlot');
-        expect(sheet.classList.contains('active')).toBe(false);
+    test('a day or mode problem opens the details row to show it', () => {
+        jest.spyOn(UIManager, 'showModal').mockImplementation(() => {});
+        document.getElementById('businessExpenseType').value = 'Tea';
+        document.getElementById('businessExpenseAmount').value = '20';
+        const date = document.getElementById('businessExpenseDate');
+        date.value = '2026-11-05';
+        date.dataset.picked = '1';
+        expect(ExpensesManager.expenseFromForm('business')).toBeNull();
+        expect(document.getElementById('businessExpenseDetailsBody').hidden).toBe(false);
     });
 
-    test('Personal follows "Add own personal expenses": the form without the personal list, or no Personal at all', () => {
+    test('editing an expense opens the details row only when they differ from today and cash, or have remarks', () => {
+        jest.spyOn(UIManager, 'showModal').mockImplementation(() => {});
+        const body = document.getElementById('businessExpenseDetailsBody');
+        const base = { id: 'r', type: 'Tea', amount: 20, day: '2026-10-31', paymentMode: 'cash' };
+        ExpensesManager.startEdit(base, 'business');
+        expect(body.hidden).toBe(true);
+        ExpensesManager.startEdit({ ...base, day: '2026-10-30' }, 'business');
+        expect(body.hidden).toBe(false);
+        ExpensesManager.startEdit({ ...base, paymentMode: 'online' }, 'business');
+        expect(body.hidden).toBe(false);
+        ExpensesManager.startEdit({ ...base, remarks: 'extra' }, 'business');
+        expect([body.hidden, document.getElementById('businessExpenseDetailsSummary').textContent]).toEqual([false, 'Today · Cash · extra']);
+        ExpensesManager.stopReplacing();
+    });
+
+    test('the earlier layout (owner, 11 Dec): the form on the page, then the history heading, totals, search and taller rows with remarks', () => {
+        const section = document.getElementById('businessExpenseSection');
+        const order = ['.exp-form', '.exp-title', '#businessExpenseTotals', '.history-controls', '#businessExpenseHistoryList']
+            .map(sel => section.querySelector(sel));
+        order.slice(1).forEach((el, i) => expect(order[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+        expect(section.querySelector('.exp-form').closest('.dialog')).toBeNull();
+        expect(document.querySelector('[data-onclick*="expenses.openForm"], .form-sheet')).toBeNull();
+        const row = list().querySelector('.exp-row');
+        expect(row.classList.contains('row-1')).toBe(false);
+        expect(row.querySelector('.exp-row-note').textContent).toContain('morning');
+        ExpensesManager.startEdit({ id: 'r', type: 'Tea', amount: 20, day: '2026-10-31', paymentMode: 'cash' }, 'business');
+        expect(document.getElementById('businessExpenseEditNotice').closest('#businessExpenseSection')).toBe(section);
+        ExpensesManager.stopReplacing();
+    });
+
+    test('Personal follows "Add own personal expenses": the form without the personal history, or no Personal at all', () => {
         const prev = [AppState.userRole, AppState.settings];
         AppState.userRole = 'staff';
         const tab = document.getElementById('personalExpenseTab');
@@ -207,7 +244,7 @@ describe('Expenses page: search, templates and totals (#90)', () => {
             ExpensesManager.prepareExpenseForms();
             ExpensesManager.filterExpenseTab('personal');
             expect([tab.hidden, section.hidden]).toEqual([false, false]);
-            expect(document.getElementById('personalExpenseInline').closest('[data-perm]')).toBeNull();
+            expect(document.getElementById('personalExpenseAmount').closest('[data-perm]')).toBeNull();
             expect(document.getElementById('personalExpenseHistoryList').closest('[data-perm]').dataset.perm).toBe('personalExpenses');
             AppState.settings = { ...(prev[1] || {}), roleAccess: { staff: { personalAdd: false, personalExpenses: false } } };
             ExpensesManager.prepareExpenseForms();

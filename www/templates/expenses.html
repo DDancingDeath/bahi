@@ -8,23 +8,13 @@
 
         <!-- Business Expenses Section -->
         <div id="businessExpenseSection">
-            <!-- Add an expense: the form is on the page, open (owner, 10 Dec 2026). An Edit moves it into the sheet below. -->
-            <div id="businessExpenseSlot">
-            <div class="exp-inline" id="businessExpenseInline">
             <select class="input exp-templates" id="businessExpenseTemplates" hidden aria-label="Quick fill" data-i18n-aria-label="ui.expenses.templates_label" data-onchange="expenses.applyTemplate('business', this)"></select>
+
             <div class="panel panel-pad exp-form">
             <div class="notice info" id="businessExpenseEditNotice" role="status" hidden>
                 <svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-history"/></svg>
                 <span class="grow" data-i18n="ui.expenses.editing_notice">Editing expense. Save replaces it; nothing changes until then.</span>
                 <button type="button" class="btn btn-text btn-sm" data-onclick="expenses.cancelExpenseEdit()" data-i18n="ui.modals.cancel">Cancel</button>
-            </div>
-            <div class="exp-pair">
-            <div class="field-float">
-                <label for="businessExpenseAmount" data-i18n="ui.expenses.amount">Amount</label>
-                <div class="adorn">
-                    <span class="adorn-pre" aria-hidden="true">₹</span>
-                    <input type="text" class="input" inputmode="decimal" autocomplete="off" id="businessExpenseAmount" enterkeyhint="next" placeholder="0" />
-                </div>
             </div>
             <div class="field-float">
                 <label for="businessExpenseType" data-i18n="ui.expenses.expense_type">Expense type</label>
@@ -39,49 +29,63 @@
                     <option value="Transportation">
                 </datalist>
             </div>
-            </div>
-            <div class="exp-pair">
-            <div class="field-float">
-                <label for="businessExpenseMode" data-i18n="ui.expenses.paid_by">Paid by</label>
-                <select class="input" id="businessExpenseMode">
-                    <option value="cash" data-i18n="ui.expenses.mode_cash">Cash</option>
-                    <option value="online" data-i18n="ui.expenses.mode_online">Online</option>
-                </select>
-            </div>
-            <div class="field-float">
-                <label for="businessExpenseDate" data-i18n="ui.expenses.date">Date</label>
-                <input type="date" class="input" id="businessExpenseDate" />
-            </div>
-            </div>
-            <div class="exp-pair">
-            <div class="field-float">
-                <label for="businessExpenseRemarks" data-i18n="ui.expenses.note_optional">Note (optional)</label>
-                <input type="text" class="input" id="businessExpenseRemarks" enterkeyhint="next" placeholder="Enter remarks" data-i18n-placeholder="ui.expenses.enter_remarks" />
-            </div>
+
             <div class="field-float">
                 <label for="businessExpensePerson" data-i18n="ui.expenses.person_name_optional">Person name (optional)</label>
-                <input type="text" class="input" id="businessExpensePerson" enterkeyhint="done" list="businessExpensePersonOptions" placeholder="Enter name" data-i18n-placeholder="ui.expenses.enter_name" />
+                <input type="text" class="input" id="businessExpensePerson" enterkeyhint="next" list="businessExpensePersonOptions" placeholder="Enter name" data-i18n-placeholder="ui.expenses.enter_name" />
                 <datalist id="businessExpensePersonOptions"></datalist>
             </div>
+
+            <div class="field-float">
+                <label for="businessExpenseAmount" data-i18n="ui.expenses.amount">Amount</label>
+                <div class="adorn">
+                    <span class="adorn-pre" aria-hidden="true">₹</span>
+                    <input type="text" class="input" inputmode="decimal" autocomplete="off" id="businessExpenseAmount" enterkeyhint="done" placeholder="Enter amount" data-i18n-placeholder="ui.cash.enter_amount" />
+                </div>
             </div>
+
+            <div class="disclosure exp-details" id="businessExpenseDetails">
+                <div class="disclosure-head"><h3 class="disclosure-heading"><button type="button" class="disclosure-toggle" id="businessExpenseDetailsToggle" aria-expanded="false" aria-controls="businessExpenseDetailsBody" data-onclick="expenses.toggleDetails('business')">
+                    <span class="disclosure-main"><span class="sr-only" data-i18n="ui.expenses.details_label">Date, paid by and remarks</span><span class="disclosure-summary" id="businessExpenseDetailsSummary"></span></span>
+                    <span class="disclosure-chev"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></span>
+                </button></h3></div>
+                <div class="disclosure-body" id="businessExpenseDetailsBody" hidden>
+                <div class="field-float">
+                    <label for="businessExpenseDate" data-i18n="ui.expenses.date">Date</label>
+                    <input type="date" class="input" id="businessExpenseDate" />
+                </div>
+
+                <div class="field-float">
+                    <label for="businessExpenseMode" data-i18n="ui.expenses.paid_by">Paid by</label>
+                    <select class="input" id="businessExpenseMode">
+                        <option value="cash" data-i18n="ui.expenses.mode_cash">Cash</option>
+                        <option value="online" data-i18n="ui.expenses.mode_online">Online</option>
+                    </select>
+                </div>
+
+                <div class="field-float">
+                    <label for="businessExpenseRemarks" data-i18n="ui.expenses.remarks_optional">Remarks (optional)</label>
+                    <input type="text" class="input" id="businessExpenseRemarks" enterkeyhint="done" placeholder="Enter remarks" data-i18n-placeholder="ui.expenses.enter_remarks" />
+                </div>
+                </div>
+            </div>
+
             <div class="exp-actions">
                 <button type="button" class="btn btn-primary" data-expense-save data-onclick="expenses.saveBusinessExpense()" data-i18n="ui.expenses.save_expense">Save expense</button>
-                <button type="button" class="btn btn-tonal btn-icon" data-expense-save data-onclick="expenses.saveAndPrintBusiness()" aria-label="Print expense" title="Print expense" data-i18n-aria-label="ui.expenses.print_expense" data-i18n-title="ui.expenses.print_expense"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-printer"/></svg></button>
-            </div>
-            </div>
+                <button type="button" class="btn btn-tonal" data-expense-save data-onclick="expenses.saveAndPrintBusiness()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-printer"/></svg><span data-i18n="ui.expenses.print_expense">Print expense</span></button>
             </div>
             </div>
 
-            <h3 class="sr-only" data-i18n="ui.expenses.business_expense_history">Business expense history</h3>
-            <!-- One control row (D-078): search and Filters (type, voided); the add form is above, open -->
-            <div class="page-tools history-controls exp-tools">
+            <h3 class="exp-title" data-i18n="ui.expenses.business_expense_history">Business expense history</h3>
+            <div class="exp-totals" id="businessExpenseTotals" aria-live="polite"></div>
+            <!-- One row (2026-12-04): search and Filters (type, voided), as on History -->
+            <div class="history-controls">
             <div class="history-search">
                 <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
                 <input type="search" class="input" id="businessExpenseSearch" placeholder="Search expenses" data-i18n-placeholder="ui.expenses.search_placeholder" aria-label="Search expenses" data-i18n-aria-label="ui.expenses.search_placeholder" data-oninput="expenses.onSearch('business')" />
                 <button type="button" class="btn btn-icon history-filters-open" id="businessExpenseFilterBtn" aria-label="Filters" aria-expanded="false" aria-controls="businessExpenseFilters" data-i18n-aria-label="ui.history.filters" data-onclick="expenses.toggleFilters('business')"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg><span class="history-filter-count" id="businessExpenseFilterCount" aria-hidden="true" hidden></span></button>
             </div>
             </div>
-            <div class="exp-totals" id="businessExpenseTotals" aria-live="polite"></div>
             <div id="businessExpenseFilters" class="panel panel-pad history-filters" hidden>
                 <div class="history-date-filter">
                     <label for="businessExpenseTypeFilter" class="history-date-label" data-i18n="ui.expenses.expense_type">Expense type</label>
@@ -92,36 +96,17 @@
             <div id="businessExpenseHistoryList">
                 <div class="empty"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-banknote"/></svg></span><b data-i18n="ui.expenses.no_business_expenses_recorded_yet">No business expenses recorded yet</b></div>
             </div>
-
-            <!-- An Edit opens in a bottom sheet (a dialog from 600 px): the form above moves into it; Save, Cancel or × puts it back -->
-            <div class="scrim app-scrim form-sheet" id="businessExpenseSheet">
-            <div class="app-dialog dialog" role="dialog" aria-modal="true" aria-labelledby="businessExpenseSheetTitle" tabindex="-1">
-            <div class="grabber" aria-hidden="true"></div>
-            <div class="dialog-body" id="businessExpenseSheetBody">
-            <div class="sheet-head"><h3 id="businessExpenseSheetTitle" data-i18n="ui.expenses.edit_title">Edit expense</h3><button type="button" class="btn btn-ghost btn-icon" data-dismiss data-onclick="expenses.closeForm('business')" aria-label="Close" title="Close" data-i18n-aria-label="ui.common.close" data-i18n-title="ui.common.close"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
-            </div>
-            </div>
-            </div>
         </div>
 
+        <!-- Personal Expenses Section -->
         <div id="personalExpenseSection" hidden>
-            <!-- Add an expense: the form is on the page, open (owner, 10 Dec 2026). An Edit moves it into the sheet below. -->
-            <div id="personalExpenseSlot">
-            <div class="exp-inline" id="personalExpenseInline">
             <select class="input exp-templates" id="personalExpenseTemplates" hidden aria-label="Quick fill" data-i18n-aria-label="ui.expenses.templates_label" data-onchange="expenses.applyTemplate('personal', this)"></select>
+
             <div class="panel panel-pad exp-form">
             <div class="notice info" id="personalExpenseEditNotice" role="status" hidden>
                 <svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-history"/></svg>
                 <span class="grow" data-i18n="ui.expenses.editing_notice">Editing expense. Save replaces it; nothing changes until then.</span>
                 <button type="button" class="btn btn-text btn-sm" data-onclick="expenses.cancelExpenseEdit()" data-i18n="ui.modals.cancel">Cancel</button>
-            </div>
-            <div class="exp-pair">
-            <div class="field-float">
-                <label for="personalExpenseAmount" data-i18n="ui.expenses.amount">Amount</label>
-                <div class="adorn">
-                    <span class="adorn-pre" aria-hidden="true">₹</span>
-                    <input type="text" class="input" inputmode="decimal" autocomplete="off" id="personalExpenseAmount" enterkeyhint="next" placeholder="0" />
-                </div>
             </div>
             <div class="field-float">
                 <label for="personalExpenseType" data-i18n="ui.expenses.expense_type">Expense type</label>
@@ -135,50 +120,65 @@
                     <option value="Entertainment">
                 </datalist>
             </div>
-            </div>
-            <div class="exp-pair">
-            <div class="field-float">
-                <label for="personalExpenseMode" data-i18n="ui.expenses.paid_by">Paid by</label>
-                <select class="input" id="personalExpenseMode">
-                    <option value="cash" data-i18n="ui.expenses.mode_cash">Cash</option>
-                    <option value="online" data-i18n="ui.expenses.mode_online">Online</option>
-                </select>
-            </div>
-            <div class="field-float">
-                <label for="personalExpenseDate" data-i18n="ui.expenses.date">Date</label>
-                <input type="date" class="input" id="personalExpenseDate" />
-            </div>
-            </div>
-            <div class="exp-pair">
-            <div class="field-float">
-                <label for="personalExpenseRemarks" data-i18n="ui.expenses.note_optional">Note (optional)</label>
-                <input type="text" class="input" id="personalExpenseRemarks" enterkeyhint="next" placeholder="Enter remarks" data-i18n-placeholder="ui.expenses.enter_remarks" />
-            </div>
+
             <div class="field-float">
                 <label for="personalExpensePerson" data-i18n="ui.expenses.person_name_optional">Person name (optional)</label>
-                <input type="text" class="input" id="personalExpensePerson" enterkeyhint="done" list="personalExpensePersonOptions" placeholder="Enter name" data-i18n-placeholder="ui.expenses.enter_name" />
+                <input type="text" class="input" id="personalExpensePerson" enterkeyhint="next" list="personalExpensePersonOptions" placeholder="Enter name" data-i18n-placeholder="ui.expenses.enter_name" />
                 <datalist id="personalExpensePersonOptions"></datalist>
             </div>
+
+            <div class="field-float">
+                <label for="personalExpenseAmount" data-i18n="ui.expenses.amount">Amount</label>
+                <div class="adorn">
+                    <span class="adorn-pre" aria-hidden="true">₹</span>
+                    <input type="text" class="input" inputmode="decimal" autocomplete="off" id="personalExpenseAmount" enterkeyhint="done" placeholder="Enter amount" data-i18n-placeholder="ui.cash.enter_amount" />
+                </div>
             </div>
+
+            <div class="disclosure exp-details" id="personalExpenseDetails">
+                <div class="disclosure-head"><h3 class="disclosure-heading"><button type="button" class="disclosure-toggle" id="personalExpenseDetailsToggle" aria-expanded="false" aria-controls="personalExpenseDetailsBody" data-onclick="expenses.toggleDetails('personal')">
+                    <span class="disclosure-main"><span class="sr-only" data-i18n="ui.expenses.details_label">Date, paid by and remarks</span><span class="disclosure-summary" id="personalExpenseDetailsSummary"></span></span>
+                    <span class="disclosure-chev"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></span>
+                </button></h3></div>
+                <div class="disclosure-body" id="personalExpenseDetailsBody" hidden>
+                <div class="field-float">
+                    <label for="personalExpenseDate" data-i18n="ui.expenses.date">Date</label>
+                    <input type="date" class="input" id="personalExpenseDate" />
+                </div>
+
+                <div class="field-float">
+                    <label for="personalExpenseMode" data-i18n="ui.expenses.paid_by">Paid by</label>
+                    <select class="input" id="personalExpenseMode">
+                        <option value="cash" data-i18n="ui.expenses.mode_cash">Cash</option>
+                        <option value="online" data-i18n="ui.expenses.mode_online">Online</option>
+                    </select>
+                </div>
+
+                <div class="field-float">
+                    <label for="personalExpenseRemarks" data-i18n="ui.expenses.remarks_optional">Remarks (optional)</label>
+                    <input type="text" class="input" id="personalExpenseRemarks" enterkeyhint="done" placeholder="Enter remarks" data-i18n-placeholder="ui.expenses.enter_remarks" />
+                </div>
+                </div>
+            </div>
+
             <div class="exp-actions">
                 <button type="button" class="btn btn-primary" data-expense-save data-onclick="expenses.savePersonalExpense()" data-i18n="ui.expenses.save_expense">Save expense</button>
-                <button type="button" class="btn btn-tonal btn-icon" data-expense-save data-onclick="expenses.saveAndPrintPersonal()" aria-label="Print expense" title="Print expense" data-i18n-aria-label="ui.expenses.print_expense" data-i18n-title="ui.expenses.print_expense"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-printer"/></svg></button>
-            </div>
-            </div>
+                <button type="button" class="btn btn-tonal" data-expense-save data-onclick="expenses.saveAndPrintPersonal()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-printer"/></svg><span data-i18n="ui.expenses.print_expense">Print expense</span></button>
             </div>
             </div>
 
+            <!-- The history needs "See personal expenses"; the form above follows "Add own personal expenses" -->
             <div class="exp-list-part" data-perm="personalExpenses">
-            <h3 class="sr-only" data-i18n="ui.expenses.personal_expense_history">Personal expense history</h3>
-            <!-- One control row (D-078): search and Filters (type, voided); the add form is above, open -->
-            <div class="page-tools history-controls exp-tools">
+            <h3 class="exp-title" data-i18n="ui.expenses.personal_expense_history">Personal expense history</h3>
+            <div class="exp-totals" id="personalExpenseTotals" aria-live="polite"></div>
+            <!-- One row (2026-12-04): search and Filters (type, voided), as on History -->
+            <div class="history-controls">
             <div class="history-search">
                 <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
                 <input type="search" class="input" id="personalExpenseSearch" placeholder="Search expenses" data-i18n-placeholder="ui.expenses.search_placeholder" aria-label="Search expenses" data-i18n-aria-label="ui.expenses.search_placeholder" data-oninput="expenses.onSearch('personal')" />
                 <button type="button" class="btn btn-icon history-filters-open" id="personalExpenseFilterBtn" aria-label="Filters" aria-expanded="false" aria-controls="personalExpenseFilters" data-i18n-aria-label="ui.history.filters" data-onclick="expenses.toggleFilters('personal')"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg><span class="history-filter-count" id="personalExpenseFilterCount" aria-hidden="true" hidden></span></button>
             </div>
             </div>
-            <div class="exp-totals" id="personalExpenseTotals" aria-live="polite"></div>
             <div id="personalExpenseFilters" class="panel panel-pad history-filters" hidden>
                 <div class="history-date-filter">
                     <label for="personalExpenseTypeFilter" class="history-date-label" data-i18n="ui.expenses.expense_type">Expense type</label>
@@ -188,16 +188,6 @@
             </div>
             <div id="personalExpenseHistoryList">
                 <div class="empty"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-banknote"/></svg></span><b data-i18n="ui.expenses.no_personal_expenses_recorded_yet">No personal expenses recorded yet</b></div>
-            </div>
-            </div>
-
-            <!-- An Edit opens in a bottom sheet (a dialog from 600 px): the form above moves into it; Save, Cancel or × puts it back -->
-            <div class="scrim app-scrim form-sheet" id="personalExpenseSheet">
-            <div class="app-dialog dialog" role="dialog" aria-modal="true" aria-labelledby="personalExpenseSheetTitle" tabindex="-1">
-            <div class="grabber" aria-hidden="true"></div>
-            <div class="dialog-body" id="personalExpenseSheetBody">
-            <div class="sheet-head"><h3 id="personalExpenseSheetTitle" data-i18n="ui.expenses.edit_title">Edit expense</h3><button type="button" class="btn btn-ghost btn-icon" data-dismiss data-onclick="expenses.closeForm('personal')" aria-label="Close" title="Close" data-i18n-aria-label="ui.common.close" data-i18n-title="ui.common.close"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
-            </div>
             </div>
             </div>
         </div>

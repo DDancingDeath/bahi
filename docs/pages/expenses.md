@@ -8,12 +8,16 @@ the personal **entries** (off for managers and members until the owner turns it 
 total and count (T5), and the cash drawer counts them (C3). Managers and members add their own personal
 expenses from Today › Personal exp. or from Expenses › Personal, and see only their own on Today.
 
-The form shows every field open: amount, type, paid by, date, remarks and person. **Quick fill** is
-one dropdown above the form (the newest entries as "Type · Name · ₹amount"): picking one fills type,
-name and amount, nothing is saved. Owner decision 2026-12-04: Quick fill is a dropdown, not chips.
+The form shows Expense type, Person name and Amount, then one closed row with the date, how it
+was paid and any remarks ("Today · Cash"); tap it to change them. It opens by itself when the date
+or mode needs fixing, or when an expense being edited has another day, Online or remarks, and closes
+again after a save. **Quick fill** is one dropdown above the form (the newest entries as
+"Type · Name · ₹amount"): picking one fills type, name and amount, nothing is saved.
+Owner decision 2026-12-04: Quick fill is a dropdown, not chips, and the date / paid by / remarks
+stay collapsed until needed.
 
-**Edit** (an expense's details: Close | Edit | Delete; owner decision 2026-12-04): the form opens in a bottom sheet,
-filled in (type, name, amount, date, paid by, remarks) under "Editing expense" with
+**Edit** (an expense's details: Close | Edit | Delete; owner decision 2026-12-04): the expense's section opens
+with the form filled in (type, name, amount, date, paid by, remarks) under "Editing expense" with
 **Cancel**. Nothing changes until **Save**: the save voids the old entry and saves the corrected one in
 one write (VOID-EXP), so leaving or cancelling loses nothing. The same people as Void (the owner any
 expense, a manager any, a member their own, inside the role's edit days; a salary expense the owner
@@ -29,4 +33,11 @@ the search box and a **Filters** button. Filters opens a panel under the row wit
 the filters that are not at their default. Owner decision 2026-12-04: search and Filters on one row,
 as on History.
 
-**Layout.** Business | Personal, then the add form, open at the top: Quick fill, then two fields a row (amount and type, paid by (Cash) and date (today), note and person), Save expense and Print. Opening the page doesn't pop the keyboard. Below it, one row with search and Filters, then the list. Edit opens the same form, filled, in a bottom sheet; × or Esc cancels the edit. Personal shows for anyone who may add their own personal expenses; the list of personal expenses only for those who may see them. Each expense is one line: type · person, when · how paid, the amount; remarks are in its details.
+**Layout.** Business | Personal, then the section's add form on the page (Quick fill, Expense type,
+Person name, Amount, the closed "Today · Cash" row, **Save expense** and **Print expense**). Under it the
+heading "Business expense history" (or "Personal expense history"), the totals, the search and Filters row,
+and the list. Each expense is a row of a few lines: the person's name, the type (with its Edited / Deleted
+mark), the remarks, then when, how it was paid and who entered it; the amount at the right. **Edit** fills
+this same form on the page. Personal shows for anyone who may add their own personal expenses; its history
+only for those who may see personal expenses. Owner decision 2026-12-11: the layout from before the 9 Dec
+changes.

@@ -153,14 +153,14 @@ describe('Expenses form (#118)', () => {
         const value = (id) => document.getElementById(id).value;
         const notice = () => document.getElementById('businessExpenseEditNotice');
 
-        test('Edit fills the form in its sheet (other day, online, remarks) and voids nothing yet', () => {
+        test('Edit fills the form (details row open: other day, online, remarks) and voids nothing yet', () => {
             ExpensesManager.viewExpenseDetails('x1', 'business');
             const btn = document.getElementById('expenseEditBtn');
             expect([btn.style.display, btn.disabled, btn.textContent]).toEqual(['', false, 'Edit']);
             expect(ExpensesManager.editExpenseFromModal()).toBe(true);
             expect(['Type', 'Person', 'Amount', 'Remarks', 'Date', 'Mode'].map(f => value(`businessExpense${f}`)))
                 .toEqual(['Tea', 'Ramu', '40', 'cup', '2026-10-30', 'online']);
-            expect(document.getElementById('businessExpenseInline').parentElement.id).toBe('businessExpenseSheetBody');
+            expect(document.getElementById('businessExpenseDetailsBody').hidden).toBe(false);
             expect(notice().hidden).toBe(false);
             expect(voidExpense).not.toHaveBeenCalled();
             expect(replace).not.toHaveBeenCalled();
