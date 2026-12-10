@@ -167,26 +167,31 @@ describe('the printed bill', () => {
         drawn = [];
         rects = [];
         const withBoth = render({ footer: 'Thank you, visit again', qr: true });
-        expect(drawn.slice(-2)).toEqual(['Thank you, visit again', 'Bahi']);
+        expect(drawn.slice(-2)).toEqual(['Thank you, visit again', 'by happa']);
         const dark = encodeQr(billQrText(bill)).modules.flat().filter(Boolean).length;
         expect(rects.length - plainRects).toBe(dark);
         expect(withBoth.height).toBeGreaterThan(plain.height + 100);
     });
 
-    test('the slip and the shared image end with a small centred "Bahi" line, below the QR (U-89)', async () => {
+    test('the slip and the shared image end with a small centred "by happa" line, below the QR, in every language (#109, D-083)', async () => {
         const { height } = render({ qr: true });
         const [text, x, y] = placed[placed.length - 1];
         const qrBottom = Math.max(...rects.filter(([, , w, h]) => w === h && w > 1 && w < 10).map(([, top, , h]) => top + h));
-        expect(text).toBe('Bahi');
-        expect(x).toBe((384 - 'Bahi'.length * 9) / 2);
+        expect(text).toBe('by happa');
+        expect(x).toBe((384 - 'by happa'.length * 9) / 2);
         expect(y).toBeGreaterThan(qrBottom);
         expect(height).toBe(y + 16 + 6);
 
         drawn = [];
         placed = [];
         const shared = await PrinterService.manager.generateBillCanvas(bill, {});
-        expect(drawn.slice(-1)).toEqual(['Bahi']);
+        expect(drawn.slice(-1)).toEqual(['by happa']);
         expect(shared.height).toBe(placed[placed.length - 1][2] + 16 + 6);
+        for (const lang of ['hi', 'mixed']) {
+            drawn = [];
+            render({ lang });
+            expect(drawn.slice(-1)).toEqual(['by happa']);
+        }
     });
 
     test('a long bill grows the canvas: totals, QR and the mark are never cut off, on 58 and 80 mm', () => {
@@ -197,7 +202,7 @@ describe('the printed bill', () => {
             rects = [];
             const { canvas, height } = PrinterService.manager._renderBillCanvas(long, dots, { qr: true });
             const [last, , markBottom] = placed[placed.length - 1];
-            expect(last).toBe('Bahi');
+            expect(last).toBe('by happa');
             expect(markBottom).toBeGreaterThan(2600);
             expect(drawn).toEqual(expect.arrayContaining(['Total paid:', 'Due:', '₹100']));
             expect(height).toBe(Math.ceil((markBottom + 16 + 6) * dots / 384));
@@ -222,20 +227,39 @@ describe('the printed bill', () => {
         expect(blocks.reduce((a, b) => a + b, 0)).toBe(height);
     });
 
-    test('item columns fit the paper: numbers right-aligned under their headers, long names cut to fit', () => {
-        AppState.items = [{ id: 'i1', name: 'Basmati rice premium long grain' }];
-        const wide = { ...bill, items: [{ itemId: 'i1', name: 'Basmati rice premium long grain', qty: 1250.5, rate: 1234.75, total: 1544124 }] };
+    test('item columns start where the old app\'s did (2 / 100 / 190 / 320 of 384), left-aligned under their headers (D-083)', () => {
+        placed = [];
+        PrinterService.manager._renderBillCanvas({ ...bill, items: [{ itemId: 'i1', name: 'Rice', qty: 1100, rate: 19, total: 20900 }] }, 384, {});
+        const at = (s) => placed.find(([t]) => t === s);
+        expect([at('Item')[1], at('Rate(₹)')[1], at('Qty(kg)')[1]]).toEqual([2, 100, 190]);
+        expect([at('Rice')[1], at('19')[1], at('1,100')[1]]).toEqual([2, 100, 190]);
+        // "Total(₹)" (8 × 9 dots) would run off the paper at 320: its column moves left just enough
+        expect(at('Total(₹)')[1]).toBe(382 - 8 * 9);
+        expect(at('20900')[1]).toBe(at('Total(₹)')[1]);
+        expect(at('Rice')[2]).toBe(at('19')[2]);
+    });
+
+    test('wide figures push the columns left so they fit; a long name wraps under the item column, never cut', () => {
+        const long = 'Basmati rice premium long grain';
+        AppState.items = [{ id: 'i1', name: long }];
+        const wide = { ...bill, items: [{ itemId: 'i1', name: long, qty: 1250.5, rate: 1234.75, total: 1544124 }] };
         placed = [];
         PrinterService.manager._renderBillCanvas(wide, 384, {});
         const at = (s) => placed.find(([t]) => t === s);
         const rightOf = ([s, x]) => x + s.length * 9;
-        for (const [headKey, value] of [['Rate(₹)', '1234.75'], ['Qty(kg)', '1,250.5'], ['Total(₹)', '1544124']]) {
-            expect(rightOf(at(value))).toBe(rightOf(at(headKey)));
+        const cols = [['Rate(₹)', '1234.75'], ['Qty(kg)', '1,250.5'], ['Total(₹)', '1544124']];
+        for (const [headKey, value] of cols) {
+            expect(at(value)[1]).toBe(at(headKey)[1]);
             expect(rightOf(at(headKey))).toBeLessThanOrEqual(384);
         }
-        const name = placed.find(([t]) => 'Basmati rice premium long grain'.startsWith(t) && t.length > 3);
-        expect(name[0].length).toBeLessThan('Basmati rice premium long grain'.length);
-        expect(rightOf(name)).toBeLessThan(at('1234.75')[1]);
+        for (let c = 1; c < cols.length; c++) {
+            const prev = Math.max(rightOf(at(cols[c - 1][0])), rightOf(at(cols[c - 1][1])));
+            expect(at(cols[c][0])[1]).toBeGreaterThanOrEqual(prev + 10);
+        }
+        const nameLines = placed.filter(([t, x]) => x === 2 && long.includes(t) && t.length > 0 && t !== 'Item');
+        expect(nameLines.length).toBeGreaterThan(1);
+        expect(nameLines.map(([t]) => t).join(' ')).toBe(long);
+        nameLines.forEach((n) => expect(rightOf(n)).toBeLessThan(at('1234.75')[1]));
     });
 
     test('the shop details line and the Receipt title do not overlap', () => {
@@ -284,17 +308,17 @@ describe('the printed bill', () => {
         expect(drawn).not.toContain('चावल');
     });
 
-    test('labour reads "3 bags × ₹6" in the slip language, only when that working still gives the amount (N-16)', () => {
+    test('labour reads "6 × 3" (rate × bags, as the old app printed it), only when that working still gives the amount (N-16, D-083)', () => {
         const labourBill = { ...bill, billTotal: 200, laborCharges: 18, laborCalc: '6 × 3', grandTotal: 182 };
         PrinterService.manager._renderBillCanvas(labourBill, 384, {});
-        expect(drawn).toContain('3 bags × ₹6');
-        expect(drawn).not.toContain('6 × 3');
+        expect(drawn).toContain('6 × 3');
+        expect(drawn.some(s => /bag/.test(s))).toBe(false);
         drawn = [];
         PrinterService.manager._renderBillCanvas(labourBill, 384, { lang: 'hi' });
-        expect(drawn).toContain('3 बोरी × ₹6');
+        expect(drawn).toContain('6 × 3');
         drawn = [];
         PrinterService.manager._renderBillCanvas({ ...labourBill, laborCharges: 25, grandTotal: 175 }, 384, {});
-        expect(drawn.some(s => /bag|6 × 3/.test(s))).toBe(false);
+        expect(drawn.some(s => /6 × 3/.test(s))).toBe(false);
         expect(drawn).toContain('₹25');
     });
 

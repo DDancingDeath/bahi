@@ -116,8 +116,15 @@ Share, the "Last saved" strip) sends the **receipt picture**, not text
   **Mixed (like old app)** (the default, and what an unset or old "same as the app" choice prints),
   English or Hindi. Mixed prints the header in English (Receipt, Bill and date, Customer, Note) and
   the item table and totals in Hindi, like the old app's slip (`receiptTextLang` in
-  `utils/printer-settings.js`). The lines before labour read "Amount" / "रकम", so "Total" / "कुल"
-  is only the payable line. The party reads "Customer" / "ग्राहक" on purchases and sales (D-009).
+  `utils/printer-settings.js`). The party reads "Customer" / "ग्राहक" on purchases and sales (D-009).
+- **Old slip layout and wording (D-083):** the item columns start where the old app's did on the
+  58 mm slip (Item 2, Rate 100, Qty 190, Total 320 of 384 dots), figures left-aligned under their
+  headers; a column moves left only as far as its widest cell needs to stay on the paper and 10 dots
+  clear of the next. The labels are the old slip's: वस्तु · दर(₹) · मात्रा(kg) · कुल(₹), then
+  "कुल:" (the lines before labour), "मजदूरी:" with the working as rate × bags ("6 × 36"), the bold
+  "कुल:" payable, "कुल भुगतान:" / "कुल प्राप्त:", "बकाया:" (English: Total, Labour, Total, Total
+  paid / Total received, Due). Every slip and shared picture ends with a small centred **"by happa"**
+  (#109), in English in every receipt language.
 
 ### Cordova or Capacitor for Bluetooth? (decision, #135)
 

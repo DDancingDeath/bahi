@@ -426,7 +426,9 @@ describe('Hindi mode: no English UI words', () => {
         } finally {
             HTMLCanvasElement.prototype.getContext = getContext;
         }
-        const text = drawn.join('\n');
+        // the bill ends with the "by happa" mark, English in every language (#109, D-083)
+        expect(drawn).toContain('by happa');
+        const text = drawn.filter(s => s !== 'by happa').join('\n');
         expect(englishWords(text)).toEqual([]);
         ['रसीद', 'बिल: 101', 'ग्राहक: Ram Traders', 'नोट: Mahua', 'प्रकार', 'रकम'].forEach(s => expect(text).toContain(s));
     });
