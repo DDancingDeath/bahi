@@ -159,10 +159,16 @@ export function updateOwnSavedRanges(uid, change) {
     });
 }
 
+/** How long the pending-profile write past the read limit waits for the server (ms). */
+const PROFILE_WRITE_WAIT_MS = 20000;
+
 /**
  * Creates the pending profile of a new account in a transaction (which reads from
  * the server, never the offline cache), so an existing - possibly already
  * approved - profile is never overwritten. `createdAt` is the server time.
+ * Past the daily read limit (the transaction's read refused, D-082) a listener checks
+ * the server instead, then the profile is written: only the account itself may create
+ * it, and the rules refuse that write over an existing profile.
  * @param {string} uid
  * @param {{name: string, email: string, role: string, status: string}} profile
  * @returns {Promise<boolean>} true if created, false if a profile already existed
@@ -171,21 +177,36 @@ export function createProfileIfMissing(uid, profile) {
     const db = firebase.firestore();
     const ref = db.collection(window.getCollection ? window.getCollection('users') : 'users').doc(uid);
     const fields = () => ({ ...profile, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+    let readRefused = false;
     return db.runTransaction(async (tx) => {
-        const snap = await tx.get(ref);
+        readRefused = false;
+        let snap;
+        try {
+            snap = await tx.get(ref);
+        } catch (error) {
+            readRefused = isQuotaExhaustedError(error);
+            throw error;
+        }
         if (snap.exists) {
             return false;
         }
         tx.set(ref, fields());
         return true;
     }).catch(async (error) => {
-        // Past the daily read limit the transaction's read is refused: check through a listener
-        // (server answer only), then create. Only the account itself may create its profile, and
-        // the rules refuse this write over an existing one.
-        if (!isQuotaExhaustedError(error)) throw error;
+        // Only a refused read falls back (a refused commit is the write limit: shown as before)
+        if (!readRefused || !isQuotaExhaustedError(error)) throw error;
         const snap = await getDocResilient(ref, { source: 'server' });
         if (snap.exists) return false;
-        await ref.set(fields());
+        let timer = null;
+        try {
+            // A write the server never confirms (connection lost) must not hold the sign-in forever
+            await Promise.race([
+                ref.set(fields()),
+                new Promise((_, reject) => { timer = setTimeout(() => reject(error), PROFILE_WRITE_WAIT_MS); })
+            ]);
+        } finally {
+            clearTimeout(timer);
+        }
         return true;
     });
 }

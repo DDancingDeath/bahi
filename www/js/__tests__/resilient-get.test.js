@@ -76,10 +76,19 @@ describe('getResilient', () => {
 });
 
 describe('createProfileIfMissing past the daily limit', () => {
-    const setUp = (txError, existing) => {
+    const setUp = (txError, existing, { commitError = null } = {}) => {
         const ref = fakeRef({ events: [{ exists: existing, data: () => undefined, metadata: { fromCache: false } }] });
         ref.set = jest.fn(() => Promise.resolve());
-        const db = { runTransaction: jest.fn(() => Promise.reject(txError)), collection: () => ({ doc: () => ref }) };
+        const tx = {
+            get: () => (txError ? Promise.reject(txError) : Promise.resolve({ exists: false })),
+            set: () => {}
+        };
+        const runTransaction = jest.fn(async (fn) => {
+            const result = await fn(tx);
+            if (commitError) throw commitError;
+            return result;
+        });
+        const db = { runTransaction, collection: () => ({ doc: () => ref }) };
         const fsFn = () => db;
         fsFn.FieldValue = { serverTimestamp: () => 'now' };
         global.firebase = { firestore: fsFn };
@@ -106,5 +115,11 @@ describe('createProfileIfMissing past the daily limit', () => {
         const ref = setUp(denied(), false);
         await expect(createProfileIfMissing('u1', profile)).rejects.toMatchObject({ code: 'permission-denied' });
         expect(ref.onSnapshot).not.toHaveBeenCalled();
+    });
+
+    test('a commit refused by the write limit is thrown, not written again', async () => {
+        const ref = setUp(null, false, { commitError: quota() });
+        await expect(createProfileIfMissing('u1', profile)).rejects.toMatchObject({ code: 'resource-exhausted' });
+        expect(ref.set).not.toHaveBeenCalled();
     });
 });
