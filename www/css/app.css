@@ -3777,6 +3777,12 @@ body {
   display: none;
 }
 
+/* D-093: Check again is a small secondary button; the app also opens by itself once approved */
+.auth-pending .auth-pending-check {
+  display: block;
+  margin: 0 auto;
+}
+
 /* ---- css/hamburger.css ---- */
 /* App bar (redesign 4.1). Below the desktop width: the page title, the sync pill and the bell on the
    canvas colour; pages scroll under it. The menu button (.hamburger) shows only in Rentals, which has no

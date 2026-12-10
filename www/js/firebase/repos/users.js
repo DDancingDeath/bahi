@@ -94,10 +94,13 @@ export function addOwnDevice(uid, entry, replaceWith) {
 }
 
 /**
- * One user's profile; read() reads it (with the same document reference each time).
+ * One user's profile; read() reads it (with the same document reference each time); watch()
+ * listens to it (the person may read their own profile while pending: one read to start, one per change).
  * @param {string} uid
- * @returns {{read: function({source?: 'server'|'cache'}=): Promise<{exists: boolean, data: (Object|undefined), fromCache: boolean}>}}
- *   read() without options: the SDK default (the offline cache when there is no connection)
+ * @returns {{read: function({source?: 'server'|'cache'}=): Promise<{exists: boolean, data: (Object|undefined), fromCache: boolean}>,
+ *   watch: function(function({exists: boolean, data: (Object|undefined), fromCache: boolean}): void, function(Error): void=): function(): void}}
+ *   read() without options: the SDK default (the offline cache when there is no connection);
+ *   watch() returns the function that stops it
  */
 export function userProfile(uid) {
     const ref = userRef(uid);
@@ -105,6 +108,11 @@ export function userProfile(uid) {
         async read(options) {
             const doc = await getDocResilient(ref, options);
             return { exists: doc.exists, data: doc.data(), fromCache: !!doc.metadata?.fromCache };
+        },
+        watch(onChange, onError = () => {}) {
+            return ref.onSnapshot(
+                doc => onChange({ exists: doc.exists, data: doc.data(), fromCache: !!doc.metadata?.fromCache }),
+                onError);
         }
     };
 }

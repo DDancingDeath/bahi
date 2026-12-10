@@ -105,10 +105,9 @@
             <div id="pendingCard" class="auth-form auth-pending" hidden>
                 <h2 data-i18n="ui.auth.pending_title">Waiting for the owner</h2>
                 <p class="auth-pending-name" id="pendingName"></p>
-                <p data-i18n="ui.auth.pending_next">Your account is made. The owner approves it in Settings › Team › Waiting to join, and chooses what you can see.</p>
-                <p data-i18n="ui.auth.pending_ask">Tell the owner you have signed up, then tap Check again.</p>
+                <p data-i18n="ui.auth.pending_next">Ask the owner to let you in.</p>
                 <div id="pendingMessage" class="notice auth-message" role="status" aria-live="polite" aria-atomic="true"></div>
-                <button type="button" class="btn btn-primary btn-block" id="pendingCheckBtn" data-onclick="auth.checkPending()" data-i18n="ui.auth.check_again">Check again</button>
+                <button type="button" class="btn btn-tonal btn-sm auth-pending-check" id="pendingCheckBtn" data-onclick="auth.checkPending()" data-i18n="ui.auth.check_again">Check again</button>
                 <button type="button" class="btn btn-ghost btn-block auth-aside" data-onclick="auth.leavePending()" data-i18n="ui.auth.use_another_account">Sign out</button>
             </div>
 

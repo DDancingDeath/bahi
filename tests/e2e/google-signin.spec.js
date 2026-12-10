@@ -53,12 +53,11 @@ test('a new Google account waits for the owner (pending profile), then gets in o
     // Waiting on the approval card, still signed in (U-24): Check again says so
     await expect(page.locator('#pendingCard')).toBeVisible();
     await page.locator('#pendingCheckBtn').click();
-    await expect(page.locator('#pendingMessage')).toHaveText('Still waiting. Ask the owner to approve you, then check again.');
+    await expect(page.locator('#pendingMessage')).toHaveText('Not yet. Ask the owner to let you in.');
 
-    // The owner approves (Settings › Team does this write); Check again opens the app
+    // The owner approves (Settings › Team does this write); the app opens by itself (D-093)
     const { _id: pendingUid, ...pendingProfile } = pending;
     await commit([['dev_users', pendingUid, { ...pendingProfile, status: 'approved' }]]);
-    await page.locator('#pendingCheckBtn').click();
     await page.waitForFunction(isReady, null, { timeout: 60000 });
     expect(await page.evaluate(() => window.firebase.auth().currentUser.uid)).toBe(pendingUid);
     expect(problems.pageErrors).toEqual([]);

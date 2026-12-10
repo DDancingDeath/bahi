@@ -279,3 +279,9 @@ body {
 .auth-pending .auth-pending-name:empty {
   display: none;
 }
+
+/* D-093: Check again is a small secondary button; the app also opens by itself once approved */
+.auth-pending .auth-pending-check {
+  display: block;
+  margin: 0 auto;
+}
