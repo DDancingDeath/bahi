@@ -14,7 +14,7 @@ export const BIG_BILL_MAX = 100000000;
 /** Unset: on, ₹50,000, owners only. */
 export const BIG_BILL_DEFAULT = Object.freeze({ on: true, amount: 50000, managers: false });
 
-/** Bill collection → History's bill type (`history.viewBill(…, type)`). */
+/** @type {Readonly<Object<string, string>>} Bill collection → History's bill type (`history.viewBill(…, type)`). */
 export const BIG_BILL_KINDS = Object.freeze({ purchases: 'purchase', retailSales: 'retail', wholesaleSales: 'wholesale' });
 
 /**
@@ -83,7 +83,7 @@ export function partyFirstName(bill) {
 /**
  * Notification docs for one big bill: to the owners, and the managers when chosen; never to the
  * person who saved it.
- * @param {{collKey: string, bill: Object, recipients: Array<{id: string, role: string}>, settings: {managers: boolean},
+ * @param {{collKey: string, bill: *, recipients: Array<{id: string, role: string}>, settings: {managers: boolean},
  *   actor: {uid: string, name: string}, stamps?: Object}} p
  * @returns {Array<{id: string, data: Object}>}
  */

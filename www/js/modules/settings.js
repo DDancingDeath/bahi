@@ -713,7 +713,8 @@ export class SettingsManager {
             return true;
         } catch (error) {
             console.error('Saving Big bill failed:', error);
-            UIManager.showToast(t(writeErrorKey(error, 'msg.admin.not_saved_everyone_check_internet')));
+            const messageKey = writeErrorKey(error, 'msg.admin.not_saved_everyone_check_internet');
+            UIManager.showToast(t(messageKey));
             BigBillSetting.setShared(previous);
             await this.afterRefusedSave(error, () => BigBillSetting.setShared(previous));
             return false;
