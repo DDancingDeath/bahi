@@ -19,6 +19,25 @@
         document.getElementById('latestDate').textContent = month ? '(' + Number(m[3]) + ' ' + month + ' ' + m[1] + ')' : '';
     }
 
+    // The day the offered APK was built: its asset's upload time, in India time (YYYY-MM-DD). A release's
+    // published_at stays at its first publish (dev-latest is re-used for every test build).
+    function buildDay(rel) {
+        var fileEl = document.querySelector('[data-happa="apkFile"]');
+        var file = fileEl ? fileEl.textContent.trim() : '';
+        var apks = (Array.isArray(rel.assets) ? rel.assets : []).filter(function (a) {
+            return a && /\.apk$/i.test(String(a.name)) && isFinite(Date.parse(a.updated_at));
+        });
+        var asset = apks.filter(function (a) { return a.name === file; })[0] || apks.sort(function (a, b) {
+            return Date.parse(b.updated_at) - Date.parse(a.updated_at);
+        })[0];
+        var ms = Date.parse(asset ? asset.updated_at : rel.published_at);
+        if (!isFinite(ms)) return '';
+        var parts = {};
+        new Intl.DateTimeFormat('en', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' })
+            .formatToParts(new Date(ms)).forEach(function (p) { parts[p.type] = p.value; });
+        return parts.year + '-' + parts.month + '-' + parts.day;
+    }
+
     function fillNotes(lang) {
         var list = document.getElementById('notesList');
         var notes = releaseNotes || {};
@@ -94,8 +113,8 @@
                 }
                 tagShown = true;
                 document.getElementById('latestVersion').textContent = version;
-                var day = String(rel.published_at || '').slice(0, 10);
-                if (/^\d{4}-\d{2}-\d{2}$/.test(day)) { releaseDay = day; showDay(root.lang); }
+                var day = buildDay(rel);
+                if (day) { releaseDay = day; showDay(root.lang); }
             })
             .catch(function () { /* keep the changelog's version */ });
     }
