@@ -219,7 +219,7 @@ describe('AdminManager.clearAllData', () => {
         const offered = [...div.querySelectorAll('.collection-checkbox')].map(cb => cb.dataset.collection);
         expect(offered).toEqual(expect.arrayContaining(['expenses', 'cashManagement', 'items', 'users']));
         expect(offered.filter(id => ['purchases', 'retailSales', 'wholesaleSales'].includes(id))).toEqual([]);
-        expect(div.textContent).toMatch(/Bills can't be deleted here\. Void a wrong bill/);
+        expect(div.textContent).toMatch(/Bills can't be deleted here\. Delete a wrong bill from History/);
     });
 
     test('live data: a ledger collection slipped into the selection is ignored', async () => {

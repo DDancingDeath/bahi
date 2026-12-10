@@ -6,7 +6,7 @@ Every saved bill, newest first, with its total, paid and due. Two tabs: **Purcha
 wholesale bills together, each with a Retail / Wholesale tag (wholesale only for a role that
 may open Wholesale). Under the tabs is one row: **Search** (what it finds, bill number, party or item, is behind its ⓘ),
 the **Table view** icon button (cards ⇄ table, remembered on the phone) and the **Filters** button, which opens a panel with the **Date** (period), on Sale the **Type** (All, Retail,
-Wholesale; only for a role that may open Wholesale) and **Show voided bills (count)** (only when there are some).
+Wholesale; only for a role that may open Wholesale) and **Show deleted bills (count)** (only when there are some).
 The button shows how many filters are not at their default. With Type Retail or Wholesale the rows have no tag.
 For the owner, the **Print or share** icon (last in the row) makes the **day book** (ST1) of the days shown: every bill,
 expense, withdrawal and payment, by WhatsApp, Print / PDF or CSV (All dates: today). It used to be a Statements tile.
@@ -19,10 +19,11 @@ The bills are in date groups, newest first: **Today**, **Yesterday**, **This wee
 earlier month of this year ("Nov 2026") and each earlier year ("2025"); each group's header gives its bill count, ₹ total and
 due ("Today 3 bills · ₹1,200 · Due ₹200"; H-TOTAL of the group's counted bills, all of them even before Show more). Tap anywhere on a row to open the bill. Bill details name the party once (under the bill number), show a note as a plain row and
 the lines, labour and payable, how it was paid, later payments, write-offs and
-every edit (who, when, why). A bill can be **voided** (with a reason) within the
-role's edit window; only the owner deletes, and only a voided bill. A void needs no
-owner approval, but one by anyone except an owner shows on the owner's Today (Day report,
-medium) with who voided it and the reason, and stays in the audit log.
+every edit (who, when, why). A bill can be **deleted** (**Delete**; a reason chip or note is
+optional) within the role's edit window: it stays under **Show deleted bills** and counts nowhere.
+Only the owner can then **Delete permanently**. A delete needs no owner approval, but one by anyone
+except an owner shows on the owner's Today (Day report, medium) with who deleted it and the reason
+(— when none), and stays in the audit log.
 A bill that stored no total shows **—** instead of ₹0, and a date the app can't
 read shows **Date?** next to it.
 **Edit** first reads the bill again from the server: if it was changed on another

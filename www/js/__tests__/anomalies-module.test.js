@@ -294,7 +294,7 @@ describe('Day report card', () => {
             await AnomaliesManager.refreshing;
             expect(AnomaliesManager.reportList.map(a => [a.id, a.severity])).toEqual([['bill-voided~bill~1', 'medium']]);
             const card = document.getElementById('dayReportCard');
-            expect(card.textContent).toContain('Bill #V1 voided (₹400) — Entered twice');
+            expect(card.textContent).toContain('Bill #V1 deleted (₹400) — Entered twice');
             expect(FirebaseService.loadAuditLogsSince).not.toHaveBeenCalled();
             expect(FirebaseService.loadPeople).toHaveBeenCalledTimes(1);
             expect(FirebaseService.saveAnomalies.mock.calls[0][0].map(w => w.id)).toEqual(['bill-voided~bill~1']);
@@ -358,7 +358,7 @@ describe('Day report card', () => {
             AnomaliesManager.renderDayReport({}, null);
             await AnomaliesManager.refreshing;
             expect(AnomaliesManager.reportList.map(a => [a.id, a.severity])).toEqual([['expense-voided~expense~e1', 'medium']]);
-            expect(document.getElementById('dayReportCard').textContent).toContain('Expense voided (₹150) — Wrong amount');
+            expect(document.getElementById('dayReportCard').textContent).toContain('Expense deleted (₹150) — Wrong amount');
             expect(FirebaseService.loadPeople).toHaveBeenCalledTimes(1);
             expect(FirebaseService.loadAuditLogsSince).not.toHaveBeenCalled();
             expect(FirebaseService.saveAnomalies.mock.calls[0][0].map(w => w.id)).toEqual(['expense-voided~expense~e1']);

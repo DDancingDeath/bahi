@@ -16,20 +16,20 @@ again after a save. **Quick fill** is one dropdown above the form (the newest en
 Owner decision 2026-12-04: Quick fill is a dropdown, not chips, and the date / paid by / remarks
 stay collapsed until needed.
 
-**Edit** (an expense's details: Close | Edit | Void; owner decision 2026-12-04): the expense's section opens
+**Edit** (an expense's details: Close | Edit | Delete; owner decision 2026-12-04): the expense's section opens
 with the form filled in (type, name, amount, date, paid by, remarks) under "Editing expense" with
 **Cancel**. Nothing changes until **Save**: the save voids the old entry and saves the corrected one in
 one write (VOID-EXP), so leaving or cancelling loses nothing. The same people as Void (the owner any
 expense, a manager any, a member their own, inside the role's edit days; a salary expense the owner
 only), with the internet. Edit is off, with the reason, for a recurring-bill payment (edit it from
 Recurring bills), a crew member's pay (from Crew) and a day older than the role may enter now (Void still
-works). The old entry stays behind **Show voided** marked "Edited" (who and when, and **See new
+works). The old entry stays behind **Show deleted** marked "Edited" (who and when, and **See new
 entry**); the new one shows a small "Edited" mark and **See earlier entry**. A cash expense edited on
 a day whose cash is closed: that day keeps its count (C3).
 
 Each history (business and personal) starts with today's and this month's totals, then one row:
 the search box and a **Filters** button. Filters opens a panel under the row with the expense
-**Type** (All types by default) and **Show voided (n)** (off by default); the button's badge counts
+**Type** (All types by default) and **Show deleted (n)** (off by default); the button's badge counts
 the filters that are not at their default. Owner decision 2026-12-04: search and Filters on one row,
 as on History.
 

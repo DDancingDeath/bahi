@@ -105,7 +105,7 @@ describe('changedFields (#85)', () => {
         expect(formatAuditDetails({ source: 'purchases update' }, 'PERMISSION_DENIED')).toBe('Refused: purchases update');
         // other entries' source (an item added from the list, an Excel import) is no refusal
         expect(formatAuditDetails({ source: 'excel-import' }, 'EDIT_ITEM')).toBe('Source: excel-import');
-        expect(formatAuditDetails({ what: 'void', billId: 'b1' })).toBe('Tried to void it • Bill: b1');
+        expect(formatAuditDetails({ what: 'void', billId: 'b1' })).toBe('Tried to delete it • Bill: b1');
         expect(formatAuditDetails({ device: 'abc123' })).toBe('Phone: abc123');
         expect(formatAuditDetails(null)).toBe('');
     });

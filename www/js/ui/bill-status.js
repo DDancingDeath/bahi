@@ -111,6 +111,45 @@ export async function askReason({ titleKey, explainKey, labelKey, confirmKey, da
     return reason;
 }
 
+export const VOID_REASON_KEYS = Object.freeze(['ui.void.r_wrong', 'ui.void.r_duplicate', 'ui.void.r_cancelled', 'ui.void.r_other']);
+
+/**
+ * The stored reason of a delete (void): the chosen chip and the note, either may be empty.
+ * @param {?string} chip a chip's label
+ * @param {*} note
+ * @returns {string} '' when neither is given
+ */
+export function voidReasonText(chip, note) {
+    return [String(chip ?? '').trim(), String(note ?? '').trim()].filter(Boolean).join(' · ').slice(0, REASON_MAX);
+}
+
+/**
+ * Confirms deleting (voiding) a bill (owner, 2026-12-10): the reason is optional, one tap on a chip
+ * (Wrong entry · Duplicate · Cancelled · Other) and / or a short note.
+ * @returns {Promise<?string>} the reason ('' when none), null when cancelled
+ */
+export async function askVoidReason() {
+    const chips = VOID_REASON_KEYS.map(k => `<button type="button" class="chip" aria-pressed="false" data-void-reason="${L(k)}">${L(k)}</button>`).join('');
+    const html = `<p>${L('ui.void.explain')}</p>
+        <div class="void-reasons" role="group" aria-label="${L('ui.void.reason_label')}">${chips}</div>
+        <div class="field">
+            <label for="voidNoteInput">${L('ui.void.note_label')}</label>
+            <input id="voidNoteInput" class="input" type="text" maxlength="${REASON_MAX}" autocomplete="off">
+        </div>`;
+    const shown = UIManager.showModalWithHtml(html, t('ui.void.title'), true, { confirmLabel: t('ui.void.confirm'), danger: true });
+    const group = document.querySelector('#modalMessage .void-reasons');
+    group?.addEventListener('click', (e) => {
+        const chip = /** @type {?HTMLElement} */ (/** @type {HTMLElement} */ (e.target).closest?.('[data-void-reason]'));
+        if (!chip) return;
+        const on = chip.getAttribute('aria-pressed') !== 'true';
+        group.querySelectorAll('[data-void-reason]').forEach(c => c.setAttribute('aria-pressed', String(c === chip && on)));
+    });
+    const ok = await shown;
+    if (!ok) return null;
+    const chosen = document.querySelector('#modalMessage [data-void-reason][aria-pressed="true"]');
+    return voidReasonText(chosen?.getAttribute('data-void-reason'), /** @type {?HTMLInputElement} */ (document.getElementById('voidNoteInput'))?.value);
+}
+
 /**
  * A payment amount in the bill details: in ink; a due older than 30 / 90 days is a toned tag (dueTone, as History's Due tag).
  * @param {Object} bill

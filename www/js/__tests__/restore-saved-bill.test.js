@@ -215,7 +215,7 @@ describe('an auto-save of an edit (#93 a)', () => {
     test('voided meanwhile: said and dropped; out of reach and not on this phone: kept on the banner', async () => {
         stored({ voided: true, voidReason: 'wrong' });
         await restore(editAutoSave());
-        expect(toast).toHaveBeenCalledWith('This bill is already voided.');
+        expect(toast).toHaveBeenCalledWith('This bill is already deleted.');
         expect(BillingManager.editingBillIndex).toBeUndefined();
         expect(PurchaseManager.getBillItems()).toEqual([]);
         expect(BillDrafts.deleteAutoSave).toHaveBeenCalledWith('u1');

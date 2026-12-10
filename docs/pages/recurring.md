@@ -42,7 +42,7 @@ in the remarks. **Already entered in Expenses**, when you typed it into Expenses
 Today's business expenses and paid figures, and, **only when paid in cash**, in the cash drawer (Expected
 cash goes down by it). An online payment never changes the drawer or the cash counts. A date before today
 follows the expense rules (your role's edit days); cash on an earlier day only the owner can record.
-**Void** takes a wrong payment off together with its expense (voiding the expense in Expenses does the
+**Delete** takes a wrong payment off together with its expense (voiding the expense in Expenses does the
 same). Payments recorded before this have a **Not counted in Money** mark: they are in no Money figure until the
 owner taps **Add to Money figures** on each one.
 

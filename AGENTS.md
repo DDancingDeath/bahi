@@ -830,7 +830,7 @@ or void them. Recording payments / clearing dues is not limited. The client
 mirrors this in `utils/role-access.js` (`canEditBillWith` / `canVoidBillWith`).
 
 **Void, never delete; every edit keeps a record (#75, #121).** A bill is voided
-(`voided`, `voidedAt`, `voidedBy`, `voidReason`; `FirebaseService.voidBill`), not
+(`voided`, `voidedAt`, `voidedBy`, optional `voidReason`; `FirebaseService.voidBill`; the UI says Delete, D-082), not
 deleted: only the owner deletes bills, and the rules allow it only for a voided bill (OD-14).
 Whether a bill counts anywhere is one predicate, `isActiveBill()` in
 `utils/money.js`: FirebaseService keeps voided bills out of AppState's bill

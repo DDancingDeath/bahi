@@ -299,7 +299,7 @@ test('a payment in Money is taken off only by voiding its expense (VOID-EXP), by
 
     AppState.currentUser = { uid: 's1' };
     await R.init();
-    expect(body().querySelector('[data-entry="x4"] button').textContent).toBe('Void');
+    expect(body().querySelector('[data-entry="x4"] button').textContent).toBe('Delete');
     await R.removeEntry('b1', 'x4');
     expect(FirebaseService.voidExpense).toHaveBeenCalledWith('e4', 'wrong bill');
     expect(repo.removeEntry).not.toHaveBeenCalled();

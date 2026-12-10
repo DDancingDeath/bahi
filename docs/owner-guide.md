@@ -23,8 +23,8 @@ checklist in AGENTS.md asks.
   is paid, not on the bill's day.
 - **Due** (BILL-DUE): what is still owed on a bill. Never below 0; 0 when the
   bill is cleared, written off or voided.
-- **Voided bill** (VOID): a bill cancelled with a reason. It stays in History,
-  marked Voided, and counts nowhere: not in stock, dues, cash or any report.
+- **Deleted bill** (VOID): a bill deleted from its details (the reason is optional). It stays in History,
+  under Deleted, and counts nowhere: not in stock, dues, cash or any report.
 - **Old-app due** (OPENING): a due carried over from the old app. It counts in
   dues only, never in a day's or month's sales or purchases.
 - **Business or personal expense** (EXP-KIND): an expense is personal only when
@@ -146,8 +146,8 @@ offline and sent later).
    bill checks).
 2. Otherwise look in History: filter by the party and compare the totals and
    times.
-3. Open the extra bill and **Void** it with a reason ("entered twice"). A bill
-   that already has later payments can't be voided: ask the developer.
+3. Open the extra bill and tap **Delete** (a reason such as **Duplicate** is optional). A bill
+   that already has later payments can't be deleted: ask the developer.
 
 ### A phone was lost, or someone left
 

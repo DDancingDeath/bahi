@@ -6,7 +6,7 @@
 
 import { CLIENT_VERSION, col, getDb, serverCreatedAt } from '../db.js';
 import {
-    billEditChanges, cleanReason, editCountOf, editRecord, hasEditChanges, nextEditNumber, voidBlocker
+    billEditChanges, cleanReason, editCountOf, editRecord, hasEditChanges, nextEditNumber, voidBlocker, voidReasonOf
 } from '../../utils/bill-edits.js';
 import { AppState } from '../../utils/state.js';
 import { docIdOf, HISTORY_SPEC, LOADED_PAYMENT, paymentSignature } from '../core/records.js';
@@ -88,7 +88,8 @@ export async function deleteBill(collKey, id) {
 
 /**
  * Voids a bill (#75): one update in a transaction that sets voided, voidedAt
- * (server time), voidedBy, voidedByName, voidReason and openDue = false. The
+ * (server time), voidedBy, voidedByName, voidReason ('' when none given: optional,
+ * 2026-12-10) and openDue = false. The
  * bill stays stored; from then on it counts in no figure (money.isActiveBill),
  * so stock, month snapshots and the checkpoint are marked as for a delete.
  * Refused (code) when it is already voided ('already-voided') or has payments
@@ -97,8 +98,7 @@ export async function deleteBill(collKey, id) {
  * @private
  */
 export async function voidBillDoc(collKey, bill, reason, { audit = null } = {}) {
-    const why = cleanReason(reason);
-    if (!why) throw Object.assign(new Error('A reason is needed to void a bill'), { code: 'reason-required' });
+    const why = voidReasonOf(reason);
     const docId = docIdOf(bill);
     const previous = findRecord(collKey, docId);
     const ref = getDb().collection(col(collKey)).doc(String(docId));
@@ -259,11 +259,11 @@ export const billEditMethods = {
 
     /**
      * Voids a bill shown in History (#75): kept, marked who / when / why, left out of
-     * every figure. Throws with `code` 'reason-required' | 'not-found' | 'already-voided' |
+     * every figure. Throws with `code` 'not-found' | 'already-voided' |
      * 'has-payments' (payments recorded after it was saved), or the Firestore error.
      * @param {'purchases'|'retailSales'|'wholesaleSales'} collKey
      * @param {Object} bill
-     * @param {string} reason 3–300 characters
+     * @param {?string} reason optional, up to 300 characters
      * @param {{audit?: Object}} [options] - `audit`: its audit entry (AuditService.entry), same transaction
      * @returns {Promise<Object>} the voided bill
      */

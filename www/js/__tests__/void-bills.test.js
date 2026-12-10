@@ -72,10 +72,19 @@ describe('void (#75)', () => {
         expect(AppState.stock.rice.quantity).toBe(40);
     });
 
-    test('refused: no reason, payments recorded after the save, already voided; nothing written', async () => {
+    test('the reason is optional (owner, 2026-12-10): none is stored as an empty string, the bill is still voided', async () => {
+        await open();
+        await FirebaseService.voidBill('retailSales', retail('r1'), null);
+        await FirebaseService.voidBill('retailSales', retail('r2'), '   ');
+        await settle();
+        expect(fake.raw('retailSales').get('r1')).toMatchObject({ voided: true, voidedBy: 'u1', voidedByName: 'Ravi', voidReason: '' });
+        expect(fake.raw('retailSales').get('r2')).toMatchObject({ voided: true, voidReason: '' });
+        expect(AppState.retailSalesHistory).toEqual([]);
+    });
+
+    test('refused: payments recorded after the save, already voided; nothing written', async () => {
         fake.seed('retailSales', [sale('r3', NOW - DAY, { payments: [{ id: 'x', amount: 10, cash: 10, online: 0, at: NOW - 1000 }] })]);
         await open();
-        await expect(FirebaseService.voidBill('retailSales', retail('r1'), 'no')).rejects.toMatchObject({ code: 'reason-required' });
         await expect(FirebaseService.voidBill('retailSales', retail('r3'), 'Entered twice')).rejects.toMatchObject({ code: 'has-payments' });
         await FirebaseService.voidBill('retailSales', retail('r1'), 'Entered twice');
         await settle();
@@ -126,7 +135,6 @@ describe('void (#75)', () => {
         const audit = (action) => ({ action, userId: 'u1', details: { billNumber: 'R1' }, timestamp: NOW, date: 'd' });
         const entries = () => [...fake.raw('auditLogs').values()].map(e => e.action);
         await expect(FirebaseService.updateRetailSale({ ...retail('r1'), total: 90 }, { audit: audit('EDIT_SALE') })).rejects.toMatchObject({ code: 'reason-required' });
-        await expect(FirebaseService.voidBill('retailSales', retail('r1'), 'no', { audit: audit('VOID_BILL') })).rejects.toMatchObject({ code: 'reason-required' });
         await expect(FirebaseService.deleteVoidedBill('retailSales', retail('r1'), { audit: audit('DELETE_SALE') })).rejects.toMatchObject({ code: 'not-voided' });
         expect(entries()).toEqual([]);
         await FirebaseService.updateRetailSale({ ...retail('r1'), customerName: 'Ramesh K' }, { reason: 'Spelling', audit: audit('EDIT_SALE') });

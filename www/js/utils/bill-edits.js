@@ -75,6 +75,16 @@ export function cleanReason(text) {
     return r.length >= REASON_MIN && r.length <= REASON_MAX ? r : null;
 }
 
+/**
+ * A bill delete's (void's) reason as stored: optional (owner, 2026-12-10), so trimmed and cut to
+ * REASON_MAX, '' when none.
+ * @param {*} text
+ * @returns {string}
+ */
+export function voidReasonOf(text) {
+    return String(text ?? '').trim().slice(0, REASON_MAX);
+}
+
 const lineKey = (/** @type {Rec} */ line) => String(line?.itemId || readLineItem(line).name || '').trim().toLowerCase();
 const lineView = (/** @type {Rec} */ line) => {
     const v = readLineItem(line);

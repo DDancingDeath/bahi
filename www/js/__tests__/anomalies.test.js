@@ -282,7 +282,7 @@ describe('cash, stock and audit rules', () => {
         ];
         const list = run({ auditLogs: logs });
         expect(list.map(a => [a.type, a.refId, a.billNumber, a.party, a.severity])).toEqual([['bill-voided', 'l4', 'R9', 'Shyam', 'medium']]);
-        expect([list[0].en, list[0].hi]).toEqual(['Bill #R9 voided (₹500) — Entered twice', 'बिल #R9 रद्द किया (₹500) — Entered twice']);
+        expect([list[0].en, list[0].hi]).toEqual(['Bill #R9 deleted (₹500) — Entered twice', 'बिल #R9 हटाया गया (₹500) — Entered twice']);
     });
 
     describe('voids by anyone but an owner are flagged, with the reason (#75)', () => {
@@ -298,7 +298,7 @@ describe('cash, stock and audit rules', () => {
             expect(a).toMatchObject({
                 id: 'bill-voided~bill~v1', type: 'bill-voided', severity: 'medium', refKind: 'bill', billType: 'retail',
                 billNumber: 'R7', party: 'Ramesh', userId: 'u2', user: 'Ravi', amount: 400, at: T(15),
-                en: 'Bill #R7 voided (₹400) — Wrong party', hi: 'बिल #R7 रद्द किया (₹400) — Wrong party'
+                en: 'Bill #R7 deleted (₹400) — Wrong party', hi: 'बिल #R7 हटाया गया (₹400) — Wrong party'
             });
             // the same record from every phone: the name stored on the bill, with or without the profiles
             expect(run({ voided: { retail: [voidedBill()] }, people })[0]).toEqual(a);
@@ -331,7 +331,7 @@ describe('cash, stock and audit rules', () => {
             expect(both.map(a => a.id)).toEqual(['bill-voided~bill~v1']);
             // a bill outside the loaded history: the entry alone still flags it, under the bill's id
             expect(run({ auditLogs: [log] }).map(a => [a.id, a.refKind, a.billType, a.en]))
-                .toEqual([['bill-voided~bill~v1', 'bill', 'retail', 'Bill #R7 voided (₹400) — Wrong party']]);
+                .toEqual([['bill-voided~bill~v1', 'bill', 'retail', 'Bill #R7 deleted (₹400) — Wrong party']]);
             // an entry from an older app (no billId) finds its loaded bill by kind, number and person
             const old = { ...log, details: { ...log.details, billId: undefined } };
             expect(run({ voided: { retail: [voidedBill()] }, auditLogs: [old], people }).map(a => a.id)).toEqual(['bill-voided~bill~v1']);
@@ -386,7 +386,7 @@ describe('cash, stock and audit rules', () => {
             expect(list[0]).toMatchObject({
                 id: 'expense-voided~expense~e1', type: 'expense-voided', severity: 'medium', refKind: 'expense', refId: 'e1',
                 item: 'Tea', party: 'Chotu', userId: 'u2', user: 'Ravi', amount: 120, at: T(15),
-                en: 'Expense voided (₹120) — Wrong amount', hi: 'खर्च रद्द किया (₹120) — Wrong amount'
+                en: 'Expense deleted (₹120) — Wrong amount', hi: 'खर्च हटाया गया (₹120) — Wrong amount'
             });
             expect(run({ voided: { expense: [voidedExpense()] }, people })[0]).toEqual(list[0]);
             expect(run({ voided: { expense: [voidedExpense({ voidedAt: T(9, 0, 21) })] }, ownerIds: ['o1'] })).toEqual([]);
@@ -403,7 +403,7 @@ describe('cash, stock and audit rules', () => {
 
         test('a personal expense\'s flag has the amount and reason but not its type or name', () => {
             const [a] = run({ voided: { expense: [voidedExpense({ category: 'personal' })] }, ownerIds: ['o1'] });
-            expect(a).toMatchObject({ item: '', party: '', amount: 120, en: 'Expense voided (₹120) — Wrong amount' });
+            expect(a).toMatchObject({ item: '', party: '', amount: 120, en: 'Expense deleted (₹120) — Wrong amount' });
             const [b] = run({ auditLogs: [entry({ details: { ...entry().details, category: 'personal' } })], people });
             expect(b).toMatchObject({ item: '', party: '', amount: 120 });
         });
@@ -413,7 +413,7 @@ describe('cash, stock and audit rules', () => {
             expect(both.map(a => [a.id, a.user])).toEqual([['expense-voided~expense~e1', 'Ravi']]);
             const alone = run({ auditLogs: [entry()], people });
             expect(alone.map(a => [a.id, a.refKind, a.user, a.amount, a.en]))
-                .toEqual([['expense-voided~expense~e1', 'expense', 'Ravi K', 120, 'Expense voided (₹120) — Wrong amount']]);
+                .toEqual([['expense-voided~expense~e1', 'expense', 'Ravi K', 120, 'Expense deleted (₹120) — Wrong amount']]);
             // without the expense id: the entry's own flag
             expect(run({ auditLogs: [entry({ details: { amount: 5, reason: 'x' } })], people }).map(a => a.id)).toEqual(['expense-voided~audit~l10']);
         });
