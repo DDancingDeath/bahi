@@ -31,7 +31,11 @@
             return Date.parse(b.updated_at) - Date.parse(a.updated_at);
         })[0];
         var ms = Date.parse(asset ? asset.updated_at : rel.published_at);
-        return isFinite(ms) ? new Date(ms + 330 * 60000).toISOString().slice(0, 10) : '';
+        if (!isFinite(ms)) return '';
+        var parts = {};
+        new Intl.DateTimeFormat('en', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' })
+            .formatToParts(new Date(ms)).forEach(function (p) { parts[p.type] = p.value; });
+        return parts.year + '-' + parts.month + '-' + parts.day;
     }
 
     function fillNotes(lang) {
