@@ -5,7 +5,7 @@
  */
 const { test, expect, login, showTab } = require('./support/app');
 
-test.describe('Money › In & out', () => {
+test.describe('Money: In & out tab', () => {
     test('owner: Worth · Profit · Spending · In & out; Profit keeps only profit; In & out has the cash flow and both charts', async ({ page }) => {
         await login(page, 'owner');
         await showTab(page, 'money-profit');
