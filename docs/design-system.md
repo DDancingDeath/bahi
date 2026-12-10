@@ -254,13 +254,13 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
 - **Page control row** `.page-tools` (`surfaces.css`, D-078, 9 Dec 2026): every page's controls on **one line**, as Insights and
   Items & rates: a search (`.search-field`, `.history-search`, `.due-search`) or the page's own main control (`.page-tools-main`:
   Crew's ‹ month ›, Recurring bills' counts) takes the room, then ⓘ, a `details.menu` ⋯ for the less used
-  actions and a compact tonal `+` (`.btn-tonal.btn-icon` with an `aria-label`: Add member, Add bill, Add expense, Record payment). Never a row of big buttons. The list's counts or totals are one muted `.page-sum` line.
+  actions and a compact tonal `+` (`.btn-tonal.btn-icon` with an `aria-label`: Add member, Add bill, Record payment). Never a row of big buttons. The list's counts or totals are one muted `.page-sum` line.
 - **One-line row** `.row.row-1` (`surfaces.css`, D-078): a list row on one line, the `.row-title` and its muted `.row-meta` side by
-  side (each ends in "…" when it doesn't fit), the `.row-trail` (tag, amount) at the right; 48 px tall. Crew, Recurring bills,
-  Expenses and the Settings groups use it (Stock keeps its two-line rows, D-091); tables stay Insights' `.table.ins-tbl`.
+  side (each ends in "…" when it doesn't fit), the `.row-trail` (tag, amount) at the right; 48 px tall. Crew, Recurring bills
+  and the Settings groups use it (Stock keeps its two-line rows, D-091; Expenses its taller rows, D-092); tables stay Insights' `.table.ins-tbl`.
 - **Form sheet** `.form-sheet` (`ui/form-sheet.js`, D-078): a page's form opens in a bottom sheet (a dialog from 600 px) on the
   shared controller (`openSheet` / `closeSheet`): Crew's and Recurring bills' forms are drawn by the page and moved into the sheet
-  by `sheetForm(key, form)` (ids and handlers unchanged), Expenses' form is a static sheet in its template
+  by `sheetForm(key, form)` (ids and handlers unchanged),
   with a `.sheet-head` (title and ×). Cancel / × carry `data-dismiss`, so Esc, Back and a tap outside close it; a save closes it.
   The sheet strips the form's own card frame; fields are the standard `.field` / `.field-float` inputs.
 - **About help** `details.page-help` (`surfaces.css`): a `-ghost -sm` button-summary ("About" in a Settings card) over the longer text, so the screen keeps a one- or two-line hint and the rest is one tap away (Settings › Billing tools,
@@ -342,11 +342,14 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   note and kg; two lines, D-091); Adjust: a tonal Count stock button, then the adjustment form on the page (D-091; beside the history from 1024 px), a panel of `.field`s with kg and ₹ … /kg as `.adorn`, the reason a `<select>` on one row with the note, current stock and average
   rate as `.metrics`; adjustments are panels (`[data-history-item]` hook). Sections switch with `hidden`.
 - **History (5.4a, C4)**: a bill is a `.row` (`[data-history-item][data-bill-row]` is the hook, also on Wholesale's recent bills); consecutive rows join into one panel with hairlines. The bill number has its `.mode-dot` (no side stripe), number and amount in ink; online / cash / due are `.tag`s (the Due tag ages with `dueTone`); on Sale with Type All, Retail / Wholesale is a plain `.tag.bill-type-tag` with the kind's dot (D-077), never a coloured badge. Table View and the other desktop lists (Day labour, Rate trends, Recurring bills, Crew) are `.table`s. Bill details are one `.panel`: the head (party, total, then Paid / Due as plain `--ink-2` text, never tinted chips), then weights, items, totals (Labour in ink) and payment as `.bill-view-sec` sections under hairlines; item names follow the item-name language (`lineItemIdentity`), and a weight never wraps inside its number.
-- **Expenses (5.4b)**: Business | Personal is a `.seg`; then the section's add form, open on the page (D-085: no `+`,
-  `#businessExpenseSlot` / `#personalExpenseSlot`, no autofocus): a `.panel` of `.field`s two to a row (`.exp-pair`: amount (₹ as an
-  `.adorn`, `inputmode=decimal`) | type, Paid by (Cash) | Date (today), Note | person), with a primary
-  Save and a tonal Print icon; below it one control row (search with Filters, D-078) and the totals line; Edit moves the form into the section's sheet
-  (`#businessExpenseSheet` / `#personalExpenseSheet`, titled "Edit expense"; ×, Esc or Back cancels the edit and puts the form back); a section's list is a `.panel` of one-line `.row-1`s (type · person, when · mode, amount in `.row-trail`; remarks in the details), voided rows `.is-voided` with a
+- **Expenses (5.4b)** (D-092: the layout from before D-078 / D-085): Business | Personal is a `.seg`; each form is on the
+  page, a `.panel` of `.field`s (₹ as an `.adorn`): type, name,
+  amount, then Date / Paid by / Remarks closed in one `.disclosure` row (`.exp-details`, summary "Today · Cash", not
+  remembered per device; opens itself for a day / mode error or a re-entry that isn't today and cash or has remarks;
+  owner decision 2026-12-04), with a primary
+  Save and a tonal Print; Edit fills this form on the page. Under it the history heading (`.exp-title`), the totals line and
+  one row of search with Filters (`.history-controls`); a section's list is a `.panel` of `.row`s of a few lines (person,
+  type with its tags, remarks, when · mode · by; amount in `.row-trail`; voided rows `.is-voided` with a
   `.tag`), "Show voided" is a `.switch` and Quick fill is one native `<select>` above the form (owner decision 2026-12-04:
   a dropdown, not chips). Expense details: the amount as a
   `.display-num`, then a `.panel` of label | value `.row`s with sprite icons and the remarks as a `.notice`.

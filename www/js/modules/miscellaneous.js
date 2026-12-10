@@ -7,7 +7,7 @@
 
 import { AppState } from '../utils/state.js';
 import { on, REFRESH } from '../utils/events.js';
-import { UIManager, openSheet, closeSheet } from '../ui/ui-manager.js';
+import { UIManager } from '../ui/ui-manager.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { Helpers } from '../utils/helpers.js';
 import { AuditService } from '../services/audit.js';
@@ -198,6 +198,8 @@ export class ExpensesManager {
         const day = dateInput?.dataset.picked && dateInput.value ? dateInput.value : toLocalISODate(now);
         const problem = validateExpenseEntry({ day, mode }, { role: AppState.userRole, roleAccess: AppState.settings?.roleAccess, now });
         if (problem) {
+            // The day and mode are in the closed details row: open it to show what to fix
+            this.setDetailsOpen(category, true);
             UIManager.showModal(t(problem.key, problem.params));
             return null;
         }
@@ -240,7 +242,55 @@ export class ExpensesManager {
             }
             input.disabled = false;
             if (!input.dataset.picked || !input.value) input.value = range.max;
+            const box = formField(category, 'Details');
+            if (box && !box.dataset.prepared) {
+                box.dataset.prepared = '1';
+                box.addEventListener('change', () => this.updateDetailsSummary(category));
+                box.addEventListener('input', () => this.updateDetailsSummary(category));
+            }
+            this.updateDetailsSummary(category);
         });
+    }
+
+    /**
+     * The closed details row of a form (2026-12-04): "Today · Cash", the day as "3 Dec" when it
+     * isn't today, then the remarks when there are any.
+     * @param {'business'|'personal'} category
+     * @returns {string} plain text
+     */
+    static detailsSummary(category) {
+        const today = toLocalISODate(new Date());
+        const day = formField(category, 'Date')?.value || today;
+        const mode = formField(category, 'Mode')?.value || DEFAULT_EXPENSE_MODE;
+        const remarks = formField(category, 'Remarks')?.value.trim() || '';
+        return [
+            day === today ? t('ui.expenses.details_today') : formatDate(day, 'datetime'),
+            t(mode === 'online' ? 'ui.expenses.mode_online' : 'ui.expenses.mode_cash'),
+            remarks
+        ].filter(Boolean).join(' · ');
+    }
+
+    /** @param {'business'|'personal'} category */
+    static updateDetailsSummary(category) {
+        const el = formField(category, 'DetailsSummary');
+        if (el) el.textContent = this.detailsSummary(category);
+    }
+
+    /**
+     * Opens or closes a form's Date / Paid by / Remarks (closed by default and after a save).
+     * @param {'business'|'personal'} category
+     * @param {boolean} open
+     */
+    static setDetailsOpen(category, open) {
+        const toggle = formField(category, 'DetailsToggle');
+        const body = formField(category, 'DetailsBody');
+        if (toggle) toggle.setAttribute('aria-expanded', String(open));
+        if (body) body.hidden = !open;
+    }
+
+    /** @param {'business'|'personal'} category */
+    static toggleDetails(category) {
+        this.setDetailsOpen(category, formField(category, 'DetailsToggle')?.getAttribute('aria-expanded') !== 'true');
     }
 
     /**
@@ -289,45 +339,13 @@ export class ExpensesManager {
         }
         const mode = formField(category, 'Mode');
         if (mode) mode.value = DEFAULT_EXPENSE_MODE;
+        this.setDetailsOpen(category, false);
         this.prepareExpenseForms();
-        this.hideForm(category);
     }
 
     /**
-     * An Edit (D-085): the section's add form, open on the page, moves into its bottom sheet (a dialog from 600 px)
-     * until the edit is saved or cancelled.
-     * @param {'business'|'personal'} category
-     */
-    static openForm(category) {
-        const sheet = formField(category, 'Sheet');
-        const form = formField(category, 'Inline');
-        const body = formField(category, 'SheetBody');
-        if (!sheet || !form || !body) return;
-        if (form.parentElement !== body) body.appendChild(form);
-        if (!sheet.classList.contains('active')) openSheet(sheet);
-    }
-
-    /**
-     * × (and Esc, Back or a tap outside, through its data-dismiss): the edit is cancelled and the expense stays as it was.
-     * @param {'business'|'personal'} category
-     */
-    static closeForm(category) {
-        if (this.replacing?.category === category) this.cancelExpenseEdit();
-        this.hideForm(category);
-    }
-
-    /** Closes the edit sheet and puts the form back on the page. @param {'business'|'personal'} category */
-    static hideForm(category) {
-        const sheet = formField(category, 'Sheet');
-        if (sheet?.classList.contains('active')) closeSheet(sheet);
-        const form = formField(category, 'Inline');
-        const slot = formField(category, 'Slot');
-        if (form && slot && form.parentElement !== slot) slot.appendChild(form);
-    }
-
-    /**
-     * The Personal form follows "Add own personal expenses" (D-068, D-085), not "See personal expenses": a role that
-     * may add its own gets the form here; the personal list (`data-perm="personalExpenses"`) stays hidden from it.
+     * The Personal tab and form follow "Add own personal expenses" (D-068, D-085), not "See personal expenses": a role
+     * that may add its own gets the form; the personal history (`data-perm="personalExpenses"`) stays hidden from it.
      */
     static applyAddRoles() {
         const personal = canAddPersonalExpenses(AppState.userRole, AppState.settings?.roleAccess);
@@ -609,15 +627,15 @@ export class ExpensesManager {
             const voided = !isActiveExpense(payment);
             // An Edit's old entry says "Edited", not "Voided"; the entry that replaced it has a small "Edited" too
             const chipKey = voided ? (isEditedExpense(payment) ? 'ui.expenses.edited_chip' : 'ui.void.chip') : payment.replacesId ? 'ui.expenses.edited_chip' : '';
-            // One line (D-078): type · person, when · mode, the chips and amount at the right; remarks in its details
-            const who = payment.personName ? ` · ${Helpers.escapeHtml(payment.personName)}` : '';
             return `
-            <div class="row row-1 exp-row${voided ? ' is-voided' : ''}" data-onclick="expenses.viewExpenseDetails('${Helpers.escapeJsAttr(payment.id)}', '${category}')">
+            <div class="row exp-row${voided ? ' is-voided' : ''}" data-onclick="expenses.viewExpenseDetails('${Helpers.escapeJsAttr(payment.id)}', '${category}')">
                 <div class="row-main">
-                    <span class="row-title exp-row-type">${Helpers.escapeHtml(typeLabel(payment.type))}${who}</span>
-                    <span class="row-meta">${Helpers.escapeHtml(formatDate(payment.date, 'datetime') || payment.date)} • ${modeLabel(payment)}</span>
+                    ${payment.personName ? `<div class="row-title">${Helpers.escapeHtml(payment.personName)}</div>` : ''}
+                    <div class="exp-row-type">${Helpers.escapeHtml(typeLabel(payment.type))}${chipKey ? ` <span class="tag"${voided ? '' : ' data-edited'}>${tx(chipKey)}</span>` : ''} ${SyncStatus.chipHtml(payment.id)}</div>
+                    ${payment.remarks ? `<div class="row-meta exp-row-note">${icon('file', 'i-sm')} ${Helpers.escapeHtml(payment.remarks)}</div>` : ''}
+                    <div class="row-meta">${icon('calendar', 'i-sm')} ${Helpers.escapeHtml(formatDate(payment.date, 'datetime') || payment.date)} • ${modeLabel(payment)}${payment.createdByName ? ` • ${tx('ui.outstanding.by_name', { name: payment.createdByName })}` : ''}</div>
                 </div>
-                <div class="row-trail">${chipKey ? `<span class="tag"${voided ? '' : ' data-edited'}>${tx(chipKey)}</span>` : ''}${SyncStatus.chipHtml(payment.id)}<span class="row-amt exp-row-amt">${moneyHtml(payment.amount, { exact: true })}</span></div>
+                <div class="row-trail row-amt exp-row-amt">${moneyHtml(payment.amount, { exact: true })}</div>
             </div>`;
         }).join('')}</div>`;
     }
@@ -961,9 +979,11 @@ export class ExpensesManager {
             dateInput.value = day;
             if (day !== toLocalISODate(new Date())) dateInput.dataset.picked = '1';
         }
+        const today = toLocalISODate(new Date());
+        this.setDetailsOpen(category, (!!day && day !== today) || expenseMode(expense) !== DEFAULT_EXPENSE_MODE || !!expense.remarks);
+        this.updateDetailsSummary(category);
         this.replacing = { id: String(expense.id), category, expense };
         this.renderEditNotice(category);
-        this.openForm(category);
         formField(category, 'Amount')?.focus?.();
     }
 

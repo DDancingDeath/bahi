@@ -407,14 +407,14 @@ See B-INS-072 to B-INS-077.
 ### B-CASH-065 Who sees Expenses and its sections
 - **Behavior:** The Expenses page follows the Roles & access switch **Expenses** (on for managers and members by default). It has two buttons, **Business expenses** | **Personal expenses**; Business is shown first. **Personal expenses** is shown only to roles that may add personal expenses (owner, "See everyone's personal expenses", or "Add own personal expenses"); tapping it otherwise says "This is turned off for your role. Ask the owner." The personal **list** (search, totals, entries) needs "See everyone's personal expenses"; a role that may only add its own gets the Personal form without the list.
 - **Who:** as stated; the rules also refuse a business expense from a role with Expenses off (recurring-bill payments excepted).
-- **Status:** `Decided` (D-079, D-068, D-085).
+- **Status:** `Decided` (D-079, D-068, D-085, kept by D-092).
 - **Source:** #650, #648, #659, `www/templates/expenses.html`, `www/js/modules/miscellaneous.js` (applyAddRoles, filterExpenseTab, renderPersonalExpenseHistory).
 
-### B-CASH-066 The add form, open at the top
-- **Behavior:** Each section's add form is on the page, open, above the list: **Quick fill** (only when there are templates), then two fields a row: **Amount** (₹, number pad) | **Expense type**; **Paid by** (Cash / Online, Cash selected) | **Date** (today); **Note (optional)** | **Person name (optional)**; then **Save expense** and a Print icon. There is no ＋ and no disclosure row; opening the page focuses nothing, so the keyboard stays down.
+### B-CASH-066 The add form on the page
+- **Behavior:** Each section's add form is on the page, above its history: **Quick fill** (only when there are templates), then **Expense type**, **Person name (optional)** and **Amount** (₹, number pad), one under the other; then one closed row with the date, how it was paid and any remarks ("Today · Cash"; another day shows as "3 Dec", remarks are added) that a tap opens to **Date**, **Paid by** (Cash / Online) and **Remarks (optional)**. It opens by itself when the date or mode needs fixing, and closes again after a save. Then **Save expense** and **Print expense**. There is no ＋.
 - **Who:** roles with the section.
-- **Status:** `Decided` (D-085).
-- **Source:** #659, `www/templates/expenses.html`.
+- **Status:** `Decided` (D-092: the layout from before D-078; owner 2026-12-04 for the closed row).
+- **Source:** #641 and #659 undone, `www/templates/expenses.html`, `www/js/modules/miscellaneous.js` (detailsSummary, setDetailsOpen).
 
 ### B-CASH-067 Expense type suggestions
 - **Behavior:** Expense type is free text with suggestions. Business: Labor, Salary, Weighing Machine, Electricity, Rent, Maintenance, Transportation. Personal: Newspaper, Bike Servicing, Phone Bill, Personal Shopping, Medical, Entertainment. Person name suggests every name used on an expense before.
@@ -447,16 +447,16 @@ See B-INS-072 to B-INS-077.
 - **Source:** #90, #574, `www/js/utils/expense-list.js` (expenseTemplates), `www/js/modules/miscellaneous.js` (applyTemplate).
 
 ### B-CASH-072 Search, Filters and totals row
-- **Behavior:** Under the form: one row with **Search expenses** and a **Filters** button; then the totals "Today ₹X · This month ₹Y" (this month "since 5 Nov" when the loaded history starts later); while searching also "· N shown ₹Z". Filters opens a panel with **Expense type** (All types by default; case and spaces ignored) and **Show deleted (n)** (off); the button's badge counts filters not at their default. Search matches every word in the type, name, remarks, amount or date. Deleted rows never add to a total.
+- **Behavior:** Under the form: the heading **Business expense history** / **Personal expense history**, the totals "Today ₹X · This month ₹Y" (this month "since 5 Nov" when the loaded history starts later); while searching also "· N shown ₹Z"; then one row with **Search expenses** and a **Filters** button. Filters opens a panel with **Expense type** (All types by default; case and spaces ignored) and **Show deleted (n)** (off); the button's badge counts filters not at their default. Search matches every word in the type, name, remarks, amount or date. Deleted rows never add to a total.
 - **Who:** roles that see the section's list.
-- **Status:** `Decided` (owner 2026-12-04: search and Filters on one row).
+- **Status:** `Decided` (owner 2026-12-04: search and Filters on one row; D-092 heading and totals above it).
 - **Source:** #90, #590, `www/js/modules/miscellaneous.js` (renderSectionTools, onSearch), `www/js/utils/expense-list.js` (expenseTotals, filterExpenses).
 
 ### B-CASH-073 The list
-- **Behavior:** Each expense is one line: type (the stored "Bills" / "Salaries" shown in the app's language) · person; the date and time ("14 Nov, 3:05 pm") • Cash / Online; at the right an **Edited** or **Deleted** chip, the sync chip and the amount (paise only when stored with paise). Remarks are only in its details. Newest date first. Older expenses load a month at a time as the list scrolls. Empty: "No business expenses recorded yet" (or "No business expenses since 5 Nov" when older ones are not loaded); a search with nothing: "No expenses match this search"; the first load shows grey rows.
+- **Behavior:** Each expense is a row of a few lines: the person's name (when any); the type (the stored "Bills" / "Salaries" shown in the app's language) with an **Edited** or **Deleted** chip and the sync chip; the remarks (when any); the date and time ("14 Nov, 3:05 pm") • Cash / Online • by who entered it; the amount at the right (paise only when stored with paise). Newest date first. Older expenses load a month at a time as the list scrolls. Empty: "No business expenses recorded yet" (or "No business expenses since 5 Nov" when older ones are not loaded); a search with nothing: "No expenses match this search"; the first load shows grey rows.
 - **Who:** roles that see the list.
-- **Status:** `Decided` (D-078 one-line rows).
-- **Source:** #641, `www/js/modules/miscellaneous.js` (renderExpenseList, listedExpenses).
+- **Status:** `Decided` (D-092: the rows from before D-078).
+- **Source:** #641 undone, `www/js/modules/miscellaneous.js` (renderExpenseList, listedExpenses).
 
 ### B-CASH-074 Expense details
 - **Behavior:** Tapping a row opens "Expense details": the amount large, then Type, Category (Business / Personal expenses), Date, Paid by, Person name (when any), Created by (when known), Remarks (when any), a note for a linked expense, and buttons **Close | Edit | Delete**. Edit and Delete show only to those who may delete it (B-CASH-076).
@@ -482,11 +482,11 @@ See B-INS-072 to B-INS-077.
 - **Status:** `As built` (#99).
 - **Source:** `docs/role-permissions.md` "Voided expenses", `www/js/modules/anomalies.js`.
 
-### B-CASH-078 Edit opens the form in a sheet
-- **Behavior:** **Edit** moves the section's form into a bottom sheet "Edit expense" (a dialog from 600 px), filled with the expense: type, name, amount, remarks, its mode and its day. A notice says "Editing expense. Save replaces it; nothing changes until then." with **Cancel**. ×, Esc, Back, a tap outside, Cancel, switching section or leaving the page cancels the edit and puts the form back on the page empty. Opened from another page (Ask) it goes to Expenses first.
+### B-CASH-078 Edit fills the form on the page
+- **Behavior:** **Edit** opens the expense's section with its form on the page filled with the expense: type, name, amount, remarks, its mode and its day, and the amount focused. The Date / Paid by / Remarks row opens when they differ from today and Cash, or there are remarks. A notice above the form says "Editing expense. Save replaces it; nothing changes until then." with **Cancel**. Cancel, switching section or leaving the page cancels the edit and empties the form (today, Cash). Opened from another page (Ask) it goes to Expenses first.
 - **Who:** those who may delete it (B-CASH-076), with the internet.
-- **Status:** `Decided` (D-032, D-085).
-- **Source:** #592, #659, `www/js/modules/miscellaneous.js` (editExpenseFromModal, startEdit, openForm, closeForm, cancelExpenseEdit).
+- **Status:** `Decided` (D-032, D-092).
+- **Source:** #592, `www/js/modules/miscellaneous.js` (editExpenseFromModal, startEdit, cancelExpenseEdit).
 
 ### B-CASH-079 Saving an edit
 - **Behavior:** Save deletes the old entry (reason "Edited") and saves the corrected one in one write, so either both happen or nothing does; it needs the internet. The new entry shows an **Edited** chip and, in its details, "Edited: this entry replaces an earlier one." with **See earlier entry**; the old one is behind Show deleted marked **Edited** ("This is the old entry: it was edited and counts in no total.", "Edited by Ramesh, 9 Dec, 3:05 pm", **See new entry**). An edit stays in its section ("An edit stays in its section (business or personal). Delete this one and enter it in the other section."). A failure changes nothing: "Could not save the change. Nothing was changed: check the internet and try again." A cash expense edited on a day whose cash is closed: that day keeps its count.
