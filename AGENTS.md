@@ -129,6 +129,9 @@ In order:
    (listeners, history window, stock checkpoint) and `www/js/firebase/repos/` — every
    read/write goes through here; the data layer tells pages what changed with
    events (`www/js/utils/events.js`), never by calling them.
+7. `docs/behavior/` — the behavior spec: how every page and feature is supposed to behave
+   today, entry by entry (`B-<AREA>-NNN`), marked `Decided` or `As built`. Read the area you are
+   changing or reviewing (section 5, "Behavior spec").
 
 ---
 
@@ -511,6 +514,20 @@ existing violations. When the owner accepts a review finding that a regex
 could have caught, add a rule (with `learned_at`) and, ideally, an example
 in `.github/review-rules-examples/`.
 
+### Behavior spec (`docs/behavior/`)
+
+[docs/behavior/](docs/behavior/README.md) lists how the app is supposed to behave, one entry per
+behavior, each `Decided` (an owner decision, with its D-number or PR) or `As built`.
+
+- **Changing behavior:** update the matching `B-*` entries in the same PR (edit, add, or mark
+  `Removed`) and cite the PR. Mark an entry `Decided` only with the owner's recorded choice (D-number,
+  issue or PR where he asked for it); otherwise `As built`. Contradicting a `Decided` entry needs
+  the owner first.
+- **Reviewing:** don't report behavior that matches a `Decided` entry as a bug. Raise it at most once
+  as a question with its B-id, and only for money, data loss, security or legal risk. An `As built`
+  entry is fair for a suggestion, not a defect. Code that **differs** from the spec is a finding.
+- A written-down bug is still a bug: the spec never overrides `calculations.md` or `firestore.rules`.
+
 ### CI: what runs on a pull request
 
 - **`ci.yml`** (every PR and push to `main`): *Lint, Jest, release checks* and
@@ -738,6 +755,8 @@ fails unless the baseline's `exceptions` records it
 - [ ] Changed what a page shows or does (or how a number on it is worked out) →
       updated that page's doc, `docs/pages/<page>.md` and `docs/pages/<page>.hi.md`, in
       the same PR (`tests/ci/owner-guide.test.js` checks their spec IDs, en = hi).
+- [ ] Changed a behavior → updated its `B-*` entries in `docs/behavior/` in the same PR
+      (`Decided` only with the owner's recorded choice, else `As built`).
 
 ---
 
