@@ -8046,10 +8046,6 @@ tr.bill-check-line .bill-check-msg {
   gap: var(--sp-3);
 }
 
-.exp-actions > .btn-icon {
-  flex: none;
-}
-
 .exp-actions {
   display: flex;
   gap: var(--sp-3);
@@ -8058,6 +8054,10 @@ tr.bill-check-line .bill-check-msg {
 
 .exp-actions > .btn {
   flex: 1;
+}
+
+.exp-actions > .btn-icon {
+  flex: none;
 }
 
 .exp-totals {

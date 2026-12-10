@@ -197,16 +197,21 @@ describe('Expenses page: search, templates and totals (#90)', () => {
         expect(sheet.classList.contains('active')).toBe(false);
     });
 
-    test('a role that may only add personal expenses gets the Personal form alone, without the personal list', () => {
+    test('Personal follows "Add own personal expenses": the form without the personal list, or no Personal at all', () => {
         const prev = [AppState.userRole, AppState.settings];
         AppState.userRole = 'staff';
-        AppState.settings = { ...(AppState.settings || {}), roleAccess: { staff: { expenses: false, personalAdd: true } } };
+        const tab = document.getElementById('personalExpenseTab');
+        const section = document.getElementById('personalExpenseSection');
         try {
+            AppState.settings = { ...(prev[1] || {}), roleAccess: { staff: { personalAdd: true, personalExpenses: false } } };
             ExpensesManager.prepareExpenseForms();
-            expect(document.getElementById('businessExpenseTab').hidden).toBe(true);
-            expect(document.getElementById('personalExpenseTab').hidden).toBe(false);
-            expect(document.getElementById('personalExpenseSection').hidden).toBe(false);
+            ExpensesManager.filterExpenseTab('personal');
+            expect([tab.hidden, section.hidden]).toEqual([false, false]);
+            expect(document.getElementById('personalExpenseInline').closest('[data-perm]')).toBeNull();
             expect(document.getElementById('personalExpenseHistoryList').closest('[data-perm]').dataset.perm).toBe('personalExpenses');
+            AppState.settings = { ...(prev[1] || {}), roleAccess: { staff: { personalAdd: false, personalExpenses: false } } };
+            ExpensesManager.prepareExpenseForms();
+            expect([tab.hidden, section.hidden, document.getElementById('businessExpenseSection').hidden]).toEqual([true, true, false]);
         } finally {
             [AppState.userRole, AppState.settings] = prev;
             ExpensesManager.prepareExpenseForms();

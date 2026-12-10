@@ -326,18 +326,14 @@ export class ExpensesManager {
     }
 
     /**
-     * Who adds which expenses on this page: Business with the Expenses page, Personal with "Add own personal
-     * expenses" (D-068); the personal list only for roles that see everyone's. A role that may only add personal
-     * expenses gets the Personal form alone.
+     * The Personal form follows "Add own personal expenses" (D-068, D-085), not "See personal expenses": a role that
+     * may add its own gets the form here; the personal list (`data-perm="personalExpenses"`) stays hidden from it.
      */
     static applyAddRoles() {
-        const raw = AppState.settings?.roleAccess;
-        const personal = canAddPersonalExpenses(AppState.userRole, raw);
-        const business = canOpenTab('expenses', AppState.userRole, raw);
-        const tabs = { business: document.getElementById('businessExpenseTab'), personal: document.getElementById('personalExpenseTab') };
-        if (tabs.personal) tabs.personal.hidden = !personal;
-        if (tabs.business) tabs.business.hidden = !business;
-        if (!business && personal && document.getElementById('personalExpenseSection')?.hidden) this.filterExpenseTab('personal');
+        const personal = canAddPersonalExpenses(AppState.userRole, AppState.settings?.roleAccess);
+        const tab = document.getElementById('personalExpenseTab');
+        if (tab) tab.hidden = !personal;
+        if (!personal && document.getElementById('personalExpenseSection')?.hidden === false) this.filterExpenseTab('business');
     }
 
     /**
