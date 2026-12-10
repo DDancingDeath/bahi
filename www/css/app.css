@@ -9531,6 +9531,11 @@ body:has(.tab.sale-theme.active) .dialog-actions > .btn-primary {
   flex: 0 0 5.5rem;
 }
 
+/* Room for a lakh amount (Big bill) */
+.set-toggle > .adorn.adorn-wide {
+  flex-basis: 7.5rem;
+}
+
 .set-panel .set-toggle + .setting-description {
   margin-top: calc(var(--sp-2) * -1);
 }

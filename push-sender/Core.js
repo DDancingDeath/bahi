@@ -30,7 +30,10 @@ var PushCore = (function () {
         bills_due: 'billsDue'
     };
     var BILLS_DUE = 'bills_due';
+    var BIG_BILL = 'big_bill';
     var BILL_ID_RE = /^[\w-]{1,60}$/;
+    /** Bill collection → History's bill type (utils/big-bill.js BIG_BILL_KINDS). */
+    var BIG_BILL_KINDS = { purchases: 'purchase', retailSales: 'retail', wholesaleSales: 'wholesale' };
 
     var RATE_LABELS = {
         purchase: { en: 'Purchase', hi: 'खरीद' },
@@ -178,6 +181,16 @@ var PushCore = (function () {
             if (days === 1) return { en: bill + ' due tomorrow' + due, hi: hiBill + ': कल देना है' + due, who: '' };
             return { en: bill + ' due in ' + days + ' days' + due, hi: hiBill + ': ' + days + ' दिन में देना है' + due, who: '' };
         }
+        if (type === BIG_BILL) {
+            var no = clean(n.billNo) ? clean(n.billNo) + ' · ' : '';
+            var party = clean(n.party);
+            var total = rupees(Math.round(Number(n.amount) || 0));
+            return {
+                en: 'Big bill: ' + no + (party || 'Walk-in') + ' · ' + total,
+                hi: 'बड़ा बिल: ' + no + (party || 'सीधा ग्राहक') + ' · ' + total,
+                who: who
+            };
+        }
         if (type === TEST) {
             return { en: 'Test notification: it reached this phone.', hi: 'जाँच की सूचना: इस फ़ोन तक पहुँच गई।', who: who };
         }
@@ -230,8 +243,11 @@ var PushCore = (function () {
         });
     }
 
-    /** Where a tap goes: one bill reminder opens Recurring bills at that bill (RB-13), anything else the bell. */
+    /** Where a tap goes: one bill reminder opens Recurring bills at that bill (RB-13), one big bill that bill, anything else the bell. */
     function routeOf(n) {
+        if (n && n.type === BIG_BILL && Object.prototype.hasOwnProperty.call(BIG_BILL_KINDS, n.kind) && BILL_ID_RE.test(String(n.billId || ''))) {
+            return 'bill:' + BIG_BILL_KINDS[n.kind] + ':' + n.billId;
+        }
         return n && n.type === BILLS_DUE && BILL_ID_RE.test(String(n.billId || '')) ? 'recurring:' + n.billId : 'bell';
     }
 

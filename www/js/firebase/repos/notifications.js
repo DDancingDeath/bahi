@@ -12,6 +12,9 @@ import { planNotificationDocs, newEventId, cashEventId, testNotificationDocs, bi
 import { isPermissionDenied } from '../../utils/record-permissions.js';
 import { getUsersForNotifications } from './user-profiles.js';
 import { triggerPush } from '../push-trigger.js';
+import { readBigBillSetting } from './settings.js';
+import { BIG_BILL_KINDS, bigBillDocs, bigBillSettings, crossesBigBill, mayBeBigBill } from '../../utils/big-bill.js';
+import { billTotal } from '../../utils/money.js';
 
 /**
  * Writes planned notification docs ({id, data}) with batched writes. Doc ids
@@ -31,6 +34,40 @@ const notificationFromDoc = (doc) => {
     const data = typeof doc.data === 'function' ? (doc.data({ serverTimestamps: 'estimate' }) || {}) : {};
     return { ...data, id: doc.id };
 };
+
+/**
+ * Big bill (D-087): after a bill is saved (new, or an edit from `prevTotal`), notifies the owners, and the
+ * managers when the owner chose them, once per bill (a stable event id; the rules refuse a second write
+ * of the same doc), never the person who saved it. Uses settings/app.bigBill as stored now (one read, only
+ * for a bill that could qualify). Never rejects.
+ * @param {string} collKey - 'purchases' | 'retailSales' | 'wholesaleSales'
+ * @param {Object} bill - the saved bill
+ * @param {?number} [prevTotal] - its stored total before an edit; null for a new bill
+ * @param {{readSetting?: function(): Promise<*>}} [deps]
+ * @returns {Promise<number>} docs written
+ */
+export async function notifyBigBill(collKey, bill, prevTotal = null, { readSetting = readBigBillSetting } = {}) {
+    try {
+        const uid = AppState.currentUser?.uid || '';
+        if (!uid || !BIG_BILL_KINDS[collKey] || !mayBeBigBill(bill, prevTotal)) return 0;
+        const settings = bigBillSettings(await readSetting());
+        if (!crossesBigBill(billTotal(bill), prevTotal, settings)) return 0;
+        const recipients = await getUsersForNotifications();
+        const docs = bigBillDocs({
+            collKey, bill, recipients, settings, actor: { uid, name: AppState.userName || '' },
+            stamps: { read: false, timestamp: firebase.firestore.FieldValue.serverTimestamp() }
+        });
+        if (!docs.length) return 0;
+        const ref = getDb().collection(col('notifications'));
+        const results = await Promise.allSettled(docs.map(({ id, data }) => ref.doc(id).set(data)));
+        const written = results.filter(x => x.status === 'fulfilled').length;
+        if (written) triggerPush(docs[0].data.eventKey);
+        return written;
+    } catch (error) {
+        console.warn('Big bill notification not sent:', error?.code || error?.message || error);
+        return 0;
+    }
+}
 
 /** FirebaseService methods for notifications; spread into FirebaseService (`this` is FirebaseService). */
 export const notificationMethods = {

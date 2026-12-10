@@ -1232,6 +1232,7 @@ window.app = {
             NotificationsManager.renderBadge();
         },
         setTime: (value) => PhoneNotify.setTime(value),
+        setBigBill: (field, value) => SettingsManager.saveBigBill(field, value),
         test: () => PhoneNotify.sendTest(),
         runTest: (kind) => NotifyTests.run(kind),
         refreshTestStatus: () => NotifyTests.renderStatus(true),

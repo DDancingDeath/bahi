@@ -25,6 +25,7 @@ import {
     badgeText, idsToMarkRead, prepareList, newArrivals, notificationTime, retentionCutoff
 } from '../utils/notification-format.js';
 import { formatRupees } from '../utils/money.js';
+import { BIG_BILL_TYPE } from '../utils/big-bill.js';
 import { getPendingJoins, writeOffsByOthers } from '../utils/owner-alerts.js';
 import { quotaGuard } from '../firebase/firestore-meter.js';
 import { trapFocus } from '../utils/keyboard-shortcuts.js';
@@ -39,7 +40,7 @@ const rowIcon = (type) => (type === 'rate_change' ? icon('tag')
     : type === 'item_edit' ? icon('box')
         : type === 'role_change' ? icon('user')
         : type === 'cash_open' || type === 'cash_close' ? icon('wallet')
-        : type === 'edit' ? icon('receipt') : icon('bell'));
+        : type === 'edit' || type === BIG_BILL_TYPE ? icon('receipt') : icon('bell'));
 
 /** Message for a listener / query failure. */
 export function notificationErrorMessage(error) {
@@ -413,6 +414,7 @@ const NotificationsManager = {
         if (!target?.tab || !window.app?.nav) return;
         const shown = Promise.resolve(window.app.nav.showTab(target.tab));
         if (target.tab === 'recurring' && target.billId) shown.then(() => window.app.recurring?.focus?.(target.billId));
+        if (target.bill) shown.then(() => window.app.history?.viewBill?.(`id:${target.bill.id}`, target.bill.kind));
         if (target.tab === 'items' && target.query) {
             shown.then(() => setTimeout(() => {
                 const input = document.getElementById('itemsSearchInput');

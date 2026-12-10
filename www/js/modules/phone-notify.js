@@ -25,6 +25,7 @@ import { rentalsRole } from '../ui/business-switcher.js';
 import { ManualReminders, TODAY_REMINDERS_KEY } from '../ui/manual-reminders.js';
 import { setDisclosureOpen } from '../ui/disclosure.js';
 import { PushNotify } from './push-notify.js';
+import { BigBillSetting } from '../ui/big-bill-setting.js';
 import {
     NOTIFY_PREFS_KEY, LEGACY_SYSTEM_KEY, NOTIFY_TYPES, NOTIFY_IDS, notifyPrefs, planReminders, planKey,
     ownReminderIds, udhaarSummary, webTimers, inMs, isTimeText
@@ -400,7 +401,8 @@ export const PhoneNotify = {
         const title = list.length > 1 ? t('ui.notify.bell_many', { app: name, count: list.length }) : name;
         const body = `${pickLang(d)}${d.who ? ` — ${d.who}` : ''}`;
         const one = list.length === 1 ? d.target : null;
-        const route = one?.tab === 'day-cash' ? 'cash' : one?.tab === 'recurring' && one.billId ? `recurring:${one.billId}` : 'bell';
+        const route = one?.tab === 'day-cash' ? 'cash' : one?.tab === 'recurring' && one.billId ? `recurring:${one.billId}`
+            : one?.bill ? `bill:${one.bill.kind}:${one.bill.id}` : 'bell';
         this.show({ id: NOTIFY_IDS.bell, title, body, route, tag: 'happa-bell' })
             .catch(e => console.warn('Bell notification failed:', e?.message || e));
         return true;
@@ -409,7 +411,8 @@ export const PhoneNotify = {
     /** A tap on a notification (or the browser's message about one): the page it is about. */
     route(r) {
         const bill = /^recurring:([\w-]{1,60})$/.exec(String(r || ''));
-        const page = ROUTES.has(r) || bill ? r : null;
+        const big = /^bill:(purchase|retail|wholesale):([\w-]{1,60})$/.exec(String(r || ''));
+        const page = ROUTES.has(r) || bill || big ? r : null;
         if (!page) return;
         if (!this.uid || !window.app?.nav) {
             this.pendingRoute = page;
@@ -425,6 +428,7 @@ export const PhoneNotify = {
         else if (page === 'rent') app.rentals?.open?.('rent');
         else if (page === 'backup') app.day?.openBackupCheck?.();
         else if (bill) Promise.resolve(app.nav.showTab('recurring')).then(() => app.recurring?.focus?.(bill[1]));
+        else if (big) Promise.resolve(app.nav.showTab('history')).then(() => app.history?.viewBill?.(`id:${big[2]}`, big[1]));
     },
 
     // ---------- Settings › Notifications ----------
@@ -518,6 +522,7 @@ export const PhoneNotify = {
         if (!card) return;
         const kind = this.platform();
         card.hidden = false;
+        BigBillSetting.apply();
         card.querySelectorAll('[data-notify-phone]').forEach(el => { el.hidden = !kind; });
         const tip = document.getElementById('notifPlatformTip');
         if (tip) tip.hidden = !kind;

@@ -524,9 +524,10 @@ service cloud.firestore {
     function cashNoteOk(u, d) {
       return get(/databases/$(database)/documents/$(u)/$(d.userId)).data.get('role', '') in ['owner', 'manager']
         && d.keys().hasOnly(['type', 'date', 'amount', 'difference', 'changedBy', 'changedByUserId', 'userId', 'eventKey', 'read', 'timestamp']
-          .concat(d.type == 'bills_due' ? ['billId', 'itemName', 'stage', 'days'] : []))
+          .concat(d.type == 'bills_due' ? ['billId', 'itemName', 'stage', 'days'] : d.type == 'big_bill' ? ['billId', 'kind', 'billNo', 'party'] : []))
         && d.date is string && d.amount is number && d.get('difference', 0) is number && d.get('stage', 'soon') in ['soon', 'overdue'] && d.get('days', 0) is int
-        && (d.type != 'bills_due' || rbOn(u) && get(dp(u, 'recurringBills', d.billId)).data.name == d.itemName);
+        && (d.type != 'bills_due' || rbOn(u) && get(dp(u, 'recurringBills', d.billId)).data.name == d.itemName)
+        && (d.type != 'big_bill' || d.kind in ['purchases', 'retailSales', 'wholesaleSales'] && exists(dp(u, d.kind, d.billId)));
     }
 
     function testNoteOk(u, d) {
@@ -1772,32 +1773,31 @@ service cloud.firestore {
       }
       function validNotificationCreate(u, docId) {
         let d = request.resource.data;
-        return (d.get('type', '') in ['cash_open', 'cash_close', 'bills_due'] || (isManagerIn(u)
-          && d.keys().hasOnly(['type', 'action', 'fields', 'itemId', 'itemName', 'itemHindiName',
-                               'rateType', 'rateTypeLabel', 'oldRate', 'newRate', 'newRole',
-                               'changedBy', 'changedByUserId', 'userId', 'eventKey', 'read', 'timestamp'])))
-          && d.get('changedByUserId', null) == request.auth.uid
-          && d.get('userId', null) is string && d.userId.size() > 0 && (d.userId != request.auth.uid || d.type in ['test', 'bills_due'])
-          && d.get('eventKey', null) is string && docId == d.eventKey + '_' + d.userId
-          && d.get('read', null) == false
-          && d.get('timestamp', null) == request.time
-          && d.get('changedBy', '') is string
-          && (d.get('itemId', null) == null || d.itemId is string)
-          && d.get('itemName', '') is string
-          && d.get('itemHindiName', '') is string
-          && (d.get('type', null) == 'rate_change'
-              ? d.get('rateType', null) in ['purchase', 'sale', 'wholesale']
-                && d.get('rateTypeLabel', '') is string
-                && rateValueOk(d, 'oldRate') && rateValueOk(d, 'newRate')
-                && !d.keys().hasAny(['action', 'fields'])
-              : d.get('type', null) == 'role_change' ? roleNoteOk(u, d)
-              : d.type in ['cash_open', 'cash_close', 'bills_due'] ? cashNoteOk(u, d)
-              : d.type == 'test' ? testNoteOk(u, d)
-              : d.get('type', null) == 'item_edit'
-                && d.get('action', null) in ['added', 'updated']
-                && d.get('fields', []) is list
-                && d.get('fields', []).hasOnly(['name', 'hindiName', 'contactPerson'])
-                && !d.keys().hasAny(['rateType', 'rateTypeLabel', 'oldRate', 'newRate']));
+        return (d.get('type', '') in ['cash_open', 'cash_close', 'bills_due', 'big_bill'] || (isManagerIn(u)
+        && d.keys().hasOnly(['type', 'action', 'fields', 'itemId', 'itemName', 'itemHindiName', 'rateType', 'rateTypeLabel',
+          'oldRate', 'newRate', 'newRole', 'changedBy', 'changedByUserId', 'userId', 'eventKey', 'read', 'timestamp'])))
+        && d.changedByUserId == request.auth.uid
+        && d.userId is string && d.userId.size() > 0 && (d.userId != request.auth.uid || d.type in ['test', 'bills_due'])
+        && d.eventKey is string && docId == d.eventKey + '_' + d.userId
+        && d.read == false
+        && d.timestamp == request.time
+        && d.get('changedBy', '') is string
+        && (d.get('itemId', null) == null || d.itemId is string)
+        && d.get('itemName', '') is string
+        && d.get('itemHindiName', '') is string
+        && (d.type == 'rate_change'
+            ? d.rateType in ['purchase', 'sale', 'wholesale']
+              && d.get('rateTypeLabel', '') is string
+              && rateValueOk(d, 'oldRate') && rateValueOk(d, 'newRate')
+              && !d.keys().hasAny(['action', 'fields'])
+            : d.type == 'role_change' ? roleNoteOk(u, d)
+            : d.type in ['cash_open', 'cash_close', 'bills_due', 'big_bill'] ? cashNoteOk(u, d)
+            : d.type == 'test' ? testNoteOk(u, d)
+            : d.type == 'item_edit'
+              && d.action in ['added', 'updated']
+              && d.get('fields', []) is list
+              && d.get('fields', []).hasOnly(['name', 'hindiName', 'contactPerson'])
+              && !d.keys().hasAny(['rateType', 'rateTypeLabel', 'oldRate', 'newRate']));
       }
       allow get: if businessAccess(collection) && shopOn(collection)
         && canReadRecord(baseName(collection), usersOf(collection), docId, true);

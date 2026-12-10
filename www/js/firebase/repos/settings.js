@@ -24,6 +24,21 @@ export function forgetAppSettings() {
 }
 
 /**
+ * settings/app.bigBill as stored now (one read), so a change the owner just made applies to the next
+ * bill on every phone (D-087); offline or refused: the copy read at start-up. Never rejects.
+ * @returns {Promise<*>} the raw `bigBill` value (utils/big-bill.js bigBillSettings)
+ */
+export async function readBigBillSetting() {
+    try {
+        const snap = await getWithRetry(getDb().collection(col('settings')).doc('app'), 'Big bill setting', { attempts: 1, timeoutMs: 6000 });
+        return snap.exists ? (snap.data() || {}).bigBill : undefined;
+    } catch (_) {
+        const data = appSettingsPromise ? await appSettingsPromise.catch(() => null) : null;
+        return data?.bigBill;
+    }
+}
+
+/**
  * Saves one section of settings/app (#113): a transaction that refuses it (code
  * 'changed-elsewhere') when another phone saved the same section since this phone
  * read settings/app (its `<section>UpdatedAt` stamp moved), so a stale form can't
@@ -275,6 +290,21 @@ export const settingsMethods = {
             roleAccessUpdatedBy: AppState.currentUser?.uid || 'unknown'
         };
         await saveSettingsSection(this, fields, 'roleAccessUpdatedAt', opts);
+    },
+
+    /**
+     * Big bill notifications (D-087): settings/app.bigBill { on, amount, managers }. Owner only (firestore.rules:
+     * managers may not write this field).
+     * @param {{on: boolean, amount: number, managers: boolean}} bigBill
+     * @returns {Promise<void>}
+     */
+    async saveBigBillSettings({ on, amount, managers }, opts) {
+        const fields = {
+            bigBill: { on: on === true, amount: Number(amount), managers: managers === true },
+            bigBillUpdatedAt: Date.now(),
+            bigBillUpdatedBy: AppState.currentUser?.uid || 'unknown'
+        };
+        await saveSettingsSection(this, fields, 'bigBillUpdatedAt', opts);
     },
 
     /**

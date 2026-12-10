@@ -13,7 +13,9 @@ import { changedFields } from '../utils/audit-changes.js';
 import { PrinterService, loadReceiptDrawing } from '../services/printer.js';
 import { Helpers } from '../utils/helpers.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
-import { LABOUR_PACKAGE_KG_MAX, LABOUR_PACKAGE_KG_MIN, moneyText, normalizeLabourSettings, normalizePackageKg } from '../utils/money.js';
+import { LABOUR_PACKAGE_KG_MAX, LABOUR_PACKAGE_KG_MIN, formatRupees, moneyText, normalizeLabourSettings, normalizePackageKg } from '../utils/money.js';
+import { BIG_BILL_MIN, parseBigBillAmount } from '../utils/big-bill.js';
+import { BigBillSetting } from '../ui/big-bill-setting.js';
 import { DEFAULT_THRESHOLDS, normalizeThresholds } from '../utils/bill-checks.js';
 import { IGNORE_DIFF_MAX } from '../utils/calc/billing.js';
 import { CHANGED_ELSEWHERE, NEEDS_INTERNET, writeErrorKey } from '../utils/write-conflict.js';
@@ -483,6 +485,8 @@ export class SettingsManager {
         showShopName();
         // Photo of weights (#374): the owner's switch for every phone, off unless set
         PhotoWeights.setShared(appSettings?.photoWeights);
+        // Big bill notifications: the owner's setting (D-087)
+        BigBillSetting.setShared(appSettings?.bigBill);
         // AI answers in Ask: the owner's switch for every phone (D-033)
         AskAiSetting.setShared(appSettings?.askAi);
         storeLocalSettings();
@@ -667,6 +671,51 @@ export class SettingsManager {
             UIManager.showToast(t(messageKey));
             PhotoWeights.setShared(previous);
             await this.afterRefusedSave(error, () => PhotoWeights.setShared(previous));
+            return false;
+        }
+    }
+
+    /**
+     * Big bill (D-087): the owner's switch, amount and "managers too", for every phone.
+     * @param {'on'|'amount'|'managers'} field
+     * @param {*} value - checked, or the typed amount
+     * @returns {Promise<boolean>} true when saved
+     */
+    static async saveBigBill(field, value) {
+        const previous = BigBillSetting.shared();
+        if (AppState.userRole !== 'owner') {
+            BigBillSetting.apply();
+            return false;
+        }
+        const next = { ...previous };
+        if (field === 'amount') {
+            const amount = parseBigBillAmount(value);
+            if (amount === null) {
+                UIManager.showToast(t('msg.notify.big_bill_amount', { min: formatRupees(BIG_BILL_MIN) }));
+                BigBillSetting.apply();
+                return false;
+            }
+            next.amount = amount;
+        } else if (field === 'on' || field === 'managers') {
+            next[field] = value === true;
+        } else {
+            return false;
+        }
+        if (next[field] === previous[field]) {
+            BigBillSetting.apply();
+            return true;
+        }
+        BigBillSetting.setShared(next);
+        try {
+            await FirebaseService.saveBigBillSettings(next);
+            noteSettingsChange('big_bill', previous, next);
+            UIManager.showToast(t('msg.admin.settings_saved_everyone'));
+            return true;
+        } catch (error) {
+            console.error('Saving Big bill failed:', error);
+            UIManager.showToast(t(writeErrorKey(error, 'msg.admin.not_saved_everyone_check_internet')));
+            BigBillSetting.setShared(previous);
+            await this.afterRefusedSave(error, () => BigBillSetting.setShared(previous));
             return false;
         }
     }
