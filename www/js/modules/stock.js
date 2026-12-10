@@ -351,6 +351,20 @@ export class StockManager {
         chip.setAttribute('aria-expanded', String(open));
         box.hidden = !open;
     }
+
+    /**
+     * Opens Needs attention and keeps it open on this device (Money › Profit's "Fix on Stock ›", D-099). Remembered first,
+     * so a render still on its way opens it too.
+     */
+    static openAttention() {
+        setDisclosureOpen(ATTENTION_KEY, true);
+        const box = document.getElementById('stockAttention');
+        const chip = document.getElementById('stockAttnToggle');
+        if (!box || !chip || chip.hidden) return;
+        chip.setAttribute('aria-expanded', 'true');
+        box.hidden = false;
+    }
+
     /**
      * Owner/manager: the low-stock level of one item (#146). Blank = the default
      * level, 0 = never alert. Needs the internet (an item write).

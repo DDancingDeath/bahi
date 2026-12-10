@@ -13,16 +13,19 @@ import { Helpers } from '../utils/helpers.js';
 const esc = (/** @type {*} */ s) => Helpers.escapeHtml(String(s ?? ''));
 
 /**
- * @param {string} text plain text (escaped here); empty gives ''
- * @param {{label?: string}} [o] label: the ⓘ's accessible name (default "More info")
+ * @param {string} text plain text (escaped here); empty (and no `lead`) gives ''
+ * @param {{label?: string, lead?: string}} [o] label: the ⓘ's accessible name (default "More info"); lead: HTML the
+ *   caller has escaped, shown before the text (the text then goes in its own paragraph)
  * @returns {string}
  */
 export function infoTipHtml(text, o = {}) {
-    if (!String(text ?? '').trim()) return '';
+    const plain = String(text ?? '').trim() ? esc(text) : '';
+    const lead = o.lead || '';
+    if (!plain && !lead) return '';
     const label = o.label || t('ui.common.more_info');
     return '<details class="menu info-tip">'
         + `<summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="${esc(label)}" title="${esc(label)}">${icon('info', 'i-sm')}</summary>`
-        + `<div class="panel menu-list info-pop" role="note">${esc(text)}</div></details>`;
+        + `<div class="panel menu-list info-pop" role="note">${lead}${lead && plain ? `<p>${plain}</p>` : plain}</div></details>`;
 }
 
 /**

@@ -53,11 +53,12 @@ export function takeawayHtml(list) {
 /**
  * Takeaways as one ⓘ (Spending, owner 8 Dec: no sentences above the categories); '' when there are none.
  * @param {Array<{key: string, params?: Object}>} list
+ * @param {string} [lead] HTML (escaped by the caller) shown first in the ⓘ, e.g. Profit's sold-beyond-stock note (D-099)
  * @returns {string}
  */
-export function takeawayTipHtml(list) {
+export function takeawayTipHtml(list, lead = '') {
     const text = (list || []).map(x => screenMinus(t(x.key, takeawayParams(x.params)))).join(' ');
-    return text ? infoTipHtml(text) : '';
+    return infoTipHtml(text, { lead });
 }
 
 /**
