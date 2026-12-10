@@ -3,7 +3,7 @@
  * Provides offline functionality and caching
  */
 
-const CACHE_NAME = 'happa-v878';
+const CACHE_NAME = 'happa-v879';
 // Generated/verified by scripts/check-sw-assets.js (npm run check:sw).
 // Every entry must exist: a 404 here used to make the whole precache fail.
 const STATIC_ASSETS = [
@@ -164,6 +164,7 @@ const STATIC_ASSETS = [
     '/js/ui/app-lock.js',
     '/js/ui/sync-sheet.js',
     '/js/ui/boot-splash.js',
+    '/js/utils/start-profile.js',
     '/js/ui/theme.js',
     '/js/ui/icons.js',
     '/js/ui/disclosure.js',
@@ -413,22 +414,24 @@ const LAZY_ASSETS = [
 ];
 
 /**
- * Install event - cache static assets
+ * Fetches every app file into this version's cache, over any copy already there.
+ * Each asset on its own so one failing URL can't abort the whole precache (cache.addAll is
+ * all-or-nothing); cache:'reload' bypasses the HTTP cache so stale copies are never stored.
  */
+function precacheAll() {
+    return caches.open(CACHE_NAME)
+        .then((cache) => {
+            console.log('[SW] Caching static assets');
+            return Promise.all([...STATIC_ASSETS, ...LAZY_ASSETS].map((url) =>
+                cache.add(new Request(url, { cache: 'reload' }))
+                    .catch((error) => console.warn('[SW] Failed to precache', url, error))
+            ));
+        });
+}
+
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches.open(CACHE_NAME)
-            .then((cache) => {
-                console.log('[SW] Caching static assets');
-                // Cache each asset individually so one failing URL can't abort
-                // the whole precache (cache.addAll is all-or-nothing).
-                // cache:'reload' bypasses the HTTP cache so a new SW version
-                // doesn't precache stale copies.
-                return Promise.all([...STATIC_ASSETS, ...LAZY_ASSETS].map((url) =>
-                    cache.add(new Request(url, { cache: 'reload' }))
-                        .catch((error) => console.warn('[SW] Failed to precache', url, error))
-                ));
-            })
+        precacheAll()
             .then(() => self.skipWaiting())
             .catch((error) => {
                 console.error('[SW] Failed to cache:', error);
@@ -444,6 +447,13 @@ self.addEventListener('install', (event) => {
 self.addEventListener('message', (event) => {
     if (event.data && event.data.type === 'SKIP_WAITING') {
         self.skipWaiting();
+    }
+    // Try again on a start that failed twice (js/boot/boot-splash.js, D-097): fetch every app file
+    // again over the cached copies (nothing is deleted first, so the app still opens offline), then
+    // tell the page.
+    if (event.data && event.data.type === 'REFRESH_APP_FILES') {
+        const reply = () => event.source && event.source.postMessage({ type: 'APP_FILES_REFRESHED' });
+        event.waitUntil(precacheAll().catch((error) => console.warn('[SW] Refresh failed:', error)).then(reply));
     }
 });
 

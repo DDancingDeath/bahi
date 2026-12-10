@@ -459,6 +459,15 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
 Money and weight figures use `tabular-nums`. New CSS adds no uppercase and no letter-spacing that
 can reach Hindi text (a few older table headers still do; they go with their screens).
 
+**Start-up screen** (`#bootSplash`, D-097): inline in `index.html`, painted before `app.css`, so its
+`<style>` uses tokens with fallbacks (`var(--bg, Canvas)`, `var(--brand-corner, var(--bs-corner))`;
+hex only in its own `--bs-*` properties). The logo is the favicon drawn inline: a pale page turns
+over the B (`.boot-splash-sheet`, `scaleX` 1 → −1) while the green corner folds (`.boot-splash-corner`),
+2.4 s; a 3 px `.boot-splash-bar` fills toward 90 % over 14 s and the screen is simply removed when the
+app is drawn. CSS only, no images or libraries; `prefers-reduced-motion` stops both and hides the bar.
+Its text (the step, a changing line, the slow / offline / failed note, Try again) comes from
+`js/boot/boot-splash.js` in the saved language.
+
 ## 4. Icons
 
 Line icons on a 24 grid, 1.75 stroke, `currentColor`, from the sprite at the top of

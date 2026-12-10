@@ -44,6 +44,29 @@ test('install caches the lazy files into the new cache too; one failing never bl
     expect(self.skipWaiting).toHaveBeenCalled();
 });
 
+test('Try again (D-097): the worker fetches every app file again over its cache, deletes nothing, then tells the page', async () => {
+    const handlers = {};
+    const added = [];
+    const cache = { add: jest.fn(async (req) => { added.push(req.url); }), delete: jest.fn() };
+    const deleteCache = jest.fn();
+    const self = { addEventListener: (name, fn) => { handlers[name] = fn; }, skipWaiting: jest.fn(), clients: { claim: jest.fn() } };
+    vm.runInNewContext(fs.readFileSync(SW, 'utf8'), {
+        self, URL, Request: class { constructor(url, opts) { this.url = url; this.opts = opts; } },
+        caches: { open: async () => cache, keys: async () => [], delete: deleteCache },
+        console: { log() {}, warn() {}, error() {} }
+    });
+    const source = { postMessage: jest.fn() };
+    let done;
+    handlers.message({ data: { type: 'REFRESH_APP_FILES' }, source, waitUntil: (p) => { done = p; } });
+    await done;
+    expect(added).toEqual(expect.arrayContaining([...readStaticAssets(), ...readLazyAssets()]));
+    expect(cache.add.mock.calls.every(([req]) => req.opts.cache === 'reload')).toBe(true);
+    expect(deleteCache).not.toHaveBeenCalled();
+    expect(cache.delete).not.toHaveBeenCalled();
+    expect(self.skipWaiting).not.toHaveBeenCalled();
+    expect(source.postMessage).toHaveBeenCalledWith({ type: 'APP_FILES_REFRESHED' });
+});
+
 describe('rentals.js lazy files', () => {
     const load = (factory) => {
         jest.resetModules();

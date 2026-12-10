@@ -16,15 +16,36 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#667eea">
-    <script src="js/boot/capture-install-prompt.js?v=20261211q"></script>
+    <script src="js/boot/capture-install-prompt.js?v=20261211r"></script>
     
     <!-- Preconnect to origins needed during startup -->
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
 
-    <!-- Start-up screen (U-25): painted before the big stylesheet arrives, so a slow first open is never a blank page.
-         Tokens with fallbacks: variables.css is not loaded yet. -->
-    <style>.boot-splash{position:fixed;inset:0;z-index:calc(var(--z-modal, 20000) + 1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-3, 12px);padding:var(--sp-6, 24px);background:var(--bg, Canvas);color:var(--ink, CanvasText);font-family:var(--font-ui, system-ui, sans-serif);font-size:var(--fs-body, 16px);text-align:center}.boot-splash p{margin:0;max-width:20em}.boot-splash-name{font-size:var(--fs-title, 20px);font-weight:var(--w-strong, 600)}.boot-splash-slow{color:var(--ink-2, GrayText)}.boot-splash-retry{min-height:var(--control-h, 44px);padding:0 var(--sp-5, 20px);border:1px solid currentColor;border-radius:var(--r-control, 8px);background:none;color:inherit;font:inherit}.boot-splash [hidden]{display:none}:root{color-scheme:light dark}</style>
+    <!-- Start-up screen (U-25, D-097): painted before the big stylesheet arrives, so a slow first open is never a blank page.
+         Tokens with fallbacks: variables.css is not loaded yet; until it arrives the fallbacks follow the phone's light / dark setting.
+         CSS only: a page of the Bahi turns over the logo and a thin bar fills toward 90 % while the app opens; still with reduced motion. -->
+    <style>
+.boot-splash{--bs-corner:#89b284;--bs-paper:#fff;position:fixed;inset:0;z-index:calc(var(--z-modal, 20000) + 1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-3, 12px);padding:var(--sp-6, 24px);background:var(--bg, Canvas);color:var(--ink, CanvasText);font-family:var(--font-ui, system-ui, sans-serif);font-size:var(--fs-body, 16px);text-align:center}
+.boot-splash p{margin:0;max-width:20em}
+.boot-splash-logo{width:72px;height:72px;border-radius:var(--r-sheet, 16px);box-shadow:var(--brand-tile-ring, none)}
+.boot-splash-sheet{fill:var(--brand-ink, var(--bs-paper));opacity:0;transform-box:fill-box;transform-origin:0 50%;animation:boot-splash-turn 2.4s ease-in-out infinite}
+.boot-splash-corner{fill:var(--brand-corner, var(--bs-corner));transform-box:fill-box;transform-origin:0 0;animation:boot-splash-fold 2.4s ease-in-out infinite}
+.boot-splash-name{font-size:var(--fs-title, 20px);font-weight:var(--w-strong, 600)}
+.boot-splash-bar{width:144px;height:3px;border-radius:var(--r-2xs, 2px);overflow:hidden;background:var(--line, GrayText)}
+.boot-splash-bar i{display:block;height:100%;background:var(--brand-corner, var(--bs-corner));transform:scaleX(.04);transform-origin:0 50%;animation:boot-splash-fill 14s cubic-bezier(.15,.7,.25,1) forwards}
+.boot-splash-line,.boot-splash-slow{color:var(--ink-2, GrayText);font-size:var(--fs-small, 14px)}
+.boot-splash-line{min-height:1.5em}
+.boot-splash-retry{min-height:var(--control-h, 44px);padding:0 var(--sp-5, 20px);border:1px solid currentColor;border-radius:var(--r-control, 8px);background:none;color:inherit;font:inherit}
+.boot-splash [hidden]{display:none}
+.boot-splash[data-boot-state="failed"] .boot-splash-bar,.boot-splash[data-boot-state="offline"] .boot-splash-bar{visibility:hidden}
+.boot-splash[data-boot-state="failed"] *,.boot-splash[data-boot-state="offline"] *{animation-play-state:paused}
+@keyframes boot-splash-turn{0%,12%{transform:scaleX(1);opacity:0}24%,70%{opacity:.3}88%,100%{transform:scaleX(-1);opacity:0}}
+@keyframes boot-splash-fold{0%,100%{transform:scale(1)}45%{transform:scale(1.6)}}
+@keyframes boot-splash-fill{to{transform:scaleX(.9)}}
+@media (prefers-reduced-motion: reduce){.boot-splash *{animation:none}.boot-splash-bar{display:none}}
+:root{color-scheme:light dark}
+    </style>
 
     <!-- Firebase SDK (deferred: deferred classic scripts and module scripts run
          in document order after parsing, so firebaseConfig.js and js/main.js
@@ -64,16 +85,18 @@
          keep it on one line; its sha256 is in the CSP's script-src (firebase.json, security-headers.test.js). -->
     <script id="themeBoot">try{var s=localStorage,d=document.documentElement,o=s.getItem('darkMode'),t=s.getItem('happa.theme')||'modern',f=s.getItem('happa.themeFallback')===t,a=s.getItem('happa.appearance')||(o==='true'?'dark':o==='false'||s.getItem('aadhat.itemNamesFollowLang')!==null?'light':'system'),m=!f&&s.getItem('happa.themeKind')==='dark'||a==='dark'||a==='system'&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',c=s.getItem('happa.bar.'+m),e=document.querySelector('meta[name="theme-color"]');d.setAttribute('data-theme',t);d.setAttribute('data-appearance',a);d.setAttribute('data-mode',m);if(e&&!f&&/^#[0-9a-f]{6}$/i.test(c))e.setAttribute('content',c)}catch(x){}</script>
     <div id="bootSplash" class="boot-splash" role="status" aria-live="polite">
-        <img src="icons/favicon.svg" alt="" width="64" height="64">
+        <svg class="boot-splash-logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><defs><linearGradient id="bootSplashTile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26262F"/><stop offset="1" stop-color="#16161D"/></linearGradient><mask id="bootSplashB" maskUnits="userSpaceOnUse" x="-5" y="-5" width="24" height="32"><rect x="-5" y="-5" width="24" height="32" fill="black"/><path d="M0 0 H13 V7.5 A5.5 5.5 0 0 1 7.5 13 H0 Z M0 10 H8 A6 6 0 0 1 8 22 H0 Z" fill="white"/><path d="M4 3 H9 V8 A2 2 0 0 1 7 10 H4 Z M4 13 H7 A3 3 0 0 1 7 19 H4 Z M8 -1 H14 V5 Z" fill="black"/></mask></defs><rect width="32" height="32" rx="7" fill="url(#bootSplashTile)"/><g transform="translate(9 5)"><rect x="-5" y="-5" width="24" height="32" fill="#FFFFFF" mask="url(#bootSplashB)"/><path class="boot-splash-corner" d="M9 0 L13 4 L9 4 Z"/></g><rect class="boot-splash-sheet" x="16" y="4" width="11" height="24" rx="1.5"/></svg>
         <p class="boot-splash-name" data-i18n="ui.app.name">Bahi</p>
+        <div class="boot-splash-bar" aria-hidden="true"><i></i></div>
         <p data-boot-text data-i18n="ui.boot.loading">Loading…</p>
-        <p class="boot-splash-slow" data-boot-slow hidden data-i18n="ui.boot.slow">Slow internet. Keep this page open, it is still loading.</p>
+        <p class="boot-splash-line" data-boot-line aria-hidden="true"></p>
+        <p class="boot-splash-slow" data-boot-slow hidden></p>
         <button type="button" class="boot-splash-retry" data-boot-retry hidden data-i18n="ui.boot.retry">Try again</button>
     </div>
-    <script async src="js/boot/boot-splash.js?v=20261211q"></script>
+    <script async src="js/boot/boot-splash.js?v=20261211r"></script>
     <!-- Styles: one file, joined from the list in styles.css (npm run build:css, #66). In the body, after the start-up
          screen, so that screen paints while this large file is still loading (U-25). -->
-    <link rel="stylesheet" href="css/app.css?v=20261211q">
+    <link rel="stylesheet" href="css/app.css?v=20261211r">
 
     <!-- All HTML content is dynamically loaded from templates/ directory -->
     <!-- See templates/*.html for all readable HTML templates -->
@@ -82,11 +105,11 @@
     <script defer src="firebaseConfig.js"></script>
     
     <!-- Service worker registration + auto-reload on a new version -->
-    <script defer src="js/boot/sw-register.js?v=20261211q"></script>
+    <script defer src="js/boot/sw-register.js?v=20261211r"></script>
     
     <!-- ES6 Modular Architecture (loads and injects all templates) -->
-    <script type="module" src="js/main.js?v=20261211q"></script>
-    <script type="module" src="js/utils/keyboard-shortcuts.js?v=20261211q"></script>
+    <script type="module" src="js/main.js?v=20261211r"></script>
+    <script type="module" src="js/utils/keyboard-shortcuts.js?v=20261211r"></script>
 
 </body>
 </html>
