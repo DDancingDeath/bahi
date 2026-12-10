@@ -29,7 +29,12 @@ export const RATE_KIND_PERMISSIONS = Object.freeze({ purchase: 'purchaseRates', 
 export const COST_PERMISSIONS = ['profit', 'stockValue'];
 /** Managers only: may edit the Aadhat settings (Settings › Aadhat; firestore.rules check it on settings/app). */
 export const SETTINGS_PERMISSIONS = ['shopSettings'];
-export const SWITCH_PERMISSIONS = [...PAGE_PERMISSIONS, ...SECTION_PERMISSIONS, ...RATE_PERMISSIONS, ...SETTINGS_PERMISSIONS];
+/**
+ * The two business areas (D-086), the role's defaults for new people: Aadhat (the shop's pages) and Rentals.
+ * A person's own choice (users/{uid}.aadhat, users/{uid}.rentRole) wins; see personAreas.
+ */
+export const AREA_PERMISSIONS = ['aadhat', 'rentals'];
+export const SWITCH_PERMISSIONS = [...AREA_PERMISSIONS, ...PAGE_PERMISSIONS, ...SECTION_PERMISSIONS, ...RATE_PERMISSIONS, ...SETTINGS_PERMISSIONS];
 
 /**
  * Personal expenses are off for managers and members unless the owner turned them on (#98).
@@ -71,6 +76,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const ROLE_ACCESS_DEFAULTS = Object.freeze({
     manager: Object.freeze({
+        aadhat: true, rentals: false, crew: false,
         dues: true, expenses: true, stock: true, ask: true,
         finance: true, reports: true, analytics: true, wholesale: true, recurringBills: true,
         personalExpenses: false, personalAdd: true, profit: true, stockValue: true, oldCashSessions: true, contacts: true,
@@ -79,6 +85,7 @@ export const ROLE_ACCESS_DEFAULTS = Object.freeze({
         historyDays: 0, editDays: DEFAULT_EDIT_DAYS
     }),
     staff: Object.freeze({
+        aadhat: true, rentals: false, crew: false,
         dues: true, expenses: true, stock: true, ask: true,
         finance: false, reports: false, analytics: false, wholesale: false,
         // Members pay the regular bills (#437)
@@ -179,6 +186,38 @@ export function normalizeRoleAccess(raw) {
     }
     return /** @type {{manager: RoleAccess, staff: RoleAccess}} */ (out);
 }
+
+/**
+ * Access of one role. Owner: everything, no edit limit. Unknown roles get the member defaults.
+ * @param {string} role
+ * @param {*} raw - settings/app.roleAccess
+ * @returns {RoleAccess}
+ */
+/**
+ * A person's areas (D-086; firestore.rules shopOn and rentRoleOf do the same): Aadhat on or off, and their Rentals role.
+ * Their own choice wins (users/{uid}.aadhat; users/{uid}.rentRole, null = Rentals off); without one, the role's
+ * defaults (roleAccess.<role>.aadhat, .rentals). The owner has both; a person with no shop role only their Rentals role.
+ * @param {string} role
+ * @param {?{aadhat?: *, rentRole?: *, hasRentRole?: boolean}} profile - hasRentRole: the profile has a rentRole field (even null)
+ * @param {*} [raw]
+ * @returns {{aadhat: boolean, rentals: ?string}}
+ */
+export function personAreas(role, profile, raw) {
+    if (role === 'owner') return { aadhat: true, rentals: 'owner' };
+    const p = profile && typeof profile === 'object' ? profile : {};
+    const own = ['manager', 'member'].includes(p.rentRole) ? p.rentRole : null;
+    if (role !== 'manager' && role !== 'staff') return { aadhat: false, rentals: own };
+    const aadhat = typeof p.aadhat === 'boolean' ? p.aadhat : can(role, 'aadhat', raw);
+    const fromRole = can(role, 'rentals', raw) ? (role === 'manager' ? 'manager' : 'member') : null;
+    return { aadhat, rentals: own || (p.hasRentRole ? null : fromRole) };
+}
+
+/**
+ * The Rentals role a person gets when their Rentals is switched on: their shop role's level.
+ * @param {string} role
+ * @returns {'manager'|'member'}
+ */
+export const rentRoleFor = (role) => (role === 'manager' ? 'manager' : 'member');
 
 /**
  * Access of one role. Owner: everything, no edit limit. Unknown roles get the member defaults.

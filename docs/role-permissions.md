@@ -33,6 +33,9 @@ setting is missing or invalid.
 
 | id | English | हिंदी | Manager default | Member default | Enforced |
 |---|---|---|---|---|---|
+| `aadhat` | Aadhat (D-086): the shop's pages; the role's default for new people (each person's own `users/{uid}.aadhat` wins) | आढ़त | on | on | client + **rules** (`shopOn`: business get, list, create) |
+| `rentals` | Rentals (D-086): the role's default for new people (each person's own `users/{uid}.rentRole` wins; `null` = off) | किराया | off | off | client + **rules** (`rentRoleOf`) |
+| `crew` | Crew page (D-086): see the crew, add and edit members, record pay with its Salaries expense; deleting a member and voiding a salary expense stay the owner's | दल पेज | off | off | client + **rules** (`crewOn`) |
 | `dues` | Dues page (D-079) | बकाया पेज | on | on | client |
 | `expenses` | Expenses page (D-079) | खर्च पेज | on | on | client |
 | `stock` | Stock page (D-079) | स्टॉक पेज | on | on | client |
@@ -122,6 +125,12 @@ setting is missing or invalid.
   read (client-only gating). The exception is withdrawals: the rules let a role read them only
   while Money, Statements or Insights is on for it, so turning one of those on also opens
   withdrawals in the rules (see "Server-side read rules").
+
+## Aadhat and Rentals per person (D-086)
+
+- Each person has Aadhat on or off and Rentals on or off: chosen when the owner approves them (Settings › Team: Role, Aadhat, Rentals, filled from the role's defaults) and changed on their row in Settings › Team › Aadhat and Rentals, saved at once. One of the two stays on. The role-level switches at the top of Roles & access are the defaults for people without their own choice.
+- Stored on the profile: `aadhat` (bool) and `rentRole` ('manager' | 'member' at the Aadhat role's level, or `null` = off). A profile with no `rentRole` field follows the role's Rentals default.
+- Aadhat off: the app reads no shop data and opens Rentals; only Rentals and Settings are in the menu; any other route goes to Settings (`ui/person-areas.js`, `navigation.js` refusal). The rules refuse business reads and creates (`shopOn`). Rentals off: no business switch and no Rentals pages; the rules refuse rent_* (`rentRoleOf`).
 
 ## Where it is stored
 

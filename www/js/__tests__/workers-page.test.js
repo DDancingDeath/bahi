@@ -57,7 +57,20 @@ test('a member or manager gets no read and no data', async () => {
     AppState.userRole = 'manager';
     await W.init();
     expect(repo.loadWorkers).not.toHaveBeenCalled();
-    expect(body().textContent).toMatch(/Only the owner/);
+    expect(body().textContent).toMatch(/Crew is off for your role/);
+});
+
+test('Crew switched on for a role (D-086): that role reads and sees the crew; deleting a member stays the owner\'s', async () => {
+    AppState.userRole = 'staff';
+    AppState.settings = { ...(AppState.settings || {}), roleAccess: { staff: { crew: true } } };
+    try {
+        await W.init();
+        expect(repo.loadWorkers).toHaveBeenCalledTimes(1);
+        expect(body().querySelector('[data-worker="w1"]')).not.toBeNull();
+        expect(body().innerHTML).not.toContain('workers.deleteMember()');
+    } finally {
+        delete AppState.settings.roleAccess;
+    }
 });
 
 test('the owner reads once per open; the month shows part-paid and the cards', async () => {

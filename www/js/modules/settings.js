@@ -22,6 +22,7 @@ import { formatTimeOfDay } from '../utils/dates.js';
 import { emptyState } from '../ui/components.js';
 import { safeSetItem, STORAGE_FULL_KEY } from '../utils/storage-full.js';
 import { groupOf, settingsView, shownGroup } from '../utils/settings-sections.js';
+import { aadhatOn, myRentRole } from '../ui/person-areas.js';
 import { NavigationManager, showShopName } from '../ui/navigation.js';
 import { BusinessSwitcher } from '../ui/business-switcher.js';
 import { PhotoWeights } from '../ui/photo-weights.js';
@@ -518,7 +519,7 @@ export class SettingsManager {
 
     /** Owner, or a manager allowed in Roles & access (rules: settings/app). */
     static canEditShop() {
-        return settingsView({ userRole: AppState.userRole, rentRole: AppState.rentRole, roleAccess: AppState.settings?.roleAccess }).shop.editable;
+        return settingsView({ userRole: AppState.userRole, rentRole: myRentRole(), roleAccess: AppState.settings?.roleAccess, aadhat: aadhatOn() }).shop.editable;
     }
 
     /** The group open now (null = the main list). */
@@ -561,7 +562,7 @@ export class SettingsManager {
     }
 
     static currentView() {
-        return settingsView({ userRole: AppState.userRole, rentRole: AppState.rentRole, roleAccess: AppState.settings?.roleAccess });
+        return settingsView({ userRole: AppState.userRole, rentRole: myRentRole(), roleAccess: AppState.settings?.roleAccess, aadhat: aadhatOn() });
     }
 
     /** Shows the list rows the user may open and redraws the open group. */

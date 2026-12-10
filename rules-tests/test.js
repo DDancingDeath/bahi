@@ -5057,6 +5057,56 @@ function defineRentSuite(prefix) {
         await assertSucceeds(db('legacyOwner').collection(c('rent_tenants')).doc('T1').delete());
     });
 
+    // D-086: Aadhat and Rentals per person (role defaults in settings/app.roleAccess); Crew by its switch
+    const person = (id, data) => env.withSecurityRulesDisabled((ctx) => ctx.firestore().collection(`${prefix}users`).doc(id).set({ name: id, status: 'active', ...data }));
+    const access = (roleAccess) => seed('settings', 'app', { roleAccess });
+    const item = (uid) => db(uid).collection(c('items')).doc('I1').get();
+    const tenant = (uid) => db(uid).collection(c('rent_tenants')).doc('T1').get();
+
+    t('two managers, one on Aadhat and one on Rentals, each reach only their area', async () => {
+        await seed('items', 'I1', { name: 'Rice' });
+        await seed('rent_tenants', 'T1', { name: 'Ram', phone: '', notes: '', ...meta('x') });
+        await seed('settings', 'app', { minClientVersion: 1 });
+        await person('mgrShop', { role: 'manager', aadhat: true, rentRole: null });
+        await person('mgrRent', { role: 'manager', aadhat: false, rentRole: 'manager' });
+        await assertSucceeds(item('mgrShop'));
+        await assertFails(tenant('mgrShop'));
+        await assertFails(item('mgrRent'));
+        await assertSucceeds(tenant('mgrRent'));
+        // Settings/app (version check, Roles & access) stays readable with Aadhat off
+        await assertSucceeds(db('mgrRent').collection(c('settings')).doc('app').get());
+    });
+
+    t('role defaults: Aadhat off / Rentals on for a role apply to people without their own choice', async () => {
+        await seed('items', 'I1', { name: 'Rice' });
+        await seed('rent_tenants', 'T1', { name: 'Ram', phone: '', notes: '', ...meta('x') });
+        await access({ manager: { aadhat: false, rentals: true } });
+        await assertFails(item('manager1'));
+        await assertSucceeds(tenant('manager1'));
+        // A person's own choice wins: rentRole null = Rentals off, aadhat true = Aadhat on
+        await person('mgrOwn', { role: 'manager', aadhat: true, rentRole: null });
+        await assertSucceeds(item('mgrOwn'));
+        await assertFails(tenant('mgrOwn'));
+        // Members default to no Rentals; the owner always has both
+        await assertFails(tenant('staff1'));
+        await assertSucceeds(item('legacyOwner'));
+        await assertSucceeds(tenant('legacyOwner'));
+    });
+
+    t('Crew: a role with the switch on reads and pays the crew; only the owner deletes', async () => {
+        const w = { name: 'Ramu', startMonth: '2026-01', active: true, pays: [{ from: '2026-01', amount: 9000 }], entries: [] };
+        await seed('workers', 'w1', w);
+        const wRef = (uid) => db(uid).collection(c('workers')).doc('w1');
+        await assertFails(wRef('staff1').get());
+        await assertFails(wRef('manager1').get());
+        await access({ staff: { crew: true } });
+        await assertSucceeds(wRef('staff1').get());
+        await assertFails(wRef('manager1').get());
+        await assertSucceeds(wRef('staff1').update({ name: 'Ramu K', updatedAt: serverTimestamp() }));
+        await assertFails(wRef('staff1').delete());
+        await assertSucceeds(wRef('legacyOwner').delete());
+    });
+
     t('nobody sets their own rentRole; registration cannot carry one; the owner can grant it', async () => {
         const users = `${prefix}users`;
         await assertFails(as('staff1').collection(users).doc('staff1').update({ rentRole: 'manager' }));
@@ -5964,6 +6014,23 @@ function defineWorkerSuite(prefix) {
         const voidF = (uid) => ({ voided: true, voidedAt: serverTimestamp(), voidedBy: uid, voidedByName: 'M', voidReason: 'Wrong month' });
         await assertFails(as('manager1').collection(expenses).doc('x4').update(voidF('manager1')));
         await assertSucceeds(as('legacyOwner').collection(expenses).doc('x4').update(voidF('legacyOwner')));
+    });
+
+    t('Crew switch on (D-086): a member pays with the Salaries expense in one batch, still cannot void it', async () => {
+        await seed('w1', worker());
+        await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection(`${prefix}settings`).doc('app').set({ roleAccess: { staff: { crew: true } } }));
+        const expenses = `${prefix}expenses`;
+        const day = istDayAt(testNow, 0);
+        const onDay = `${Number(day.slice(8, 10))}/${Number(day.slice(5, 7))}/${day.slice(0, 4)}, 10:00:00 am`;
+        const db = as('staff1');
+        const b = db.batch();
+        b.set(db.collection(expenses).doc('x1'), { type: 'Salaries', personName: 'Ramu', amount: 3000, category: 'business', paymentMode: 'cash', userId: 'staff1',
+            timestamp: Date.now(), day, date: onDay, workerId: 'w1', workerPayId: 'e1' });
+        b.update(db.collection(workers).doc('w1'), { entries: FieldValue.arrayUnion(entry({ date: day, expenseId: 'x1' })), ...stamp() });
+        await assertSucceeds(b.commit());
+        await assertFails(as('manager1').collection(workers).doc('w1').get());
+        const voidF = { voided: true, voidedAt: serverTimestamp(), voidedBy: 'staff1', voidedByName: 'S', voidReason: 'Wrong month' };
+        await assertFails(db.collection(expenses).doc('x1').update(voidF));
     });
 
     t('pay steps: the first and the newest are shape-checked; at most 24', async () => {

@@ -12,6 +12,7 @@ import { AskShortcut } from './ui/ask-shortcut.js';
 import { PrinterShortcut } from './ui/printer-shortcut.js';
 import { CrashReports } from './services/crash-reports.js';
 import { BusinessSwitcher } from './ui/business-switcher.js';
+import { aadhatOn, applyPersonAreas, profileAreas } from './ui/person-areas.js';
 import { SyncStatus } from './ui/sync-status.js';
 import { startClockCheck } from './ui/clock-banner.js';
 import { installStickyFocus } from './ui/sticky-focus.js';
@@ -79,7 +80,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261210w-expenses-inline';
+const BUILD_ID = '20261210x-team-areas';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -572,7 +573,9 @@ async function initializeUserData() {
                 }
                 
                 AppState.userRole = userData.role || 'staff';
-                AppState.rentRole = userData.rentRole || null;
+                // D-086: Aadhat and Rentals for this person (their own choice, else their role's defaults)
+                AppState.profileAreas = profileAreas(userData);
+                applyPersonAreas();
                 AppState.userName = userData.name || 'User';
                 // D-080: the person's own bottom bar (else the shop default)
                 NavBarManager.useStored({ own: userData.navBar });
@@ -625,8 +628,14 @@ async function initializeUserData() {
         // each collection would read everything a second time).
         // The item order comes from the itemFrequency listener started here (ITEM_FREQUENCY_CHANGED),
         // not from a separate server read the first screen would wait for (#59).
+        // Without their own Aadhat choice the role's default decides (D-086): wait for settings/app, so the listeners
+        // the rules would refuse never start (a cached roleAccess may be old or missing on a new phone)
+        if (AppState.userRole !== 'owner' && typeof AppState.profileAreas?.aadhat !== 'boolean') {
+            await Promise.race([appSettingsApplied, new Promise(resolve => setTimeout(resolve, VERSION_CHECK_WAIT_MS))]);
+        }
+        // Aadhat off for this person (D-086): no shop data is read (the rules refuse it too); Rentals opens below
         try {
-            await FirebaseService.setupRealtimeListeners();
+            if (aadhatOn()) await FirebaseService.setupRealtimeListeners();
         } catch (loadError) {
             FirebaseService.cleanup();
             throw loadError;
@@ -730,8 +739,8 @@ async function initializeUserData() {
             restored,
             canOpen: (id) => NavigationManager.canOpenRoute(id)
         });
-        NavigationManager.homeTab = start.home;
-        openStartPage(start.tab);
+        NavigationManager.homeTab = aadhatOn() ? start.home : 'settings';
+        openStartPage(aadhatOn() ? start.tab : 'settings');
         NavigationManager.initBackNavigation();
         
         // Initialize UI
@@ -793,7 +802,7 @@ async function initializeUserData() {
         BusinessSwitcher.init();
         // Offline / waiting-to-sync pill (#70)
         SyncStatus.start({ pendingWrites: () => FirebaseService.pendingWritesWaiter() });
-        FirebaseService.prepareStock({ defer: true })
+        if (aadhatOn()) FirebaseService.prepareStock({ defer: true })
             .then(() => {
                 markStartup('stock', { ready: AppState.stockReady, approximate: !!AppState.stockApprox });
                 scheduleTipNumberChecks();
@@ -1778,7 +1787,7 @@ window.app = {
         syncCost: (role) => RolesAccessManager.syncCost(role),
         save: () => RolesAccessManager.saveForm(),
         loadPeople: () => RolesAccessManager.loadPeople(),
-        setRentRole: (userId, role) => RolesAccessManager.setRentRole(userId, role)
+        setArea: (userId, area, on) => RolesAccessManager.setArea(userId, area, on)
     },
     
     // Diagnostics (owner; managers see Number checks only; diagnostics.js is imported on first use)
@@ -1798,7 +1807,7 @@ window.app = {
 
     // Admin (owner only; admin.js is imported on first use)
     admin: {
-        ...Object.fromEntries(['init', 'showTab', 'approveUser', 'showActivity', 'rejectUser', 'restoreUser', 'showChangeRole',
+        ...Object.fromEntries(['init', 'showTab', 'approveUser', 'pendingRoleChanged', 'showActivity', 'rejectUser', 'restoreUser', 'showChangeRole',
             'resetUserPassword', 'deleteUser', 'handOverFirstOwner', 'loadStorageStats', 'clearAllData', 'checkDueFields', 'backfillDueFields', 'checkBackupFile']
             .map(name => [name, (...args) => loadAdmin().then(m => m[name](...args))])),
         saveCheckThresholds: () => SettingsManager.saveCheckThresholds(),

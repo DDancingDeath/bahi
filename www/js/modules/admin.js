@@ -28,6 +28,7 @@ import { FIRST_RUN_TEAM_KEY } from '../utils/first-run.js';
 import { safeSetItem } from '../utils/storage-full.js';
 import { normalizeUsername, rolesFor, validPin, workerEmail, workerUsername } from '../utils/worker-accounts.js';
 import { createWorkerAccount, workerEmailDomain } from '../firebase/repos/users.js';
+import { personAreas, rentRoleFor } from '../utils/role-access.js';
 
 const tx = (key, params) => Helpers.escapeHtml(t(key, params));
 /** Most audit entries the activity report reads per tap. */
@@ -363,11 +364,17 @@ const AdminManager = {
                 </div>`;
         }
         if (kind === 'pending') {
+            // Role, Aadhat and Rentals in one place (D-086), filled from the role's defaults
+            const d = personAreas('staff', null, AppState.settings?.roleAccess);
+            const sid = Helpers.escapeHtml(user.id);
+            const area = (key, label, on) => `<label class="set-toggle"><span>${tx(label)}</span><input type="checkbox" class="switch" id="area-${key}-${sid}"${on ? ' checked' : ''}></label>`;
             return `<div class="admin-user-actions">
-                    <select class="input admin-role-pick" id="role-${Helpers.escapeHtml(user.id)}">
+                    <select class="input admin-role-pick" id="role-${sid}" data-onchange="admin.pendingRoleChanged('${id}')">
                         <option value="staff">${Helpers.escapeHtml(Helpers.roleLabel('staff'))}</option>
                         ${rolesFor(user.email).includes('manager') ? `<option value="manager">${Helpers.escapeHtml(Helpers.roleLabel('manager'))}</option>` : ''}
                     </select>
+                    ${area('aadhat', 'ui.biz.shop', d.aadhat)}
+                    ${area('rentals', 'ui.biz.rentals', !!d.rentals)}
                     <button type="button" class="btn btn-sm btn-tonal btn-approve" data-onclick="admin.approveUser('${id}')">
                         ${icon('check', 'i-sm')} ${tx('ui.admin.approve')}
                     </button>
@@ -537,16 +544,36 @@ const AdminManager = {
      * Approve a user
      * @param {string} userId - User ID
      */
+    /** A waiting person's role changed: their Aadhat and Rentals switches take that role's defaults (D-086). */
+    pendingRoleChanged(userId) {
+        const role = /** @type {?HTMLSelectElement} */ (document.getElementById(`role-${userId}`))?.value || 'staff';
+        const d = personAreas(role, null, AppState.settings?.roleAccess);
+        const set = (key, on) => { const el = /** @type {?HTMLInputElement} */ (document.getElementById(`area-${key}-${userId}`)); if (el) el.checked = on; };
+        set('aadhat', d.aadhat);
+        set('rentals', !!d.rentals);
+    },
+
     async approveUser(userId) {
         const roleSelect = document.getElementById(`role-${userId}`);
         const person = this.users.find(u => u.id === userId);
         const role = rolesFor(person?.email).includes(roleSelect?.value) ? roleSelect.value : 'staff';
+        // Their own Aadhat and Rentals (D-086); one stays on
+        const checked = (key, fallback) => { const el = /** @type {?HTMLInputElement} */ (document.getElementById(`area-${key}-${userId}`)); return el ? el.checked : fallback; };
+        const d = personAreas(role, null, AppState.settings?.roleAccess);
+        const aadhat = checked('aadhat', d.aadhat);
+        const rentals = checked('rentals', !!d.rentals);
+        if (!aadhat && !rentals) {
+            UIManager.showToast(t('msg.team.area_needed'), 'warning');
+            return;
+        }
 
         try {
             UIManager.showLoading();
             await FirebaseService.updateUser(userId, {
                 status: 'active',
                 role: role,
+                aadhat,
+                rentRole: rentals ? rentRoleFor(role) : null,
                 approvedAt: FirebaseService.serverTimestamp(),
                 approvedBy: AppState.currentUser?.uid
             });
@@ -618,7 +645,9 @@ const AdminManager = {
                 const listed = await FirebaseService.ensureOwnersListed(activeOwnerIds(this.users));
                 if (!listed.some(id => id !== userId)) throw Object.assign(new Error('last owner'), { code: 'last-owner' });
             }
-            await FirebaseService.changeUserRole(userId, { role: next }, ownerChange,
+            // Rentals stays at the Aadhat role's level (D-086)
+            const rentFollows = userId !== AppState.currentUser?.uid && ['manager', 'member'].includes(target.rentRole) && ['manager', 'staff'].includes(next);
+            await FirebaseService.changeUserRole(userId, { role: next, ...(rentFollows ? { rentRole: rentRoleFor(next) } : {}) }, ownerChange,
                 check.kind === 'demote' ? { notifyRole: next } : {});
             logUserAction(AuditService.ACTIONS.CHANGE_USER_ROLE, { targetUserId: userId, targetName: userName || '', from, to: next });
             if (check.kind === 'step_down') {

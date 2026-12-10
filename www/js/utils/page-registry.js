@@ -49,8 +49,8 @@ export const PAGES = Object.freeze([
     { id: 'money', group: 'money', label: 'ui.nav.money', perm: 'finance' },
     { id: 'insights', group: 'money', label: 'ui.nav.insights', perm: 'analytics' },
     { id: 'statements', group: 'money', label: 'ui.nav.statements', perm: 'reports' },
-    // Crew's pay and salaries: the owner only (firestore.rules: workers)
-    { id: 'workers', group: 'money', label: 'ui.nav.workers', roles: OWNER },
+    // Crew: a switch, off for managers and members by default (D-086; firestore.rules crewOn)
+    { id: 'workers', group: 'money', label: 'ui.nav.workers', perm: 'crew' },
     { id: 'recurring', group: 'money', label: 'ui.nav.recurring', perm: 'recurringBills' },
     { id: 'anomalies', group: 'manage', label: 'ui.nav.anomalies', roles: OWNER_MANAGER },
     { id: 'health', group: 'manage', label: 'ui.nav.health', roles: OWNER_MANAGER },

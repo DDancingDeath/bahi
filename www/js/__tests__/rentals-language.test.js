@@ -1,5 +1,5 @@
 /**
- * Settings › Roles & access › People (moved from Rentals › Access) speaks one
+ * Settings › Team › Aadhat and Rentals per person (D-086; was Rentals › Access) speaks one
  * language (#143) and lists only app users: Aadhat roles via t('ui.role.*'),
  * never the English-only Helpers.roleLabel map.
  */
@@ -37,34 +37,45 @@ test('Hindi People list: Aadhat role and Rentals role, no English role names, no
     setLang('hi');
     const box = await renderPeople();
     const text = box.textContent;
-    expect(text).toMatch(/आढ़त में भूमिका/);
+    expect(text).toMatch(/आढ़त/);
     expect(text).toMatch(/मैनेजर/);
     expect(text).toMatch(/सदस्य/);
     expect(text).toMatch(/आढ़त की पहुँच नहीं/);
     expect(text).not.toMatch(/\b(Owner|Manager|Member|No access|none|staff|Shop)\b/);
     expect(text).not.toMatch(/Pending/);
     expect(text).toMatch(/Boss/);
-    expect(box.querySelectorAll('select')).toHaveLength(3);
+    // Manager and member: Aadhat and Rentals; someone without an Aadhat role: Rentals only; the owner: fixed
+    expect(box.querySelectorAll('input.switch')).toHaveLength(5);
 });
 
 test('English People list has no Devanagari and says Aadhat, not Shop', async () => {
     setLang('en');
     const text = (await renderPeople()).textContent;
-    expect(text).toMatch(/Aadhat role/);
+    expect(text).toMatch(/Aadhat/);
     expect(text).toMatch(/No Aadhat access/);
     expect(text).not.toMatch(/\bShop\b/);
     expect(text).not.toMatch(/[\u0900-\u097F]/);
 });
 
-test('owner sets a Rentals role from the People list; others cannot', async () => {
-    await renderPeople();
-    expect(await RolesAccessManager.setRentRole('b', 'manager')).toBe(true);
-    expect(FirebaseService.updateUser).toHaveBeenCalledWith('b', { rentRole: 'manager' });
-    expect(await RolesAccessManager.setRentRole('b', 'bogus')).toBe(true);
+test('owner turns a person\'s Aadhat or Rentals on and off; one stays on; others cannot (D-086)', async () => {
+    const box = await renderPeople();
+    const rentalsOf = (id) => box.querySelector(`[data-person="${id}"] [data-area="rentals"]`);
+    expect(rentalsOf('b').checked).toBe(true);
+    expect(rentalsOf('a').checked).toBe(false);
+    expect(await RolesAccessManager.setArea('a', 'rentals', true)).toBe(true);
+    expect(FirebaseService.updateUser).toHaveBeenLastCalledWith('a', { rentRole: 'manager' });
+    expect(await RolesAccessManager.setArea('b', 'rentals', false)).toBe(true);
     expect(FirebaseService.updateUser).toHaveBeenLastCalledWith('b', { rentRole: null });
+    // Bablu now has Aadhat only: switching it off too is refused
+    FirebaseService.updateUser.mockClear();
+    expect(await RolesAccessManager.setArea('b', 'aadhat', false)).toBe(false);
+    expect(FirebaseService.updateUser).not.toHaveBeenCalled();
+    expect(await RolesAccessManager.setArea('a', 'aadhat', false)).toBe(true);
+    expect(FirebaseService.updateUser).toHaveBeenLastCalledWith('a', { aadhat: false });
+    expect(await RolesAccessManager.setArea('o', 'aadhat', false)).toBe(false);
     AppState.userRole = 'manager';
     FirebaseService.updateUser.mockClear();
-    expect(await RolesAccessManager.setRentRole('b', 'member')).toBe(false);
+    expect(await RolesAccessManager.setArea('b', 'rentals', true)).toBe(false);
     expect(await RolesAccessManager.loadPeople()).toBe(false);
     expect(FirebaseService.updateUser).not.toHaveBeenCalled();
 });
