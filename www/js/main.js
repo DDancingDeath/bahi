@@ -80,7 +80,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261211a-big-bill';
+const BUILD_ID = '20261211b-no-shop-reads';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -646,7 +646,8 @@ async function initializeUserData() {
         // Notifications: the profile is loaded, so the uid is known (#12).
         const notifUid = AppState.currentUser?.uid || firebase.auth().currentUser?.uid;
         if (notifUid) {
-            NotificationsManager.start(notifUid);
+            // Aadhat off (D-086): no shop notifications are read; the bell keeps this phone's own rows (rent)
+            NotificationsManager.start(notifUid, { shop: aadhatOn() });
             PhoneNotify.start(notifUid).catch(e => console.warn('Phone notifications failed to start:', e));
         }
 
@@ -757,7 +758,7 @@ async function initializeUserData() {
         ItemsManager.renderItems();
         BillingManager.loadItemsDropdown();
         wholesale?.loadItemsDropdown();
-        BillingManager.updateDraftCount();
+        if (aadhatOn()) BillingManager.updateDraftCount();
         expenses?.updateExpensePersonOptions();
         expenses?.renderexpensesHistory();
 
@@ -767,7 +768,7 @@ async function initializeUserData() {
         
         // Auto-saved bill: its banner shows when the read returns. The first screen doesn't wait for it
         // (a server read queues behind the listeners' server answers, #59); auto-save writes wait for it.
-        BillingManager.checkAutoSave();
+        if (aadhatOn()) BillingManager.checkAutoSave();
         openLaunchMode(launch);
         BillingManager.renderBillNumber();
         BillingManager.focusFirstItem();
@@ -823,13 +824,13 @@ async function initializeUserData() {
             loadAllCatalogues().catch(e => console.warn('Language catalogue not loaded:', e?.message || e));
             loadReceiptDrawing().catch(e => console.warn('Receipt drawing not loaded:', e?.message || e));
             [loadStock, loadWholesale, loadExpenses].forEach(load => load().catch(e => console.warn('Page code not loaded:', e?.message || e)));
-            if (AppState.userRole !== 'owner' && AppState.userRole !== 'manager') return;
+            if (!aadhatOn() || (AppState.userRole !== 'owner' && AppState.userRole !== 'manager')) return;
             // ...over server-confirmed data only (#59): a bill missing from the cache is no anomaly
             Promise.all([loadAnomalies(), FirebaseService.whenServerConfirmed()])
                 .then(([m, confirmed]) => confirmed && m.scheduleDailyScan(Math.max(0, DAILY_SCAN_DELAY_MS - (Date.now() - shownAt))))
                 .catch(e => console.warn('Anomalies not loaded:', e?.message || e));
         }, { timeoutMs: 4000 });
-        scheduleOwnerReminders();
+        if (aadhatOn()) scheduleOwnerReminders();
 
         // Team directory (#87): managers read names and roles from it; once a day the owner's phone
         // rebuilds it from the profiles when they differ (late, so it never slows the first screens)
@@ -843,7 +844,7 @@ async function initializeUserData() {
         }
 
         // Rate trends (#65): roll monthly rate stats forward from loaded bills (owner/manager)
-        if (AppState.userRole === 'owner' || AppState.userRole === 'manager') {
+        if (aadhatOn() && (AppState.userRole === 'owner' || AppState.userRole === 'manager')) {
             setTimeout(() => {
                 if (!backgroundReadsAllowed()) return;
                 loadRateTrends().then(m => m.scheduleRollForward(0))

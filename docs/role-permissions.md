@@ -130,7 +130,7 @@ setting is missing or invalid.
 
 - Each person has Aadhat on or off and Rentals on or off: chosen when the owner approves them (Settings › Team: Role, Aadhat, Rentals, filled from the role's defaults) and changed on their row in Settings › Team › Aadhat and Rentals, saved at once. One of the two stays on. The role-level switches at the top of Roles & access are the defaults for people without their own choice.
 - Stored on the profile: `aadhat` (bool) and `rentRole` ('manager' | 'member' at the Aadhat role's level, or `null` = off). A profile with no `rentRole` field follows the role's Rentals default.
-- Aadhat off: the app reads no shop data and opens Rentals; only Rentals and Settings are in the menu; any other route goes to Settings (`ui/person-areas.js`, `navigation.js` refusal). The rules refuse business reads and creates (`shopOn`). Rentals off: no business switch and no Rentals pages; the rules refuse rent_* (`rentRoleOf`).
+- Aadhat off: the app reads no shop data and opens Rentals (no shop listeners, stock, drafts or auto-save, shop notifications, To do, anomaly scan, Salaries / Bills due or rate roll-forward; the bell keeps this phone's rent rows; e2e `areas-reads.spec.js` records every read); only Rentals and Settings are in the menu; any other route goes to Settings (`ui/person-areas.js`, `navigation.js` refusal). The rules refuse business reads and creates (`shopOn`). Rentals off: no business switch and no Rentals pages; the rules refuse rent_* (`rentRoleOf`).
 
 ## Where it is stored
 

@@ -164,10 +164,12 @@ const NotificationsManager = {
      * (re-login, profile reload): the previous listener is detached first.
      * @param {string} uid
      */
-    start(uid) {
+    start(uid, { shop = true } = {}) {
         this.stop();
         if (!uid) return;
         this.uid = uid;
+        // Aadhat off for this person (D-086): no notifications are read; the rows worked out on this phone stay
+        this.shop = shop;
         this.initial = true;
         this.startedAt = Date.now();
         this.errorShown = false;
@@ -177,6 +179,7 @@ const NotificationsManager = {
             on(REMINDERS_CHANGED, () => this.renderBadge());
         }
         this.renderBadge();
+        if (!shop) return;
         try {
             this.unsubscribe = FirebaseService.listenUnreadNotifications(
                 uid, UNREAD_LIMIT,
@@ -343,7 +346,7 @@ const NotificationsManager = {
 
     /** @private */
     async loadPage(first) {
-        if (this.loading || !this.uid) return;
+        if (this.loading || !this.uid || this.shop === false) return;
         const uid = this.uid;
         this.loading = true;
         this.renderPanel();
@@ -396,7 +399,7 @@ const NotificationsManager = {
         this.applyLocalRead(ids);
         this.panelItems.forEach(n => { n.read = true; });
         this.renderPanel();
-        FirebaseService.markAllNotificationsRead(this.uid)
+        if (this.shop !== false) FirebaseService.markAllNotificationsRead(this.uid)
             .catch(e => {
                 console.warn('Mark all read failed:', e);
                 FirebaseService.markNotificationsRead(ids)
