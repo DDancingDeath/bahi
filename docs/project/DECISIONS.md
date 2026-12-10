@@ -89,7 +89,7 @@ this repo.
 | D-088 | Settings › Notifications and Updates are their own rows; notifications, printer, voice and photo of weights on by default | Accepted |
 | D-089 | A behavior spec (docs/behavior/) lists how the app should behave; reviewers don't flag decided behavior | Accepted |
 | D-092 | Expenses keeps its earlier layout: the form on the page, then the history with its totals; Edit fills the form | Accepted |
-| D-096 | Ask: tool results go back to Gemini as a user turn; every failure says why and is reported; Ask's mic works in the Android app | Accepted |
+| D-098 | Ask: tool results go back to Gemini as a user turn; every failure says why and is reported; Ask's mic works in the Android app | Accepted |
 
 ---
 

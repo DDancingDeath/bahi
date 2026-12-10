@@ -141,7 +141,7 @@ export function reasonOf(err, AI) {
 }
 
 /**
- * A question that got no answer goes to Diagnostics › Errors as a warning (D-096): the reason, the
+ * A question that got no answer goes to Diagnostics › Errors as a warning (D-098): the reason, the
  * HTTP status, code and Google's reason, the start of the message (scrubbed), the tools tried. Never
  * the question, the answer or any figure. Best effort: never into the caller.
  * @param {string} reason
