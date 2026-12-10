@@ -84,9 +84,9 @@ screen never says "staff"). "Aadhat" (आढ़त) is the shop business; "Renta
 ## Google sign-in
 
 ### B-ACC-013 "Continue with Google" shown
-- **Behavior:** Below the forms, an "or" divider and **Continue with Google** (Google से जारी रखें). It is on for the web and the Android app on both projects; the Android button shows only in an APK built with the Google config. With the switch off the button and its code never load. Google always shows the account chooser, so a shared phone can pick the right person.
+- **Behavior:** First, above the Log in | Register forms: **Continue with Google** (Google से जारी रखें), then an "or" divider, then the email/password forms (D-090). With the button hidden the forms look as before. It is on for the web and the Android app on both projects; the Android button shows only in an APK built with the Google config. With the switch off the button and its code never load. Google always shows the account chooser, so a shared phone can pick the right person.
 - **Who:** signed-out users.
-- **Status:** `Decided` (owner request 4 Dec 2026, PR #639; first shipped off in bbdedce1, on in #575)
+- **Status:** `Decided` (owner request 4 Dec 2026, PR #639; first shipped off in bbdedce1, on in #575; on top since D-090)
 - **Source:** #639, `www/js/auth/authentication.js` (googleSignInMode, initGoogleSignIn), `www/js/auth/google-signin.js` (googleProvider: prompt select_account), docs/google-sign-in.md.
 
 ### B-ACC-014 A Google sign-in goes through the same approval

@@ -28,7 +28,7 @@ deletion pending); don't set anything up there.
 - Code: `www/js/auth/google-signin.js` (loaded with `import()` only when switched on; in the
   service worker's `LAZY_ASSETS`, not precached), the switch and the profile check in
   `www/js/auth/authentication.js` (`googleSignInMode`, `completeSignIn`), the button in
-  `www/templates/auth.html`.
+  `www/templates/auth.html` (on top, above the forms: D-090).
 - Tests: `www/js/__tests__/google-signin.test.js` (mocked Auth and plugin),
   `tests/e2e/google-signin.spec.js` (Auth emulator, enforced CSP). The Android picker needs a
   real-device test (end of this page).
