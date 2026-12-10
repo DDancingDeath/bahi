@@ -86,6 +86,8 @@ this repo.
 | D-079 | One page list drives More, the route guard and Roles & access; More keeps its headings for every role; Rates they can see per role | Accepted |
 | D-083 | Printed bill: the old slip's columns and wording; "by happa" at the bottom | Accepted |
 | D-086 | Aadhat and Rentals per person, with role defaults; Crew is a switch | Accepted |
+| D-088 | Settings › Notifications and Updates are their own rows; notifications, printer, voice and photo of weights on by default | Accepted |
+| D-089 | A behavior spec (docs/behavior/) lists how the app should behave; reviewers don't flag decided behavior | Accepted |
 
 ---
 
@@ -638,3 +640,10 @@ this repo.
 - **Decision** Settings lists **Notifications** and **Updates** right after Appearance and Bottom bar, for everyone (the kinds inside still follow the role). Notifications has the same switches and behaviour, with the hints behind ⓘ and the summary time in its row. Updates has only the app's version (APK and web build), the update offer, What's new, Get the latest app › (/download) and Share. Help & about keeps Install, About and Usage. Routes `settings-notifications`, `settings-updates`; aliases `settings-notify`, `settings-app-updates`. Defaults when unset: **Phone notifications on** on every phone (the first start after sign-in asks the phone once, flag `asked` in `happa.notify`, then registers push; refused: off with an ⓘ, never asked again by itself; an explicit off is kept), every notification kind on (new kinds too: an unset kind is on); **Bluetooth printer** switch on (per phone; Bluetooth asked only when scanning or printing); **Voice billing** on where the device has a speech engine (else off, no mic shown; the microphone is asked at the first use); **Photo of weights** on for the shop unless the owner switched it off (camera only from a tap; still needs App Check). Defaults are in code: no data is written.
 - **Consequences** The auto-ask needs the new web code in the app: rc27 or later for Android phones. Unchanged: what each switch does, the rules, reads and writes.
 - **Confirmation** `settings-sections.test.js` (rows, groups, Updates contents, old routes), `phone-notify.test.js` (new user on and asked once, refused, explicit off kept, browser), `printer-setup.test.js`, `voice-billing.test.js`, `photo-weights.test.js` (on when unset, explicit off kept).
+
+### D-089 — A behavior spec lists how the app should behave; reviewers don't flag decided behavior
+- **Status** Accepted · **Date** 2026-12-10 · **Decider** Owner (10 Dec: "whenever a feature or we find an issue in the behavior, we say this is the behavior that is there but I want to change it ... the document gets updated ... if I ask them to review my application, they don't flag it as an issue because it was a decision that was taken") · **Related** [docs/behavior/](../behavior/README.md), [pages/](../pages/), [calculations.md](../calculations.md)
+- **Context** Agents kept re-raising decided behavior in reviews, and a new agent had no one place listing what the app is meant to do.
+- **Decision** `docs/behavior/` lists every behavior entry by entry (`B-<AREA>-NNN`), each `Decided` (the owner's recorded choice: a D-number, issue or PR) or `As built` (how it works, with no recorded choice). A PR that changes behavior updates its entries in the same PR. Reviewers don't report behavior matching a `Decided` entry; they may ask once, citing the B-id, only for money, data loss, security or legal risk. `As built` entries take suggestions, not defect reports. It describes behavior, not architecture.
+- **Consequences** One more doc to keep true with every behavior change (AGENTS.md §5, PR checklist). `calculations.md` and `firestore.rules` still win where they overlap.
+- **Confirmation** AGENTS.md §3 and §5 "Behavior spec", the PR checklist line, the RULES.md row; the docs link check covers its links.

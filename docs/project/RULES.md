@@ -37,6 +37,7 @@
 | Design system | [design-system.md](../design-system.md) | Tokens, components, icons, themes, allow-listed exceptions |
 | Words (en + hi) | [glossary.md](../glossary.md) | One word per idea in both languages |
 | Page behaviour | [pages/](../pages/) | One doc per page, English and Hindi (spec IDs must match) |
+| Expected behavior, for agents | [behavior/](../behavior/README.md) | Every behavior entry by entry (`B-*`), `Decided` or `As built`; updated in the PR that changes a behavior; reviewers don't flag behavior that matches a `Decided` entry |
 | Printing | [printing.md](../printing.md), [desktop-printing.md](../desktop-printing.md) | Raster-only receipts; desktop printing spike |
 
 ## Performance, cost and release
