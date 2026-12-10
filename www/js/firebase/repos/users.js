@@ -9,6 +9,8 @@
  */
 
 import { workerDomain } from '../../utils/worker-accounts.js';
+import { getDocResilient } from '../core/resilient-get.js';
+import { isQuotaExhaustedError } from '../../utils/quota-guard.js';
 
 const userRef = (uid) => firebase.firestore()
     .collection(window.getCollection ? window.getCollection('users') : 'users').doc(uid);
@@ -21,7 +23,7 @@ const teamRef = () => firebase.firestore()
  * @returns {Promise<Object|null>} null when it was never written
  */
 export async function readTeamDirectory() {
-    const doc = await teamRef().get();
+    const doc = await getDocResilient(teamRef());
     return doc.exists ? doc.data() : null;
 }
 
@@ -40,7 +42,7 @@ export function writeTeamDirectory(directory) {
  * @returns {Promise<Object|null>}
  */
 export async function readTeamDirectoryFromServer() {
-    const doc = await teamRef().get({ source: 'server' });
+    const doc = await getDocResilient(teamRef(), { source: 'server' });
     return doc.exists ? doc.data() : null;
 }
 
@@ -72,7 +74,7 @@ const deviceLogRef = (uid) => firebase.firestore()
  * @returns {Promise<string[]|null>} null when nothing was saved yet
  */
 export async function readOwnDevices(uid) {
-    const doc = await deviceLogRef(uid).get();
+    const doc = await getDocResilient(deviceLogRef(uid));
     return doc.exists ? (doc.data().devices || []) : null;
 }
 
@@ -101,7 +103,7 @@ export function userProfile(uid) {
     const ref = userRef(uid);
     return {
         async read(options) {
-            const doc = await (options ? ref.get(options) : ref.get());
+            const doc = await getDocResilient(ref, options);
             return { exists: doc.exists, data: doc.data(), fromCache: !!doc.metadata?.fromCache };
         }
     };
@@ -157,10 +159,16 @@ export function updateOwnSavedRanges(uid, change) {
     });
 }
 
+/** How long the pending-profile write past the read limit waits for the server (ms). */
+const PROFILE_WRITE_WAIT_MS = 20000;
+
 /**
  * Creates the pending profile of a new account in a transaction (which reads from
  * the server, never the offline cache), so an existing - possibly already
  * approved - profile is never overwritten. `createdAt` is the server time.
+ * Past the daily read limit (the transaction's read refused, D-084) a listener checks
+ * the server instead, then the profile is written: only the account itself may create
+ * it, and the rules refuse that write over an existing profile.
  * @param {string} uid
  * @param {{name: string, email: string, role: string, status: string}} profile
  * @returns {Promise<boolean>} true if created, false if a profile already existed
@@ -168,12 +176,37 @@ export function updateOwnSavedRanges(uid, change) {
 export function createProfileIfMissing(uid, profile) {
     const db = firebase.firestore();
     const ref = db.collection(window.getCollection ? window.getCollection('users') : 'users').doc(uid);
+    const fields = () => ({ ...profile, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+    let readRefused = false;
     return db.runTransaction(async (tx) => {
-        const snap = await tx.get(ref);
+        readRefused = false;
+        let snap;
+        try {
+            snap = await tx.get(ref);
+        } catch (error) {
+            readRefused = isQuotaExhaustedError(error);
+            throw error;
+        }
         if (snap.exists) {
             return false;
         }
-        tx.set(ref, { ...profile, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        tx.set(ref, fields());
+        return true;
+    }).catch(async (error) => {
+        // Only a refused read falls back (a refused commit is the write limit: shown as before)
+        if (!readRefused || !isQuotaExhaustedError(error)) throw error;
+        const snap = await getDocResilient(ref, { source: 'server' });
+        if (snap.exists) return false;
+        let timer = null;
+        try {
+            // A write the server never confirms (connection lost) must not hold the sign-in forever
+            await Promise.race([
+                ref.set(fields()),
+                new Promise((_, reject) => { timer = setTimeout(() => reject(error), PROFILE_WRITE_WAIT_MS); })
+            ]);
+        } finally {
+            clearTimeout(timer);
+        }
         return true;
     });
 }

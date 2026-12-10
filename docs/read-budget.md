@@ -3,8 +3,9 @@
 The Spark plan gives the whole project **50,000 document reads a day**, shared by
 every phone, the website, previews and the backup jobs. It resets at midnight
 Pacific time (about 12:30 IST in summer, 13:30 IST in winter). When it runs out,
-phones keep working from their offline copy and queue their writes, but nothing
-new loads until the reset (#159).
+Firestore refuses one-off reads (429) until the reset but still serves listeners: phones keep working
+from their listeners and offline copy and queue their writes, and a refused one-off read is read again
+through a one-shot listener (D-084, #159).
 
 ## What happened on 2026-10-21 (old app)
 
@@ -39,6 +40,7 @@ localhost use the `dev_` test data, the cash page reads 5–38 documents instead
 |---|---|---|
 | Read meter | Counts the billed reads of this session per source (Diagnostics → "Data reads this session") | `firebase/firestore-meter.js`, `utils/quota-guard.js` |
 | Data-limit alert | A quota error adds one 🔔 bell row a day for the owner and managers ("Data limit reached today"; no banner, no toast); it clears at the quota reset (13:30 IST) or midnight; writes stay queued (D-071) | `utils/quota-guard.js`, `modules/notifications.js` |
+| Listener fallback | A one-off read refused with `resource-exhausted` is read again by a one-shot listener (first server answer, same rules and reads), so a new sign-in still loads past the limit; permission errors are shown as before (D-084) | `firebase/core/resilient-get.js` |
 | Heavy session | Past 3,000 reads in one session: a console warning and a telemetry warning | `HEAVY_SESSION_READS` |
 | Session cap | Past 10,000 reads in one session, after a quota error, or while the kill switch is on, the optional background reads stop for the session: the legacy-timestamp scan and the rate-trends roll-forward | `SESSION_READ_CAP`, `backgroundReadsAllowed()` |
 | Kill switch | `settings/app.pauseBackgroundReads: true` (Firebase console) stops those background reads on every phone at its next open; delete the field to undo. While it is on, records written by outdated app versions (no numeric `timestamp`) can be missing from history, dues and stock until the weekly full rebuild, so turn it off again soon | `FirebaseService.loadAppSettings()` |

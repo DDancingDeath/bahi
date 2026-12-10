@@ -8,6 +8,7 @@
  */
 
 import { getDb, col } from '../db.js';
+import { getResilient } from '../core/resilient-get.js';
 import { cashSessionDocId, sessionForDate, CASH_NEEDS_INTERNET } from '../../utils/cash-session.js';
 
 /** Document reference of a cash session (openCashSession's transaction); `db` is FirebaseService.db. */
@@ -21,7 +22,7 @@ export const cashDayMethods = {
      * @returns {Promise<Array<Object>>} Array of cash session objects
      */
     async loadCashSessions() {
-        const snapshot = await getDb().collection(col('cashManagement')).orderBy('date', 'desc').get();
+        const snapshot = await getResilient(getDb().collection(col('cashManagement')).orderBy('date', 'desc'));
         return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     },
 
@@ -35,7 +36,7 @@ export const cashDayMethods = {
     async loadCashSessionsPage(max, after = null) {
         let query = getDb().collection(col('cashManagement')).orderBy('date', 'desc');
         if (after) query = query.startAfter(after);
-        const snapshot = await query.limit(max).get();
+        const snapshot = await getResilient(query.limit(max));
         return {
             sessions: snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })),
             last: snapshot.docs[snapshot.docs.length - 1] || after,
@@ -55,9 +56,9 @@ export const cashDayMethods = {
         const coll = getDb().collection(col('cashManagement'));
         const rows = (snap) => snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         const [counted, open, uncounted] = await Promise.all([
-            coll.where('signedOut', '==', true).where('counted', '==', true).orderBy('date', 'desc').limit(1).get(),
-            coll.where('signedOut', '==', false).where('date', '<', today).get(),
-            coll.where('counted', '==', false).orderBy('date', 'desc').limit(30).get()
+            getResilient(coll.where('signedOut', '==', true).where('counted', '==', true).orderBy('date', 'desc').limit(1)),
+            getResilient(coll.where('signedOut', '==', false).where('date', '<', today)),
+            getResilient(coll.where('counted', '==', false).orderBy('date', 'desc').limit(30))
         ]);
         return [...rows(counted), ...rows(open), ...rows(uncounted)];
     },
@@ -129,8 +130,8 @@ export const cashDayMethods = {
      * @returns {Promise<Array<Object>>}
      */
     async loadCashSessionsBetween(fromDate, toDate) {
-        const snapshot = await this.db.collection(col('cashManagement'))
-            .where('date', '>=', fromDate).where('date', '<=', toDate).get();
+        const snapshot = await getResilient(this.db.collection(col('cashManagement'))
+            .where('date', '>=', fromDate).where('date', '<=', toDate));
         return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     }
 };

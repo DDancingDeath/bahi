@@ -55,7 +55,8 @@ firebase/repos/*.js ── repositories (phase 4): bill-drafts (drafts, auto-sav
                      (business and personal, day totals), stock-records (stock
                      adjustments, withdrawals).
 firebase/core/*.js ── shared by the data layer: reads (getWithRetry, one-shot
-                     reads that cannot hang), write-settle (settleWrite /
+                     reads that cannot hang), resilient-get (a read refused by the
+                     daily limit is read again by a listener, D-084), write-settle (settleWrite /
                      whenStoredLocally: when a write counts as saved, #70, #153),
                      session (the per-session state object `S`), realtime
                      (listener lists, snapshot diffing, the debounced refresh),

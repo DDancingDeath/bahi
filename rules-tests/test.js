@@ -6210,6 +6210,53 @@ test('[cross-env] prod approval does not grant dev access and vice versa', async
 test('[other] unknown collections are denied', () =>
     assertFails(as('staff1').collection('randomCollection').get()));
 
+// Past the free daily read limit (Spark) Firestore refuses one-off reads with resource-exhausted but
+// still serves listeners: www/js/firebase/core/resilient-get.js reads them again through a one-shot
+// listener, under the same rules. get() is mocked to fail; the listener is the emulator's.
+let resilientGet = null;
+function loadResilientGet() {
+    if (!resilientGet) {
+        const www = path.join(__dirname, '..', 'www', 'js');
+        const asData = (src) => `data:text/javascript;base64,${Buffer.from(src).toString('base64')}`;
+        const guard = asData(fs.readFileSync(path.join(www, 'utils', 'quota-guard.js'), 'utf8'));
+        const src = fs.readFileSync(path.join(www, 'firebase', 'core', 'resilient-get.js'), 'utf8')
+            .replace("'../../utils/quota-guard.js'", `'${guard}'`);
+        resilientGet = import(asData(src));
+    }
+    return resilientGet;
+}
+const refusedByLimit = (ref) => {
+    ref.get = () => Promise.reject(Object.assign(new Error('Quota exceeded.'), { code: 'resource-exhausted' }));
+    return ref;
+};
+
+test('[limit] a refused profile read is answered by a listener', async () => {
+    const { getDocResilient } = await loadResilientGet();
+    const snap = await getDocResilient(refusedByLimit(as('staff1').collection('users').doc('staff1')), { source: 'server' });
+    if (!snap.exists || snap.data().name !== 'S' || snap.metadata.fromCache) throw new Error('profile not read from the server');
+});
+
+test('[limit] a refused query is answered by a listener', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+        await ctx.firestore().collection('items').doc('i1').set({ name: 'Wheat' });
+    });
+    const { getDocsResilient } = await loadResilientGet();
+    const snap = await getDocsResilient(refusedByLimit(as('staff1').collection('items')));
+    if (snap.size !== 1) throw new Error(`expected 1 item, got ${snap.size}`);
+});
+
+test('[limit] a refused read the rules deny still fails with permission-denied', async () => {
+    const { getDocResilient } = await loadResilientGet();
+    const err = await getDocResilient(refusedByLimit(as('staff1').collection('users').doc('manager1'))).then(() => null, e => e);
+    if (err?.code !== 'permission-denied') throw new Error(`expected permission-denied, got ${err?.code || 'success'}`);
+});
+
+test('[limit] a missing profile reads as missing, never from the cache', async () => {
+    const { getDocResilient } = await loadResilientGet();
+    const snap = await getDocResilient(refusedByLimit(asEmail('newUser', 'new@x.com').collection('users').doc('newUser')));
+    if (snap.exists || snap.metadata.fromCache) throw new Error('expected a server answer without the profile');
+});
+
 async function main() {
     env = await initializeTestEnvironment({
         projectId: 'demo-aadhat',
