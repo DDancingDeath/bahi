@@ -16,7 +16,7 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   **Reset to default** goes back to Modern Minimal and System. Printed bills look the same in every theme. Also item names
   in Hindi and, on phones, swiping between pages.
 - **Settings › Bottom bar** (anyone in the Aadhat): the 4 pages on the phone's bottom bar and their order. Drag a page by its handle, or use ▲▼; ✕ removes it; **Add page** opens a list of the pages you may open. **More** stays last; pages not on the bar are in More. Saved for you, so it follows you to any phone. **Reset to default** goes back to the shop default (else Billing · Today · History · Items). The owner's **Set as shop default** makes this list the bar of everyone who has not chosen their own. A page you may no longer open leaves the bar and another takes its place. On a computer the sidebar lists the same pages first.
-- **Settings › Printing & receipts** (everyone): Bluetooth printer (switch on, status, show the bill before printing,
+- **Settings › Printing & receipts** (everyone): Bluetooth printer (switch on, status,
   saved and found printers, Scan, Test print, Disconnect, and **Check the printer**: the connection check, Print a test
   page, Print a photo; [printing.md](../printing.md)) and **Printed bill**: the bottom line, the bill's QR code,
   the bill language (Mixed by default: English header, Hindi items and totals), print darkness and logo are the same on every phone; the owner, or a manager allowed in Roles &

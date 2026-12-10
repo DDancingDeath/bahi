@@ -1733,7 +1733,6 @@ window.app = {
         resetTheme: () => SettingsManager.resetTheme(),
         clearAllData: () => SettingsManager.clearAllData(),
         toggleBluetoothPrinter: () => SettingsManager.toggleBluetoothPrinter(),
-        togglePrintPreview: () => SettingsManager.togglePrintPreview(),
         saveReceiptOptions: () => SettingsManager.saveReceiptOptions(),
         pickReceiptLogo: () => SettingsManager.pickReceiptLogo(),
         chooseReceiptLogo: (input) => SettingsManager.chooseReceiptLogo(input),

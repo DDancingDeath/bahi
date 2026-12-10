@@ -16,7 +16,7 @@ import { recordPrint } from '../utils/print-status.js';
 import { emit, PRINTER_CHANGED } from '../utils/events.js';
 import {
     currentPrinter, effectiveReceipt, hasOwnReceipt, logoSize, normalizeLogo, normalizePrinterSettings, normalizeSharedReceipt,
-    paperDots, rasterThreshold, receiptLang, receiptTextLang
+    paperDots, rasterThreshold, receiptLang, receiptTextLang, usePrinter
 } from '../utils/printer-settings.js';
 import { safeSetItem } from '../utils/storage-full.js';
 import { shellMethod } from '../utils/native-shell.js';
@@ -838,14 +838,71 @@ const PrinterService = {
         return this.manager.link.transport.available();
     },
 
+    /** True while beforeSavePrint is finding the printer, so a second tap does nothing. */
+    finding: false,
+
     /**
-     * Save & print (U-26): in the Android app with no printer to print on (none saved, or
-     * Disconnect pressed), asks before the bill is saved: Save only, or Cancel (connect the
-     * printer first). In a browser Print shows the bill picture, so nothing is asked.
-     * @returns {Promise<'print'|'save'|'cancel'>}
+     * One-tap Print (D-081): the printer in use; else the last saved one, even after Disconnect or
+     * with the Bluetooth printer switch off; else the phone's only paired device. That printer is
+     * then remembered. Nothing is asked.
+     * @returns {Promise<boolean>} true when there is a printer to print on
+     */
+    async ensurePrinter() {
+        if (!this.isAvailable()) return false;
+        if (this.canPrint()) return true;
+        const saved = this.settings();
+        let pick = currentPrinter(saved) || saved.printers[0] || null;
+        if (!pick) pick = await this._onlyPairedPrinter();
+        if (!pick?.deviceId || !this.rememberPrinter(pick)) return false;
+        return this.canPrint();
+    },
+
+    /** @private The one paired Bluetooth device, or null (none, several, or the list can't be read without asking). */
+    async _onlyPairedPrinter() {
+        try {
+            // Android 12+ lists paired devices only with Nearby devices allowed; never ask here
+            const perm = await this.bluetoothPermission();
+            if (this._permissions() ? perm !== 'granted' : perm === 'denied') return null;
+            if (!(await this.manager.link.bluetoothOn())) return null;
+            const paired = (await this.manager.link.list()) || [];
+            if (paired.length !== 1) return null;
+            const d = paired[0];
+            const deviceId = d.address || d.deviceId || d.id;
+            return deviceId ? { deviceId: String(deviceId), deviceName: d.name || null } : null;
+        } catch (error) {
+            console.warn('Reading paired printers failed:', error?.message || error);
+            return null;
+        }
+    },
+
+    /** Stores this phone's printer settings; set by Settings (the one writer of AppState.printerSettings). */
+    storeSettings: null,
+
+    /** Puts a printer in use on this phone and lets it print (clears Disconnect). @returns {boolean} stored */
+    rememberPrinter({ deviceId, deviceName = null }) {
+        if (typeof this.storeSettings !== 'function') return false;
+        this.storeSettings({ ...usePrinter(this.settings(), { deviceId, deviceName }), enabled: true });
+        localStorage.removeItem(STOPPED_KEY);
+        this.manager.link.stopped = false;
+        this.updateStatus();
+        return true;
+    },
+
+    /**
+     * Save & print (U-26, D-081): prints on the remembered or only paired printer without asking.
+     * Only when the Android app knows no printer at all does it ask before the bill is saved:
+     * Save only, or Cancel (connect the printer first). In a browser Print shows the bill picture.
+     * @returns {Promise<'print'|'save'|'cancel'>} 'cancel' too for a second tap while the first looks
      */
     async beforeSavePrint() {
         if (!this.isAvailable() || this.canPrint()) return 'print';
+        if (this.finding) return 'cancel';
+        this.finding = true;
+        try {
+            if (await this.ensurePrinter()) return 'print';
+        } finally {
+            this.finding = false;
+        }
         const ok = await UIManager.showModal(t('msg.printer.not_ready_before_save'), t('ui.billing.printer_not_connected'), true,
             { confirmLabel: t('ui.billing.save_only') });
         return ok ? 'save' : 'cancel';
@@ -873,9 +930,7 @@ const PrinterService = {
      * @returns {Promise<boolean>}
      */
     async printBill(billData, report = {}) {
-        if (this.canPrint() && this.settings().previewFirst) {
-            return this.showBillPreview(billData, { onPrint: () => this._printBillNow(billData, 1, report) });
-        }
+        await this.ensurePrinter();
         return this._printBillNow(billData, 1, report);
     },
 
@@ -958,7 +1013,7 @@ const PrinterService = {
      * @returns {Promise<boolean>}
      */
     async printStatement(statement) {
-        if (this.canPrint()) {
+        if (await this.ensurePrinter()) {
             const key = jobKey('statement', statement.filename);
             const { outcome, error } = await this.runJob(key, (job) => loadReceiptDrawing().then(() => this.manager.writeStatement(statement, job)));
             if (outcome === 'printed') {
@@ -986,7 +1041,7 @@ const PrinterService = {
      * @returns {Promise<boolean>}
      */
     async printCanvas(canvas, filename, title) {
-        if (this.canPrint()) {
+        if (await this.ensurePrinter()) {
             const { outcome, error } = await this.runJob(jobKey('canvas', filename), (job) => this.manager.sendCanvas(canvas, job));
             if (outcome === 'printed') {
                 UIManager.showToast(t('msg.printer.printed_successfully'));
@@ -1128,7 +1183,7 @@ const PrinterService = {
     },
 
     async printExpense(expense) {
-        if (this.canPrint()) {
+        if (await this.ensurePrinter()) {
             const { outcome, error } = await this.runJob(jobKey('expense', expense.id), (job) => loadReceiptDrawing().then(() => this.manager.writeExpense(expense, job)));
             if (outcome === 'printed') {
                 UIManager.showToast(t('msg.printer.expense_printed_successfully'));

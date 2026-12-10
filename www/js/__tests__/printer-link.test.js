@@ -422,13 +422,17 @@ describe('PrinterService with the fake transport', () => {
         expect(status.querySelector('.disclosure-body').textContent).toMatch(/Checked\d\d:\d\d/);
     });
 
-    test('after Disconnect bills go to the preview without touching Bluetooth', async () => {
+    test('after Disconnect, Print reconnects to the saved printer without asking (D-081)', async () => {
+        PrinterService.storeSettings = (next) => { AppState.printerSettings = next; };
         await PrinterService.connect('AA:BB', 'Shop printer');
         await PrinterService.disconnect();
         expect(await PrinterService.printBill(bill)).toBe(true);
-        expect(preview).toHaveBeenCalled();
-        expect(transport.calls.connect).toBe(1);
-        expect(transport.calls.write).toBe(0);
+        expect(preview).not.toHaveBeenCalled();
+        expect(modal).not.toHaveBeenCalled();
+        expect(transport.calls.connect).toBe(2);
+        expect(transport.written).toEqual([BYTES]);
+        expect(PrinterService.manager.link.stopped).toBe(false);
+        PrinterService.storeSettings = null;
     });
 
     test('printer off: Print in the preview tries again; after the last try only the picture is left', async () => {
@@ -572,8 +576,18 @@ describe('PrinterService with the fake transport', () => {
         });
     });
 
-    test('printing disabled in Settings goes straight to the preview', async () => {
+    test('printing switched off in Settings with a saved printer: Print turns it on and prints (D-081)', async () => {
+        PrinterService.storeSettings = (next) => { AppState.printerSettings = next; };
         AppState.printerSettings.enabled = false;
+        expect(await PrinterService.printBill(bill)).toBe(true);
+        expect(transport.calls.connect).toBe(1);
+        expect(preview).not.toHaveBeenCalled();
+        expect(PrinterService.settings().enabled).toBe(true);
+        PrinterService.storeSettings = null;
+    });
+
+    test('no printer known: the bill is shown as a picture', async () => {
+        AppState.printerSettings = { enabled: false, deviceId: null };
         expect(await PrinterService.printBill(bill)).toBe(true);
         expect(transport.calls.connect).toBe(0);
         expect(preview).toHaveBeenCalled();

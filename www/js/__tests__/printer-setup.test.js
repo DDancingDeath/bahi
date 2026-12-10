@@ -1,10 +1,11 @@
 /**
- * @fileoverview Printer setup (#130): 58/80 mm paper, preview before print,
+ * @fileoverview Printer setup (#130): 58/80 mm paper, one-tap Print (D-081),
  * several saved printers, Bluetooth off, and one Test Print at a time.
  */
 import fs from 'fs';
 import path from 'path';
 import { PrinterService, loadReceiptDrawing } from '../services/printer.js';
+import { PurchaseManager } from '../modules/purchase.js';
 import { SettingsManager } from '../modules/settings.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { AppState } from '../utils/state.js';
@@ -87,7 +88,7 @@ describe('printer settings (pure)', () => {
     test('an old single-printer setting becomes a saved 58 mm printer in use', () => {
         const s = normalizePrinterSettings({ enabled: true, deviceId: 'AA', deviceName: 'Shop', paperWidth: 48 });
         expect(s).toEqual({
-            enabled: true, deviceId: 'AA', deviceName: 'Shop', previewFirst: false,
+            enabled: true, deviceId: 'AA', deviceName: 'Shop',
             printers: [{ deviceId: 'AA', deviceName: 'Shop', widthMm: 58 }],
             receipt: { footer: '', qr: false, lang: 'mixed', density: 'normal' }
         });
@@ -153,56 +154,105 @@ describe('80 mm paper', () => {
     });
 });
 
-describe('preview before print', () => {
-    const previewCanvas = { width: 384, height: 10, toDataURL: () => 'data:image/png;base64,' };
+describe('one-tap Print (D-081)', () => {
+    const listOf = (devices) => { window.bluetoothSerial.list = jest.fn((ok) => ok(devices)); };
 
     beforeEach(() => {
         document.body.innerHTML = '';
         mockPlugin();
+    });
+
+    test('a remembered printer prints at once: no preview, nothing asked', async () => {
         AppState.printerSettings = { ...usePrinter({ enabled: true }, { deviceId: 'A', deviceName: 'P' }), previewFirst: true };
-        jest.spyOn(PrinterService.manager, 'generateBillCanvas').mockResolvedValue(previewCanvas);
-    });
-
-    const buttons = () => [...document.querySelectorAll('button')].map(b => b.textContent);
-    const button = (text) => [...document.querySelectorAll('button')].find(b => b.textContent === text);
-
-    test('shows the bill with Print; nothing prints until Print is tapped', async () => {
-        const result = PrinterService.printBill(bill);
-        await new Promise(r => setTimeout(r, 0));
-        // An app dialog (U-66): Close on the left, Print (the one primary) on the right
-        expect(buttons()).toEqual(['Close', 'Download', 'Print']);
-        expect(document.querySelector('.app-scrim [role="dialog"][aria-modal="true"]')).not.toBeNull();
-        expect(document.querySelector('.print-preview-img').alt).not.toBe('');
-        expect(window.bluetoothSerial.write).not.toHaveBeenCalled();
-        button('Print').click();
-        expect(await result).toBe(true);
-        expect(window.bluetoothSerial.write).toHaveBeenCalledTimes(1);
-        expect(buttons()).toEqual([]);
-    });
-
-    test('Close prints nothing', async () => {
-        const result = PrinterService.printBill(bill);
-        await new Promise(r => setTimeout(r, 0));
-        button('Close').click();
-        expect(await result).toBe(false);
-        expect(window.bluetoothSerial.write).not.toHaveBeenCalled();
-    });
-
-    test('off: prints straight away', async () => {
-        AppState.printerSettings = { ...AppState.printerSettings, previewFirst: false };
+        expect(await PrinterService.beforeSavePrint()).toBe('print');
         expect(await PrinterService.printBill(bill)).toBe(true);
-        expect(buttons()).toEqual([]);
+        expect(window.bluetoothSerial.connect).toHaveBeenCalledWith('A', expect.any(Function), expect.any(Function));
+        expect(window.bluetoothSerial.write).toHaveBeenCalledTimes(1);
+        expect(modal).not.toHaveBeenCalled();
+        expect(document.querySelector('.print-preview')).toBeNull();
     });
 
-    test('the Settings switch is stored on this phone', () => {
-        document.body.innerHTML = TEMPLATE;
-        const box = document.getElementById('settingPrintPreview');
-        box.checked = false;
-        SettingsManager.togglePrintPreview();
-        expect(JSON.parse(localStorage.getItem('printerSettings')).previewFirst).toBe(false);
-        box.checked = true;
-        SettingsManager.togglePrintPreview();
-        expect(PrinterService.settings().previewFirst).toBe(true);
+    test('after Disconnect or with the switch off, the last saved printer is used again and stays in use', async () => {
+        await SettingsManager.connectToPrinter('A', 'Counter');
+        await SettingsManager.disconnectPrinter();
+        AppState.printerSettings = { ...PrinterService.settings(), enabled: false };
+        modal.mockClear();
+        expect(await PrinterService.beforeSavePrint()).toBe('print');
+        expect(modal).not.toHaveBeenCalled();
+        expect(PrinterService.settings()).toMatchObject({ enabled: true, deviceId: 'A' });
+        expect(PrinterService.manager.link.stopped).toBe(false);
+        expect(localStorage.getItem('printerDisconnected')).toBeNull();
+        expect(JSON.parse(localStorage.getItem('printerSettings')).deviceId).toBe('A');
+        expect(await PrinterService.printBill(bill)).toBe(true);
+    });
+
+    test('no printer saved: the only paired device is used and remembered', async () => {
+        listOf([{ address: 'BT-1', name: 'Thermal' }]);
+        expect(await PrinterService.beforeSavePrint()).toBe('print');
+        expect(PrinterService.settings()).toMatchObject({ deviceId: 'BT-1', deviceName: 'Thermal' });
+        expect(modal).not.toHaveBeenCalled();
+    });
+
+    test('no printer known (none or several paired): asks Save only / Cancel as before', async () => {
+        listOf([]);
+        expect(await PrinterService.beforeSavePrint()).toBe('save');
+        listOf([{ address: 'X' }, { address: 'Y' }]);
+        modal.mockResolvedValueOnce(false);
+        expect(await PrinterService.beforeSavePrint()).toBe('cancel');
+        expect(modal).toHaveBeenCalledTimes(2);
+        expect(PrinterService.settings().deviceId).toBeNull();
+    });
+
+    test('a second tap while the first is still looking for the printer does nothing', async () => {
+        let answer;
+        window.bluetoothSerial.list = jest.fn((ok) => { answer = () => ok([{ address: 'BT-1' }]); });
+        const first = PrinterService.beforeSavePrint();
+        await new Promise(r => setTimeout(r, 0));
+        expect(await PrinterService.beforeSavePrint()).toBe('cancel');
+        answer();
+        expect(await first).toBe('print');
+    });
+
+    describe('Billing Print', () => {
+        let save;
+        beforeEach(() => {
+            AppState.printerSettings = usePrinter({ enabled: true }, { deviceId: 'A', deviceName: 'P' });
+            PurchaseManager.setBillItems(bill.items);
+            save = jest.spyOn(PurchaseManager, '_saveBill').mockImplementation(async (o) => { o.onWriteIssued(bill); return bill; });
+        });
+        afterEach(() => save.mockRestore());
+
+        test('one tap saves once and prints on the remembered printer', async () => {
+            await PurchaseManager.printBill();
+            expect(save).toHaveBeenCalledTimes(1);
+            expect(window.bluetoothSerial.write).toHaveBeenCalledTimes(1);
+            expect(UIManager.showToast).toHaveBeenCalledWith('Bill saved and printed!');
+        });
+
+        test('a failed print keeps the bill saved and says so; the picture offers Print again', async () => {
+            jest.spyOn(PrinterService.manager, 'generateBillCanvas').mockResolvedValue({ width: 384, height: 10, toDataURL: () => 'data:image/png;base64,' });
+            window.bluetoothSerial.connect = jest.fn((id, ok, fail) => fail('off'));
+            const done = PurchaseManager.printBill();
+            await new Promise(r => setTimeout(r, 20));
+            const close = [...document.querySelectorAll('button')].find(b => b.textContent === 'Close');
+            expect([...document.querySelectorAll('button')].some(b => b.textContent === 'Print')).toBe(true);
+            close.click();
+            await done;
+            expect(save).toHaveBeenCalledTimes(1);
+            expect(UIManager.showToast).toHaveBeenCalledWith(expect.stringMatching(/not printed/i), 'warning', 6000);
+        });
+
+        test('a second tap while saving does not save again', async () => {
+            let finish;
+            save.mockImplementation((o) => new Promise((r) => { finish = () => { o.onWriteIssued(bill); r(bill); }; }));
+            const first = PurchaseManager.printBill();
+            await new Promise(r => setTimeout(r, 0));
+            await PurchaseManager.printBill();
+            finish();
+            await first;
+            expect(save).toHaveBeenCalledTimes(1);
+            expect(window.bluetoothSerial.write).toHaveBeenCalledTimes(1);
+        });
     });
 });
 

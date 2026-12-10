@@ -68,9 +68,10 @@ While a bill is being typed:
   "Customer". See [printing.md](../printing.md) › WhatsApp.
 - **Print** (the filled, right-most button, with the printer icon: it saves the bill, then prints it; its name for screen readers and its tooltip say "Save and print"; the most used; **Save** beside it is outlined, both the same
   width; the desktop shortcuts stay on their buttons; the Enter key never saves or prints: in the Weight box it adds the weight, elsewhere
-  the phone keyboard's key goes to the next box) saves the bill, then prints it. In the Android app with no printer to print on,
-  it asks first: **Save only**, or Cancel to connect the printer in Settings. A print that fails
-  after the save keeps the bill saved and shows the picture with Print to try again.
+  the phone keyboard's key goes to the next box) saves the bill, then prints it straight away: on the printer in
+  use, else the last saved printer (even after Disconnect), else the phone's only paired device, which is then remembered.
+  Only in the Android app with no printer known at all it asks first: **Save only**, or Cancel to connect the printer in
+  Settings. A print that fails after the save keeps the bill saved and shows the picture with Print to try again.
 - **Back-dated**: a bill for another day than today shows "Back-dated: 12 Nov" beside the total
   (and on the date line), day and month always.
 - **Numbers typed in Hindi**: digits typed on a Hindi keyboard (१२३) go into the boxes as 123.

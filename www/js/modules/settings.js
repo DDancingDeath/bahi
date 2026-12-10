@@ -200,8 +200,6 @@ export class SettingsManager {
         bluetoothCheckbox.checked = printerSettings.enabled;
         const section = document.getElementById('bluetoothPrinterSection');
         if (section) { section.hidden = !printerSettings.enabled; section.style.display = printerSettings.enabled ? '' : 'none'; }
-        const preview = document.getElementById('settingPrintPreview');
-        if (preview) preview.checked = printerSettings.previewFirst;
     }
 
     /**
@@ -987,11 +985,6 @@ export class SettingsManager {
         this.updatePrinterStatus();
     }
 
-    static togglePrintPreview() {
-        const previewFirst = !!document.getElementById('settingPrintPreview')?.checked;
-        this._setPrinterSettings({ ...PrinterService.settings(), previewFirst });
-    }
-
     /** Settings › Printed bill (#107): the shop's shared choices; only the owner or an allowed manager changes them. */
     static renderReceiptOptions({ force = false } = {}) {
         const receipt = PrinterService.receipt();
@@ -1321,4 +1314,11 @@ if (typeof window !== 'undefined') window.addEventListener('aadhat:themechange',
 on(PRINTER_CHANGED, () => {
     if (SettingsManager._listConnected !== undefined && PrinterService.isConnected() !== SettingsManager._listConnected) SettingsManager.renderSavedPrinters();
 });
+
+// One-tap Print (D-081) remembers the printer it found through this page's one writer
+PrinterService.storeSettings = (next) => {
+    SettingsManager._setPrinterSettings(next);
+    SettingsManager.syncPrinterPanel();
+    SettingsManager.renderSavedPrinters();
+};
 
