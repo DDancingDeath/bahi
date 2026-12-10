@@ -804,6 +804,8 @@ export const MoneyManager = {
         if (diffsRow) diffsRow.hidden = !m.M27;
         this.html('moneyBadDebts', moneyHtml(m.M5, TM));
         this.html('moneyProfitTerm', moneyHtml(m.M6.total, TM));
+        // Without the profit switch the headline (and so its tap) is hidden: the working's other rows stay shown (D-096)
+        if (!this.can('profit')) this.showBlock('moneyLadder', true);
         if (onProfit) this.renderTrendCharts(m, r, now, { profit: true });
     },
 

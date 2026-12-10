@@ -1462,6 +1462,10 @@ describe('what each role sees (Roles & access)', () => {
         expect(document.querySelector('[data-money-section="inout"]').closest('[data-perm]')).toBeNull();
         expect(document.getElementById('moneySalesChart').hidden).toBe(false);
         expect(shown('moneyNetCash')).not.toBeNaN();
+        // The profit headline (and its tap) is hidden: the working's rows without the profit switch stay shown
+        MoneyManager.setSection('profit');
+        expect(document.getElementById('moneyLadder').hidden).toBe(false);
+        expect(document.getElementById('moneyLabourCut').closest('[data-perm]')).toBeNull();
     });
     test('Out | In keeps the last choice for the visit (D-065)', () => {
         MoneyManager.init('inout');

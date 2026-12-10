@@ -669,7 +669,7 @@ See B-INS-072 to B-INS-077.
 - **Source:** #622, `www/js/modules/money.js` (renderProfitRows), `www/js/modules/money-view.js` (deltaPillHtml).
 
 ### B-CASH-108 How profit is worked out (was "How we got here")
-- **Behavior:** No card of its own (D-096): hidden until the profit headline (or **How profit is worked out ›** in its ⓘ) is tapped, then shown right under the headline, above the rows; a tap on the headline closes it. Rows: Sales ("N bills" and **Retail and wholesale split ›** to Insights › Items), − Cost of what was sold, = Profit on goods ("₹12 per ₹100 sold"), − Business expenses, + Labour cut from bills, − Dues written off, ± Payment differences (only when not ₹0), = Profit (or = Profit (estimate)). Each row (except payment differences) opens its breakdown.
+- **Behavior:** No card of its own (D-096): hidden until the profit headline (or **How profit is worked out ›** in its ⓘ) is tapped, then shown right under the headline, above the rows; a tap on the headline closes it. Without Profit (no headline to tap) it stays open with the rows that role may see. Rows: Sales ("N bills" and **Retail and wholesale split ›** to Insights › Items), − Cost of what was sold, = Profit on goods ("₹12 per ₹100 sold"), − Business expenses, + Labour cut from bills, − Dues written off, ± Payment differences (only when not ₹0), = Profit (or = Profit (estimate)). Each row (except payment differences) opens its breakdown.
 - **Who:** roles with Money; cost, profit on goods and = Profit need Profit.
 - **Status:** `Decided` (D-045, D-038, D-048, D-096).
 - **Source:** #617, `www/templates/money.html` (moneyLadder), `www/js/modules/money.js` (showBlock).
