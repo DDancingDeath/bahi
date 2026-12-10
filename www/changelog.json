@@ -6,6 +6,16 @@
       "androidVersionCode": 1,
       "notes": {
         "en": [
+          "Ask answers again (online only); it says plainly why when it can't, and the mic works in the phone app.",
+          "Money: a new In & out tab with money in − out and the sales & purchases chart; Profit shows only profit.",
+          "Money › Worth: \"Other money\" for bank, money lent, money owed and other amounts.",
+          "Money › Profit: the sold-beyond-stock note is behind ⓘ, with Fix on Stock.",
+          "Number checks: the stock value check is fixed, the stock check moved here, and one box names what fails.",
+          "Starting the app: a page-turning Bahi while it loads, the slow note only when it really is slow, one automatic reload if it fails, and it opens sooner on a weak connection.",
+          "Stock and Expenses are back to their earlier layout: the form on the page, two-line items, history with totals.",
+          "Today › Items: two lines per item, name and total, then kg and ₹/kg.",
+          "Waiting for the owner: one short line; the app opens by itself once approved.",
+          "Sign-in: Continue with Google on top, email and password below.",
           "Big bill alert: a notification for any bill at or above the owner's amount; tap it to open the bill.",
           "Settings: Notifications and Updates have their own rows. Notifications, printer, voice and photo of weights are on by default; the app asks once for notification permission.",
           "Roles & access: \"Rates they can see\" comes first. Aadhat and Rentals can be switched per person; Crew is a switch too.",
@@ -63,6 +73,16 @@
           "Many smaller fixes across the app."
         ],
         "hi": [
+          "पूछें फिर से जवाब देता है (सिर्फ़ इंटरनेट पर); जवाब न दे पाए तो साफ़ बताता है क्यों, और फ़ोन ऐप में माइक चलता है।",
+          "हिसाब: नया आया-गया टैब, आया − गया पैसा और बिक्री-ख़रीद का चार्ट; मुनाफ़ा में सिर्फ़ मुनाफ़ा।",
+          "हिसाब › कुल पूंजी: \"दूसरी रकम\" में बैंक, उधार दिया, उधार लिया और बाकी रकमें।",
+          "हिसाब › मुनाफ़ा: स्टॉक से ज़्यादा बिकने की सूचना अब ⓘ में, \"स्टॉक में ठीक करें\" के साथ।",
+          "आँकड़ों की जाँच: स्टॉक की कीमत की जाँच ठीक हुई, स्टॉक जाँच यहाँ आई, और एक डिब्बा बताता है क्या ग़लत है।",
+          "ऐप खुलते समय: पन्ने पलटती बही, धीमे इंटरनेट की सूचना तभी जब सच में धीमा हो, न खुले तो एक बार अपने-आप दोबारा लोड, और कमज़ोर नेटवर्क पर जल्दी खुलता है।",
+          "स्टॉक और खर्च फिर पहले जैसे: फ़ॉर्म पेज पर, हर आइटम दो पंक्तियों में, कुल के साथ इतिहास।",
+          "आज › आइटम: हर आइटम दो पंक्तियों में, नाम और कुल, फिर kg और ₹/kg।",
+          "मालिक की मंज़ूरी का इंतज़ार: एक छोटी पंक्ति; मंज़ूरी मिलते ही ऐप अपने-आप खुलता है।",
+          "साइन-इन: Google से जारी रखें ऊपर, ईमेल और पासवर्ड नीचे।",
           "बड़े बिल की सूचना: मालिक की तय रकम या उससे ज़्यादा के हर बिल पर सूचना; दबाकर बिल खोलें।",
           "सेटिंग: सूचनाएँ और अपडेट की अपनी पंक्तियाँ। सूचनाएँ, प्रिंटर, आवाज़ और वज़न की फ़ोटो पहले से चालू; ऐप एक बार सूचना की अनुमति माँगता है।",
           "भूमिकाएँ और पहुँच: \"वे कौन-से रेट देखें\" सबसे ऊपर। आढ़त और किराया हर व्यक्ति के लिए अलग से चालू करें; दल भी एक स्विच है।",
