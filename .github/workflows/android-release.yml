@@ -600,6 +600,11 @@ jobs:
             else
               gh release create dev-latest "dist/$name.apk" --verify-tag --title "$name $VERSION" --notes-file dist/release-notes.md --prerelease --latest=false
             fi
+            # An edit keeps the first publish date (GitHub showed 15 Nov for a 10 Dec build); publishing it
+            # again from a draft stamps today's date. The download is unavailable for those few seconds.
+            dev_id="$(gh api "repos/$GH_REPO/releases/tags/dev-latest" --jq .id)"
+            gh api -X PATCH "repos/$GH_REPO/releases/$dev_id" -F draft=true > /dev/null
+            gh api -X PATCH "repos/$GH_REPO/releases/$dev_id" -F draft=false -F prerelease=true -f make_latest=false > /dev/null
             [[ "$(gh api "repos/$GH_REPO/git/ref/tags/dev-latest" --jq .object.sha)" == "$SHA" ]] || { echo "::error::dev-latest is not on $SHA."; exit 1; }
             after="$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)"
             if [[ "$after" != "$before" || "$after" == "$TAG" || "$after" == "dev-latest" ]]; then
