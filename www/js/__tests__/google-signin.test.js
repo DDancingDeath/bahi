@@ -142,6 +142,16 @@ describe('switch (happa.config.json googleSignIn)', () => {
         setLang('en');
         expect($('googleSignInBtn').textContent.trim()).toBe('Continue with Google');
     });
+
+    test('order: Continue with Google first, then the "or" divider, then the Log in | Register forms', () => {
+        const before = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+        const divider = $('googleSignIn').querySelector('.auth-divider');
+        expect(before($('googleSignInBtn'), divider)).toBe(true);
+        expect(before($('googleLinkForm'), divider)).toBe(true);
+        expect(before(divider, document.querySelector('.auth-switch'))).toBe(true);
+        expect(before($('googleSignIn'), $('loginForm'))).toBe(true);
+        expect(before($('googleSignIn'), $('registerForm'))).toBe(true);
+    });
 });
 
 describe('web popup', () => {

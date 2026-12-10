@@ -647,3 +647,10 @@ this repo.
 - **Decision** `docs/behavior/` lists every behavior entry by entry (`B-<AREA>-NNN`), each `Decided` (the owner's recorded choice: a D-number, issue or PR) or `As built` (how it works, with no recorded choice). A PR that changes behavior updates its entries in the same PR. Reviewers don't report behavior matching a `Decided` entry; they may ask once, citing the B-id, only for money, data loss, security or legal risk. `As built` entries take suggestions, not defect reports. It describes behavior, not architecture.
 - **Consequences** One more doc to keep true with every behavior change (AGENTS.md §5, PR checklist). `calculations.md` and `firestore.rules` still win where they overlap.
 - **Confirmation** AGENTS.md §3 and §5 "Behavior spec", the PR checklist line, the RULES.md row; the docs link check covers its links.
+
+### D-090 — Sign-in: "Continue with Google" on top, the email/password forms below
+- **Status** Accepted · **Date** 2026-12-10 · **Decider** Owner (10 Dec: "keep Google login on top and the other below, just flip it") · **Related** B-ACC-013, [google-sign-in.md](../google-sign-in.md)
+- **Context** The Google button sat under the Log in | Register forms; the owner wants it first.
+- **Decision** The sign-in card shows **Continue with Google** first (its message and the link-a-password form with it), then the "or" divider, then the Log in | Register tabs and forms. Styles, behaviour and when the button shows (`googleSignInMode()`) are unchanged; with it hidden the card is as before.
+- **Consequences** Web on the next deploy; Android phones with the next APK (rc28).
+- **Confirmation** `google-signin.test.js` (order: button, divider, then the forms).
