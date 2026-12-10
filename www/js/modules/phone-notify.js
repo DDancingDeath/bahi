@@ -26,6 +26,7 @@ import { ManualReminders, TODAY_REMINDERS_KEY } from '../ui/manual-reminders.js'
 import { setDisclosureOpen } from '../ui/disclosure.js';
 import { PushNotify } from './push-notify.js';
 import { BigBillSetting } from '../ui/big-bill-setting.js';
+import { aadhatOn } from '../ui/person-areas.js';
 import {
     NOTIFY_PREFS_KEY, LEGACY_SYSTEM_KEY, NOTIFY_TYPES, NOTIFY_IDS, notifyPrefs, planReminders, planKey,
     ownReminderIds, udhaarSummary, webTimers, inMs, isTimeText
@@ -272,7 +273,8 @@ export const PhoneNotify = {
 
     /** To do reminders come from Today's listener; started here too when they may notify. */
     listenTodos() {
-        if (!this.uid || !this.enabled('todo')) return;
+        // Today's To do is Aadhat's: none read with Aadhat off (D-086)
+        if (!this.uid || !this.enabled('todo') || !aadhatOn()) return;
         ManualReminders.start(ManualReminders.onChange);
     },
 
