@@ -44,6 +44,7 @@
 
         <div class="panel set-groups" id="settingsGroups">
             <button type="button" class="row row-1" data-settings-open="appearance" data-onclick="settings.openGroup('appearance')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-palette"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.appearance">Appearance</span><span class="row-meta" data-i18n="ui.settings.group_appearance_hint">Light or dark, theme, Hindi item names</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
+            <button type="button" class="row row-1" data-settings-open="bar" hidden data-onclick="settings.openGroup('bar')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-grid"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_bar">Bottom bar</span><span class="row-meta" data-i18n="ui.settings.group_bar_hint">Its pages and their order</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
             <button type="button" class="row row-1" data-settings-open="printing" data-onclick="settings.openGroup('printing')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-printer"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_printing">Printing &amp; receipts</span><span class="row-meta" data-i18n="ui.settings.group_printing_hint">Bluetooth printer and the printed bill</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
             <button type="button" class="row row-1" data-settings-open="billing" data-onclick="settings.openGroup('billing')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-mic"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.settings.group_billing">Billing tools</span><span class="row-meta" data-i18n="ui.settings.group_billing_hint">Voice billing, photo of weights</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
             <button type="button" class="row row-1" data-settings-open="shop" hidden data-onclick="settings.openGroup('shop')"><span class="lead-icon"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-wheat"/></svg></span><span class="row-main"><span class="row-title" data-i18n="ui.biz.shop">Aadhat</span><span class="row-meta" data-i18n="ui.settings.group_shop_hint">Business name, UPI, labour, bill checks</span></span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevR"/></svg></button>
@@ -97,8 +98,36 @@
                 <span data-i18n="ui.settings.swipe_tabs">Swipe left or right to change page</span>
                 <input type="checkbox" class="switch" id="settingSwipeTabs" data-onchange="bottomNav.setSwipe(this.checked)">
             </label>
-            <p class="setting-description phone-only-setting" data-i18n="ui.settings.swipe_tabs_hint">Moves between Billing, Today, History and Dues. Saved on this phone.</p>
+            <p class="setting-description phone-only-setting" data-i18n="ui.settings.swipe_tabs_hint">Moves between the bottom bar's pages. Saved on this phone.</p>
         </div>
+    </section>
+
+    <!-- Bottom bar (D-080): the person's 4 pages and their order, More last; ui/nav-bar.js -->
+    <section class="settings-section settings-group" id="settingsBar" data-settings-group="bar" aria-labelledby="settingsBarTitle" hidden>
+        <div class="set-bar">
+            <button type="button" class="btn btn-icon" data-onclick="settings.back()" aria-label="Back to the list" data-i18n-aria-label="ui.settings.back"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chevL"/></svg></button>
+            <h2 class="set-group-title grow" id="settingsBarTitle" tabindex="-1" data-i18n="ui.settings.group_bar">Bottom bar</h2>
+            <details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note" data-i18n="ui.navbar.help">Saved for you, on any phone you sign in to. Drag a page by its handle or use the arrows. Pages not on the bar are in More.</div></details>
+        </div>
+        <div class="panel set-panel">
+            <ol class="navbar-list" id="navBarList" aria-label="Bottom bar" data-i18n-aria-label="ui.settings.group_bar"></ol>
+            <div class="set-actions navbar-actions">
+                <button type="button" class="btn btn-tonal" id="navBarAdd" data-onclick="navBar.openPicker()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span data-i18n="ui.navbar.add">Add page</span></button>
+                <button type="button" class="btn btn-ghost" data-onclick="navBar.reset()" data-i18n="ui.settings.theme_reset">Reset to default</button>
+                <button type="button" class="btn btn-ghost" id="navBarShopDefault" hidden data-onclick="navBar.setShopDefault()" data-i18n="ui.navbar.shop_default">Set as shop default</button>
+            </div>
+        </div>
+        <div class="scrim app-scrim page-sheet" id="navBarPicker">
+            <div class="app-dialog dialog" role="dialog" aria-modal="true" aria-labelledby="navBarPickerTitle" tabindex="-1">
+                <div class="grabber" aria-hidden="true"></div>
+                <div class="dialog-head">
+                    <h2 class="dialog-title grow" id="navBarPickerTitle" data-i18n="ui.navbar.add">Add page</h2>
+                    <button type="button" class="btn btn-ghost btn-icon" data-dismiss data-onclick="navBar.closePicker()" aria-label="Close" data-i18n-aria-label="ui.common.close"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
+                </div>
+                <div class="dialog-body navbar-pick" id="navBarPickList"></div>
+            </div>
+        </div>
+        <template id="navBarIcons"><svg class="i" data-icon="grip" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg><svg class="i navbar-up" data-icon="up" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg><svg class="i" data-icon="down" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg><svg class="i" data-icon="remove" aria-hidden="true" focusable="false"><use href="#i-x"/></svg><svg class="i" data-icon="more" aria-hidden="true" focusable="false"><use href="#i-grid"/></svg><svg class="i i-sm" data-icon="fixed" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg></template>
     </section>
 
     <section class="settings-section settings-group" id="settingsPrinting" data-settings-group="printing" aria-labelledby="settingsPrintingTitle" hidden>

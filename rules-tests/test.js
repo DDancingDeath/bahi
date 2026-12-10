@@ -879,6 +879,9 @@ function defineSuite(prefix) {
         await assertFails(app('staff1').set({ laborRate: 9 }, { merge: true }));
         await assertFails(app('staff1').set({ labourPackageKg: 40 }, { merge: true }));
         await assertSucceeds(app('legacyOwner').set({ businessName: 'Owner set' }, { merge: true }));
+        // D-080: the shop's default bottom bar is the owner's alone
+        await assertFails(app('manager1').set({ navBar: 'money,day', navBarUpdatedAt: 1, navBarUpdatedBy: 'manager1' }, { merge: true }));
+        await assertSucceeds(app('legacyOwner').set({ navBar: 'money,day', navBarUpdatedAt: 1, navBarUpdatedBy: 'legacyOwner' }, { merge: true }));
     });
 
     t('settings/app.upiId (U-62): empty or name@handle, a string of at most 60; an old bad one does not block other saves', async () => {
@@ -1329,6 +1332,24 @@ function defineSuite(prefix) {
         await assertFails(as('staff1').collection(users).doc('staff1').update({ lang: 1 }));
         await assertFails(as('staff1').collection(users).doc('manager1').update({ lang: 'hi' }));
         await assertFails(as('staff1').collection(users).doc('staff1').update({ lang: 'hi', role: 'owner' }));
+    });
+
+    t('bottom bar (D-080): each person writes only their own, 1 to 4 page ids; removing it is allowed', async () => {
+        const own = (uid, value) => as(uid).collection(users).doc(uid).update({ navBar: value });
+        await assertSucceeds(own('staff1', 'billing,day,history,items'));
+        await assertSucceeds(own('manager1', 'money'));
+        await assertSucceeds(own('staff1', 'wholesale-sales,due'));
+        await assertSucceeds(own('staff1', FieldValue.delete()));
+        await assertSucceeds(as('staff1').collection(users).doc('staff1').update({ name: 'Renamed', navBar: 'day,billing' }));
+        await assertFails(own('staff1', 'billing,day,history,items,due'));
+        await assertFails(own('staff1', ''));
+        await assertFails(own('staff1', 'Billing'));
+        await assertFails(own('staff1', 'billing,,day'));
+        await assertFails(own('staff1', '<b>,day'));
+        await assertFails(own('staff1', ['billing']));
+        await assertFails(as('staff1').collection(users).doc('manager1').update({ navBar: 'day' }));
+        await assertFails(as('staff1').collection(users).doc('staff1').update({ navBar: 'day', role: 'owner' }));
+        await assertFails(own('rejected1', 'day'));
     });
 
     t('staff cannot update another user', () =>

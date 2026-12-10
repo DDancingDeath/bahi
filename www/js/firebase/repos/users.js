@@ -130,6 +130,17 @@ export function saveOwnLang(uid, lang) {
 }
 
 /**
+ * The person's bottom bar on their own profile (D-080; rules: 1–4 page ids, comma separated);
+ * null removes it (back to the shop default). Queued offline like any write.
+ * @param {string} uid
+ * @param {?string} text encodeNavBar()
+ * @returns {Promise<void>}
+ */
+export function saveOwnNavBar(uid, text) {
+    return userRef(uid).update({ navBar: text === null ? firebase.firestore.FieldValue.delete() : text });
+}
+
+/**
  * Changes the person's saved ranges against the profile's current list (a transaction:
  * one read), so a range saved on another phone meanwhile is kept. Needs the server.
  * @param {string} uid

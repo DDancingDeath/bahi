@@ -1,6 +1,7 @@
 // @ts-check
 /**
  * @fileoverview Which Settings groups a user sees and may edit. Everyone: Appearance,
+ * Bottom bar (anyone with an Aadhat role),
  * Printing & receipts, Billing tools, Help & about. Aadhat (internal id 'shop') for its
  * owner/manager, Rentals for anyone with a rentals role (its defaults editable by its owner/manager),
  * Team (Roles & access, People) for the owner.
@@ -13,7 +14,7 @@ import { can } from './role-access.js';
 export const BUSINESSES = Object.freeze(['shop', 'rentals']);
 
 /** The groups in the order of the main Settings list. */
-export const SETTINGS_GROUPS = Object.freeze(['appearance', 'printing', 'billing', 'shop', 'rentals', 'team', 'help']);
+export const SETTINGS_GROUPS = Object.freeze(['appearance', 'bar', 'printing', 'billing', 'shop', 'rentals', 'team', 'help']);
 
 /** Old route sections that now live in a group (Roles & access is in Team). */
 const SECTION_GROUP = Object.freeze({ roles: 'team' });
@@ -43,7 +44,7 @@ export function rentRoleOf(userRole, rentRole) {
 
 /**
  * @param {{userRole?: string, rentRole?: string, roleAccess?: Rec}} p
- * @returns {Record<'appearance'|'printing'|'billing'|'shop'|'rentals'|'team'|'help', GroupAccess>}
+ * @returns {Record<'appearance'|'bar'|'printing'|'billing'|'shop'|'rentals'|'team'|'help', GroupAccess>}
  */
 export function settingsView({ userRole, rentRole, roleAccess } = {}) {
     const shopRole = shopRoleOf(userRole);
@@ -52,6 +53,8 @@ export function settingsView({ userRole, rentRole, roleAccess } = {}) {
     const owner = userRole === 'owner';
     return {
         appearance: everyone,
+        // D-080: the shop's bottom bar (Rentals has its own pages on the bar)
+        bar: { visible: shopRole !== null, editable: shopRole !== null },
         printing: everyone,
         billing: everyone,
         shop: {

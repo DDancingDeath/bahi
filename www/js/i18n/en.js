@@ -2627,7 +2627,7 @@ export default {
     'ui.nav.pull_refresh': "Pull to refresh",
     'ui.nav.release_refresh': "Release to refresh",
     'ui.settings.swipe_tabs': "Swipe left or right to change page",
-    'ui.settings.swipe_tabs_hint': "Moves between Billing, Today, History and Dues. Saved on this phone.",
+    'ui.settings.swipe_tabs_hint': "Moves between the bottom bar's pages. Saved on this phone.",
     'ui.settings.voice_billing': "Voice billing",
     'ui.settings.photo_weights': "Photo of weights",
     'ui.settings.photo_weights_hint': "Off unless the owner switches it on. Then everyone sees “Photo of weights” on Purchase billing: take a photo of the weight sheet, check the weights and add them to the bag weights. Nothing is saved until the bill is saved. The photo is sent to Google’s Gemini to be read and is not kept. Photograph only the weights, not names or phone numbers. Saved for everyone.",
@@ -4677,5 +4677,18 @@ export default {
     'ui.warn.notes': "{count} notes on these figures",
     'ui.warn.notes_one': "1 note on these figures",
     'ui.stock.approx_short': "Stock is approximate",
-    'msg.rent.yr_cut_short': "Totals not complete"
+    'msg.rent.yr_cut_short': "Totals not complete",
+    'ui.settings.group_bar': "Bottom bar",
+    'ui.settings.group_bar_hint': "Its pages and their order",
+    'ui.navbar.help': "Saved for you, on any phone you sign in to. Drag a page by its handle or use the arrows. Pages not on the bar are in More.",
+    'ui.navbar.add': "Add page",
+    'ui.navbar.shop_default': "Set as shop default",
+    'ui.navbar.drag': "Drag to move",
+    'ui.navbar.up': "Move up",
+    'ui.navbar.down': "Move down",
+    'ui.navbar.remove': "Remove",
+    'ui.navbar.more_fixed': "Always last",
+    'msg.navbar.not_saved': "Bottom bar not saved. Try again.",
+    'msg.navbar.reset_done': "Bottom bar is back to the default",
+    'msg.navbar.shop_default_saved': "Saved as the default for everyone"
 };

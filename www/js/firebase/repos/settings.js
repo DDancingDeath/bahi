@@ -275,5 +275,20 @@ export const settingsMethods = {
             roleAccessUpdatedBy: AppState.currentUser?.uid || 'unknown'
         };
         await saveSettingsSection(this, fields, 'roleAccessUpdatedAt', opts);
+    },
+
+    /**
+     * The shop's default bottom bar (D-080): settings/app.navBar, used by everyone without their own.
+     * Owner only (firestore.rules: managers may not write this field).
+     * @param {string} navBar encodeNavBar()
+     * @returns {Promise<void>}
+     */
+    async saveShopNavBar(navBar, opts) {
+        const fields = {
+            navBar: String(navBar),
+            navBarUpdatedAt: Date.now(),
+            navBarUpdatedBy: AppState.currentUser?.uid || 'unknown'
+        };
+        await saveSettingsSection(this, fields, 'navBarUpdatedAt', opts);
     }
 };

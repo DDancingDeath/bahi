@@ -2627,7 +2627,7 @@ export default {
     'ui.nav.pull_refresh': "ताज़ा करने के लिए खींचें",
     'ui.nav.release_refresh': "छोड़ें, ताज़ा होगा",
     'ui.settings.swipe_tabs': "पेज बदलने के लिए बाएँ या दाएँ स्वाइप करें",
-    'ui.settings.swipe_tabs_hint': "बिलिंग, आज, इतिहास और बकाया के बीच जाता है। इसी फ़ोन पर सेव होता है।",
+    'ui.settings.swipe_tabs_hint': "नीचे की पट्टी के पेजों के बीच जाता है। इसी फ़ोन पर सेव होता है।",
     'ui.settings.voice_billing': "आवाज़ से बिल",
     'ui.settings.photo_weights': "वज़न की फ़ोटो",
     'ui.settings.photo_weights_hint': "मालिक के चालू करने पर ही चलता है। तब सभी को खरीद बिल में “वज़न की फ़ोटो” दिखेगा: वज़न की पर्ची की फ़ोटो लें, वज़न जांचें और बोरी के वज़न में जोड़ें। बिल सेव करने तक कुछ सेव नहीं होता। फ़ोटो पढ़ने के लिए गूगल के जेमिनी को भेजी जाती है और रखी नहीं जाती। सिर्फ़ वज़न की फ़ोटो लें, नाम या फ़ोन नंबर नहीं। सभी के लिए सेव होता है।",
@@ -4677,5 +4677,18 @@ export default {
     'ui.warn.notes': "इन आँकड़ों पर {count} सूचनाएँ",
     'ui.warn.notes_one': "इन आँकड़ों पर 1 सूचना",
     'ui.stock.approx_short': "स्टॉक अनुमानित है",
-    'msg.rent.yr_cut_short': "कुल पूरा नहीं"
+    'msg.rent.yr_cut_short': "कुल पूरा नहीं",
+    'ui.settings.group_bar': "नीचे की पट्टी",
+    'ui.settings.group_bar_hint': "इसके पेज और उनका क्रम",
+    'ui.navbar.help': "आपके लिए सेव होता है, जिस भी फ़ोन पर आप साइन इन करें। पेज को उसके हैंडल से खींचें या तीर दबाएँ। जो पेज पट्टी पर नहीं हैं, वे बाकी सब में हैं।",
+    'ui.navbar.add': "पेज जोड़ें",
+    'ui.navbar.shop_default': "सबके लिए डिफ़ॉल्ट बनाएँ",
+    'ui.navbar.drag': "खींचकर जगह बदलें",
+    'ui.navbar.up': "ऊपर करें",
+    'ui.navbar.down': "नीचे करें",
+    'ui.navbar.remove': "हटाएँ",
+    'ui.navbar.more_fixed': "हमेशा आखिर में",
+    'msg.navbar.not_saved': "नीचे की पट्टी सेव नहीं हुई। फिर से कोशिश करें।",
+    'msg.navbar.reset_done': "नीचे की पट्टी डिफ़ॉल्ट पर लौट आई",
+    'msg.navbar.shop_default_saved': "सबके लिए डिफ़ॉल्ट सेव हुआ"
 };

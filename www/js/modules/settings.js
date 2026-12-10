@@ -26,6 +26,7 @@ import { NavigationManager, showShopName } from '../ui/navigation.js';
 import { BusinessSwitcher } from '../ui/business-switcher.js';
 import { PhotoWeights } from '../ui/photo-weights.js';
 import { AskAiSetting } from '../ui/ask-ai-setting.js';
+import { NavBarManager } from '../ui/nav-bar.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import { forgetPrinter, normalizePrinterSettings, normalizeReceiptOptions, PAPER_WIDTHS, setPaperWidth, usePrinter } from '../utils/printer-settings.js';
 import { AuthManager, authErrorMessage } from '../auth/authentication.js';
@@ -60,7 +61,7 @@ const MAX_BUSINESS_DETAILS = 120;
 const MAX_UPI = 60;
 /** Group id → its section's element id. */
 const GROUP_IDS = Object.freeze({
-    appearance: 'settingsAppearance', printing: 'settingsPrinting', billing: 'settingsBilling', shop: 'settingsShop',
+    appearance: 'settingsAppearance', bar: 'settingsBar', printing: 'settingsPrinting', billing: 'settingsBilling', shop: 'settingsShop',
     rentals: 'settingsRentals', team: 'settingsTeam', help: 'settingsHelp'
 });
 
@@ -612,6 +613,7 @@ export class SettingsManager {
     /** Fills the open group from AppState (shared values were read at start-up). */
     static renderGroup(view = this.currentView()) {
         if (this.group === 'shop') this.renderShop(view.shop.editable);
+        if (this.group === 'bar') NavBarManager.render();
         if (this.group === 'billing') {
             this.renderIgnoreDiff(this.canEditShop());
             PhotoWeights.apply();
