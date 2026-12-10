@@ -176,7 +176,7 @@ export class AppUpdatesManager {
     /**
      * The update card: at the top of Today, in the page (never over Billing's controls). Download opens the
      * download page (install steps, Play Protect help, then the APK); Later hides it for a day; × skips this version.
-     * Settings › Help & about shows the offer too.
+     * Settings › Updates shows the offer too.
      */
     static renderUpdateBanner(version) {
         document.getElementById('appUpdateBanner')?.remove();
@@ -250,7 +250,7 @@ export class AppUpdatesManager {
         this.openExternal(DOWNLOAD_PAGE_URL);
     }
 
-    /** Fills the version text (the APK's own version in the app), the update offer, and hides unsupported buttons in Settings. */
+    /** Settings › Updates: the app version (the APK's own in the app), the web build, the update offer; hides unsupported buttons. */
     static renderSettings() {
         const versionText = document.getElementById('appVersionText');
         if (versionText) {
@@ -261,6 +261,11 @@ export class AppUpdatesManager {
                     if (v) versionText.textContent = info?.build ? `${v} (${info.build})` : v;
                 }).catch(() => { /* no App plugin: the bundled version stays */ });
             }
+        }
+        const webText = document.getElementById('appWebVersionText');
+        if (webText) {
+            const build = typeof window !== 'undefined' ? String(window.__AADHAT_BUILD__ || '').split('-')[0] : '';
+            webText.textContent = build || '-';
         }
         const offer = document.getElementById('appUpdateOffer');
         if (offer) {

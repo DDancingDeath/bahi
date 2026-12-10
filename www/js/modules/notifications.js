@@ -512,7 +512,7 @@ const NotificationsManager = {
             .catch(e => console.warn('Old notifications cleanup failed:', e?.code || e));
     },
 
-    /** Settings › Help & about › Notifications (modules/phone-notify.js). */
+    /** Settings › Notifications (modules/phone-notify.js). */
     refreshSettings() {
         PhoneNotify.renderSettings().catch(e => console.warn('Notification settings failed:', e));
     }

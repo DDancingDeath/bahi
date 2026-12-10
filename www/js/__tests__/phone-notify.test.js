@@ -132,13 +132,61 @@ describe('Android app (@capacitor/local-notifications, mocked)', () => {
     });
     afterEach(() => { reset(); jest.restoreAllMocks(); });
 
-    test('start makes the channels and checks, never asks, for permission', async () => {
-        const { ln } = nativePlugin({ display: 'prompt' });
+    test('a new user: on by default; the first start asks the phone once, never again (D-088)', async () => {
+        const { ln } = nativePlugin({ display: 'prompt', request: 'granted' });
         await PhoneNotify.start('u1');
+        await PhoneNotify.asking;
         expect(ln.createChannel.mock.calls.map(c => c[0].id)).toEqual(['bahi', 'reminders']);
-        expect(ln.checkPermissions).toHaveBeenCalled();
+        expect(ln.requestPermissions).toHaveBeenCalledTimes(1);
+        expect(PhoneNotify.prefs().on).toBe(true);
+        expect(PhoneNotify.prefs().types.todo).toBe(true);
+        PhoneNotify.permission = 'prompt';
+        await PhoneNotify.start('u1');
+        await PhoneNotify.asking;
+        expect(ln.requestPermissions).toHaveBeenCalledTimes(1);
+    });
+
+    test('refused at the first start: off with the ⓘ, and not asked again', async () => {
+        const { ln } = nativePlugin({ display: 'prompt', request: 'denied' });
+        await PhoneNotify.start('u1');
+        await PhoneNotify.asking;
+        expect(ln.requestPermissions).toHaveBeenCalledTimes(1);
+        expect(PhoneNotify.prefs().on).toBe(false);
+        document.body.innerHTML = '<div id="notifSettingsCard" hidden><input id="settingPhoneNotifications" type="checkbox"><details id="notifPermNote" hidden><summary>i</summary><div id="notifPermText"></div></details></div>';
+        ln.checkPermissions.mockResolvedValue({ display: 'denied' });
+        await PhoneNotify.renderSettings();
+        expect(document.getElementById('settingPhoneNotifications').checked).toBe(false);
+        expect(document.getElementById('notifPermNote').hidden).toBe(false);
+        expect(document.getElementById('notifPermText').textContent).toMatch(/phone settings/);
+        expect(document.querySelector('#notifPermNote summary')).not.toBeNull();
+        ln.checkPermissions.mockResolvedValue({ display: 'prompt' });
+        await PhoneNotify.start('u1');
+        await PhoneNotify.asking;
+        expect(ln.requestPermissions).toHaveBeenCalledTimes(1);
+    });
+
+    test('an explicit off is kept: the first start does not ask, and it stays off', async () => {
+        const { ln } = nativePlugin({ display: 'granted' });
+        localStorage.setItem(NOTIFY_PREFS_KEY, JSON.stringify({ on: false }));
+        await PhoneNotify.start('u1');
+        await PhoneNotify.asking;
         expect(ln.requestPermissions).not.toHaveBeenCalled();
         expect(PhoneNotify.prefs().on).toBe(false);
+    });
+
+    test('a web browser: on by default once allowed', async () => {
+        delete window.Capacitor;
+        let permission = 'default';
+        const requestPermission = jest.fn(async () => { permission = 'granted'; return permission; });
+        window.Notification = Object.defineProperty(Object.assign(function Notification() {}, { requestPermission }), 'permission', { get: () => permission, configurable: true });
+        try {
+            await PhoneNotify.start('u1');
+            await PhoneNotify.asking;
+            expect(requestPermission).toHaveBeenCalledTimes(1);
+            expect(PhoneNotify.prefs().on).toBe(true);
+        } finally {
+            delete window.Notification;
+        }
     });
 
     test('scheduling cancels only our reminder ids, then makes the plan; the same plan again does nothing', async () => {
@@ -212,6 +260,7 @@ describe('Android app (@capacitor/local-notifications, mocked)', () => {
 
     test('switching on asks once; refused: stays off, says where to allow it, schedules nothing', async () => {
         const { ln } = nativePlugin({ display: 'prompt', request: 'denied' });
+        localStorage.setItem(NOTIFY_PREFS_KEY, JSON.stringify({ asked: true }));
         await PhoneNotify.start('u1');
         document.body.innerHTML = '<div id="notifSettingsCard" hidden><input id="settingPhoneNotifications" type="checkbox"><p id="notifPermNote" hidden></p><p id="notifPlatformNote"></p></div>';
         expect(await PhoneNotify.setOn(true)).toBe(false);

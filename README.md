@@ -213,7 +213,7 @@ its version, build day and its notes. Without the block, /download and the app u
 
 Installed Android apps check `releases/latest` (at most every 12 h) and show an "Update available" banner;
 https://bahi-happa.web.app/download (site from `happa.config.json`; the retired myhappa.web.app, happaapp.web.app and happa-bfc07.web.app 301 every path there) always links to the latest APK. After updating, each user sees a one-time
-"What's new" sheet (Settings › Help & about › App updates reopens it and has "Share on WhatsApp" for sending the download link).
+"What's new" sheet (Settings › Updates reopens it and has "Share on WhatsApp" for sending the download link).
 
 To re-publish an existing tag (e.g. after fixing a secret), run the workflow manually (Actions → Android release →
 Run workflow) with `tag` = `v<ver>`; assets are replaced (`--clobber`).

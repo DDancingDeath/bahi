@@ -123,8 +123,12 @@ export function voiceEngine(win = window) {
 }
 
 export const VoiceMic = {
+    /** On unless switched off on this device (D-088); unset, only where a speech engine exists, so nothing fails quietly. */
     isOn() {
-        try { return localStorage.getItem(VOICE_KEY) === '1'; } catch { return false; }
+        let v = null;
+        try { v = localStorage.getItem(VOICE_KEY); } catch { return false; }
+        if (v === '1' || v === '0') return v === '1';
+        return !!voiceEngine();
     },
 
     setOn(on) {

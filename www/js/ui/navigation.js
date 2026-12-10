@@ -78,6 +78,8 @@ const ROUTES = Object.freeze({
     // Old ids: settings-common (the list), settings-roles (Team), settings-aadhat and admin-configure (Aadhat).
     'settings-appearance': { tab: 'settings', section: 'appearance', parent: 'settings' },
     'settings-bar': { tab: 'settings', section: 'bar', parent: 'settings' },
+    'settings-notifications': { tab: 'settings', section: 'notifications', parent: 'settings' },
+    'settings-updates': { tab: 'settings', section: 'updates', parent: 'settings' },
     'settings-printing': { tab: 'settings', section: 'printing', parent: 'settings' },
     'settings-billing': { tab: 'settings', section: 'billing', parent: 'settings' },
     'settings-shop': { tab: 'settings', section: 'shop', parent: 'settings' },
@@ -88,6 +90,9 @@ const ROUTES = Object.freeze({
     'settings-roles': { tab: 'settings', section: 'team', id: 'settings-team' },
     'settings-aadhat': { tab: 'settings', section: 'shop', id: 'settings-shop' },
     'admin-configure': { tab: 'settings', section: 'shop', id: 'settings-shop' },
+    // D-088: Notifications and App updates left Help & about
+    'settings-notify': { tab: 'settings', section: 'notifications', id: 'settings-notifications' },
+    'settings-app-updates': { tab: 'settings', section: 'updates', id: 'settings-updates' },
 
     // One Cash screen (U-32): Today › Cash. The old Cash page route (Money's cash drawer link) opens it.
     'day-cash': { tab: 'day', section: 'cash', nav: 'day' },

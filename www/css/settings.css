@@ -888,6 +888,28 @@ body.no-perm-contacts [data-perm~="contacts"] {
   cursor: pointer;
 }
 
+/* Settings › Notifications (D-088): a switch row with its ⓘ; the summary time in its row */
+.settings-section .info-tip[hidden],
+.set-line[hidden] {
+  display: none;
+}
+
+.set-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.set-line > .set-toggle {
+  flex: 1;
+  min-width: 0;
+}
+
+.set-toggle > .notif-time {
+  flex: 0 0 auto;
+  width: 8.5rem;
+}
+
 /* Settings › Notifications › Test notifications */
 .notif-tests {
   margin-top: var(--sp-3);

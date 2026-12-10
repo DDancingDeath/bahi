@@ -90,9 +90,20 @@ describe('voiceEngine', () => {
 });
 
 describe('VoiceMic switch', () => {
-    test('off by default: no mic buttons and a tap does nothing', async () => {
+    test('on by default where the device can listen (D-088); none: off quietly, no mic', () => {
+        VoiceMic.apply();
+        expect(VoiceMic.isOn()).toBe(false);
+        expect([...document.querySelectorAll('[data-voice-mic]')].every(b => b.hidden)).toBe(true);
         window.webkitSpeechRecognition = fakeWebSpeech(['10 kg rice 30']);
         VoiceMic.apply();
+        expect(VoiceMic.isOn()).toBe(true);
+        expect(document.getElementById('settingVoiceBilling').checked).toBe(true);
+        expect(document.getElementById('voiceMicPurchase').hidden).toBe(false);
+    });
+
+    test('switched off: no mic buttons and a tap does nothing', async () => {
+        window.webkitSpeechRecognition = fakeWebSpeech(['10 kg rice 30']);
+        VoiceMic.setOn(false);
         expect([...document.querySelectorAll('[data-voice-mic]')].every(b => b.hidden)).toBe(true);
         expect(document.getElementById('settingVoiceBilling').checked).toBe(false);
         await expect(VoiceMic.start('purchase')).resolves.toBe(false);

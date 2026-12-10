@@ -2,8 +2,9 @@
  * @fileoverview Phone notifications (docs/notifications.md): bell updates in the status bar
  * while the app runs but is not in front, and reminders at a time. Android app:
  * @capacitor/local-notifications (shown now, or scheduled so they come with the app closed).
- * Browser: the service worker's showNotification, only while the app is open. The phone's
- * permission is asked only when the user switches notifications on or sends a test.
+ * Browser: the service worker's showNotification, only while the app is open. Phone notifications are on
+ * by default (D-088): the phone's permission is asked once at the first start after sign-in, then only when
+ * the user switches notifications on or sends a test.
  * @module modules/phone-notify
  */
 
@@ -56,6 +57,8 @@ export const PhoneNotify = {
     quiet: new Set(),
     /** Called after the card is filled (the test panel). */
     afterRender: null,
+    /** The first start's one ask (D-088), settled once the phone answered. */
+    asking: Promise.resolve(),
 
     /** The native plugin, or null (the browser, or an app built without it). */
     plugin() {
@@ -82,13 +85,12 @@ export const PhoneNotify = {
     },
 
     prefs() {
-        let legacy = false;
-        try { legacy = localStorage.getItem(LEGACY_SYSTEM_KEY) === '1'; } catch (_) { legacy = false; }
         return notifyPrefs(this.stored(), {
             role: AppState.userRole,
             rentals: !!rentalsRole(AppState),
             granted: this.permission === 'granted',
-            defaultOn: this.platform() === 'native' || legacy
+            // D-088: on by default on every phone (an explicit off is kept)
+            defaultOn: true
         });
     },
 
@@ -145,6 +147,19 @@ export const PhoneNotify = {
             await this.readNotifyPermission();
         }
         return this.permission;
+    },
+
+    /**
+     * D-088: notifications are on by default, so the first start after sign-in asks the phone once
+     * (then the push token is registered). Never again after that, and not when the user chose on or off.
+     * @returns {Promise<boolean>} true when the phone was asked now
+     */
+    async askOnce() {
+        const s = this.stored();
+        if (!this.platform() || typeof s.on === 'boolean' || s.asked || this.permission !== 'prompt') return false;
+        this.save({ asked: true });
+        await this.askNotifyPermission();
+        return true;
     },
 
     /** Listeners that never change: taps on a notification, the app going to the back. Once per page. */
@@ -219,6 +234,14 @@ export const PhoneNotify = {
             }
         }
         await this.readNotifyPermission();
+        // Not awaited: the phone's prompt may wait for an answer; the rest starts now and follows once allowed
+        this.asking = this.askOnce().then(asked => {
+            if (!asked || this.uid !== uid) return;
+            this.syncPush();
+            this.listenTodos();
+            this.reschedule();
+            this.renderSettings().catch(e => console.warn('Notification settings failed:', e?.message || e));
+        });
         this.syncPush();
         this.listenTodos();
         clearTimeout(this.timer);
@@ -404,7 +427,7 @@ export const PhoneNotify = {
         else if (bill) Promise.resolve(app.nav.showTab('recurring')).then(() => app.recurring?.focus?.(bill[1]));
     },
 
-    // ---------- Settings › Help & about › Notifications ----------
+    // ---------- Settings › Notifications ----------
 
     async setOn(checked) {
         if (checked) {
@@ -496,6 +519,8 @@ export const PhoneNotify = {
         const kind = this.platform();
         card.hidden = false;
         card.querySelectorAll('[data-notify-phone]').forEach(el => { el.hidden = !kind; });
+        const tip = document.getElementById('notifPlatformTip');
+        if (tip) tip.hidden = !kind;
         const u = this.prefs();
         UPDATE_KINDS.forEach(k => {
             const row = card.querySelector(`[data-notify-update="${k}"]`);
@@ -530,7 +555,8 @@ export const PhoneNotify = {
         const perm = document.getElementById('notifPermNote');
         if (perm) {
             perm.hidden = this.permission !== 'denied';
-            perm.textContent = t(kind === 'native' ? 'ui.notify.denied_app' : 'ui.notify.denied_web');
+            const text = document.getElementById('notifPermText') || perm;
+            text.textContent = t(kind === 'native' ? 'ui.notify.denied_app' : 'ui.notify.denied_web');
         }
         const note = document.getElementById('notifPlatformNote');
         if (note) {

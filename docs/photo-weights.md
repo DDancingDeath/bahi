@@ -1,6 +1,6 @@
 # Photo of weights (#374)
 
-Status: in the app, **off until the owner switches it on** (Settings › Billing tools › Photo of
+Status: in the app, **on unless the owner switches it off** (D-088: an unset `settings/app.photoWeights` is on; the button still needs App Check and a device that can pick a photo) (Settings › Billing tools › Photo of
 weights, saved for every phone in `settings/app.photoWeights`). It needs Firebase AI Logic
 switched on in the Firebase project first (console steps below). Purchase bills only for now.
 

@@ -23,8 +23,8 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
 
-// Notification permission (Android 13+) is asked by the app only when the user switches
-// phone notifications on or taps "Send test notification" (Settings › Help & about).
+// Notification permission (Android 13+) is asked by the app once at the first start after sign-in (D-088),
+// then only when the user switches phone notifications on or taps "Send test notification" (Settings › Notifications).
 public class MainActivity extends BridgeActivity {
 
     // The system splash stays until the web start-up screen is drawn (AppShell.splashDone), at most this long.
