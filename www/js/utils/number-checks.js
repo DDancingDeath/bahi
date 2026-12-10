@@ -114,11 +114,14 @@ export function checkPayments(data) {
 }
 
 /**
- * AC1 + AC8: replays all loaded records. Per item, purchases (their saved line
- * amounts, AVG-COST) − cost of goods sold (qty × average cost at the time) ± adjustments must equal
- * the closing stock value; a gap means stock went below zero (goods sold
- * before their purchase was recorded). Needs the full history: without it the
- * replay starts mid-way and every item would look wrong.
+ * AC1 + AC8: replays all loaded records. AC1, per item: purchases (their saved line amounts,
+ * AVG-COST) − cost of goods sold (M2's rule: the kg on hand at the average cost then; kg sold
+ * beyond stock at ₹0, #215) ± adjustments − refilled shortfall (the kg of a purchase that
+ * covered goods already sold, at its rate: F8 / M17's gap by design) must equal the closing
+ * stock value. AC8 lists the items below zero now (sold more than bought: enter the purchase or
+ * count the stock). A sale beyond stock is AC8's alone: once the item is back above zero
+ * neither check lists it (before D-100 AC1 listed every item ever sold beyond stock, for good).
+ * Needs the full history: without it the replay starts mid-way and every item would look wrong.
  * @param {Rec} data
  * @param {{fullHistory?: boolean}} [opts]
  * @returns {Array<Rec>} two results: AC1 (value gap per item), AC8 (items below zero now)
@@ -136,20 +139,28 @@ export function checkStock(data, { fullHistory = true } = {}) {
     });
     /** @type {Rec} */
     const state = {};
-    /** @type {Object<string, {purchases: number, cogs: number, adjustments: number}>} */
+    /** @type {Object<string, {purchases: number, cogs: number, adjustments: number, refilled: number}>} */
     const flow = {};
-    const f = (/** @type {string} */ k) => flow[k] || (flow[k] = { purchases: 0, cogs: 0, adjustments: 0 });
+    const f = (/** @type {string} */ k) => flow[k] || (flow[k] = { purchases: 0, cogs: 0, adjustments: 0, refilled: 0 });
     for (const ev of events) {
         const key = ev.kind === 'adjustment' ? getKey({ itemId: ev.adj.itemId, name: ev.adj.itemName }) : getKey(ev.item);
         const s = state[key] || { quantity: 0, totalValue: 0 };
-        const before = s.quantity > 0 ? s.totalValue : 0;
-        const avg = s.quantity > 0 ? s.totalValue / s.quantity : 0;
-        const qty = ev.kind === 'adjustment' ? 0 : (parseFloat(ev.item.qty || ev.item.quantity) || 0);
+        const prevQty = s.quantity;
+        const before = prevQty > 0 ? s.totalValue : 0;
+        const avg = prevQty > 0 ? s.totalValue / prevQty : 0;
         replayEvents(state, [ev], getKey);
         const after = state[key].quantity > 0 ? state[key].totalValue : 0;
-        if (ev.kind === 'purchase') f(key).purchases += purchaseLineValue(ev.item).value;
-        else if (ev.kind === 'sale') f(key).cogs += qty * avg;
-        else f(key).adjustments += after - before;
+        if (ev.kind === 'purchase') {
+            const { qty, value, rate } = purchaseLineValue(ev.item);
+            f(key).purchases += value;
+            if (prevQty < 0 && qty > 0) f(key).refilled += Math.min(qty, -prevQty) * rate;
+        } else if (ev.kind === 'sale') {
+            const qty = parseFloat(ev.item.qty || ev.item.quantity) || 0;
+            // Only the kg on hand have a cost (#215); a return (qty < 0) adds back at the average
+            f(key).cogs += (qty > 0 ? Math.min(qty, Math.max(0, prevQty)) : qty) * avg;
+        } else {
+            f(key).adjustments += after - before;
+        }
     }
     const names = new Map((data.items || []).map((/** @type {Rec} */ i) => [i.id, i.name]));
     /** @type {Array<Rec>} */
@@ -160,7 +171,7 @@ export function checkStock(data, { fullHistory = true } = {}) {
         const s = state[key];
         const closing = s.quantity > 0 ? s.totalValue : 0;
         const fl = flow[key];
-        const expected = round2(fl.purchases - fl.cogs + fl.adjustments);
+        const expected = round2(fl.purchases - fl.cogs + fl.adjustments - fl.refilled);
         const item = names.get(key) || key;
         if (Math.abs(expected - closing) > NUMBER_CHECK_TOLERANCE) {
             gapRows.push({ ref: { item }, expected, actual: round2(closing), diff: round2(expected - closing) });

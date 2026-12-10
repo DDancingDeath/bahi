@@ -13,6 +13,11 @@
   margin-bottom: var(--sp-4);
 }
 
+.diag-numchecks-result ul {
+  margin: var(--sp-1) 0 0;
+  padding-left: var(--sp-4);
+}
+
 .diag-block > summary {
   cursor: pointer;
 }

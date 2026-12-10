@@ -79,7 +79,8 @@ Each page has its own short file in `docs/pages/` (English and Hindi): what it s
 
 - **Dues**: call parties with overdue dues, bills more than 30 days old (Today › Needs attention › Reminders; the same ₹ as Dues' "Overdue (> 30 days)").
 - **Anomalies**: clear the pending ones.
-- **Diagnostics › Number checks**: all should pass.
+- **Diagnostics › Number checks**: all should pass. The box at the top names any that fails and its numbers;
+  "AC8 … is at −20 kg: sold more than bought" goes away when you enter that purchase or count that stock.
 - Days left "Not counted" on Cash: count them if the cash is still known.
 
 ### The printer is not printing

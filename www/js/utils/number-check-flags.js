@@ -33,6 +33,20 @@ function refOf(row) {
 const shown = (/** @type {Rec} */ row, /** @type {*} */ v) => (row.unit === 'qty' ? `${formatKg(v)} kg` : formatRupees(Number(v) || 0, { small: true }));
 
 /**
+ * One mismatch row said as a finding (U-74), not a failed rule: "Rice is at -25 kg: sold more than
+ * bought…" for AC8, else "<the check>: expected ₹X, found ₹Y". Flags and Number checks' summary.
+ * @param {{id: string, key: string}} result
+ * @param {Rec} row
+ * @param {'en'|'hi'} [lang]
+ * @returns {string}
+ */
+export function numberCheckFinding(result, row, lang) {
+    return String(result.id) === 'AC8' && row.ref?.item
+        ? t('ui.numchecks.find_ac8', { item: String(row.ref.item), qty: shown(row, row.actual) }, lang)
+        : `${t(result.key, null, lang)}: ${t('ui.numchecks.flag_found', { expected: shown(row, row.expected), actual: shown(row, row.actual) }, lang)}`;
+}
+
+/**
  * Anomaly records for the mismatch rows of one run's failed checks.
  * @param {Array<{id: string, key: string, status: string, rows: Array<Rec>}>} results runNumberChecks()
  * @param {number} now ms
@@ -47,10 +61,7 @@ export function numberCheckFlags(results, now) {
         (Array.isArray(r.rows) ? r.rows : []).forEach(row => {
             const ref = refOf(row);
             if (!ref) return;
-            // Said as a finding, not a failed rule (U-74): "Rice is -25 kg: sold more than bought"
-            const text = (/** @type {'en'|'hi'} */ lang) => (id === 'AC8' && row.ref?.item
-                ? t('ui.numchecks.find_ac8', { item: String(row.ref.item), qty: shown(row, row.actual) }, lang)
-                : `${t(r.key, null, lang)}: ${t('ui.numchecks.flag_found', { expected: shown(row, row.expected), actual: shown(row, row.actual) }, lang)}`);
+            const text = (/** @type {'en'|'hi'} */ lang) => numberCheckFinding(r, row, lang);
             out.push({
                 id: anomalyId(type, ref.refKind, ref.refId),
                 type,

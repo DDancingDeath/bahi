@@ -693,7 +693,7 @@ item / day, so the same mismatch found again on any day or phone is the same fla
 a new mismatch is a new flag. It is created only when it isn't stored yet: one read per mismatch the
 phone hasn't filed before (it remembers the ids), at most 50 a day (money checks first), none when
 all pass. A mismatch marked fixed that comes back on the same bill / item / day is not flagged again
-(Diagnostics and TIP still show it).
+(Diagnostics and TIP still show it). Number checks opens with one box that names each failed check by its ID with its first difference in words and both numbers ("AC8 Teel is at −20 kg: sold more than bought…"), so one screenshot says which check fails and why (D-100).
 
 Money's check line ("Numbers match Dues, the cash drawer and Stock" / "Some numbers don't add up") says what
 Number checks says: the same `runNumberChecks()` on the loaded data (no drawer session: AC6 is Today › Cash's)
@@ -705,14 +705,14 @@ check's note.
 
 | ID | Check |
 |---|---|
-| AC1 | Opening stock value + purchases − cost of goods sold ± adjustments = closing stock value (any period). |
+| AC1 | Opening stock value + purchases − cost of goods sold ± adjustments − refilled shortfall = closing stock value (any period), per item. Cost of goods sold is M2's (the kg on hand at the average cost then; kg sold beyond stock at ₹0, #215); the refilled shortfall is the kg of a purchase that covered goods already sold, at that purchase's rate (F8 / M17's gap by design, `deficitRefilled`). Until D-100 Number checks left the refilled shortfall out and costed every kg sold at the average, so an item once sold beyond stock failed AC1 for good. |
 | AC2 | For every bill (OPENING records excepted: they are a due with no total): cash + online + due (+ written off, + BILL-IGNORED) = BILL-TOTAL, within ₹1. |
 | AC3 | For every bill: BILL-AT-SAVE + Σ `payments[]` = cash and online on the bill. |
 | AC4 | Σ over months = all time (sales, purchases) on Reports and Finance. |
 | AC5 | Outstanding total = Σ BILL-DUE of open bills, OPENING records included (Outstanding and Money › Worth agree); OPENING records age from their original bill date. |
 | AC6 | Drawer expected cash = opening + cash in − cash out for the day. |
 | AC7 | Same period, same number: Today, Reports, Analytics, Finance and the drawer agree on sales and cash; Finance profit, cost of goods sold and cash flow match the oracle every month. |
-| AC8 | No item's stock goes below zero unless a sale was saved past the oversell warning. |
+| AC8 | No item's stock is below zero now. Oversell only warns (D-022), so an item sold past the warning is below zero until its purchase is entered or its stock counted; Number checks lists it ("Teel is at −20 kg: sold more than bought…") as the one check that does (AC1 does not, D-100). |
 | AC9 | Adding OPENING records changes no period or activity figure (Today, Reports, Finance, Analytics, stock, bill counts); only the dues change. Today's due to receive = Σ BILL-DUE of that day's real bills. |
 | AC10 | Items add up: Σ I1 over items = M1 and Σ item cost of goods sold = M2 (a bill whose total differs from its lines adds one "bill adjustments" row). |
 | AC11 | Parties add up: Σ I3 = M1; Σ I4 = M16. Purchase item rows (labour shared by line value) add up to M16 (#47). |
