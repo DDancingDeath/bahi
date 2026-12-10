@@ -12,13 +12,13 @@ import { CashManagementManager } from './cash-management.js';
 import { sessionForDate } from '../utils/cash-session.js';
 import { closedCount, drawerStatus } from '../utils/calc/cash.js';
 import { t, tn, getLang, loadAllCatalogues } from '../i18n/index.js';
-import { canOpenPage, canOpenSection } from '../utils/role-access.js';
+import { canOpenPage, canOpenSection, RATE_KIND_PERMISSIONS } from '../utils/role-access.js';
 import { canAddPersonalExpenses } from '../utils/personal-expenses.js';
 import { on, REFRESH, REMINDERS_CHANGED } from '../utils/events.js';
 import { overdueReminder } from '../utils/reminders.js';
 import { drillReminder } from '../utils/backup-verify.js';
 import { billsForKind } from '../utils/party-due.js';
-import { formatAmount, moneyText } from '../utils/money.js';
+import { formatRupees, moneyText } from '../utils/money.js';
 import { ManualReminders, TODAY_REMINDERS_KEY } from '../ui/manual-reminders.js';
 import { disclosureHtml, refocusDisclosure } from '../ui/disclosure.js';
 import { icon } from '../ui/icons.js';
@@ -797,8 +797,10 @@ export const DayManager = {
     },
 
     /**
-     * One bill type's items: Item | kg | ₹/kg | Total, highest total first, one line each; "×N" when the item is on
-     * more than one bill. No total row (item lines before labour don't add up to the bill totals).
+     * One bill type's items as two-line rows like Stock (D-094, owner): the name and "×N" (on more than one bill),
+     * the Total on the right; then the kg, the average ₹/kg on the right under the Total. Highest total first. The
+     * Total and ₹/kg hide for a role without that bill type's rates (RATE_KIND_PERMISSIONS); the kg stays. No total
+     * row (item lines before labour don't add up to the bill totals).
      * @param {string} type
      * @param {Array<{name: string, bills?: number, count: number, quantity: number, totalValue: number, avgRate: ?number}>} items
      * @returns {string}
@@ -806,14 +808,17 @@ export const DayManager = {
     itemsTableHtml(type, items) {
         const e = Helpers.escapeHtml;
         const ids = { purchase: 'todayPurchaseItems', retail: 'todayRetailItems', wholesale: 'todayWholesaleItems' };
-        const col = (key) => `<th scope="col">${e(t(key))}</th>`;
+        const perm = RATE_KIND_PERMISSIONS[type] ? ` data-perm="${e(RATE_KIND_PERMISSIONS[type])}"` : '';
         const body = items.map(item => {
             const n = item.bills ?? item.count;
             const badge = n > 1 ? `<span class="today-items-n" title="${e(tn('ui.today.bills_count', n))}">×${e(String(n))}</span>` : '';
-            return `<tr><th scope="row"><span class="today-items-cell"><span class="today-items-name">${e(item.name)}</span>${badge}</span></th><td>${e(formatKg(item.quantity))}</td>`
-                + `<td>${item.avgRate === null || item.avgRate === undefined ? '' : e(formatAmount(item.avgRate, { exact: true }))}</td><td>${e(moneyText(item.totalValue))}</td></tr>`;
+            const rate = item.avgRate === null || item.avgRate === undefined ? ''
+                : `<div class="row-meta">${e(t('ui.today.items_rate', { rate: formatRupees(item.avgRate, { exact: true }) }))}</div>`;
+            return `<div class="row" role="listitem"><div class="row-main"><div class="row-title today-items-title"><span class="today-items-name">${e(item.name)}</span>${badge}</div>`
+                + `<div class="row-meta">${e(t('ui.today.items_kg', { kg: formatKg(item.quantity) }))}</div></div>`
+                + `<div class="row-trail"${perm}><div class="row-amt">${e(moneyText(item.totalValue))}</div>${rate}</div></div>`;
         }).join('');
-        return `<table class="table today-items" id="${ids[type]}"><thead><tr>${col('ui.today.items_col_item')}${col('ui.today.items_col_kg')}${col('ui.today.items_col_rate')}${col('ui.today.items_col_total')}</tr></thead><tbody>${body}</tbody></table>`;
+        return `<div class="today-items" id="${ids[type]}" role="list">${body}</div>`;
     },
 
     /**

@@ -82,14 +82,22 @@ test.describe('Today layout', () => {
             .filter(el => el.offsetParent).map(el => Math.round(el.getBoundingClientRect().width)));
         tools.forEach(w => expect(w).toBeGreaterThanOrEqual(44));
 
-        // Items: tables per type, one line per item, no total row, ×2 on the item that is on two retail bills
+        // Items: a list per type of two-line rows like Stock (D-094): name ×N | Total, then kg | ₹/kg; no header, no
+        // total row, ×2 on the item that is on two retail bills
         await openDisclosure(page, 'todayItems');
-        await expect(page.locator('#todayItemsBody table')).toHaveCount(3);
-        await expect(page.locator('#todayItemsBody tfoot')).toHaveCount(0);
+        await expect(page.locator('#todayItemsBody .today-items')).toHaveCount(3);
+        await expect(page.locator('#todayItemsBody table')).toHaveCount(0);
         await expect(page.locator('#todayRetailItems .today-items-n')).toHaveText(['×2']);
-        const table = await page.evaluate(() => [...document.querySelectorAll('#todayItemsBody table')].map(t => ({
-            fits: t.scrollWidth <= t.clientWidth + 1, rowsH: [...t.querySelectorAll('tbody tr')].map(tr => Math.round(tr.getBoundingClientRect().height)) })));
-        table.forEach(t => { expect(t.fits).toBe(true); t.rowsH.forEach(h => expect(h).toBeLessThanOrEqual(36)); });
+        const items = await page.evaluate(() => [...document.querySelectorAll('#todayItemsBody .today-items > .row')].map(r => {
+            const box = (s) => r.querySelector(s)?.getBoundingClientRect();
+            const row = r.getBoundingClientRect(), title = box('.row-title'), kg = box('.row-main .row-meta'), amt = box('.row-amt'), rate = box('.row-trail .row-meta');
+            return { fits: r.scrollWidth <= r.clientWidth + 1, h: Math.round(row.height), titleLine: Math.round(title.height) <= 26,
+                twoLines: kg.top >= title.bottom - 1 && (!rate || rate.top >= amt.bottom - 1),
+                apart: title.right <= amt.left && kg.right <= (rate ? rate.left : amt.left), right: Math.abs(amt.right - (rate || amt).right) < 1 };
+        }));
+        expect(items.length).toBeGreaterThan(0);
+        items.forEach(r => expect(r).toEqual({ fits: true, h: r.h, titleLine: true, twoLines: true, apart: true, right: true }));
+        items.forEach(r => expect(r.h).toBeLessThanOrEqual(72));
         // Remembered through a redraw
         await showTab(page, 'billing');
         await showTab(page, 'day');
