@@ -9,6 +9,8 @@
  */
 
 import { workerDomain } from '../../utils/worker-accounts.js';
+import { getDocResilient } from '../core/resilient-get.js';
+import { isQuotaExhaustedError } from '../../utils/quota-guard.js';
 
 const userRef = (uid) => firebase.firestore()
     .collection(window.getCollection ? window.getCollection('users') : 'users').doc(uid);
@@ -21,7 +23,7 @@ const teamRef = () => firebase.firestore()
  * @returns {Promise<Object|null>} null when it was never written
  */
 export async function readTeamDirectory() {
-    const doc = await teamRef().get();
+    const doc = await getDocResilient(teamRef());
     return doc.exists ? doc.data() : null;
 }
 
@@ -40,7 +42,7 @@ export function writeTeamDirectory(directory) {
  * @returns {Promise<Object|null>}
  */
 export async function readTeamDirectoryFromServer() {
-    const doc = await teamRef().get({ source: 'server' });
+    const doc = await getDocResilient(teamRef(), { source: 'server' });
     return doc.exists ? doc.data() : null;
 }
 
@@ -72,7 +74,7 @@ const deviceLogRef = (uid) => firebase.firestore()
  * @returns {Promise<string[]|null>} null when nothing was saved yet
  */
 export async function readOwnDevices(uid) {
-    const doc = await deviceLogRef(uid).get();
+    const doc = await getDocResilient(deviceLogRef(uid));
     return doc.exists ? (doc.data().devices || []) : null;
 }
 
@@ -101,7 +103,7 @@ export function userProfile(uid) {
     const ref = userRef(uid);
     return {
         async read(options) {
-            const doc = await (options ? ref.get(options) : ref.get());
+            const doc = await getDocResilient(ref, options);
             return { exists: doc.exists, data: doc.data(), fromCache: !!doc.metadata?.fromCache };
         }
     };
@@ -168,12 +170,22 @@ export function updateOwnSavedRanges(uid, change) {
 export function createProfileIfMissing(uid, profile) {
     const db = firebase.firestore();
     const ref = db.collection(window.getCollection ? window.getCollection('users') : 'users').doc(uid);
+    const fields = () => ({ ...profile, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
     return db.runTransaction(async (tx) => {
         const snap = await tx.get(ref);
         if (snap.exists) {
             return false;
         }
-        tx.set(ref, { ...profile, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        tx.set(ref, fields());
+        return true;
+    }).catch(async (error) => {
+        // Past the daily read limit the transaction's read is refused: check through a listener
+        // (server answer only), then create. Only the account itself may create its profile, and
+        // the rules refuse this write over an existing one.
+        if (!isQuotaExhaustedError(error)) throw error;
+        const snap = await getDocResilient(ref, { source: 'server' });
+        if (snap.exists) return false;
+        await ref.set(fields());
         return true;
     });
 }

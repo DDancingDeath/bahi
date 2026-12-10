@@ -7,6 +7,8 @@
  * @module firebase/repos/bill-drafts
  */
 
+import { getResilient } from '../core/resilient-get.js';
+
 const name = (n) => (window.getCollection ? window.getCollection(n) : n);
 
 // -------------------- DRAFTS --------------------
@@ -30,8 +32,8 @@ export function saveDraft(draft) {
 export async function listDrafts(uid) {
     const drafts = db.collection(name('drafts'));
     const [own, shared] = await Promise.all([
-        drafts.where('userId', '==', uid).get(),
-        drafts.where('shared', '==', true).get()
+        getResilient(drafts.where('userId', '==', uid)),
+        getResilient(drafts.where('shared', '==', true))
     ]);
     const byId = new Map();
     [...own.docs, ...shared.docs].forEach(doc => byId.set(doc.id, { id: doc.id, ...doc.data() }));
@@ -62,7 +64,7 @@ export async function takeDraft(draftId, uid) {
  * @returns {Promise<?Object>} the draft's data, or null when it is gone
  */
 export async function getDraft(draftId) {
-    const draftDoc = await db.collection(name('drafts')).doc(draftId).get();
+    const draftDoc = await getResilient(db.collection(name('drafts')).doc(draftId));
     return draftDoc.exists ? draftDoc.data() : null;
 }
 
@@ -99,7 +101,7 @@ export async function deleteAutoSave(uid) {
  * @returns {Promise<?Object>} the auto-save (`lastSaved` is a Firestore timestamp), or null
  */
 export async function getAutoSave(uid) {
-    const autoSaveDoc = await db.collection(name('autoSaves')).doc(uid).get();
+    const autoSaveDoc = await getResilient(db.collection(name('autoSaves')).doc(uid));
     return autoSaveDoc.exists ? autoSaveDoc.data() : null;
 }
 
@@ -110,7 +112,7 @@ export async function getAutoSave(uid) {
  * @returns {Promise<?Object>} `{ purchase, sale }` or null when there is none yet
  */
 export async function loadItemFrequency() {
-    const doc = await db.collection(name('itemFrequency')).doc('global').get();
+    const doc = await getResilient(db.collection(name('itemFrequency')).doc('global'));
     return doc.exists ? doc.data() : null;
 }
 

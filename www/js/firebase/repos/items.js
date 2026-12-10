@@ -6,6 +6,7 @@
  */
 
 import { getDb, col } from '../db.js';
+import { getResilient } from '../core/resilient-get.js';
 import { historyIdBound } from '../../utils/rate-history.js';
 import { AppState } from '../../utils/state.js';
 import { changedElsewhereError, isOffline, needsInternetError } from '../../utils/write-conflict.js';
@@ -21,7 +22,7 @@ export const itemMethods = {
      * @returns {Promise<Array<{id: string, name: string, hindiName?: string, rate?: number}>>} Array of item objects
      */
     async loadItems() {
-        const snapshot = await getDb().collection(col('items')).get();
+        const snapshot = await getResilient(getDb().collection(col('items')));
         return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     },
 
@@ -129,7 +130,7 @@ export const itemMethods = {
             .orderBy(firebase.firestore.FieldPath.documentId())
             .startAt(`${itemId}_`);
         query = Number(since) > 0 ? query.endBefore(historyIdBound(itemId, Number(since))) : query.endAt(`${itemId}_\uf8ff`);
-        const snapshot = await query.limit(max).get();
+        const snapshot = await getResilient(query.limit(max));
         return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     },
 

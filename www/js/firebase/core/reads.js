@@ -5,6 +5,8 @@
  * @module firebase/core/reads
  */
 
+import { getResilient } from './resilient-get.js';
+
 /** Per-attempt timeout of one-shot history reads (see getWithRetry). */
 const GET_TIMEOUT_MS = 15000;
 
@@ -15,6 +17,7 @@ const GET_TIMEOUT_MS = 15000;
  * promise never settles, and a plain retry of the same query would join the
  * same stuck target. So each attempt times out and the retry uses a
  * different-but-equivalent query (`makeQuery(attempt)`), i.e. a new target.
+ * Past the daily read limit a refused read is read again by a listener (resilient-get.js).
  * @param {Object|Function} query query/doc ref, or attempt => query
  * @private
  */
@@ -25,7 +28,7 @@ export async function getWithRetry(query, label, { attempts = 4, timeoutMs = GET
         let timer = null;
         try {
             return await Promise.race([
-                makeQuery(i).get(),
+                getResilient(makeQuery(i)),
                 new Promise((_, reject) => {
                     // Escalating timeout so a slow (not stuck) connection isn't charged repeated reads.
                     timer = setTimeout(() => reject(Object.assign(new Error(`${label}: read timed out`), { code: 'deadline-exceeded' })), timeoutMs * 2 ** i);
