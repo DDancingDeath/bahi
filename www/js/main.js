@@ -79,7 +79,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261210v-rates-top';
+const BUILD_ID = '20261210w-expenses-inline';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1567,8 +1567,6 @@ window.app = {
         toggleFilters: (category) => withExpenses(m => m.toggleFilters(category)),
         onSearch: (category) => withExpenses(m => m.onSearch(category)),
         applyTemplate: (category, select) => withExpenses(m => m.applyTemplate(category, select)),
-        toggleDetails: (category) => withExpenses(m => m.toggleDetails(category)),
-        setDetailsOpen: (category, open) => withExpenses(m => m.setDetailsOpen(category, open)),
         openForm: (category) => withExpenses(m => m.openForm(category)),
         closeForm: (category) => withExpenses(m => m.closeForm(category))
     },

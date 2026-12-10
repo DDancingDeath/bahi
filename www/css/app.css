@@ -8035,7 +8035,15 @@ tr.bill-check-line .bill-check-msg {
 
 .exp-form {
   display: grid;
-  gap: var(--sp-5);
+  gap: var(--sp-4);
+}
+
+/* The add form open on the page (owner, 10 Dec 2026): two fields a row, Amount | Expense type, Paid by | Date,
+   Note | Person, then Save and a Print icon */
+.exp-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-3);
 }
 
 .exp-actions {
@@ -8048,13 +8056,17 @@ tr.bill-check-line .bill-check-msg {
   flex: 1;
 }
 
+.exp-actions > .btn-icon {
+  flex: none;
+}
+
 .exp-totals {
   margin-bottom: var(--sp-2);
   color: var(--ink-2);
   font-size: var(--fs-sm);
 }
 
-/* One control row (D-078): search with Filters, then the compact + that opens the form's sheet */
+/* One control row (D-078): search with Filters */
 /* (.history-controls wraps on History: two classes so this row stays one line) */
 .history-controls.exp-tools {
   flex-wrap: nowrap;
@@ -8066,36 +8078,13 @@ tr.bill-check-line .bill-check-msg {
   min-width: 0;
 }
 
-/* In its sheet the form keeps its own gaps */
+/* In the edit sheet the form keeps its own gaps */
 .form-sheet .exp-form {
   margin-bottom: 0;
 }
 
 .exp-templates {
   margin-bottom: var(--sp-3);
-}
-
-/* Date, Paid by and Remarks closed to one row ("Today · Cash"), opened when needed (2026-12-04) */
-.exp-details .disclosure-toggle {
-  min-height: var(--tap-min);
-  padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--input-border);
-  border-radius: var(--r-control);
-}
-
-.exp-details .disclosure-summary {
-  color: var(--ink-2);
-  font-size: var(--fs-body);
-}
-
-.exp-details .disclosure-body {
-  border-top: none;
-}
-
-.exp-details .disclosure-body:not([hidden]) {
-  display: grid;
-  gap: var(--sp-5);
-  padding-top: var(--sp-5);
 }
 
 .exp-row {
