@@ -134,8 +134,8 @@ offline and sent later).
 
 1. Cash › the day's details: compare cash sales, cash purchases, cash expenses and
    due payments with the bills.
-2. Common causes: a bill saved as cash that was paid online (edit the bill with a
-   reason), an expense saved as cash that was online, a due payment recorded on the
+2. Common causes: a bill saved as cash that was paid online (edit the bill; a
+   reason is optional), an expense saved as cash that was online, a due payment recorded on the
    wrong day, a "No bill — old udhaar" entry missing.
 3. Close with the real count anyway: the difference is saved and shown as short or
    extra.

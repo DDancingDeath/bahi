@@ -2,8 +2,8 @@
 /**
  * @fileoverview Bill corrections (#121) and voids (#75). An edit keeps the
  * before/after of every recorded field it changed (the item list too, as it
- * was and as it became; the screen diffs the lines) with the editor and a
- * required reason, stored next to the bill (`<bills>/{id}/edits/{n}`,
+ * was and as it became; the screen diffs the lines) with the editor and an
+ * optional reason (owner, D-102), stored next to the bill (`<bills>/{id}/edits/{n}`,
  * firestore-service.js updateBillChecked; firestore.rules check every value
  * against the bill before and after the write). A void
  * keeps the bill with who, when and why (money.isActiveBill). Pure: no DOM,
@@ -15,14 +15,14 @@ import { formatRupees, isActiveBill, readLineItem, round2, toMoney } from './mon
 import { formatDayTime } from './dates.js';
 import { t } from '../i18n/index.js';
 
-/** Reasons (edit and void): trimmed length limits, as firestore.rules check them. */
+/** Reasons: trimmed length limits, as firestore.rules check them (a bill edit's or delete's reason is optional, up to REASON_MAX). */
 export const REASON_MIN = 3;
 export const REASON_MAX = 300;
 
 /**
  * Bill fields an edit records, the same list as firestore.rules editLoggedFields(): changing
  * any of them needs an edit record, and the record must hold exactly their values before and
- * after. The notes (comments, print toggle) are not recorded and need no reason.
+ * after. The notes (comments, print toggle) are not recorded.
  */
 export const EDIT_FIELDS = Object.freeze([
     'items', 'customerName', 'grandTotal', 'amountPayable', 'total', 'billTotal', 'saleTotal', 'laborCharges',
@@ -85,6 +85,9 @@ export function voidReasonOf(text) {
     return String(text ?? '').trim().slice(0, REASON_MAX);
 }
 
+/** A bill edit's reason as stored: optional too (owner, D-102), '' when none. */
+export const editReasonOf = voidReasonOf;
+
 const lineKey = (/** @type {Rec} */ line) => String(line?.itemId || readLineItem(line).name || '').trim().toLowerCase();
 const lineView = (/** @type {Rec} */ line) => {
     const v = readLineItem(line);
@@ -143,7 +146,7 @@ export function billEditChanges(before, after) {
 }
 
 /**
- * The edit changes something that is recorded (and needs a reason).
+ * The edit changes something that is recorded (and writes an edit record).
  * @param {ReturnType<typeof billEditChanges>} changes
  * @returns {boolean}
  */

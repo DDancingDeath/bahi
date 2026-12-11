@@ -134,7 +134,6 @@ describe('void (#75)', () => {
         await open();
         const audit = (action) => ({ action, userId: 'u1', details: { billNumber: 'R1' }, timestamp: NOW, date: 'd' });
         const entries = () => [...fake.raw('auditLogs').values()].map(e => e.action);
-        await expect(FirebaseService.updateRetailSale({ ...retail('r1'), total: 90 }, { audit: audit('EDIT_SALE') })).rejects.toMatchObject({ code: 'reason-required' });
         await expect(FirebaseService.deleteVoidedBill('retailSales', retail('r1'), { audit: audit('DELETE_SALE') })).rejects.toMatchObject({ code: 'not-voided' });
         expect(entries()).toEqual([]);
         await FirebaseService.updateRetailSale({ ...retail('r1'), customerName: 'Ramesh K' }, { reason: 'Spelling', audit: audit('EDIT_SALE') });
@@ -173,14 +172,20 @@ describe('edit records (#121)', () => {
         ]);
     });
 
-    test('a change without a reason is refused; a save that changes nothing recorded writes no record', async () => {
+    test('D-102: a change without a reason is saved with reason \'\'; a save that changes nothing recorded writes no record', async () => {
         await open();
-        await expect(FirebaseService.updateRetailSale({ ...retail('r2'), total: 90 }, {})).rejects.toMatchObject({ code: 'reason-required' });
-        expect(fake.raw('retailSales').get('r2').total).toBe(100);
+        await FirebaseService.updateRetailSale({ ...retail('r2'), total: 90 }, {});
+        await settle();
+        expect(fake.raw('retailSales').get('r2').total).toBe(90);
+        expect(fake.raw('retailSales/r2/edits').get('1')).toMatchObject({ n: 1, reason: '', fields: { total: { before: 100, after: 90 } } });
+        await FirebaseService.updateRetailSale({ ...retail('r2'), total: 80 }, { reason: '   ' });
+        await settle();
+        expect(fake.raw('retailSales/r2/edits').get('2')).toMatchObject({ n: 2, reason: '' });
+        const before = fake.raw('retailSales/r2/edits').size;
         await FirebaseService.updateRetailSale({ ...retail('r2'), editedAt: 'now' });
         await settle();
-        expect(fake.raw('retailSales').get('r2').editCount).toBeUndefined();
-        expect(fake.raw('retailSales/r2/edits').size).toBe(0);
+        expect(fake.raw('retailSales').get('r2').editCount).toBe(2);
+        expect(fake.raw('retailSales/r2/edits').size).toBe(before);
     });
 
     test('a bill voided on another phone is not overwritten by an edit (it would un-void it)', async () => {

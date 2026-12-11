@@ -380,19 +380,20 @@ greyed with a "Deleted" chip and the reason, and its details show who voided it,
   ("Bill voided", medium).
 
 **Edit records.** Every change to a bill's items, totals, payment, party, date or time asks why
+(optional, D-102: `reason` is `''` when none is given)
 and stores what changed: `<bills>/{id}/edits/{n}` with `n`, `at` (server time), `by` (uid),
 `byName`, `reason` and `fields`: each changed field (bill-edits `EDIT_FIELDS` = rules
 `editLoggedFields()`: `items`, `customerName`, the totals, `laborCharges`, `payment`,
 `cashPayment`, `onlinePayment`, `date`, `timestamp`; no `dueAmount` since #126) as `{before, after}`, the item
 list whole (the screen diffs it line by line, `editLines`). The notes (`comments`,
-`printComments`) are not recorded: a notes-only change needs no reason and writes no record. The
+`printComments`) are not recorded: a notes-only change asks nothing and writes no record. The
 bill's `editCount` goes up by one in the same transaction (`updateBillChecked`). The bill details
 show "Edited 2× · View changes"; the records are read only when tapped (one read each), never with
 the bill lists.
 
 - Rules (`validEditCreate`, `editFieldOk`, `editCountOk`): created only with the bill update that
-  raises `editCount` to its number (`getAfter` on the bill), by the caller at the server time with a
-  reason, from an app with `clientVersion` ≥ 4. The record can't be faked: its `fields` are exactly
+  raises `editCount` to its number (`getAfter` on the bill), by the caller at the server time with an
+  optional reason (D-102), from an app with `clientVersion` ≥ 4. The record can't be faked: its `fields` are exactly
   logged fields, at least one of them really changed, every changed one is there, and each `before`
   / `after` equals the bill's stored value before and after the write (the item list compared whole,
   line for line; a record with no real change, a made-up "before" or a hidden date change is

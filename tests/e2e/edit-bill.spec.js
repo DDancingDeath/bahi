@@ -31,8 +31,9 @@ test('edit a purchase from History keeps its money fields and records why; then 
     await expect(reason).toBeVisible();
     await expect(page.locator('#modalTitle')).toHaveText('Save changes');
     await expect(page.locator('#modalConfirm')).toHaveText('Save changes');
+    // D-102: the reason is optional; saved with none
+    await expect(page.locator('label[for="reasonInput"]')).toHaveText('Reason (optional)');
     expect(await page.locator('#modalMessage .notice.warn').count()).toBeLessThanOrEqual(1);
-    await reason.fill('Name spelling');
     await page.click('#modalConfirm');
     await page.waitForTimeout(300);
     await confirmModalIfOpen(page);
@@ -45,10 +46,10 @@ test('edit a purchase from History keeps its money fields and records why; then 
     expect(doc.payment).toMatchObject({ cash: 600, due: 500 });
     // The seeded bill's legacy dueAmount copy is dropped by the edit (#126)
     expect(doc).not.toHaveProperty('dueAmount');
-    // The before/after and the reason are kept next to the bill (#121)
+    // The before/after are kept next to the bill (#121), the reason '' when none (D-102)
     expect(doc.editCount).toBe(1);
     const edit = await getDoc(`dev_purchases/${id}/edits`, '1');
-    expect(edit).toMatchObject({ n: 1, reason: 'Name spelling', fields: { customerName: { before: 'Before Edit', after: newName } } });
+    expect(edit).toMatchObject({ n: 1, reason: '', fields: { customerName: { before: 'Before Edit', after: newName } } });
 
     // #75: void it from History with a reason; it leaves the list and comes back greyed behind the toggle
     await showTab(page, 'history');
@@ -57,6 +58,9 @@ test('edit a purchase from History keeps its money fields and records why; then 
     await expect(header).toBeVisible();
     await header.click();
     await expect(page.locator('.bill-edits__count')).toHaveText(/Edited 1×/);
+    await page.click('#billEditsToggle');
+    await expect(page.locator('#billEditsList .bill-edit')).toHaveCount(1);
+    await expect(page.locator('#billEditsList .bill-edit__reason')).toHaveCount(0);
     // D-082: Delete, with an optional reason chip and note
     await page.click('#billVoidBtn');
     await expect(page.locator('#modalTitle')).toHaveText('Delete this bill?');

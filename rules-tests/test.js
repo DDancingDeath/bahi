@@ -346,7 +346,7 @@ function defineSuite(prefix) {
 
     // ---- edit records (#121): <bills>/{id}/edits/{n} ----
 
-    t('edit record: a non-owner\'s change to items, money, party or date writes edits/{n} with it; editor = caller, server time, reason', async () => {
+    t('edit record: a non-owner\'s change to items, money, party or date writes edits/{n} with it; editor = caller, server time, an optional reason', async () => {
         for (const coll of bills) {
             await seedBill(coll, 'e', { userId: 'staff1', total: 5, date: '2026-10-01', items: [{ name: 'x', qty: 1, total: 5 }], ...fresh() });
             await assertFails(as('staff1').collection(coll).doc('e').update({ total: 6 }));
@@ -357,7 +357,8 @@ function defineSuite(prefix) {
             // the notes alone need none (and get none: see "no real change" below)
             await assertSucceeds(as('staff1').collection(coll).doc('e').update({ comments: 'note' }));
             await assertFails(logged('staff1', coll, 'e', 1, { total: 6 }, { rec: { by: 'manager1' } }));
-            await assertFails(logged('staff1', coll, 'e', 1, { total: 6 }, { rec: { reason: 'no' } }));
+            await assertFails(logged('staff1', coll, 'e', 1, { total: 6 }, { rec: { reason: 5 } }));
+            await assertFails(logged('staff1', coll, 'e', 1, { total: 6 }, { rec: { reason: 'x'.repeat(301) } }));
             await assertFails(logged('staff1', coll, 'e', 1, { total: 6 }, { rec: { at: Timestamp.fromMillis(Date.now() - HOUR) } }));
             await assertFails(logged('staff1', coll, 'e', 1, { total: 6 }, { rec: { extra: 1 } }));
             await assertFails(logged('staff1', coll, 'e', 1, { total: 6 }, { rec: { n: 2 } }));
@@ -379,8 +380,9 @@ function defineSuite(prefix) {
             // an older app (clientVersion 3) can't edit
             await assertFails(logged('staff1', coll, 'e', 1, { total: 6 }, { cv: 3 }));
             await assertSucceeds(logged('staff1', coll, 'e', 1, { total: 6, date: '2026-09-01', items: [{ name: 'x', qty: 2, total: 10 }] }));
-            await assertSucceeds(logged('manager1', coll, 'e', 2, { total: 7 }));
-            await assertSucceeds(logged('legacyOwner', coll, 'e', 3, { total: 8 }));
+            // D-102: the reason is optional (empty or short is enough)
+            await assertSucceeds(logged('manager1', coll, 'e', 2, { total: 7 }, { rec: { reason: '' } }));
+            await assertSucceeds(logged('legacyOwner', coll, 'e', 3, { total: 8 }, { rec: { reason: 'no' } }));
         }
     });
 

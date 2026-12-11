@@ -72,21 +72,22 @@ export const editCheckContext = (bill) => ({
 
 /**
  * The one "Save changes" sheet of an edit (F53): the bill-check warnings (confirmSave with
- * deferWarnings) as a notice above the reason for the edit (#121). The reason is asked only
- * when the edit changes something that is recorded; with neither, it saves at once.
+ * deferWarnings) as a notice above the reason for the edit (#121). The reason box shows only
+ * when the edit changes something that is recorded, and is optional (owner, D-102); with
+ * neither, it saves at once.
  * @param {Object} bill
  * @param {Object} updated
  * @param {{warnings?: Array<string>, accept?: Function, restore?: Function}} [checks]
- * @returns {Promise<?string>} the reason ('' when none is needed), null when cancelled
+ * @returns {Promise<?string>} the reason ('' when none), null when cancelled
  */
 export async function askEditReason(bill, updated, checks = null) {
     const warnings = checks?.warnings || [];
-    const needReason = hasEditChanges(billEditChanges(bill, updated));
+    const askWhy = hasEditChanges(billEditChanges(bill, updated));
     let reason = '';
-    if (needReason) {
+    if (askWhy) {
         reason = await askReason({
             titleKey: 'ui.edits.save_title', explainKey: 'ui.edits.reason_explain', labelKey: 'ui.edits.reason_label',
-            confirmKey: 'ui.confirm.save_changes', leadHtml: warningsNoticeHtml(warnings)
+            confirmKey: 'ui.confirm.save_changes', leadHtml: warningsNoticeHtml(warnings), optional: true
         });
     } else if (warnings.length) {
         const ok = await UIManager.showModalWithHtml(warningsNoticeHtml(warnings), t('ui.edits.save_title'), true,
@@ -2187,7 +2188,7 @@ const BillingManager = {
                 UIManager.showToast(t(STORAGE_FULL_KEY), 'error');
                 return undefined;
             }
-            if (error?.code === 'conflict' || error?.code === 'edit-timeout' || error?.code === 'reason-required') {
+            if (error?.code === 'conflict' || error?.code === 'edit-timeout') {
                 UIManager.showToast(t(error.code === 'edit-timeout' ? 'msg.billing.edit_timeout' : 'msg.billing.edit_conflict'));
                 return undefined;
             }

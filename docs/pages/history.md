@@ -19,7 +19,7 @@ The bills are in date groups, newest first: **Today**, **Yesterday**, **This wee
 earlier month of this year ("Nov 2026") and each earlier year ("2025"); each group's header gives its bill count, ₹ total and
 due ("Today 3 bills · ₹1,200 · Due ₹200"; H-TOTAL of the group's counted bills, all of them even before Show more). Tap anywhere on a row to open the bill. Bill details name the party once (under the bill number), show a note as a plain row and
 the lines, labour and payable, how it was paid, later payments, write-offs and
-every edit (who, when, why). A bill can be **deleted** (**Delete**; a reason chip or note is
+every edit (who, when, and why when a reason was given: an edit's reason is optional). A bill can be **deleted** (**Delete**; a reason chip or note is
 optional) within the role's edit window: it stays under **Show deleted bills** and counts nowhere.
 Only the owner can then **Delete permanently**. A delete needs no owner approval, but one by anyone
 except an owner shows on the owner's Today (Day report, medium) with who deleted it and the reason
