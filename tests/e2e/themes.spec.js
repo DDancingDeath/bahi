@@ -175,7 +175,7 @@ test('the gallery previews without saving; Cancel, leaving Settings and Apply be
     const bar = page.locator('#themePreviewBar');
 
     await showTab(page, 'settings-appearance');
-    await expect(page.locator('#themeGallery .theme-tile')).toHaveCount(13);
+    await expect(page.locator('#themeGallery .theme-tile')).toHaveCount(17);
     // The owner's other looks are folded under "More looks" (U-83)
     await page.click('#themeGallery .theme-more > summary');
     // Each card is a mini Billing in its own theme
