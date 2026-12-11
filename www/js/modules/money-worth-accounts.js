@@ -213,7 +213,19 @@ export const MoneyWorthAccounts = {
         set('moneyAccType', a?.book ? 'book' : a?.have ? 'have' : a?.type === 'liability' ? 'liability' : 'asset');
         // "Adjust balance" (BANK-3) asks only the balance and its day; Rename (D-103) only the name
         ['moneyAccName', 'moneyAccType'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = this.adjustingAccount !== null; });
-        ['moneyAccBalance', 'moneyAccType', 'moneyAccDate'].forEach(id => { const el = document.getElementById(id); if (el && this.renamingAccount) el.hidden = true; else if (el && id !== 'moneyAccType') el.hidden = false; });
+        ['moneyAccBalance', 'moneyAccDate'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = !!this.renamingAccount; });
+        // Rename (D-104): the type may only move between a person and Bank, savings, gold; the opening's sign and a book stay
+        const stored = a ? this.sharedAccounts.map?.[a.id] : null;
+        const typeSel = /** @type {HTMLSelectElement|null} */ (document.getElementById('moneyAccType'));
+        if (typeSel) {
+            if (this.renamingAccount) {
+                typeSel.hidden = !!stored?.book;
+                typeSel.value = stored?.have ? 'have' : stored?.type === 'liability' ? 'liability' : 'asset';
+            }
+            [...(typeSel.options || [])].forEach(o => {
+                o.disabled = !!this.renamingAccount && (o.value === 'book' || (stored?.type === 'liability' ? o.value !== 'liability' : o.value === 'liability'));
+            });
+        }
         const today = toLocalISODate(new Date());
         const d = document.getElementById('moneyAccDate');
         // A bank book keeps its opening day (BANK-1); other balances are renewed for today (ACC-ASOF)
@@ -271,14 +283,16 @@ export const MoneyWorthAccounts = {
     },
 
     /** A rename in one write (moveWorthAccount, needs the internet): the history goes with it. */
-    moveAccount(from, to, entry, { nameOnly = false } = {}) {
+    moveAccount(from, to, entry, { nameOnly = false, have = false } = {}) {
         const before = this.sharedAccounts.map?.[from];
         const lines = before?.lines;
+        const renamed = { ...before, name: entry.name };
+        if (have) renamed.have = true; else delete renamed.have;
         this.setLocalAccount(from, null);
-        this.setLocalAccount(to, nameOnly ? { ...before, name: entry.name } : Array.isArray(lines) ? { ...entry, lines } : entry);
+        this.setLocalAccount(to, nameOnly ? renamed : Array.isArray(lines) ? { ...entry, lines } : entry);
         this.render();
         // Rename only: the server's copy goes under the new name (another phone's change to it is kept)
-        const move = nameOnly ? { from, to, name: entry.name } : { from, to, entry };
+        const move = nameOnly ? { from, to, name: entry.name, have } : { from, to, entry };
         return Promise.resolve(FirebaseService.moveWorthAccount(move)).catch(err => this.accountMoveFailed(err));
     },
 
@@ -526,15 +540,19 @@ export const MoneyWorthAccounts = {
         const from = this.renamingAccount;
         const before = this.sharedAccounts.map?.[from];
         if (!before) { this.closeAccountForm(); return; }
+        const have = before.type !== 'liability' && !before.book && document.getElementById('moneyAccType')?.value === 'have';
         const rest = { ...before };
         delete rest.lines;
+        if (have) rest.have = true; else delete rest.have;
         const e = accountEntry({ ...rest, name: document.getElementById('moneyAccName')?.value }, toLocalISODate(new Date()));
         if (!e) { UIManager.showToast(t('msg.common.enter_valid_amount'), 'error'); return; }
         if (e.id !== from && this.sharedAccounts.map?.[e.id]) { UIManager.showToast(t('msg.money.account_exists'), 'error'); return; }
         this.closeAccountForm();
-        if (e.entry.name === before.name) return;
-        if (e.id !== from) return this.moveAccount(from, e.id, e.entry, { nameOnly: true });
-        this.setLocalAccount(from, { ...before, name: e.entry.name });
+        if (e.entry.name === before.name && have === (before.have === true)) return;
+        if (e.id !== from) return this.moveAccount(from, e.id, e.entry, { nameOnly: true, have });
+        const local = { ...before, name: e.entry.name };
+        if (have) local.have = true; else delete local.have;
+        this.setLocalAccount(from, local);
         Promise.resolve(FirebaseService.saveWorthAccount(from, { ...rest, name: e.entry.name })).catch(err => this.accountWriteFailed(err));
         this.render();
     },

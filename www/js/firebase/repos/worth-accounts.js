@@ -120,11 +120,11 @@ export const worthAccountMethods = {
      * name's id) or Merge into… (ACC-MERGE: `build` makes the target's new lines from the server's
      * copy). The source key goes in the same write (`removedId`), so nothing ever counts twice or is
      * lost. A transaction: needs the internet; refused (`code`) when either entry changed meanwhile.
-     * `name` instead of `entry`: a rename only, the server's copy of the entry under its new name.
-     * @param {{from: string, to: string, entry?: Object, name?: string, build?: (map: Object<string, Object>) => {lines?: Array<Object>, error?: string}, audit?: ?Object}} move (audit: AuditService.entry())
+     * `name` instead of `entry`: a rename only, the server's copy of the entry under its new name (`have`: a plain amount, D-104).
+     * @param {{from: string, to: string, entry?: Object, name?: string, have?: boolean, build?: (map: Object<string, Object>) => {lines?: Array<Object>, error?: string}, audit?: ?Object}} move (audit: AuditService.entry())
      * @returns {Promise<void>}
      */
-    moveWorthAccount({ from, to, entry, name, build, audit = null }) {
+    moveWorthAccount({ from, to, entry, name, have = false, build, audit = null }) {
         const ref = accountsRef(this.db);
         // Made before the transaction, so its retries write the same entry
         const log = audit ? { id: newAuditId(), data: audit } : null;
@@ -142,8 +142,10 @@ export const worthAccountMethods = {
                 target = { lines: r.lines };
             } else {
                 if (map[to]) throw fail('exists');
-                target = typeof name === 'string' ? { ...map[from], name }
-                    : { ...entry, ...(Array.isArray(map[from].lines) ? { lines: map[from].lines } : {}) };
+                if (typeof name === 'string') {
+                    target = { ...map[from], name };
+                    if (have) target.have = true; else delete target.have;
+                } else target = { ...entry, ...(Array.isArray(map[from].lines) ? { lines: map[from].lines } : {}) };
             }
             tx.set(ref, {
                 accounts: { [to]: target, [from]: firebase.firestore.FieldValue.delete() }, changedId: to, removedId: from, ...stamp()

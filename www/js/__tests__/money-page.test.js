@@ -2295,6 +2295,28 @@ describe('Money › Worth other money with a history (D-103: lines, delete, merg
         expect(sheet().querySelector('tbody tr td.num').textContent).toBe('+₹10,00,000');
     });
 
+    test('an amount with lines (e.g. SBI updated under D-103) moves to Bank, savings, gold from ⋯ › Rename, keeping its lines', async () => {
+        const save = jest.spyOn(FirebaseService, 'saveWorthAccount').mockResolvedValue();
+        const SBI = accountId('SBI');
+        const lines = [{ id: 's1', d: '2026-12-05', a: -500, k: 'set', by: 'u', t: 1 }];
+        await openWorth({ [SBI]: { name: 'SBI', balance: 9000, type: 'asset', asOf: '2026-12-01', lines } });
+        MoneyManager.renameAccount(SBI);
+        const sel = document.getElementById('moneyAccType');
+        expect(sel.hidden).toBe(false);
+        expect([...sel.options].filter(o => !o.disabled).map(o => o.value)).toEqual(['asset', 'have']);
+        expect(document.getElementById('moneyAccBalance').hidden).toBe(true);
+        sel.value = 'have';
+        MoneyManager.saveAccount();
+        expect(save).toHaveBeenCalledWith(SBI, { name: 'SBI', balance: 9000, type: 'asset', asOf: '2026-12-01', have: true });
+        expect(MoneyManager.sharedAccounts.map[SBI].lines).toEqual(lines);
+        expect(MoneyManager.accountsTotal()).toBe(8500);
+        MoneyManager.openAccount(SBI);
+        expect([...sheet().querySelectorAll('[data-acc-actions] > [data-line-kind]')].map(b => b.dataset.lineKind)).toEqual(['set']);
+        // the full form opens with every choice again
+        MoneyManager.toggleAccountForm();
+        expect([...sel.options].every(o => !o.disabled)).toBe(true);
+    });
+
     test('lines saved before D-104 read as Took / Gave by their sign', async () => {
         const old = [
             { id: 'o1', d: '2026-12-01', a: 500, k: 'lent', by: 'u', t: 1 }, { id: 'o2', d: '2026-12-02', a: -200, k: 'got', by: 'u', t: 1 },

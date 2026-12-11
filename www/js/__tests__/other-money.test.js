@@ -237,5 +237,7 @@ describe('settings/accounts repository: lines, delete with its audit entry, rena
         await FirebaseService.deleteWorthLine('b3', null, null);
         await FirebaseService.moveWorthAccount({ from: 'b3', to: 'c3', name: 'Person B3' });
         expect((await FirebaseService.loadWorthAccounts()).c3).toEqual({ name: 'Person B3', balance: 0, type: 'asset', lines: [l1] });
+        await FirebaseService.moveWorthAccount({ from: 'c3', to: 'd3', name: 'Gold', have: true });
+        expect((await FirebaseService.loadWorthAccounts()).d3).toEqual({ name: 'Gold', balance: 0, type: 'asset', lines: [l1], have: true });
     });
 });
