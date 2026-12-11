@@ -44,6 +44,10 @@ export class AuditService {
         VOID_EXPENSE: 'VOID_EXPENSE',
         // Edit (2026-12-04): an expense voided and replaced by its corrected entry in one write
         EDIT_EXPENSE: 'EDIT_EXPENSE',
+        // Money › Worth, other money (D-103): a history line deleted (details: account, kind, amount, day, note, recordedBy)
+        OTHER_MONEY_LINE_DELETE: 'OTHER_MONEY_LINE_DELETE',
+        // One entry merged into another (details: from, to, amount, lines)
+        OTHER_MONEY_MERGE: 'OTHER_MONEY_MERGE',
         // Cash day opened / counted and closed (#85)
         CASH_OPEN: 'CASH_OPEN',
         CASH_CLOSE: 'CASH_CLOSE',

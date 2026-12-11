@@ -1683,7 +1683,7 @@ describe('Money › Worth shared accounts (#74, settings/accounts)', () => {
         expect(MoneyManager.accountsTotal()).toBe(300);
     });
 
-    test('the owner saves an account in whole rupees for all phones; a name saved again replaces it', async () => {
+    test('the owner saves an account in whole rupees for all phones; a name saved again opens its history (D-103), never writes over it', async () => {
         const save = jest.spyOn(FirebaseService, 'saveWorthAccount').mockResolvedValue();
         await openWorth();
         // F16: the form is behind "＋ Add account"
@@ -1698,16 +1698,18 @@ describe('Money › Worth shared accounts (#74, settings/accounts)', () => {
         expect(save).toHaveBeenCalledWith(accountId('Bank'), { name: 'Bank', balance: 1235, type: 'asset', asOf: TODAY });
         expect(document.getElementById('moneyAccForm').hidden).toBe(true);
         expect(MoneyManager.accountsTotal()).toBe(1235);
+        const open = jest.spyOn(MoneyManager, 'openAccount').mockImplementation(() => Promise.resolve(true));
         document.getElementById('moneyAccName').value = 'bank';
         document.getElementById('moneyAccBalance').value = '500';
         document.getElementById('moneyAccType').value = 'liability';
         MoneyManager.saveAccount();
-        expect(save).toHaveBeenLastCalledWith(accountId('Bank'), { name: 'bank', balance: 500, type: 'liability', asOf: TODAY });
-        expect(MoneyManager.accountsTotal()).toBe(-500);
+        expect(save).toHaveBeenCalledTimes(1);
+        expect(open).toHaveBeenCalledWith(accountId('Bank'));
+        expect(MoneyManager.accountsTotal()).toBe(1235);
         document.getElementById('moneyAccName').value = 'Cash box';
         document.getElementById('moneyAccBalance').value = '-5';
         MoneyManager.saveAccount();
-        expect(save).toHaveBeenCalledTimes(2);
+        expect(save).toHaveBeenCalledTimes(1);
     });
 
     test('a refused save shows a failure (never "Saved") and reloads the shared list', async () => {
@@ -1728,7 +1730,7 @@ describe('Money › Worth shared accounts (#74, settings/accounts)', () => {
         FirebaseService.loadWorthAccounts.mockResolvedValue({ a1: { name: 'Bank', balance: 100, type: 'asset' }, a2: { name: 'Loan', balance: 40, type: 'liability' } });
         await openWorth();
         expect(MoneyManager.accountsTotal()).toBe(60);
-        expect(document.querySelector('#moneyAccounts [data-onclick*="editAccount(\'a2\')"]')).not.toBeNull();
+        expect(document.querySelector('#moneyAccounts [data-onclick*="openAccount(\'a2\')"]')).not.toBeNull();
         MoneyManager.editAccount('a2');
         expect(document.getElementById('moneyAccRemove').hidden).toBe(false);
         expect(document.getElementById('moneyAccName').value).toBe('Loan');
@@ -1867,16 +1869,16 @@ describe('Money › Worth shared accounts (#74, settings/accounts)', () => {
         expect(document.getElementById('moneyAccountsNudge').innerHTML).toBe('');
     });
 
-    test('F1: renaming an account in its form replaces it (the old name is removed, nothing counts twice)', async () => {
+    test('F1: renaming an account in its form replaces it in one write (the old name goes in it, nothing counts twice)', async () => {
+        const move = jest.spyOn(FirebaseService, 'moveWorthAccount').mockResolvedValue();
         const save = jest.spyOn(FirebaseService, 'saveWorthAccount').mockResolvedValue();
-        const remove = jest.spyOn(FirebaseService, 'removeWorthAccount').mockResolvedValue();
         FirebaseService.loadWorthAccounts.mockResolvedValue({ [accountId('Bank')]: { name: 'Bank', balance: 100, type: 'asset', asOf: TODAY } });
         await openWorth();
         MoneyManager.editAccount(accountId('Bank'));
         document.getElementById('moneyAccName').value = 'SBI';
         MoneyManager.saveAccount();
-        expect(save).toHaveBeenCalledWith(accountId('SBI'), { name: 'SBI', balance: 100, type: 'asset', asOf: TODAY });
-        expect(remove).toHaveBeenCalledWith(accountId('Bank'));
+        expect(move).toHaveBeenCalledWith({ from: accountId('Bank'), to: accountId('SBI'), entry: { name: 'SBI', balance: 100, type: 'asset', asOf: TODAY } });
+        expect(save).not.toHaveBeenCalled();
         expect(MoneyManager.accountsTotal()).toBe(100);
     });
 
@@ -2014,15 +2016,14 @@ describe('Money › Worth bank book (BANK-1…BANK-4) and net worth since last m
     });
 
     test('Edit of a book opened on an earlier day keeps its save time (BANK-1) when the opening is unchanged', async () => {
-        const save = jest.spyOn(FirebaseService, 'saveWorthAccount').mockResolvedValue();
-        jest.spyOn(FirebaseService, 'removeWorthAccount').mockResolvedValue();
+        const save = jest.spyOn(FirebaseService, 'moveWorthAccount').mockResolvedValue();
         const at = new Date(DAY_BEFORE() + 'T10:00:00').getTime();
         await openWorth({ [accountId('SBI')]: { name: 'SBI', balance: 50000, type: 'asset', asOf: DAY_BEFORE(), book: true, at } });
         jest.spyOn(require('../ui/ui-manager.js').UIManager, 'closeModal').mockImplementation(() => {});
         MoneyManager.editBook(accountId('SBI'));
         document.getElementById('moneyAccName').value = 'SBI main';
         MoneyManager.saveAccount();
-        expect(save).toHaveBeenCalledWith(accountId('SBI main'), expect.objectContaining({ asOf: DAY_BEFORE(), at, book: true }));
+        expect(save).toHaveBeenCalledWith(expect.objectContaining({ from: accountId('SBI'), to: accountId('SBI main'), entry: expect.objectContaining({ asOf: DAY_BEFORE(), at, book: true }) }));
     });
 
     test('F10: net worth now vs the one kept with last month\'s snapshot: "▲ ₹x since 1 <month>"', async () => {
@@ -2150,7 +2151,8 @@ describe('shared accounts helpers (#74)', () => {
     });
     test('accountsList: whole rupees, sorted by name, unreadable entries dropped', () => {
         expect(accountsList({ b: { name: 'Zed', balance: 10.6, type: 'liability' }, a: { name: 'Abc', balance: 'x' }, c: null, d: { name: ' ' } }))
-            .toEqual([{ id: 'a', name: 'Abc', balance: 0, type: 'asset', asOf: null }, { id: 'b', name: 'Zed', balance: 11, type: 'liability', asOf: null }]);
+            .toEqual([{ id: 'a', name: 'Abc', balance: 0, type: 'asset', asOf: null, total: 0, opening: 0, openingDay: null, lineCount: 0, person: false },
+                { id: 'b', name: 'Zed', balance: 11, type: 'liability', asOf: null, total: -11, opening: -11, openingDay: null, lineCount: 0, person: true }]);
         expect(accountsList(null)).toEqual([]);
     });
     test('accountsFromPhone: old phone list → shared map; nothing is lost without being returned', () => {
@@ -2201,5 +2203,150 @@ describe('settings/accounts repository (#74, in-memory Firestore)', () => {
             global.firebase = before;
             AppState.currentUser = null;
         }
+    });
+});
+describe('Money › Worth other money with a history (D-103: lines, delete, merge, the card open)', () => {
+    const flush = async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve(); };
+    const OLD = {
+        [accountId('Hitesh')]: { name: 'Hitesh', balance: 650000, type: 'liability', asOf: '2026-11-20' },
+        [accountId('Hitesh- old')]: { name: 'Hitesh- old', balance: 2000000, type: 'asset', asOf: '2026-10-02' },
+        [accountId('Gold')]: { name: 'Gold', balance: 90000, type: 'asset', asOf: TODAY }
+    };
+    const H = accountId('Hitesh');
+    const OLDH = accountId('Hitesh- old');
+    let UI;
+    const sheet = () => document.getElementById('testSheet');
+    const openWorth = async (map = copy(OLD)) => {
+        FirebaseService.loadWorthAccounts.mockResolvedValue(map);
+        jest.spyOn(FirebaseService, 'loadCashSessionsBetween').mockResolvedValue([]);
+        MoneyManager.drawerCache = null;
+        MoneyManager.init('worth');
+        await flush();
+    };
+    beforeEach(() => {
+        UI = require('../ui/ui-manager.js').UIManager;
+        document.body.insertAdjacentHTML('beforeend', '<div id="testSheet"></div>');
+        jest.spyOn(UI, 'showModalWithHtml').mockImplementation((html) => { sheet().innerHTML = html; return Promise.resolve(true); });
+        jest.spyOn(UI, 'showToast').mockImplementation(() => {});
+        jest.spyOn(UI, 'closeModal').mockImplementation(() => {});
+        AppState.currentUser = { uid: 'owner1' };
+        AppState.userName = 'Hitesh';
+        localStorage.removeItem('happa.open.money-accounts');
+    });
+    afterEach(() => { AppState.currentUser = null; });
+
+    test('entries saved before D-103 show as they were: same net worth, the Owe one says "owe", the plain one "as of"', async () => {
+        await openWorth();
+        expect(MoneyManager.accountsTotal()).toBe(2000000 + 90000 - 650000);
+        expect(MoneyManager.accountsTotal()).toBe(O.otherAccounts(OLD));
+        const meta = (id) => document.querySelector(`#moneyAccounts [data-acc-id="${id}"] [data-acc-asof]`);
+        expect(meta(H).dataset.accDir).toBe('owe');
+        expect(meta(H).textContent).toBe(t('ui.money.acc_dir_owe', { amount: moneyText(650000) }));
+        expect(meta(accountId('Gold')).dataset.accDir).toBeUndefined();
+        expect(document.querySelector(`#moneyAccounts [data-acc-id="${H}"]`).dataset.onclick).toBe(`money.openAccount('${H}')`);
+    });
+
+    test('the history sheet: the two buttons that fit first, the other two under ⋯; all four when settled', async () => {
+        await openWorth();
+        MoneyManager.openAccount(H);
+        const shown = () => [...sheet().querySelectorAll('[data-acc-actions] > [data-line-kind]')].map(b => b.dataset.lineKind);
+        const more = () => [...sheet().querySelectorAll('[data-acc-more] [data-line-kind]')].map(b => b.dataset.lineKind);
+        expect(shown()).toEqual(['borrowed', 'paid']);
+        expect(more()).toEqual(['lent', 'got']);
+        expect(sheet().querySelector('[data-acc-direction]').dataset.accDirection).toBe('owe');
+        expect([...sheet().querySelectorAll('tbody tr')].map(r => r.dataset.line)).toEqual(['opening']);
+        MoneyManager.openAccount(OLDH);
+        expect(shown()).toEqual(['lent', 'got']);
+        await openWorth({ [H]: { name: 'Hitesh', balance: 0, type: 'asset' } });
+        MoneyManager.openAccount(H);
+        expect(shown()).toEqual(['lent', 'got', 'borrowed', 'paid']);
+        expect(sheet().querySelector('[data-acc-direction]').textContent).toBe(t('ui.money.acc_dir_settled'));
+    });
+
+    test('+ Paid back adds a dated line with who recorded it; the balance and net worth follow at once', async () => {
+        const add = jest.spyOn(FirebaseService, 'addWorthLine').mockResolvedValue();
+        await openWorth();
+        MoneyManager.openAccount(H);
+        MoneyManager.startLine(H, 'paid');
+        expect(document.getElementById('moneyLineForm').hidden).toBe(false);
+        expect(document.getElementById('moneyLineDate').value).toBe(TODAY);
+        document.getElementById('moneyLineAmount').value = '150000';
+        document.getElementById('moneyLineNote').value = ' cash ';
+        MoneyManager.saveLine();
+        expect(add).toHaveBeenCalledWith(H, expect.objectContaining({ d: TODAY, a: 150000, k: 'paid', n: 'cash', by: 'owner1', bn: 'Hitesh' }));
+        expect(MoneyManager.accountsTotal()).toBe(2000000 + 90000 - 500000);
+        expect(sheet().querySelector('[data-acc-direction]').textContent).toBe(t('ui.money.acc_dir_owe', { amount: moneyText(500000) }));
+        expect([...sheet().querySelectorAll('tbody tr')].map(r => r.dataset.line)).toEqual([add.mock.calls[0][1].id, 'opening']);
+    });
+
+    test('a line in the future or of 0 is refused; nothing is written', async () => {
+        const add = jest.spyOn(FirebaseService, 'addWorthLine').mockResolvedValue();
+        await openWorth();
+        MoneyManager.openAccount(H);
+        MoneyManager.startLine(H, 'lent');
+        document.getElementById('moneyLineAmount').value = '0';
+        MoneyManager.saveLine();
+        document.getElementById('moneyLineAmount').value = '5';
+        document.getElementById('moneyLineDate').value = '2999-01-01';
+        MoneyManager.saveLine();
+        expect(add).not.toHaveBeenCalled();
+        expect(UI.showToast).toHaveBeenCalledWith(t('msg.money.line_bad_day'), 'error');
+    });
+
+    test('deleting a line asks first, removes that stored line and logs it in the audit log', async () => {
+        const del = jest.spyOn(FirebaseService, 'deleteWorthLine').mockResolvedValue();
+        const ask = jest.spyOn(UI, 'showModal').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+        const l1 = { id: 'l1', d: '2026-12-01', a: -100000, k: 'borrowed', by: 'u2', bn: 'Raushan', t: 1 };
+        await openWorth({ ...copy(OLD), [H]: { ...OLD[H], lines: [l1] } });
+        expect(MoneyManager.accountsTotal()).toBe(2000000 + 90000 - 750000);
+        await MoneyManager.deleteLine(H, 'l1');
+        expect(del).not.toHaveBeenCalled();
+        await MoneyManager.deleteLine(H, 'l1');
+        expect(ask).toHaveBeenCalledTimes(2);
+        expect(del).toHaveBeenCalledWith(H, l1, expect.objectContaining({ action: 'OTHER_MONEY_LINE_DELETE', details: expect.objectContaining({ account: 'Hitesh', amount: -100000, recordedBy: 'Raushan' }) }));
+        expect(MoneyManager.accountsTotal()).toBe(2000000 + 90000 - 650000);
+    });
+
+    test('Merge into…: pick, confirm, one write; the source goes and net worth stays the same', async () => {
+        const map = copy(OLD);
+        const move = jest.spyOn(FirebaseService, 'moveWorthAccount').mockImplementation(async ({ from, to, build }) => {
+            const r = build(map);
+            map[to] = { ...map[to], lines: r.lines };
+            delete map[from];
+        });
+        jest.spyOn(UI, 'showCustomModal').mockResolvedValue(H);
+        jest.spyOn(UI, 'showModal').mockResolvedValue(true);
+        await openWorth(map);
+        const before = MoneyManager.accountsTotal();
+        MoneyManager.openAccount(OLDH);
+        expect(sheet().querySelector('[data-acc-merge]')).not.toBeNull();
+        await MoneyManager.mergeAccount(OLDH);
+        await flush();
+        expect(move).toHaveBeenCalledWith(expect.objectContaining({ from: OLDH, to: H, audit: expect.objectContaining({ action: 'OTHER_MONEY_MERGE' }) }));
+        expect(MoneyManager.sharedAccounts.map[OLDH]).toBeUndefined();
+        expect(MoneyManager.accountsTotal()).toBe(before);
+        expect(sheet().querySelector('[data-acc-history]').dataset.accHistory).toBe(H);
+        expect(sheet().textContent).toContain(t('ui.money.hist_from', { name: 'Hitesh- old' }));
+        expect(sheet().querySelector('[data-acc-direction]').textContent).toBe(t('ui.money.acc_dir_lent', { amount: moneyText(1350000) }));
+    });
+
+    test('no merge without a confirm; nothing is written', async () => {
+        const move = jest.spyOn(FirebaseService, 'moveWorthAccount').mockResolvedValue();
+        jest.spyOn(UI, 'showCustomModal').mockResolvedValue(H);
+        jest.spyOn(UI, 'showModal').mockResolvedValue(false);
+        await openWorth();
+        await MoneyManager.mergeAccount(OLDH);
+        expect(move).not.toHaveBeenCalled();
+    });
+
+    test('the "Bank, lent, owed and other money" card is open by default and remembers being closed on this phone', async () => {
+        await openWorth();
+        const box = document.getElementById('moneyAccountsBox');
+        expect(box.open).toBe(true);
+        MoneyManager.accountsBoxToggled(false);
+        document.body.innerHTML = TEMPLATE;
+        document.getElementById('money').classList.add('active');
+        await openWorth();
+        expect(document.getElementById('moneyAccountsBox').open).toBe(false);
     });
 });

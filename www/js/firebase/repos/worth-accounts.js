@@ -1,8 +1,9 @@
 /**
  * @fileoverview Repository of Money › Worth's bank, savings and other accounts
  * (`settings/accounts`, #74): one document shared by every phone,
- * `{ accounts: { <id>: { name, balance, type, asOf?, book?, at?, adj? } }, updatedAt, updatedBy, changedId }`
- * (asOf: ACC-ASOF; book, at, adj: a bank book, BANK-1…BANK-4).
+ * `{ accounts: { <id>: { name, balance, type, asOf?, book?, at?, adj?, lines? } }, updatedAt, updatedBy, changedId, removedId? }`
+ * (asOf: ACC-ASOF; book, at, adj: a bank book, BANK-1…BANK-4; lines: the history of other money, ACC-LINES, D-103;
+ * removedId: the entry a rename or Merge took away in the same write).
  * Read by roles with Money on; written by the owner and managers with Money on
  * (firestore.rules). One account changes per write (a merge on its own key), so
  * two phones editing different accounts never overwrite each other.
@@ -11,6 +12,7 @@
 
 import { col } from '../db.js';
 import { AppState } from '../../utils/state.js';
+import { newAuditId, setAuditEntry } from './bill-fields.js';
 
 const accountsRef = (db) => db.collection(col('settings')).doc('accounts');
 
@@ -81,6 +83,70 @@ export const worthAccountMethods = {
             if (now && typeof now === 'object' && Object.keys(now).length) return false;
             tx.set(ref, { accounts: map, ...stamp() });
             return true;
+        });
+    },
+
+    /**
+     * ACC-LINES (D-103): adds one line to an entry's history (arrayUnion: two phones never drop each
+     * other's; the rules check the new last line). Not async: queued on the phone at once.
+     * @param {string} id
+     * @param {Object} line utils/other-money newAccountLine
+     * @returns {Promise<void>} the server acknowledgement
+     */
+    addWorthLine(id, line) {
+        return accountsRef(this.db).set({
+            accounts: { [id]: { lines: firebase.firestore.FieldValue.arrayUnion(line) } }, changedId: id, ...stamp()
+        }, { merge: true });
+    },
+
+    /**
+     * ACC-LINES: deletes one line (the stored object, arrayRemove) or, with `line` null, the opening
+     * amount (set to 0), with its audit entry in the same batch (D-3). Not async: queued at once.
+     * @param {string} id
+     * @param {?Object} line the stored line; null = the opening
+     * @param {?Object} audit AuditService.entry()
+     * @returns {Promise<void>}
+     */
+    deleteWorthLine(id, line, audit) {
+        const batch = this.db.batch();
+        const change = line ? { lines: firebase.firestore.FieldValue.arrayRemove(line) } : { balance: 0 };
+        batch.set(accountsRef(this.db), { accounts: { [id]: change }, changedId: id, ...stamp() }, { merge: true });
+        setAuditEntry(batch, audit ? { id: newAuditId(), data: audit } : null);
+        return batch.commit();
+    },
+
+    /**
+     * Moves an entry to another key in one write: a rename (`entry` is the whole entry under its new
+     * name's id) or Merge into… (ACC-MERGE: `build` makes the target's new lines from the server's
+     * copy). The source key goes in the same write (`removedId`), so nothing ever counts twice or is
+     * lost. A transaction: needs the internet; refused (`code`) when either entry changed meanwhile.
+     * @param {{from: string, to: string, entry?: Object, build?: (map: Object<string, Object>) => {lines?: Array<Object>, error?: string}, audit?: ?Object}} move (audit: AuditService.entry())
+     * @returns {Promise<void>}
+     */
+    moveWorthAccount({ from, to, entry, build, audit = null }) {
+        const ref = accountsRef(this.db);
+        // Made before the transaction, so its retries write the same entry
+        const log = audit ? { id: newAuditId(), data: audit } : null;
+        return this.db.runTransaction(async (tx) => {
+            const snap = await tx.get(ref);
+            const map = (snap.exists ? (snap.data() || {}).accounts : null) || {};
+            const fail = (/** @type {string} */ code) => Object.assign(new Error(code), { code });
+            if (!map[from] || from === to) throw fail('changed-elsewhere');
+            /** @type {Object} */
+            let target;
+            if (build) {
+                if (!map[to]) throw fail('changed-elsewhere');
+                const r = build(map);
+                if (r.error || !r.lines) throw fail(r.error || 'changed-elsewhere');
+                target = { lines: r.lines };
+            } else {
+                if (map[to]) throw fail('exists');
+                target = { ...entry, ...(Array.isArray(map[from].lines) ? { lines: map[from].lines } : {}) };
+            }
+            tx.set(ref, {
+                accounts: { [to]: target, [from]: firebase.firestore.FieldValue.delete() }, changedId: to, removedId: from, ...stamp()
+            }, { merge: true });
+            setAuditEntry(tx, log);
         });
     }
 };

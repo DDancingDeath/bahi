@@ -693,9 +693,9 @@ describe('M15: net worth and the shared accounts (#74)', () => {
             a4: { name: '  ' }, a5: 'bad', a0: { name: 'abc', balance: 5 }
         };
         expect(accountsList(map)).toEqual([
-            { id: 'a0', name: 'abc', balance: 5, type: 'asset', asOf: null },
-            { id: 'a2', name: 'abc', balance: 0, type: 'liability', asOf: null },
-            { id: 'a1', name: 'Zed', balance: 11, type: 'asset', asOf: null }
+            { id: 'a0', name: 'abc', balance: 5, type: 'asset', asOf: null, total: 5, opening: 5, openingDay: null, lineCount: 0, person: false },
+            { id: 'a2', name: 'abc', balance: 0, type: 'liability', asOf: null, total: 0, opening: 0, openingDay: null, lineCount: 0, person: true },
+            { id: 'a1', name: 'Zed', balance: 11, type: 'asset', asOf: null, total: 11, opening: 11, openingDay: null, lineCount: 0, person: false }
         ]);
         expect(accountsList(null)).toEqual([]);
         expect(accountsList('x')).toEqual([]);
