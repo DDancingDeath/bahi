@@ -6,6 +6,14 @@
       "androidVersionCode": 1,
       "notes": {
         "en": [
+          "Notifications: when a member opens or closes the cash drawer or saves a big bill, the owner and managers now get a notification. Each person has their own Big bills switch in Settings › Notifications.",
+          "Once a day each phone checks it is still set up for notifications, and sets itself up again if not.",
+          "Editing a bill: the reason is optional.",
+          "Money › Worth › Other money: one entry per person with its history (date, note, who wrote it). Took and Gave, and the balance says \"owes business\" or \"lent to business\".",
+          "Other money: Merge into… joins two entries into one; the list is open by default.",
+          "Other money: bank, savings and gold only have Update amount.",
+          "Settings › Appearance › More looks: four new looks: Aadhat, Mist, Calm and Navy.",
+          "The Aadhat look has the old Aadhat app's purple gradient on the top bar, main buttons and chosen tab.",
           "Ask answers again (online only); it says plainly why when it can't, and the mic works in the phone app.",
           "Money: a new In & out tab with money in − out and the sales & purchases chart; Profit shows only profit.",
           "Money › Worth: \"Other money\" for bank, money lent, money owed and other amounts.",
@@ -73,6 +81,14 @@
           "Many smaller fixes across the app."
         ],
         "hi": [
+          "सूचनाएँ: कोई सदस्य गल्ला खोले या बंद करे या बड़ा बिल बनाए, तो अब मालिक और मैनेजर को सूचना मिलती है। सेटिंग › सूचनाएँ में हर व्यक्ति का अपना \"बड़े बिल\" बटन।",
+          "हर फ़ोन दिन में एक बार जाँचता है कि वह सूचनाओं के लिए जुड़ा है, और न हो तो अपने-आप फिर से जुड़ जाता है।",
+          "बिल बदलते समय कारण लिखना ज़रूरी नहीं।",
+          "हिसाब › कुल पूंजी › दूसरी रकम: हर व्यक्ति की एक ही एंट्री, पूरे इतिहास के साथ (तारीख, नोट, किसने लिखा)। लिया और दिया, और बाकी बताता है \"दुकान को देना है\" या \"दुकान को उधार दिया\"।",
+          "दूसरी रकम: \"किसी में मिलाएँ…\" से दो एंट्री एक हो जाती हैं; सूची पहले से खुली रहती है।",
+          "दूसरी रकम: बैंक, बचत और सोने में सिर्फ़ रकम अपडेट करें।",
+          "सेटिंग › दिखावट › और रंग-रूप: चार नए रूप: आढ़त, धुंध, शांत और गहरा नीला।",
+          "आढ़त रूप में पुराने आढ़त ऐप जैसा बैंगनी रंग: ऊपर की पट्टी, मुख्य बटन और चुने हुए टैब पर।",
           "पूछें फिर से जवाब देता है (सिर्फ़ इंटरनेट पर); जवाब न दे पाए तो साफ़ बताता है क्यों, और फ़ोन ऐप में माइक चलता है।",
           "हिसाब: नया आया-गया टैब, आया − गया पैसा और बिक्री-ख़रीद का चार्ट; मुनाफ़ा में सिर्फ़ मुनाफ़ा।",
           "हिसाब › कुल पूंजी: \"दूसरी रकम\" में बैंक, उधार दिया, उधार लिया और बाकी रकमें।",
