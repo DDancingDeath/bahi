@@ -4214,9 +4214,9 @@ function defineReadMatrix(prefix) {
         get: (db) => db.collection(c('users')).doc('legacyStaff').get(), getAllowed: ['owner', 'legacyMember'],
         list: (db) => db.collection(c('users')).get(), listAllowed: OWNER
     });
-    add('settings/team (#87)', {
+    add('settings/team (#87; members since D-101)', {
         seed: [[`${c('settings')}/team`, { people: {} }]],
-        get: (db) => db.collection(c('settings')).doc('team').get(), getAllowed: MANAGERS,
+        get: (db) => db.collection(c('settings')).doc('team').get(), getAllowed: APPROVED,
         list: (db) => db.collection(c('settings')).get(), listAllowed: OWNER
     });
     add('users: preferences', {
