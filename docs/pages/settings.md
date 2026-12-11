@@ -20,7 +20,8 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   phone only. **Phone notifications** is **on by default**: the first start after sign-in asks the phone once and then
   registers it for push (Android app from rc27); refused, the switch shows off with an ⓘ and the app doesn't ask again; an
   off you chose stays off. Then **Updates from others** (Rate changes, Item edits, Cash opened, Cash closed, Bills due (owner,
-  managers: a recurring bill due in 3 days or overdue, RB-13); all on by default), **Reminders** (To do, Udhaar summary (owner,
+  managers: a recurring bill due in 3 days or overdue, RB-13), Big bills (owner, managers); all on by default; for
+  the owner also the shop's Big bill amount and switch), **Reminders** (To do, Udhaar summary (owner,
   managers), Rent due (Rentals), Backup check (owner); all on), the **Daily summary time** (9:30 am) and **Send test
   notification** (owner and managers: the **Test notifications** panel instead: this phone now / in 15 s / by push in ~30 s,
   other phones, and this phone's status; docs/notifications.md "How to test"). Help is behind ⓘ. In the Android app reminders

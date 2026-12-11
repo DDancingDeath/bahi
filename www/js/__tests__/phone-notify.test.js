@@ -78,12 +78,12 @@ describe('plan (utils/phone-reminders.js)', () => {
 
     test('updates from others: per kind for whoever gets them, on by default, role changes always; independent of the master switch', () => {
         const staff = notifyPrefs({ on: false }, { role: 'staff', granted: true });
-        expect(staff.updatesAllowed).toEqual({ rate: true, item: false, cashOpen: false, cashClose: false, billsDue: false, role: true });
-        expect(staff.updates).toEqual({ rate: true, item: false, cashOpen: false, cashClose: false, billsDue: false, role: true });
+        expect(staff.updatesAllowed).toEqual({ rate: true, item: false, cashOpen: false, cashClose: false, billsDue: false, bigBill: false, role: true });
+        expect(staff.updates).toEqual({ rate: true, item: false, cashOpen: false, cashClose: false, billsDue: false, bigBill: false, role: true });
         const mgr = notifyPrefs({ cashOpen: false, rate: false, role: false }, { role: 'manager' });
-        expect(mgr.updates).toEqual({ rate: false, item: false, cashOpen: false, cashClose: true, billsDue: true, role: true });
+        expect(mgr.updates).toEqual({ rate: false, item: false, cashOpen: false, cashClose: true, billsDue: true, bigBill: true, role: true });
         expect(notifyPrefs({ billsDue: false }, { role: 'manager' }).updates.billsDue).toBe(false);
-        expect(notifyPrefs(null, { role: 'owner' }).updates).toEqual({ rate: true, item: true, cashOpen: true, cashClose: true, billsDue: true, role: true });
+        expect(notifyPrefs(null, { role: 'owner' }).updates).toEqual({ rate: true, item: true, cashOpen: true, cashClose: true, billsDue: true, bigBill: true, role: true });
     });
 
     test('helpers: plan key, our ids among pending ones, udhaar total', () => {

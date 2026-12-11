@@ -15,29 +15,34 @@ const GONE = ['pending', 'rejected', 'disabled'];
 export const isTeamMember = (/** @type {?Rec|undefined} */ u) => !!u && ROLES.includes(u.role) && !GONE.includes(u.status);
 
 /**
- * The directory document for these profiles.
- * @param {Array<{id: string, name?: string, role?: string, status?: string}>} users
- * @returns {{people: Object<string, {name: string, role: string}>}}
+ * The directory document for these profiles. A person's own Aadhat choice (D-086, `users/{uid}.aadhat`)
+ * is kept as `aadhat` when they made one, so a phone sending a notification can leave out someone with
+ * Aadhat off (D-101).
+ * @param {Array<{id: string, name?: string, role?: string, status?: string, aadhat?: *}>} users
+ * @returns {{people: Object<string, {name: string, role: string, aadhat?: boolean}>}}
  */
 export function buildTeamDirectory(users) {
-    /** @type {Object<string, {name: string, role: string}>} */
+    /** @type {Object<string, {name: string, role: string, aadhat?: boolean}>} */
     const people = {};
     (users || []).filter(u => u && u.id && isTeamMember(u))
         .sort((a, b) => String(a.id).localeCompare(String(b.id)))
-        .forEach(u => { people[u.id] = { name: String(u.name || '').slice(0, 100), role: /** @type {string} */ (u.role) }; });
+        .forEach(u => {
+            people[u.id] = { name: String(u.name || '').slice(0, 100), role: /** @type {string} */ (u.role),
+                ...(typeof u.aadhat === 'boolean' ? { aadhat: u.aadhat } : {}) };
+        });
     return { people };
 }
 
 /**
- * The directory as the list the pages use: `[{ id, name, role }]`.
+ * The directory as the list the pages use: `[{ id, name, role }]`, plus `aadhat` when the person chose it.
  * @param {?Rec|undefined} doc
- * @returns {Array<{id: string, name: string, role: string}>}
+ * @returns {Array<{id: string, name: string, role: string, aadhat?: boolean}>}
  */
 export function teamPeople(doc) {
     const people = doc && typeof doc.people === 'object' && doc.people ? doc.people : {};
     return Object.entries(people)
         .filter(([, p]) => p && ROLES.includes(p.role))
-        .map(([id, p]) => ({ id, name: String(p.name || ''), role: p.role }));
+        .map(([id, p]) => ({ id, name: String(p.name || ''), role: p.role, ...(typeof p.aadhat === 'boolean' ? { aadhat: p.aadhat } : {}) }));
 }
 
 /**

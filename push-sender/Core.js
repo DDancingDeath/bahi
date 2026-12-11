@@ -27,7 +27,8 @@ var PushCore = (function () {
         role_change: 'role',
         cash_open: 'cashOpen',
         cash_close: 'cashClose',
-        bills_due: 'billsDue'
+        bills_due: 'billsDue',
+        big_bill: 'bigBill'
     };
     var BILLS_DUE = 'bills_due';
     var BIG_BILL = 'big_bill';

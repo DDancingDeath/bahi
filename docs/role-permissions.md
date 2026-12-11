@@ -468,7 +468,7 @@ rejected / no profile / unknown role.
 | `drafts` | own (`where('userId', '==', uid)`) and shop-shared ones (`where('shared', '==', true)`, U-37), get by id | own and shared |
 | `autoSaves/{uid}` | own doc | own |
 | `users` | own profile at start-up / login / registration; full list: Admin and Roles & access › People (owner only) | **own only**. Names shown on bills, payments and audit rows are stored on those records |
-| `settings/team` (#87) | names and roles of the approved people, plus `ownerUids` (the active owners, see "Owners"), written by the owner's phone whenever it reads the profiles (Admin, App health, notification fan-out; and once a day 3 minutes after start-up, one read per profile + the doc; it writes only when a name or role differs) and by `tools/migrate`; one get for managers' App health device names and their notification fan-out on item and rate edits | no (managers only) |
+| `settings/team` (#87) | names and roles of the approved people, plus `ownerUids` (the active owners, see "Owners"), written by the owner's phone whenever it reads the profiles (Admin, App health, notification fan-out; and once a day 3 minutes after start-up, one read per profile + the doc; it writes only when a name or role differs) and by `tools/migrate`; one get for managers' App health device names and for the notification fan-out of managers and members (members since D-101: cash opened / closed, big bills); a person's own Aadhat choice is kept as `aadhat` so the fan-out can leave them out | no (approved shop people) |
 | `settings/accounts` (#74) | Money › Worth's bank, lent, owed and other money (D-095), shared by every phone: one get each time Money opens on Worth (the page's own saves update it on the phone); owner and managers with Money only | no (bank balances are private; a member's M15 leaves them out and says so) |
 | `users/{uid}/preferences` | own | own |
 | `auditLogs`, `telemetry` | append by everyone; read in Settings/Diagnostics and the anomaly scan by the owner only | no |
@@ -500,7 +500,7 @@ except `rent_public` get.
 | `autoSaves`: own / other users' | ✓ / ✓ | ✓ / ✓ → ✗ | ✓ / ✓ → ✗ | ✗ | ✗ |
 | `users`: own profile | ✓ → ✓ | ✓ → ✓ | ✓ → ✓ | ✓ → ✓ | ✓ → ✓ |
 | `users`: other profiles (G, L) | ✓ → ✓ | ✓ → **✗** (#87) | ✓ → **✗** | ✗ → ✗ | ✗ → ✗ |
-| `settings/team` (G, #87) | ✓ | ✓ | ✗ | ✗ | ✗ |
+| `settings/team` (G, #87; members D-101) | ✓ | ✓ | ✓ | ✗ | ✗ |
 | `settings/accounts` (G, #74) | ✓ | ✓ with Money (`finance`, default on) | ✗ (even with Money on) | ✗ | ✗ |
 | `users/{uid}/preferences` | own only (unchanged) | own | own | ✗ | ✗ |
 | `auditLogs`, `telemetry` | ✓ → ✓ | ✗ → ✗ | ✗ → ✗ | ✗ → ✗ | ✗ → ✗ |
@@ -542,7 +542,7 @@ profile was already read for every business read; `isOwnerIn` / `isManagerIn` re
 |---|---|---|
 | Own profile (every app start, login) | profile → none (own uid is checked first) | **−1 read** per start |
 | Profile list (owner) | profile → profile | none |
-| Team directory `settings/team` (managers, #87) | profile | replaces the managers' profile list: **1 read** instead of one per profile; the owner's phone reads it once a session (when it reads the profiles) and rewrites it only when a name or role changed |
+| Team directory `settings/team` (managers, #87; members, D-101) | profile | replaces the managers' profile list: **1 read** instead of one per profile; the owner's phone reads it once a session (when it reads the profiles) and rewrites it only when a name or role changed |
 | Business collections, notifications, drafts, auto-save, settings | profile → profile | none |
 | Worth accounts `settings/accounts` (#74), owner | profile | **+1 read** each time Money opens on Worth (this phone kept them in localStorage before) |
 | Worth accounts, manager with Money on | profile + `settings/app` | **+2 reads** (the doc, and `settings/app` in the rules) each time Money opens on Worth |

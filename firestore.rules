@@ -720,7 +720,7 @@ service cloud.firestore {
             ? (single && resource == null) || resource.data.get('userId', null) == request.auth.uid
               || (base == 'drafts' && resource.data.get('shared', false) == true)
           : base == 'autoSaves' ? docId == request.auth.uid
-          : base == 'settings' ? single && (docId == 'app' || (docId == 'team' && isManagerIn(u))
+          : base == 'settings' ? single && (docId in ['app', 'team']
               || (docId == 'accounts' && isManagerIn(u) && moneyPageOn(u)))
           : base == 'withdrawals' ? (a.get('finance', def) == true || a.get('reports', def) == true || a.get('analytics', def) == true)
           : base == 'personalExpenses' ? personalOn(u) || (a.get('personalAdd', true) == true && createdByCaller())

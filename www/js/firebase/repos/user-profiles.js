@@ -23,7 +23,7 @@ let usersCache = null;
 /** Every profile, for naming audit entries (owner; Diagnostics, Settings, the anomaly scan). */
 let auditPeopleCache = null;
 
-// Owner: every profile; managers: the team directory (#87), never other profiles.
+// Owner: every profile; managers and members: the team directory (#87; members since D-101), never other profiles.
 export const getUsersForNotifications = async () => {
     if (usersCache && Date.now() - usersCache.at < USERS_CACHE_TTL_MS) {
         return usersCache.users;
@@ -34,9 +34,9 @@ export const getUsersForNotifications = async () => {
         const profiles = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         // Only from the server: a cached list could undo another owner device's change
         if (!snapshot.metadata?.fromCache) queueTeamSync(profiles);
-        users = profiles.filter(isTeamMember).map(u => ({ id: u.id, role: u.role }));
+        users = profiles.filter(isTeamMember).map(u => ({ id: u.id, role: u.role, aadhat: u.aadhat }));
     } else {
-        users = teamPeople(await readTeamDirectory()).map(p => ({ id: p.id, role: p.role }));
+        users = teamPeople(await readTeamDirectory()).map(p => ({ id: p.id, role: p.role, aadhat: p.aadhat }));
     }
     usersCache = { at: Date.now(), users };
     return users;

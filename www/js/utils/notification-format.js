@@ -10,32 +10,64 @@ import { toJsDate, displayLocale } from './dates.js';
 import { getLang } from '../i18n/index.js';
 import { formatRate, formatRupees } from './money.js';
 import { BIG_BILL_TYPE, BIG_BILL_KINDS, bigBillText } from './big-bill.js';
+import { personAreas, canSeeRateKind } from './role-access.js';
 
 /**
  * Per-kind switches for updates from others, stored in localStorage `happa.notify` under these
  * keys (true / false, unset = on). Stable names: stage-2 push reads them too.
  */
-export const UPDATE_KINDS = Object.freeze(['rate', 'item', 'cashOpen', 'cashClose', 'billsDue', 'role']);
+export const UPDATE_KINDS = Object.freeze(['rate', 'item', 'cashOpen', 'cashClose', 'billsDue', 'bigBill', 'role']);
 /** The notification type of a test from Settings › Notifications: no switch of its own, may go to its sender. */
 export const TEST_TYPE = 'test';
 /** Kinds that cannot be switched off (a role change is about the person's own access). */
 export const ALWAYS_ON_KINDS = Object.freeze(['role']);
 /** @type {Readonly<Object<string, string>>} notification `type` → update kind */
 export const TYPE_KINDS = Object.freeze({
-    rate_change: 'rate', item_edit: 'item', cash_open: 'cashOpen', cash_close: 'cashClose', bills_due: 'billsDue', role_change: 'role'
+    rate_change: 'rate', item_edit: 'item', cash_open: 'cashOpen', cash_close: 'cashClose', bills_due: 'billsDue',
+    [BIG_BILL_TYPE]: 'bigBill', role_change: 'role'
 });
 /** A recurring bill due in 3 days or overdue (RB-13): written by a phone that loads the bills, may go to that person too. */
 export const BILLS_DUE_TYPE = 'bills_due';
 
 /**
  * Update kinds a role can receive (and so is offered a switch for): rates go to everyone,
- * item edits to owners, cash open / close and bills due (RB-13) to owners and managers.
+ * item edits to owners, cash open / close, bills due (RB-13) and big bills (D-101) to owners and managers.
  * @param {?string|undefined} role
  * @returns {Object<string, boolean>}
  */
 export function updateKindsFor(role) {
     const manager = role === 'owner' || role === 'manager';
-    return { rate: true, item: role === 'owner', cashOpen: manager, cashClose: manager, billsDue: manager, role: true };
+    return { rate: true, item: role === 'owner', cashOpen: manager, cashClose: manager, billsDue: manager, bigBill: manager, role: true };
+}
+
+/** @type {Readonly<Object<string, string>>} A rate_change's `rateType` → the "Rates they can see" kind (role-access.js RATE_KIND_PERMISSIONS). */
+const RATE_SEE_KIND = Object.freeze({ purchase: 'purchase', sale: 'retail', retail: 'retail', wholesale: 'wholesale' });
+
+/**
+ * Who hears about something someone did (D-101), never the person who did it, each as far as their role
+ * may see it: the owners always; a manager or member only with Aadhat on (their own choice, else their
+ * role's default, D-086) and then
+ * - `cash` (the drawer opened or closed): managers;
+ * - `bigBill` (`collKey` purchases / retailSales / wholesaleSales): managers who see that kind's rates;
+ * - `rate` (`rateType` purchase / sale / wholesale): managers and members who see that kind's rates.
+ * @param {{type: 'cash'|'bigBill'|'rate', collKey?: string, rateType?: string}} event
+ * @param {Array<{id: string, role: string, aadhat?: *}>} users - getUsersForNotifications
+ * @param {{actorUid?: string, roleAccess?: *}} [opts] - roleAccess: settings/app.roleAccess
+ * @returns {string[]} recipient uids
+ */
+export function notifyRecipients(event, users, { actorUid = '', roleAccess } = {}) {
+    const kind = event?.type === 'bigBill' ? BIG_BILL_KINDS[event.collKey || '']
+        : event?.type === 'rate' ? RATE_SEE_KIND[event.rateType || ''] : null;
+    const wants = (/** @type {{id: string, role: string, aadhat?: *}} */ u) => {
+        if (!u?.id || u.id === actorUid) return false;
+        if (u.role === 'owner') return true;
+        // personAreas: Aadhat off for anyone without a shop role
+        if (!personAreas(u.role, { aadhat: u.aadhat }, roleAccess).aadhat) return false;
+        if (event?.type === 'cash') return u.role === 'manager';
+        if (event?.type === 'bigBill') return u.role === 'manager' && !!kind && canSeeRateKind(kind, u.role, roleAccess);
+        return event?.type === 'rate' && !!kind && canSeeRateKind(kind, u.role, roleAccess);
+    };
+    return [...new Set((users || []).filter(wants).map(u => u.id))];
 }
 
 /**

@@ -11,7 +11,7 @@ export const BIG_BILL_TYPE = 'big_bill';
 /** Lowest amount the setting accepts (whole rupees); below it a save reads nothing. */
 export const BIG_BILL_MIN = 1000;
 export const BIG_BILL_MAX = 100000000;
-/** Unset: on, ₹50,000, owners only. */
+/** Unset: on, ₹50,000. `managers` (D-087's "managers too") is kept in the stored shape but no longer used (D-101). */
 export const BIG_BILL_DEFAULT = Object.freeze({ on: true, amount: 50000, managers: false });
 
 /** @type {Readonly<Object<string, string>>} Bill collection → History's bill type (`history.viewBill(…, type)`). */
@@ -81,18 +81,15 @@ export function partyFirstName(bill) {
 }
 
 /**
- * Notification docs for one big bill: to the owners, and the managers when chosen; never to the
- * person who saved it.
- * @param {{collKey: string, bill: *, recipients: Array<{id: string, role: string}>, settings: {managers: boolean},
- *   actor: {uid: string, name: string}, stamps?: Object}} p
+ * Notification docs for one big bill to the given people (notification-format.js notifyRecipients: the
+ * owners and the managers who see that kind's rates, D-101); never to the person who saved it.
+ * @param {{collKey: string, bill: *, recipientIds: string[], actor: {uid: string, name: string}, stamps?: Object}} p
  * @returns {Array<{id: string, data: Object}>}
  */
-export function bigBillDocs({ collKey, bill, recipients, settings, actor, stamps = {} }) {
+export function bigBillDocs({ collKey, bill, recipientIds, actor, stamps = {} }) {
     if (!BIG_BILL_KINDS[collKey] || !bill?.id || !actor?.uid) return [];
     const eventId = bigBillEventId(collKey, bill.id);
-    const ids = [...new Set((recipients || [])
-        .filter(u => u && u.id && u.id !== actor.uid && (u.role === 'owner' || (settings?.managers && u.role === 'manager')))
-        .map(u => u.id))];
+    const ids = [...new Set((recipientIds || []).filter(id => id && id !== actor.uid))];
     return ids.map(userId => ({
         // notification-format.js notificationDocId (not imported: that module imports this one)
         id: `${eventId}_${userId}`.replace(/[/\s]/g, '_'),

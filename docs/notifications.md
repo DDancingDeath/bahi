@@ -37,6 +37,15 @@ app also drops any arrival marked with their own uid. The one exception is a `te
 to the sender's own phones, and `bills_due` (a reminder, not a change: it goes to its writer too). Notification text is what the bell already shows;
 amounts appear only in the Udhaar summary (owner, managers), Rent due (Rentals roles), Bills due and Big bill (owners, managers). Big bill text has the party's first name only, never contact info (D-033).
 
+**Who hears about what someone did (D-101):** the owners always; a manager or member only with Aadhat on (their
+own choice, else their role's default) and only what their role sees: cash opened / closed to managers, a big bill
+to managers who see that kind's rates, a rate change to managers and members who see that kind's rates
+(`notifyRecipients` in `js/utils/notification-format.js`). The writing phone works this out from the people list:
+the owner's phone from the profiles, anyone else's from the team directory `settings/team` (names, roles and a
+person's own Aadhat choice), which every approved shop person may read since D-101. Before that a member's phone
+could not read it, so cash opened / closed and big bills done by a member never reached anyone. Each doc is written
+on its own, so one refused recipient never holds back the others.
+
 ## Settings › Notifications (every platform)
 
 Its own row in Settings, next to Appearance and Bottom bar (D-088; it was under Help & about; `settings-notify` opens it).
@@ -51,22 +60,23 @@ Help behind ⓘ: the page's ⓘ says how this platform delivers, each group's �
   Unset, the switch is **on** everywhere once the phone allows notifications (D-088); an explicit off is kept.
   Allowed: the push device token is registered at once (`syncPush`).
 - **Updates from others** (per kind, on by default, work even with phone notifications off):
-  **Rate changes** (everyone), **Item edits** (owner), **Cash opened**, **Cash closed** and **Bills due**
-  (owner and managers; RB-13). Each switch decides the bell's toast and badge **and** the phone notification for that
+  **Rate changes** (everyone), **Item edits** (owner), **Cash opened**, **Cash closed**, **Bills due** (RB-13) and
+  **Big bills** (D-101) (owner and managers). Each switch decides the bell's toast and badge **and** the phone notification for that
   kind; a switched-off kind is still written and still listed in the inbox (marked read when the
   inbox opens), it just doesn't pop up, count or reach the status bar. Filtering happens on the
   recipient's phone, so no extra reads or writes. **Role changes always come** (they are about the
   person's own access). The old single "Bell updates" switch is gone; its stored `bell` value is
   ignored.
-- **Big bill** (owner only, for every phone; D-087): "Big bill at or above ₹[50000]" with its switch (on by
-  default, whole rupees, ₹1,000 or more) and "Big bill: managers too" (off). Stored in `settings/app.bigBill`
-  `{on, amount, managers}` (`bigBillUpdatedAt` / `By`); a bill save reads it again, so a change applies to the next
-  bill on every phone. The owner always gets it; there is no per-phone switch for it.
+- **Big bill** (owner only, for the whole shop; D-087): "Big bill at or above ₹[50000]" with its switch (on by
+  default, whole rupees, ₹1,000 or more). Stored in `settings/app.bigBill` `{on, amount, managers}` (`bigBillUpdatedAt`
+  / `By`); a bill save reads it again, so a change applies to the next bill on every phone. The "Big bill: managers
+  too" switch is gone (D-101; the stored `managers` is ignored): owners and the managers who see that kind's rates get
+  it, each with their own **Big bills** switch above.
 - **Reminders** (phone only, need the master switch): **To do reminders** (everyone, on by default),
   **Udhaar summary** (owner and managers, on), **Rent due** (Rentals roles, on), **Backup check**
   (owner, on). A kind someone can't see in the app is not offered.
 - **Daily summary time** (default 9:30 am): Udhaar summary, Rent due and Backup check.
-- Stored per phone in localStorage `happa.notify` (`{on, asked, todo, udhaar, rent, backup, time, rate, item, cashOpen, cashClose, billsDue}`;
+- Stored per phone in localStorage `happa.notify` (`{on, asked, todo, udhaar, rent, backup, time, rate, item, cashOpen, cashClose, billsDue, bigBill}`;
   unset = on). The update kind keys are `UPDATE_KINDS` in `js/utils/notification-format.js`
   (`role` is listed there but always on).
 
@@ -119,12 +129,12 @@ text/rules in `js/utils/notification-format.js`, writes in
 
 | type | sent when | recipients | status |
 |---|---|---|---|
-| `rate_change` | an item rate is changed (edit dialog or inline rate box; old value = value when editing started) | everyone except the person who changed it; wholesale rates: owners and managers only | live |
+| `rate_change` | an item rate is changed (edit dialog or inline rate box; old value = value when editing started) | owners, and managers and members with Aadhat on who see that kind's rates (D-101; members by default retail only); never the person who changed it | live |
 | `item_edit` (`action: added/updated`) | item added, or its name / Hindi name / notes changed | owners (except the person who changed it) | live |
-| `cash_open` (`date`, `amount` = opening) | the day's cash is opened (Today › Cash; not when a phone joins an already open day) | owners and managers (except the person who opened it); any member may send it (rules: `cashNoteOk`) | live |
-| `cash_close` (`date`, `amount` = counted, `difference`) | the day's cash is closed with a count; short / extra shown when not zero. Auto-closed past days don't notify | owners and managers (except the person who closed it) | live |
+| `cash_open` (`date`, `amount` = opening) | the day's cash is opened (Today › Cash; not when a phone joins an already open day) | owners and managers with Aadhat on (D-101; except the person who opened it); any member may send it (rules: `cashNoteOk`) | live |
+| `cash_close` (`date`, `amount` = counted, `difference`) | the day's cash is closed with a count; short / extra shown when not zero. Auto-closed past days don't notify | owners and managers with Aadhat on (D-101; except the person who closed it) | live |
 | `bills_due` (`billId`, `itemName`, `stage` soon / overdue, `days`, `date` = due date, `amount`) | a recurring bill is due in 3 days or less, or overdue (RB-13), once per bill, period and stage (event `rb-<bill>-<period>-<stage>`); written by the first phone of anyone who sees Recurring bills that loads the bills (page open / save, the daily Today refresh) | owners, and managers whose Recurring bills page is on; the writer too. Rules: `cashNoteOk` (2026-12-08) | live |
-| `big_bill` (`billId`, `kind` = `purchases` / `retailSales` / `wholesaleSales`, `billNo`, `party` = first name or '', `amount`, `date` = the bill's date) | a bill is saved at or above the owner's Big bill amount (new, or an edit that takes it from under to at or above; D-087), once per bill (event `bigbill-<kind>-<bill id>`); the amount is read from `settings/app` at save time | owners, and managers when the owner chose them; never the person who saved it. Rules: `cashNoteOk` (the bill must exist) | live |
+| `big_bill` (`billId`, `kind` = `purchases` / `retailSales` / `wholesaleSales`, `billNo`, `party` = first name or '', `amount`, `date` = the bill's date) | a bill is saved at or above the owner's Big bill amount (new, or an edit that takes it from under to at or above; D-087), once per bill (event `bigbill-<kind>-<bill id>`); the amount is read from `settings/app` at save time | owners, and managers with Aadhat on who see that kind's rates (D-101); never the person who saved it. Rules: `cashNoteOk` (the bill must exist) | live |
 | `test` (only `changedBy`) | Settings › Notifications › Test notifications (owner, managers): the push test or "Other phones" | the chosen team members, or the sender (push test); rules: `testNoteOk`. Needs only the master switch, no per-kind switch | live |
 | `edit` (`documentType`) | a bill / sale / payment was edited | owners | text supported; no sender wired yet |
 | `review_flag` | an open review-queue flag | owners/managers | planned |
@@ -166,7 +176,7 @@ Bahi tab open. Still ₹0: no card, no Cloud Functions (they need the Blaze plan
   - **Who gets what:** the doc's `userId` (the writer is never a recipient). For each of that person's
     devices (`users/{uid}/devices`): only with Phone notifications on and that kind's own switch under
     "Updates from others" not off (`kinds`, a copy of `happa.notify`; `rate_change` → `rate`, `item_edit` → `item`,
-    `role_change` → `role` (always on), `cash_open` → `cashOpen`, `cash_close` → `cashClose`, `bills_due` → `billsDue`; `big_bill` and any
+    `role_change` → `role` (always on), `cash_open` → `cashOpen`, `cash_close` → `cashClose`, `bills_due` → `billsDue`, `big_bill` → `bigBill` (D-101); any
     other type always goes; `test` needs only Phone notifications on). Several new ones for a phone go as one ("Bahi: 3 new").
   - **Text:** the bell's own words in the phone's language (`push-sender/Core.js` `describe`, checked
     against `describeNotification` by `tests/push-sender/core.test.js`), then "— who". A tap goes to the bell, or for
@@ -187,7 +197,9 @@ Bahi tab open. Still ₹0: no card, no Cloud Functions (they need the Blaze plan
   bell notification) unless a Bahi tab is on screen. A tap goes through `notificationclick` as before.
 - **Device doc** `users/{uid}/devices/{sha256(token) first 40 hex}`: `token`, `platform` (`android` |
   `web`), `on`, `kinds`, `lang` (`en` | `hi`), `updatedAt` (server). Written at sign-in, when a switch
-  or the language changes, and at least once a week (`happa.pushDevice` remembers the last write);
+  or the language changes, and at least once a week (`happa.pushDevice` remembers the last write); once a day at
+  start the phone also reads its doc from the server and writes it again when it is gone (D-101: the sender deletes a
+  token FCM refused, and the phone would otherwise wait out the week with no push; one read a day);
   deleted when Phone notifications is switched off and before sign-out (with the token, so a shared
   phone gets nothing for the last person). Rules: only that person, only these fields (`pushDeviceOk`).
   Clients can never set `pushed` on a notification (rules tests).

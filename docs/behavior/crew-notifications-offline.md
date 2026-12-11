@@ -369,9 +369,9 @@ See B-ACC-004 (log in) and B-ACC-008 (forgot password).
 ## Notifications: kinds and wording
 
 ### B-APP-061 Rate change
-- **Behavior:** "{item}: {Purchase/Retail/Wholesale} rate 40 → 45" (Hindi item name and खरीद/फुटकर/थोक रेट in Hindi), old value = the value when editing started. Goes to everyone except the changer; wholesale rate changes only to owners and managers.
-- **Who:** Sent by owners/managers (who edit items).
-- **Status:** `As built`
+- **Behavior:** "{item}: {Purchase/Retail/Wholesale} rate 40 → 45" (Hindi item name and खरीद/फुटकर/थोक रेट in Hindi), old value = the value when editing started. Goes to the owners and to the managers and members with Aadhat on who see that kind's rates (Roles & access › Rates they can see; by default members see retail only), never the changer.
+- **Who:** Sent by owners/managers (who edit items; members can't).
+- **Status:** `Decided` (D-101 recipients); the text `As built`
 - **Source:** `notification-format.js` (`describeNotification`, `createRateEditTracker`), `docs/notifications.md`.
 
 ### B-APP-062 Item added or edited
@@ -381,9 +381,9 @@ See B-ACC-004 (log in) and B-ACC-008 (forgot password).
 - **Source:** `notification-format.js`.
 
 ### B-APP-063 Cash opened / closed
-- **Behavior:** "Cash opened by {name} · ₹X opening"; "Cash closed by {name} · counted ₹X" with "· short ₹Y" or "· extra ₹Y" when not zero. To owners and managers except the person. Not when a phone joins an already open day; auto-closed past days don't notify.
+- **Behavior:** "Cash opened by {name} · ₹X opening"; "Cash closed by {name} · counted ₹X" with "· short ₹Y" or "· extra ₹Y" when not zero. To the owners and the managers with Aadhat on, never the person who did it; a member's phone sends it too (it reads the team list, D-101). Not when a phone joins an already open day; auto-closed past days don't notify.
 - **Who:** Owners and managers receive; anyone may send.
-- **Status:** `As built`
+- **Status:** `Decided` (D-101 recipients); otherwise `As built`
 - **Source:** #550, `notification-format.js`, `cashEventId`.
 
 ### B-APP-064 Bills due (recurring)
@@ -405,9 +405,9 @@ See B-ACC-004 (log in) and B-ACC-008 (forgot password).
 - **Source:** `notification-format.js`.
 
 ### B-APP-137 Big bill
-- **Behavior:** When a purchase, retail or wholesale bill is saved at or above the owner's Big bill amount (B-APP-138), new or by an edit that takes it from under the amount to at or above it, the owners (and the managers when the owner chose "managers too") get "Big bill: {bill no.} · {first name or Walk-in} · ₹{total}" (Hindi "बड़ा बिल: … · सीधा ग्राहक · ₹…"), never the person who saved it. Only the party's first name, and never a word with 3 or more digits or an @. Once per bill: a later edit, a second phone or a re-crossing after a delete and restore never notifies again; an edit that makes the bill smaller doesn't check. The phone that saves reads the shop's amount again at that save, so a changed amount applies to the next bill on every phone (offline: the value read at start-up). It has no per-phone switch under "Updates from others": it reaches the phone whenever Phone notifications is on. Tap (bell, phone or push) opens that bill; the Android app before rc27 only opens the app.
-- **Who:** Sent by anyone who saves a bill; owners receive, managers when chosen.
-- **Status:** `Decided` (D-087 / #662)
+- **Behavior:** When a purchase, retail or wholesale bill is saved at or above the owner's Big bill amount (B-APP-138), new or by an edit that takes it from under the amount to at or above it, the owners and the managers with Aadhat on who see that kind's rates (D-101) get "Big bill: {bill no.} · {first name or Walk-in} · ₹{total}" (Hindi "बड़ा बिल: … · सीधा ग्राहक · ₹…"), never the person who saved it. Only the party's first name, and never a word with 3 or more digits or an @. Once per bill: a later edit, a second phone or a re-crossing after a delete and restore never notifies again; an edit that makes the bill smaller doesn't check. The phone that saves reads the shop's amount again at that save, so a changed amount applies to the next bill on every phone (offline: the value read at start-up). Each owner and manager has their own **Big bills** switch under "Updates from others" (on by default, D-101). Tap (bell, phone or push) opens that bill; the Android app before rc27 only opens the app.
+- **Who:** Sent by anyone who saves a bill (a member's phone too, D-101); owners and managers receive.
+- **Status:** `Decided` (D-087 / #662; recipients and the switch D-101)
 - **Source:** #662, `www/js/utils/big-bill.js` (`crossesBigBill`, `bigBillDocs`, `bigBillText`, `partyFirstName`), `firebase/repos/notifications.js`, `repos/bill-save.js`, `repos/bill-edit.js`, `push-sender/Core.js`, `firestore.rules` (`cashNoteOk`), `docs/notifications.md`.
 
 ## Notifications: owner alerts and the data limit
@@ -478,15 +478,15 @@ See B-ACC-018.
 - Replaced by B-APP-136: the phone is now asked once by itself at the first start after sign-in.
 
 ### B-APP-079 Updates from others switches
-- **Behavior:** **Updates from others** (दूसरों के बदलाव): **Rate changes** (everyone), **Item edits** (owner), **Cash opened**, **Cash closed**, **Bills due** (owner and managers). On by default (a kind never switched, a new kind too, is on). Each decides that kind's toast, badge and phone notification; a switched-off kind is still listed in the inbox (marked read when it opens) but doesn't pop up, count or reach the status bar. They work even with Phone notifications off. Role changes always come. A kind the role can't get is not shown.
+- **Behavior:** **Updates from others** (दूसरों के बदलाव): **Rate changes** (everyone), **Item edits** (owner), **Cash opened**, **Cash closed**, **Bills due**, **Big bills** (owner and managers). On by default (a kind never switched, a new kind too, is on). Each decides that kind's toast, badge and phone notification; a switched-off kind is still listed in the inbox (marked read when it opens) but doesn't pop up, count or reach the status bar. They work even with Phone notifications off. Role changes always come. A kind the role can't get is not shown.
 - **Who:** Per role as listed.
-- **Status:** `Decided` (D-036 for Bills due; the other kinds #550; on by default D-088 / #663)
+- **Status:** `Decided` (D-036 for Bills due; D-101 for Big bills; the other kinds #550; on by default D-088 / #663)
 - **Source:** #550, #663, `notification-format.js` (`updateKindsFor`, `wantsUpdate`), `phone-notify.js` (`setUpdate`).
 
 ### B-APP-138 Big bill setting
-- **Behavior:** Below the Updates from others switches, for the owner only: "Big bill at or above ₹[50000]" (बड़ा बिल, इतने या ज़्यादा का) with an ⓘ ("A purchase, retail or wholesale bill saved at or above this amount: the owner gets a notification, not the person who made the bill. Once per bill. For every phone.") and its switch, **on** by default at ₹50,000; then "Big bill: managers too" (बड़ा बिल: मैनेजर को भी), off by default. Whole rupees, ₹1,000 or more (up to ₹10,00,00,000); anything else gives the toast "Enter whole rupees, ₹1,000 or more." and keeps the old amount. The amount and "managers too" are greyed while the switch is off. It is one setting for the whole shop, not this phone: a change saves for everyone ("Settings saved for everyone"; when the save fails "Not saved for everyone — check the internet and try again" and the old value comes back) and applies to the next bill. Others don't see it.
+- **Behavior:** Below the Updates from others switches, for the owner only: "Big bill at or above ₹[50000]" (बड़ा बिल, इतने या ज़्यादा का) with an ⓘ ("A purchase, retail or wholesale bill saved at or above this amount, for the whole shop: the owners and the managers who see that kind's rates get a notification, not the person who made the bill. Once per bill. Each person can switch Big bills off for themselves.") and its switch, **on** by default at ₹50,000. The "Big bill: managers too" switch is gone (D-101): managers who see that kind's rates always get it and have their own Big bills switch. Whole rupees, ₹1,000 or more (up to ₹10,00,00,000); anything else gives the toast "Enter whole rupees, ₹1,000 or more." and keeps the old amount. The amount is greyed while the switch is off. It is one setting for the whole shop, not this phone: a change saves for everyone ("Settings saved for everyone"; when the save fails "Not saved for everyone — check the internet and try again" and the old value comes back) and applies to the next bill. Others don't see it.
 - **Who:** Owner.
-- **Status:** `Decided` (D-087 / #662)
+- **Status:** `Decided` (D-087 / #662; "managers too" removed D-101)
 - **Source:** #662, `www/templates/settings.html` (`bigBillSetting`), `www/js/ui/big-bill-setting.js`, `www/js/modules/settings.js` (`saveBigBill`), `utils/big-bill.js` (`BIG_BILL_DEFAULT`, `BIG_BILL_MIN`, `parseBigBillAmount`).
 
 ### B-APP-080 Reminder switches
@@ -584,16 +584,16 @@ See B-ACC-018.
 - **Source:** #552, #559, `www/js/firebase/push-trigger.js`, `push-sender/`.
 
 ### B-APP-094 Who gets a push
-- **Behavior:** Each of the recipient's registered phones, only with Phone notifications on and that kind's switch not off (a test and a big bill need only Phone notifications). Several new ones for a phone come as one ("Bahi: 3 new"). The text is the bell's own words in the phone's language, then "— who". With the app on screen Android shows nothing (toast + badge instead); a browser with a Bahi tab visible shows nothing.
+- **Behavior:** Each of the recipient's registered phones, only with Phone notifications on and that kind's switch not off (a test needs only Phone notifications). Several new ones for a phone come as one ("Bahi: 3 new"). The text is the bell's own words in the phone's language, then "— who". With the app on screen Android shows nothing (toast + badge instead); a browser with a Bahi tab visible shows nothing.
 - **Who:** Recipients.
 - **Status:** `Decided` (D-024)
 - **Source:** #552, `utils/push-device.js` (`pushDeviceDoc`), `service-worker.js` (`push`).
 
 ### B-APP-095 Push registration of this phone
-- **Behavior:** A phone registers for push at sign-in, right after the phone allows notifications at the first start (B-APP-136), when a switch or the language changes, and at least once a week. Switching Phone notifications off unregisters it; signing out unregisters it first (waits at most 3 s), so a shared phone gets nothing for the last person. Needs an APK built with the sender URL (rc19 or later).
+- **Behavior:** A phone registers for push at sign-in, right after the phone allows notifications at the first start (B-APP-136), when a switch or the language changes, and at least once a week; once a day at start it also looks on the server whether its registration is still there and registers again when it went (the push sender drops a token FCM refused; D-101, one read a day). Switching Phone notifications off unregisters it; signing out unregisters it first (waits at most 3 s), so a shared phone gets nothing for the last person. Needs an APK built with the sender URL (rc19 or later).
 - **Who:** Everyone signed in.
-- **Status:** `Decided` (D-088 / #663 for the first-start registration); otherwise `As built`
-- **Source:** #552, #663, `www/js/modules/push-notify.js` (`sync`, `forget`), `push-device.js` (`PUSH_REFRESH_MS`), `phone-notify.js` (`askOnce` then `syncPush`).
+- **Status:** `Decided` (D-088 / #663 for the first-start registration; D-101 the daily check); otherwise `As built`
+- **Source:** #552, #663, `www/js/modules/push-notify.js` (`sync`, `forget`), `push-device.js` (`PUSH_REFRESH_MS`, `PUSH_CHECK_MS`), `phone-notify.js` (`askOnce` then `syncPush`).
 
 ### B-APP-096 No push on test data
 - **Behavior:** On localhost and previews (the `dev_` test data) push is off: no registration and no trigger.

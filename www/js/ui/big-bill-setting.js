@@ -1,7 +1,8 @@
 /**
- * @fileoverview Big bill (D-087): the owner's controls in Settings › Notifications (switch, amount,
- * managers too). The shop's value is settings/app.bigBill, read at start-up; each bill save reads it
- * again (firebase/repos/notifications.js notifyBigBill), so a change applies to the next bill.
+ * @fileoverview Big bill (D-087, D-101): the owner's shop controls in Settings › Notifications (switch and
+ * amount; each person's own "Big bills" switch is an update kind). The shop's value is settings/app.bigBill,
+ * read at start-up; each bill save reads it again (firebase/repos/notifications.js notifyBigBill), so a
+ * change applies to the next bill.
  * @module ui/big-bill-setting
  */
 
@@ -35,10 +36,5 @@ export const BigBillSetting = {
         const amount = /** @type {HTMLInputElement|null} */ (document.getElementById('settingBigBillAmount'));
         if (amount && document.activeElement !== amount) amount.value = String(s.amount);
         if (amount) amount.disabled = !s.on;
-        const managers = /** @type {HTMLInputElement|null} */ (document.getElementById('settingBigBillManagers'));
-        if (managers) {
-            managers.checked = s.managers;
-            managers.disabled = !s.on;
-        }
     }
 };

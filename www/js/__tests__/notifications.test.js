@@ -28,6 +28,7 @@ import { NotificationsManager, notificationErrorMessage } from '../modules/notif
 import { ItemsManager } from '../modules/items.js';
 import { createFakeFirestore } from './__mocks__/fake-firestore.js';
 import { notifyBigBill } from '../firebase/repos/notifications.js';
+import { buildTeamDirectory, teamPeople, sameTeam } from '../utils/team-directory.js';
 import { saveRentReminder, saveLeaseReminders } from '../utils/reminders.js';
 import { toLocalISODate } from '../utils/dates.js';
 import { recordQuotaAlert, QUOTA_ALERT_KEY } from '../utils/quota-guard.js';
@@ -35,7 +36,7 @@ import { emit, REMINDERS_CHANGED } from '../utils/events.js';
 import {
     describeNotification, notificationText, formatWhen, badgeText, idsToMarkRead,
     prepareList, newArrivals, planNotificationDocs, createRateEditTracker,
-    diffItemRates, diffItemFields, UNREAD_LIMIT, UPDATE_KINDS, notificationKind, wantsUpdate, cashEventId, updateKindsFor
+    diffItemRates, diffItemFields, UNREAD_LIMIT, UPDATE_KINDS, notificationKind, wantsUpdate, cashEventId, updateKindsFor, notifyRecipients
 } from '../utils/notification-format.js';
 
 const NOW = Date.UTC(2026, 9, 22, 6, 30); // 22 Oct 2026, 12:00 IST
@@ -87,7 +88,10 @@ describe('notification text', () => {
     });
 
     test('per-kind switches: unset = on, role changes always on, other types always shown', () => {
-        expect(UPDATE_KINDS).toEqual(['rate', 'item', 'cashOpen', 'cashClose', 'billsDue', 'role']);
+        expect(UPDATE_KINDS).toEqual(['rate', 'item', 'cashOpen', 'cashClose', 'billsDue', 'bigBill', 'role']);
+        expect(notificationKind({ type: 'big_bill' })).toBe('bigBill');
+        expect(wantsUpdate({ type: 'big_bill' }, { bigBill: false })).toBe(false);
+        expect(['owner', 'manager', 'staff'].map(r => updateKindsFor(r).bigBill)).toEqual([true, true, false]);
         expect(notificationKind({ type: 'cash_close' })).toBe('cashClose');
         expect(notificationKind({ type: 'edit' })).toBeNull();
         const off = { rate: false, cashOpen: false, role: false };
@@ -113,6 +117,32 @@ describe('notification text', () => {
         expect(wantsUpdate(soon, { billsDue: false })).toBe(false);
         expect(wantsUpdate(soon, { cashOpen: false })).toBe(true);
         expect(['owner', 'manager', 'staff'].map(r => updateKindsFor(r).billsDue)).toEqual([true, true, false]);
+    });
+
+    test('D-101 recipients: owners always; managers and members only with Aadhat on, as far as their role sees; never the actor', () => {
+        const users = [
+            { id: 'o1', role: 'owner' }, { id: 'o2', role: 'owner' }, { id: 'm1', role: 'manager' }, { id: 'm2', role: 'manager', aadhat: false },
+            { id: 's1', role: 'staff' }, { id: 's2', role: 'staff', aadhat: false }, { id: 'n1', role: 'none' }
+        ];
+        const to = (event, roleAccess) => notifyRecipients(event, users, { actorUid: 'o1', roleAccess }).sort();
+        expect(to({ type: 'cash' })).toEqual(['m1', 'o2']);
+        expect(to({ type: 'bigBill', collKey: 'purchases' })).toEqual(['m1', 'o2']);
+        expect(to({ type: 'bigBill', collKey: 'purchases' }, { manager: { purchaseRates: false } })).toEqual(['o2']);
+        expect(to({ type: 'bigBill', collKey: 'nope' })).toEqual(['o2']);
+        expect(to({ type: 'rate', rateType: 'sale' })).toEqual(['m1', 'o2', 's1']);
+        expect(to({ type: 'rate', rateType: 'purchase' })).toEqual(['m1', 'o2']);
+        expect(to({ type: 'rate', rateType: 'wholesale' }, { staff: { wholesaleRates: true } })).toEqual(['m1', 'o2', 's1']);
+        // Aadhat off for the role, on for this person (their own choice wins, D-086)
+        expect(notifyRecipients({ type: 'cash' }, [{ id: 'm3', role: 'manager', aadhat: true }], { roleAccess: { manager: { aadhat: false } } })).toEqual(['m3']);
+        expect(notifyRecipients({ type: 'cash' }, [{ id: 'm4', role: 'manager' }], { roleAccess: { manager: { aadhat: false } } })).toEqual([]);
+    });
+
+    test('D-101: the team directory keeps a person\'s own Aadhat choice, so a member\'s phone can leave them out', () => {
+        const dir = buildTeamDirectory([{ id: 'a', name: 'A', role: 'manager', aadhat: false }, { id: 'b', name: 'B', role: 'staff' }]);
+        expect(dir.people).toEqual({ a: { name: 'A', role: 'manager', aadhat: false }, b: { name: 'B', role: 'staff' } });
+        expect(teamPeople(dir)).toEqual([{ id: 'a', name: 'A', role: 'manager', aadhat: false }, { id: 'b', name: 'B', role: 'staff' }]);
+        // an old directory without it is written again by the owner's phone
+        expect(sameTeam(dir, { people: { a: { name: 'A', role: 'manager' }, b: { name: 'B', role: 'staff' } } })).toBe(false);
     });
 
     test('one event id per cash transition', () => {
@@ -270,21 +300,23 @@ describe('Firestore paths (fake Firestore)', () => {
         expect(describeNotification(rest)).toMatchObject({ en: 'Test notification: it reached this phone.', who: 'Owner', target: null });
     });
 
-    test('rate changes go to everyone but the actor; wholesale only to owners/managers; one batch per event', async () => {
+    test('rate changes go to everyone who sees that kind\'s rates but the actor (D-101); one event per rate type', async () => {
         await FirebaseService.notifyRateChanges({ id: 'g', name: 'Gehu' }, [
             { rateType: 'sale', oldRate: 40, newRate: 45 },
-            { rateType: 'wholesale', oldRate: 38, newRate: 41 }
+            { rateType: 'wholesale', oldRate: 38, newRate: 41 },
+            { rateType: 'purchase', oldRate: 30, newRate: 31 }
         ], 'evt-x');
         const docs = [...fake.raw('notifications').entries()];
-        const sale = docs.filter(([, d]) => d.rateType === 'sale').map(([, d]) => d.userId).sort();
-        const wholesale = docs.filter(([, d]) => d.rateType === 'wholesale').map(([, d]) => d.userId).sort();
-        expect(sale).toEqual(['mgr', 'owner2', 'u3']);
-        expect(wholesale).toEqual(['mgr', 'owner2']);
+        const to = (type) => docs.filter(([, d]) => d.rateType === type).map(([, d]) => d.userId).sort();
+        expect(to('sale')).toEqual(['mgr', 'owner2', 'u3']);
+        // members see neither wholesale nor purchase rates by default
+        expect(to('wholesale')).toEqual(['mgr', 'owner2']);
+        expect(to('purchase')).toEqual(['mgr', 'owner2']);
         expect(docs.every(([, d]) => d.read === false && d.oldRate !== undefined)).toBe(true);
 
         // Re-sending the same event does not duplicate it
         await FirebaseService.notifyRateChanges({ id: 'g', name: 'Gehu' }, [{ rateType: 'sale', oldRate: 40, newRate: 45 }], 'evt-x');
-        expect(fake.raw('notifications').size).toBe(5);
+        expect(fake.raw('notifications').size).toBe(7);
     });
 
     test('item edits go to owners only', async () => {
@@ -309,6 +341,37 @@ describe('Firestore paths (fake Firestore)', () => {
         expect(open).toMatchObject({ type: 'cash_open', date: '2026-11-23', amount: 5000, changedBy: 'Owner', changedByUserId: 'owner1', read: false });
         expect(open).not.toHaveProperty('difference');
         expect(docs.find(([id]) => id.startsWith('cash-close'))[1]).toMatchObject({ type: 'cash_close', amount: 12300, difference: -200 });
+    });
+
+    test('D-101: a member opening the drawer tells the owners and the managers with Aadhat on, from the team directory', async () => {
+        AppState.currentUser = { uid: 'u3' };
+        AppState.userRole = 'staff';
+        fake.seed('settings', [{ id: 'team', people: {
+            owner1: { name: 'O', role: 'owner' }, mgr: { name: 'M', role: 'manager' }, rentMgr: { name: 'R', role: 'manager', aadhat: false },
+            u3: { name: 'U', role: 'staff' }, u4: { name: 'V', role: 'staff' }
+        } }]);
+        fake.raw('users').clear();
+        await FirebaseService.notifyCash('open', { id: 'cash_2026-12-11', date: '2026-12-11', openingBalance: 1000 });
+        expect([...fake.raw('notifications').values()].map(d => d.userId).sort()).toEqual(['mgr', 'owner1']);
+    });
+
+    test('D-101: one refused recipient does not hold back the others', async () => {
+        const db = fake.firebase.firestore();
+        const realCollection = db.collection.bind(db);
+        const spy = jest.spyOn(db, 'collection').mockImplementation((name) => {
+            const c = realCollection(name);
+            if (!/notifications/.test(name)) return c;
+            const realDoc = c.doc.bind(c);
+            c.doc = (id) => {
+                const d = realDoc(id);
+                if (String(id).endsWith('_mgr')) d.set = () => Promise.reject(Object.assign(new Error('denied'), { code: 'permission-denied' }));
+                return d;
+            };
+            return c;
+        });
+        await FirebaseService.notifyCash('open', { id: 'cash_x', date: '2026-12-11', openingBalance: 1000 });
+        spy.mockRestore();
+        expect([...fake.raw('notifications').values()].map(d => d.userId)).toEqual(['owner2']);
     });
 
     test('bill reminders (RB-13) go to owners and managers, the writer too, once: a reminder already there is not written again', async () => {
@@ -569,11 +632,11 @@ describe('Firestore paths (fake Firestore)', () => {
             AppState.userRole = 'owner';
         });
 
-        test('under the amount: nothing; at it: the owners, with the bill, the first name and the total', async () => {
+        test('under the amount: nothing; at it: the owners and managers (D-101), with the bill, the first name and the total', async () => {
             expect(await notifyBigBill('purchases', bill('b1', 9999.5))).toBe(0);
-            expect(await notifyBigBill('purchases', bill('b2', 10000))).toBe(2);
+            expect(await notifyBigBill('purchases', bill('b2', 10000))).toBe(3);
             const docs = notes();
-            expect(docs.map(([id]) => id).sort()).toEqual(['bigbill-purchases-b2_owner1', 'bigbill-purchases-b2_owner2']);
+            expect(docs.map(([id]) => id).sort()).toEqual(['bigbill-purchases-b2_mgr', 'bigbill-purchases-b2_owner1', 'bigbill-purchases-b2_owner2']);
             const { timestamp, ...doc } = docs[0][1];
             expect(doc).toMatchObject({ type: 'big_bill', billId: 'b2', kind: 'purchases', billNo: 'P-b2', party: 'Ramesh', amount: 10000,
                 changedBy: 'Staff', changedByUserId: 'u3', eventKey: 'bigbill-purchases-b2', read: false });
@@ -582,8 +645,7 @@ describe('Firestore paths (fake Firestore)', () => {
                 target: { tab: 'history', bill: { kind: 'purchase', id: 'b2' } } });
         });
 
-        test('managers only when the owner chose them; never the person who saved it', async () => {
-            setAmount(10000, true);
+        test('managers who see that kind\'s rates, with Aadhat on (D-101); never the person who saved it', async () => {
             AppState.currentUser = { uid: 'owner1' };
             AppState.userRole = 'owner';
             FirebaseService.forgetPeopleCaches();
@@ -591,10 +653,20 @@ describe('Firestore paths (fake Firestore)', () => {
             expect(notes().map(([, d]) => d.userId).sort()).toEqual(['mgr', 'owner2']);
             expect(notes()[0][1].party).toBe('');
             expect(describeNotification(notes()[0][1]).en).toBe('Big bill: P-w1 · Walk-in · ₹25,000');
+            // the stored "managers too" (D-087) no longer matters
+            setAmount(10000, false);
+            const prevSettings = AppState.settings;
+            AppState.settings = { roleAccess: { manager: { wholesaleRates: false } } };
+            expect(await notifyBigBill('wholesaleSales', bill('w2', 25000))).toBe(1);
+            expect(await notifyBigBill('retailSales', bill('r9', 25000))).toBe(2);
+            AppState.settings = prevSettings;
+            fake.raw('users').set('mgr', { role: 'manager', aadhat: false });
+            FirebaseService.forgetPeopleCaches();
+            expect(await notifyBigBill('purchases', bill('p9', 25000))).toBe(1);
         });
 
         test('a changed amount applies to the next save (read at save time)', async () => {
-            expect(await notifyBigBill('retailSales', bill('r1', 30000))).toBe(2);
+            expect(await notifyBigBill('retailSales', bill('r1', 30000))).toBe(3);
             setAmount(50000);
             expect(await notifyBigBill('retailSales', bill('r2', 30000))).toBe(0);
             fake.raw('settings').set('app', { bigBill: { on: false, amount: 10000 } });
@@ -604,9 +676,9 @@ describe('Firestore paths (fake Firestore)', () => {
         test('once per bill: an edit that stays above, or grows, is not a new event; an edit that crosses is', async () => {
             await notifyBigBill('purchases', bill('b1', 12000));
             await notifyBigBill('purchases', bill('b1', 12000));
-            expect(notes()).toHaveLength(2);
+            expect(notes()).toHaveLength(3);
             expect(await notifyBigBill('purchases', bill('b1', 15000), 12000)).toBe(0);
-            expect(await notifyBigBill('purchases', bill('b2', 15000), 8000)).toBe(2);
+            expect(await notifyBigBill('purchases', bill('b2', 15000), 8000)).toBe(3);
             expect(new Set(notes().map(([, d]) => d.eventKey))).toEqual(new Set(['bigbill-purchases-b1', 'bigbill-purchases-b2']));
             expect(await notifyBigBill('purchases', bill('b1', 20000, { voided: true }), 5000)).toBe(0);
         });
@@ -615,7 +687,7 @@ describe('Firestore paths (fake Firestore)', () => {
             fake.seed('purchases', [bill('e1', 4000)]);
             await FirebaseService.updatePurchase(bill('e1', 11000), { reason: 'rate fixed' });
             for (let i = 0; i < 5; i++) await fake.settle();
-            expect(notes().map(([id]) => id).sort()).toEqual(['bigbill-purchases-e1_owner1', 'bigbill-purchases-e1_owner2']);
+            expect(notes().map(([id]) => id).sort()).toEqual(['bigbill-purchases-e1_mgr', 'bigbill-purchases-e1_owner1', 'bigbill-purchases-e1_owner2']);
         });
     });
 });

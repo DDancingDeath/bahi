@@ -174,6 +174,56 @@
       "get"
     ]
   ],
+  "draft.load-shared": [
+    [
+      "collection",
+      "dev_drafts"
+    ],
+    [
+      "doc",
+      "d4"
+    ],
+    [
+      "get"
+    ],
+    [
+      "collection",
+      "dev_drafts"
+    ],
+    [
+      "doc",
+      "d4"
+    ],
+    [
+      "update",
+      {
+        "takenBy": "u1",
+        "takenAt": 1792557000000
+      }
+    ],
+    [
+      "collection",
+      "dev_drafts"
+    ],
+    [
+      "where",
+      "userId",
+      "==",
+      "u1"
+    ],
+    [
+      "get"
+    ],
+    [
+      "where",
+      "shared",
+      "==",
+      true
+    ],
+    [
+      "get"
+    ]
+  ],
   "draft.load-missing": [
     [
       "collection",
@@ -2127,15 +2177,11 @@
       "dev_notifications"
     ],
     [
-      "batch"
-    ],
-    [
       "doc",
       "evt-1_u2"
     ],
     [
-      "batch.set",
-      "ref(dev_notifications/evt-1_u2)",
+      "set",
       {
         "type": "x",
         "read": false,
@@ -2149,8 +2195,7 @@
       "evt-1_u3"
     ],
     [
-      "batch.set",
-      "ref(dev_notifications/evt-1_u3)",
+      "set",
       {
         "type": "x",
         "read": false,
@@ -2158,9 +2203,6 @@
         "userId": "u3",
         "eventKey": "evt-1"
       }
-    ],
-    [
-      "batch.commit"
     ],
     [
       "collection",
@@ -2174,15 +2216,11 @@
       "dev_notifications"
     ],
     [
-      "batch"
-    ],
-    [
       "doc",
       "evt-r-wholesale_u2"
     ],
     [
-      "batch.set",
-      "ref(dev_notifications/evt-r-wholesale_u2)",
+      "set",
       {
         "type": "rate_change",
         "itemId": "i1",
@@ -2201,22 +2239,15 @@
       }
     ],
     [
-      "batch.commit"
-    ],
-    [
       "collection",
       "dev_notifications"
-    ],
-    [
-      "batch"
     ],
     [
       "doc",
       "evt-r-sale_u2"
     ],
     [
-      "batch.set",
-      "ref(dev_notifications/evt-r-sale_u2)",
+      "set",
       {
         "type": "rate_change",
         "itemId": "i1",
@@ -2239,8 +2270,7 @@
       "evt-r-sale_u3"
     ],
     [
-      "batch.set",
-      "ref(dev_notifications/evt-r-sale_u3)",
+      "set",
       {
         "type": "rate_change",
         "itemId": "i1",
@@ -2259,22 +2289,15 @@
       }
     ],
     [
-      "batch.commit"
-    ],
-    [
       "collection",
       "dev_notifications"
-    ],
-    [
-      "batch"
     ],
     [
       "doc",
       "rate-mvhm5lc0-i-purchase_u2"
     ],
     [
-      "batch.set",
-      "ref(dev_notifications/rate-mvhm5lc0-i-purchase_u2)",
+      "set",
       {
         "type": "rate_change",
         "itemId": "i1",
@@ -2291,33 +2314,6 @@
         "userId": "u2",
         "eventKey": "rate-mvhm5lc0-i-purchase"
       }
-    ],
-    [
-      "doc",
-      "rate-mvhm5lc0-i-purchase_u3"
-    ],
-    [
-      "batch.set",
-      "ref(dev_notifications/rate-mvhm5lc0-i-purchase_u3)",
-      {
-        "type": "rate_change",
-        "itemId": "i1",
-        "itemName": "Rice",
-        "itemHindiName": "",
-        "rateType": "purchase",
-        "rateTypeLabel": "Purchase",
-        "oldRate": 5,
-        "newRate": 6,
-        "changedBy": "Owner",
-        "changedByUserId": "u1",
-        "read": false,
-        "timestamp": "SERVER_TIME",
-        "userId": "u3",
-        "eventKey": "rate-mvhm5lc0-i-purchase"
-      }
-    ],
-    [
-      "batch.commit"
     ],
     [
       "collection",
@@ -2710,15 +2706,11 @@
       "dev_notifications"
     ],
     [
-      "batch"
-    ],
-    [
       "doc",
       "item-mvhm5lc0-i_u1"
     ],
     [
-      "batch.set",
-      "ref(dev_notifications/item-mvhm5lc0-i_u1)",
+      "set",
       {
         "type": "item_edit",
         "action": "added",
@@ -2733,9 +2725,6 @@
         "userId": "u1",
         "eventKey": "item-mvhm5lc0-i"
       }
-    ],
-    [
-      "batch.commit"
     ]
   ],
   "service.cashSessions": [
@@ -5568,564 +5557,6 @@
       }
     ]
   ],
-  "service.core-bills": [
-    [
-      "collection",
-      "dev_retailSales"
-    ],
-    [
-      "doc"
-    ],
-    [
-      "collection",
-      "dev_retailSales"
-    ],
-    [
-      "doc",
-      "auto000002"
-    ],
-    [
-      "set",
-      {
-        "date": "2026-10-21",
-        "customerName": "Sita",
-        "items": [
-          {
-            "name": "Rice",
-            "itemId": "i1",
-            "quantity": 1,
-            "qty": 1,
-            "rate": 40,
-            "total": 40
-          }
-        ],
-        "total": 40,
-        "payment": {
-          "cash": 40,
-          "online": 0,
-          "due": 0
-        },
-        "userId": "u1",
-        "userName": "Owner",
-        "timestamp": 1792540800000,
-        "clientVersion": 5,
-        "openDue": false,
-        "id": "auto000002",
-        "createdAt": "SERVER_TIME"
-      }
-    ],
-    [
-      "collection",
-      "dev_items"
-    ],
-    [
-      "doc",
-      "__localWriteBarrier"
-    ],
-    [
-      "get",
-      {
-        "source": "cache"
-      }
-    ],
-    [
-      "collection",
-      "dev_wholesaleSales"
-    ],
-    [
-      "doc"
-    ],
-    [
-      "collection",
-      "dev_wholesaleSales"
-    ],
-    [
-      "doc",
-      "auto000003"
-    ],
-    [
-      "set",
-      {
-        "date": "2026-10-21",
-        "customerName": "Raju",
-        "items": [
-          {
-            "name": "Rice",
-            "itemId": "i1",
-            "quantity": 2,
-            "qty": 2,
-            "rate": 35,
-            "total": 70
-          }
-        ],
-        "total": 70,
-        "payment": {
-          "cash": 0,
-          "online": 0,
-          "due": 70
-        },
-        "userId": "u1",
-        "userName": "Owner",
-        "timestamp": 1792540800000,
-        "clientVersion": 5,
-        "openDue": true,
-        "id": "auto000003",
-        "createdAt": "SERVER_TIME"
-      }
-    ],
-    [
-      "collection",
-      "dev_items"
-    ],
-    [
-      "doc",
-      "__localWriteBarrier"
-    ],
-    [
-      "get",
-      {
-        "source": "cache"
-      }
-    ],
-    [
-      "collection",
-      "dev_purchases"
-    ],
-    [
-      "doc",
-      "auto000001"
-    ],
-    [
-      "collection",
-      "edits"
-    ],
-    [
-      "orderBy",
-      "n"
-    ],
-    [
-      "get"
-    ],
-    [
-      "collection",
-      "dev_retailSales"
-    ],
-    [
-      "doc",
-      "r1"
-    ],
-    [
-      "runTransaction",
-      "fn"
-    ],
-    [
-      "tx.get",
-      "ref(dev_retailSales/r1)"
-    ],
-    [
-      "tx.update",
-      "ref(dev_retailSales/r1)",
-      {
-        "voided": true,
-        "voidedAt": "SERVER_TIME",
-        "voidedBy": "u1",
-        "voidedByName": "Owner",
-        "voidReason": "Wrong bill",
-        "openDue": false,
-        "clientVersion": 5
-      }
-    ],
-    [
-      "collection",
-      "dev_itemFrequency"
-    ],
-    [
-      "doc",
-      "global"
-    ],
-    [
-      "set",
-      {
-        "sale": {
-          "i1": {
-            "score": "increment(-100.2)",
-            "count": "increment(-1)"
-          }
-        }
-      },
-      {
-        "merge": true
-      }
-    ],
-    [
-      "collection",
-      "dev_retailSales"
-    ],
-    [
-      "doc",
-      "r1"
-    ],
-    [
-      "batch"
-    ],
-    [
-      "batch.delete",
-      "ref(dev_retailSales/r1)"
-    ],
-    [
-      "batch.commit"
-    ],
-    [
-      "collection",
-      "dev_retailSales"
-    ],
-    [
-      "doc",
-      "auto000002"
-    ],
-    [
-      "delete"
-    ],
-    [
-      "collection",
-      "dev_itemFrequency"
-    ],
-    [
-      "doc",
-      "global"
-    ],
-    [
-      "set",
-      {
-        "sale": {
-          "i1": {
-            "score": "increment(-100.1)",
-            "count": "increment(-1)"
-          }
-        }
-      },
-      {
-        "merge": true
-      }
-    ],
-    [
-      "collection",
-      "dev_wholesaleSales"
-    ],
-    [
-      "doc",
-      "w1"
-    ],
-    [
-      "delete"
-    ]
-  ],
-  "service.core-expenses": [
-    [
-      "collection",
-      "dev_expenses"
-    ],
-    [
-      "doc"
-    ],
-    [
-      "set",
-      {
-        "date": "2026-10-21",
-        "amount": 20,
-        "description": "Bags",
-        "category": "Shop",
-        "userId": "u1",
-        "userName": "Owner",
-        "timestamp": 1792540800000
-      }
-    ],
-    [
-      "collection",
-      "dev_items"
-    ],
-    [
-      "doc",
-      "__localWriteBarrier"
-    ],
-    [
-      "get",
-      {
-        "source": "cache"
-      }
-    ],
-    [
-      "collection",
-      "dev_personalExpenses"
-    ],
-    [
-      "doc"
-    ],
-    [
-      "batch"
-    ],
-    [
-      "batch.set",
-      "ref(dev_personalExpenses/auto000002)",
-      {
-        "date": "2026-10-21",
-        "amount": 30,
-        "description": "Milk",
-        "category": "personal",
-        "userId": "u1",
-        "userName": "Owner",
-        "timestamp": 1792540800000,
-        "day": "2026-10-21"
-      }
-    ],
-    [
-      "collection",
-      "dev_personalExpenseDays"
-    ],
-    [
-      "doc",
-      "2026-10-21"
-    ],
-    [
-      "batch.set",
-      "ref(dev_personalExpenseDays/2026-10-21)",
-      {
-        "amounts": {
-          "auto000002": 30
-        },
-        "online": {
-          "auto000002": "delete(true)"
-        },
-        "last": "auto000002"
-      },
-      {
-        "merge": true
-      }
-    ],
-    [
-      "batch.commit"
-    ],
-    [
-      "collection",
-      "dev_items"
-    ],
-    [
-      "doc",
-      "__localWriteBarrier"
-    ],
-    [
-      "get",
-      {
-        "source": "cache"
-      }
-    ],
-    [
-      "collection",
-      "dev_expenses"
-    ],
-    [
-      "doc",
-      "e1"
-    ],
-    [
-      "update",
-      {
-        "amount": 55
-      }
-    ],
-    [
-      "collection",
-      "dev_personalExpenses"
-    ],
-    [
-      "doc",
-      "auto000002"
-    ],
-    [
-      "batch"
-    ],
-    [
-      "batch.update",
-      "ref(dev_personalExpenses/auto000002)",
-      {
-        "amount": 35
-      }
-    ],
-    [
-      "collection",
-      "dev_personalExpenseDays"
-    ],
-    [
-      "doc",
-      "2026-10-21"
-    ],
-    [
-      "batch.set",
-      "ref(dev_personalExpenseDays/2026-10-21)",
-      {
-        "amounts": {
-          "auto000002": 35
-        },
-        "online": {
-          "auto000002": "delete(true)"
-        },
-        "last": "auto000002"
-      },
-      {
-        "merge": true
-      }
-    ],
-    [
-      "batch.commit"
-    ],
-    [
-      "collection",
-      "dev_expenses"
-    ],
-    [
-      "doc",
-      "e1"
-    ],
-    [
-      "runTransaction",
-      "fn"
-    ],
-    [
-      "tx.get",
-      "ref(dev_expenses/e1)"
-    ],
-    [
-      "tx.update",
-      "ref(dev_expenses/e1)",
-      {
-        "voided": true,
-        "voidedAt": "SERVER_TIME",
-        "voidedBy": "u1",
-        "voidedByName": "Owner",
-        "voidReason": "Entered twice"
-      }
-    ],
-    [
-      "batch"
-    ],
-    [
-      "collection",
-      "dev_personalExpenses"
-    ],
-    [
-      "doc",
-      "auto000002"
-    ],
-    [
-      "batch.delete",
-      "ref(dev_personalExpenses/auto000002)"
-    ],
-    [
-      "collection",
-      "dev_personalExpenseDays"
-    ],
-    [
-      "doc",
-      "2026-10-21"
-    ],
-    [
-      "batch.set",
-      "ref(dev_personalExpenseDays/2026-10-21)",
-      {
-        "amounts": {
-          "auto000002": "delete(true)"
-        },
-        "online": {
-          "auto000002": "delete(true)"
-        },
-        "last": "auto000002"
-      },
-      {
-        "merge": true
-      }
-    ],
-    [
-      "batch.commit"
-    ],
-    [
-      "collection",
-      "dev_personalExpenseDays"
-    ],
-    [
-      "doc",
-      "2026-10-20"
-    ],
-    [
-      "get"
-    ],
-    [
-      "collection",
-      "dev_personalExpenseDays"
-    ],
-    [
-      "doc",
-      "2026-10-20"
-    ],
-    [
-      "get"
-    ],
-    [
-      "collection",
-      "dev_personalExpenseDays"
-    ],
-    [
-      "doc",
-      "2026-10-20"
-    ],
-    [
-      "set",
-      {
-        "amounts": {
-          "pe1": 70
-        },
-        "online": {
-          "pe1": "delete(true)"
-        },
-        "last": "pe1"
-      },
-      {
-        "merge": true
-      }
-    ],
-    [
-      "collection",
-      "dev_personalExpenseDays"
-    ],
-    [
-      "doc",
-      "2026-10-21"
-    ],
-    [
-      "get"
-    ],
-    [
-      "collection",
-      "dev_stockAdjustments"
-    ],
-    [
-      "doc"
-    ],
-    [
-      "set",
-      {
-        "date": "2026-10-21",
-        "itemId": "i1",
-        "itemName": "Rice",
-        "adjustType": "add",
-        "quantity": 2,
-        "rate": 30,
-        "userId": "u1",
-        "userName": "Owner",
-        "timestamp": 1792540800000,
-        "clientVersion": 5
-      }
-    ]
-  ],
   "service.core-bills-edit-old": [
     [
       "collection",
@@ -6991,6 +6422,564 @@
     [
       "tx.get",
       "ref(dev_stockCheckpoints/current)"
+    ]
+  ],
+  "service.core-bills": [
+    [
+      "collection",
+      "dev_retailSales"
+    ],
+    [
+      "doc"
+    ],
+    [
+      "collection",
+      "dev_retailSales"
+    ],
+    [
+      "doc",
+      "auto000002"
+    ],
+    [
+      "set",
+      {
+        "date": "2026-10-21",
+        "customerName": "Sita",
+        "items": [
+          {
+            "name": "Rice",
+            "itemId": "i1",
+            "quantity": 1,
+            "qty": 1,
+            "rate": 40,
+            "total": 40
+          }
+        ],
+        "total": 40,
+        "payment": {
+          "cash": 40,
+          "online": 0,
+          "due": 0
+        },
+        "userId": "u1",
+        "userName": "Owner",
+        "timestamp": 1792540800000,
+        "clientVersion": 5,
+        "openDue": false,
+        "id": "auto000002",
+        "createdAt": "SERVER_TIME"
+      }
+    ],
+    [
+      "collection",
+      "dev_items"
+    ],
+    [
+      "doc",
+      "__localWriteBarrier"
+    ],
+    [
+      "get",
+      {
+        "source": "cache"
+      }
+    ],
+    [
+      "collection",
+      "dev_wholesaleSales"
+    ],
+    [
+      "doc"
+    ],
+    [
+      "collection",
+      "dev_wholesaleSales"
+    ],
+    [
+      "doc",
+      "auto000003"
+    ],
+    [
+      "set",
+      {
+        "date": "2026-10-21",
+        "customerName": "Raju",
+        "items": [
+          {
+            "name": "Rice",
+            "itemId": "i1",
+            "quantity": 2,
+            "qty": 2,
+            "rate": 35,
+            "total": 70
+          }
+        ],
+        "total": 70,
+        "payment": {
+          "cash": 0,
+          "online": 0,
+          "due": 70
+        },
+        "userId": "u1",
+        "userName": "Owner",
+        "timestamp": 1792540800000,
+        "clientVersion": 5,
+        "openDue": true,
+        "id": "auto000003",
+        "createdAt": "SERVER_TIME"
+      }
+    ],
+    [
+      "collection",
+      "dev_items"
+    ],
+    [
+      "doc",
+      "__localWriteBarrier"
+    ],
+    [
+      "get",
+      {
+        "source": "cache"
+      }
+    ],
+    [
+      "collection",
+      "dev_purchases"
+    ],
+    [
+      "doc",
+      "auto000001"
+    ],
+    [
+      "collection",
+      "edits"
+    ],
+    [
+      "orderBy",
+      "n"
+    ],
+    [
+      "get"
+    ],
+    [
+      "collection",
+      "dev_retailSales"
+    ],
+    [
+      "doc",
+      "r1"
+    ],
+    [
+      "runTransaction",
+      "fn"
+    ],
+    [
+      "tx.get",
+      "ref(dev_retailSales/r1)"
+    ],
+    [
+      "tx.update",
+      "ref(dev_retailSales/r1)",
+      {
+        "voided": true,
+        "voidedAt": "SERVER_TIME",
+        "voidedBy": "u1",
+        "voidedByName": "Owner",
+        "voidReason": "Wrong bill",
+        "openDue": false,
+        "clientVersion": 5
+      }
+    ],
+    [
+      "collection",
+      "dev_itemFrequency"
+    ],
+    [
+      "doc",
+      "global"
+    ],
+    [
+      "set",
+      {
+        "sale": {
+          "i1": {
+            "score": "increment(-100.2)",
+            "count": "increment(-1)"
+          }
+        }
+      },
+      {
+        "merge": true
+      }
+    ],
+    [
+      "collection",
+      "dev_retailSales"
+    ],
+    [
+      "doc",
+      "r1"
+    ],
+    [
+      "batch"
+    ],
+    [
+      "batch.delete",
+      "ref(dev_retailSales/r1)"
+    ],
+    [
+      "batch.commit"
+    ],
+    [
+      "collection",
+      "dev_retailSales"
+    ],
+    [
+      "doc",
+      "auto000002"
+    ],
+    [
+      "delete"
+    ],
+    [
+      "collection",
+      "dev_itemFrequency"
+    ],
+    [
+      "doc",
+      "global"
+    ],
+    [
+      "set",
+      {
+        "sale": {
+          "i1": {
+            "score": "increment(-100.1)",
+            "count": "increment(-1)"
+          }
+        }
+      },
+      {
+        "merge": true
+      }
+    ],
+    [
+      "collection",
+      "dev_wholesaleSales"
+    ],
+    [
+      "doc",
+      "w1"
+    ],
+    [
+      "delete"
+    ]
+  ],
+  "service.core-expenses": [
+    [
+      "collection",
+      "dev_expenses"
+    ],
+    [
+      "doc"
+    ],
+    [
+      "set",
+      {
+        "date": "2026-10-21",
+        "amount": 20,
+        "description": "Bags",
+        "category": "Shop",
+        "userId": "u1",
+        "userName": "Owner",
+        "timestamp": 1792540800000
+      }
+    ],
+    [
+      "collection",
+      "dev_items"
+    ],
+    [
+      "doc",
+      "__localWriteBarrier"
+    ],
+    [
+      "get",
+      {
+        "source": "cache"
+      }
+    ],
+    [
+      "collection",
+      "dev_personalExpenses"
+    ],
+    [
+      "doc"
+    ],
+    [
+      "batch"
+    ],
+    [
+      "batch.set",
+      "ref(dev_personalExpenses/auto000002)",
+      {
+        "date": "2026-10-21",
+        "amount": 30,
+        "description": "Milk",
+        "category": "personal",
+        "userId": "u1",
+        "userName": "Owner",
+        "timestamp": 1792540800000,
+        "day": "2026-10-21"
+      }
+    ],
+    [
+      "collection",
+      "dev_personalExpenseDays"
+    ],
+    [
+      "doc",
+      "2026-10-21"
+    ],
+    [
+      "batch.set",
+      "ref(dev_personalExpenseDays/2026-10-21)",
+      {
+        "amounts": {
+          "auto000002": 30
+        },
+        "online": {
+          "auto000002": "delete(true)"
+        },
+        "last": "auto000002"
+      },
+      {
+        "merge": true
+      }
+    ],
+    [
+      "batch.commit"
+    ],
+    [
+      "collection",
+      "dev_items"
+    ],
+    [
+      "doc",
+      "__localWriteBarrier"
+    ],
+    [
+      "get",
+      {
+        "source": "cache"
+      }
+    ],
+    [
+      "collection",
+      "dev_expenses"
+    ],
+    [
+      "doc",
+      "e1"
+    ],
+    [
+      "update",
+      {
+        "amount": 55
+      }
+    ],
+    [
+      "collection",
+      "dev_personalExpenses"
+    ],
+    [
+      "doc",
+      "auto000002"
+    ],
+    [
+      "batch"
+    ],
+    [
+      "batch.update",
+      "ref(dev_personalExpenses/auto000002)",
+      {
+        "amount": 35
+      }
+    ],
+    [
+      "collection",
+      "dev_personalExpenseDays"
+    ],
+    [
+      "doc",
+      "2026-10-21"
+    ],
+    [
+      "batch.set",
+      "ref(dev_personalExpenseDays/2026-10-21)",
+      {
+        "amounts": {
+          "auto000002": 35
+        },
+        "online": {
+          "auto000002": "delete(true)"
+        },
+        "last": "auto000002"
+      },
+      {
+        "merge": true
+      }
+    ],
+    [
+      "batch.commit"
+    ],
+    [
+      "collection",
+      "dev_expenses"
+    ],
+    [
+      "doc",
+      "e1"
+    ],
+    [
+      "runTransaction",
+      "fn"
+    ],
+    [
+      "tx.get",
+      "ref(dev_expenses/e1)"
+    ],
+    [
+      "tx.update",
+      "ref(dev_expenses/e1)",
+      {
+        "voided": true,
+        "voidedAt": "SERVER_TIME",
+        "voidedBy": "u1",
+        "voidedByName": "Owner",
+        "voidReason": "Entered twice"
+      }
+    ],
+    [
+      "batch"
+    ],
+    [
+      "collection",
+      "dev_personalExpenses"
+    ],
+    [
+      "doc",
+      "auto000002"
+    ],
+    [
+      "batch.delete",
+      "ref(dev_personalExpenses/auto000002)"
+    ],
+    [
+      "collection",
+      "dev_personalExpenseDays"
+    ],
+    [
+      "doc",
+      "2026-10-21"
+    ],
+    [
+      "batch.set",
+      "ref(dev_personalExpenseDays/2026-10-21)",
+      {
+        "amounts": {
+          "auto000002": "delete(true)"
+        },
+        "online": {
+          "auto000002": "delete(true)"
+        },
+        "last": "auto000002"
+      },
+      {
+        "merge": true
+      }
+    ],
+    [
+      "batch.commit"
+    ],
+    [
+      "collection",
+      "dev_personalExpenseDays"
+    ],
+    [
+      "doc",
+      "2026-10-20"
+    ],
+    [
+      "get"
+    ],
+    [
+      "collection",
+      "dev_personalExpenseDays"
+    ],
+    [
+      "doc",
+      "2026-10-20"
+    ],
+    [
+      "get"
+    ],
+    [
+      "collection",
+      "dev_personalExpenseDays"
+    ],
+    [
+      "doc",
+      "2026-10-20"
+    ],
+    [
+      "set",
+      {
+        "amounts": {
+          "pe1": 70
+        },
+        "online": {
+          "pe1": "delete(true)"
+        },
+        "last": "pe1"
+      },
+      {
+        "merge": true
+      }
+    ],
+    [
+      "collection",
+      "dev_personalExpenseDays"
+    ],
+    [
+      "doc",
+      "2026-10-21"
+    ],
+    [
+      "get"
+    ],
+    [
+      "collection",
+      "dev_stockAdjustments"
+    ],
+    [
+      "doc"
+    ],
+    [
+      "set",
+      {
+        "date": "2026-10-21",
+        "itemId": "i1",
+        "itemName": "Rice",
+        "adjustType": "add",
+        "quantity": 2,
+        "rate": 30,
+        "userId": "u1",
+        "userName": "Owner",
+        "timestamp": 1792540800000,
+        "clientVersion": 5
+      }
     ]
   ],
   "service.core-roll-forward": [
@@ -8084,56 +8073,6 @@
     ],
     [
       "batch.commit"
-    ]
-  ],
-  "draft.load-shared": [
-    [
-      "collection",
-      "dev_drafts"
-    ],
-    [
-      "doc",
-      "d4"
-    ],
-    [
-      "get"
-    ],
-    [
-      "collection",
-      "dev_drafts"
-    ],
-    [
-      "doc",
-      "d4"
-    ],
-    [
-      "update",
-      {
-        "takenBy": "u1",
-        "takenAt": 1792557000000
-      }
-    ],
-    [
-      "collection",
-      "dev_drafts"
-    ],
-    [
-      "where",
-      "userId",
-      "==",
-      "u1"
-    ],
-    [
-      "get"
-    ],
-    [
-      "where",
-      "shared",
-      "==",
-      true
-    ],
-    [
-      "get"
     ]
   ]
 }
