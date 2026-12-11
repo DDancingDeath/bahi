@@ -1,0 +1,73 @@
+/* Navy (D-105, after Koushik Sarkar's "Fintech" app): always dark. A deep navy page that brightens toward
+   the bottom, frosted-navy panels (solid, no blur), white text, and white pills for the main button and the
+   chosen tab. The gradient ends at #1d3c78, not lighter, so grey and red text keep
+   4.5:1 on it. Screen-only, so print stays Modern. */
+@media screen {
+  [data-theme="navy"] {
+    color-scheme: dark;
+    --r-control: 24px;
+    --r-panel: 20px;
+    --r-sheet: 28px;
+    --bg: #0b1a45;
+    --page-bg: linear-gradient(180deg, #0b1a45 0%, #1d3c78 100%);
+    --surface: #172a5e;
+    --surface-2: #1e336b;
+    --surface-3: #283f7a;
+    --line: rgba(255, 255, 255, 0.1);
+    --line-strong: rgba(255, 255, 255, 0.18);
+    --line-control: rgba(255, 255, 255, 0.45);
+    --ink: #ffffff;
+    --ink-2: #c8d3ea;
+    --ink-3: #aebbd8;
+    --ink-placeholder: #a9b7d6;
+    --scrim: rgba(3, 8, 24, 0.66);
+    --accent: #ffffff;
+    --accent-hover: #e6ecf8;
+    --accent-strong: #ffffff;
+    --on-accent-strong: #0b1a45;
+    --accent-text: #ffffff;
+    --accent-soft: rgba(255, 255, 255, 0.12);
+    --accent-line: rgba(255, 255, 255, 0.35);
+    --on-accent: #0b1a45;
+    --mode-sale: #4ade80;
+    --on-mode-sale: #06241a;
+    --mode-sale-soft: rgba(74, 222, 128, 0.12);
+    --mode-wholesale: #a5c8ff;
+    --on-mode-wholesale: #0b1a45;
+    --mode-wholesale-soft: rgba(165, 200, 255, 0.12);
+    --mode-rentals: #67e8f9;
+    --positive: #4ade80;
+    --positive-soft: rgba(74, 222, 128, 0.12);
+    --negative: #ff8a8a;
+    --negative-soft: rgba(255, 138, 138, 0.12);
+    --warning: #fcd34d;
+    --warning-soft: rgba(252, 211, 77, 0.1);
+    --info: #9cc7ff;
+    --info-soft: rgba(156, 199, 255, 0.12);
+    --e1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --highlight: 0 0 #0000;
+    --btn-primary-shadow: none;
+    --panel-border: rgba(255, 255, 255, 0.1);
+    --input-bg: #13255a;
+    --bar-bg: #0f2152;
+    --bar-border: rgba(255, 255, 255, 0.08);
+    --nav-on-bg: #ffffff;
+    --nav-on-icon: #0b1a45;
+    --nav-on-ink: #ffffff;
+    --seg-on: #2c4485;
+    --toast-bg: #ffffff;
+    --toast-ink: #0b1a45;
+    --toast-pos: #15803d;
+    --toast-neg: #be123c;
+    --toast-warn: #b45309;
+    --toast-info: #1d4ed8;
+    --preview-apply-line: #0b1a45;
+    --chart-c1: #ffffff;
+    --chart-c2: #9cc7ff;
+    --chart-c3: #5aa2ea;
+    --chart-c4: #c7d2fe;
+    --chart-c5: #67e8f9;
+    --chart-bought: #5aa2ea;
+    --chart-sold: #e2e8f5;
+  }
+}

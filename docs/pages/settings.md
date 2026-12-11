@@ -10,9 +10,9 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   it means logging out; while it is on, the Android app hides its screen from recent apps and screenshots), then one row per group. A row opens its group on its own page; **Back** (or the phone's
   back gesture) returns to the list. Rows you may not open are not shown.
 - **Settings › Appearance** (everyone): Light, Dark or System (follows the device; saved on this device) and the
-  **theme**: Modern Minimal (the default), Vintage, Classic, Nordic, Glass, Material, Fluent, Nature, Premium, Dark, Midnight or Cyberpunk. Vintage, Classic
+  **theme**: Modern Minimal (the default), Vintage, Classic, Nordic, Glass, Material, Fluent, Nature, Premium, Aadhat (the old Aadhat app's look), Mist, Calm, Dark, Midnight, Cyberpunk or Navy. Vintage, Classic
   and Premium use serif titles and figures for English; Hindi stays in the usual Devanagari letters. Each card shows a small Billing in its theme, and on a computer a larger live preview sits beside the gallery. Tapping a theme previews it across the app;
-  **Apply** saves it on this device and **Cancel** (or leaving Appearance) goes back. Dark, Midnight and Cyberpunk are always dark.
+  **Apply** saves it on this device and **Cancel** (or leaving Appearance) goes back. Dark, Midnight, Cyberpunk and Navy are always dark.
   **Reset to default** goes back to Modern Minimal and System. Printed bills look the same in every theme. Also item names
   in Hindi and, on phones, swiping between pages.
 - **Settings › Bottom bar** (anyone in the Aadhat): the 4 pages on the phone's bottom bar and their order. Drag a page by its handle, or use ▲▼; ✕ removes it; **Add page** opens a list of the pages you may open. **More** stays last; pages not on the bar are in More. Saved for you, so it follows you to any phone. **Reset to default** goes back to the shop default (else Billing · Today · History · Items). The owner's **Set as shop default** makes this list the bar of everyone who has not chosen their own. A page you may no longer open leaves the bar and another takes its place. On a computer the sidebar lists the same pages first.

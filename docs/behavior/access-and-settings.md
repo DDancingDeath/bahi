@@ -695,7 +695,7 @@ See B-APP-002 to B-APP-004.
 - **Source:** `www/js/ui/theme.js` (storedChoice, apply), `www/js/ui/themes.js` (DEFAULT_APPEARANCE), `www/index.html` (#themeBoot).
 
 ### B-ACC-109 Theme gallery
-- **Behavior:** **Theme** shows cards, each a small Billing (Purchase | Retail sale, two "Mustard" lines, total ₹5,491.75, Save) in its own look. Everyone sees **Modern Minimal** (the default) and **High contrast** ("For bright sun…"), plus the theme in use; owners also get **More looks**: Vintage, Classic, Nordic, Glass, Material, Fluent, Nature, Premium, Dark, Midnight, Cyberpunk. Dark, Midnight and Cyberpunk carry "Always dark".
+- **Behavior:** **Theme** shows cards, each a small Billing (Purchase | Retail sale, two "Mustard" lines, total ₹5,491.75, Save) in its own look. Everyone sees **Modern Minimal** (the default) and **High contrast** ("For bright sun…"), plus the theme in use; owners also get **More looks**: Vintage, Classic, Nordic, Glass, Material, Fluent, Nature, Premium, Aadhat, Mist, Calm, Dark, Midnight, Cyberpunk, Navy (D-105). Dark, Midnight, Cyberpunk and Navy carry "Always dark".
 - **Who:** everyone; More looks owners only.
 - **Status:** `As built`
 - **Source:** #513 (U-83), #521, `settings.js` (renderThemeGallery, BASIC_THEMES), `themes.js` (THEMES).

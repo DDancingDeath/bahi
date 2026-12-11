@@ -1,0 +1,113 @@
+/* Mist (D-105, after Orbix Studio's "Zenvest"): a misty sky-blue page fading to near-white, white cards,
+   near-black pill buttons and monochrome accents; deep slate in dark. Charts in black and greys with one
+   blue. Tokens only (no blur: panels stay solid). Screen-only, so print stays Modern. */
+@media screen {
+  [data-theme="mist"] {
+    --r-control: 24px;
+    --r-panel: 20px;
+    --r-sheet: 28px;
+    --btn-primary-shadow: none;
+  }
+
+  [data-theme="mist"]:not([data-mode="dark"]) {
+    color-scheme: light;
+    --bg: #dce7ec;
+    --page-bg: linear-gradient(180deg, #dce7ec 0%, #f4f6f7 70%);
+    --surface: #ffffff;
+    --surface-2: #f1f4f6;
+    --surface-3: #e4e9ec;
+    --line: #e3e8eb;
+    --line-strong: #d2d9dd;
+    --line-control: #6e787f;
+    --ink: #111418;
+    --ink-2: #444d55;
+    --ink-3: #4f5961;
+    --ink-placeholder: #58626a;
+    --accent: #111418;
+    --accent-hover: #2b3238;
+    --accent-strong: #111418;
+    --accent-text: #111418;
+    --accent-soft: #e8edf0;
+    --accent-line: #b8c2c8;
+    --mode-sale: #136b44;
+    --mode-sale-soft: #e6f4ec;
+    --mode-wholesale: #0b62b8;
+    --mode-wholesale-soft: #e7f0fa;
+    --positive: #136b44;
+    --positive-soft: #e6f4ec;
+    --negative: #b3242a;
+    --negative-soft: #fdeced;
+    --negative-fill: #b3242a;
+    --warning: #9a4d00;
+    --warning-soft: #fdf1e3;
+    --info: #0b62b8;
+    --info-soft: #e7f0fa;
+    --panel-border: #e3e8eb;
+    --panel-shadow: 0 8px 24px -12px rgba(15, 20, 24, 0.18);
+    --bar-bg: #ffffff;
+    --seg-track: #e4e9ec;
+    --seg-on: #ffffff;
+    --chart-c1: #111418;
+    --chart-c2: #0b62b8;
+    --chart-c3: #5f6a72;
+    --chart-c4: #8a949b;
+    --chart-c5: #4a8fd0;
+    --chart-bought: #8a949b;
+    --chart-sold: #3a4249;
+  }
+
+  [data-theme="mist"][data-mode="dark"] {
+    color-scheme: dark;
+    --bg: #0f1418;
+    --page-bg: linear-gradient(180deg, #0f1418 0%, #18232b 100%);
+    --surface: #182026;
+    --surface-2: #1f292f;
+    --surface-3: #29343b;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-strong: rgba(255, 255, 255, 0.16);
+    --line-control: rgba(255, 255, 255, 0.4);
+    --ink: #eef2f4;
+    --ink-2: #b4bfc6;
+    --ink-3: #9ca8b0;
+    --ink-placeholder: #97a3ab;
+    --accent: #eef2f4;
+    --accent-hover: #ffffff;
+    --accent-strong: #2c373f;
+    --accent-text: #f4f7f8;
+    --accent-soft: rgba(255, 255, 255, 0.09);
+    --accent-line: rgba(255, 255, 255, 0.3);
+    --on-accent: #0f1418;
+    --mode-sale: #3dd68c;
+    --on-mode-sale: #0f1418;
+    --mode-sale-soft: rgba(61, 214, 140, 0.12);
+    --mode-wholesale: #70b8ff;
+    --on-mode-wholesale: #0f1418;
+    --mode-wholesale-soft: rgba(112, 184, 255, 0.12);
+    --positive: #3dd68c;
+    --positive-soft: rgba(61, 214, 140, 0.12);
+    --negative: #ff6b70;
+    --negative-soft: rgba(255, 107, 112, 0.12);
+    --warning: #f1a10d;
+    --warning-soft: rgba(241, 161, 13, 0.12);
+    --info: #70b8ff;
+    --info-soft: rgba(112, 184, 255, 0.12);
+    --panel-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+    --input-bg: #141b20;
+    --bar-bg: #182026;
+    --seg-on: #29343b;
+    --toast-bg: #eef2f4;
+    --toast-ink: #0f1418;
+    --toast-pos: #136b44;
+    --toast-neg: #b3242a;
+    --toast-warn: #9a4d00;
+    --toast-info: #0b62b8;
+    --preview-apply-line: #0f1418;
+    --chart-c1: #eef2f4;
+    --chart-c2: #70b8ff;
+    --chart-c3: #a3afb7;
+    --chart-c4: #6f7c86;
+    --chart-c5: #3f93e0;
+    --chart-bought: #6f7c86;
+    --chart-sold: #c9d2d8;
+  }
+}

@@ -103,6 +103,11 @@
   --input-border: var(--line-control);
   --bar-bg: var(--surface);
   --bar-border: var(--line);
+  /* Phone tab bar: the round behind each icon, and the chosen page's round, icon and label */
+  --nav-icon-bg: transparent;
+  --nav-on-bg: var(--accent-soft);
+  --nav-on-ink: var(--accent-text);
+  --nav-on-icon: var(--nav-on-ink);
   --seg-track: var(--surface-2);
   --seg-on: var(--surface);
   /* The chosen segment shows by a 2 px edge and its ink, not only by a lighter fill */
@@ -435,7 +440,7 @@ html {
 
 body {
   font-family: var(--font-ui);
-  background: var(--bg);
+  background: var(--page-bg);
   color: var(--ink);
   margin: 0;
   padding: 0;
@@ -1320,6 +1325,312 @@ input[inputmode="numeric"],
   }
 }
 
+/* ---- css/themes/aadhat.css ---- */
+/* Aadhat (D-105): the old Aadhat Management App's look (its www/css/variables.css): indigo #667eea to purple
+   #764ba2, gray page, white cards with a soft shadow and 16 px corners, and its dark mode. Its accents are
+   darkened where white text needs 4.5:1. Screen-only, so print stays Modern. */
+@media screen {
+  [data-theme="aadhat"] {
+    --r-panel: 16px;
+    --r-sheet: 20px;
+  }
+
+  [data-theme="aadhat"]:not([data-mode="dark"]) {
+    color-scheme: light;
+    --bg: #f3f4f6;
+    --surface: #ffffff;
+    --surface-2: #f9fafb;
+    --surface-3: #e5e7eb;
+    --line: #e5e7eb;
+    --line-strong: #d1d5db;
+    --ink: #111827;
+    --ink-2: #4b5563;
+    --ink-3: #5b6370;
+    --ink-placeholder: #636b78;
+    --accent: #5a67d8;
+    --accent-hover: #4c51bf;
+    --accent-strong: #764ba2;
+    --accent-text: #4c51bf;
+    --accent-soft: #eef0fd;
+    --accent-line: #c3cbf6;
+    --mode-sale: #047857;
+    --mode-sale-soft: #ecfdf5;
+    --mode-wholesale: #764ba2;
+    --mode-wholesale-soft: #f3edf9;
+    --positive: #047857;
+    --positive-soft: #ecfdf5;
+    --negative: #c81e1e;
+    --negative-soft: #fee2e2;
+    --negative-fill: #c81e1e;
+    --warning: #a14a07;
+    --warning-soft: #fef3c7;
+    --info: #1d4ed8;
+    --info-soft: #dbeafe;
+    --panel-border: #e5e7eb;
+    --panel-shadow: 0 4px 6px rgba(0, 0, 0, 0.07), 0 2px 4px rgba(0, 0, 0, 0.06);
+    --seg-on: #ffffff;
+  }
+
+  [data-theme="aadhat"][data-mode="dark"] {
+    color-scheme: dark;
+    --bg: #111827;
+    --surface: #1f2937;
+    --surface-2: #273244;
+    --surface-3: #374151;
+    --line: #374151;
+    --line-strong: #4b5563;
+    --line-control: #9aa2b0;
+    --ink: #f9fafb;
+    --ink-2: #d1d5db;
+    --ink-3: #b0b7c3;
+    --ink-placeholder: #b7bfca;
+    --accent: #818cf8;
+    --accent-hover: #a5b4fc;
+    --accent-strong: #5a49a8;
+    --accent-text: #a5b4fc;
+    --accent-soft: rgba(129, 140, 248, 0.15);
+    --accent-line: rgba(129, 140, 248, 0.4);
+    --on-accent: #111827;
+    --mode-sale: #34d399;
+    --on-mode-sale: #062b1f;
+    --mode-sale-soft: rgba(52, 211, 153, 0.14);
+    --mode-wholesale: #a78bfa;
+    --on-mode-wholesale: #111827;
+    --mode-wholesale-soft: rgba(167, 139, 250, 0.14);
+    --positive: #34d399;
+    --positive-soft: rgba(52, 211, 153, 0.14);
+    --negative: #fb8a8a;
+    --negative-soft: rgba(248, 113, 113, 0.14);
+    --warning: #fbbf24;
+    --warning-soft: rgba(251, 191, 36, 0.12);
+    --info: #60a5fa;
+    --info-soft: rgba(96, 165, 250, 0.14);
+    --panel-border: #374151;
+    --panel-shadow: 0 4px 6px rgba(0, 0, 0, 0.25), 0 2px 4px rgba(0, 0, 0, 0.2);
+    --input-bg: #374151;
+    --seg-on: #374151;
+    --toast-bg: #374151;
+    --toast-ink: #f9fafb;
+  }
+}
+
+/* ---- css/themes/mist.css ---- */
+/* Mist (D-105, after Orbix Studio's "Zenvest"): a misty sky-blue page fading to near-white, white cards,
+   near-black pill buttons and monochrome accents; deep slate in dark. Charts in black and greys with one
+   blue. Tokens only (no blur: panels stay solid). Screen-only, so print stays Modern. */
+@media screen {
+  [data-theme="mist"] {
+    --r-control: 24px;
+    --r-panel: 20px;
+    --r-sheet: 28px;
+    --btn-primary-shadow: none;
+  }
+
+  [data-theme="mist"]:not([data-mode="dark"]) {
+    color-scheme: light;
+    --bg: #dce7ec;
+    --page-bg: linear-gradient(180deg, #dce7ec 0%, #f4f6f7 70%);
+    --surface: #ffffff;
+    --surface-2: #f1f4f6;
+    --surface-3: #e4e9ec;
+    --line: #e3e8eb;
+    --line-strong: #d2d9dd;
+    --line-control: #6e787f;
+    --ink: #111418;
+    --ink-2: #444d55;
+    --ink-3: #4f5961;
+    --ink-placeholder: #58626a;
+    --accent: #111418;
+    --accent-hover: #2b3238;
+    --accent-strong: #111418;
+    --accent-text: #111418;
+    --accent-soft: #e8edf0;
+    --accent-line: #b8c2c8;
+    --mode-sale: #136b44;
+    --mode-sale-soft: #e6f4ec;
+    --mode-wholesale: #0b62b8;
+    --mode-wholesale-soft: #e7f0fa;
+    --positive: #136b44;
+    --positive-soft: #e6f4ec;
+    --negative: #b3242a;
+    --negative-soft: #fdeced;
+    --negative-fill: #b3242a;
+    --warning: #9a4d00;
+    --warning-soft: #fdf1e3;
+    --info: #0b62b8;
+    --info-soft: #e7f0fa;
+    --panel-border: #e3e8eb;
+    --panel-shadow: 0 8px 24px -12px rgba(15, 20, 24, 0.18);
+    --bar-bg: #ffffff;
+    --seg-track: #e4e9ec;
+    --seg-on: #ffffff;
+    --chart-c1: #111418;
+    --chart-c2: #0b62b8;
+    --chart-c3: #5f6a72;
+    --chart-c4: #8a949b;
+    --chart-c5: #4a8fd0;
+    --chart-bought: #8a949b;
+    --chart-sold: #3a4249;
+  }
+
+  [data-theme="mist"][data-mode="dark"] {
+    color-scheme: dark;
+    --bg: #0f1418;
+    --page-bg: linear-gradient(180deg, #0f1418 0%, #18232b 100%);
+    --surface: #182026;
+    --surface-2: #1f292f;
+    --surface-3: #29343b;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-strong: rgba(255, 255, 255, 0.16);
+    --line-control: rgba(255, 255, 255, 0.4);
+    --ink: #eef2f4;
+    --ink-2: #b4bfc6;
+    --ink-3: #9ca8b0;
+    --ink-placeholder: #97a3ab;
+    --accent: #eef2f4;
+    --accent-hover: #ffffff;
+    --accent-strong: #2c373f;
+    --accent-text: #f4f7f8;
+    --accent-soft: rgba(255, 255, 255, 0.09);
+    --accent-line: rgba(255, 255, 255, 0.3);
+    --on-accent: #0f1418;
+    --mode-sale: #3dd68c;
+    --on-mode-sale: #0f1418;
+    --mode-sale-soft: rgba(61, 214, 140, 0.12);
+    --mode-wholesale: #70b8ff;
+    --on-mode-wholesale: #0f1418;
+    --mode-wholesale-soft: rgba(112, 184, 255, 0.12);
+    --positive: #3dd68c;
+    --positive-soft: rgba(61, 214, 140, 0.12);
+    --negative: #ff6b70;
+    --negative-soft: rgba(255, 107, 112, 0.12);
+    --warning: #f1a10d;
+    --warning-soft: rgba(241, 161, 13, 0.12);
+    --info: #70b8ff;
+    --info-soft: rgba(112, 184, 255, 0.12);
+    --panel-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+    --input-bg: #141b20;
+    --bar-bg: #182026;
+    --seg-on: #29343b;
+    --toast-bg: #eef2f4;
+    --toast-ink: #0f1418;
+    --toast-pos: #136b44;
+    --toast-neg: #b3242a;
+    --toast-warn: #9a4d00;
+    --toast-info: #0b62b8;
+    --preview-apply-line: #0f1418;
+    --chart-c1: #eef2f4;
+    --chart-c2: #70b8ff;
+    --chart-c3: #a3afb7;
+    --chart-c4: #6f7c86;
+    --chart-c5: #3f93e0;
+    --chart-bought: #6f7c86;
+    --chart-sold: #c9d2d8;
+  }
+}
+
+/* ---- css/themes/calm.css ---- */
+/* Calm (D-105, after Orbix Studio's "Personal Finance" app): cool grey page, pure white borderless cards,
+   a periwinkle accent with a teal-green second series, green in / red out, and a black pill for the chosen
+   bottom-bar page on white round icons. Graphite in dark. Screen-only, so print stays Modern. */
+@media screen {
+  [data-theme="calm"] {
+    --r-control: 12px;
+    --r-panel: 18px;
+    --r-sheet: 24px;
+  }
+
+  [data-theme="calm"]:not([data-mode="dark"]) {
+    color-scheme: light;
+    --bg: #f1f1f3;
+    --surface: #ffffff;
+    --surface-2: #f5f5f7;
+    --surface-3: #e9e9ed;
+    --line: #ececf0;
+    --line-strong: #dcdce2;
+    --ink: #111114;
+    --ink-2: #4c4c56;
+    --ink-3: #5a5a64;
+    --ink-placeholder: #63636d;
+    --accent: #5558d0;
+    --accent-hover: #4649bd;
+    --accent-strong: #4649bd;
+    --accent-text: #4a4dc4;
+    --accent-soft: #eeeefc;
+    --accent-line: #c8c9f5;
+    --mode-sale: #087a52;
+    --mode-sale-soft: #e5f6ee;
+    --mode-wholesale: #5a4fcf;
+    --mode-wholesale-soft: #efedfb;
+    --positive: #0b7a48;
+    --positive-soft: #e4f6ec;
+    --negative: #c81e1e;
+    --negative-soft: #fdecec;
+    --negative-fill: #c81e1e;
+    --warning: #9a4d00;
+    --warning-soft: #fdf1e3;
+    --panel-border: #ffffff;
+    --panel-shadow: 0 1px 2px rgba(17, 17, 20, 0.04);
+    --bar-bg: #f1f1f3;
+    --bar-border: #f1f1f3;
+    --nav-icon-bg: #ffffff;
+    --nav-on-bg: #111114;
+    --nav-on-icon: #ffffff;
+    --nav-on-ink: #111114;
+    --seg-on: #ffffff;
+    --chart-c1: #7c7fe6;
+    --chart-c2: #1a9d6f;
+    --chart-bought: #7c7fe6;
+    --chart-sold: #1a9d6f;
+  }
+
+  [data-theme="calm"][data-mode="dark"] {
+    color-scheme: dark;
+    --bg: #111114;
+    --surface: #1c1c21;
+    --surface-2: #24242a;
+    --surface-3: #2e2e35;
+    --line: rgba(255, 255, 255, 0.07);
+    --line-strong: rgba(255, 255, 255, 0.14);
+    --ink: #f1f1f3;
+    --ink-2: #b4b4be;
+    --ink-3: #a0a0ab;
+    --ink-placeholder: #9a9aa5;
+    --accent: #9a9cf0;
+    --accent-hover: #adaff3;
+    --accent-strong: #4649bd;
+    --accent-text: #b1b3f5;
+    --accent-soft: rgba(154, 156, 240, 0.14);
+    --accent-line: rgba(154, 156, 240, 0.4);
+    --on-accent: #111114;
+    --mode-sale: #3ccf95;
+    --on-mode-sale: #0d1a14;
+    --mode-sale-soft: rgba(60, 207, 149, 0.12);
+    --mode-wholesale: #a99ff5;
+    --on-mode-wholesale: #111114;
+    --mode-wholesale-soft: rgba(169, 159, 245, 0.12);
+    --positive: #3ccf8a;
+    --positive-soft: rgba(60, 207, 138, 0.12);
+    --negative: #ff7a7a;
+    --negative-soft: rgba(255, 122, 122, 0.12);
+    --warning: #f5b84a;
+    --warning-soft: rgba(245, 184, 74, 0.12);
+    --panel-border: #1c1c21;
+    --panel-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --bar-bg: #111114;
+    --bar-border: #111114;
+    --nav-icon-bg: #24242a;
+    --nav-on-bg: #f1f1f3;
+    --nav-on-icon: #111114;
+    --nav-on-ink: #f1f1f3;
+    --input-bg: #24242a;
+    --chart-c1: #9a9cf0;
+    --chart-c2: #3ccf95;
+    --chart-bought: #7c7fe6;
+    --chart-sold: #1a9d6f;
+  }
+}
+
 /* ---- css/themes/dark.css ---- */
 /* Dark (redesign 2.6, DIRECTION 4.2): always dark. Monochrome charcoal, white primary, colour only
    for modes and status. Screen-only, so printing uses the Modern light values (black on white). */
@@ -1486,6 +1797,81 @@ input[inputmode="numeric"],
     --toast-bg: #151527;
     --toast-ink: #ecebff;
     --btn-primary-shadow: 0 0 18px -4px rgba(255, 43, 214, 0.7);
+  }
+}
+
+/* ---- css/themes/navy.css ---- */
+/* Navy (D-105, after Koushik Sarkar's "Fintech" app): always dark. A deep navy page that brightens toward
+   the bottom, frosted-navy panels (solid, no blur), white text, and white pills for the main button and the
+   chosen tab. The gradient ends at #1d3c78, not lighter, so grey and red text keep
+   4.5:1 on it. Screen-only, so print stays Modern. */
+@media screen {
+  [data-theme="navy"] {
+    color-scheme: dark;
+    --r-control: 24px;
+    --r-panel: 20px;
+    --r-sheet: 28px;
+    --bg: #0b1a45;
+    --page-bg: linear-gradient(180deg, #0b1a45 0%, #1d3c78 100%);
+    --surface: #172a5e;
+    --surface-2: #1e336b;
+    --surface-3: #283f7a;
+    --line: rgba(255, 255, 255, 0.1);
+    --line-strong: rgba(255, 255, 255, 0.18);
+    --line-control: rgba(255, 255, 255, 0.45);
+    --ink: #ffffff;
+    --ink-2: #c8d3ea;
+    --ink-3: #aebbd8;
+    --ink-placeholder: #a9b7d6;
+    --scrim: rgba(3, 8, 24, 0.66);
+    --accent: #ffffff;
+    --accent-hover: #e6ecf8;
+    --accent-strong: #ffffff;
+    --on-accent-strong: #0b1a45;
+    --accent-text: #ffffff;
+    --accent-soft: rgba(255, 255, 255, 0.12);
+    --accent-line: rgba(255, 255, 255, 0.35);
+    --on-accent: #0b1a45;
+    --mode-sale: #4ade80;
+    --on-mode-sale: #06241a;
+    --mode-sale-soft: rgba(74, 222, 128, 0.12);
+    --mode-wholesale: #a5c8ff;
+    --on-mode-wholesale: #0b1a45;
+    --mode-wholesale-soft: rgba(165, 200, 255, 0.12);
+    --mode-rentals: #67e8f9;
+    --positive: #4ade80;
+    --positive-soft: rgba(74, 222, 128, 0.12);
+    --negative: #ff8a8a;
+    --negative-soft: rgba(255, 138, 138, 0.12);
+    --warning: #fcd34d;
+    --warning-soft: rgba(252, 211, 77, 0.1);
+    --info: #9cc7ff;
+    --info-soft: rgba(156, 199, 255, 0.12);
+    --e1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --highlight: 0 0 #0000;
+    --btn-primary-shadow: none;
+    --panel-border: rgba(255, 255, 255, 0.1);
+    --input-bg: #13255a;
+    --bar-bg: #0f2152;
+    --bar-border: rgba(255, 255, 255, 0.08);
+    --nav-on-bg: #ffffff;
+    --nav-on-icon: #0b1a45;
+    --nav-on-ink: #ffffff;
+    --seg-on: #2c4485;
+    --toast-bg: #ffffff;
+    --toast-ink: #0b1a45;
+    --toast-pos: #15803d;
+    --toast-neg: #be123c;
+    --toast-warn: #b45309;
+    --toast-info: #1d4ed8;
+    --preview-apply-line: #0b1a45;
+    --chart-c1: #ffffff;
+    --chart-c2: #9cc7ff;
+    --chart-c3: #5aa2ea;
+    --chart-c4: #c7d2fe;
+    --chart-c5: #67e8f9;
+    --chart-bought: #5aa2ea;
+    --chart-sold: #e2e8f5;
   }
 }
 
@@ -3958,7 +4344,7 @@ body {
   -webkit-overflow-scrolling: touch;
   scroll-behavior: smooth;
   overscroll-behavior-y: contain;
-  background: var(--bg);
+  background: var(--page-bg);
   position: relative;
 }
 
@@ -4419,6 +4805,7 @@ body {
   display: inline-flex;
   padding: var(--sp-1) var(--sp-4);
   border-radius: var(--r-full);
+  background: var(--nav-icon-bg);
   transition: background var(--dur-2) var(--ease);
 }
 
@@ -4434,11 +4821,12 @@ body {
 }
 
 .bottom-nav-item.active {
-  color: var(--accent-text);
+  color: var(--nav-on-ink);
 }
 
 .bottom-nav-item.active .bottom-nav-icon {
-  background: var(--accent-soft);
+  background: var(--nav-on-bg);
+  color: var(--nav-on-icon);
 }
 
 .bottom-nav-item:focus-visible {

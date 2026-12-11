@@ -17,9 +17,13 @@
 @import url('css/themes/fluent.css');
 @import url('css/themes/nature.css');
 @import url('css/themes/premium.css');
+@import url('css/themes/aadhat.css');
+@import url('css/themes/mist.css');
+@import url('css/themes/calm.css');
 @import url('css/themes/dark.css');
 @import url('css/themes/midnight.css');
 @import url('css/themes/cyberpunk.css');
+@import url('css/themes/navy.css');
 
 /* Components: icons and toast, then the controls and the shared surfaces over them.
    Everything below (the app shell, then the pages) overrides a component in its own context. */
