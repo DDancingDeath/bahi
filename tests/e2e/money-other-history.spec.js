@@ -1,7 +1,7 @@
 /**
- * Money › Worth, other money with a history (D-103): the card is open, an entry opens its history, the money
- * buttons add dated lines with who recorded them, a line is deleted after a confirm, and Merge into… moves one
- * entry's history into another without changing net worth.
+ * Money › Worth, other money with a history (D-103, D-104): the card is open, a person's entry opens its history,
+ * Took / Gave add dated, signed lines with who recorded them, a line is deleted after a confirm, and Merge into… (under ⋯)
+ * moves one entry's history into another without changing net worth.
  */
 const { test, expect, login, showTab, clickAfterTyping } = require('./support/app');
 
@@ -31,22 +31,23 @@ test.describe('Money: other money with a history (D-103)', () => {
         await addAmount(page, H, 650000, 'liability');
         await addAmount(page, OLD, 2000000, 'asset');
         await expect(row(page, OLD)).toBeVisible();
-        await expect(row(page, H).locator('[data-acc-dir="owe"]')).toHaveText('owe ₹6,50,000');
+        await expect(row(page, H).locator('[data-acc-dir="lent"]')).toHaveText('lent to business ₹6,50,000');
         const before = await worth(page);
         if (SHOTS) await box.screenshot({ path: `${SHOTS}/other-money-section-${testInfo.project.name}.png` });
 
         // The history: the two buttons that fit first; a line with a date, a note and who recorded it
         await row(page, H).click();
         const sheet = page.locator('#modalMessage');
-        await expect(sheet.locator('[data-acc-direction="owe"]')).toBeVisible();
-        await expect(sheet.locator('[data-acc-actions] > [data-line-kind]')).toHaveText(['+ Borrowed', '− Paid back']);
-        await sheet.locator('[data-acc-actions] > [data-line-kind="paid"]').click();
+        await expect(sheet.locator('[data-acc-direction="lent"]')).toBeVisible();
+        await expect(sheet.locator('[data-acc-actions] > button')).toHaveText(['Took', 'Gave']);
+        await sheet.locator('[data-acc-actions] > [data-line-kind="took"]').click();
         await page.fill('#moneyLineAmount', '150000');
         await page.fill('#moneyLineNote', 'cash at shop');
         await clickAfterTyping(page, '#moneyLineForm .btn-primary');
-        await expect(sheet.locator('[data-acc-direction]')).toHaveText('owe ₹5,00,000');
+        await expect(sheet.locator('[data-acc-direction]')).toHaveText('lent to business ₹5,00,000');
         await expect(sheet.locator('tbody tr')).toHaveCount(2);
-        await expect(sheet.locator('tbody tr').first()).toContainText('Paid back');
+        await expect(sheet.locator('tbody tr').first()).toContainText('Took');
+        await expect(sheet.locator('tbody tr').first().locator('td.num').first()).toHaveText('+₹1,50,000');
         await expect(sheet.locator('tbody tr').first()).toContainText('cash at shop');
         await expect(sheet.locator('tbody tr').last()).toContainText('Opening');
         if (SHOTS) await page.locator('#modalBox').screenshot({ path: `${SHOTS}/other-money-history-${testInfo.project.name}.png` });
@@ -55,7 +56,7 @@ test.describe('Money: other money with a history (D-103)', () => {
         await sheet.locator('tbody tr').first().locator('[data-line-delete]').click();
         await expect(page.locator('#modalMessage')).toContainText('The balance changes by it.');
         await page.click('#modalConfirm');
-        await expect(page.locator('#modalMessage [data-acc-direction]')).toHaveText('owe ₹6,50,000');
+        await expect(page.locator('#modalMessage [data-acc-direction]')).toHaveText('lent to business ₹6,50,000');
         await page.keyboard.press('Escape');
         await expect.poll(() => worth(page)).toBe(before);
 
@@ -66,8 +67,8 @@ test.describe('Money: other money with a history (D-103)', () => {
         await page.locator('#modalFooter button', { hasText: H }).filter({ hasNotText: 'old' }).click();
         await expect(page.locator('#modalMessage')).toContainText('Net worth stays the same.');
         await page.click('#modalConfirm');
-        await expect(page.locator('#modalMessage [data-acc-direction="lent"]')).toHaveText('lent ₹13,50,000');
-        await expect(page.locator('#modalMessage')).toContainText(`from ${OLD}`);
+        await expect(page.locator('#modalMessage [data-acc-direction="owes"]')).toHaveText('owes business ₹13,50,000');
+        await expect(page.locator('#modalMessage')).toContainText(`From ${OLD}`);
         await page.keyboard.press('Escape');
         await expect(row(page, OLD)).toHaveCount(0);
         await expect.poll(() => worth(page)).toBe(before);

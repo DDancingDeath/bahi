@@ -4,7 +4,8 @@
  */
 import * as O from '../../../tests/oracle/oracle.js';
 import {
-    accountBalance, accountDirection, accountHistory, accountLines, isPersonAccount, mergedLines, newAccountLine, MAX_ACCOUNT_LINES
+    accountBalance, accountDirection, accountHistory, accountLines, isPersonAccount, lineAmountText, lineLabelKind, mergedLines, newAccountLine,
+    LINE_SIGN, MAX_ACCOUNT_LINES
 } from '../utils/other-money.js';
 import { accountsList, accountsTotal, netWorth } from '../utils/business-metrics.js';
 import { createFakeFirestore } from './__mocks__/fake-firestore.js';
@@ -13,7 +14,8 @@ import { AppState } from '../utils/state.js';
 
 const TODAY = '2026-12-11';
 const who = { uid: 'u1', name: 'Hitesh', now: 1765400000000, today: TODAY };
-const line = (kind, amount, d = '2026-12-01', extra = {}) => newAccountLine({ kind, amount, day: d, uid: 'u1', name: 'Hitesh', now: 1, id: `l-${kind}-${amount}-${d}`, ...extra }, TODAY).line;
+// A line as stored (also the four kinds saved before D-104: lent, got, borrowed, paid)
+const line = (kind, amount, d = '2026-12-01', extra = {}) => ({ id: `l-${kind}-${amount}-${d}`, d, a: (LINE_SIGN[kind] ?? 1) * amount + 0, k: kind, by: 'u1', bn: 'Hitesh', t: 1, ...extra });
 // Shapes like the owner's entries (names changed)
 const OLD = {
     a1: { name: 'Person A', balance: 650000, type: 'liability', asOf: '2026-11-20' },
@@ -24,11 +26,12 @@ const OLD = {
 const worthOf = (map) => netWorth({ stock: 1000, receivable: 200, payable: 300, accounts: accountsTotal(accountsList(map)), drawer: 50 });
 
 describe('ACC-LINES: lines and balance', () => {
-    test('the four buttons sign the amount; Update amount stores the difference', () => {
-        expect(line('lent', 500).a).toBe(500);
-        expect(line('got', 200).a).toBe(-200);
-        expect(line('borrowed', 300).a).toBe(-300);
-        expect(line('paid', 100).a).toBe(100);
+    test('Took ₹X adds +X (they owe the business more), Gave ₹X adds −X; Update amount stores the difference', () => {
+        const add = (kind, amount) => newAccountLine({ kind, amount, uid: 'u1', now: 1, id: 'x' }, TODAY);
+        expect(add('took', 500).line).toMatchObject({ a: 500, k: 'took' });
+        expect(add('gave', 200).line).toMatchObject({ a: -200, k: 'gave' });
+        // the four kinds before D-104 are not offered any more
+        ['lent', 'got', 'borrowed', 'paid'].forEach(k => expect(add(k, 5)).toEqual({ error: 'amount' }));
         expect(newAccountLine({ kind: 'set', amount: 800, uid: 'u1', now: 1, id: 'x', balance: 1000 }, TODAY).line).toMatchObject({ a: -200, k: 'set', d: TODAY });
         expect(newAccountLine({ kind: 'set', amount: 1000, uid: 'u1', now: 1, id: 'x', balance: 1000 }, TODAY)).toEqual({ error: 'same' });
         // an owed entry stays owed: "amount now" is what we owe (the keypad has no minus)
@@ -37,14 +40,14 @@ describe('ACC-LINES: lines and balance', () => {
     });
 
     test('a line: whole rupees, today by default, never after today, a trimmed note, who recorded it', () => {
-        const r = newAccountLine({ kind: 'lent', amount: '1234.6', note: `  ${'n'.repeat(80)} `, uid: 'u1', name: ' Hitesh ', now: 5.4, id: 'l1' }, TODAY);
-        expect(r.line).toEqual({ id: 'l1', d: TODAY, a: 1235, k: 'lent', n: 'n'.repeat(60), by: 'u1', bn: 'Hitesh', t: 5 });
-        expect(newAccountLine({ kind: 'lent', amount: 5, day: '2026-12-12', uid: 'u1', now: 1, id: 'x' }, TODAY)).toEqual({ error: 'day' });
-        expect(newAccountLine({ kind: 'lent', amount: 0, uid: 'u1', now: 1, id: 'x' }, TODAY)).toEqual({ error: 'amount' });
-        expect(newAccountLine({ kind: 'got', amount: -5, uid: 'u1', now: 1, id: 'x' }, TODAY)).toEqual({ error: 'amount' });
-        expect(newAccountLine({ kind: 'lent', amount: '', uid: 'u1', now: 1, id: 'x' }, TODAY)).toEqual({ error: 'amount' });
-        expect(newAccountLine({ kind: 'lent', amount: 5, uid: '', now: 1, id: 'x' }, TODAY)).toEqual({ error: 'who' });
-        expect(newAccountLine({ kind: 'lent', amount: 5, uid: 'u1', now: 1, id: 'x' }, TODAY).line).not.toHaveProperty('n');
+        const r = newAccountLine({ kind: 'took', amount: '1234.6', note: `  ${'n'.repeat(80)} `, uid: 'u1', name: ' Hitesh ', now: 5.4, id: 'l1' }, TODAY);
+        expect(r.line).toEqual({ id: 'l1', d: TODAY, a: 1235, k: 'took', n: 'n'.repeat(60), by: 'u1', bn: 'Hitesh', t: 5 });
+        expect(newAccountLine({ kind: 'took', amount: 5, day: '2026-12-12', uid: 'u1', now: 1, id: 'x' }, TODAY)).toEqual({ error: 'day' });
+        expect(newAccountLine({ kind: 'took', amount: 0, uid: 'u1', now: 1, id: 'x' }, TODAY)).toEqual({ error: 'amount' });
+        expect(newAccountLine({ kind: 'gave', amount: -5, uid: 'u1', now: 1, id: 'x' }, TODAY)).toEqual({ error: 'amount' });
+        expect(newAccountLine({ kind: 'took', amount: '', uid: 'u1', now: 1, id: 'x' }, TODAY)).toEqual({ error: 'amount' });
+        expect(newAccountLine({ kind: 'took', amount: 5, uid: '', now: 1, id: 'x' }, TODAY)).toEqual({ error: 'who' });
+        expect(newAccountLine({ kind: 'took', amount: 5, uid: 'u1', now: 1, id: 'x' }, TODAY).line).not.toHaveProperty('n');
     });
 
     test('balance = signed opening + lines; the direction flips by itself', () => {
@@ -53,8 +56,8 @@ describe('ACC-LINES: lines and balance', () => {
         expect(accountDirection(accountBalance(a))).toBe('settled');
         a.lines.push(line('lent', 10000, '2026-12-05'));
         expect(accountBalance(a)).toBe(10000);
-        expect(accountDirection(10000)).toBe('lent');
-        expect(accountDirection(-1)).toBe('owe');
+        expect(accountDirection(10000)).toBe('owes');
+        expect(accountDirection(-1)).toBe('lent');
     });
 
     test('unreadable lines count nowhere (and the oracle agrees)', () => {
@@ -76,11 +79,30 @@ describe('ACC-LINES: lines and balance', () => {
         expect(accountHistory({ name: 'B', balance: 0, type: 'asset' }).map(r => r.kind)).toEqual(['opening']);
     });
 
-    test('a person\'s entry: an Owe opening or any lent / got / borrowed / paid line; a plain amount is not', () => {
+    test('entries are people unless saved as a plain "have" amount (bank, savings, gold) or a bank book', () => {
         expect(isPersonAccount({ type: 'liability' })).toBe(true);
-        expect(isPersonAccount({ type: 'asset' })).toBe(false);
-        expect(isPersonAccount({ type: 'asset', lines: [line('set', 5, TODAY, { balance: 0 })] })).toBe(false);
-        expect(isPersonAccount({ type: 'asset', lines: [line('lent', 5)] })).toBe(true);
+        expect(isPersonAccount({ type: 'asset' })).toBe(true);
+        expect(isPersonAccount({ type: 'asset', have: true })).toBe(false);
+        expect(isPersonAccount({ type: 'asset', book: true })).toBe(false);
+    });
+
+    test('lines saved before D-104 keep their amounts and read as Took / Gave by their sign; nothing is rewritten', () => {
+        const old = [line('lent', 500), line('paid', 100), line('got', 200), line('borrowed', 300), line('set', -50), line('open', 70)];
+        const copy = JSON.parse(JSON.stringify(old));
+        expect(old.map(l => [l.k, l.a, lineLabelKind(l.k)])).toEqual([
+            ['lent', 500, 'took'], ['paid', 100, 'took'], ['got', -200, 'gave'], ['borrowed', -300, 'gave'], ['set', -50, 'set'], ['open', 70, 'open']
+        ]);
+        expect(accountBalance({ name: 'A', balance: 0, type: 'asset', lines: old })).toBe(500 + 100 - 200 - 300 - 50 + 70);
+        expect(old).toEqual(copy);
+        // the new two agree with them
+        expect(lineLabelKind('took')).toBe('took');
+        expect(lineLabelKind('gave')).toBe('gave');
+    });
+
+    test('every line shows its sign', () => {
+        expect(lineAmountText(150000)).toBe('+₹1,50,000');
+        expect(lineAmountText(-650000)).toBe('−₹6,50,000');
+        expect(lineAmountText(0)).toBe('₹0');
     });
 });
 
@@ -215,5 +237,7 @@ describe('settings/accounts repository: lines, delete with its audit entry, rena
         await FirebaseService.deleteWorthLine('b3', null, null);
         await FirebaseService.moveWorthAccount({ from: 'b3', to: 'c3', name: 'Person B3' });
         expect((await FirebaseService.loadWorthAccounts()).c3).toEqual({ name: 'Person B3', balance: 0, type: 'asset', lines: [l1] });
+        await FirebaseService.moveWorthAccount({ from: 'c3', to: 'd3', name: 'Gold', have: true });
+        expect((await FirebaseService.loadWorthAccounts()).d3).toEqual({ name: 'Gold', balance: 0, type: 'asset', lines: [l1], have: true });
     });
 });
