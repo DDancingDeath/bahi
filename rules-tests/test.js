@@ -1235,6 +1235,54 @@ function defineSuite(prefix) {
         await assertSucceeds(ref.set({ accounts: { a1: { name: 'Bank', balance: 0, type: 'asset' } }, updatedAt: serverTimestamp(), updatedBy: 'manager1', changedId: 'a1' }, { merge: true }));
     });
 
+    t('settings/accounts history (D-103): one checked line at a time (own uid), a line removed, merge / rename in one write', async () => {
+        const ref = (uid) => as(uid).collection(`${prefix}settings`).doc('accounts');
+        const stamp = (uid, id, extra = {}) => ({ updatedAt: serverTimestamp(), updatedBy: uid, changedId: id, ...extra });
+        const line = (id, extra = {}) => ({ id, d: '2026-12-10', a: -50000, k: 'borrowed', by: 'manager1', bn: 'Manager', t: 1796900000000, ...extra });
+        await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection(`${prefix}settings`).doc('accounts').set({
+            accounts: { a1: { name: 'Hitesh', balance: 650000, type: 'liability', asOf: '2026-11-20' }, a2: { name: 'Hitesh- old', balance: 2000000, type: 'asset', lines: [line('o1', { by: 'owner9' })] } }
+        }));
+        const add = (uid, l, id = 'a1') => ref(uid).set({ accounts: { [id]: { lines: FieldValue.arrayUnion(l) } }, ...stamp(uid, id) }, { merge: true });
+        // a line: own uid, a day, a whole amount, a short note, known fields
+        await assertFails(add('manager1', line('x1', { by: 'owner9' })));
+        await assertFails(add('manager1', line('x2', { d: '10/12/2026' })));
+        await assertFails(add('manager1', line('x3', { a: 10.5 })));
+        await assertFails(add('manager1', line('x4', { a: '500' })));
+        await assertFails(add('manager1', line('x5', { n: 'n'.repeat(61) })));
+        await assertFails(add('manager1', line('x6', { extra: 1 })));
+        await assertFails(add('staff1', line('x7', { by: 'staff1' })));
+        await assertSucceeds(add('manager1', line('l1', { n: 'cash' })));
+        await assertSucceeds(add('manager1', line('l2', { a: 20000, k: 'paid' })));
+        // another line's content may not change with it; the whole list is not rewritten
+        await assertFails(ref('manager1').set({ accounts: { a1: { lines: [line('l1', { a: -1 }), line('l2', { a: 20000, k: 'paid' }), line('l3')] } }, ...stamp('manager1', 'a1') }, { merge: true }));
+        // a line deleted (arrayRemove), with its audit entry in the same batch
+        const db = as('manager1');
+        const batch = db.batch();
+        batch.set(db.collection(`${prefix}settings`).doc('accounts'), { accounts: { a1: { lines: FieldValue.arrayRemove(line('l1', { n: 'cash' })) } }, ...stamp('manager1', 'a1') }, { merge: true });
+        batch.set(db.collection(`${prefix}auditLogs`).doc('audit-l1'), { action: 'OTHER_MONEY_LINE_DELETE', userId: 'manager1', userName: 'Manager', userRole: 'manager', details: { account: 'Hitesh', amount: -50000 }, timestamp: Date.now(), date: new Date().toISOString(), serverTime: serverTimestamp() });
+        await assertSucceeds(batch.commit());
+        // at most 100 lines; a long history still checks within the rules' limits
+        await assertFails(ref('manager1').set({ accounts: { a3: { name: 'Big', balance: 0, type: 'asset', lines: Array.from({ length: 101 }, (_, i) => line(`b${i}`)) } }, ...stamp('manager1', 'a3') }, { merge: true }));
+        await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection(`${prefix}settings`).doc('accounts').set({ accounts: { a3: { name: 'Big', balance: 0, type: 'asset', lines: Array.from({ length: 99 }, (_, i) => line(`b${i}`, { n: 'n'.repeat(60) })) } } }, { merge: true }));
+        await assertSucceeds(add('manager1', line('b99'), 'a3'));
+        await assertFails(add('manager1', line('b100'), 'a3'));
+        await assertSucceeds(ref('manager1').set({ accounts: { a3: { lines: FieldValue.arrayRemove(line('b0', { n: 'n'.repeat(60) })) } }, ...stamp('manager1', 'a3') }, { merge: true }));
+        // Merge into…: the target's lines and the source removed in one write (removedId); not two other entries at once
+        const merged = [line('l2', { a: 20000, k: 'paid' }), { ...line('m1', { a: 2000000, k: 'open' }), f: 'Hitesh- old' }, { ...line('o1', { by: 'owner9' }), f: 'Hitesh- old' }];
+        await assertFails(ref('manager1').set({ accounts: { a1: { lines: merged }, a2: FieldValue.delete() }, ...stamp('manager1', 'a1') }, { merge: true }));
+        await assertSucceeds(ref('manager1').set({ accounts: { a1: { lines: merged }, a2: FieldValue.delete() }, ...stamp('manager1', 'a1', { removedId: 'a2' }) }, { merge: true }));
+        // the stale removedId on the doc changes nothing for the next ordinary write
+        await assertSucceeds(add('manager1', line('l4', { a: 5000, k: 'lent' })));
+        // a line queued offline for the entry merged away meanwhile is kept (an entry with only that line, to merge)
+        await assertSucceeds(add('manager1', line('z1'), 'a2'));
+        await assertFails(add('manager1', line('z2', { by: 'owner9' }), 'a8'));
+        // rename: the entry under its new id with its history, the old id gone, in one write
+        let snap = null;
+        await env.withSecurityRulesDisabled(async ctx => { snap = (await ctx.firestore().collection(`${prefix}settings`).doc('accounts').get()).data(); });
+        await assertSucceeds(ref('manager1').set({ accounts: { a5: { ...snap.accounts.a1, name: 'Hitesh K' }, a1: FieldValue.delete() }, ...stamp('manager1', 'a5', { removedId: 'a1' }) }, { merge: true }));
+        await assertFails(ref('manager1').set({ accounts: { a6: { name: 'X', balance: 1, type: 'asset' }, a5: FieldValue.delete() }, ...stamp('manager1', 'a6', { removedId: 'a9' }) }, { merge: true }));
+    });
+
     t('registration as pending staff succeeds (server createdAt)', () =>
         assertSucceeds(asEmail('newbie', 'new@x.com').collection(users).doc('newbie').set({
             name: 'New', email: 'new@x.com', role: 'staff', status: 'pending', createdAt: serverTimestamp()

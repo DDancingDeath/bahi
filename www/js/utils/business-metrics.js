@@ -21,6 +21,7 @@ import { partyNameKey, partyNameSpelling, pickPartyName } from './parties.js';
 import { INSIGHTS_DEFAULTS } from './insights-config.js';
 import { lastCountedSession } from './cash-session.js';
 import { labourPaid } from './labour.js';
+import { accountBalance, accountLastDay, accountLines, accountOpening, isPersonAccount } from './other-money.js';
 
 const DAY_MS = 86400000;
 /** @typedef {import('./finance-calc.js').Catalogue} Catalogue */
@@ -1415,20 +1416,33 @@ export function accountEntry({ name, balance, type, asOf, book, at, adj, upi } =
 
 /**
  * The shared accounts map as a list for the screen and accountsTotal, sorted by
- * name; balances in whole rupees (#74), unreadable entries dropped; `asOf` null when not known.
- * @param {?Object<string, {name: *, balance: *, type?: string, asOf?: *, book?: *, at?: *, adj?: *, upi?: *}>} map
- * @returns {Array<{id: string, name: string, balance: number, type: string, asOf: ?string}>}
+ * name; balances in whole rupees (#74), unreadable entries dropped; `asOf` null when not known. An entry that is not a
+ * bank book (ACC-LINES, D-103) adds `total` (signed), `opening` (signed), `openingDay`, `lineCount` and `person`; with
+ * lines its `balance` / `type` are the total's size and sign, and `asOf` is its last change's day (`accountLastDay`).
+ * @param {?Object<string, {name: *, balance: *, type?: string, asOf?: *, book?: *, at?: *, adj?: *, upi?: *, lines?: *}>} map
+ * @returns {Array<{id: string, name: string, balance: number, type: string, asOf: ?string, total?: number, opening?: number, openingDay?: ?string, lineCount?: number, person?: boolean}>}
  */
 export function accountsList(map) {
     if (!map || typeof map !== 'object') return [];
     return Object.entries(map)
-        .filter(([, a]) => a && typeof a === 'object' && String(a.name ?? '').trim())
-        .map(([id, a]) => ({
-            id, name: String(a.name).trim(), balance: Math.round(Number(a.balance) || 0),
-            type: a.type === 'liability' ? 'liability' : 'asset', asOf: accountAsOf(a.asOf),
-            ...(a.book === true && a.type !== 'liability' && accountAsOf(a.asOf)
-                ? { book: true, at: typeof a.at === 'number' ? a.at : null, adj: Array.isArray(a.adj) ? a.adj : [], ...(a.upi === true ? { upi: true } : {}) } : {})
-        }))
+        // ACC-LINES: lines saved offline onto an entry another phone removed meanwhile stay, with no name (`orphan`), to merge
+        .filter(([, a]) => a && typeof a === 'object' && (String(a.name ?? '').trim() || (a.book !== true && Array.isArray(a.lines) && a.lines.length)))
+        .map(([id, a]) => {
+            const book = a.book === true && a.type !== 'liability' && accountAsOf(a.asOf);
+            const base = {
+                id, name: String(a.name ?? '').trim(), balance: Math.round(Number(a.balance) || 0),
+                type: a.type === 'liability' ? 'liability' : 'asset', asOf: accountAsOf(a.asOf)
+            };
+            if (book) return { ...base, book: true, at: typeof a.at === 'number' ? a.at : null, adj: Array.isArray(a.adj) ? a.adj : [], ...(a.upi === true ? { upi: true } : {}) };
+            // ACC-LINES (D-103): the opening (balance, type, asOf as stored) plus the lines; balance / type are the result
+            const lines = accountLines(a.lines);
+            const total = accountBalance(a);
+            return {
+                ...base, ...(lines.length ? { balance: Math.abs(total), type: total < 0 ? 'liability' : 'asset' } : {}),
+                total, opening: accountOpening(a), openingDay: base.asOf, asOf: accountLastDay(a), lineCount: lines.length, person: isPersonAccount(a),
+                ...(base.name ? {} : { orphan: true })
+            };
+        })
         .sort((x, y) => x.name.localeCompare(y.name) || x.id.localeCompare(y.id));
 }
 

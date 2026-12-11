@@ -12345,6 +12345,11 @@ div.ins-wide,
 .bank-book .num { white-space: nowrap; }
 .bank-book .row-meta { display: block; }
 .bank-book tbody tr[role="button"] { cursor: pointer; }
+/* Other money history (D-103): the money buttons and ⋯ on one wrapping line */
+.acc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-block: var(--sp-2); }
+.acc-more > summary { list-style: none; }
+.acc-more > summary::-webkit-details-marker { display: none; }
+.acc-more[open] { flex-basis: 100%; }
 .ins-tick-first { text-anchor: start; }
 .ins-tick-last { text-anchor: end; }
 

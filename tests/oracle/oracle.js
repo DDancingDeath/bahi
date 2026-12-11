@@ -702,15 +702,24 @@ export function drawerNow(data, sessions, now, load = 'ready') {
 
 /**
  * M15 "other accounts" term (#74): the shared list in settings/accounts (the same on
- * every phone), each balance in whole rupees, liabilities negative.
- * @param {?Object<string, {balance: *, type?: string}>} map settings/accounts `accounts`
+ * every phone), each balance in whole rupees, liabilities negative. An entry's history
+ * (D-103, ACC-LINES): each line with a real day and a whole amount `a` (signed) adds to it.
+ * @param {?Object<string, {balance: *, type?: string, lines?: *}>} map settings/accounts `accounts`
  */
 export function otherAccounts(map) {
     let total = 0;
     for (const a of Object.values(map || {})) {
-        if (!a || !String(a.name ?? '').trim()) continue;
+        if (!a || typeof a !== 'object') continue;
+        if (!String(a.name ?? '').trim() && !(a.book !== true && Array.isArray(a.lines) && a.lines.length)) continue;
         const b = Math.round(n(a.balance));
         total += a.type === 'liability' ? -b : b;
+        if (a.book === true && a.type !== 'liability') continue;
+        for (const l of Array.isArray(a.lines) ? a.lines : []) {
+            if (!l || typeof l.d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(l.d.trim())) continue;
+            if (typeof l.a !== 'number' && typeof l.a !== 'string') continue;
+            if (l.a === '' || !Number.isFinite(Number(l.a))) continue;
+            total += Math.round(Number(l.a));
+        }
     }
     return total;
 }
