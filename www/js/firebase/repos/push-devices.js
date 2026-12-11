@@ -20,13 +20,14 @@ export function savePushDevice(uid, id, doc) {
 }
 
 /**
- * Whether the device doc is there (the test panel's status; one read).
+ * Whether the device doc is there (the test panel's status, the daily check; one read).
  * @param {string} uid
  * @param {string} id
+ * @param {{server?: boolean}} [opts] - server: never the phone's cached copy
  * @returns {Promise<?{updatedAt: ?number}>} null when missing
  */
-export async function readPushDeviceDoc(uid, id) {
-    const snap = await deviceRef(uid, id).get();
+export async function readPushDeviceDoc(uid, id, { server = false } = {}) {
+    const snap = await (server ? deviceRef(uid, id).get({ source: 'server' }) : deviceRef(uid, id).get());
     if (!snap.exists) return null;
     const at = snap.data()?.updatedAt;
     return { updatedAt: at?.toMillis ? at.toMillis() : null };

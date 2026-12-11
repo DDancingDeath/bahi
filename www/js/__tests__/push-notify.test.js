@@ -39,7 +39,7 @@ describe('device doc (utils/push-device.js)', () => {
 
     test('copies the master switch and every kind switch, and the language', () => {
         const doc = pushDeviceDoc({ token: 't', platform: 'android', prefs: prefs({ on: true, cashClose: false }), lang: 'hi' });
-        expect(doc).toEqual({ token: 't', platform: 'android', on: true, kinds: { backup: true, billsDue: true, cashClose: false, cashOpen: true, item: true, rate: true, rent: false, role: true, todo: true, udhaar: true }, lang: 'hi' });
+        expect(doc).toEqual({ token: 't', platform: 'android', on: true, kinds: { backup: true, bigBill: true, billsDue: true, cashClose: false, cashOpen: true, item: true, rate: true, rent: false, role: true, todo: true, udhaar: true }, lang: 'hi' });
         expect(pushDeviceDoc({ token: 't', platform: 'web', prefs: prefs(), lang: 'xx' }).lang).toBe('en');
     });
 
@@ -146,6 +146,34 @@ describe('Android app (@capacitor-firebase/messaging, mocked)', () => {
         expect(savePushDevice.mock.calls[1][2].kinds.rate).toBe(false);
         expect(PushNotify.handlesBell('u1')).toBe(true);
         expect(PushNotify.handlesBell('u2')).toBe(false);
+    });
+
+    test('D-101: once a day it looks whether the doc is still on the server, and writes it again when it went', async () => {
+        messagingPlugin();
+        const t0 = Date.parse('2026-12-11T04:00:00Z');
+        const now = jest.spyOn(Date, 'now').mockReturnValue(t0);
+        readPushDeviceDoc.mockClear();
+        await PushNotify.sync('u1', prefs(), 'en');
+        expect(savePushDevice).toHaveBeenCalledTimes(1);
+        // same day: no read
+        now.mockReturnValue(t0 + 60 * 60 * 1000);
+        await PushNotify.sync('u1', prefs(), 'en');
+        expect(readPushDeviceDoc).not.toHaveBeenCalled();
+        // next day, still there: one read, no write
+        now.mockReturnValue(t0 + 25 * 60 * 60 * 1000);
+        await PushNotify.sync('u1', prefs(), 'en');
+        expect(readPushDeviceDoc).toHaveBeenCalledWith('u1', await pushDeviceId('fcm-1'), { server: true });
+        expect(savePushDevice).toHaveBeenCalledTimes(1);
+        // a day later it was deleted (say the sender dropped the token): written again
+        now.mockReturnValue(t0 + 50 * 60 * 60 * 1000);
+        readPushDeviceDoc.mockResolvedValueOnce(null);
+        await PushNotify.sync('u1', prefs(), 'en');
+        expect(savePushDevice).toHaveBeenCalledTimes(2);
+        // offline check: nothing written, nothing lost
+        now.mockReturnValue(t0 + 80 * 60 * 60 * 1000);
+        readPushDeviceDoc.mockRejectedValueOnce(new Error('offline'));
+        await PushNotify.sync('u1', prefs(), 'en');
+        expect(savePushDevice).toHaveBeenCalledTimes(2);
     });
 
     test('phone notifications off: the doc goes, the token stays', async () => {

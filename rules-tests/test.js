@@ -1143,17 +1143,20 @@ function defineSuite(prefix) {
         await assertSucceeds(as('legacyOwner').collection(users).get());
     });
 
-    t('settings/team (names and roles, #87): the owner writes it; managers read it, members never', async () => {
+    t('settings/team (names and roles, #87): the owner writes it; every approved shop person reads it (D-101: a member\'s phone sends cash and big bill notes)', async () => {
         const settings = `${prefix}settings`;
-        const team = { people: { staff1: { name: 'S', role: 'staff' } }, updatedAt: 1 };
+        const team = { people: { staff1: { name: 'S', role: 'staff' }, manager1: { name: 'M', role: 'manager', aadhat: true } }, updatedAt: 1 };
         await assertFails(as('manager1').collection(settings).doc('team').set(team));
         await assertFails(as('staff1').collection(settings).doc('team').set(team));
         await assertSucceeds(as('legacyOwner').collection(settings).doc('team').set(team));
         await assertSucceeds(as('manager1').collection(settings).doc('team').get());
         await assertSucceeds(as('legacyOwner').collection(settings).doc('team').get());
-        await assertFails(as('staff1').collection(settings).doc('team').get());
+        await assertSucceeds(as('staff1').collection(settings).doc('team').get());
+        await assertSucceeds(as('legacyStaff').collection(settings).doc('team').get());
         await assertFails(as('pending1').collection(settings).doc('team').get());
         await assertFails(as('rentOnly').collection(settings).doc('team').get());
+        await assertFails(as('staff1').collection(settings).doc('other').get());
+        await assertFails(as('staff1').collection(settings).get());
         await assertFails(as('manager1').collection(settings).doc('other').get());
         await assertFails(as('manager1').collection(settings).get());
     });
@@ -4211,9 +4214,9 @@ function defineReadMatrix(prefix) {
         get: (db) => db.collection(c('users')).doc('legacyStaff').get(), getAllowed: ['owner', 'legacyMember'],
         list: (db) => db.collection(c('users')).get(), listAllowed: OWNER
     });
-    add('settings/team (#87)', {
+    add('settings/team (#87; members since D-101)', {
         seed: [[`${c('settings')}/team`, { people: {} }]],
-        get: (db) => db.collection(c('settings')).doc('team').get(), getAllowed: MANAGERS,
+        get: (db) => db.collection(c('settings')).doc('team').get(), getAllowed: APPROVED,
         list: (db) => db.collection(c('settings')).get(), listAllowed: OWNER
     });
     add('users: preferences', {

@@ -809,9 +809,9 @@ See B-APP-002 to B-APP-004.
 ## Settings › Notifications
 
 ### B-ACC-126 Notifications group
-- **Behavior:** Settings › **Notifications** is its own row, right after Bottom bar (it was a card in Help & about). This phone only: **Phone notifications** (on by default; the first start after sign-in asks the phone once, B-APP-136), "Updates from others" (Rate changes, Item edits, Cash opened, Cash closed, Bills due; role changes always come), then for the owner only the shop-wide **Big bill** amount and switch and "Big bill: managers too" (B-APP-138), "Reminders" (To do, Dues summary, Rent due, Backup check — each only for roles that get it; all on by default) with "Daily summary time" (09:30) in that list. **Send test notification**, or for owners and managers the **Test notifications** panel. Hints are behind ⓘ. Details: B-APP-076 to B-APP-083, B-APP-136, B-APP-138, docs/notifications.md.
+- **Behavior:** Settings › **Notifications** is its own row, right after Bottom bar (it was a card in Help & about). This phone only: **Phone notifications** (on by default; the first start after sign-in asks the phone once, B-APP-136), "Updates from others" (Rate changes, Item edits, Cash opened, Cash closed, Bills due, Big bills; role changes always come), then for the owner only the shop-wide **Big bill** amount and switch (B-APP-138), "Reminders" (To do, Dues summary, Rent due, Backup check — each only for roles that get it; all on by default) with "Daily summary time" (09:30) in that list. **Send test notification**, or for owners and managers the **Test notifications** panel. Hints are behind ⓘ. Details: B-APP-076 to B-APP-083, B-APP-136, B-APP-138, docs/notifications.md.
 - **Who:** everyone; rows per role.
-- **Status:** `Decided` (D-024, D-036 for push and bills due; D-088 / #663 own row, on by default; D-087 / #662 Big bill)
+- **Status:** `Decided` (D-024, D-036 for push and bills due; D-088 / #663 own row, on by default; D-087 / #662 Big bill; D-101 Big bills switch, no "managers too")
 - **Source:** #663, #662, `www/templates/settings.html` (#settingsNotifications), `www/js/modules/phone-notify.js` (renderSettings), `www/js/utils/phone-reminders.js` (DEFAULT_SUMMARY_TIME, notifyPrefs).
 
 ## Settings › Updates

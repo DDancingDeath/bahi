@@ -11,7 +11,7 @@ import { safeSetItem } from '../utils/storage-full.js';
 import { savePushDevice, deletePushDevice, readPushDeviceDoc } from '../firebase/repos/push-devices.js';
 import { getWebPushToken, deleteWebPushToken } from '../firebase/web-push.js';
 import {
-    PUSH_DEVICE_KEY, pushDeviceId, pushDeviceDoc, pushDeviceSig, pushDeviceStale, readPushDevice
+    PUSH_DEVICE_KEY, pushDeviceId, pushDeviceDoc, pushDeviceSig, pushDeviceStale, pushDeviceCheckDue, readPushDevice
 } from '../utils/push-device.js';
 
 const FORGET_WAIT_MS = 3000;
@@ -146,7 +146,16 @@ export const PushNotify = {
         const sig = pushDeviceSig(uid, id, doc);
         const now = Date.now();
         const last = readPushDevice(store());
-        if (!pushDeviceStale(last, sig, now)) return;
+        if (!pushDeviceStale(last, sig, now)) {
+            if (!last || !pushDeviceCheckDue(last, now)) return;
+            // The doc may have gone since the last write (D-101): look once a day, write it again when missing
+            let present;
+            try { present = !!(await readPushDeviceDoc(uid, id, { server: true })); } catch (_) { return; }
+            if (present) {
+                safeSetItem(PUSH_DEVICE_KEY, JSON.stringify({ ...last, checkedAt: now }));
+                return;
+            }
+        }
         if (last && last.id !== id) await deletePushDevice(last.uid, last.id).catch(() => {});
         await savePushDevice(uid, id, doc);
         safeSetItem(PUSH_DEVICE_KEY, JSON.stringify({ uid, id, sig, at: now, on: true }));

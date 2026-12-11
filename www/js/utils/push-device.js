@@ -10,6 +10,8 @@
 export const PUSH_DEVICE_KEY = 'happa.pushDevice';
 /** A device doc is written again after this long, so it never looks abandoned. */
 export const PUSH_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
+/** How often a phone looks whether its device doc is still on the server (one read). */
+export const PUSH_CHECK_MS = 24 * 60 * 60 * 1000;
 const ID_CHARS = 40;
 
 /**
@@ -45,6 +47,19 @@ export function pushDeviceDoc({ token, platform, prefs, lang }) {
  * @returns {string}
  */
 export const pushDeviceSig = (uid, id, doc) => JSON.stringify([uid, id, doc.platform, doc.on, doc.kinds, doc.lang]);
+
+/**
+ * Look on the server whether the doc is still there? Once a day: the phone keeps its last write for a week,
+ * but the doc can go meanwhile (the push sender deletes a token FCM refused, or a sign-out elsewhere), and
+ * then nothing is pushed to this phone until the week is over (D-101).
+ * @param {?{at?: number, checkedAt?: number}} saved
+ * @param {number} nowMs
+ * @returns {boolean}
+ */
+export function pushDeviceCheckDue(saved, nowMs) {
+    const at = Number(saved?.checkedAt || saved?.at) || 0;
+    return nowMs - at > PUSH_CHECK_MS || at > nowMs;
+}
 
 /**
  * Write the doc now? Yes for another person, token or choice, or when the last write is old.

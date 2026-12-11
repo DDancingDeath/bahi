@@ -8,7 +8,7 @@
 
 import { AppState } from '../../utils/state.js';
 import { getDb, col } from '../db.js';
-import { planNotificationDocs, newEventId, cashEventId, testNotificationDocs, billDueDocs } from '../../utils/notification-format.js';
+import { planNotificationDocs, newEventId, cashEventId, testNotificationDocs, billDueDocs, notifyRecipients } from '../../utils/notification-format.js';
 import { isPermissionDenied } from '../../utils/record-permissions.js';
 import { getUsersForNotifications } from './user-profiles.js';
 import { triggerPush } from '../push-trigger.js';
@@ -17,17 +17,18 @@ import { BIG_BILL_KINDS, bigBillDocs, bigBillSettings, crossesBigBill, mayBeBigB
 import { billTotal } from '../../utils/money.js';
 
 /**
- * Writes planned notification docs ({id, data}) with batched writes. Doc ids
- * are per event + recipient, so re-sending an event never duplicates it.
+ * Writes planned notification docs ({id, data}) one by one, so a refused doc (say a recipient whose role
+ * just changed) never holds back the others, as one batch did. Doc ids are per event + recipient, so
+ * re-sending an event never duplicates it.
+ * @returns {Promise<number>} docs written; rejects with the first error when none was
  */
-const writeNotificationDocs = async (docs) => {
-    const db = getDb();
-    const ref = db.collection(col('notifications'));
-    for (let i = 0; i < docs.length; i += 450) {
-        const batch = db.batch();
-        docs.slice(i, i + 450).forEach(({ id, data }) => batch.set(ref.doc(id), data));
-        await batch.commit();
-    }
+const writeEach = async (docs) => {
+    const ref = getDb().collection(col('notifications'));
+    const results = await Promise.allSettled(docs.map(({ id, data }) => ref.doc(id).set(data)));
+    const written = results.filter(x => x.status === 'fulfilled').length;
+    const refused = results.find(x => x.status === 'rejected');
+    if (!written && refused) throw /** @type {PromiseRejectedResult} */ (refused).reason;
+    return written;
 };
 
 const notificationFromDoc = (doc) => {
@@ -36,10 +37,10 @@ const notificationFromDoc = (doc) => {
 };
 
 /**
- * Big bill (D-087): after a bill is saved (new, or an edit from `prevTotal`), notifies the owners, and the
- * managers when the owner chose them, once per bill (a stable event id; the rules refuse a second write
- * of the same doc), never the person who saved it. Uses settings/app.bigBill as stored now (one read, only
- * for a bill that could qualify). Never rejects.
+ * Big bill (D-087, recipients D-101): after a bill is saved (new, or an edit from `prevTotal`), notifies the
+ * owners and the managers who see that kind's rates, once per bill (a stable event id; the rules refuse a
+ * second write of the same doc), never the person who saved it. Uses settings/app.bigBill as stored now (one
+ * read, only for a bill that could qualify). Never rejects.
  * @param {string} collKey - 'purchases' | 'retailSales' | 'wholesaleSales'
  * @param {Object} bill - the saved bill
  * @param {?number} [prevTotal] - its stored total before an edit; null for a new bill
@@ -52,15 +53,14 @@ export async function notifyBigBill(collKey, bill, prevTotal = null, { readSetti
         if (!uid || !BIG_BILL_KINDS[collKey] || !mayBeBigBill(bill, prevTotal)) return 0;
         const settings = bigBillSettings(await readSetting());
         if (!crossesBigBill(billTotal(bill), prevTotal, settings)) return 0;
-        const recipients = await getUsersForNotifications();
+        const recipientIds = notifyRecipients({ type: 'bigBill', collKey }, await getUsersForNotifications(),
+            { actorUid: uid, roleAccess: AppState.settings?.roleAccess });
         const docs = bigBillDocs({
-            collKey, bill, recipients, settings, actor: { uid, name: AppState.userName || '' },
+            collKey, bill, recipientIds, actor: { uid, name: AppState.userName || '' },
             stamps: { read: false, timestamp: firebase.firestore.FieldValue.serverTimestamp() }
         });
         if (!docs.length) return 0;
-        const ref = getDb().collection(col('notifications'));
-        const results = await Promise.allSettled(docs.map(({ id, data }) => ref.doc(id).set(data)));
-        const written = results.filter(x => x.status === 'fulfilled').length;
+        const written = await writeEach(docs);
         if (written) triggerPush(docs[0].data.eventKey);
         return written;
     } catch (error) {
@@ -85,17 +85,13 @@ export const notificationMethods = {
             read: false,
             timestamp: firebase.firestore.FieldValue.serverTimestamp()
         });
-        if (docs.length) {
-            await writeNotificationDocs(docs);
-            triggerPush(eventId);
-        }
+        if (docs.length && await writeEach(docs)) triggerPush(eventId);
         return docs.length;
     },
 
     /**
-     * Notifies users about item rate changes (one event per rate type).
-     * Wholesale rates are only visible to owners/managers, so only they hear
-     * about wholesale changes. Never rejects.
+     * Notifies users about item rate changes (one event per rate type): the owners, and the managers and
+     * members with Aadhat on who see that kind's rates (D-101; notifyRecipients). Never rejects.
      * @param {Object} item - the saved item
      * @param {Array<{rateType: string, oldRate: *, newRate: *}>} changes
      * @param {string} [eventPrefix] - stable id prefix for this save
@@ -105,12 +101,10 @@ export const notificationMethods = {
         try {
             if (!changes?.length) return;
             const users = await getUsersForNotifications();
+            const opts = { actorUid: AppState.currentUser?.uid || '', roleAccess: AppState.settings?.roleAccess };
             const labels = { purchase: 'Purchase', sale: 'Sale', wholesale: 'Wholesale' };
             for (const ch of changes) {
-                const recipients = ch.rateType === 'wholesale'
-                    ? users.filter(u => u.role === 'owner' || u.role === 'manager')
-                    : users;
-                await this.sendNotification(`${eventPrefix}-${ch.rateType}`, recipients.map(u => u.id), {
+                await this.sendNotification(`${eventPrefix}-${ch.rateType}`, notifyRecipients({ type: 'rate', rateType: ch.rateType }, users, opts), {
                     type: 'rate_change',
                     itemId: item.id || null,
                     itemName: item.name || '',
@@ -169,16 +163,16 @@ export const notificationMethods = {
     },
 
     /**
-     * Tells owners and managers that the cash drawer was opened or closed (the actor is left out).
-     * One event id per transition (cashEventId). Never rejects.
+     * Tells the owners and the managers with Aadhat on that the cash drawer was opened or closed (D-101; the
+     * actor is left out). One event id per transition (cashEventId). Never rejects.
      * @param {'open'|'close'} kind
      * @param {Object} session - the opened / closed session
      * @returns {Promise<void>}
      */
     async notifyCash(kind, session) {
         try {
-            const users = await getUsersForNotifications();
-            const ids = users.filter(u => u.role === 'owner' || u.role === 'manager').map(u => u.id);
+            const ids = notifyRecipients({ type: 'cash' }, await getUsersForNotifications(),
+                { actorUid: AppState.currentUser?.uid || '', roleAccess: AppState.settings?.roleAccess });
             const closing = kind === 'close';
             await this.sendNotification(cashEventId(kind, session), ids, {
                 type: closing ? 'cash_close' : 'cash_open',
@@ -245,7 +239,7 @@ export const notificationMethods = {
         const docs = testNotificationDocs(eventId, recipientIds, {
             uid: AppState.currentUser?.uid || '', name: AppState.userName || ''
         }, { read: false, timestamp: firebase.firestore.FieldValue.serverTimestamp() });
-        if (docs.length) await writeNotificationDocs(docs);
+        if (docs.length) await writeEach(docs);
         return { eventId, count: docs.length };
     },
 

@@ -119,8 +119,9 @@ describe('who gets what', () => {
         expect(PushCore.routeOf({ ...bill, billId: '../x' })).toBe('bell');
     });
 
-    test('big bill (D-087): no switch of its own; one opens that bill', () => {
+    test('big bill (D-087; its own switch since D-101, unset = on): one opens that bill', () => {
         expect(PushCore.wants({ ...on, kinds: { billsDue: false, rate: false } }, 'big_bill')).toBe(true);
+        expect(PushCore.wants({ ...on, kinds: { bigBill: false } }, 'big_bill')).toBe(false);
         const big = { type: 'big_bill', userId: 'u1', billId: 'b9', kind: 'wholesaleSales', billNo: 'W20261210-004', party: 'Ramesh', amount: 52000, changedBy: 'Sita', timestamp: '2026-12-11T04:00:00Z' };
         const devices = { u1: [device('u1', 'h1', { token: 'A', platform: 'android', on: true, lang: 'en', kinds: {} })] };
         const [android] = PushCore.planSends([notif('bb_u1', big)], devices, P);
