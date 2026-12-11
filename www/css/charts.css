@@ -151,6 +151,7 @@
 /* Retail sale open: the dialog's primary takes the sale colour */
 body:has(.tab.sale-theme.active) .dialog-actions > .btn-primary {
   background-color: var(--btn-sale-bg);
+  --btn-primary-image: none;
   color: var(--btn-sale-ink);
 }
 

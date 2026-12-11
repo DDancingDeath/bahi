@@ -104,7 +104,7 @@ const PAIRS = [
     ['info', 'surface'], ['info', 'info-soft@surface'],
     ['on-caution-soft', 'caution-soft@surface'], ['toast-ink', 'toast-bg'],
     // The chosen segment's words on its fill
-    ['seg-on-ink', 'seg-on@seg-track'],
+    ['seg-on-fill-ink', 'seg-on@seg-track'],
     // The same ink marks the chosen underline tab (on the page or a panel) and the chosen chip
     ['seg-on-ink', 'bg'], ['seg-on-ink', 'surface'], ['seg-on-ink', 'accent-soft@surface'],
     // The sign-in header
@@ -145,7 +145,29 @@ describe.each(Object.keys(TOKENS))('%s', (name) => {
     // WCAG 1.4.11 (U-16): what shows a control's edge, the chosen segment and the focus ring is 3:1 on what is behind it
     test.each(EDGES)('%s on %s is at least 3:1', (fg, bg) => {
         const bgc = colour(t, bg);
+        // A chosen segment with no edge (Aadhat's gradient) shows by its fill instead: the fill at 3:1 on the track
+        if (fg === 'seg-on-line' && bg === 'seg-on@seg-track' && /^(none|0 0 #0000)$/.test(String(resolve(t, t['--seg-on-ring'])).trim())) {
+            expect(Number(ratio(bgc, colour(t, 'seg-track')).toFixed(2))).toBeGreaterThanOrEqual(3);
+            return;
+        }
         expect(Number(ratio(colour(t, `${fg}@${bg.split('@')[0]}`), bgc).toFixed(2))).toBeGreaterThanOrEqual(3);
+    });
+
+    // Text on a fill a theme may paint as a gradient (D-106: Aadhat's app bar, main button, chosen segment): 4.5:1 on each of its colours
+    test.each([
+        ['appbar-ink', 'appbar-bg'], ['appbar-ink-2', 'appbar-bg'],
+        ['btn-primary-ink', 'btn-primary-image'], ['seg-on-fill-ink', 'seg-on-image'],
+    ])('%s on every colour of %s is at least 4.5:1', (fg, fill) => {
+        const value = String(resolve(t, t[`--${fill}`])).trim();
+        if (value === 'none') return;
+        const stops = [...value.matchAll(/#[0-9a-f]{6}\b|rgba?\([^)]+\)/gi)].map((m) => rgba(m[0]));
+        expect(stops.length).toBeGreaterThan(0);
+        const ink = colour(t, fg);
+        for (const stop of stops) expect(Number(ratio(ink, stop[3] < 1 ? over(stop, colour(t, 'bg')) : stop).toFixed(2))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    test('the browser / status bar colour is a #rrggbb hex', () => {
+        expect(String(resolve(t, t['--status-bar'])).trim()).toMatch(/^#[0-9a-f]{6}$/i);
     });
 
     test.each(['bg', 'surface', 'surface-2', 'panel-bg'])('the focus ring on %s is at least 3:1', (bg) => {

@@ -123,6 +123,20 @@ test('a saved 4.6 theme is kept (Glass, Material, Fluent; Cyberpunk is always da
     }
 });
 
+test('a theme\'s --status-bar colour wins over the page colour (Aadhat, D-106)', () => {
+    const root = document.documentElement.style;
+    root.setProperty('--bg', '#f3f4f6');
+    root.setProperty('--status-bar', '#5a67d8');
+    try {
+        ThemeManager.apply({ theme: 'aadhat', appearance: 'light' });
+        expect(document.querySelector('meta[name="theme-color"]').getAttribute('content')).toBe('#5a67d8');
+        expect(localStorage.getItem(THEME_KEYS.barLight)).toBe('#5a67d8');
+    } finally {
+        root.removeProperty('--bg');
+        root.removeProperty('--status-bar');
+    }
+});
+
 test('the browser bar takes the page colour and caches it for the boot script', () => {
     document.documentElement.style.setProperty('--bg', '#0d0d10');
     try {

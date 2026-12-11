@@ -102,7 +102,10 @@ export const ThemeManager = {
         root.setAttribute('data-theme', th.id);
         root.setAttribute('data-appearance', choice);
         root.setAttribute('data-mode', mode);
-        const bar = getComputedStyle(root).getPropertyValue('--bg').trim();
+        const style = getComputedStyle(root);
+        // The theme's status-bar colour (Aadhat: its gradient's start), else the page colour
+        const statusBar = style.getPropertyValue('--status-bar').trim();
+        const bar = BAR_COLOUR.test(statusBar) ? statusBar : style.getPropertyValue('--bg').trim();
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta && BAR_COLOUR.test(bar)) meta.setAttribute('content', bar);
         const state = { theme: th.id, appearance: choice, mode, kind: th.kind, bar, previewing: this.previewing };

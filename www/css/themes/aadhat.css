@@ -1,6 +1,7 @@
-/* Aadhat (D-105): the old Aadhat Management App's look (its www/css/variables.css): indigo #667eea to purple
-   #764ba2, gray page, white cards with a soft shadow and 16 px corners, and its dark mode. Its accents are
-   darkened where white text needs 4.5:1. Screen-only, so print stays Modern. */
+/* Aadhat (D-105, D-106): the old Aadhat Management App's look (its www/css/variables.css): the indigo to purple
+   gradient on the app bar, the main button and the chosen segment (its #667eea starts at #5a67d8, so white text keeps
+   4.5:1), a gradient tab underline, gray page, white 16 px cards with a soft shadow, and its dark mode (a darker
+   gradient). Screen-only, so print stays Modern. */
 @media screen {
   [data-theme="aadhat"] {
     --r-panel: 16px;
@@ -40,7 +41,17 @@
     --info-soft: #dbeafe;
     --panel-border: #e5e7eb;
     --panel-shadow: 0 4px 6px rgba(0, 0, 0, 0.07), 0 2px 4px rgba(0, 0, 0, 0.06);
-    --seg-on: #ffffff;
+    --aadhat-grad: linear-gradient(135deg, #5a67d8 0%, #764ba2 100%);
+    --appbar-bg: var(--aadhat-grad);
+    --appbar-ink: #ffffff;
+    --appbar-ink-2: #ffffff;
+    --status-bar: #5a67d8;
+    --btn-primary-image: var(--aadhat-grad);
+    --seg-on: #5a67d8;
+    --seg-on-image: var(--aadhat-grad);
+    --seg-on-fill-ink: #ffffff;
+    --seg-on-ring: 0 0 #0000;
+    --tab-on-image: linear-gradient(90deg, #5a67d8, #764ba2) 1;
   }
 
   [data-theme="aadhat"][data-mode="dark"] {
@@ -81,6 +92,15 @@
     --panel-shadow: 0 4px 6px rgba(0, 0, 0, 0.25), 0 2px 4px rgba(0, 0, 0, 0.2);
     --input-bg: #374151;
     --seg-on: #374151;
+    --aadhat-grad: linear-gradient(135deg, #3b4199 0%, #4c2d72 100%);
+    --appbar-bg: var(--aadhat-grad);
+    --appbar-ink: #ffffff;
+    --appbar-ink-2: #ffffff;
+    --status-bar: #3b4199;
+    --btn-primary-bg: #3b4199;
+    --btn-primary-ink: #ffffff;
+    --btn-primary-image: var(--aadhat-grad);
+    --tab-on-image: linear-gradient(90deg, #818cf8, #a78bfa) 1;
     --toast-bg: #374151;
     --toast-ink: #f9fafb;
   }

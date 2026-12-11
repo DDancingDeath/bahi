@@ -24,7 +24,7 @@ layer-2 tokens. Nothing else changes per theme.
 | Layer | What | Tokens | Set by |
 |---|---|---|---|
 | **1. Semantic** | Colours by meaning, elevation, focus | `--bg`, `--surface`, `--surface-2`, `--surface-3`, `--line`, `--line-strong`, `--line-control` (field, button and chip edges, 3:1), `--ink`, `--ink-2`, `--ink-3`, `--ink-placeholder`, `--scrim`; `--accent`, `--accent-hover`, `--accent-strong`, `--accent-text`, `--accent-soft`, `--accent-line`; `--mode-sale`, `--mode-wholesale`, `--mode-rentals` (+ `-soft`); `--positive`, `--negative`, `--warning`, `--info` (+ `-soft`, `-line`), `--negative-fill`, `--warning-dot`, `--caution-soft`; the **inks** `--on-accent`, `--on-accent-strong`, `--on-mode-sale`, `--on-mode-wholesale`, `--on-caution-soft`; `--e1`…`--e3`, `--highlight`, `--focus`, `--state-hover` | every theme (a light block, and a dark block unless it is always dark) |
-| **2. Component** | Shape and type roles (declared beside layer 1, on `:root, [data-theme]`); materials and button inks derived from layer 1 (on `:root, [data-theme], [data-mode]`) | `--r-2xs`, `--r-xs`, `--r-sm`, `--r-control`, `--r-md` (control + 2px), `--r-panel`, `--r-lg` (panel + 2px), `--r-chip`, `--r-sheet`, `--r-full`, `--r-round` (50%), `--rule-style`; `--font-ui`, `--font-display`, `--font-num`, `--font-hero`, `--w-regular`, `--w-strong`, `--w-display`, `--tracking-display`, `--title-style`, `--hero-nums`; `--page-bg`, `--panel-bg`, `--panel-border`, `--panel-shadow`, `--input-bg`, `--input-border`, `--bar-bg`, `--bar-border`, `--nav-icon-bg`, `--nav-on-bg` / `--nav-on-icon` / `--nav-on-ink` (the phone tab bar), `--seg-track`, `--seg-on`, `--seg-on-line` / `--seg-on-ink` / `--seg-on-ring` (the chosen segment's 2 px edge and ink), `--focus-ring` (the colour of `--focus`), `--table-rule`, `--btn-primary-bg`, `--btn-primary-ink`, `--btn-primary-shadow`, `--btn-sale-bg`, `--btn-sale-ink`, `--btn-danger-bg`, `--btn-danger-ink`, `--toast-bg`, `--toast-ink`, `--toast-pos/-neg/-warn/-info`, `--preview-apply-line`, `--mode-purchase` | defaults in `variables.css`; a theme overrides only what makes it different |
+| **2. Component** | Shape and type roles (declared beside layer 1, on `:root, [data-theme]`); materials and button inks derived from layer 1 (on `:root, [data-theme], [data-mode]`) | `--r-2xs`, `--r-xs`, `--r-sm`, `--r-control`, `--r-md` (control + 2px), `--r-panel`, `--r-lg` (panel + 2px), `--r-chip`, `--r-sheet`, `--r-full`, `--r-round` (50%), `--rule-style`; `--font-ui`, `--font-display`, `--font-num`, `--font-hero`, `--w-regular`, `--w-strong`, `--w-display`, `--tracking-display`, `--title-style`, `--hero-nums`; `--page-bg`, `--panel-bg`, `--panel-border`, `--panel-shadow`, `--input-bg`, `--input-border`, `--bar-bg`, `--bar-border`, `--nav-icon-bg`, `--nav-on-bg` / `--nav-on-icon` / `--nav-on-ink` (the phone tab bar), `--appbar-bg` / `--appbar-ink` / `--appbar-ink-2`, `--status-bar`, `--btn-primary-image`, `--seg-on-image`, `--seg-on-fill-ink`, `--tab-on-image` (D-106), `--seg-track`, `--seg-on`, `--seg-on-line` / `--seg-on-ink` / `--seg-on-ring` (the chosen segment's 2 px edge and ink), `--focus-ring` (the colour of `--focus`), `--table-rule`, `--btn-primary-bg`, `--btn-primary-ink`, `--btn-primary-shadow`, `--btn-sale-bg`, `--btn-sale-ink`, `--btn-danger-bg`, `--btn-danger-ink`, `--toast-bg`, `--toast-ink`, `--toast-pos/-neg/-warn/-info`, `--preview-apply-line`, `--mode-purchase` | defaults in `variables.css`; a theme overrides only what makes it different |
 | **3. Components** | `.btn`, `.field`, `.seg`, `.panel`, `.row`, `.notice` … (§3) | read tokens, never raw colours | base CSS only |
 
 **Not per theme** (on `:root`): the type scale `--fs-caption|sm|body|lead|title|display|hero` (plus `--fs-input`, a fixed 16px for text fields so iOS does not zoom on focus, and `--fs-label`, 14px for floating field labels, the #68 minimum),
@@ -81,6 +81,14 @@ derived colour token goes in that block too.
   with a soft shadow, its dark mode), darkened where white text needs 4.5:1. Mist (after Orbix Studio's Zenvest), Calm (after Orbix
   Studio's Personal Finance app) and Navy (after Koushik Sarkar's Fintech app) take only colours and corner sizes from those designs,
   no artwork. Themes have no blur (tokens only), so frosted panels are solid colours.
+- **Gradient fills (D-106).** A theme may paint gradients through tokens whose defaults change nothing: `--appbar-bg` /
+  `--appbar-ink` / `--appbar-ink-2` (the phone app bar; defaults `--bg`, `--ink`, `--ink-3`), `--btn-primary-image` (over
+  `--btn-primary-bg`, kept under the hover veil; Retail sale's green button drops it), `--seg-on-image` with `--seg-on-fill-ink`
+  (the chosen segment; default `none` and `--seg-on-ink`) and `--tab-on-image` (a `border-image` for the chosen tab's underline).
+  `--status-bar` (default `--bg`, a `#rrggbb` hex) is the browser / Android status bar colour. Aadhat uses them for the old app's
+  indigo to purple: `#5a67d8` to `#764ba2` in light (the old `#667eea` start is 3.7:1 with white text, so it starts at its own
+  darker `#5a67d8`, 4.8:1), `#3b4199` to `#4c2d72` in dark; its chosen segment shows by the gradient fill (4.6:1 on the track),
+  so it has no edge (`--seg-on-ring: 0 0 #0000`). `theme-contrast.test.js` checks the ink on every colour of each gradient.
 - **Type roles.** Page, section and sheet titles read `--font-display` (section titles also `--title-style`);
   Billing's total and the action-bar figure read `--font-hero` and `--w-display` (figures keep lining digits; only Vintage's hero total takes old-style, `--hero-nums`); bill-table rows, list rows
   and payment rows read `--rule-style`; table headers `--table-rule`. Vintage, Classic and Premium set a serif
@@ -90,7 +98,7 @@ derived colour token goes in that block too.
   text stays Devanagari sans; only Latin text and digits take the serif.
 - The choice is per device (`happa.theme`, `happa.appearance`, `happa.themeKind`,
   `happa.bar.light|dark` in localStorage). No Firestore reads or writes. A saved theme this version doesn't know (after a rollback) is shown as Modern but kept, with its kind and bar colours; `happa.themeFallback` names it, so the boot script uses the Appearance choice instead of that stale kind.
-- The browser bar (`theme-color`) takes the theme's `--bg`, so `--bg` must be a `#rrggbb` hex.
+- The browser bar (`theme-color`) takes the theme's `--status-bar` (default `--bg`), so both must be a `#rrggbb` hex.
 
 ### Ink on fills
 

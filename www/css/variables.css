@@ -101,6 +101,16 @@
   --input-border: var(--line-control);
   --bar-bg: var(--surface);
   --bar-border: var(--line);
+  /* The phone app bar (a theme may paint a gradient there: Aadhat) and the browser / status bar colour (a #rrggbb hex) */
+  --appbar-bg: var(--bg);
+  --appbar-ink: var(--ink);
+  --appbar-ink-2: var(--ink-3);
+  --status-bar: var(--bg);
+  /* Gradients a theme may lay over the main button, the chosen segment and the chosen tab's underline (none here) */
+  --btn-primary-image: none;
+  --seg-on-image: none;
+  --seg-on-fill-ink: var(--seg-on-ink);
+  --tab-on-image: none;
   /* Phone tab bar: the round behind each icon, and the chosen page's round, icon and label */
   --nav-icon-bg: transparent;
   --nav-on-bg: var(--accent-soft);

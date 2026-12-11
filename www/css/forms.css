@@ -28,6 +28,7 @@
 .btn-primary {
   border-color: transparent;
   background-color: var(--btn-primary-bg);
+  background-image: var(--btn-primary-image);
   color: var(--btn-primary-ink);
   box-shadow: var(--btn-primary-shadow);
 }
@@ -92,6 +93,11 @@ summary.btn::-webkit-details-marker {
 /* Hover is a veil over any variant's colour, so mode colours (purchase / sale / cash) keep theirs */
 .btn:hover:not(:disabled) {
   background-image: linear-gradient(var(--state-hover), var(--state-hover));
+}
+
+/* A theme's gradient on the main button (Aadhat) stays under the veil */
+.btn-primary:hover:not(:disabled) {
+  background-image: linear-gradient(var(--state-hover), var(--state-hover)), var(--btn-primary-image);
 }
 
 .btn:active:not(:disabled) {
@@ -472,7 +478,8 @@ input[type="checkbox"].switch:focus-visible,
 .seg > [aria-pressed="true"],
 .seg > [aria-selected="true"] {
   background-color: var(--seg-on);
-  color: var(--seg-on-ink);
+  background-image: var(--seg-on-image);
+  color: var(--seg-on-fill-ink);
   box-shadow: var(--seg-on-ring), var(--e1);
 }
 
@@ -528,6 +535,7 @@ input[type="checkbox"].switch:focus-visible,
 .tabs > .on,
 .tabs > [aria-selected="true"] {
   border-bottom-color: var(--seg-on-line);
+  border-image: var(--tab-on-image);
   color: var(--seg-on-ink);
 }
 
