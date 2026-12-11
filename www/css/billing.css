@@ -800,6 +800,7 @@ label {
    screen gives both its mode's colour, Wholesale keeps Billing's indigo (its kind colour is the dot only, NEW-04, D-077) */
 .bill-sale .btn-primary {
   background-color: var(--btn-sale-bg);
+  --btn-primary-image: none;
   color: var(--btn-sale-ink);
 }
 

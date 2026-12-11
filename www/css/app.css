@@ -103,6 +103,16 @@
   --input-border: var(--line-control);
   --bar-bg: var(--surface);
   --bar-border: var(--line);
+  /* The phone app bar (a theme may paint a gradient there: Aadhat) and the browser / status bar colour (a #rrggbb hex) */
+  --appbar-bg: var(--bg);
+  --appbar-ink: var(--ink);
+  --appbar-ink-2: var(--ink-3);
+  --status-bar: var(--bg);
+  /* Gradients a theme may lay over the main button, the chosen segment and the chosen tab's underline (none here) */
+  --btn-primary-image: none;
+  --seg-on-image: none;
+  --seg-on-fill-ink: var(--seg-on-ink);
+  --tab-on-image: none;
   /* Phone tab bar: the round behind each icon, and the chosen page's round, icon and label */
   --nav-icon-bg: transparent;
   --nav-on-bg: var(--accent-soft);
@@ -1326,9 +1336,10 @@ input[inputmode="numeric"],
 }
 
 /* ---- css/themes/aadhat.css ---- */
-/* Aadhat (D-105): the old Aadhat Management App's look (its www/css/variables.css): indigo #667eea to purple
-   #764ba2, gray page, white cards with a soft shadow and 16 px corners, and its dark mode. Its accents are
-   darkened where white text needs 4.5:1. Screen-only, so print stays Modern. */
+/* Aadhat (D-105, D-106): the old Aadhat Management App's look (its www/css/variables.css): the indigo to purple
+   gradient on the app bar, the main button and the chosen segment (its #667eea starts at #5a67d8, so white text keeps
+   4.5:1), a gradient tab underline, gray page, white 16 px cards with a soft shadow, and its dark mode (a darker
+   gradient). Screen-only, so print stays Modern. */
 @media screen {
   [data-theme="aadhat"] {
     --r-panel: 16px;
@@ -1368,7 +1379,17 @@ input[inputmode="numeric"],
     --info-soft: #dbeafe;
     --panel-border: #e5e7eb;
     --panel-shadow: 0 4px 6px rgba(0, 0, 0, 0.07), 0 2px 4px rgba(0, 0, 0, 0.06);
-    --seg-on: #ffffff;
+    --aadhat-grad: linear-gradient(135deg, #5a67d8 0%, #764ba2 100%);
+    --appbar-bg: var(--aadhat-grad);
+    --appbar-ink: #ffffff;
+    --appbar-ink-2: #ffffff;
+    --status-bar: #5a67d8;
+    --btn-primary-image: var(--aadhat-grad);
+    --seg-on: #5a67d8;
+    --seg-on-image: var(--aadhat-grad);
+    --seg-on-fill-ink: #ffffff;
+    --seg-on-ring: 0 0 #0000;
+    --tab-on-image: linear-gradient(90deg, #5a67d8, #764ba2) 1;
   }
 
   [data-theme="aadhat"][data-mode="dark"] {
@@ -1409,6 +1430,15 @@ input[inputmode="numeric"],
     --panel-shadow: 0 4px 6px rgba(0, 0, 0, 0.25), 0 2px 4px rgba(0, 0, 0, 0.2);
     --input-bg: #374151;
     --seg-on: #374151;
+    --aadhat-grad: linear-gradient(135deg, #3b4199 0%, #4c2d72 100%);
+    --appbar-bg: var(--aadhat-grad);
+    --appbar-ink: #ffffff;
+    --appbar-ink-2: #ffffff;
+    --status-bar: #3b4199;
+    --btn-primary-bg: #3b4199;
+    --btn-primary-ink: #ffffff;
+    --btn-primary-image: var(--aadhat-grad);
+    --tab-on-image: linear-gradient(90deg, #818cf8, #a78bfa) 1;
     --toast-bg: #374151;
     --toast-ink: #f9fafb;
   }
@@ -2071,6 +2101,7 @@ html[data-updating] .updating-mark {
 .btn-primary {
   border-color: transparent;
   background-color: var(--btn-primary-bg);
+  background-image: var(--btn-primary-image);
   color: var(--btn-primary-ink);
   box-shadow: var(--btn-primary-shadow);
 }
@@ -2135,6 +2166,11 @@ summary.btn::-webkit-details-marker {
 /* Hover is a veil over any variant's colour, so mode colours (purchase / sale / cash) keep theirs */
 .btn:hover:not(:disabled) {
   background-image: linear-gradient(var(--state-hover), var(--state-hover));
+}
+
+/* A theme's gradient on the main button (Aadhat) stays under the veil */
+.btn-primary:hover:not(:disabled) {
+  background-image: linear-gradient(var(--state-hover), var(--state-hover)), var(--btn-primary-image);
 }
 
 .btn:active:not(:disabled) {
@@ -2515,7 +2551,8 @@ input[type="checkbox"].switch:focus-visible,
 .seg > [aria-pressed="true"],
 .seg > [aria-selected="true"] {
   background-color: var(--seg-on);
-  color: var(--seg-on-ink);
+  background-image: var(--seg-on-image);
+  color: var(--seg-on-fill-ink);
   box-shadow: var(--seg-on-ring), var(--e1);
 }
 
@@ -2571,6 +2608,7 @@ input[type="checkbox"].switch:focus-visible,
 .tabs > .on,
 .tabs > [aria-selected="true"] {
   border-bottom-color: var(--seg-on-line);
+  border-image: var(--tab-on-image);
   color: var(--seg-on-ink);
 }
 
@@ -4195,8 +4233,8 @@ body {
     box-sizing: border-box;
     height: calc(var(--appbar-h) + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) max(var(--sp-1), calc(50% - var(--phone-col-max) / 2 + var(--sp-1))) 0 max(var(--gutter), calc(50% - var(--phone-col-max) / 2 + var(--gutter)));
-    background: var(--bg);
-    color: var(--ink);
+    background: var(--appbar-bg);
+    color: var(--appbar-ink);
   }
 
   .app-bar-title {
@@ -4229,7 +4267,7 @@ body {
     border: 0;
     border-radius: var(--r-full);
     background: transparent;
-    color: var(--ink);
+    color: var(--appbar-ink);
     box-shadow: none;
     cursor: pointer;
     transition: background-color var(--dur-1) var(--ease);
@@ -4242,6 +4280,10 @@ body {
 
   .app-bar .app-bar-action:active {
     transform: scale(0.96);
+  }
+
+  .app-bar .app-bar-date {
+    color: var(--appbar-ink-2);
   }
 
   .app-bar .hamburger {
@@ -5979,6 +6021,7 @@ label {
    screen gives both its mode's colour, Wholesale keeps Billing's indigo (its kind colour is the dot only, NEW-04, D-077) */
 .bill-sale .btn-primary {
   background-color: var(--btn-sale-bg);
+  --btn-primary-image: none;
   color: var(--btn-sale-ink);
 }
 
@@ -9791,6 +9834,7 @@ tr.bill-check-line .bill-check-msg {
 /* Retail sale open: the dialog's primary takes the sale colour */
 body:has(.tab.sale-theme.active) .dialog-actions > .btn-primary {
   background-color: var(--btn-sale-bg);
+  --btn-primary-image: none;
   color: var(--btn-sale-ink);
 }
 

@@ -14,8 +14,8 @@
     box-sizing: border-box;
     height: calc(var(--appbar-h) + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) max(var(--sp-1), calc(50% - var(--phone-col-max) / 2 + var(--sp-1))) 0 max(var(--gutter), calc(50% - var(--phone-col-max) / 2 + var(--gutter)));
-    background: var(--bg);
-    color: var(--ink);
+    background: var(--appbar-bg);
+    color: var(--appbar-ink);
   }
 
   .app-bar-title {
@@ -48,7 +48,7 @@
     border: 0;
     border-radius: var(--r-full);
     background: transparent;
-    color: var(--ink);
+    color: var(--appbar-ink);
     box-shadow: none;
     cursor: pointer;
     transition: background-color var(--dur-1) var(--ease);
@@ -61,6 +61,10 @@
 
   .app-bar .app-bar-action:active {
     transform: scale(0.96);
+  }
+
+  .app-bar .app-bar-date {
+    color: var(--appbar-ink-2);
   }
 
   .app-bar .hamburger {
