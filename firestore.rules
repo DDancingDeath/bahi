@@ -282,7 +282,7 @@ service cloud.firestore {
             || (d.get('payment', {}).get('cash', 0) == 0 && d.get('cashPayment', 0) == 0)
             || (d.enteredAt is number
                 && d.enteredAt >= now - 259200000
-                && d.get('timestamp', null) is number
+                && d.timestamp is number
                 && d.timestamp >= d.enteredAt - ((d.enteredAt + 19800000) % 86400000)))
         && !request.resource.data.keys().hasAny(['payments', 'paidAt', 'cleared', 'editCount',
              'voided', 'voidedAt', 'voidedBy', 'voidedByName', 'voidReason'])
@@ -475,7 +475,7 @@ service cloud.firestore {
       let d = request.resource.data;
       let r = resource.data;
       return changedKeys().hasOnly(counterFields())
-        && d.get('next', null) is number
+        && d.next is number
         && (r.get('initialized', false) == true && r.get('next', null) is number
             ? d.next == r.next + 1
             : (d.next >= 1 && (!(r.get('next', null) is number) || d.next > r.next)));
@@ -576,7 +576,7 @@ service cloud.firestore {
       let before = resource == null ? {} : resource.data;
       return dayKeyOk(docId)
         && d.keys().hasOnly(['amounts', 'online', 'last', 'drop'])
-        && d.get('amounts', null) is map
+        && d.amounts is map
         && d.get('online', {}) is map
         && d.last is string && d.last.matches('^[A-Za-z0-9_-]{1,100}$')
         && d.amounts.diff(before.get('amounts', {})).affectedKeys().difference([d.get('drop', '')].toSet()).hasOnly([d.last])
@@ -761,7 +761,7 @@ service cloud.firestore {
         && after is map && before is map
         && after.diff(before).affectedKeys().hasOnly(mv ? [id, rm] : [id])
         && after.size() <= 30 && n.size() <= 100
-        && (!(id in after) || worthAccountOk(after[id]) && (mv || n == o
+        && (!(id in after) || (worthAccountOk(after[id]) || !(id in before) && after[id].keys().hasOnly(['lines'])) && (mv || n == o
           || n.size() == o.size() - 1 && o.hasAll(n)
           || n.size() == o.size() + 1 && n.removeAll([l]) == o && l.by == request.auth.uid && dayKeyOk(l.d) && l.a is int
             && l.keys().hasOnly(['id', 'd', 'a', 'k', 'n', 'by', 'bn', 't']) && l.get('n', '').size() <= 60));
@@ -909,7 +909,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['action', 'userId', 'userName', 'userRole', 'details', 'timestamp', 'date', 'serverTime'])
         && d.userId == request.auth.uid
         && d.action is string && d.action.matches('^[A-Z][A-Z0-9_]{0,63}$')
-        && d.get('timestamp', null) is number
+        && d.timestamp is number
         && d.timestamp <= now + 600000
         && (d.get('serverTime', null) == request.time
             ? d.timestamp >= now - 259200000
@@ -1310,8 +1310,8 @@ service cloud.firestore {
         && rentWriterOk()
         && leaseMode == 'meter'
         && e is map && e.keys().hasOnly(['prev', 'curr', 'rate', 'units', 'amount'])
-        && e.get('prev', null) is number && e.get('curr', null) is number && e.get('rate', null) is number
-        && e.get('units', null) is number && e.get('amount', null) is number
+        && e.prev is number && e.curr is number && e.rate is number
+        && e.units is number && e.amount is number
         && e.prev >= 0 && e.curr >= e.prev && e.rate >= 0
         && (old == null || mgr)
         && (old != null ? e.prev == old.prev : (unit.get('lastReading', null) == null || e.prev == unit.lastReading))
@@ -1320,7 +1320,7 @@ service cloud.firestore {
         && unitAfter.get('lastReading', null) == e.curr && unitAfter.get('meterRate', null) == e.rate
         && e.units >= e.curr - e.prev - 0.01 && e.units <= e.curr - e.prev + 0.01
         && e.amount >= e.units * e.rate - 0.51 && e.amount <= e.units * e.rate + 0.51
-        && d.get('amount', null) is number
+        && d.amount is number
         && d.amount >= r.rent + e.amount - 0.01 && d.amount <= r.rent + e.amount + 0.01
         && d.amount >= r.paid - 0.01
         && d.get('open', null) == (r.paid < d.amount - 0.001);
@@ -1340,7 +1340,7 @@ service cloud.firestore {
         && (mgr || rentMoveRentOk(d.rent, r.rent, lease, r.month,
               getAfter(rentLeasePath(usersCol, lease.movedTo)).data.get('startDate', ''),
               d.get('amount', 0) >= r.paid - 0.01 && d.get('amount', 0) <= r.paid + 0.01 && d.get('open', true) == false))
-        && d.get('amount', null) is number
+        && d.amount is number
         && d.amount >= d.rent + e - 0.01 && d.amount <= d.rent + e + 0.01
         && d.amount >= r.paid - 0.01
         && d.get('open', null) == (r.paid < d.amount - 0.001);
@@ -1418,7 +1418,7 @@ service cloud.firestore {
              && !('issuedBy' in d))
             || (before.size() == ch.payments.size() && !('rno' in before[d.pi])
                 && d.issuedBy == request.auth.uid))
-        && d.get('balance', null) is number
+        && d.balance is number
         && d.balance >= ch.amount - ch.paid - 0.01 && d.balance <= ch.amount - ch.paid + 0.01
         && rentReceiptMatches(d, ch, ch.payments[d.pi]);
     }
@@ -1445,7 +1445,7 @@ service cloud.firestore {
       let chPath = rentPath(usersCol, 'rent_charges', r.chargeId);
       return r.get('void', false) == false && d.get('void', null) == true
         && changedKeys().hasOnly(['void', 'voidBy', 'voidByName', 'voidAt', 'voidReason'])
-        && d.voidBy == request.auth.uid && d.get('voidAt', null) is number
+        && d.voidBy == request.auth.uid && d.voidAt is number
         && rentStr(d, 'voidByName', 0, 80) && rentStr(d, 'voidReason', 1, 200)
         && (!existsAfter(chPath) || r.pi in getAfter(chPath).data.get('voided', []));
     }
@@ -1512,7 +1512,7 @@ service cloud.firestore {
                   && rentWriterOk()
                   && rentNewEntryOk(usersCol, docId)
                   && rentPayAdvOk(usersCol, d, r, d.payments[n])
-                  && d.get('paid', null) is number
+                  && d.paid is number
                   && d.paid >= r.paid + d.payments[n].amount - 0.01
                   && d.paid <= r.paid + d.payments[n].amount + 0.01
                   && d.paid <= r.amount + 0.01
@@ -1538,7 +1538,7 @@ service cloud.firestore {
                      && d.get('electricity', null) == r.get('electricity', null) && d.get('rent', null) == r.get('rent', null)
                      && d.get('voided', []) == r.get('voided', []) && d.get('adv', 0) == r.get('adv', 0)
                      && rentMoney(d, 'amount') && rentMoney(d, 'paid')
-                     && d.get('payments', null) is list
+                     && d.payments is list
                      && (d.payments == r.get('payments', []) || rentNewEntryOk(usersCol, docId))
                      && d.payments.size() <= 12
                      && rentPaidMatches(d.paid, rentPaidSum(d.payments))
@@ -1587,7 +1587,7 @@ service cloud.firestore {
         && rentMoney(d, 'rent') && d.get('dueDay', 0) is int
         && d.get('ended', null) is bool && (d.get('endMonth', null) == null || rentMonth(d.endMonth))
         && d.months is list && d.months.size() <= 36
-        && d.get('updatedAt', null) is number
+        && d.updatedAt is number
         && (resource == null || resource.data.lid == d.lid
             || getAfter(rentLeasePath(usersCol, d.lid)).data.get('fromLeaseId', null) == resource.data.lid);
     }
@@ -1684,7 +1684,7 @@ service cloud.firestore {
         && dayKeyOk(d.get('date', '')) && d.get('month', '') == d.date[0:7]
         && d.get('mode', '') in ['cash', 'upi', 'bank', 'cheque']
         && rentStr(d, 'note', 0, 200) && rentStr(d, 'byName', 0, 80)
-        && d.get('createdAt', null) is number && rentStr(d, 'createdBy', 1, 128);
+        && d.createdAt is number && rentStr(d, 'createdBy', 1, 128);
     }
 
     function wpEntryOk(e) {
@@ -2057,7 +2057,7 @@ service cloud.firestore {
         && docId.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
         && d.get('stale', false) == true
         && d.get('month', null) == docId
-        && d.get('staleAt', null) is number
+        && d.staleAt is number
         && (resource == null
             ? d.keys().hasOnly(['month', 'stale', 'staleAt'])
             : changedKeys().hasOnly(['stale', 'staleAt']));

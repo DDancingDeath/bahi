@@ -31,6 +31,9 @@ describe('ACC-LINES: lines and balance', () => {
         expect(line('paid', 100).a).toBe(100);
         expect(newAccountLine({ kind: 'set', amount: 800, uid: 'u1', now: 1, id: 'x', balance: 1000 }, TODAY).line).toMatchObject({ a: -200, k: 'set', d: TODAY });
         expect(newAccountLine({ kind: 'set', amount: 1000, uid: 'u1', now: 1, id: 'x', balance: 1000 }, TODAY)).toEqual({ error: 'same' });
+        // an owed entry stays owed: "amount now" is what we owe (the keypad has no minus)
+        expect(newAccountLine({ kind: 'set', amount: 300, uid: 'u1', now: 1, id: 'x', balance: -500 }, TODAY).line.a).toBe(200);
+        expect(newAccountLine({ kind: 'set', amount: -300, uid: 'u1', now: 1, id: 'x', balance: -500 }, TODAY)).toEqual({ error: 'amount' });
     });
 
     test('a line: whole rupees, today by default, never after today, a trimmed note, who recorded it', () => {
@@ -208,5 +211,9 @@ describe('settings/accounts repository: lines, delete with its audit entry, rena
         expect(map.b3).toEqual({ name: 'Person B2', balance: 700000, type: 'asset', lines: [l1] });
         expect(map.a3).toBeUndefined();
         await expect(FirebaseService.moveWorthAccount({ from: 'b3', to: 'a1', entry: { name: 'x', balance: 1, type: 'asset' } })).rejects.toMatchObject({ code: 'exists' });
+        // a rename only takes the server's copy (another phone's change to the opening is kept)
+        await FirebaseService.deleteWorthLine('b3', null, null);
+        await FirebaseService.moveWorthAccount({ from: 'b3', to: 'c3', name: 'Person B3' });
+        expect((await FirebaseService.loadWorthAccounts()).c3).toEqual({ name: 'Person B3', balance: 0, type: 'asset', lines: [l1] });
     });
 });

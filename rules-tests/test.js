@@ -1273,6 +1273,9 @@ function defineSuite(prefix) {
         await assertSucceeds(ref('manager1').set({ accounts: { a1: { lines: merged }, a2: FieldValue.delete() }, ...stamp('manager1', 'a1', { removedId: 'a2' }) }, { merge: true }));
         // the stale removedId on the doc changes nothing for the next ordinary write
         await assertSucceeds(add('manager1', line('l4', { a: 5000, k: 'lent' })));
+        // a line queued offline for the entry merged away meanwhile is kept (an entry with only that line, to merge)
+        await assertSucceeds(add('manager1', line('z1'), 'a2'));
+        await assertFails(add('manager1', line('z2', { by: 'owner9' }), 'a8'));
         // rename: the entry under its new id with its history, the old id gone, in one write
         let snap = null;
         await env.withSecurityRulesDisabled(async ctx => { snap = (await ctx.firestore().collection(`${prefix}settings`).doc('accounts').get()).data(); });

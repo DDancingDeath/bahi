@@ -98,8 +98,9 @@ export function accountLastDay(a) {
 
 /**
  * ACC-LINES: one new line from the sheet's form. `kind` one of LINE_SIGN (the amount is entered > 0 and
- * signed here) or 'set' (Update amount: `amount` is the new balance, ≥ 0 for "have", the line is the
- * difference from `balance`). The day may not be after `today`; the note is trimmed and cut.
+ * signed here) or 'set' (Update amount: `amount` is the size of the amount now, ≥ 0, in the entry's current
+ * direction (owed stays owed); the line is the difference from `balance`). The day may not be after `today`;
+ * the note is trimmed and cut.
  * @param {{kind: string, amount: *, day?: *, note?: *, uid: string, name?: *, now: number, id: string, balance?: number}} input
  * @param {string} [today] 'YYYY-MM-DD'
  * @returns {{line?: {id: string, d: string, a: number, k: string, n?: string, by: string, bn?: string, t: number}, error?: 'amount'|'day'|'same'|'who'}}
@@ -113,7 +114,9 @@ export function newAccountLine({ kind, amount, day, note, uid, name, now, id, ba
     /** @type {number} */
     let a;
     if (kind === 'set') {
-        a = whole(v - Math.round(Number(balance) || 0));
+        const b = Math.round(Number(balance) || 0);
+        if (v < 0) return { error: 'amount' };
+        a = whole((b < 0 ? -v : v) - b);
         if (a === 0) return { error: 'same' };
     } else if (kind in LINE_SIGN) {
         if (v <= 0) return { error: 'amount' };

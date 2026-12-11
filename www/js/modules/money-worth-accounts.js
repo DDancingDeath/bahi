@@ -271,13 +271,15 @@ export const MoneyWorthAccounts = {
     },
 
     /** A rename in one write (moveWorthAccount, needs the internet): the history goes with it. */
-    moveAccount(from, to, entry) {
+    moveAccount(from, to, entry, { nameOnly = false } = {}) {
         const before = this.sharedAccounts.map?.[from];
         const lines = before?.lines;
         this.setLocalAccount(from, null);
-        this.setLocalAccount(to, Array.isArray(lines) ? { ...entry, lines } : entry);
+        this.setLocalAccount(to, nameOnly ? { ...before, name: entry.name } : Array.isArray(lines) ? { ...entry, lines } : entry);
         this.render();
-        return Promise.resolve(FirebaseService.moveWorthAccount({ from, to, entry })).catch(err => this.accountMoveFailed(err));
+        // Rename only: the server's copy goes under the new name (another phone's change to it is kept)
+        const move = nameOnly ? { from, to, name: entry.name } : { from, to, entry };
+        return Promise.resolve(FirebaseService.moveWorthAccount(move)).catch(err => this.accountMoveFailed(err));
     },
 
     accountMoveFailed(e) {
@@ -454,7 +456,7 @@ export const MoneyWorthAccounts = {
         const title = document.getElementById('moneyLineTitle');
         if (title) title.textContent = t(kind === 'set' ? 'ui.money.line_set_title' : `ui.money.hist_${kind}`);
         const amount = /** @type {HTMLInputElement|null} */ (document.getElementById('moneyLineAmount'));
-        if (amount) { amount.value = kind === 'set' ? String(accountBalance(this.sharedAccounts.map[id])) : ''; amount.min = kind === 'set' ? '' : '0'; amount.focus?.(); }
+        if (amount) { amount.value = kind === 'set' ? String(Math.abs(accountBalance(this.sharedAccounts.map[id]))) : ''; amount.focus?.(); }
     },
 
     cancelLine() {
@@ -531,7 +533,7 @@ export const MoneyWorthAccounts = {
         if (e.id !== from && this.sharedAccounts.map?.[e.id]) { UIManager.showToast(t('msg.money.account_exists'), 'error'); return; }
         this.closeAccountForm();
         if (e.entry.name === before.name) return;
-        if (e.id !== from) return this.moveAccount(from, e.id, e.entry);
+        if (e.id !== from) return this.moveAccount(from, e.id, e.entry, { nameOnly: true });
         this.setLocalAccount(from, { ...before, name: e.entry.name });
         Promise.resolve(FirebaseService.saveWorthAccount(from, { ...rest, name: e.entry.name })).catch(err => this.accountWriteFailed(err));
         this.render();
