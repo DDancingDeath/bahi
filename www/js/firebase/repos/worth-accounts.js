@@ -1,7 +1,7 @@
 /**
  * @fileoverview Repository of Money › Worth's bank, savings and other accounts
  * (`settings/accounts`, #74): one document shared by every phone,
- * `{ accounts: { <id>: { name, balance, type, asOf?, book?, at?, adj?, lines? } }, updatedAt, updatedBy, changedId, removedId? }`
+ * `{ accounts: { <id>: { name, balance, type, asOf?, book?, at?, adj?, upi?, have?, lines? } }, updatedAt, updatedBy, changedId, removedId? }`
  * (asOf: ACC-ASOF; book, at, adj: a bank book, BANK-1…BANK-4; lines: the history of other money, ACC-LINES, D-103;
  * removedId: the entry a rename or Merge took away in the same write).
  * Read by roles with Money on; written by the owner and managers with Money on
@@ -41,7 +41,7 @@ export const worthAccountMethods = {
      */
     saveWorthAccount(id, entry) {
         // A merge keeps fields the new entry no longer has: a book turned plain (or a dropped `at`) removes them
-        const gone = Object.fromEntries(['asOf', 'book', 'at', 'adj', 'upi'].filter(k => !(k in entry)).map(k => [k, firebase.firestore.FieldValue.delete()]));
+        const gone = Object.fromEntries(['asOf', 'book', 'at', 'adj', 'upi', 'have'].filter(k => !(k in entry)).map(k => [k, firebase.firestore.FieldValue.delete()]));
         return accountsRef(this.db).set({ accounts: { [id]: { ...entry, ...gone } }, changedId: id, ...stamp() }, { merge: true });
     },
 

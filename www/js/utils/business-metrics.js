@@ -1390,16 +1390,17 @@ export function accountAsOf(value) {
  * `asOf` (ACC-ASOF, F1): the day the balance was true; kept only when it is a real date
  * and not after `today`. A bank book (BANK-4, `book`: an asset with a day) also keeps `at` (when the
  * balance was saved, only on that day; BANK-1) and its "adjust balance" entries `adj` ({d, b, t?}, the last
- * MAX_BANK_ADJUSTMENTS); `upi` marks the one book online money goes to (BANK-UPI).
- * @param {{name?: *, balance?: *, type?: string, asOf?: *, book?: boolean, at?: *, adj?: *, upi?: boolean}} [input]
+ * MAX_BANK_ADJUSTMENTS); `upi` marks the one book online money goes to (BANK-UPI). `have` (D-104): a plain "have" amount
+ * (bank, savings, gold; an asset, not a book), not a person's entry.
+ * @param {{name?: *, balance?: *, type?: string, asOf?: *, book?: boolean, at?: *, adj?: *, upi?: boolean, have?: boolean}} [input]
  * @param {string} [today] 'YYYY-MM-DD'
- * @returns {?{id: string, entry: {name: string, balance: number, type: 'asset'|'liability', asOf?: string, book?: true, at?: number, adj?: Array<Rec>, upi?: true}}}
+ * @returns {?{id: string, entry: {name: string, balance: number, type: 'asset'|'liability', asOf?: string, book?: true, at?: number, adj?: Array<Rec>, upi?: true, have?: true}}}
  */
-export function accountEntry({ name, balance, type, asOf, book, at, adj, upi } = {}, today = toLocalISODate(new Date())) {
+export function accountEntry({ name, balance, type, asOf, book, at, adj, upi, have } = {}, today = toLocalISODate(new Date())) {
     const n = String(name ?? '').trim().replace(/\s+/g, ' ');
     const b = Math.round(Number(balance)) + 0; // + 0: no -0 (a decimal in Firestore)
     if (!n || n.length > ACCOUNT_NAME_MAX || balance === '' || balance === null || !Number.isFinite(b) || b < 0 || b > ACCOUNT_BALANCE_MAX) return null;
-    /** @type {{name: string, balance: number, type: 'asset'|'liability', asOf?: string, book?: true, at?: number, adj?: Array<Rec>, upi?: true}} */
+    /** @type {{name: string, balance: number, type: 'asset'|'liability', asOf?: string, book?: true, at?: number, adj?: Array<Rec>, upi?: true, have?: true}} */
     const entry = { name: n, balance: b, type: type === 'liability' ? 'liability' : 'asset' };
     const day = accountAsOf(asOf);
     if (day && day <= today) entry.asOf = day;
@@ -1410,7 +1411,7 @@ export function accountEntry({ name, balance, type, asOf, book, at, adj, upi } =
         if (typeof at === 'number' && Number.isFinite(at) && toLocalISODate(new Date(at)) === entry.asOf) entry.at = Math.round(at);
         const list = bookAdjustments(adj).slice(-MAX_BANK_ADJUSTMENTS).map(a => (a.at === null ? { d: a.day, b: a.balance } : { d: a.day, b: a.balance, t: a.at }));
         if (list.length) entry.adj = list;
-    }
+    } else if (have && entry.type === 'asset') entry.have = true;
     return { id: accountId(n), entry };
 }
 
@@ -1419,7 +1420,7 @@ export function accountEntry({ name, balance, type, asOf, book, at, adj, upi } =
  * name; balances in whole rupees (#74), unreadable entries dropped; `asOf` null when not known. An entry that is not a
  * bank book (ACC-LINES, D-103) adds `total` (signed), `opening` (signed), `openingDay`, `lineCount` and `person`; with
  * lines its `balance` / `type` are the total's size and sign, and `asOf` is its last change's day (`accountLastDay`).
- * @param {?Object<string, {name: *, balance: *, type?: string, asOf?: *, book?: *, at?: *, adj?: *, upi?: *, lines?: *}>} map
+ * @param {?Object<string, {name: *, balance: *, type?: string, asOf?: *, book?: *, at?: *, adj?: *, upi?: *, lines?: *, have?: *}>} map
  * @returns {Array<{id: string, name: string, balance: number, type: string, asOf: ?string, total?: number, opening?: number, openingDay?: ?string, lineCount?: number, person?: boolean}>}
  */
 export function accountsList(map) {
@@ -1438,7 +1439,7 @@ export function accountsList(map) {
             const lines = accountLines(a.lines);
             const total = accountBalance(a);
             return {
-                ...base, ...(lines.length ? { balance: Math.abs(total), type: total < 0 ? 'liability' : 'asset' } : {}),
+                ...base, ...(lines.length ? { balance: Math.abs(total), type: total < 0 ? 'liability' : 'asset' } : {}), ...(a.have === true ? { have: true } : {}),
                 total, opening: accountOpening(a), openingDay: base.asOf, asOf: accountLastDay(a), lineCount: lines.length, person: isPersonAccount(a),
                 ...(base.name ? {} : { orphan: true })
             };

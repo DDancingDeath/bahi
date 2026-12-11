@@ -1261,6 +1261,9 @@ function defineSuite(prefix) {
         batch.set(db.collection(`${prefix}settings`).doc('accounts'), { accounts: { a1: { lines: FieldValue.arrayRemove(line('l1', { n: 'cash' })) } }, ...stamp('manager1', 'a1') }, { merge: true });
         batch.set(db.collection(`${prefix}auditLogs`).doc('audit-l1'), { action: 'OTHER_MONEY_LINE_DELETE', userId: 'manager1', userName: 'Manager', userRole: 'manager', details: { account: 'Hitesh', amount: -50000 }, timestamp: Date.now(), date: new Date().toISOString(), serverTime: serverTimestamp() });
         await assertSucceeds(batch.commit());
+        // D-104: a plain amount (bank, savings, gold) carries have: true, nothing else
+        await assertSucceeds(ref('manager1').set({ accounts: { a7: { name: 'Gold', balance: 5, type: 'asset', have: true } }, ...stamp('manager1', 'a7') }, { merge: true }));
+        await assertFails(ref('manager1').set({ accounts: { a7: { name: 'Gold', balance: 5, type: 'asset', have: 'yes' } }, ...stamp('manager1', 'a7') }, { merge: true }));
         // at most 100 lines; a long history still checks within the rules' limits
         await assertFails(ref('manager1').set({ accounts: { a3: { name: 'Big', balance: 0, type: 'asset', lines: Array.from({ length: 101 }, (_, i) => line(`b${i}`)) } }, ...stamp('manager1', 'a3') }, { merge: true }));
         await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection(`${prefix}settings`).doc('accounts').set({ accounts: { a3: { name: 'Big', balance: 0, type: 'asset', lines: Array.from({ length: 99 }, (_, i) => line(`b${i}`, { n: 'n'.repeat(60) })) } } }, { merge: true }));

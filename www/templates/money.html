@@ -186,7 +186,7 @@
             <details class="panel ins-details" id="moneyAccountsBox" open data-ontoggle="money.accountsBoxToggled(this.open)">
                 <summary class="row"><span class="row-main" data-i18n="ui.money.other_accounts">Bank, lent, owed and other money</span><svg class="i i-sm ins-chev" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></summary>
                 <div class="panel-pad">
-                <div class="ins-ladder-tip"><details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note"><span data-i18n="ui.money.accounts_shared">The same on all your phones, in whole rupees. Tap an amount for its history: lent, got back, borrowed, paid back.</span> <span data-i18n="ui.money.book_help">Bank, with UPI: online sales and dues received come in; online purchases, dues paid, expenses and withdrawals go out. A balance for today is the balance now; for an earlier day, that day&#39;s closing balance.</span></div></details></div>
+                <div class="ins-ladder-tip"><details class="menu info-tip"><summary class="btn btn-ghost btn-icon info-tip-btn" aria-label="More info" title="More info" data-i18n-aria-label="ui.common.more_info" data-i18n-title="ui.common.more_info"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></summary><div class="panel menu-list info-pop" role="note"><span data-i18n="ui.money.accounts_shared">The same on all your phones, in whole rupees. Tap a name for its history: what they took from the business and gave to it.</span> <span data-i18n="ui.money.book_help">Bank, with UPI: online sales and dues received come in; online purchases, dues paid, expenses and withdrawals go out. A balance for today is the balance now; for an earlier day, that day&#39;s closing balance.</span></div></details></div>
                 <div id="moneyAccountsNudge"></div>
                 <div class="panel ins-list" data-input id="moneyAccounts"></div>
                 <div id="moneyUpiChoice"></div>
@@ -196,11 +196,12 @@
                 </div>
                 <button type="button" class="btn btn-tonal btn-block" id="moneyAccAdd" data-onclick="money.toggleAccountForm()" hidden><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span data-i18n="ui.money.acc_add">Add amount</span></button>
                 <div class="ins-form ins-inline" id="moneyAccForm" hidden>
-                    <input type="text" id="moneyAccName" class="form-control input" maxlength="40" placeholder="e.g. SBI, Ramesh (lent), Gold" aria-label="Name" title="Name" data-i18n-placeholder="ui.money.acc_name_hint" data-i18n-aria-label="ui.money.acc_name" data-i18n-title="ui.money.acc_name">
+                    <input type="text" id="moneyAccName" class="form-control input" maxlength="40" placeholder="e.g. Ramesh, SBI, Gold" aria-label="Name" title="Name" data-i18n-placeholder="ui.money.acc_name_hint" data-i18n-aria-label="ui.money.acc_name" data-i18n-title="ui.money.acc_name">
                     <input type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" min="0" step="1" id="moneyAccBalance" class="form-control input" placeholder="Amount" aria-label="Amount" data-i18n-placeholder="ui.money.acc_balance" data-i18n-aria-label="ui.money.acc_balance">
                     <select id="moneyAccType" class="form-control" aria-label="Type" data-i18n-aria-label="ui.money.acc_type">
-                        <option value="asset" data-i18n="ui.money.acc_have">Have or lent</option>
-                        <option value="liability" data-i18n="ui.money.acc_owe">Owe</option>
+                        <option value="asset" data-i18n="ui.money.acc_have">Owes business</option>
+                        <option value="liability" data-i18n="ui.money.acc_owe">Lent to business</option>
+                        <option value="have" data-i18n="ui.money.acc_plain">Bank, savings, gold</option>
                         <option value="book" data-i18n="ui.money.acc_book">Bank, with UPI</option>
                     </select>
                     <input type="date" id="moneyAccDate" class="form-control input" aria-label="Amount as of" title="Amount as of" data-i18n-aria-label="ui.money.acc_date" data-i18n-title="ui.money.acc_date">

@@ -1841,17 +1841,17 @@ describe('Money › Worth shared accounts (#74, settings/accounts)', () => {
 
     test('F1: each balance shows its "as of" day; one over 7 days old (or undated) gets a closed nudge', async () => {
         const daysAgo = (n) => toLocalISODate(new Date(new Date(NOW).getFullYear(), new Date(NOW).getMonth(), new Date(NOW).getDate() - n));
-        FirebaseService.loadWorthAccounts.mockResolvedValue({ a1: { name: 'Bank', balance: 100, type: 'asset', asOf: daysAgo(7) } });
+        FirebaseService.loadWorthAccounts.mockResolvedValue({ a1: { name: 'Bank', balance: 100, type: 'asset', asOf: daysAgo(7), have: true } });
         await openWorth();
         const meta = () => document.querySelector('#moneyAccounts [data-acc-asof]');
         expect(meta().textContent).toBe(t('ui.money.acc_as_of', { day: formatDay(new Date(daysAgo(7) + 'T00:00:00'), { year: false }) }));
         expect(document.getElementById('moneyAccountsNudge').innerHTML).toBe('');
-        FirebaseService.loadWorthAccounts.mockResolvedValue({ a1: { name: 'Bank', balance: 100, type: 'asset', asOf: daysAgo(8) } });
+        FirebaseService.loadWorthAccounts.mockResolvedValue({ a1: { name: 'Bank', balance: 100, type: 'asset', asOf: daysAgo(8), have: true } });
         await openWorth();
         const nudge = document.querySelector('#moneyAccountsNudge [data-warning="money-accounts-old"]');
         expect(nudge.textContent).toContain(tn('ui.money.acc_old', 1, { days: 8 }));
         expect(nudge.querySelector('.disclosure-body').hidden).toBe(true);
-        FirebaseService.loadWorthAccounts.mockResolvedValue({ a1: { name: 'Bank', balance: 100, type: 'asset' } });
+        FirebaseService.loadWorthAccounts.mockResolvedValue({ a1: { name: 'Bank', balance: 100, type: 'asset', have: true } });
         await openWorth();
         expect(meta().textContent).toBe(t('ui.money.acc_no_date'));
         expect(document.getElementById('moneyAccountsNudge').textContent).toContain(tn('ui.money.acc_old_undated', 1));
@@ -2151,7 +2151,7 @@ describe('shared accounts helpers (#74)', () => {
     });
     test('accountsList: whole rupees, sorted by name, unreadable entries dropped', () => {
         expect(accountsList({ b: { name: 'Zed', balance: 10.6, type: 'liability' }, a: { name: 'Abc', balance: 'x' }, c: null, d: { name: ' ' } }))
-            .toEqual([{ id: 'a', name: 'Abc', balance: 0, type: 'asset', asOf: null, total: 0, opening: 0, openingDay: null, lineCount: 0, person: false },
+            .toEqual([{ id: 'a', name: 'Abc', balance: 0, type: 'asset', asOf: null, total: 0, opening: 0, openingDay: null, lineCount: 0, person: true },
                 { id: 'b', name: 'Zed', balance: 11, type: 'liability', asOf: null, total: -11, opening: -11, openingDay: null, lineCount: 0, person: true }]);
         expect(accountsList(null)).toEqual([]);
     });
@@ -2210,7 +2210,7 @@ describe('Money › Worth other money with a history (D-103: lines, delete, merg
     const OLD = {
         [accountId('Hitesh')]: { name: 'Hitesh', balance: 650000, type: 'liability', asOf: '2026-11-20' },
         [accountId('Hitesh- old')]: { name: 'Hitesh- old', balance: 2000000, type: 'asset', asOf: '2026-10-02' },
-        [accountId('Gold')]: { name: 'Gold', balance: 90000, type: 'asset', asOf: TODAY }
+        [accountId('Gold')]: { name: 'Gold', balance: 90000, type: 'asset', asOf: TODAY, have: true }
     };
     const H = accountId('Hitesh');
     const OLDH = accountId('Hitesh- old');
@@ -2235,55 +2235,82 @@ describe('Money › Worth other money with a history (D-103: lines, delete, merg
     });
     afterEach(() => { AppState.currentUser = null; });
 
-    test('entries saved before D-103 show as they were: same net worth, the Owe one says "owe", the plain one "as of"', async () => {
+    test('entries saved before D-103 show as they were: same net worth; people say owes / lent to business, a plain amount "as of"', async () => {
         await openWorth();
         expect(MoneyManager.accountsTotal()).toBe(2000000 + 90000 - 650000);
         expect(MoneyManager.accountsTotal()).toBe(O.otherAccounts(OLD));
         const meta = (id) => document.querySelector(`#moneyAccounts [data-acc-id="${id}"] [data-acc-asof]`);
-        expect(meta(H).dataset.accDir).toBe('owe');
-        expect(meta(H).textContent).toBe(t('ui.money.acc_dir_owe', { amount: moneyText(650000) }));
+        expect(meta(H).dataset.accDir).toBe('lent');
+        expect(meta(H).textContent).toBe('lent to business ₹6,50,000');
+        expect(meta(OLDH).textContent).toBe('owes business ₹20,00,000');
         expect(meta(accountId('Gold')).dataset.accDir).toBeUndefined();
         expect(document.querySelector(`#moneyAccounts [data-acc-id="${H}"]`).dataset.onclick).toBe(`money.openAccount('${H}')`);
     });
 
-    test('the history sheet: the two buttons that fit first, the other two under ⋯; all four when settled', async () => {
+    test('the sheet: a person has Took and Gave, whatever the balance; Rename, Merge, Remove under ⋯; a plain amount has Update amount', async () => {
         await openWorth();
-        MoneyManager.openAccount(H);
         const shown = () => [...sheet().querySelectorAll('[data-acc-actions] > [data-line-kind]')].map(b => b.dataset.lineKind);
-        const more = () => [...sheet().querySelectorAll('[data-acc-more] [data-line-kind]')].map(b => b.dataset.lineKind);
-        expect(shown()).toEqual(['borrowed', 'paid']);
-        expect(more()).toEqual(['lent', 'got']);
-        expect(sheet().querySelector('[data-acc-direction]').dataset.accDirection).toBe('owe');
+        const more = () => [...sheet().querySelectorAll('[data-acc-more] button')].map(b => Object.keys(b.dataset).find(k => k.startsWith('acc')));
+        MoneyManager.openAccount(H);
+        expect(shown()).toEqual(['took', 'gave']);
+        expect(more()).toEqual(['accRename', 'accMerge', 'accRemove']);
+        expect(sheet().querySelectorAll('[data-acc-actions] > button')).toHaveLength(2);
+        expect(sheet().querySelector('[data-acc-direction]').dataset.accDirection).toBe('lent');
         expect([...sheet().querySelectorAll('tbody tr')].map(r => r.dataset.line)).toEqual(['opening']);
+        expect(sheet().querySelector('tbody tr td.num').textContent).toBe('−₹6,50,000');
         MoneyManager.openAccount(OLDH);
-        expect(shown()).toEqual(['lent', 'got']);
+        expect(shown()).toEqual(['took', 'gave']);
+        expect(sheet().querySelector('tbody tr td.num').textContent).toBe('+₹20,00,000');
+        MoneyManager.openAccount(accountId('Gold'));
+        expect(shown()).toEqual(['set']);
+        expect(more()).toEqual(['accRename', 'accMerge', 'accRemove']);
+        expect(sheet().querySelector('[data-acc-direction]')).toBeNull();
         await openWorth({ [H]: { name: 'Hitesh', balance: 0, type: 'asset' } });
         MoneyManager.openAccount(H);
-        expect(shown()).toEqual(['lent', 'got', 'borrowed', 'paid']);
+        expect(shown()).toEqual(['took', 'gave']);
         expect(sheet().querySelector('[data-acc-direction]').textContent).toBe(t('ui.money.acc_dir_settled'));
     });
 
-    test('+ Paid back adds a dated line with who recorded it; the balance and net worth follow at once', async () => {
+    test('Gave ₹1,50,000 adds −1,50,000 with who recorded it (the business owes Hitesh more); Took adds +; net worth follows', async () => {
         const add = jest.spyOn(FirebaseService, 'addWorthLine').mockResolvedValue();
         await openWorth();
         MoneyManager.openAccount(H);
-        MoneyManager.startLine(H, 'paid');
+        MoneyManager.startLine(H, 'gave');
         expect(document.getElementById('moneyLineForm').hidden).toBe(false);
         expect(document.getElementById('moneyLineDate').value).toBe(TODAY);
         document.getElementById('moneyLineAmount').value = '150000';
         document.getElementById('moneyLineNote').value = ' cash ';
         MoneyManager.saveLine();
-        expect(add).toHaveBeenCalledWith(H, expect.objectContaining({ d: TODAY, a: 150000, k: 'paid', n: 'cash', by: 'owner1', bn: 'Hitesh' }));
-        expect(MoneyManager.accountsTotal()).toBe(2000000 + 90000 - 500000);
-        expect(sheet().querySelector('[data-acc-direction]').textContent).toBe(t('ui.money.acc_dir_owe', { amount: moneyText(500000) }));
-        expect([...sheet().querySelectorAll('tbody tr')].map(r => r.dataset.line)).toEqual([add.mock.calls[0][1].id, 'opening']);
+        expect(add).toHaveBeenCalledWith(H, expect.objectContaining({ d: TODAY, a: -150000, k: 'gave', n: 'cash', by: 'owner1', bn: 'Hitesh' }));
+        expect(MoneyManager.accountsTotal()).toBe(2000000 + 90000 - 800000);
+        expect(sheet().querySelector('[data-acc-direction]').textContent).toBe('lent to business ₹8,00,000');
+        const first = sheet().querySelector('tbody tr');
+        expect(first.textContent).toContain('Gave');
+        expect(first.querySelector('td.num').textContent).toBe('−₹1,50,000');
+        MoneyManager.startLine(H, 'took');
+        document.getElementById('moneyLineAmount').value = '1000000';
+        MoneyManager.saveLine();
+        expect(add).toHaveBeenLastCalledWith(H, expect.objectContaining({ a: 1000000, k: 'took' }));
+        expect(sheet().querySelector('[data-acc-direction]').textContent).toBe('owes business ₹2,00,000');
+        expect(sheet().querySelector('tbody tr td.num').textContent).toBe('+₹10,00,000');
+    });
+
+    test('lines saved before D-104 read as Took / Gave by their sign', async () => {
+        const old = [
+            { id: 'o1', d: '2026-12-01', a: 500, k: 'lent', by: 'u', t: 1 }, { id: 'o2', d: '2026-12-02', a: -200, k: 'got', by: 'u', t: 1 },
+            { id: 'o3', d: '2026-12-03', a: -300, k: 'borrowed', by: 'u', t: 1 }, { id: 'o4', d: '2026-12-04', a: 100, k: 'paid', by: 'u', t: 1 }
+        ];
+        await openWorth({ [H]: { name: 'Hitesh', balance: 0, type: 'asset', lines: old } });
+        MoneyManager.openAccount(H);
+        expect([...sheet().querySelectorAll('tbody tr')].map(r => [r.dataset.line, r.querySelector('.lh-cust').textContent, r.querySelector('td.num').textContent]))
+            .toEqual([['o4', 'Took', '+₹100'], ['o3', 'Gave', '−₹300'], ['o2', 'Gave', '−₹200'], ['o1', 'Took', '+₹500']]);
     });
 
     test('a line in the future or of 0 is refused; nothing is written', async () => {
         const add = jest.spyOn(FirebaseService, 'addWorthLine').mockResolvedValue();
         await openWorth();
         MoneyManager.openAccount(H);
-        MoneyManager.startLine(H, 'lent');
+        MoneyManager.startLine(H, 'took');
         document.getElementById('moneyLineAmount').value = '0';
         MoneyManager.saveLine();
         document.getElementById('moneyLineAmount').value = '5';
@@ -2326,8 +2353,8 @@ describe('Money › Worth other money with a history (D-103: lines, delete, merg
         expect(MoneyManager.sharedAccounts.map[OLDH]).toBeUndefined();
         expect(MoneyManager.accountsTotal()).toBe(before);
         expect(sheet().querySelector('[data-acc-history]').dataset.accHistory).toBe(H);
-        expect(sheet().textContent).toContain(t('ui.money.hist_from', { name: 'Hitesh- old' }));
-        expect(sheet().querySelector('[data-acc-direction]').textContent).toBe(t('ui.money.acc_dir_lent', { amount: moneyText(1350000) }));
+        expect(sheet().querySelector('[data-acc-direction]').textContent).toBe('owes business ₹13,50,000');
+        expect(sheet().textContent).toContain('From Hitesh- old');
     });
 
     test('no merge without a confirm; nothing is written', async () => {

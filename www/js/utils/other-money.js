@@ -14,6 +14,7 @@
  */
 
 import { parseLocalDate, toLocalISODate } from './dates.js';
+import { moneyText } from './money.js';
 
 /** Most lines one entry keeps (firestore.rules: settings/accounts); the 30-entry cap is separate. */
 export const MAX_ACCOUNT_LINES = 100;
@@ -22,10 +23,29 @@ export const ACCOUNT_NOTE_MAX = 60;
 const NAME_MAX = 40;
 const AMOUNT_MAX = 1e10;
 
-/** ACC-LINES: the four money buttons and how each moves the balance (+ they owe us more / we owe less). */
-export const LINE_SIGN = Object.freeze({ lent: 1, got: -1, borrowed: -1, paid: 1 });
-/** Every stored kind: the buttons, `set` (Update amount: the difference) and `open` (an opening moved in by Merge). */
-export const LINE_KINDS = Object.freeze(['lent', 'got', 'borrowed', 'paid', 'set', 'open']);
+/**
+ * ACC-LINES (D-104): the two buttons, the person's action seen from the business, and how each moves the balance
+ * (+ the person owes the business more, − the business owes them more): `took` money from the business +,
+ * `gave` money to the business −. The four kinds saved before D-104 keep their sign and read as one of the two:
+ * `lent` (the business lent them) and `paid` (the business paid back) are Took; `got` (got back) and
+ * `borrowed` (the business borrowed) are Gave.
+ */
+export const LINE_SIGN = Object.freeze({ took: 1, gave: -1, lent: 1, paid: 1, got: -1, borrowed: -1 });
+/** Every stored kind: the buttons (and the older four), `set` (Update amount: the difference) and `open` (an opening moved in by Merge). */
+export const LINE_KINDS = Object.freeze(['took', 'gave', 'lent', 'got', 'borrowed', 'paid', 'set', 'open']);
+/** The buttons that add a line today. */
+const NEW_KINDS = ['took', 'gave', 'set'];
+
+/**
+ * ACC-LINES (D-104): how a line reads in the history: 'took' / 'gave' (any older kind by its sign), 'set'
+ * (Updated), 'open' (Opening; "from <name>" when merged in).
+ * @param {string} kind a stored kind (accountLines)
+ * @returns {'took'|'gave'|'set'|'open'}
+ */
+export function lineLabelKind(kind) {
+    if (kind === 'set' || kind === 'open') return kind;
+    return (LINE_SIGN[/** @type {keyof typeof LINE_SIGN} */ (kind)] ?? 1) > 0 ? 'took' : 'gave';
+}
 
 const dayOk = (/** @type {*} */ v) => typeof v === 'string' && !!parseLocalDate(v);
 const whole = (/** @type {*} */ v) => Math.round(Number(v)) + 0; // + 0: no -0 (a decimal in Firestore)
@@ -49,12 +69,13 @@ export function accountOpening(a) {
 export function accountLines(lines) {
     return (Array.isArray(lines) ? lines : [])
         .filter(l => l && typeof l === 'object' && dayOk(l.d) && Number.isFinite(Number(l.a)) && typeof l.a !== 'boolean' && l.a !== null && l.a !== '')
-        .map(l => ({
+        .map((l, i) => ({
             id: String(l.id ?? ''), day: String(l.d), amount: whole(l.a), kind: LINE_KINDS.includes(l.k) ? l.k : 'set',
             note: typeof l.n === 'string' ? l.n : '', by: typeof l.by === 'string' ? l.by : '', byName: typeof l.bn === 'string' ? l.bn : '',
-            at: typeof l.t === 'number' && Number.isFinite(l.t) ? l.t : 0, from: typeof l.f === 'string' ? l.f : '', raw: l
+            at: typeof l.t === 'number' && Number.isFinite(l.t) ? l.t : 0, from: typeof l.f === 'string' ? l.f : '', raw: l, i
         }))
-        .sort((x, y) => x.day.localeCompare(y.day) || x.at - y.at || x.id.localeCompare(y.id));
+        // Same day and time: in the order saved (arrayUnion appends)
+        .sort((x, y) => x.day.localeCompare(y.day) || x.at - y.at || x.i - y.i);
 }
 
 /**
@@ -67,23 +88,33 @@ export function accountBalance(a) {
 }
 
 /**
- * ACC-LINES: which way the balance points: 'lent' (they owe us / we have it), 'owe', or 'settled' (0).
+ * ACC-LINES (D-104): which way a person's balance points, from the business's side: 'owes' (> 0, the person owes
+ * the business), 'lent' (< 0, the person lent to the business: the business owes them) or 'settled' (0).
  * @param {number} balance
- * @returns {'lent'|'owe'|'settled'}
+ * @returns {'owes'|'lent'|'settled'}
  */
 export function accountDirection(balance) {
-    return balance > 0 ? 'lent' : balance < 0 ? 'owe' : 'settled';
+    return balance > 0 ? 'owes' : balance < 0 ? 'lent' : 'settled';
 }
 
 /**
- * ACC-LINES: a person's entry (lent or owed), as opposed to a plain "have" amount like savings or gold:
- * an "Owe" opening, or any lent / got back / borrowed / paid back line (or one moved in by Merge).
- * Plain amounts keep "as of <day>" and the old-amount nudge; a person's entry shows lent / owe / settled.
- * @param {?{type?: string, lines?: *}} a
+ * ACC-LINES (D-104): entries are people unless saved as a plain "have" amount (`have: true`: bank, savings, gold),
+ * or a bank book. A person's entry shows owes business / lent to business / settled and the Took / Gave buttons;
+ * a plain amount keeps "as of <day>", the old-amount nudge and Update amount.
+ * @param {?{have?: *, book?: *}} a
  * @returns {boolean}
  */
 export function isPersonAccount(a) {
-    return a?.type === 'liability' || accountLines(a?.lines).some(l => l.kind in LINE_SIGN || l.kind === 'open' || l.from);
+    return a?.have !== true && a?.book !== true;
+}
+
+/**
+ * ACC-LINES: a line's amount with its sign, "+₹1,50,000" / "−₹6,50,000" / "₹0".
+ * @param {number} amount
+ * @returns {string}
+ */
+export function lineAmountText(amount) {
+    return `${amount > 0 ? '+' : ''}${moneyText(amount, 'signed')}`;
 }
 
 /**
@@ -97,7 +128,7 @@ export function accountLastDay(a) {
 }
 
 /**
- * ACC-LINES: one new line from the sheet's form. `kind` one of LINE_SIGN (the amount is entered > 0 and
+ * ACC-LINES: one new line from the sheet's form. `kind` 'took' or 'gave' (the amount is entered > 0 and
  * signed here) or 'set' (Update amount: `amount` is the size of the amount now, ≥ 0, in the entry's current
  * direction (owed stays owed); the line is the difference from `balance`). The day may not be after `today`;
  * the note is trimmed and cut.
@@ -118,7 +149,7 @@ export function newAccountLine({ kind, amount, day, note, uid, name, now, id, ba
         if (v < 0) return { error: 'amount' };
         a = whole((b < 0 ? -v : v) - b);
         if (a === 0) return { error: 'same' };
-    } else if (kind in LINE_SIGN) {
+    } else if (NEW_KINDS.includes(kind)) {
         if (v <= 0) return { error: 'amount' };
         a = whole(LINE_SIGN[/** @type {keyof typeof LINE_SIGN} */ (kind)] * v);
     } else return { error: 'amount' };
