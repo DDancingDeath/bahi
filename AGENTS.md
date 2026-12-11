@@ -861,7 +861,7 @@ count in no total either: every total filters with `countsInFigures()` (inside `
 History still lists them. A void is refused
 while the bill has later payments; a voided bill never changes again. Every
 change to a bill's items, money or party writes `<bills>/{id}/edits/{n}`
-(before/after of the changed fields, the editor, a required reason) in the same
+(before/after of the changed fields, the editor, an optional reason, D-102) in the same
 transaction (`updateBillChecked(collKey, record, { reason, audit })`); records are read
 only from the bill details (`loadBillEdits`). Details: docs/role-permissions.md
 "Void and edit records".

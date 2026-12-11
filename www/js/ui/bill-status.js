@@ -9,7 +9,7 @@
 import { Helpers } from '../utils/helpers.js';
 import { t } from '../i18n/index.js';
 import { isActiveBill } from '../utils/money.js';
-import { cleanReason, describeEdit, editCountOf, editHeading, REASON_MAX } from '../utils/bill-edits.js';
+import { cleanReason, describeEdit, editCountOf, editHeading, editReasonOf, REASON_MAX } from '../utils/bill-edits.js';
 import { formatDayTime } from '../utils/dates.js';
 import { accessFor, canDeleteBillWith, canEditBillWith, canVoidBillWith } from '../utils/role-access.js';
 import { billDateOf } from '../utils/history-filters.js';
@@ -71,7 +71,7 @@ export function editsRowHtml(bill, onclick) {
 }
 
 /**
- * Fills the edits list: one block per edit (who, when, reason, what changed).
+ * Fills the edits list: one block per edit (who, when, the reason when one was given, what changed).
  * @param {HTMLElement} list
  * @param {Array<Object>} edits stored edit records, oldest first
  */
@@ -81,21 +81,27 @@ export function renderEditsList(list, edits) {
         list.innerHTML = `<p class="bill-edits__empty">${L('ui.edits.none_found')}</p>`;
         return;
     }
+    // The reason is optional (D-102): an edit without one shows no Reason line
+    const reasonLine = (/** @type {*} */ e) => {
+        const why = String(e.reason ?? '').trim();
+        return why ? `<div class="bill-edit__reason">${L('ui.edits.reason', { reason: why })}</div>` : '';
+    };
     list.innerHTML = edits.map(e => `
         <div class="bill-edit">
             <div class="bill-edit__head">${Helpers.escapeHtml(editHeading(e))}</div>
-            <div class="bill-edit__reason">${L('ui.edits.reason', { reason: e.reason || '—' })}</div>
+            ${reasonLine(e)}
             <ul class="bill-edit__changes">${describeEdit(e).map(s => `<li>${Helpers.escapeHtml(s)}</li>`).join('')}</ul>
         </div>`).join('');
 }
 
 /**
- * Asks for a required reason (void or edit). Too short or cancelled: null.
- * @param {{titleKey: string, explainKey?: string, labelKey: string, confirmKey?: string, danger?: boolean, leadHtml?: string}} keys
+ * Asks for a reason (an expense, crew pay or recurring payment void; a bill edit's, optional).
+ * Required: too short or cancelled is null. Optional (D-102): '' when none, null only when cancelled.
+ * @param {{titleKey: string, explainKey?: string, labelKey: string, confirmKey?: string, danger?: boolean, leadHtml?: string, optional?: boolean}} keys
  *   confirmKey: the confirm button's verb ("Void bill"); danger: a destructive confirm; leadHtml: trusted, escaped HTML shown first
  * @returns {Promise<?string>}
  */
-export async function askReason({ titleKey, explainKey, labelKey, confirmKey, danger = false, leadHtml = '' }) {
+export async function askReason({ titleKey, explainKey, labelKey, confirmKey, danger = false, leadHtml = '', optional = false }) {
     const html = `${leadHtml}${explainKey ? `<p>${L(explainKey)}</p>` : ''}
         <div class="field">
             <label for="reasonInput">${L(labelKey)}</label>
@@ -103,7 +109,9 @@ export async function askReason({ titleKey, explainKey, labelKey, confirmKey, da
         </div>`;
     const ok = await UIManager.showModalWithHtml(html, t(titleKey), true, { confirmLabel: confirmKey ? t(confirmKey) : '', danger });
     if (!ok) return null;
-    const reason = cleanReason(document.getElementById('reasonInput')?.value);
+    const typed = /** @type {?HTMLTextAreaElement} */ (document.getElementById('reasonInput'))?.value;
+    if (optional) return editReasonOf(typed);
+    const reason = cleanReason(typed);
     if (!reason) {
         UIManager.showToast(t('msg.edits.reason_required'));
         return null;

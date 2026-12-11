@@ -26,9 +26,12 @@ function answerReason(text = 'Typo fix') {
     return jest.spyOn(UIManager, 'showModalWithHtml').mockImplementation(async (html) => {
         if (text === null) return false;
         const box = document.createElement('div');
+        document.querySelectorAll('[data-reason-box]').forEach(b => b.remove());
+        box.dataset.reasonBox = '';
         box.innerHTML = html;
         document.body.appendChild(box);
-        document.getElementById('reasonInput').value = text;
+        const input = /** @type {?HTMLTextAreaElement} */ (document.getElementById('reasonInput'));
+        if (input) input.value = text;
         return true;
     });
 }
@@ -173,15 +176,22 @@ describe('saveEditedBill', () => {
         expect(UIManager.showModalWithHtml).not.toHaveBeenCalled();
     });
 
-    it('a cancelled or too short reason saves nothing and keeps the editor', async () => {
-        const update = jest.spyOn(FirebaseService, 'updatePurchase');
+    it('the reason is optional (D-102): an empty or short one saves with it, no toast; Cancel saves nothing and keeps the editor', async () => {
+        const update = jest.spyOn(FirebaseService, 'updatePurchase').mockImplementation(async b => b);
         answerReason(null);
         expect(await BillingManager.saveEditedBill()).toBeUndefined();
-        answerReason('no');
-        expect(await BillingManager.saveEditedBill()).toBeUndefined();
-        expect(toast).toHaveBeenCalledWith(t('msg.edits.reason_required'));
         expect(update).not.toHaveBeenCalled();
         expect(BillingManager.editingBillIndex).toBe(0);
+        answerReason('   ');
+        expect(await BillingManager.saveEditedBill()).toBeDefined();
+        expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'b1' }), expect.objectContaining({ reason: '' }));
+        const [html] = UIManager.showModalWithHtml.mock.calls.at(-1);
+        expect(html).toContain(t('ui.edits.reason_label'));
+        startEditing();
+        answerReason('no');
+        expect(await BillingManager.saveEditedBill()).toBeDefined();
+        expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'b1' }), expect.objectContaining({ reason: 'no' }));
+        expect(toast).not.toHaveBeenCalledWith(t('msg.edits.reason_required'));
     });
 
     it('a bill voided on another phone is not changed', async () => {

@@ -6,7 +6,7 @@
 
 import { CLIENT_VERSION, col, getDb, serverCreatedAt } from '../db.js';
 import {
-    billEditChanges, cleanReason, editCountOf, editRecord, hasEditChanges, nextEditNumber, voidBlocker, voidReasonOf
+    billEditChanges, editCountOf, editReasonOf, editRecord, hasEditChanges, nextEditNumber, voidBlocker, voidReasonOf
 } from '../../utils/bill-edits.js';
 import { AppState } from '../../utils/state.js';
 import { docIdOf, HISTORY_SPEC, LOADED_PAYMENT, paymentSignature } from '../core/records.js';
@@ -26,7 +26,7 @@ import { withCanonicalDue } from './bill-due.js';
  * payment recorded elsewhere). Runs in a transaction, so it needs a connection.
  * A change to a recorded field (bill-edits EDIT_FIELDS or the items) also
  * writes its edit record `edits/{n}` in the same transaction (#121): the
- * changed fields before/after, the editor and `reason` (required then).
+ * changed fields before/after, the editor and `reason` (optional, '' when none: owner, D-102).
  * A voided bill is never changed (#75). `audit` (AuditService.entry data): its audit entry,
  * written by the same transaction (D-3).
  * @private
@@ -37,7 +37,7 @@ export async function updateBillChecked(collKey, record, { reason = null, audit 
     prepareStockRecord(collKey, record, false);
     const base = record[LOADED_PAYMENT] ?? previous?.[LOADED_PAYMENT] ?? null;
     const ref = getDb().collection(col(collKey)).doc(String(record.id));
-    const why = cleanReason(reason);
+    const why = editReasonOf(reason);
     const entry = audit ? { id: newAuditId(), data: audit } : null;
     let prevTotal = null;
     await getDb().runTransaction(async tx => {
@@ -57,7 +57,6 @@ export async function updateBillChecked(collKey, record, { reason = null, audit 
         withCanonicalDue(record);
         const changes = stored ? billEditChanges(stored, record) : null;
         if (changes && hasEditChanges(changes)) {
-            if (!why) throw Object.assign(new Error('A reason is needed to change this bill'), { code: 'reason-required' });
             const n = nextEditNumber(stored);
             record.editCount = n;
             tx.set(ref, record);

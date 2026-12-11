@@ -224,7 +224,7 @@ describe('Void (#75)', () => {
 describe('edit history in the bill details (#121)', () => {
     const EDITS = [
         { n: 1, at: NOW - 3 * HOUR, byName: 'Ravi', reason: 'Wrong rate', fields: { grandTotal: { before: 450, after: 500 } }, lines: [] },
-        { n: 2, at: NOW - 2 * HOUR, byName: 'Amit', reason: 'Name spelling', fields: { customerName: { before: 'Ramsh', after: 'Ramesh' } }, lines: [] }
+        { n: 2, at: NOW - 2 * HOUR, byName: 'Amit', reason: '', fields: { customerName: { before: 'Ramsh', after: 'Ramesh' } }, lines: [] }
     ];
 
     test('"Edited 2× · View changes" reads the records only when tapped, once', async () => {
@@ -235,7 +235,10 @@ describe('edit history in the bill details (#121)', () => {
         await HistoryManager.showEdits();
         expect(FirebaseService.loadBillEdits).toHaveBeenCalledWith('purchases', AppState.purchaseHistory[1]);
         const list = document.getElementById('billEditsList');
-        expect([...list.querySelectorAll('.bill-edit__reason')].map(e => e.textContent)).toEqual(['Reason: Wrong rate', 'Reason: Name spelling']);
+        // D-102: an edit saved without a reason shows no Reason line
+        expect([...list.querySelectorAll('.bill-edit__reason')].map(e => e.textContent)).toEqual(['Reason: Wrong rate']);
+        expect(list.querySelectorAll('.bill-edit')).toHaveLength(2);
+        expect(list.querySelectorAll('.bill-edit')[1].textContent).not.toContain('Reason');
         expect([...list.querySelectorAll('li')].map(e => e.textContent)).toEqual(['Total: ₹450 → ₹500', 'Party: Ramsh → Ramesh']);
         expect(document.getElementById('billEditsToggle').textContent).toBe('Hide changes');
         await HistoryManager.showEdits();

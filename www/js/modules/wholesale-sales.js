@@ -395,7 +395,7 @@ export class WholesaleSalesManager {
 
     /**
      * Opens a saved sale in the form to edit (U-30): its lines, customer, note, expenses and
-     * payment; the date stays the bill's. Saved with an edit record (reason) like Billing's edits.
+     * payment; the date stays the bill's. Saved with an edit record (optional reason, D-102) like Billing's edits.
      * @param {Object} bill
      */
     static openEditor(bill) {
@@ -548,7 +548,7 @@ export class WholesaleSalesManager {
             console.error('Failed to update wholesale sale:', error);
             const code = error?.code;
             UIManager.showToast(t(code === 'edit-timeout' ? 'msg.billing.edit_timeout'
-                : code === 'conflict' || code === 'reason-required' ? 'msg.billing.edit_conflict'
+                : code === 'conflict' ? 'msg.billing.edit_conflict'
                     : code === 'voided' ? 'msg.billing.edit_voided'
                         : code === 'permission-denied' ? 'msg.billing.edit_refused'
                             : code === 'unavailable' ? 'msg.billing.edit_offline'

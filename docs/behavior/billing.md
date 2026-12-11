@@ -616,9 +616,9 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `billing.js` (latestCopyForEdit, openEditor, renderEditNotice).
 
 ### B-BILL-097 Saving an edit
-- **Behavior:** Saving an edit needs the internet ("Internet required to edit a bill"). Just before saving, a bill changed elsewhere asks "Save your changes anyway? If a payment was recorded there, the save is refused and nothing is lost." (**Save anyway**). When the edit changes a recorded field (party, lines, totals, labour, payments, date) one "Save changes" sheet lists any warnings and asks "Reason (required)" (at least 3 letters, up to 300; "The change and the reason are kept with the bill."); a change to only the note or Print in bill saves with no reason. Success: "✓ Bill updated successfully!" / "✓ Sale updated successfully!" and the form empties. Conflicts or a slow server keep the editor open ("This bill was changed on another device — reopen it and try again", "Saving the edit is taking too long — …").
+- **Behavior:** Saving an edit needs the internet ("Internet required to edit a bill"). Just before saving, a bill changed elsewhere asks "Save your changes anyway? If a payment was recorded there, the save is refused and nothing is lost." (**Save anyway**). When the edit changes a recorded field (party, lines, totals, labour, payments, date) one "Save changes" sheet lists any warnings and has "Reason (optional)" (up to 300; "The change is kept with the bill, and the reason if you write one."); **Save changes** works with the box empty (stored as `''`, D-102); a change to only the note or Print in bill saves at once. Success: "✓ Bill updated successfully!" / "✓ Sale updated successfully!" and the form empties. Conflicts or a slow server keep the editor open ("This bill was changed on another device — reopen it and try again", "Saving the edit is taking too long — …").
 - **Who:** those allowed.
-- **Status:** `Decided` (D-017: every edit keeps a record).
+- **Status:** `Decided` (D-017: every edit keeps a record; D-102: its reason is optional).
 - **Source:** `billing.js` (saveEditedBill, askEditReason, commitBillEdit), `www/js/utils/bill-edits.js`.
 
 ### B-BILL-098 Edit money rules

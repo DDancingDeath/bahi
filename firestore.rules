@@ -92,7 +92,7 @@ service cloud.firestore {
         && n == before.get('editCount', 0) + 1
         && d.get('by', null) == request.auth.uid
         && d.get('at', null) == request.time
-        && reasonOk(d.get('reason', null))
+        && d.reason is string && d.reason.size() <= 300
         && (!('byName' in d) || (d.byName is string && d.byName.size() <= 200))
         && f is map && (moved.size() > 0 || keys.hasAny(['dueAmount']))
         && f.keys().hasOnly(['dueAmount'].concat(editLoggedFields())) && f.keys().toSet().hasAll(moved)
