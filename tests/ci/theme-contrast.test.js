@@ -105,11 +105,17 @@ const PAIRS = [
     ['on-caution-soft', 'caution-soft@surface'], ['toast-ink', 'toast-bg'],
     // The chosen segment's words on its fill
     ['seg-on-ink', 'seg-on@seg-track'],
+    // The same ink marks the chosen underline tab (on the page or a panel) and the chosen chip
+    ['seg-on-ink', 'bg'], ['seg-on-ink', 'surface'], ['seg-on-ink', 'accent-soft@surface'],
     // The sign-in header
     ['auth-head-ink', 'auth-head-bg'],
+    // The phone tab bar's chosen page: its label on the bar
+    ['nav-on-ink', 'bar-bg'],
 ];
 
 const EDGES = [
+    // The chosen tab's icon on its round (a round of the bar's colour shows nothing)
+    ['nav-on-icon', 'nav-on-bg@bar-bg'],
     ['line-control', 'bg'], ['line-control', 'surface'],
     ['input-border', 'input-bg'], ['input-border', 'panel-bg'], ['input-border', 'bg'],
     ['seg-on-line', 'seg-track'], ['seg-on-line', 'seg-on@seg-track'],
@@ -148,6 +154,23 @@ describe.each(Object.keys(TOKENS))('%s', (name) => {
         const bgc = colour(t, bg);
         const c = ring[3] < 1 ? over(ring, bgc) : ring;
         expect(Number(ratio(c, bgc).toFixed(2))).toBeGreaterThanOrEqual(3);
+    });
+
+    // A gradient page (--page-bg: Mist, Navy): text on the page keeps 4.5:1 on each of its colours, not only on --bg
+    test('text on a gradient page is at least 4.5:1 on every stop', () => {
+        const page = String(resolve(t, t['--page-bg']));
+        if (!/gradient/.test(page)) return;
+        const stops = [...page.matchAll(/#[0-9a-f]{6}\b|rgba?\([^)]+\)/gi)].map((m) => rgba(m[0]));
+        expect(stops.length).toBeGreaterThan(1);
+        const low = [];
+        for (const stop of stops) {
+            for (const n of ['ink', 'ink-2', 'ink-3', 'accent-text', 'positive', 'negative', 'warning', 'info']) {
+                const c = colour(t, n);
+                const r = Number(ratio(c, stop).toFixed(2));
+                if (r < 4.5) low.push(`${n} on rgb(${stop.slice(0, 3)}): ${r}`);
+            }
+        }
+        expect(low).toEqual([]);
     });
 
     test('a card stands out from the page: its edge or its fill at 1.3:1, or a shadow', () => {

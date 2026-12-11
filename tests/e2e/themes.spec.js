@@ -21,8 +21,10 @@ const COMBOS = [
     ['fluent', 'light'], ['fluent', 'dark'], ['cyberpunk', 'light'],
     ['vintage', 'light', 'hi'], ['vintage', 'dark', 'hi'], ['classic', 'light', 'hi'], ['classic', 'dark', 'hi'],
     ['premium', 'light', 'hi'], ['premium', 'dark', 'hi'], ['cyberpunk', 'system', 'hi'],
+    ['aadhat', 'light'], ['aadhat', 'dark'], ['mist', 'light'], ['mist', 'dark'], ['calm', 'light'], ['calm', 'dark'],
+    ['navy', 'light'], ['navy', 'system', 'hi'],
 ];
-const DARK_KIND = new Set(['dark', 'midnight', 'cyberpunk']);
+const DARK_KIND = new Set(['dark', 'midnight', 'cyberpunk', 'navy']);
 const MONTH = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; })();
 // Part-paid this month: the open row shows a warning tag and a balance line
 const THEME_WORKER = {
@@ -173,7 +175,7 @@ test('the gallery previews without saving; Cancel, leaving Settings and Apply be
     const bar = page.locator('#themePreviewBar');
 
     await showTab(page, 'settings-appearance');
-    await expect(page.locator('#themeGallery .theme-tile')).toHaveCount(13);
+    await expect(page.locator('#themeGallery .theme-tile')).toHaveCount(17);
     // The owner's other looks are folded under "More looks" (U-83)
     await page.click('#themeGallery .theme-more > summary');
     // Each card is a mini Billing in its own theme

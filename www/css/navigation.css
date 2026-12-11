@@ -16,7 +16,7 @@
   -webkit-overflow-scrolling: touch;
   scroll-behavior: smooth;
   overscroll-behavior-y: contain;
-  background: var(--bg);
+  background: var(--page-bg);
   position: relative;
 }
 
@@ -477,6 +477,7 @@ body {
   display: inline-flex;
   padding: var(--sp-1) var(--sp-4);
   border-radius: var(--r-full);
+  background: var(--nav-icon-bg);
   transition: background var(--dur-2) var(--ease);
 }
 
@@ -492,11 +493,12 @@ body {
 }
 
 .bottom-nav-item.active {
-  color: var(--accent-text);
+  color: var(--nav-on-ink);
 }
 
 .bottom-nav-item.active .bottom-nav-icon {
-  background: var(--accent-soft);
+  background: var(--nav-on-bg);
+  color: var(--nav-on-icon);
 }
 
 .bottom-nav-item:focus-visible {

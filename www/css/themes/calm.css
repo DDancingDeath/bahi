@@ -1,0 +1,100 @@
+/* Calm (D-105, after Orbix Studio's "Personal Finance" app): cool grey page, pure white borderless cards,
+   a periwinkle accent with a teal-green second series, green in / red out, and a black pill for the chosen
+   bottom-bar page on white round icons. Graphite in dark. Screen-only, so print stays Modern. */
+@media screen {
+  [data-theme="calm"] {
+    --r-control: 12px;
+    --r-panel: 18px;
+    --r-sheet: 24px;
+  }
+
+  [data-theme="calm"]:not([data-mode="dark"]) {
+    color-scheme: light;
+    --bg: #f1f1f3;
+    --surface: #ffffff;
+    --surface-2: #f5f5f7;
+    --surface-3: #e9e9ed;
+    --line: #ececf0;
+    --line-strong: #dcdce2;
+    --ink: #111114;
+    --ink-2: #4c4c56;
+    --ink-3: #5a5a64;
+    --ink-placeholder: #63636d;
+    --accent: #5558d0;
+    --accent-hover: #4649bd;
+    --accent-strong: #4649bd;
+    --accent-text: #4a4dc4;
+    --accent-soft: #eeeefc;
+    --accent-line: #c8c9f5;
+    --mode-sale: #087a52;
+    --mode-sale-soft: #e5f6ee;
+    --mode-wholesale: #5a4fcf;
+    --mode-wholesale-soft: #efedfb;
+    --positive: #0b7a48;
+    --positive-soft: #e4f6ec;
+    --negative: #c81e1e;
+    --negative-soft: #fdecec;
+    --negative-fill: #c81e1e;
+    --warning: #9a4d00;
+    --warning-soft: #fdf1e3;
+    --panel-border: #ffffff;
+    --panel-shadow: 0 1px 2px rgba(17, 17, 20, 0.04);
+    --bar-bg: #f1f1f3;
+    --bar-border: #f1f1f3;
+    --nav-icon-bg: #ffffff;
+    --nav-on-bg: #111114;
+    --nav-on-icon: #ffffff;
+    --nav-on-ink: #111114;
+    --seg-on: #ffffff;
+    --chart-c1: #7c7fe6;
+    --chart-c2: #1a9d6f;
+    --chart-bought: #7c7fe6;
+    --chart-sold: #1a9d6f;
+  }
+
+  [data-theme="calm"][data-mode="dark"] {
+    color-scheme: dark;
+    --bg: #111114;
+    --surface: #1c1c21;
+    --surface-2: #24242a;
+    --surface-3: #2e2e35;
+    --line: rgba(255, 255, 255, 0.07);
+    --line-strong: rgba(255, 255, 255, 0.14);
+    --ink: #f1f1f3;
+    --ink-2: #b4b4be;
+    --ink-3: #a0a0ab;
+    --ink-placeholder: #9a9aa5;
+    --accent: #9a9cf0;
+    --accent-hover: #adaff3;
+    --accent-strong: #4649bd;
+    --accent-text: #b1b3f5;
+    --accent-soft: rgba(154, 156, 240, 0.14);
+    --accent-line: rgba(154, 156, 240, 0.4);
+    --on-accent: #111114;
+    --mode-sale: #3ccf95;
+    --on-mode-sale: #0d1a14;
+    --mode-sale-soft: rgba(60, 207, 149, 0.12);
+    --mode-wholesale: #a99ff5;
+    --on-mode-wholesale: #111114;
+    --mode-wholesale-soft: rgba(169, 159, 245, 0.12);
+    --positive: #3ccf8a;
+    --positive-soft: rgba(60, 207, 138, 0.12);
+    --negative: #ff7a7a;
+    --negative-soft: rgba(255, 122, 122, 0.12);
+    --warning: #f5b84a;
+    --warning-soft: rgba(245, 184, 74, 0.12);
+    --panel-border: #1c1c21;
+    --panel-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --bar-bg: #111114;
+    --bar-border: #111114;
+    --nav-icon-bg: #24242a;
+    --nav-on-bg: #f1f1f3;
+    --nav-on-icon: #111114;
+    --nav-on-ink: #f1f1f3;
+    --input-bg: #24242a;
+    --chart-c1: #9a9cf0;
+    --chart-c2: #3ccf95;
+    --chart-bought: #7c7fe6;
+    --chart-sold: #1a9d6f;
+  }
+}

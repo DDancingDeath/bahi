@@ -101,6 +101,11 @@
   --input-border: var(--line-control);
   --bar-bg: var(--surface);
   --bar-border: var(--line);
+  /* Phone tab bar: the round behind each icon, and the chosen page's round, icon and label */
+  --nav-icon-bg: transparent;
+  --nav-on-bg: var(--accent-soft);
+  --nav-on-ink: var(--accent-text);
+  --nav-on-icon: var(--nav-on-ink);
   --seg-track: var(--surface-2);
   --seg-on: var(--surface);
   /* The chosen segment shows by a 2 px edge and its ink, not only by a lighter fill */
@@ -433,7 +438,7 @@ html {
 
 body {
   font-family: var(--font-ui);
-  background: var(--bg);
+  background: var(--page-bg);
   color: var(--ink);
   margin: 0;
   padding: 0;

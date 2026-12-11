@@ -20,9 +20,13 @@ export const THEMES = [
     { id: 'fluent', kind: 'both' },
     { id: 'nature', kind: 'both' },
     { id: 'premium', kind: 'both' },
+    { id: 'aadhat', kind: 'both' },
+    { id: 'mist', kind: 'both' },
+    { id: 'calm', kind: 'both' },
     { id: 'dark', kind: 'dark' },
     { id: 'midnight', kind: 'dark' },
     { id: 'cyberpunk', kind: 'dark' },
+    { id: 'navy', kind: 'dark' },
 ];
 
 /** @param {string|null|undefined} id */

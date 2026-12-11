@@ -1,0 +1,87 @@
+/* Aadhat (D-105): the old Aadhat Management App's look (its www/css/variables.css): indigo #667eea to purple
+   #764ba2, gray page, white cards with a soft shadow and 16 px corners, and its dark mode. Its accents are
+   darkened where white text needs 4.5:1. Screen-only, so print stays Modern. */
+@media screen {
+  [data-theme="aadhat"] {
+    --r-panel: 16px;
+    --r-sheet: 20px;
+  }
+
+  [data-theme="aadhat"]:not([data-mode="dark"]) {
+    color-scheme: light;
+    --bg: #f3f4f6;
+    --surface: #ffffff;
+    --surface-2: #f9fafb;
+    --surface-3: #e5e7eb;
+    --line: #e5e7eb;
+    --line-strong: #d1d5db;
+    --ink: #111827;
+    --ink-2: #4b5563;
+    --ink-3: #5b6370;
+    --ink-placeholder: #636b78;
+    --accent: #5a67d8;
+    --accent-hover: #4c51bf;
+    --accent-strong: #764ba2;
+    --accent-text: #4c51bf;
+    --accent-soft: #eef0fd;
+    --accent-line: #c3cbf6;
+    --mode-sale: #047857;
+    --mode-sale-soft: #ecfdf5;
+    --mode-wholesale: #764ba2;
+    --mode-wholesale-soft: #f3edf9;
+    --positive: #047857;
+    --positive-soft: #ecfdf5;
+    --negative: #c81e1e;
+    --negative-soft: #fee2e2;
+    --negative-fill: #c81e1e;
+    --warning: #a14a07;
+    --warning-soft: #fef3c7;
+    --info: #1d4ed8;
+    --info-soft: #dbeafe;
+    --panel-border: #e5e7eb;
+    --panel-shadow: 0 4px 6px rgba(0, 0, 0, 0.07), 0 2px 4px rgba(0, 0, 0, 0.06);
+    --seg-on: #ffffff;
+  }
+
+  [data-theme="aadhat"][data-mode="dark"] {
+    color-scheme: dark;
+    --bg: #111827;
+    --surface: #1f2937;
+    --surface-2: #273244;
+    --surface-3: #374151;
+    --line: #374151;
+    --line-strong: #4b5563;
+    --line-control: #9aa2b0;
+    --ink: #f9fafb;
+    --ink-2: #d1d5db;
+    --ink-3: #b0b7c3;
+    --ink-placeholder: #b7bfca;
+    --accent: #818cf8;
+    --accent-hover: #a5b4fc;
+    --accent-strong: #5a49a8;
+    --accent-text: #a5b4fc;
+    --accent-soft: rgba(129, 140, 248, 0.15);
+    --accent-line: rgba(129, 140, 248, 0.4);
+    --on-accent: #111827;
+    --mode-sale: #34d399;
+    --on-mode-sale: #062b1f;
+    --mode-sale-soft: rgba(52, 211, 153, 0.14);
+    --mode-wholesale: #a78bfa;
+    --on-mode-wholesale: #111827;
+    --mode-wholesale-soft: rgba(167, 139, 250, 0.14);
+    --positive: #34d399;
+    --positive-soft: rgba(52, 211, 153, 0.14);
+    --negative: #fb8a8a;
+    --negative-soft: rgba(248, 113, 113, 0.14);
+    --warning: #fbbf24;
+    --warning-soft: rgba(251, 191, 36, 0.12);
+    --info: #60a5fa;
+    --info-soft: rgba(96, 165, 250, 0.14);
+    --panel-border: #374151;
+    --panel-shadow: 0 4px 6px rgba(0, 0, 0, 0.25), 0 2px 4px rgba(0, 0, 0, 0.2);
+    --input-bg: #374151;
+    --seg-on: #374151;
+    --toast-bg: #374151;
+    --toast-ink: #f9fafb;
+  }
+}
