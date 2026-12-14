@@ -1,8 +1,8 @@
 // @ts-check
 /**
  * @fileoverview Labour on purchases (docs/calculations.md T-LAB-1, T-LAB-2):
- * what was deducted from farmers on the bills, and what the labour should be
- * paid for the kg that came in (kg ÷ package weight, rounded up, × labour rate).
+ * what was deducted from farmers on the bills, and the estimate to pay the labour
+ * (deducted + the light packets' kg ÷ package weight, rounded up, × labour rate; D-108).
  * Pure: callers pass the bills of one day (or another period) and the settings.
  * @module utils/labour
  */
@@ -16,18 +16,81 @@ import { tn } from '../i18n/index.js';
 export { billLabour, formatKg, DEFAULT_LABOUR_PACKAGE_KG, LABOUR_PACKAGE_KG_MIN, LABOUR_PACKAGE_KG_MAX, normalizePackageKg };
 
 /**
- * "(1,000 kg ÷ 35 kg = 29 packages × ₹6)" in the app language.
- * @param {{kg: number, packageKg: number, packages: number, rate: number}} toPay - labourToPay result
- * @param {string} key - catalogue key with {kg} {packageKg} {packages} {rate} (and a `_one` form)
+ * "= deducted ₹60 + light packets 500 kg ÷ 35 kg = 15 × ₹6" in the app language.
+ * @param {{deducted?: number, kg: number, packageKg: number, packages: number, rate: number}} toPay - labourToPay result
+ * @param {string} key - catalogue key with {deducted} {kg} {packageKg} {packages} {rate}
  * @param {Rec} [params] - extra params
  * @param {'en'|'hi'} [lang]
  * @returns {string}
  */
 export function labourCalcText(toPay, key, params = {}, lang) {
     return tn(key, toPay.packages, {
+        deducted: formatRupees(toPay.deducted || 0, 'exact'),
         kg: formatKg(toPay.kg), packageKg: formatKg(toPay.packageKg), packages: toPay.packages,
         rate: formatRupees(toPay.rate, { small: true }), ...params
     }, lang);
+}
+
+/**
+ * T-LAB-2: Labour was ticked on this purchase bill. Not stored as such: labour on the bill (> 0, typed or worked
+ * out), or the form's saved working (`laborCalc`, "6 × 0" when ticked with no heavy packet). A bill ticked with
+ * ₹0 typed by hand looks unticked.
+ * @param {?Bill|undefined} bill
+ * @returns {boolean}
+ */
+export function labourTicked(bill) {
+    if (billLabour(bill) > 0) return true;
+    return typeof bill?.laborCalc === 'string' && bill.laborCalc.trim() !== '';
+}
+
+/**
+ * T-LAB-2: kg of the light packets on a purchase bill (at or below the heavy weight, the BF-LAB rule: heavy is
+ * above it). A line with packet weights: Σ its weights at or below the threshold. A line without them (older
+ * bills): the whole line is light only when its average packet is at or below the threshold; its packets are
+ * the line's `packets`, else the bill's `totalPackets` not counted on other lines (shared by those lines' kg),
+ * else 1 (the line is one packet of its kg).
+ * @param {?Bill|undefined} bill
+ * @param {number} heavyWeightThreshold - kg
+ * @returns {number}
+ */
+export function billLightKg(bill, heavyWeightThreshold) {
+    const items = (Array.isArray(bill?.items) ? bill.items : []).filter(i => i && typeof i === 'object');
+    /** @type {(item: *) => number[]} */
+    const weightsOf = (item) => (Array.isArray(item.weights) ? item.weights.map(Number).filter((/** @type {number} */ w) => w > 0) : []);
+    const countOf = (/** @type {*} */ item) => {
+        const n = toMoney(item.packets);
+        return n && n > 0 ? n : 0;
+    };
+    const centi = (/** @type {number} */ kg) => Math.round(kg * 100);
+    let light = 0;
+    let counted = 0;
+    /** @type {number[]} */
+    const bare = [];
+    items.forEach(item => {
+        const weights = weightsOf(item);
+        if (weights.length) {
+            counted += weights.length;
+            light += weights.filter(w => w <= heavyWeightThreshold).reduce((s, w) => s + w, 0);
+            return;
+        }
+        const qty = readLineItem(item).qty;
+        const packets = countOf(item);
+        if (packets) {
+            counted += packets;
+            if (qty > 0 && centi(qty) <= centi(heavyWeightThreshold) * packets) light += qty;
+            return;
+        }
+        bare.push(qty);
+    });
+    const bareKg = bare.reduce((s, q) => s + (q > 0 ? q : 0), 0);
+    const stored = toMoney(bill?.totalPackets);
+    const left = stored && stored > 0 ? Math.round(stored) - counted : 0;
+    if (bare.length && left > 0) {
+        if (bareKg > 0 && centi(bareKg) <= centi(heavyWeightThreshold) * left) light += bareKg;
+    } else {
+        bare.forEach(q => { if (q > 0 && q <= heavyWeightThreshold) light += q; });
+    }
+    return round2(light);
 }
 
 /**
@@ -83,16 +146,21 @@ export function labourPackages(kg, packageKg) {
 }
 
 /**
- * T-LAB-2: what to pay the labour for the kg on these purchase bills.
+ * T-LAB-2 (D-108): what to pay the labour: the labour deducted on these purchase bills (T-LAB-1, typed amounts
+ * included) + the light packets of the bills with Labour ticked, kg ÷ package weight rounded up × rate. Bills
+ * with Labour unticked add nothing.
  * @param {Array<?Bill|undefined>} bills
- * @param {{laborRate?: *, labourPackageKg?: *}} [settings] - Settings › Aadhat (shared)
- * @returns {{kg: number, packageKg: number, packages: number, rate: number, amount: number}}
+ * @param {{laborRate?: *, labourPackageKg?: *, heavyWeightThreshold?: *}} [settings] - Settings › Aadhat (shared)
+ * @returns {{deducted: number, kg: number, packageKg: number, packages: number, rate: number, amount: number}}
+ *   kg = the light packets' kg
  */
 export function labourToPay(bills, settings = {}) {
-    const { laborRate: rate, labourPackageKg: packageKg } = normalizeLabourSettings(settings);
-    const kg = round2(activityBills(bills).reduce((sum, b) => sum + billKg(b), 0));
+    const { laborRate: rate, labourPackageKg: packageKg, heavyWeightThreshold } = normalizeLabourSettings(settings);
+    const list = activityBills(bills);
+    const deducted = labourDeducted(list).amount;
+    const kg = round2(list.filter(labourTicked).reduce((sum, b) => sum + billLightKg(b, heavyWeightThreshold), 0));
     const packages = labourPackages(kg, packageKg);
-    return { kg, packageKg, packages, rate, amount: round2(packages * rate) };
+    return { deducted, kg, packageKg, packages, rate, amount: round2(deducted + packages * rate) };
 }
 
 /**
@@ -100,7 +168,7 @@ export function labourToPay(bills, settings = {}) {
  * @param {Array<?Bill|undefined>} bills
  * @param {Rec} settings
  * @param {(bill: ?Bill|undefined) => (string|null)} dayKeyOf - local day of a bill (e.g. from utils/dates.js)
- * @returns {{kg: number, packages: number, amount: number, days: number}}
+ * @returns {{deducted: number, kg: number, packages: number, amount: number, days: number}}
  */
 export function labourToPayByDay(bills, settings, dayKeyOf) {
     /** @type {Map<string, Array<?Bill|undefined>>} */
@@ -111,16 +179,18 @@ export function labourToPayByDay(bills, settings, dayKeyOf) {
         if (!byDay.has(key)) byDay.set(key, []);
         /** @type {Array<?Bill|undefined>} */ (byDay.get(key)).push(b);
     });
+    let deducted = 0;
     let kg = 0;
     let packages = 0;
     let amount = 0;
     byDay.forEach(list => {
         const day = labourToPay(list, settings);
+        deducted += day.deducted;
         kg += day.kg;
         packages += day.packages;
         amount += day.amount;
     });
-    return { kg: round2(kg), packages, amount: round2(amount), days: byDay.size };
+    return { deducted: round2(deducted), kg: round2(kg), packages, amount: round2(amount), days: byDay.size };
 }
 
 /**
@@ -194,13 +264,14 @@ export function labourPaidGap(paid, deducted) {
  * @param {Array<?Bill|undefined>} bills - purchase bills of the period (opening records are left out here)
  * @param {Rec} [settings]
  * @returns {{deducted: {amount: number, bills: number}, toPay: ReturnType<typeof labourToPay>,
- *   difference: number, rows: Array<{bill: ?Bill|undefined, kg: number, packets: number, labour: number}>}}
- *   difference = to pay − deducted
+ *   difference: number, rows: Array<{bill: ?Bill|undefined, kg: number, packets: number, labour: number}>, kg: number}}
+ *   difference = to pay − deducted; kg = Σ kg of every bill (the breakdown's Total row)
  */
 export function labourSummary(bills, settings = {}) {
     const list = activityBills(bills);
     const deducted = labourDeducted(list);
     const toPay = labourToPay(list, settings);
     const rows = list.map(bill => ({ bill, kg: billKg(bill), packets: billPackets(bill), labour: billLabour(bill) }));
-    return { deducted, toPay, difference: round2(toPay.amount - deducted.amount), rows };
+    const kg = round2(rows.reduce((sum, r) => sum + r.kg, 0));
+    return { deducted, toPay, difference: round2(toPay.amount - deducted.amount), rows, kg };
 }
