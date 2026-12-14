@@ -619,19 +619,18 @@ const PurchaseManager = {
     /**
      * After a purchase is saved with "Adjust advance" ticked (DUE-ADJUST, D-107): settles as much of its due as the
      * supplier's advances cover, oldest advance first, in one transaction (no money moves). Online only: offline, or
-     * when it fails, the bill stays saved with its due and the toast says the advance was not adjusted.
+     * when it fails, the bill stays saved with its due and the save's toast says the advance was not adjusted.
      * @param {Object} bill the saved purchase
-     * @returns {Promise<number>} the amount adjusted (0 when none)
+     * @returns {Promise<{amount: number, missed: ?string}>} the amount adjusted, or the message key of why
+     *   the advance (missed.amount) was not adjusted; the save shows it as its one toast
      */
     async adjustAfterSave(bill) {
         const adv = advancesFor(bill.customerName);
         const plan = adjustPlan(readPayment(bill).due, adv.bills);
-        if (!(plan.amount > 0)) return 0;
+        if (!(plan.amount > 0)) return { amount: 0, missed: null };
         const parts = adv.bills.map((a, i) => ({ id: String(a.bill.id), part: plan.parts[i] })).filter(p => p.part > 0);
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-            UIManager.showToast(t('msg.dues_add.adjust_offline', { amount: formatRupees(plan.amount) }), 'warning');
-            return 0;
-        }
+        const missed = (key) => ({ amount: 0, missed: t(key, { amount: formatRupees(plan.amount) }) });
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return missed('msg.dues_add.adjust_offline');
         const entry = {
             id: `adj_${bill.id}`, at: Date.now(), date: new Date().toISOString(),
             recordedById: AppState.currentUser?.uid || 'unknown', recordedBy: AppState.userName || 'User'
@@ -644,11 +643,10 @@ const PurchaseManager = {
         };
         try {
             await FirebaseService.adjustAdvance({ id: bill.id }, parts, entry, audit);
-            return plan.amount;
+            return { amount: plan.amount, missed: null };
         } catch (error) {
             console.error('Advance not adjusted:', error);
-            UIManager.showToast(t('msg.dues_add.adjust_failed', { amount: formatRupees(plan.amount) }), 'warning');
-            return 0;
+            return missed('msg.dues_add.adjust_failed');
         }
     },
 
@@ -851,7 +849,7 @@ const PurchaseManager = {
                 return undefined;
             }
             // D-107: "Adjust ₹X advance" was ticked: settle the bill's due against the supplier's advance
-            const adjusted = adjustTicked ? await this.adjustAfterSave(bill) : 0;
+            const adjusted = adjustTicked ? await this.adjustAfterSave(bill) : { amount: 0, missed: null };
             
             const savedItems = bill.items;
             const billingManager = this.billingManager;
@@ -881,7 +879,8 @@ const PurchaseManager = {
             this.resetForm();
             
             UIManager.hideLoading();
-            UIManager.showToast(adjusted > 0 ? t('msg.dues_add.bill_saved_adjusted', { saved: this.savedText(bill), amount: formatRupees(adjusted) }) : this.savedText(bill));
+            if (adjusted.missed) UIManager.showToast(adjusted.missed, 'warning');
+            else UIManager.showToast(adjusted.amount > 0 ? t('msg.dues_add.bill_saved_adjusted', { saved: this.savedText(bill), amount: formatRupees(adjusted.amount) }) : this.savedText(bill));
             showLastSaved('purchase', bill);
             UIManager.hapticFeedback('success');
             
