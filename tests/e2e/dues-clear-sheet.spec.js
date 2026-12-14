@@ -119,7 +119,7 @@ test('a person\'s Mark as cleared settles all their dues in one go; a bill\'s sh
     await expectFooterClear(page);
     await attach(page, testInfo, 'bill-sheet-mark-cleared');
     await page.click('#modalConfirm');
-    await expectToast(page, /cleared/i, 30000);
+    await expectToast(page, /Due cleared: ₹360 in cash/, 30000);
     const [bill] = await docsOf(other);
     expect(bill).toMatchObject({ cleared: true, payment: { due: 0, cash: 360 } });
     expect(problems.pageErrors).toEqual([]);
