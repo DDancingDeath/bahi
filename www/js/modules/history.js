@@ -43,7 +43,7 @@ import { icon } from '../ui/icons.js';
 import { syncFilterCount, toggleFilterPanel } from '../ui/filter-panel.js';
 import { lineItemIdentity } from '../utils/item-catalog.js';
 import { billingSeesRates } from '../ui/rate-access.js';
-import { billLabour, billLineTotal, billTotal, hasBillAmount, isActiveBill, isOpeningRecord, readPayment, UNKNOWN_AMOUNT, formatRupees, formatAmount, formatKg, formatWeight, toMoney } from '../utils/money.js';
+import { billLabour, billLineTotal, billTotal, hasBillAmount, isActiveBill, isAddedDue, isOpeningRecord, readPayment, UNKNOWN_AMOUNT, formatRupees, formatAmount, formatKg, formatWeight, toMoney } from '../utils/money.js';
 
 const L = (key, params) => Helpers.escapeHtml(t(key, params));
 /** A bill line's item name in the language item names are shown in (F58). */
@@ -324,7 +324,8 @@ export class HistoryManager {
                 ...(this.canSeeWholesale() ? wholesale() : [])
             ]
             : billPool('purchase').map(b => ({ ...b, type: 'purchase', isPurchase: true }));
-        const allHistory = tabBills.filter(b => cutoff === null || billTimeMs(b) >= cutoff);
+        // History is bills only: a due added on Dues (D-107) is never listed here, also when deleted
+        const allHistory = tabBills.filter(b => !isAddedDue(b) && (cutoff === null || billTimeMs(b) >= cutoff));
         
         // The Sale Type narrows Sale to retail or wholesale bills (the H-TOTAL line follows it)
         const listType = type === 'sale' && kind !== 'all' ? kind : type;
@@ -708,7 +709,7 @@ export class HistoryManager {
         const parts = voidPay
             ? { atSave: { cash: voidPay.cash, online: voidPay.online }, later: { cash: 0, online: 0, total: 0 }, writtenOff: 0, due: 0 }
             : paymentBreakdown(bill);
-        const afterSave = parts.later.total > 0 || parts.writtenOff > 0;
+        const afterSave = parts.later.total > 0 || parts.writtenOff > 0 || (parts.adjusted || 0) > 0;
         const payRow = (key, value, split = false, due = false) => `
                     <div class="row">
                         <div class="row-main">
@@ -724,6 +725,7 @@ export class HistoryManager {
                 ${parts.atSave.cash > 0 ? payRow(afterSave ? 'ui.history.cash_at_save' : 'ui.history.cash', parts.atSave.cash) : ''}
                 ${parts.later.total > 0 ? payRow('ui.history.paid_later', parts.later.total, true) : ''}
                 ${parts.writtenOff > 0 ? payRow('ui.history.written_off', parts.writtenOff) : ''}
+                ${(parts.adjusted || 0) > 0 ? payRow('ui.history.adjusted_advance', parts.adjusted) : ''}
                 ${parts.due > 0 ? payRow('ui.history.due', parts.due, false, true) : ''}
             </section>
         ` : '';

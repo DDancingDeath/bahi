@@ -797,3 +797,16 @@
   background: transparent;
   color: inherit;
 }
+/* Purchase › Adjust ₹X advance (D-107): only for a supplier with an advance added on Dues */
+.pay-line.pay-advance {
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.pay-line.pay-advance[hidden] {
+  display: none;
+}
+
+.pay-line.pay-advance .row-meta {
+  flex-basis: 100%;
+}

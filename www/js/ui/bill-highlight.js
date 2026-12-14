@@ -20,6 +20,7 @@ import {
     bannerText, buildCheckContext, canOverride, combineRateWarnings, evaluateBill, saveGate, toFlags, toOverrides
 } from '../utils/bill-checks.js';
 import { hidePartyDue, renderPartyDue } from './party-due-line.js';
+import { hideAdvanceAdjust, renderAdvanceAdjust } from './advance-adjust.js';
 import { closeSuggestions, hideNameHint, renderNameHint } from './party-suggest.js';
 import { confirmLineRates } from './rate-check.js';
 import { lineItemIdentity } from '../utils/item-catalog.js';
@@ -451,6 +452,8 @@ export const BillChecksUI = {
             const draft = cfg.getDraft();
             markPartyNeeded(cfg, draft);
             renderPartyDue(kind, cfg.fields?.party?.inputs?.[0], draft);
+            // D-107: "Adjust ₹X advance" on a purchase for a supplier with an advance added on Dues
+            if (kind === 'purchase') renderAdvanceAdjust(draft);
             renderNameHint(kind, draft);
         } catch (error) {
             console.error('Party due line failed:', error);
@@ -465,6 +468,7 @@ export const BillChecksUI = {
         const section = sectionOf(kind);
         if (section) renderIssues(kind, []);
         hidePartyDue(kind);
+        if (kind === 'purchase') hideAdvanceAdjust();
         hideNameHint(kind);
         closeSuggestions(kind);
     },

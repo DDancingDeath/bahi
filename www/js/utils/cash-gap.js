@@ -288,7 +288,7 @@ export function investigateCashGap({ date, session, bills = {}, voided = {}, exp
         const kind = String(a.billType);
         if (a.type === 'payment-split' || a.type === 'payment-none') {
             const pay = readPayment(bill);
-            const writtenOff = toMoney(bill.payment?.writtenOff) || 0;
+            const writtenOff = (toMoney(bill.payment?.writtenOff) || 0) + (toMoney(bill.payment?.adjusted) || 0);
             const unassigned = validatePaymentSplit(billTotal(bill), { cash: pay.cash, online: pay.online, due: round2(pay.due + writtenOff + billIgnoredDiff(bill)) }).difference;
             add(billCause('split', kind, bill, drawerSign(kind) * unassigned, difference));
         } else if (a.type === 'duplicate') {

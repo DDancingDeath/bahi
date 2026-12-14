@@ -17,6 +17,7 @@
 import { activeBills, activeExpenses, isOnlineExpense, isPersonalExpense, round2 } from '../money.js';
 import { billDayTime, endOfLocalDayExclusive, parseAnyBillDate, parseLocalDate } from '../dates.js';
 import { dueEvents, saleTimePayment, sumDueEvents } from '../due-payments.js';
+import { addedDueMoney } from '../added-dues.js';
 import { personalForDay } from '../personal-expenses.js';
 import { evaluateCashCount } from '../bill-checks.js';
 import { lastCountedSession, sessionTotals } from '../cash-session.js';
@@ -31,6 +32,7 @@ export const CASH_SPEC = Object.freeze({
     dueReceived: 'C4',
     duePaid: 'C5',
     cashDeposits: 'C6',
+    addedDueIn: 'C11', addedDueOut: 'C11',
     expected: 'C7',
     difference: 'C8',
     counted: 'C9'
@@ -100,7 +102,8 @@ export function sessionWindow(session, sessions = [], { live = false, now = Date
  * @param {boolean} [src.personalReadable=true] This phone has the personal expense rows (#98)
  * @param {?{total?: number, count?: number, online?: number}} [src.personalDay] The day's personalExpenseDays totals, used only when not readable
  * @param {?{from: number, to: number}} [src.window] the session's time (sessionWindow); else the day
- * @returns {{cashSales: number, cashPurchases: number, businessExpenses: number, personalExpenses: number, dueReceived: number, duePaid: number, cashDeposits: number}}
+ * @returns {{cashSales: number, cashPurchases: number, businessExpenses: number, personalExpenses: number, dueReceived: number, duePaid: number, cashDeposits: number, addedDueIn?: number, addedDueOut?: number}}
+ *   addedDueIn / addedDueOut (C11) only on a day with a due added on Dues in cash
  */
 export function drawerDay({ date, bills = {}, expenses = [], session = null, personalReadable = true, personalDay = null, window = null } = {}) {
     const { from: dateStart, to: dateEnd } = window && Number.isFinite(window.from) && Number.isFinite(window.to) ? window : dayBounds(date);
@@ -158,6 +161,11 @@ export function drawerDay({ date, bills = {}, expenses = [], session = null, per
     }));
     transactions.dueReceived = dues.receivedCash;
     transactions.duePaid = dues.paidCash;
+
+    // C11 (D-107): cash moved by a due added on Dues: an advance given in cash leaves the drawer, cash taken comes in
+    const added = addedDueMoney({ retail: bills.retail || [], wholesale: bills.wholesale || [], purchase: bills.purchase || [] }, dateStart, dateEnd);
+    if (added.cashIn) /** @type {Rec} */ (transactions).addedDueIn = added.cashIn;
+    if (added.cashOut) /** @type {Rec} */ (transactions).addedDueOut = added.cashOut;
 
     if (session && Array.isArray(session.cashDeposits)) {
         session.cashDeposits.forEach(deposit => {
@@ -237,16 +245,20 @@ export function drawerStatus(session, transactions) {
     const dueReceived = tx.dueReceived || 0;
     const totalExpenses = (tx.businessExpenses || 0) + (tx.personalExpenses || 0);
     const duePaid = tx.duePaid || 0;
-    const others = totalExpenses + duePaid;
+    // C11 (D-107): only a day with a due added in cash has these
+    const addedDueIn = tx.addedDueIn || 0;
+    const addedDueOut = tx.addedDueOut || 0;
+    const others = totalExpenses + duePaid + addedDueOut;
     const expected = closed ? (Number(session.expectedBalance) || 0) : expectedCash(session, tx);
-    const cashIn = round2(sales + dueReceived);
+    const cashIn = round2(sales + dueReceived + addedDueIn);
     const totalCashIn = opening + cashAdded + cashIn;
-    const totalCashOut = purchases + duePaid + totalExpenses;
+    const totalCashOut = purchases + duePaid + totalExpenses + addedDueOut;
     const availableCash = round2(totalCashIn - totalCashOut);
     const actual = session.closingBalance || 0;
     const diff = closed ? (Number(session.difference) || 0) : difference(actual, expected);
     return {
         opening, cashAdded, purchases, sales, dueReceived, duePaid, totalExpenses, others,
+        ...(addedDueIn ? { addedDueIn } : {}), ...(addedDueOut ? { addedDueOut } : {}),
         expected, cashIn, totalCashIn, totalCashOut, availableCash,
         actual, diff, diffLevel: differenceBand(diff).level
     };
@@ -269,6 +281,8 @@ export function signOutSummary(session, transactions) {
         personalExpenses: tx.personalExpenses || 0,
         dueReceived: tx.dueReceived || 0,
         duePaid: tx.duePaid || 0,
+        ...(tx.addedDueIn ? { addedDueIn: tx.addedDueIn } : {}),
+        ...(tx.addedDueOut ? { addedDueOut: tx.addedDueOut } : {}),
         deposits: tx.cashDeposits || 0,
         totalCashIn: round2(totals.opening + totals.cashIn),
         totalCashOut: totals.cashOut,
@@ -358,7 +372,7 @@ export function sessionDetail(session, transactions, uncounted) {
     return {
         totals,
         totalCashIn,
-        cashIn: round2((transactions?.cashSales || 0) + (transactions?.dueReceived || 0)),
+        cashIn: round2((transactions?.cashSales || 0) + (transactions?.dueReceived || 0) + (transactions?.addedDueIn || 0)),
         totalCashOut: totals.cashOut,
         countedLevel: differenceBand(counted).level
     };

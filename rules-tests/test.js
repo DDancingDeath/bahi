@@ -2260,6 +2260,60 @@ function defineSuite(prefix) {
         }
     });
 
+    t('D-107: an advance is adjusted on a bill: no cash or online, payment.adjusted raised by the entry, the due down by it', async () => {
+        const adjust = (amount, extra = {}, entry = {}) => ({
+            payment: { online: 0, cash: 0, due: 100 - amount, total: 0, adjusted: amount },
+            payments: [...dueBill.payments, { id: 'a1', kind: 'adjust', amount, cash: 0, online: 0, at: PAID_AT, ...entry }],
+            openDue: 100 - amount > 0, paidAt: PAID_AT, clientVersion: 3, ...extra
+        });
+        for (const coll of bills) {
+            await seedBill(coll, 'b', dueBill);
+            const ref = as('staff1').collection(coll).doc('b');
+            await assertFails(ref.update(adjust(60, { payment: { online: 0, cash: 0, due: 40, total: 0 } })));
+            await assertFails(ref.update(adjust(60, { payment: { online: 0, cash: 0, due: 40, total: 0, adjusted: 50 } })));
+            await assertFails(ref.update(adjust(60, { payment: { online: 0, cash: 0, due: 50, total: 0, adjusted: 60 } })));
+            await assertFails(ref.update(adjust(60, {}, { cash: 60 })));
+            await assertFails(ref.update(adjust(60, { payment: { online: 0, cash: 60, due: 40, total: 60, adjusted: 60 } })));
+            await assertFails(ref.update(adjust(160, { payment: { online: 0, cash: 0, due: 0, total: 0, adjusted: 160 } })));
+            await assertSucceeds(ref.update(adjust(60)));
+            // A payment in money never raises what was adjusted
+            await seedBill(coll, 'c', dueBill);
+            await assertFails(as('staff1').collection(coll).doc('c').update(paid(40, { payment: { online: 0, cash: 40, due: 60, total: 40, adjusted: 40 } })));
+            await assertSucceeds(as('staff1').collection(coll).doc('c').update(paid(40)));
+        }
+    });
+
+    t('D-107: a due added on Dues has no lines, its total as due and no money on it; its mode stays, its note is short', async () => {
+        for (const coll of [`${prefix}purchases`, `${prefix}retailSales`]) {
+            const rec = (extra = {}, added = {}) => ({
+                userId: 'staff1', customerName: 'Ramesh', items: [], total: 500, cashPayment: 0, onlinePayment: 0,
+                payment: { cash: 0, online: 0, due: 500, total: 0 }, timestamp: Date.now(), openDue: true, clientVersion: 5,
+                createdAt: serverTimestamp(), addedDue: { mode: 'cash', note: 'advance', ...added }, ...extra
+            });
+            const db = as('staff1');
+            await assertFails(db.collection(coll).doc('d1').set(rec({}, { mode: 'cheque' })));
+            await assertFails(db.collection(coll).doc('d1').set(rec({}, { note: 'x'.repeat(201) })));
+            await assertFails(db.collection(coll).doc('d1').set(rec({}, { by: 'x' })));
+            await assertFails(db.collection(coll).doc('d1').set(rec({ items: [{ name: 'Rice', qty: 1 }] })));
+            await assertFails(db.collection(coll).doc('d1').set(rec({ payment: { cash: 0, online: 0, due: 400, total: 0 } })));
+            await assertFails(db.collection(coll).doc('d1').set(rec({ payment: { cash: 100, online: 0, due: 400, total: 100 } })));
+            await assertFails(db.collection(coll).doc('d1').set(rec({ total: 0, payment: { cash: 0, online: 0, due: 0, total: 0 } })));
+            await assertFails(db.collection(coll).doc('d1').set(rec({ userId: 'manager1' })));
+            // The owner is held to the same shape
+            await assertFails(as('legacyOwner').collection(coll).doc('d2').set(rec({ userId: 'legacyOwner' }, { mode: 'cheque' })));
+            await assertSucceeds(db.collection(coll).doc('d1').set(rec()));
+            await assertSucceeds(as('legacyOwner').collection(coll).doc('d3').set(rec({ userId: 'legacyOwner' }, { mode: 'none', note: '' })));
+            // How the money moved never changes; a bill never becomes one, and one never stops being one
+            const ref = as('legacyOwner').collection(coll).doc('d1');
+            await assertFails(ref.update({ addedDue: { mode: 'online', note: 'advance' } }));
+            await assertFails(ref.update({ addedDue: FieldValue.delete() }));
+            await assertFails(ref.update({ addedDue: { mode: 'cash', note: 'x'.repeat(201) } }));
+            await assertSucceeds(ref.update({ addedDue: { mode: 'cash', note: 'advance for wheat' } }));
+            await seedBill(coll, 'plain', dueBill);
+            await assertFails(as('legacyOwner').collection(coll).doc('plain').update({ addedDue: { mode: 'none', note: '' } }));
+        }
+    });
+
     t('payment edits: "Complete all due" (#150) settles several bills in one write, each with its own entry at now', async () => {
         const settle = (at, extra = {}) => ({
             payment: { online: 0, cash: 100, due: 0, total: 100 },

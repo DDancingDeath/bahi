@@ -28,4 +28,13 @@ reason: the bill shows it as written off, the customer's statement keeps it, and
 bad debt that lowers the profit (M5). A due never just disappears: it goes down only by a payment, a
 write-off or a recorded bill edit, for the owner too (owner decision, 8 Nov 2026).
 
-**Layout.** Search and the parties' order (Amount or Oldest, a compact select) share one row; there is no separate Sort switch above the parties.
+**Add a due (＋).** The ＋ at the end of the search row adds a due that has no bill: an advance given to a supplier or a farmer, money someone took from the shop, money the shop owes someone, or a balance carried over. The sheet asks for the **name** (the names on the bills come up as you type, or type a new one), **They owe us** (chosen at first) or **We owe them**, the **amount** in whole ₹, the **date** (today; an earlier day as for a bill), an optional **note**, and how the money moved: **Cash**, **Online** or **No money moved**. A line under it says what the save does (for example "₹5,000 goes out of the cash drawer. They owe it to the shop.").
+
+- They owe us is on Sales (All and Retail) with a **Due added** tag, also for a supplier; We owe them is on Purchases. Its age counts from its date; reminders, the party ledger (with its note), Receive / Pay, Record payment, Mark as cleared and Write off work on it as on a bill (DUE-ADD).
+- Cash leaves (they owe us) or enters (we owe them) the cash drawer that day; Online leaves or enters the bank. Both count in Today's cash and online and in Money in and out, never as income, an expense or profit; net worth stays the same. No money moved changes no money figure (DUE-ADD-MONEY).
+- **Due added** (or Change, under Receive or clear) opens it to change the amount, the date or the note, or to **Delete** it (no reason asked; not while payments are recorded on it). Who may: as for a bill edit. Each add, change and delete is in the audit log (DUE-ADD-EDIT).
+- On the supplier's next purchase bill, **Adjust ₹X advance** settles the bill's due against it (see Billing, DUE-ADJUST).
+
+Added dues are not listed in History (it lists bills); Today › Dues today shows the day's under **Added today**.
+
+**Layout.** Search, the parties' order (Amount or Oldest, a compact select) and ＋ Add due share one row; there is no separate Sort switch above the parties.

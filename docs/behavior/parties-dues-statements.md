@@ -772,3 +772,29 @@ See B-INS-079.
 - **Who:** everyone who bills.
 - **Status:** `As built` (BF-PENDING).
 - **Source:** `www/js/ui/pending-line.js` (settlePendingLine).
+
+## Adding a due by hand (Dues › ＋ Add due)
+
+### B-DUE-122 Add a due
+- **Behavior:** ＋ at the end of Dues' control row opens "Add due": name (the names on this phone's bills suggested, or a new one), **They owe us** (chosen at first) / **We owe them**, amount (whole ₹, more than 0), date (today; an earlier day within the role's bill window), an optional note (up to 200 characters) and **Cash / Online / No money moved** (nothing chosen at first: "Choose how the money moved: Cash, Online or No money moved"). A line says what the save does. Saved online only ("Internet needed to save a due"); cash on an earlier day as for a bill (members refused, the owner asked when that day's drawer is closed). Toast "Due added: ₹X, name"; Dues shows the list it is on.
+- **Who:** everyone who may record a payment on Dues (owner, manager, member).
+- **Status:** `Decided` (D-107).
+- **Source:** `www/js/ui/added-due-sheet.js`, `www/js/utils/added-dues.js` (validateAddedDue, addedDueRecord), `www/js/firebase/repos/added-dues.js`.
+
+### B-DUE-123 Where an added due shows and counts
+- **Behavior:** They owe us is on Sales (All and Retail), We owe them on Purchases, with a "Due added" tag instead of a bill number and its note and how the money moved under the date; aged from its date; in reminders, statements and the party ledger (a "Due added" row with its note; in a supplier's ledger an advance nets against his purchases). Record payment, Receive / Pay, Mark as cleared and Write off work on it as on a bill. The money it moved counts on its day in the drawer, Today's cash and online and Money in and out; never as income, an expense or profit. Not in History. Today › Dues today lists the day's under "Added today".
+- **Who:** everyone who sees Dues (Today's list: roles that may open Dues).
+- **Status:** `Decided` (D-107; DUE-ADD, DUE-ADD-MONEY, T20, C11).
+- **Source:** `www/js/modules/outstanding.js` (renderDue), `www/js/modules/day.js` (renderSettle), `www/js/utils/calc/cash.js`, `www/js/utils/calc/today.js`, `www/js/utils/business-metrics.js`, `www/js/utils/statements.js`.
+
+### B-DUE-124 Change or delete an added due
+- **Behavior:** "Due added" (or Change under the row's Receive / clear) opens it: the amount, the date and the note can change (the name, the direction and how the money moved can't); an amount below what is already settled is refused ("₹X of it is already settled: the amount can't be less than that"). Delete asks "Delete the due of ₹X for name?", needs no reason and is refused while payments are recorded on it. Each add, change and delete is in the audit log.
+- **Who:** as a bill edit / delete: the owner; a manager (change) and the person who added it, within the role's edit window.
+- **Status:** `Decided` (D-107, D-082, D-102).
+- **Source:** `www/js/ui/added-due-sheet.js` (saveEdit, remove), `www/js/utils/added-dues.js` (addedDueEdit).
+
+### B-DUE-125 Adjust an advance on the purchase bill
+- **Behavior:** On a new purchase, "Adjust ₹X advance" shows under Due only when that name has an open They owe us added due; it is unticked at first. Ticked with nothing in Due, the rest of the bill goes to Due; the line under it says how much will be settled. After the bill is saved, that much of its due is settled against the advances (oldest first) in one save, with no money moving; the toast adds "₹X adjusted from the advance". Offline or refused, the bill stays saved with its due and the toast says the advance was not adjusted. Such a bill can't be edited ("An advance was adjusted on this bill, so it can't be edited.") or deleted (it has a payment entry).
+- **Who:** everyone who saves purchase bills.
+- **Status:** `Decided` (D-107; DUE-ADJUST).
+- **Source:** `www/js/ui/advance-adjust.js`, `www/js/modules/purchase.js` (advanceAdjustTicked, adjustAfterSave), `www/js/firebase/repos/added-dues.js` (adjustAdvance).

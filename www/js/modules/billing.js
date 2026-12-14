@@ -17,6 +17,7 @@ import { PrinterService } from '../services/printer.js';
 import { AuditService } from '../services/audit.js';
 import { Helpers } from '../utils/helpers.js';
 import { billLabour, isActiveBill, readPayment, sumMoney, formatRupees } from '../utils/money.js';
+import { hasAdjustment } from '../utils/added-dues.js';
 import { buildPaymentSplit, computeRetailTotals, editIgnoreUnder, editKeepsMoney, ignoreDiffUnder, labourWorkingParts, withClearedFromDue } from '../utils/calc/billing.js';
 import { BillChecksUI, clearFieldError, warningsNoticeHtml } from '../ui/bill-highlight.js';
 import { bindPartySuggest } from '../ui/party-suggest.js';
@@ -1861,6 +1862,11 @@ const BillingManager = {
                     SecurityMonitor.noteOldBillTry(bill, billType, 'edit');
                 }
                 UIManager.showToast(editRefusedMessage(bill));
+                return;
+            }
+            // DUE-ADJUST (D-107): a bill with an advance adjusted on it keeps its money as it is
+            if (hasAdjustment(bill)) {
+                UIManager.showToast(t('msg.dues_add.adjusted_no_edit'), 'warning');
                 return;
             }
             const latest = await this.latestCopyForEdit(billType, bill);

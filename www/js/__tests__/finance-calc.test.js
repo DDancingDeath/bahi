@@ -315,7 +315,7 @@ describe('computeFinanceSummary: one week of a shop (F1–F8, F11)', () => {
         expect(s.profit).toBe(-220);
         expect(s.afterPersonal).toBe(-420);
         expect(s.afterWithdrawals).toBe(-1420);
-        expect(s.cash).toEqual({ receivedAtSale: 400, dueReceived: 180, moneyIn: 580, paidAtPurchase: 800, duePaid: 170, moneyOut: 1520, net: -940 });
+        expect(s.cash).toEqual({ receivedAtSale: 400, dueReceived: 180, dueAddedIn: 0, moneyIn: 580, paidAtPurchase: 800, duePaid: 170, dueAddedOut: 0, moneyOut: 1520, net: -940 });
         expect(s.stock).toMatchObject({ opening: 1320, purchases: 1360, cogs: 730, adjustments: 50, closing: 2000, now: 1800, gap: 0 });
         expect(s).toMatchObject({ stockMismatch: false, mismatchFromEarlierSales: false, uncostedWarning: false, duesApproximate: false });
         expect(s).not.toHaveProperty('detail');

@@ -16,6 +16,7 @@ import { activeBills, activeExpenses, activityBills, billLabour, billTotal, isOn
 import { eventTime, createItemKeyResolver } from './stock-replay.js';
 import { parseAnyBillDate, parseLocalDate, toLocalISODate } from './dates.js';
 import { saleTimePayment, dueEvents, sumDueEvents } from './due-payments.js';
+import { addedDueMoney, addedDueRows } from './added-dues.js';
 import { buildAging } from './aging.js';
 import { partyNameKey, partyNameSpelling, pickPartyName } from './parties.js';
 import { INSIGHTS_DEFAULTS } from './insights-config.js';
@@ -399,16 +400,18 @@ export function moneySummary(input, { from, to }, { detail = false } = {}) {
     const expensesAll = round2(s.expenses.business + s.expenses.personal);
     // EXP-MODE (#118): online expenses are online money out; the rest (and every expense without a mode) cash
     const expensesOnline = s.expenses.online || 0;
-    /** @type {{cash: number, online: number, atSale: number, dueReceived: number, total?: number}} */
+    // DUE-ADD-MONEY (D-107): money moved by dues added on Dues: an advance given is money out, money taken is money in
+    const added = addedDueMoney({ retail: sources.retailSales, wholesale: sources.wholesaleSales, purchase: sources.purchases }, from, to);
+    /** @type {{cash: number, online: number, atSale: number, dueReceived: number, dueAdded: number, total?: number}} */
     const moneyIn = {
-        cash: round2(sold.cash + dues.receivedCash), online: round2(sold.online + dues.receivedOnline),
-        atSale: round2(sold.cash + sold.online), dueReceived: round2(dues.receivedCash + dues.receivedOnline)
+        cash: round2(sold.cash + dues.receivedCash + added.cashIn), online: round2(sold.online + dues.receivedOnline + added.onlineIn),
+        atSale: round2(sold.cash + sold.online), dueReceived: round2(dues.receivedCash + dues.receivedOnline), dueAdded: round2(added.cashIn + added.onlineIn)
     };
     moneyIn.total = round2(moneyIn.cash + moneyIn.online);
-    /** @type {{cash: number, online: number, atPurchase: number, duePaid: number, expenses: number, expensesCash: number, expensesOnline: number, total?: number}} */
+    /** @type {{cash: number, online: number, atPurchase: number, duePaid: number, dueAdded: number, expenses: number, expensesCash: number, expensesOnline: number, total?: number}} */
     const moneyOut = {
-        cash: round2(bought.cash + dues.paidCash + expensesAll - expensesOnline), online: round2(bought.online + dues.paidOnline + expensesOnline),
-        atPurchase: round2(bought.cash + bought.online), duePaid: round2(dues.paidCash + dues.paidOnline), expenses: expensesAll,
+        cash: round2(bought.cash + dues.paidCash + added.cashOut + expensesAll - expensesOnline), online: round2(bought.online + dues.paidOnline + added.onlineOut + expensesOnline),
+        atPurchase: round2(bought.cash + bought.online), duePaid: round2(dues.paidCash + dues.paidOnline), dueAdded: round2(added.cashOut + added.onlineOut), expenses: expensesAll,
         expensesCash: round2(expensesAll - expensesOnline), expensesOnline
     };
     moneyOut.total = round2(moneyOut.cash + moneyOut.online);
@@ -1224,7 +1227,7 @@ export function netMoneyByDay(detail, dayKeys) {
     });
     const d = detail || {};
     add(d.receivedAtSale, 1); add(d.dueReceived, 1); add(d.paidAtPurchase, -1); add(d.duePaid, -1);
-    add(d.business, -1); add(d.personal, -1);
+    add(d.business, -1); add(d.personal, -1); add(d.dueAddedIn, 1); add(d.dueAddedOut, -1);
     return (dayKeys || []).map(k => round2(days[k] || 0));
 }
 
@@ -1251,6 +1254,7 @@ export function moneyInOutByDay(detail, dayKeys) {
     const d = detail || {};
     add(d.receivedAtSale, 'in'); add(d.dueReceived, 'in');
     add(d.paidAtPurchase, 'out'); add(d.duePaid, 'out'); add(d.business, 'out'); add(d.personal, 'out');
+    add(d.dueAddedIn, 'in'); add(d.dueAddedOut, 'out');
     return (dayKeys || []).map(k => {
         const x = days[k];
         return { inCash: round2(x?.inCash || 0), inOnline: round2(x?.inOnline || 0), outCash: round2(x?.outCash || 0), outOnline: round2(x?.outOnline || 0) };
@@ -1580,6 +1584,12 @@ export function bankMovements(src, after, now = Date.now()) {
         if (!online || !Number.isFinite(e.at)) return;
         rows.push({ key: `d:${e.id}`, t: e.at, kind: e.direction === 'paid' ? 'duePaid' : 'dueReceived',
             amount: (e.direction === 'paid' ? -1 : 1) * online, billId: e.billId ?? null, billNo: String(e.billNo || ''), party: String(e.party || '').trim() });
+    });
+    // DUE-ADD-MONEY (D-107): a due added on Dues with Online: out for an advance given, in for money taken
+    addedDueRows({ retail: src.retailSales || [], wholesale: src.wholesaleSales || [], purchase: src.purchases || [] }, from, to).forEach(r => {
+        if (r.mode !== 'online' || !r.amount) return;
+        rows.push({ key: `a:${r.billType}:${r.id}`, t: r.at, kind: 'dueAdded', amount: (r.dir === 'theyOwe' ? -1 : 1) * r.amount,
+            billId: r.id, billType: r.billType, billNo: '', party: r.party, note: r.note });
     });
     activeExpenses(src.expenses).forEach((e, i) => {
         if (!isOnlineExpense(e)) return;

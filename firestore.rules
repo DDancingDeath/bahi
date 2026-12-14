@@ -178,26 +178,37 @@ service cloud.firestore {
     }
 
     function paymentMoneyOk(changed, p, rp, before) {
+      let e = changed.hasAny(['payments']) ? request.resource.data.payments[request.resource.data.payments.size() - 1] : {};
       return moneyOk(p.get('cash', null)) && moneyOk(p.get('online', null)) && moneyOk(p.get('due', null))
-        && moneyOrAbsent(p, 'writtenOff') && moneyOrAbsent(p, 'total')
+        && moneyOrAbsent(p, 'writtenOff') && moneyOrAbsent(p, 'total') && moneyOrAbsent(p, 'adjusted')
         && rp is map && before != null && p.get('ignoredDiff', 0) == rp.get('ignoredDiff', 0)
+        && math.abs(p.get('adjusted', 0) - rp.get('adjusted', 0) - (e.get('kind', '') == 'adjust' ? e.amount : 0)) <= 0.005
         && entryMatches(
              p.cash - rp.get('cash', resource.data.get('cashPayment', 0)),
              p.online - rp.get('online', resource.data.get('onlinePayment', 0)),
              p.get('writtenOff', 0) - rp.get('writtenOff', 0),
-             before - p.due,
-             changed.hasAny(['payments']) ? request.resource.data.payments[request.resource.data.payments.size() - 1] : {});
+             before - p.due, e);
     }
 
     function entryMatches(cash, online, wo, settled, e) {
+      let adj = e.get('kind', '') == 'adjust' ? e.get('amount', 0) : 0;
       return !('amount' in e)
         ? math.abs(cash) <= 0.005 && math.abs(online) <= 0.005 && math.abs(wo) <= 0.005
           && (math.abs(settled) <= 0.000001 || (settled <= 0.0101 && request.resource.data.payment.due == 0))
-        : e.amount > 0 && math.abs(cash + online + wo - settled) <= 0.0101
+        : e.amount > 0 && math.abs(cash + online + wo + adj - settled) <= 0.0101
           && (e.get('kind', '') == 'writeOff'
               ? math.abs(cash) <= 0.005 && math.abs(online) <= 0.005 && math.abs(wo - e.amount) <= 0.005
-              : math.abs(wo) <= 0.005 && partsMatch(cash, online, e.amount,
+              : math.abs(wo) <= 0.005 && partsMatch(cash, online, e.amount - adj,
                   ('cash' in e || 'online' in e) ? e.get('cash', 0) : e.amount, e.get('online', 0)));
+    }
+
+    function addedDueOk(d, r) {
+      let a = d.get('addedDue', null);
+      return r == null ? a == null || (a is map && a.keys().hasOnly(['mode', 'note']) && a.get('mode', '') in ['cash', 'online', 'none']
+          && a.get('note', '') is string && a.get('note', '').size() <= 200 && d.get('items', [0]) == [] && d.get('total', 0) is number
+          && d.total > 0 && d.get('payment', {}).get('due', 0) == d.total && d.payment.get('cash', 1) == 0 && d.payment.get('online', 1) == 0)
+        : a == r.get('addedDue', null) || (a is map && a.keys().hasOnly(['mode', 'note']) && a.get('mode', 0) == r.get('addedDue', {}).get('mode', 1)
+          && a.get('note', '') is string && a.get('note', '').size() <= 200);
     }
 
     function partsMatch(cash, online, amount, ec, eo) {
@@ -1813,7 +1824,7 @@ service cloud.firestore {
         && canReadRecord(baseName(collection), usersOf(collection), docId, false);
       allow create: if businessAccess(collection) && shopOn(collection)
         && (collection in ['purchases', 'retailSales', 'wholesaleSales', 'dev_purchases', 'dev_retailSales', 'dev_wholesaleSales']
-            ? writesCurrentClient(collection)
+            ? writesCurrentClient(collection) && addedDueOk(request.resource.data, null)
               && (isOwnerIn(usersOf(collection)) || validBillCreate(usersOf(collection)))
           : inC(collection, 'autoSaves') ? ownAutoSaveWrite(docId)
           : inC(collection, 'drafts') ? validDraftCreate()
@@ -1848,7 +1859,7 @@ service cloud.firestore {
         && (!(inC(collection, 'stockAdjustments')) || writesCurrentClient(collection));
       allow update: if businessAccess(collection)
         && (collection in ['purchases', 'retailSales', 'wholesaleSales', 'dev_purchases', 'dev_retailSales', 'dev_wholesaleSales']
-            ? writesCurrentClient(collection)
+            ? writesCurrentClient(collection) && addedDueOk(request.resource.data, resource.data)
               && billUpdateAs(usersOf(collection), baseName(collection), docId,
                    myRole(usersOf(collection)),
                    changedKeys())

@@ -14,7 +14,7 @@
  * @module utils/due-payments
  */
 
-import { activeBills, billIgnoredDiff, countsInFigures, isActiveBill, isOpeningRecord, outstandingDue, readPayment, round2 } from './money.js';
+import { activeBills, billIgnoredDiff, countsInFigures, isActiveBill, isOpeningBalance, outstandingDue, readPayment, round2 } from './money.js';
 import { parseAnyBillDate } from './dates.js';
 
 /** Bill type → collection key. */
@@ -47,13 +47,15 @@ const num = (/** @type {*} */ v) => {
 /**
  * Cash / online / written-off parts of one `payments[]` entry on a bill.
  * Entries written before #107 only carry `amount`; they were always added to
- * `payment.cash`, so they count as cash.
+ * `payment.cash`, so they count as cash. An adjustment against an advance (`kind: 'adjust'`,
+ * DUE-ADJUST, D-107) moved no money: its amount is `adjust`.
  * @param {Rec} entry
- * @returns {{cash: number, online: number, writeOff: number}}
+ * @returns {{cash: number, online: number, writeOff: number, adjust?: number}}
  */
 export function entryParts(entry) {
     if (!entry || typeof entry !== 'object') return { cash: 0, online: 0, writeOff: 0 };
     if (entry.kind === 'writeOff') return { cash: 0, online: 0, writeOff: round2(num(entry.amount)) };
+    if (entry.kind === 'adjust') return { cash: 0, online: 0, writeOff: 0, adjust: round2(num(entry.amount)) };
     const split = entry.cash !== undefined || entry.online !== undefined;
     return {
         cash: round2(split ? num(entry.cash) : num(entry.amount)),
@@ -106,7 +108,7 @@ export function entryTime(entry) {
  * that added such a payment to `payment.online` instead has the rest counted as online, so the
  * payment is counted once, on the leg that holds it.
  * @param {?Rec|undefined} bill
- * @returns {Array<{cash: number, online: number, writeOff: number}>} one per entry, same order
+ * @returns {Array<{cash: number, online: number, writeOff: number, adjust?: number}>} one per entry, same order
  */
 export function billEntryParts(bill) {
     const list = Array.isArray(bill?.payments) ? bill.payments : [];
@@ -153,25 +155,28 @@ export function saleTimePayment(bill) {
 /**
  * A bill's money in parts that add up to its total (T18, bill details): paid at
  * save (BILL-AT-SAVE), paid later (due payments recorded on the bill), written off
- * later, the due still open (BILL-DUE) and a difference ignored at the save (BILL-IGNORED, D-048).
+ * later, adjusted against the party's advance (DUE-ADJUST, D-107), the due still open
+ * (BILL-DUE) and a difference ignored at the save (BILL-IGNORED, D-048).
  * @param {Rec} bill
- * @returns {{atSave: {cash: number, online: number}, later: {cash: number, online: number, total: number}, writtenOff: number, due: number, diff: number}}
+ * @returns {{atSave: {cash: number, online: number}, later: {cash: number, online: number, total: number}, writtenOff: number, adjusted: number, due: number, diff: number}}
  */
 export function paymentBreakdown(bill) {
     const atSave = saleTimePayment(bill);
     const later = { cash: 0, online: 0, total: 0 };
     let writtenOff = 0;
+    let adjusted = 0;
     if (isActiveBill(bill)) {
         billEntryParts(bill).forEach(p => {
             later.cash += p.cash;
             later.online += p.online;
             writtenOff += p.writeOff;
+            adjusted += p.adjust || 0;
         });
     }
     later.cash = round2(later.cash);
     later.online = round2(later.online);
     later.total = round2(later.cash + later.online);
-    return { atSave, later, writtenOff: round2(writtenOff), due: outstandingDue(bill), diff: isActiveBill(bill) ? billIgnoredDiff(bill) : 0 };
+    return { atSave, later, writtenOff: round2(writtenOff), adjusted: round2(adjusted), due: outstandingDue(bill), diff: isActiveBill(bill) ? billIgnoredDiff(bill) : 0 };
 }
 
 /**
@@ -208,7 +213,8 @@ export function dueEvents({ bills = {}, sessions = [], from, to }) {
                 return;
             }
             // Money paid on an old-app due is real money on its day; writing it off is not a bad debt here.
-            const opening = isOpeningRecord(bill);
+            // (A due added on Dues, D-107, is money the shop gave or owes: its write-off counts as one.)
+            const opening = isOpeningBalance(bill);
             const parts = billEntryParts(bill);
             list.forEach((entry, i) => {
                 const at = entryTime(entry);

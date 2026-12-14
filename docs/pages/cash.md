@@ -10,7 +10,8 @@ Only cash counts here, for one day's cash session.
 | Expenses (C3) | That day's **cash** expenses, business and personal. |
 | Due received / paid (C4, C5) | Cash part of that day's due payments. |
 | Deposits (C6) | Cash added to the drawer. |
-| Expected cash (C7) | Opening + cash sales + due received + deposits − cash purchases − due paid − expenses. |
+| Given / taken, due added (C11) | Cash of a due added on Dues that day: an advance given in cash goes out ("Given, due added"), cash taken that the shop owes back comes in ("Taken, due added"). Shown only when there is some; in cash in / cash out and Expected cash. |
+| Expected cash (C7) | Opening + cash sales + due received + deposits + cash taken with a due added − cash purchases − due paid − expenses − cash given with a due added. |
 | Today's cash (C7) | A 2×2 grid, as in the old app: Opening, **Cash in** (cash sales + due received, the same as Today's "Cash In"), Cash out and **Expected cash** (opening + cash added + cash in − cash out: what should be in the drawer), the last one tinted and bold. Cash added shows when there is some (Expected cash then takes the whole last row). A closed day shows the day's figures with Expected cash, and one line under the grid: "Counted ₹9,250 · ₹62 short" (red), "· ₹40 extra" (amber) or "· matches" (green, within ₹1); there is no line before the count. |
 | Difference (C8) | Counted cash − expected: short or extra. Within ₹1 it matches. |
 | Counted cash (C9) | The last counted closing; it is the drawer part of Net worth. |

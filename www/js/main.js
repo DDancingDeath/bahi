@@ -81,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261212a-rc29-notes';
+const BUILD_ID = '20261214a-dues-add';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1329,6 +1329,8 @@ window.app = {
         updateTotals: () => BillingManager.updateTotals(),
         updatePaymentTotal: () => BillingManager.updatePaymentTotal(),
         fillPayableAmount: (type) => BillingManager.fillPayableAmount(type),
+        // Purchase › "Adjust ₹X advance" (D-107)
+        advanceAdjustTicked: (on) => PurchaseManager.advanceAdjustTicked(on),
         saveBill: () => BillingManager.saveBillToHistory(),
         
         // Sales bill
@@ -1565,6 +1567,10 @@ window.app = {
         printStatement: (partyKey) => OutstandingManager.printStatement(partyKey),
         openLedger: (partyKey) => OutstandingManager.openLedger(partyKey),
         clearPartyFilter: () => OutstandingManager.clearPartyFilter(),
+        // Dues › ＋ Add due (D-107)
+        addDue: () => OutstandingManager.addDue(),
+        editAddedDue: (txnId, txnType) => OutstandingManager.editAddedDue(txnId, txnType),
+        afterAddedDue: (txnType) => OutstandingManager.afterAddedDue(txnType),
         // Tap on a bill's "Already owes" line (#166)
         showParty: (kind, name) => {
             const tab = 'due';

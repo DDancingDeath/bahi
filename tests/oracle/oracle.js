@@ -71,8 +71,10 @@ export function withoutVoided(data) {
     if (Array.isArray(data.personalExpenses)) out.personalExpenses = keep(data.personalExpenses);
     return out;
 }
-/** Bills that are activity in a period (opening records left out). */
-const activity = (list) => (list || []).filter(b => !isOpening(b));
+/** DUE-ADD (D-107): a due added on Dues (`addedDue` object). A balance like OPENING; the money it moved counts on its own. */
+export const isAddedDueOracle = (bill) => !!bill && typeof bill.addedDue === 'object' && bill.addedDue !== null;
+/** Bills that are activity in a period (opening records and added dues left out). */
+const activity = (list) => (list || []).filter(b => !isOpening(b) && !isAddedDueOracle(b));
 const dated = (list, range) => (list || []).filter(r => inRange(timeOf(r.date), range));
 const datedBills = (list, range) => dated(activity(list), range);
 /** Today and the cash drawer pick bills by BILL-TIME: a numeric `timestamp` (what the rules check, #147), else the date. */
@@ -106,6 +108,8 @@ function laterPayments(bill) {
     return (bill.payments || []).map(p => {
         const at = p.at ?? timeOf(p.date);
         if (p.kind === 'writeOff') return { cash: 0, online: 0, writeOff: n(p.amount), at };
+        // DUE-ADJUST (D-107): an advance adjusted on a bill moved no money
+        if (p.kind === 'adjust') return { cash: 0, online: 0, writeOff: 0, adjust: n(p.amount), at };
         if (p.cash !== undefined || p.online !== undefined) return { cash: n(p.cash), online: n(p.online), writeOff: 0, at };
         return { cash: n(p.amount), online: 0, writeOff: 0, at };
     });
@@ -195,6 +199,22 @@ export function duePaymentsIn(bills, sessions, range) {
     return out;
 }
 
+/**
+ * DUE-ADD-MONEY (D-107): the money moved by dues added on Dues in `range` (by BILL-TIME): sales-side ones
+ * (they owe us) went out, purchase-side ones (we owe them) came in; mode 'none' moved nothing.
+ */
+export function addedDueMoneyIn(data, range) {
+    const out = { cashOut: 0, onlineOut: 0, cashIn: 0, onlineIn: 0 };
+    const add = (list, side) => (list || []).filter(b => isAddedDueOracle(b) && b.voided !== true && inRange(billDayTimeOf(b), range)).forEach(b => {
+        const mode = b.addedDue.mode;
+        if (mode === 'cash') out[`cash${side}`] += billValue(b);
+        if (mode === 'online') out[`online${side}`] += billValue(b);
+    });
+    add([...(data.retailSales || []), ...(data.wholesaleSales || [])], 'Out');
+    add(data.purchases, 'In');
+    return out;
+}
+
 const expenseAmount = (e) => n(e.amount);
 /** EXP-KIND: 'personal' only when tagged personal (`category`, else `type` on an expense with no category; any case); anything else (incl. untagged) is business (owner decision #36). */
 const isPersonal = (e) => String(e.category || e.type || '').trim().toLowerCase() === 'personal';
@@ -219,10 +239,11 @@ export function today(data, nowMs, session = null) {
         session ? [session] : [], range);
     const expCash = sum(expenses.filter(isCash), expenseAmount);
     const expOnline = sum(expenses.filter(isOnline), expenseAmount);
-    const cashIn = sum(atSale, p => p.cash) + dues.receivedCash;
-    const onlineIn = sum(atSale, p => p.online) + dues.receivedOnline;
-    const cashOut = sum(atPurchase, p => p.cash) + expCash + dues.paidCash;
-    const onlineOut = sum(atPurchase, p => p.online) + expOnline + dues.paidOnline;
+    const added = addedDueMoneyIn(data, range);
+    const cashIn = sum(atSale, p => p.cash) + dues.receivedCash + added.cashIn;
+    const onlineIn = sum(atSale, p => p.online) + dues.receivedOnline + added.onlineIn;
+    const cashOut = sum(atPurchase, p => p.cash) + expCash + dues.paidCash + added.cashOut;
+    const onlineOut = sum(atPurchase, p => p.online) + expOnline + dues.paidOnline + added.onlineOut;
     return {
         T1_purchases: r2(sum(purchases, billValue)), T1_purchaseCount: purchases.length,
         T2_sales: r2(sum(sales, billValue)), T2_saleCount: sales.length,
@@ -250,6 +271,7 @@ export function todayChannels(data, nowMs) {
         online: r2(sum(bills, b => paidAtSave(b).online)),
         paidLater: r2(sum(bills, b => sum(laterPayments(b), p => p.cash + p.online))),
         writtenOff: r2(sum(bills, b => sum(laterPayments(b), p => p.writeOff))),
+        adjusted: r2(sum(bills, b => sum(laterPayments(b), p => p.adjust || 0))),
         due: r2(sum(bills, openDue)),
         diff: r2(sum(bills, b => Number(b.payment?.ignoredDiff) || 0))
     });
@@ -418,8 +440,9 @@ export function finance(data, range = [-Infinity, Infinity]) {
     const stock = stockReplay(data, range);
     const dues = duePaymentsIn({ purchase: data.purchases, retail: data.retailSales, wholesale: data.wholesaleSales }, [], range);
     const atSave = (b) => { const p = paidAtSave(b); return p.cash + p.online; };
-    const moneyIn = sum(sales, atSave) + dues.receivedCash + dues.receivedOnline;
-    const moneyOut = sum(purchases, atSave) + dues.paidCash + dues.paidOnline + business + personal;
+    const added = addedDueMoneyIn(data, range);
+    const moneyIn = sum(sales, atSave) + dues.receivedCash + dues.receivedOnline + added.cashIn + added.onlineIn;
+    const moneyOut = sum(purchases, atSave) + dues.paidCash + dues.paidOnline + business + personal + added.cashOut + added.onlineOut;
     const salesTotal = sum(sales, billValue);
     return {
         F1_sales: r2(salesTotal), F1_saleCount: sales.length,
@@ -503,6 +526,7 @@ export function metrics(data, range = [-Infinity, Infinity]) {
     const at = (bills) => bills.reduce((a, b) => { const p = paidAtSave(b); a.cash += p.cash; a.online += p.online; return a; }, { cash: 0, online: 0 });
     const sold = at(sales);
     const bought = at(purchases);
+    const added = addedDueMoneyIn(data, range);
 
     // I1: sale line totals per item (+ one '' row for bill-level differences), COGS per item.
     const items = data.items || [];
@@ -546,8 +570,8 @@ export function metrics(data, range = [-Infinity, Infinity]) {
         M8_personalExpenses: f.F5_personalExpenses,
         M9_withdrawals: f.F11_withdrawals,
         M10_kept: r2(f.F4_profit - f.F5_personalExpenses - f.F11_withdrawals),
-        M12_inCash: r2(sold.cash + dues.receivedCash), M12_inOnline: r2(sold.online + dues.receivedOnline),
-        M13_outCash: r2(bought.cash + dues.paidCash + expenseCash), M13_outOnline: r2(bought.online + dues.paidOnline + expenseOnline),
+        M12_inCash: r2(sold.cash + dues.receivedCash + added.cashIn), M12_inOnline: r2(sold.online + dues.receivedOnline + added.onlineIn),
+        M13_outCash: r2(bought.cash + dues.paidCash + expenseCash + added.cashOut), M13_outOnline: r2(bought.online + dues.paidOnline + expenseOnline + added.onlineOut),
         M14_net: f.F7_cashFlow,
         M16_purchases: r2(sum(purchases, billValue)), M16_purchaseCount: purchases.length,
         I1_itemSales: itemSales, I1_itemCogs: itemCogs, I2_itemRetail: byType.retail, I2_itemWholesale: byType.wholesale,
@@ -856,9 +880,13 @@ export function drawer(data, session) {
         C5_duePaid: r2(dues.paidCash),
         C6_deposits: r2(sum(session.cashDeposits || [], d => n(d.amount)))
     };
+    // C11 (D-107): cash moved by dues added on Dues that day
+    const added = addedDueMoneyIn(data, range);
+    c.C11_addedDueIn = r2(added.cashIn);
+    c.C11_addedDueOut = r2(added.cashOut);
     const opening = n(session.openingBalance);
-    c.C7_expected = r2(opening + c.C1_cashSales + c.C4_dueReceived + c.C6_deposits
-        - c.C2_cashPurchases - c.C5_duePaid - c.C3_businessExpenses - c.C3_personalExpenses);
+    c.C7_expected = r2(opening + c.C1_cashSales + c.C4_dueReceived + c.C6_deposits + c.C11_addedDueIn
+        - c.C2_cashPurchases - c.C5_duePaid - c.C3_businessExpenses - c.C3_personalExpenses - c.C11_addedDueOut);
     return c;
 }
 

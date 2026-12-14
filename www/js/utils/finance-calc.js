@@ -26,6 +26,7 @@ import {
 import { stockValue } from './calc/stock.js';
 import { activeExpenses, activityBills, billIgnoredDiff, billLabour, billTotal, isOnlineExpense, isPersonalExpense, outstandingDue, readLineItem, round2 } from './money.js';
 import { saleTimePayment, dueEvents, sumDueEvents } from './due-payments.js';
+import { addedDueDetail, addedDueMoney } from './added-dues.js';
 import { billDayTime, parseAnyBillDate } from './dates.js';
 import { doubtfulRateLine, extremeRate, todaysRates } from './calc/billing.js';
 
@@ -477,7 +478,7 @@ function saleRows(bill, billType, getKey, namer) {
  *   withdrawn: number, cogs: ?number, grossProfit: ?number, badDebts: number, labourCut: number, ignoredDiffs: number, profit: ?number, afterPersonal: ?number,
  *   afterWithdrawals: ?number, stock: ?StockMovement, stockMismatch: boolean, mismatchFromEarlierSales: boolean,
  *   uncostedWarning: boolean, duesApproximate: boolean,
- *   cash: {receivedAtSale: number, dueReceived: number, moneyIn: number, paidAtPurchase: number, duePaid: number, moneyOut: number, net: number},
+ *   cash: {receivedAtSale: number, dueReceived: number, dueAddedIn: number, moneyIn: number, paidAtPurchase: number, duePaid: number, dueAddedOut: number, moneyOut: number, net: number},
  *   detail?: Rec}} FinanceSummary
  */
 
@@ -589,8 +590,13 @@ export function computeFinanceSummary({
     const dueReceived = round2(dues.receivedCash + dues.receivedOnline);
     const paidAtPurchase = round2(atBill(purchases));
     const duePaid = round2(dues.paidCash + dues.paidOnline);
-    const moneyIn = round2(receivedAtSale + dueReceived);
-    const moneyOut = round2(paidAtPurchase + duePaid + businessExp + personalExp);
+    // DUE-ADD-MONEY (D-107): money moved by dues added on Dues (in: we owe them; out: they owe us, e.g. an advance)
+    const addedBills = { retail: sources.retailSales || [], wholesale: sources.wholesaleSales || [], purchase: sources.purchases || [] };
+    const added = addedDueMoney(addedBills, from, to);
+    const dueAddedIn = round2(added.cashIn + added.onlineIn);
+    const dueAddedOut = round2(added.cashOut + added.onlineOut);
+    const moneyIn = round2(receivedAtSale + dueReceived + dueAddedIn);
+    const moneyOut = round2(paidAtPurchase + duePaid + dueAddedOut + businessExp + personalExp);
     // Receivables written off in the period: sold but never paid, so not profit.
     const badDebts = round2(dues.writtenOffReceivable);
 
@@ -623,7 +629,7 @@ export function computeFinanceSummary({
             && Math.abs(stock.gap - stock.deficitRefilled.value) <= STOCK_CHECK_TOLERANCE,
         uncostedWarning: !!stock && uncostedMaterial(stock.uncosted, salesTotal),
         duesApproximate: !duesComplete,
-        cash: { receivedAtSale, dueReceived, moneyIn, paidAtPurchase, duePaid, moneyOut, net: round2(moneyIn - moneyOut) }
+        cash: { receivedAtSale, dueReceived, dueAddedIn, moneyIn, paidAtPurchase, duePaid, dueAddedOut, moneyOut, net: round2(moneyIn - moneyOut) }
     };
 
     if (detail) {
@@ -655,6 +661,7 @@ export function computeFinanceSummary({
             paidAtPurchase: atBillRows(purchases, 'purchase').filter(r => r.amount !== 0),
             dueReceived: events.filter(e => e.direction === 'received' && e.cash + e.online !== 0).map(dueRow),
             duePaid: events.filter(e => e.direction === 'paid' && e.cash + e.online !== 0).map(dueRow),
+            ...addedDueDetail(addedBills, from, to),
             badDebts: events.filter(e => e.direction === 'received' && e.writeOff !== 0)
                 .map(e => ({ ...dueRow(e), key: `wo:${e.id}`, cash: undefined, online: undefined, writeOff: true, amount: e.writeOff })),
             labour: labourBills.filter(b => labourOf(b) !== 0)

@@ -428,6 +428,8 @@ hints. The rules remain the protection.
 
 ### Compile budget
 
+D-107 (added dues) raised the byte budget from 126,000 to 127,000: the Firestore emulator compiled the 126,851-byte file in a median 2.15 s against 2.13 s for main's 125,790 (10 runs each, after a warm-up), the same within noise. Its checks are one shallow helper (`addedDueOk`: a bill's `addedDue` shape on create, its mode kept on update) and two terms in `paymentMoneyOk` / `entryMatches` (an `adjust` entry moves no money and raises `payment.adjusted` by its amount).
+
 Every rules deploy first compiles the file with the Rules API (`projects/<id>:test`), and
 that call has a time limit (about 7 s; it answers 503 when it runs out). At 159 KB the rules
 failed it on every try. Measured with the local emulator's compiler and the real API, the

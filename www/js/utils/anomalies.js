@@ -423,7 +423,8 @@ function earlierBills(sorted, index, lookbackMs) {
  */
 function recheckBill(bill, kind, ts, earlier, base) {
     const pay = readPayment(bill);
-    const writtenOff = toMoney(bill?.payment?.writtenOff) || 0;
+    // A write-off or an adjustment against an advance (DUE-ADJUST, D-107) moves due out of payment.due
+    const writtenOff = (toMoney(bill?.payment?.writtenOff) || 0) + (toMoney(bill?.payment?.adjusted) || 0);
     let issues;
     try {
         issues = evaluateBill({

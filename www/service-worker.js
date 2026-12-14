@@ -3,7 +3,7 @@
  * Provides offline functionality and caching
  */
 
-const CACHE_NAME = 'happa-v888';
+const CACHE_NAME = 'happa-v889';
 // Generated/verified by scripts/check-sw-assets.js (npm run check:sw).
 // Every entry must exist: a 404 here used to make the whole precache fail.
 const STATIC_ASSETS = [
@@ -52,6 +52,7 @@ const STATIC_ASSETS = [
     '/js/firebase/repos/bill-drafts.js',
     '/js/firebase/repos/reminders.js',
     '/js/firebase/repos/bill-edit.js',
+    '/js/firebase/repos/added-dues.js',
     '/js/firebase/repos/bill-fields.js',
     '/js/firebase/repos/bill-due.js',
     '/js/firebase/repos/bill-payments.js',
@@ -135,6 +136,8 @@ const STATIC_ASSETS = [
     '/js/ui/business-switcher.js',
     '/js/ui/clock-banner.js',
     '/js/ui/party-due-line.js',
+    '/js/ui/advance-adjust.js',
+    '/js/ui/added-due-sheet.js',
     '/js/ui/party-suggest.js',
     '/js/ui/pending-line.js',
     '/js/ui/rate-check.js',
@@ -217,6 +220,7 @@ const STATIC_ASSETS = [
     '/js/utils/data-freshness.js',
     '/js/utils/dates.js',
     '/js/utils/due-payments.js',
+    '/js/utils/added-dues.js',
     '/js/utils/events.js',
     '/js/utils/helpers.js',
     '/js/utils/history-filters.js',
