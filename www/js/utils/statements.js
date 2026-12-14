@@ -8,10 +8,11 @@
  */
 
 import { billsInRange, profitOf } from './finance-calc.js';
-import { activeBills, activeExpenses, activityBills, billIgnoredDiff, billLabour, billTotal, isOpeningRecord, isOnlineExpense, isPersonalExpense, openingAmount, outstandingDue, readLineItem, readPayment, round2, soldBelowCost } from './money.js';
+import { activeBills, activeExpenses, activityBills, billIgnoredDiff, billLabour, billTotal, isAddedDue, isOpeningRecord, isOnlineExpense, isPersonalExpense, openingAmount, outstandingDue, readLineItem, readPayment, round2, soldBelowCost } from './money.js';
 import { saleTimePayment, billEntryParts, entryTime, dueEvents } from './due-payments.js';
 import { collectEvents, createItemKeyResolver, replayWithValues, eventTime } from './stock-replay.js';
 import { partyNameKey } from './parties.js';
+import { addedDueNote, addedDueRows } from './added-dues.js';
 import { parseAnyBillDate, toLocalISODate } from './dates.js';
 import { periodRange, customRangePreset, expenseCategoryKey } from './business-metrics.js';
 import { billPhone } from './bill-share.js';
@@ -97,6 +98,12 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
         rows.push({ t: Number.isFinite(e.at) ? e.at : null, kind, billNo: e.billNo || '', party: String(e.party || '').trim(), amount, cash: e.cash, online: e.online, due: 0, note: '' });
         totals[kind] += amount;
     });
+    // DUE-ADD-MONEY (D-107): a due added on Dues: its amount, and the cash or online that moved ("No money moved": none)
+    addedDueRows(bills, from, to).forEach(r => {
+        const out = r.dir === 'theyOwe';
+        rows.push({ t: r.at, kind: out ? 'dueAddedOut' : 'dueAddedIn', billNo: '', party: r.party, amount: r.amount,
+            cash: r.mode === 'cash' ? r.amount : 0, online: r.mode === 'online' ? r.amount : 0, due: 0, note: r.note });
+    });
     rows.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
     Object.keys(totals).forEach(k => { if (!/Count$/.test(k)) totals[k] = round2(totals[k]); });
     return { rows, totals: /** @type {*} */ (totals) };
@@ -105,12 +112,13 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
 /** English column keys of the accountant CSV (ST6); the headers are always English. */
 export const ACCOUNTANT_COLUMNS = Object.freeze(['date', 'time', 'entry', 'bill_type', 'bill_no', 'party', 'bill_total', 'cash', 'online', 'due', 'difference', 'payment_amount', 'category', 'note']);
 
-/** @typedef {'bill'|'payment_received'|'payment_made'|'expense'|'personal_expense'|'withdrawal'|'write_off'|'write_off_payable'} AccountantEntry */
+/** @typedef {'bill'|'payment_received'|'payment_made'|'expense'|'personal_expense'|'withdrawal'|'write_off'|'write_off_payable'|'due_added_receivable'|'due_added_payable'} AccountantEntry */
 
 /** @type {Object<string, AccountantEntry>} */
 const ACCOUNTANT_KINDS = {
     purchase: 'bill', retail: 'bill', wholesale: 'bill', dueReceived: 'payment_received', duePaid: 'payment_made',
-    expense: 'expense', personal: 'personal_expense', withdrawal: 'withdrawal', writeOff: 'write_off', writeOffPaid: 'write_off_payable'
+    expense: 'expense', personal: 'personal_expense', withdrawal: 'withdrawal', writeOff: 'write_off', writeOffPaid: 'write_off_payable',
+    dueAddedOut: 'due_added_receivable', dueAddedIn: 'due_added_payable'
 };
 
 /**
@@ -161,15 +169,19 @@ export function fyRange(startYear) {
  * One bill's ledger lines (ST3): the bill or old-app balance (+), paid with the bill, later payments and
  * write-offs (−), and "marked cleared" for the rest (at its last payment).
  * @param {Rec} b
- * @returns {Array<{t: number, kind: string, billNo: string, debit: number, credit: number}>}
+ * @returns {Array<{t: number, kind: string, billNo: string, debit: number, credit: number, note?: string}>}
  */
 function billEntries(b) {
-    /** @type {Array<{t: number, kind: string, billNo: string, debit: number, credit: number}>} */
+    /** @type {Array<{t: number, kind: string, billNo: string, debit: number, credit: number, note?: string}>} */
     const entries = [];
     const t = timeOf(b) ?? 0;
     /** @type {number} */
     let balance;
-    if (isOpeningRecord(b)) {
+    if (isAddedDue(b)) {
+        // DUE-ADD (D-107): a due added on Dues, with its note
+        balance = billTotal(b);
+        entries.push({ t, kind: 'dueAdded', billNo: billNo(b), debit: balance, credit: 0, note: addedDueNote(b) });
+    } else if (isOpeningRecord(b)) {
         balance = openingAmount(b);
         entries.push({ t, kind: 'opening', billNo: billNo(b), debit: balance, credit: 0 });
     } else {
@@ -183,15 +195,15 @@ function billEntries(b) {
     let last = t;
     const list = Array.isArray(b.payments) ? b.payments : [];
     const parts = billEntryParts(b);
-    /** @type {Array<{t: number, kind: string, billNo: string, debit: number, credit: number}>} */
+    /** @type {Array<{t: number, kind: string, billNo: string, debit: number, credit: number, note?: string}>} */
     const later = [];
     list.forEach((e, i) => {
         const et = entryTime(e);
         const at = Number.isFinite(et) ? et : t;
         const p = parts[i];
-        const amount = round2(p.cash + p.online + p.writeOff);
+        const amount = round2(p.cash + p.online + p.writeOff + (p.adjust || 0));
         if (!amount) return;
-        later.push({ t: at, kind: p.writeOff ? 'writeOff' : 'payment', billNo: billNo(b), debit: 0, credit: amount });
+        later.push({ t: at, kind: p.adjust ? 'adjusted' : p.writeOff ? 'writeOff' : 'payment', billNo: billNo(b), debit: 0, credit: amount });
         balance -= amount;
         last = Math.max(last, at);
     });
@@ -284,7 +296,11 @@ export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infini
     const sales = scope === 'retail' ? (src.retailSales || []) : scope === 'wholesale' ? (src.wholesaleSales || []) : [...(src.retailSales || []), ...(src.wholesaleSales || [])];
     const bills = activeBills(kind === 'supplier' ? src.purchases : sales)
         .filter(b => partyNameKey(partyOf(b)) === partyKey);
-    /** @type {Array<{t: number, kind: string, billNo: string, debit: number, credit: number}>} */
+    // DUE-ADD (D-107): a due added the other way round (a supplier's advance: they owe us; money we owe a
+    // customer) is in this party's ledger too, with its sides swapped, so the balance nets it
+    const crossed = activeBills(kind === 'supplier' ? [...(src.retailSales || []), ...(src.wholesaleSales || [])] : (src.purchases || []))
+        .filter(b => isAddedDue(b) && partyNameKey(partyOf(b)) === partyKey);
+    /** @type {Array<{t: number, kind: string, billNo: string, debit: number, credit: number, note?: string}>} */
     const entries = [];
     let name = '';
     let phone = '';
@@ -295,6 +311,10 @@ export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infini
         const p = billPhone(b);
         if (p && t >= phoneAt) { phone = p; phoneAt = t; }
         entries.push(...billEntries(b));
+    });
+    crossed.forEach(b => {
+        if (!name && partyOf(b)) name = partyOf(b);
+        entries.push(...billEntries(b).map(e => ({ ...e, debit: e.credit, credit: e.debit })));
     });
     const rank = (/** @type {string} */ k) => ({ opening: 0, bill: 0, paidAtBill: 1, difference: 2 })[k] ?? 3;
     entries.sort((a, b) => a.t - b.t || rank(a.kind) - rank(b.kind));
@@ -310,8 +330,9 @@ export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infini
     });
     const closing = rows.length ? rows[rows.length - 1].balance : opening;
     const due = round2(bills.reduce((a, b) => a + outstandingDue(b), 0));
-    const advance = round2(bills.reduce((a, b) => a + (b.cleared ? 0 : Math.max(0, -readPayment(b).due)), 0));
-    return { name, opening, rows, closing, due, advance, count: bills.length, phone };
+    const advance = round2(bills.reduce((a, b) => a + (b.cleared ? 0 : Math.max(0, -readPayment(b).due)), 0)
+        + crossed.reduce((a, b) => a + outstandingDue(b), 0));
+    return { name, opening, rows, closing, due, advance, count: bills.length + crossed.length, phone };
 }
 
 /** Party ledger periods (ST3-RANGE): quick picks and a chosen pair of days. */

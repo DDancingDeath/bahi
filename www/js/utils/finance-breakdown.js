@@ -70,11 +70,14 @@ export const CARDS = {
     },
     receivedAtSale: { label: 'ui.finance.received_at_sale', rows: d => d.receivedAtSale, value: s => s.cash.receivedAtSale },
     dueReceived: { label: 'ui.finance.due_received', rows: d => d.dueReceived, value: s => s.cash.dueReceived },
-    moneyIn: { label: 'ui.finance.money_in', terms: [['receivedAtSale', 1], ['dueReceived', 1]], value: s => s.cash.moneyIn },
+    // DUE-ADD-MONEY (D-107): money that moved when a due was added on Dues
+    dueAddedIn: { label: 'ui.finance.due_added_in', rows: d => d.dueAddedIn, value: s => s.cash.dueAddedIn || 0 },
+    moneyIn: { label: 'ui.finance.money_in', terms: [['receivedAtSale', 1], ['dueReceived', 1], ['dueAddedIn', 1, 'optional']], value: s => s.cash.moneyIn },
     paidAtPurchase: { label: 'ui.finance.paid_at_purchase', rows: d => d.paidAtPurchase, value: s => s.cash.paidAtPurchase },
     duePaid: { label: 'ui.finance.due_paid', rows: d => d.duePaid, value: s => s.cash.duePaid },
+    dueAddedOut: { label: 'ui.finance.due_added_out', rows: d => d.dueAddedOut, value: s => s.cash.dueAddedOut || 0 },
     expensesAll: { label: 'ui.finance.all_expenses', terms: [['business', 1], ['personal', 1]], value: s => round2(s.expenses.business + s.expenses.personal) },
-    moneyOut: { label: 'ui.finance.money_out', terms: [['paidAtPurchase', 1], ['duePaid', 1], ['expensesAll', 1]], value: s => s.cash.moneyOut },
+    moneyOut: { label: 'ui.finance.money_out', terms: [['paidAtPurchase', 1], ['duePaid', 1], ['dueAddedOut', 1, 'optional'], ['expensesAll', 1]], value: s => s.cash.moneyOut },
     netCash: { label: 'ui.finance.net_cash_flow', terms: [['moneyIn', 1], ['moneyOut', -1]], value: s => s.cash.net }
 };
 

@@ -24,6 +24,8 @@
             <option value="amount" data-i18n="ui.outstanding.sort_amount">Amount</option>
             <option value="age" data-i18n="ui.outstanding.sort_oldest">Oldest</option>
         </select>
+        <!-- D-107: add a due (an advance, money owed) by hand -->
+        <button type="button" class="btn btn-tonal btn-icon" id="dueAddBtn" data-onclick="outstanding.addDue()" aria-label="Add due" title="Add due" data-i18n-aria-label="ui.dues_add.title" data-i18n-title="ui.dues_add.title"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
         </div>
 
         <div class="due-chips" id="dueSaleKinds" role="group" hidden>

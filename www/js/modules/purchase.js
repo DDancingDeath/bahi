@@ -11,7 +11,9 @@ import { FirebaseService } from '../firebase/firestore-service.js';
 import { AuditService } from '../services/audit.js';
 import { PrinterService } from '../services/printer.js';
 import { Helpers } from '../utils/helpers.js';
-import { KEPT_SERVER_PAYMENT_KEY, normalizeLabourSettings, formatRate, formatRupees, formatKg, formatWeight, formatAmount } from '../utils/money.js';
+import { KEPT_SERVER_PAYMENT_KEY, normalizeLabourSettings, formatRate, formatRupees, formatKg, formatWeight, formatAmount, readPayment } from '../utils/money.js';
+import { adjustPlan } from '../utils/added-dues.js';
+import { advancesFor, advanceTicked, renderAdvanceAdjust } from '../ui/advance-adjust.js';
 import {
     autoLabour, bagChecks, buildPaymentSplit, withLineRate, computeLine, computePurchaseTotals, draftLineSum, editSplitFor, ignoreDiffUnder, paidOnScreen, payableOnScreen,
     paymentSplit, pendingLine, prefillPayment, restInDue, shownAmount, sumWeights, tickRest, validatePaymentSplit
@@ -601,6 +603,54 @@ const PurchaseManager = {
     },
 
     /**
+     * "Adjust ₹X advance" ticked or unticked (DUE-ADJUST, D-107). Ticked with nothing in Due, the rest of the bill
+     * goes to Due (BF-FILL, as its tick): that due is what the advance settles once the bill is saved.
+     * @param {boolean} on
+     */
+    advanceAdjustTicked(on) {
+        if (on && !(this.readPaymentSplit().due > 0)) {
+            const dueBox = /** @type {?HTMLInputElement} */ (document.getElementById('dueCheckbox'));
+            if (dueBox) dueBox.checked = true;
+            this.fillPayableAmount('due');
+        }
+        renderAdvanceAdjust(this.getCheckDraft());
+    },
+
+    /**
+     * After a purchase is saved with "Adjust advance" ticked (DUE-ADJUST, D-107): settles as much of its due as the
+     * supplier's advances cover, oldest advance first, in one transaction (no money moves). Online only: offline, or
+     * when it fails, the bill stays saved with its due and the save's toast says the advance was not adjusted.
+     * @param {Object} bill the saved purchase
+     * @returns {Promise<{amount: number, missed: ?string}>} the amount adjusted, or the message key of why
+     *   the advance (missed.amount) was not adjusted; the save shows it as its one toast
+     */
+    async adjustAfterSave(bill) {
+        const adv = advancesFor(bill.customerName);
+        const plan = adjustPlan(readPayment(bill).due, adv.bills);
+        if (!(plan.amount > 0)) return { amount: 0, missed: null };
+        const parts = adv.bills.map((a, i) => ({ id: String(a.bill.id), part: plan.parts[i] })).filter(p => p.part > 0);
+        const missed = (key) => ({ amount: 0, missed: t(key, { amount: formatRupees(plan.amount) }) });
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return missed('msg.dues_add.adjust_offline');
+        const entry = {
+            id: `adj_${bill.id}`, at: Date.now(), date: new Date().toISOString(),
+            recordedById: AppState.currentUser?.uid || 'unknown', recordedBy: AppState.userName || 'User'
+        };
+        const audit = {
+            id: `adj_${bill.id}`,
+            data: AuditService.entry(AuditService.ACTIONS.ADJUST_ADVANCE, {
+                billNumber: bill.billNumber || '', supplier: bill.customerName || '', amount: plan.amount, advances: parts.length
+            })
+        };
+        try {
+            await FirebaseService.adjustAdvance({ id: bill.id }, parts, entry, audit);
+            return { amount: plan.amount, missed: null };
+        } catch (error) {
+            console.error('Advance not adjusted:', error);
+            return missed('msg.dues_add.adjust_failed');
+        }
+    },
+
+    /**
      * The whole payable in one row, 0 in the others (voice "pura cash").
      * @param {'online'|'cash'|'due'} type - Payment type
      */
@@ -732,6 +782,7 @@ const PurchaseManager = {
             : null;
         
         const wasRestored = !!pendingBill?.restored;
+        const adjustTicked = advanceTicked();
         try {
             UIManager.showLoading();
             const pending = this.ensurePendingBill();
@@ -797,6 +848,8 @@ const PurchaseManager = {
                 UIManager.showToast(t(SAVE_UNCONFIRMED_KEY), 'warning');
                 return undefined;
             }
+            // D-107: "Adjust ₹X advance" was ticked: settle the bill's due against the supplier's advance
+            const adjusted = adjustTicked ? await this.adjustAfterSave(bill) : { amount: 0, missed: null };
             
             const savedItems = bill.items;
             const billingManager = this.billingManager;
@@ -826,7 +879,8 @@ const PurchaseManager = {
             this.resetForm();
             
             UIManager.hideLoading();
-            UIManager.showToast(this.savedText(bill));
+            if (adjusted.missed) UIManager.showToast(adjusted.missed, 'warning');
+            else UIManager.showToast(adjusted.amount > 0 ? t('msg.dues_add.bill_saved_adjusted', { saved: this.savedText(bill), amount: formatRupees(adjusted.amount) }) : this.savedText(bill));
             showLastSaved('purchase', bill);
             UIManager.hapticFeedback('success');
             

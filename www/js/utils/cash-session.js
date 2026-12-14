@@ -26,7 +26,7 @@ export function parseCashAmount(raw) {
  * Cash in / out / expected for a session from its saved `transactions`
  * snapshot (or the live totals passed in). Same field names everywhere:
  * cashSales, cashPurchases, businessExpenses, personalExpenses, dueReceived,
- * duePaid, cashDeposits.
+ * duePaid, cashDeposits, addedDueIn, addedDueOut (C11).
  * @param {?Rec} session
  * @param {?Rec} [transactions=session.transactions]
  * @returns {{opening: number, cashIn: number, cashOut: number, expected: number}}
@@ -36,8 +36,9 @@ export function sessionTotals(session, transactions = session?.transactions) {
     const t = transactions || {};
     const n = (/** @type {*} */ v) => Number(v) || 0;
     const opening = n(session?.openingBalance);
-    const cashIn = round2(n(t.cashDeposits) + n(t.cashSales) + n(t.dueReceived));
-    const cashOut = round2(n(t.cashPurchases) + n(t.duePaid) + n(t.businessExpenses) + n(t.personalExpenses));
+    // C11 (D-107): cash moved by dues added on Dues (absent on days saved before)
+    const cashIn = round2(n(t.cashDeposits) + n(t.cashSales) + n(t.dueReceived) + n(t.addedDueIn));
+    const cashOut = round2(n(t.cashPurchases) + n(t.duePaid) + n(t.businessExpenses) + n(t.personalExpenses) + n(t.addedDueOut));
     return { opening, cashIn, cashOut, expected: round2(opening + cashIn - cashOut) };
 }
 

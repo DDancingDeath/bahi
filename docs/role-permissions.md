@@ -76,6 +76,11 @@ setting is missing or invalid.
   (app only), each bill's write an ordinary payment for the rules. The rules can't tell a bulk
   payment from single ones (a member may record the same payments one by one), so a rules-level
   check would add no protection; the owner/manager limit is the app's (#152).
+  **"＋ Add due"** on Dues (D-107: a due with no bill, such as an advance) is for everyone who may record
+  a payment there; for the rules it is a new bill (the creator's own, `createdAt` = now) whose `addedDue`
+  must have its shape, for the owner too. Changing or deleting one follows the bill edit and void rules.
+  **"Adjust ₹X advance"** on a purchase bill writes an ordinary `payments[]` entry of kind `adjust` on the
+  bill and the advance: the rules let it move no cash or online and raise `payment.adjusted` by its amount.
   The same days limit how far back a new expense may be dated (#118): 2 = today, yesterday
   and the day before; 0 = today only (`utils/expense-entry.js`; the rules check it with 3
   more days for a phone that saved offline, `expenseDayInWindow`, on every non-owner expense

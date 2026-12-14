@@ -15,7 +15,9 @@ import { AuditService } from '../services/audit.js';
 import {
     isRetryOf, paymentEntryOf, paymentIntentIds, paymentIntentKey, paymentOutcomeUnknown, pendingPaymentIntent, settlePaymentIntent
 } from '../services/payment-intents.js';
-import { formatAmount, formatRupees, isActiveBill, isOpeningRecord, openingOldTotals, outstandingDue, readPayment, round2, sumMoney } from '../utils/money.js';
+import { formatAmount, formatRupees, isActiveBill, isAddedDue, isOpeningBalance, openingOldTotals, outstandingDue, readPayment, round2, sumMoney } from '../utils/money.js';
+import { addedDueDirection, addedDueMode, addedDueNote } from '../utils/added-dues.js';
+import { AddedDueSheet } from '../ui/added-due-sheet.js';
 import { formatDayTime, parseAnyBillDate, startOfLocalDay, todayLocalISO } from '../utils/dates.js';
 import { directionFor, duePaymentUpdate, partyDues, settleDueUpdate } from '../utils/due-payments.js';
 import { allocateOldestFirst, checkAllocation, hasPaise, validateDuePayment } from '../utils/calc/billing.js';
@@ -306,12 +308,20 @@ export class OutstandingManager {
             const type = Helpers.escapeJsAttr(transaction.transactionType);
             const inputIds = this.paymentInputIds(transaction.id, transaction.transactionType);
             
+            const added = isAddedDue(transaction);
+            // DUE-ADD (D-107): a due added on Dues has no bill number: "Due added" opens it to change or delete
+            const titleLink = added
+                ? `<button type="button" class="due-bill-link added-due-chip tag" data-onclick="outstanding.editAddedDue('${id}', '${type}')">${tt(addedDueDirection(transaction) === 'weOwe' ? 'ui.dues_add.chip_we_owe' : 'ui.dues_add.chip_they_owe')}</button>`
+                : `<button type="button" class="due-bill-link" data-onclick="outstanding.showDetails('${id}', '${type}')">#${Helpers.escapeHtml(billNumber)}</button>`;
+            const addedNote = added ? [addedDueNote(transaction), addedDueMode(transaction) === 'none' ? t('ui.dues_add.mode_none') : t(addedDueMode(transaction) === 'cash' ? 'ui.dues_add.mode_cash' : 'ui.dues_add.mode_online')].filter(Boolean).join(' · ') : '';
+            
             div.innerHTML = `
                 <div class="history-header">
-                    <div class="due-bill-title"><span class="due-bill-no"><button type="button" class="due-bill-link" data-onclick="outstanding.showDetails('${id}', '${type}')">#${Helpers.escapeHtml(billNumber)}</button></span>${isOpeningRecord(transaction) ? ` <span class="old-app-chip">${tt('ui.history.old_app_chip')}</span>` : ''}${currentDueFilter === 'sale' && this.seesWholesale() ? ` <span class="due-kind-chip tag">${tt(transaction.transactionType === 'wholesale' ? 'ui.outstanding.kind_wholesale' : 'ui.outstanding.kind_retail')}</span>` : ''}${transaction.customerName ? `  <strong>${Helpers.escapeHtml(transaction.customerName)}</strong>` : ''}</div>
+                    <div class="due-bill-title"><span class="due-bill-no">${titleLink}</span>${isOpeningBalance(transaction) ? ` <span class="old-app-chip">${tt('ui.history.old_app_chip')}</span>` : ''}${currentDueFilter === 'sale' && this.seesWholesale() && !added ? ` <span class="due-kind-chip tag">${tt(transaction.transactionType === 'wholesale' ? 'ui.outstanding.kind_wholesale' : 'ui.outstanding.kind_retail')}</span>` : ''}${transaction.customerName ? `  <strong>${Helpers.escapeHtml(transaction.customerName)}</strong>` : ''}</div>
                     <span class="due-bill-due">${withMoney(t('ui.outstanding.due_amount', { amount: formatAmount(transaction.outstanding) }), transaction.outstanding)}</span>
                 </div>
                 <div class="history-date">${Helpers.formatDate(transaction.date)}${transaction.createdByName ? ` • ${byNameHtml(transaction.createdByName)}` : ''} ${ageBadge}</div>
+                ${added && addedNote ? `<div class="history-date added-due-note">${Helpers.escapeHtml(addedNote)}</div>` : ''}
                 ${openingOldTotals(transaction) ? `<div class="history-date">${tt('ui.outstanding.opening_balance', { total: formatAmount(openingOldTotals(transaction).total), paid: formatAmount(openingOldTotals(transaction).paid) })}</div>` : ''}
                 <details class="due-bill-more"${this.openBills.has(String(transaction.id)) ? ' open' : ''} data-ontoggle="outstanding.billMoreToggled('${id}', this.open)">
                 <summary class="btn btn-sm btn-ghost">${tt(isPurchase ? 'ui.outstanding.bill_pay_or_clear' : 'ui.outstanding.bill_receive_or_clear')} ${icon('chevD', 'i-sm')}</summary>
@@ -335,6 +345,7 @@ export class OutstandingManager {
                         <button type="button" class="btn btn-tonal" data-record-payment data-onclick="outstanding.recordPayment('${id}', '${type}')">${tt('ui.outstanding.record')}</button>
                     </div>
                     <div class="due-bill-actions">
+                        ${added ? `<button type="button" class="btn btn-sm btn-ghost" data-edit-added-due data-onclick="outstanding.editAddedDue('${id}', '${type}')">${tt('ui.dues_add.change')}</button>` : ''}
                         <button type="button" class="btn btn-sm btn-ghost" data-mark-cleared data-onclick="outstanding.markAsCleared('${id}', '${type}')">${tt('ui.outstanding.mark_as_cleared')}</button>
                         ${transaction.transactionType === 'purchase' ? '' : `<button type="button" class="btn btn-sm btn-ghost due-write-off" data-write-off data-onclick="outstanding.writeOffDue('${id}', '${type}')">${tt('ui.outstanding.write_off_bad_debt')}</button>`}
                     </div>
@@ -1709,6 +1720,28 @@ export class OutstandingManager {
             update.clientVersion = FirebaseService.CLIENT_VERSION;
             return { bill: update, result: update, audit };
         });
+    }
+
+    /** Dues › ＋ Add due (D-107): the sheet for a new due; a party picked here (party filter) is filled in. */
+    static addDue() {
+        AddedDueSheet.open({ party: this.partyFilter?.name || '' });
+    }
+
+    /** A due added on Dues (D-107): change its amount, day or note, or delete it. */
+    static editAddedDue(billId, billType) {
+        AddedDueSheet.openEdit(billType, billId);
+    }
+
+    /**
+     * After a due was added, changed or deleted: Dues shows the list it is on (Purchases for "We owe them",
+     * Sales for "They owe us") and is drawn again.
+     * @param {'retail'|'purchase'} billType
+     */
+    static afterAddedDue(billType) {
+        const filter = this.dueFilter();
+        if (billType === 'purchase' && filter !== 'purchase') this.filterDue('purchase', { once: true });
+        else if (billType !== 'purchase' && (filter === 'purchase' || filter === 'wholesale')) this.filterDue('sale', { once: true });
+        else this.renderDue();
     }
 
     static async showDetails(transactionId, transactionType) {

@@ -102,7 +102,7 @@ export class CashManagementManager {
     
     /**
      * Aggregated transactions for today
-     * @type {{cashSales: number, cashPurchases: number, businessExpenses: number, personalExpenses: number, dueReceived: number, duePaid: number, cashDeposits: number}}
+     * @type {{cashSales: number, cashPurchases: number, businessExpenses: number, personalExpenses: number, dueReceived: number, duePaid: number, cashDeposits: number, addedDueIn?: number, addedDueOut?: number}}
      * @static
      */
     static todayTransactions = {
@@ -676,8 +676,14 @@ export class CashManagementManager {
         
         const {
             opening, sales, purchases, businessExpenses, personalExpenses, dueReceived, duePaid, deposits,
-            totalCashIn, totalCashOut, expected
+            addedDueIn = 0, addedDueOut = 0, totalCashIn, totalCashOut, expected
         } = signOutSummary(this.todaySession, this.todayTransactions);
+        // C11 (D-107): shown only on a day with a due added in cash
+        [['addedDueIn', addedDueIn], ['addedDueOut', addedDueOut]].forEach(([id, v]) => {
+            const row = document.getElementById(`${id}Row`);
+            if (row) row.hidden = !(v > 0);
+            setMoney(document.getElementById(`${id}Total`), v, { exact: true });
+        });
         
         setMoney(openingBalanceEl, opening, { exact: true });
         setMoney(cashSalesEl, sales, { exact: true });
@@ -996,7 +1002,10 @@ export class CashManagementManager {
                 personalExpenses: this.todayTransactions.personalExpenses,
                 dueReceived: this.todayTransactions.dueReceived,
                 duePaid: this.todayTransactions.duePaid,
-                cashDeposits: this.todayTransactions.cashDeposits
+                cashDeposits: this.todayTransactions.cashDeposits,
+                // C11 (D-107): only on a day with a due added in cash
+                ...(this.todayTransactions.addedDueIn ? { addedDueIn: this.todayTransactions.addedDueIn } : {}),
+                ...(this.todayTransactions.addedDueOut ? { addedDueOut: this.todayTransactions.addedDueOut } : {})
             }
         };
         if (closingNotes) closingFields.closingNotes = closingNotes;
@@ -1398,14 +1407,14 @@ export class CashManagementManager {
                     ${sumRow('ui.cash.opening_balance_2', session.openingBalance)}
                     ${sumRow('ui.cash.cash_added_2', txns.cashDeposits || 0)}
                     ${sumRow('ui.cash.cash_sales', txns.cashSales || 0)}
-                    ${sumRow('ui.common.due_received', txns.dueReceived || 0)}
+                    ${sumRow('ui.common.due_received', txns.dueReceived || 0)}${txns.addedDueIn > 0 ? sumRow('ui.cash.added_due_in', txns.addedDueIn) : ''}
                     ${sumTotal('ui.cash.total_cash_in', totalCashIn)}
                 </section>
                 
                 <section class="cash-detail-group">
                     <h3 class="cash-detail-title cash-sum-out">${icon('arrOut', 'i-sm')}${L('ui.cash.cash_out')}</h3>
                     ${sumRow('ui.cash.cash_purchases', txns.cashPurchases || 0)}
-                    ${sumRow('ui.common.due_paid', txns.duePaid || 0)}
+                    ${sumRow('ui.common.due_paid', txns.duePaid || 0)}${txns.addedDueOut > 0 ? sumRow('ui.cash.added_due_out', txns.addedDueOut) : ''}
                     ${sumRow('ui.cash.business_expenses', txns.businessExpenses || 0)}
                     ${sumRow('ui.cash.personal_expenses', txns.personalExpenses || 0)}
                     ${sumTotal('ui.cash.total_cash_out', totalCashOut)}

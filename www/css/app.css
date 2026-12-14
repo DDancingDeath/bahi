@@ -7632,6 +7632,19 @@ select.voice-unclear {
   background: transparent;
   color: inherit;
 }
+/* Purchase › Adjust ₹X advance (D-107): only for a supplier with an advance added on Dues */
+.pay-line.pay-advance {
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.pay-line.pay-advance[hidden] {
+  display: none;
+}
+
+.pay-line.pay-advance .row-meta {
+  flex-basis: 100%;
+}
 
 /* ---- css/bill-checks.css ---- */
 /* Live bill checks (#188): red = must fix (block), amber = unusual (warn).
@@ -9314,6 +9327,17 @@ tr.bill-check-line .bill-check-msg {
     color: var(--negative);
     font-size: var(--fs-sm);
 }
+
+/* Dues › ＋ Add due (D-107): the sheet, and the "Due added" chip on its row */
+.add-due { padding-top: var(--sp-2); }
+.add-due .add-due-group { margin-bottom: var(--sp-3); }
+.add-due .add-due-line { display: flex; gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-3); }
+.add-due .add-due-amount { flex: 1 1 auto; min-width: 0; }
+.add-due .add-due-date { flex: 1 1 auto; min-width: 0; }
+.add-due .add-due-label { margin: 0 0 var(--sp-1); }
+.add-due .add-due-effect { margin-top: var(--sp-2); }
+.add-due-delete { margin-right: auto; }
+.added-due-chip { cursor: pointer; }
 
 /* ---- css/stock.css ---- */
 /* Stock page (5.6): Current stock, Not selling and Adjustment on the shared components */
@@ -11268,6 +11292,12 @@ body.no-perm-contacts [data-perm~="contacts"] {
 .pexp .pexp-title { font-size: var(--fs-sm); margin: var(--sp-3) 0 var(--sp-1); }
 .pexp .pexp-list .tag { margin-right: var(--sp-2); }
 .pexp .pexp-all { margin-top: var(--sp-2); }
+
+
+/* Today › Dues today › Added today (T20, D-107) */
+.today-added-dues { border-top: 1px solid var(--panel-border); }
+.today-added-dues .today-added-title { margin: var(--sp-2) var(--sp-2) 0; }
+.today-added-dues .row { width: 100%; text-align: start; }
 
 /* ---- css/anomalies.css ---- */
 /* Anomalies (#187, #40; 5.8a): Today's Day report card and the Anomalies page on the shared components */

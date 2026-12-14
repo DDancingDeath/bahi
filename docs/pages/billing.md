@@ -35,6 +35,12 @@ While a bill is being typed:
   other rows leave unpaid in it (the whole bill when they are empty; nothing when it is all paid),
   unticking it puts 0 there; a row with an amount is ticked. "Rest → Due" puts what is left in Due; when more than
   the total was paid, the extra stays as the party's **advance**: Due below 0, shown as "₹500 advance".
+- **Adjust ₹X advance** (purchase, DUE-ADJUST): shown under Due only when the supplier has an advance
+  added on Dues (They owe us) still open, and never on an edit; unticked at first, so nothing changes unless you
+  tick it. Ticked with nothing in Due, the rest of the bill goes to Due. When the bill is saved, as much of its due
+  as the advance covers (oldest advance first) is settled: the bill and the advance both show "Adjusted from
+  advance" and no money moves. Without internet the bill is saved with its due and the advance is not adjusted
+  (the message says so). A bill with an adjusted advance can't be edited.
 - **Editing a saved bill**: cash and online stay as entered; a new total shows ₹X left / extra as on a new
   bill. Cash or online below what was received later on the bill is refused. A cleared bill that owes again is open again.
 - **Wholesale profit** (WS-PROFIT) = total − cost (kg × the item's current

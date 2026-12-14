@@ -465,16 +465,27 @@ export function isOpeningBalance(bill) {
 }
 
 /**
- * Opening record carried from the old app (see isOpeningBalance). It is a
- * balance, not activity: it counts only in dues (Outstanding, aging,
- * reminders, all-time due totals, Finance receivables / payables) and never
+ * DUE-ADD (D-107): a due added on Dues (an advance given, money owed to someone, a balance carried
+ * over): a bill-shaped record with `addedDue` ({mode, note}), no lines and its amount as total and due.
+ * @param {Bill|null|undefined} bill
+ * @returns {boolean}
+ */
+export function isAddedDue(bill) {
+    return !!(bill && bill.addedDue && typeof bill.addedDue === 'object');
+}
+
+/**
+ * A balance record: the opening record carried from the old app (see isOpeningBalance) or a due
+ * added on Dues (isAddedDue, D-107). It is a balance, not activity: it counts only in dues
+ * (Outstanding, aging, reminders, all-time due totals, Finance receivables / payables) and never
  * in a period or activity figure (Today, Reports, Finance period, Analytics,
- * bill counts, stock, rate trends, anomaly scans, number checks).
+ * bill counts, stock, rate trends, anomaly scans, number checks). The money an added due moved
+ * (cash or online) counts on its own (DUE-ADD-MONEY in utils/added-dues.js).
  * @param {Bill|null|undefined} bill
  * @returns {boolean}
  */
 export function isOpeningRecord(bill) {
-    return isOpeningBalance(bill);
+    return isOpeningBalance(bill) || isAddedDue(bill);
 }
 
 /**

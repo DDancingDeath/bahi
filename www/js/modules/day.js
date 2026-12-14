@@ -366,7 +366,7 @@ export const DayManager = {
             const k = CHANNELS[type];
             return `<section class="today-split" data-split="${esc(type)}">
                 <h3 class="section-title today-split-head"><span>${esc(t(BILL_KIND_KEYS[type]))}</span> <span class="tone-muted" id="todayCh${esc(k)}Count">${esc(tn('ui.today.bills_count', c.count))}</span> <strong class="today-split-total" id="todayCh${esc(k)}Total">${esc(moneyText(c.total))}</strong></h3>
-                <div class="panel">${line(k, 'Cash', 'ui.today.ch_cash', c.cash)}${line(k, 'Online', 'ui.today.ch_online', c.online)}${line(k, 'PaidLater', 'ui.today.ch_paid_later', c.paidLater)}${line(k, 'Due', 'ui.today.ch_due', c.due)}${c.writtenOff > 0 ? line(k, 'WrittenOff', 'ui.today.ch_written_off', c.writtenOff) : ''}${c.diff ? line(k, 'Diff', 'ui.today.ch_diff', c.diff) : ''}</div>
+                <div class="panel">${line(k, 'Cash', 'ui.today.ch_cash', c.cash)}${line(k, 'Online', 'ui.today.ch_online', c.online)}${line(k, 'PaidLater', 'ui.today.ch_paid_later', c.paidLater)}${line(k, 'Due', 'ui.today.ch_due', c.due)}${c.writtenOff > 0 ? line(k, 'WrittenOff', 'ui.today.ch_written_off', c.writtenOff) : ''}${c.adjusted > 0 ? line(k, 'Adjusted', 'ui.today.ch_adjusted', c.adjusted) : ''}${c.diff ? line(k, 'Diff', 'ui.today.ch_diff', c.diff) : ''}</div>
             </section>`;
         }).join('');
         const html = `${blocks}<p class="row-meta today-split-note">${esc(t('ui.today.split_note'))}</p>`;
@@ -693,12 +693,21 @@ export const DayManager = {
                 ? `<button type="button" class="btn btn-ghost btn-sm" id="todayLabourHistory" data-onclick="nav.showTab('money-labour')">${e(t('ui.today.labour_history'))}${icon('chevR', 'i-sm')}</button>` : '')
             + `<button type="button" class="btn btn-ghost btn-sm" data-onclick="day.showLabourBreakdown()">${e(t('ui.today.labour_details'))}${icon('chevR', 'i-sm')}</button></div>`;
         const canDue = !role || canOpenPage('due', role, AppState.settings?.roleAccess);
+        // T20 (D-107): each due added on Dues today, under the four bill figures (which stay bills only)
+        const added = canDue ? (s.addedDues || []) : [];
+        const addedHtml = added.length ? `<div class="today-added-dues" id="todayAddedDues"><p class="row-meta today-added-title">${e(t('ui.today.added_today'))}</p>${added.map(a => {
+            const they = a.dir === 'theyOwe';
+            const meta = [t(they ? 'ui.dues_add.they_owe' : 'ui.dues_add.we_owe'), a.note, t(`ui.dues_add.mode_${a.mode}`)].filter(Boolean).join(' · ');
+            const open = `outstanding.showParty('${they ? 'sale' : 'purchase'}', '${Helpers.escapeJsAttr(a.party)}')`;
+            return `<button type="button" class="row today-added-due" data-onclick="${e(open)}"><span class="row-main"><span class="row-title">${e(a.party)}</span><span class="row-meta">${e(meta)}</span></span>`
+                + `<span class="row-trail"><strong class="row-amt ${they ? 'tone-warn' : 'tone-out'}">${e(moneyText(a.amount))}</strong>${icon('chevR', 'i-sm')}</span></button>`;
+        }).join('')}</div>` : '';
         const duesBody = [
             row('ui.today.dues_collected', 'todayDueReceived', s.dueReceived, { tone: 'tone-pos', lead: icon('arrIn', 'i-sm tone-pos') }),
             row('ui.today.dues_paid_off', 'todayDuePaid', s.duePaid, { tone: 'tone-out', lead: icon('arrOut', 'i-sm tone-out') }),
             row('ui.today.dues_new_collect', 'todayDueToReceive', s.dueToReceive, { tone: 'tone-warn' }),
             row('ui.today.dues_new_pay', 'todayDueToPay', s.dueToPay, { tone: 'tone-warn' })
-        ].join('') + (canDue ? `<div class="today-links"><button type="button" class="btn btn-ghost btn-sm" data-onclick="nav.showTab('due', event)">${e(t('ui.today.reminder_open_dues'))}${icon('chevR', 'i-sm')}</button></div>` : '');
+        ].join('') + addedHtml + (canDue ? `<div class="today-links"><button type="button" class="btn btn-ghost btn-sm" data-onclick="nav.showTab('due', event)">${e(t('ui.today.reminder_open_dues'))}${icon('chevR', 'i-sm')}</button></div>` : '');
         const num = (v) => `<strong>${e(moneyText(v))}</strong>`;
         if (wide) {
             redraw(host, `<section class="panel panel-float today-labour" id="todayLabourCard"><h3 class="panel-legend">${e(t('ui.today.labor'))}</h3>${labourBody}</section>`

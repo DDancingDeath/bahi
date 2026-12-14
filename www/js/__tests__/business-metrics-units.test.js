@@ -183,8 +183,8 @@ describe('moneySummary: M1–M17 of a small week', () => {
         expect(m.M8).toEqual({ total: 100, count: 1 });
         expect(m.M9).toBe(0);
         expect(m.M10).toBe(290);
-        expect(m.M12).toEqual({ cash: 675, online: 800, atSale: 1300, dueReceived: 175, total: 1475 });
-        expect(m.M13).toEqual({ cash: 860, online: 550, atPurchase: 1000, duePaid: 80, expenses: 330, expensesCash: 130, expensesOnline: 200, total: 1410 });
+        expect(m.M12).toEqual({ cash: 675, online: 800, atSale: 1300, dueReceived: 175, dueAdded: 0, total: 1475 });
+        expect(m.M13).toEqual({ cash: 860, online: 550, atPurchase: 1000, duePaid: 80, dueAdded: 0, expenses: 330, expensesCash: 130, expensesOnline: 200, total: 1410 });
         expect(m.M14).toBe(65);
         expect(m.M16).toEqual({ total: 1180, count: 1, lineValue: 1200, labour: 20 });
         expect(m.M17).toEqual({ opening: 0, purchases: 1200, cogs: 900, adjustments: 0, closing: 300, now: 300, gap: 0 });

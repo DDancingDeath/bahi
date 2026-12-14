@@ -335,3 +335,9 @@
 .pexp .pexp-title { font-size: var(--fs-sm); margin: var(--sp-3) 0 var(--sp-1); }
 .pexp .pexp-list .tag { margin-right: var(--sp-2); }
 .pexp .pexp-all { margin-top: var(--sp-2); }
+
+
+/* Today › Dues today › Added today (T20, D-107) */
+.today-added-dues { border-top: 1px solid var(--panel-border); }
+.today-added-dues .today-added-title { margin: var(--sp-2) var(--sp-2) 0; }
+.today-added-dues .row { width: 100%; text-align: start; }

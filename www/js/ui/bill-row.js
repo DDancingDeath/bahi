@@ -12,7 +12,7 @@ import { Helpers } from '../utils/helpers.js';
 import { t, tn, getLang } from '../i18n/index.js';
 import { AppState } from '../utils/state.js';
 import { lineItemIdentity } from '../utils/item-catalog.js';
-import { billTotal, formatAmount, formatRupees, hasBillAmount, isActiveBill, isOpeningRecord, openingAmount, outstandingDue, readPayment, UNKNOWN_AMOUNT, formatKg, formatRate } from '../utils/money.js';
+import { billTotal, formatAmount, formatRupees, hasBillAmount, isActiveBill, isAddedDue, isOpeningBalance, isOpeningRecord, openingAmount, outstandingDue, readPayment, UNKNOWN_AMOUNT, formatKg, formatRate } from '../utils/money.js';
 import { billDateOf } from '../utils/history-filters.js';
 import { ageInDays, dueTone } from '../utils/aging.js';
 import { printStatusOf } from '../utils/print-status.js';
@@ -42,7 +42,7 @@ export function billNumberOf(bill) {
  * @returns {number}
  */
 export function billListAmount(bill) {
-    if (isOpeningRecord(bill)) return openingAmount(bill);
+    if (isOpeningBalance(bill)) return openingAmount(bill);
     return billTotal(bill);
 }
 
@@ -115,6 +115,8 @@ export function lineItemName(line) {
  * @returns {string} plain text (caller escapes)
  */
 export function billItemsText(bill) {
+    // A due added on Dues (D-107): what it is and its note
+    if (isAddedDue(bill)) return [t(bill.isPurchase ? 'ui.dues_add.chip_we_owe' : 'ui.dues_add.chip_they_owe'), String(bill.addedDue?.note || '').trim()].filter(Boolean).join(' · ');
     if (isOpeningRecord(bill)) return t('ui.history.opening_summary');
     const names = (Array.isArray(bill?.items) ? bill.items : []).map(lineItemName).filter(Boolean).join(', ');
     const packets = bill?.totalPackets;

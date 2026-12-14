@@ -624,7 +624,7 @@ export const StatementsManager = {
         // A row with a bill opens it (owner, 8 Dec): payments and write-offs are on their bill too
         const side = this.partyKind === 'supplier' ? 'supplier' : 'customer';
         const tap = (no) => (no ? ` role="button" tabindex="0" class="st-tap" data-onclick="statements.openBill('${Helpers.escapeJsAttr(no)}', '${side}')"` : '');
-        const body = rows.map(e => `<tr${e.sum ? ' class="st-sum"' : tap(e.billNo)}><td class="st-when">${esc(formatDay(e.t, { lang, year }))}</td><td class="st-what">${esc([this.kindLabel(e.kind), e.billNo].filter(Boolean).join(' · '))}</td><td class="num st-sold" data-label="${soldLabel}">${e.debit ? moneyHtml(e.debit) : ''}</td><td class="num st-paid" data-label="${paidLabel}">${e.credit ? moneyHtml(e.credit) : ''}</td><td class="num st-bal">${moneyHtml(e.balance)}</td></tr>`).join('');
+        const body = rows.map(e => `<tr${e.sum ? ' class="st-sum"' : tap(e.billNo)}><td class="st-when">${esc(formatDay(e.t, { lang, year }))}</td><td class="st-what">${esc([this.kindLabel(e.kind), e.billNo, e.note].filter(Boolean).join(' · '))}</td><td class="num st-sold" data-label="${soldLabel}">${e.debit ? moneyHtml(e.debit) : ''}</td><td class="num st-paid" data-label="${paidLabel}">${e.credit ? moneyHtml(e.credit) : ''}</td><td class="num st-bal">${moneyHtml(e.balance)}</td></tr>`).join('');
         const table = `<div class="ins-scroll st-ledger-wrap" tabindex="0" role="region" aria-label="${esc(title)}"><table class="table st-ledger"><thead><tr><th>${esc(t('ui.statements.date'))}</th><th>${esc(t('ui.statements.what'))}</th><th class="num">${soldLabel}</th><th class="num">${paidLabel}</th><th class="num">${esc(t('ui.statements.balance'))}</th></tr></thead><tbody>${body}</tbody></table></div>`;
         const hero = (extra, mark = '') => `<div class="hero st-balance"><div class="hero-cap">${esc(t('ui.statements.k_closing_balance'))} · ${esc(period)}${mark}</div><div class="hero-fig display-num" data-metric-export="O4">${esc(word(l.closing))}</div>${extra}</div>`;
         // Internal checks stay on this screen, never on the customer's copy (ST-3): the Dues check only when the period reaches today
@@ -644,7 +644,7 @@ export const StatementsManager = {
             shop, title, period, balance: `${t('ui.statements.k_closing_balance')}: ${word(l.closing)}`,
             columns: [t('ui.statements.date'), t('ui.statements.what'), t(soldKey), t('ui.statements.paid_col'), t('ui.statements.balance')],
             rows: rows.map(e => ({
-                cells: [formatDay(e.t, { lang, year }), [this.kindLabel(e.kind), e.billNo].filter(Boolean).join(' · '), e.debit ? formatRupees(e.debit) : '', e.credit ? formatRupees(e.credit) : '', formatRupees(e.balance)],
+                cells: [formatDay(e.t, { lang, year }), [this.kindLabel(e.kind), e.billNo, e.note].filter(Boolean).join(' · '), e.debit ? formatRupees(e.debit) : '', e.credit ? formatRupees(e.credit) : '', formatRupees(e.balance)],
                 strong: !!e.sum
             })),
             pageLabel: (n, of) => t('ui.statements.page_of', { n, of })

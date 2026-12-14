@@ -10,6 +10,7 @@
 import { activeExpenses, activityBills, billTotal, isOnlineExpense, isPersonalExpense, outstandingDue, round2 } from '../money.js';
 import { endOfLocalDayExclusive, parseAnyBillDate, startOfLocalDay } from '../dates.js';
 import { dueEvents, paymentBreakdown, saleTimePayment, sumDueEvents } from '../due-payments.js';
+import { addedDueMoney, addedDueRows } from '../added-dues.js';
 import { labourForDay } from './labour-days.js';
 import { billDayTime } from './cash.js';
 import { lineItemIdentity } from '../item-catalog.js';
@@ -27,6 +28,7 @@ export const TODAY_SPEC = Object.freeze({
     net: 'T12', netOutflow: 'T12', netAmount: 'T12', isOutflow: 'T12',
     dueReceived: 'T13', duePaid: 'T14',
     dueToReceive: 'T15', dueToPay: 'T16',
+    addedDues: 'T20', addedDueMoney: 'T6, T7, T8, T9',
     purchaseItems: 'T17', saleItems: 'T17', retailItems: 'T17', wholesaleItems: 'T17',
     channels: 'T18',
     dayBills: 'T19'
@@ -74,9 +76,10 @@ export function itemRows(bills, items = [], showHindi = false) {
 /**
  * T18 one bill type's split, adding up to its total: bills, BILL-TOTAL, cash and
  * online paid at save (BILL-AT-SAVE), paid later today (due payments on these
- * bills, cash + online), written off, the due still open (BILL-DUE) and differences ignored at the save (BILL-IGNORED).
+ * bills, cash + online), written off, adjusted against an advance (DUE-ADJUST, D-107), the due still open (BILL-DUE)
+ * and differences ignored at the save (BILL-IGNORED).
  * @param {Bill[]} bills today's bills of one type
- * @returns {{count: number, total: number, cash: number, online: number, paidLater: number, writtenOff: number, due: number, diff: number}}
+ * @returns {{count: number, total: number, cash: number, online: number, paidLater: number, writtenOff: number, adjusted: number, due: number, diff: number}}
  */
 export function channelSplit(bills) {
     const parts = bills.map(b => paymentBreakdown(b));
@@ -87,6 +90,7 @@ export function channelSplit(bills) {
         online: round2(sumOf(parts, p => p.atSave.online)),
         paidLater: round2(sumOf(parts, p => p.later.total)),
         writtenOff: round2(sumOf(parts, p => p.writtenOff)),
+        adjusted: round2(sumOf(parts, p => p.adjusted || 0)),
         due: round2(sumOf(parts, p => p.due)),
         diff: round2(sumOf(parts, p => p.diff))
     };
@@ -169,10 +173,13 @@ export function todaySummary({ bills = {}, expenses = [], personalDay = null, se
         to: to.getTime()
     }));
 
-    const cashIn = round2(cashReceived + dues.receivedCash);
-    const onlineIn = round2(onlineReceived + dues.receivedOnline);
-    const cashOut = round2(cashPaid + expensesCash + dues.paidCash);
-    const onlineOut = round2(onlinePaid + expensesOnline + dues.paidOnline);
+    // DUE-ADD-MONEY (D-107): money moved by a due added on Dues today (an advance given, money taken)
+    const added = addedDueMoney(bills, from.getTime(), to.getTime());
+
+    const cashIn = round2(cashReceived + dues.receivedCash + added.cashIn);
+    const onlineIn = round2(onlineReceived + dues.receivedOnline + added.onlineIn);
+    const cashOut = round2(cashPaid + expensesCash + dues.paidCash + added.cashOut);
+    const onlineOut = round2(onlinePaid + expensesOnline + dues.paidOnline + added.onlineOut);
     const totalIn = round2(cashIn + onlineIn);
     const totalOut = round2(cashOut + onlineOut);
     const netOutflow = totalOut - totalIn;
@@ -198,6 +205,8 @@ export function todaySummary({ bills = {}, expenses = [], personalDay = null, se
         dueReceived: round2(dues.receivedCash + dues.receivedOnline),
         duePaid: round2(dues.paidCash + dues.paidOnline),
         dueToReceive: round2(dueToReceive), dueToPay: round2(dueToPay),
+        addedDues: addedDueRows(bills, from.getTime(), to.getTime()),
+        addedDueMoney: added,
         purchaseItems: itemRows(purchaseBills, items, hi),
         saleItems: itemRows(saleBills, items, hi),
         retailItems: itemRows(retailBills, items, hi),

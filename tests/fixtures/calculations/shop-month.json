@@ -121,7 +121,7 @@
     },
     "drawer": {
       "C1_cashSales": 200, "C2_cashPurchases": 0, "C3_businessExpenses": 170, "C3_personalExpenses": 80,
-      "C4_dueReceived": 50, "C5_duePaid": 400, "C6_deposits": 500, "C7_expected": 1600
+      "C4_dueReceived": 50, "C5_duePaid": 400, "C6_deposits": 500, "C11_addedDueIn": 0, "C11_addedDueOut": 0, "C7_expected": 1600
     }
   }
 }

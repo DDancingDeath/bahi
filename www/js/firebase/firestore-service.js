@@ -30,6 +30,7 @@ import { stockMethods } from './core/stock.js';
 import { billMethods } from './repos/bills.js';
 import { billSaveMethods } from './repos/bill-save.js';
 import { billEditMethods } from './repos/bill-edit.js';
+import { addedDueMethods } from './repos/added-dues.js';
 import { expenseMethods } from './repos/expenses.js';
 import { stockRecordMethods } from './repos/stock-records.js';
 import { listenerMethods } from './core/listeners.js';
@@ -94,6 +95,8 @@ const FirebaseService = {
     ...billSaveMethods,
 
     ...billEditMethods,
+
+    ...addedDueMethods,
 
     ...billMethods,
 
