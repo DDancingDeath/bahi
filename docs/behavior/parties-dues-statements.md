@@ -776,7 +776,7 @@ See B-INS-079.
 ## Adding a due by hand (Dues › ＋ Add due)
 
 ### B-DUE-122 Add a due
-- **Behavior:** ＋ at the end of Dues' control row opens "Add due": name (the names on this phone's bills suggested, or a new one), **They owe us** (chosen at first) / **We owe them**, amount (whole ₹, more than 0), date (today; an earlier day within the role's bill window), an optional note (up to 200 characters) and **Cash / Online / No money moved** (nothing chosen at first: "Choose how the money moved: Cash, Online or No money moved"). A line says what the save does. Saved online only ("Internet needed to save a due"); cash on an earlier day as for a bill (members refused, the owner asked when that day's drawer is closed). Toast "Due added: ₹X, name"; Dues shows the list it is on.
+- **Behavior:** ＋ at the end of Dues' control row opens "Add due": name (the names on this phone's bills suggested, or a new one), **They owe us** (chosen at first) / **We owe them**, amount (whole ₹, more than 0), date (today; an earlier day within the role's bill window), an optional note (up to 200 characters) and **Cash / Online / No money moved** (nothing chosen at first: "Choose how the money moved: Cash, Online or No money moved"). Saved online only ("Internet needed to save a due"); cash on an earlier day as for a bill (members refused, the owner asked when that day's drawer is closed). Toast "Due added: ₹X, name"; Dues shows the list it is on.
 - **Who:** everyone who may record a payment on Dues (owner, manager, member).
 - **Status:** `Decided` (D-107).
 - **Source:** `www/js/ui/added-due-sheet.js`, `www/js/utils/added-dues.js` (validateAddedDue, addedDueRecord), `www/js/firebase/repos/added-dues.js`.

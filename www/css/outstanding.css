@@ -567,6 +567,5 @@
 .add-due .add-due-amount { flex: 1 1 auto; min-width: 0; }
 .add-due .add-due-date { flex: 1 1 auto; min-width: 0; }
 .add-due .add-due-label { margin: 0 0 var(--sp-1); }
-.add-due .add-due-effect { margin-top: var(--sp-2); }
 .add-due-delete { margin-right: auto; }
 .added-due-chip { cursor: pointer; }

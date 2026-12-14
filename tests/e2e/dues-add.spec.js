@@ -33,7 +33,14 @@ test('an advance added on Dues counts out of the drawer, shows on Today, and adj
     await sheet.locator('#addDueSave').click();
     await expectToast(page, /Choose how the money moved/);
     await sheet.locator('[data-due-mode="cash"]').click();
-    await expect(sheet.locator('#addDueEffect')).toHaveText('₹200 goes out of the cash drawer. They owe it to the shop.');
+    // Nothing of the app's sits on Save (no hint box, no floating button over the sheet's footer)
+    await expect(sheet.locator('#addDueEffect')).toHaveCount(0);
+    const onSave = await page.evaluate(() => {
+        const btn = document.getElementById('addDueSave');
+        const r = btn.getBoundingClientRect();
+        return [[0.5, 0.5], [0.9, 0.5], [0.1, 0.5]].every(([x, y]) => btn.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)));
+    });
+    expect(onSave).toBe(true);
     await shot(page, 'dues-add-form');
     await sheet.locator('#addDueSave').click();
     await expectToast(page, /Due added: ₹200/);

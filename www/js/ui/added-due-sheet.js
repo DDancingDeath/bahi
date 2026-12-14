@@ -142,11 +142,9 @@ export const AddedDueSheet = {
                 <input type="text" class="input" id="addDueNote" enterkeyhint="done" maxlength="${esc(ADDED_DUE_NOTE_MAX)}"
                     placeholder="${esc(t('ui.dues_add.note_ph'))}" value="${esc(bill ? addedDueNote(bill) : '')}">
             </div>
-            <p class="notice info add-due-effect" id="addDueEffect" aria-live="polite"></p>
             ${bill && addedDueSettled(bill) > 0 ? `<p class="row-meta">${esc(t('ui.dues_add.settled_so_far', { amount: formatRupees(addedDueSettled(bill)) }))}</p>` : ''}`;
         body.querySelectorAll('[data-due-dir]').forEach(b => b.addEventListener('click', () => this.setDir(/** @type {HTMLElement} */ (b).dataset.dueDir || 'theyOwe')));
         body.querySelectorAll('[data-due-mode]').forEach(b => b.addEventListener('click', () => this.setMode(/** @type {HTMLElement} */ (b).dataset.dueMode || 'none')));
-        body.querySelector('#addDueAmount')?.addEventListener('input', () => this.renderEffect());
         body.querySelector('#addDueNote')?.addEventListener('keydown', (e) => {
             if (/** @type {KeyboardEvent} */ (e).key === 'Enter') { e.preventDefault(); this.save(); }
         });
@@ -170,7 +168,6 @@ export const AddedDueSheet = {
         overlay.addEventListener('click', (e) => { if (e.target === overlay) this.close(); });
         document.body.appendChild(overlay);
         this.overlay = overlay;
-        this.renderEffect();
         openSheet(overlay, { focus: /** @type {HTMLElement} */ (body.querySelector(bill ? '#addDueAmount' : '#addDueParty')) });
     },
 
@@ -186,7 +183,6 @@ export const AddedDueSheet = {
         if (this.editing) return;
         this.dir = dir === 'weOwe' ? 'weOwe' : 'theyOwe';
         this.overlay?.querySelectorAll('[data-due-dir]').forEach(b => b.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (b).dataset.dueDir === this.dir)));
-        this.renderEffect();
     },
 
     /** @param {string} mode */
@@ -194,18 +190,6 @@ export const AddedDueSheet = {
         if (this.editing) return;
         this.mode = ['cash', 'online', 'none'].includes(mode) ? mode : null;
         this.overlay?.querySelectorAll('[data-due-mode]').forEach(b => b.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (b).dataset.dueMode === this.mode)));
-        this.renderEffect();
-    },
-
-    /** One line saying what the save does to the due and to the money (cash drawer / online). */
-    renderEffect() {
-        const el = this.overlay?.querySelector('#addDueEffect');
-        if (!el) return;
-        const typed = /** @type {HTMLInputElement} */ (this.overlay?.querySelector('#addDueAmount'))?.value || '';
-        const check = validateAddedDue({ party: 'x', dir: this.dir, amount: typed, mode: this.mode || 'none' });
-        const amount = check.ok ? formatRupees(check.amount) : '₹…';
-        const mode = this.mode || 'pick';
-        el.textContent = t(`ui.dues_add.effect_${this.dir === 'weOwe' ? 'we' : 'they'}_${mode}`, { amount });
     },
 
     save() {
