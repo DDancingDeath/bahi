@@ -8,8 +8,11 @@ const { test, expect, login, showTab, expectToast } = require('./support/app');
 const { listDocs } = require('./support/emulator');
 const { creditSale, openBillSheet } = require('./support/due');
 
-const attach = async (page, testInfo, name) => {
+const attach = async (page, testInfo, name, el = null) => {
     if (testInfo.project.name !== 'phone') return;
+    // Out of the toast's way
+    await expect(page.locator('#toast.show')).toHaveCount(0, { timeout: 10000 }).catch(() => {});
+    if (el) await el.scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
     await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
 };
@@ -50,6 +53,13 @@ test('a person\'s Receive or clear: receive oldest first, then write off the res
     const before = rupees(await page.locator('#moneyBadDebts').textContent());
 
     // Receive payment: ₹400 in cash fills the oldest bill (₹360) and ₹40 of the next
+    if (testInfo.project.name === 'phone') {
+        await showTab(page, 'due');
+        await page.click('#due .filter-sale');
+        await expect(partyRow(page, name)).toHaveCount(1, { timeout: 30000 });
+        await expect(partyRow(page, name).locator('[data-party-pay]')).toHaveText('Receive or clear');
+        await attach(page, testInfo, 'party-row', partyRow(page, name));
+    }
     await openPartySheet(page, name);
     await attach(page, testInfo, 'party-sheet-receive');
     await expect(page.locator('#modalMessage [data-clear-choice]')).toHaveText(['Receive payment', 'Mark as cleared', 'Write off as loss']);
@@ -111,7 +121,7 @@ test('a person\'s Mark as cleared settles all their dues in one go; a bill\'s sh
     await page.evaluate((n) => window.app.outstanding.showParty('sale', n), other);
     const card = page.locator('#dueList [data-history-item]').filter({ hasText: other });
     await expect(card.locator('[data-clear-open]')).toHaveText('Receive or clear');
-    await attach(page, testInfo, 'bill-card');
+    await attach(page, testInfo, 'bill-card', card);
     await openBillSheet(page, single.id);
     await expect(page.locator('#modalMessage .due-clear-head')).toContainText('Total to receive ₹360');
     await page.click('#modalMessage [data-clear-choice="clear"]');
