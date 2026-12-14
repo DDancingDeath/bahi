@@ -31,7 +31,7 @@ const wage = (id, day, amount, extra = {}) => ({ id, date: `2026-11-${day}`, typ
 function data() {
     AppState.purchaseHistory = [
         purchase('p1', 25, [line(600, 12)], 72, { billNumber: 'P1', customerName: 'Ram <b>Lal</b>' }),
-        purchase('p2', 25, [line(400, 8)], 0, { billNumber: 'P2', customerName: 'Shyam' }),
+        purchase('p2', 25, [line(400, 20)], 0, { laborCalc: '6 × 0', billNumber: 'P2', customerName: 'Shyam' }),
         purchase('p3', 23, [line(35, 1)], 6, { billNumber: 'P3', customerName: 'Mohan' }),
         purchase('p4', '02', [line(70, 2)], 12, { billNumber: 'P4', customerName: 'Old' }),
         { ...purchase('o1', 25, [line(500, 10)], 60), openingBalance: { amount: 900 } }
@@ -102,11 +102,11 @@ describe('labourDays (LH1–LH3)', () => {
     test('days with activity only, newest first; voided, non-labour and opening records left out', () => {
         const h = labourDays({ purchases: AppState.purchaseHistory, expenses: AppState.expensesHistory, settings: SETTINGS, ...week });
         expect(h.days.map(d => [d.key, d.deducted.amount, d.toPay.amount, d.paid.amount, d.balance.difference])).toEqual([
-            ['2026-11-25', 72, 174, 100, 74],
+            ['2026-11-25', 72, 144, 100, 44],
             ['2026-11-23', 6, 6, 30, -24]
         ]);
         expect(h.days[0].labourExpenses.map(e => e.id)).toEqual(['e1']);
-        expect(h.totals).toEqual({ deducted: 78, toPay: 180, paid: 130, balance: { difference: 50, amount: 50, kind: 'owed' } });
+        expect(h.totals).toEqual({ deducted: 78, toPay: 150, paid: 130, balance: { difference: 20, amount: 20, kind: 'owed' } });
     });
 
     test('the running balance: owed, paid extra, or matching within 50 paise', () => {
@@ -126,7 +126,7 @@ describe('Money › Labour', () => {
         const today = todaySummary({ bills: { purchase: AppState.purchaseHistory }, expenses: AppState.expensesHistory, settings: SETTINGS, today: NOW }).labour;
         expect(text('moneyLabourCut')).toBe(labourTab[0]);
         expect(labourTab).toEqual([today.deducted.amount, today.toPay.amount, today.paid.amount].map(v => `₹${v}`));
-        expect(labourTab).toEqual(['₹84', '₹186', '₹100']);
+        expect(labourTab).toEqual(['₹84', '₹156', '₹100']);
         expect(text('moneyLabourBills')).toBe('(2 bills)');
     });
 
@@ -134,12 +134,12 @@ describe('Money › Labour', () => {
         openMoney('this-week');
         expect(document.getElementById('moneyLabourHistory').hidden).toBe(false);
         expect(text('lhDeducted')).toBe('₹78');
-        expect(text('lhEst')).toBe('₹180');
+        expect(text('lhEst')).toBe('₹150');
         expect(text('lhPaid')).toBe('₹130');
-        expect(text('lhBalance')).toBe('Balance +₹50');
+        expect(text('lhBalance')).toBe('Balance +₹20');
         expect(document.querySelector('#lhBalance strong').className).toBe('tone-warn');
         expect(cells()).toEqual([
-            ['25 Nov', '₹72', '₹174', '₹100', '+₹74'],
+            ['25 Nov', '₹72', '₹144', '₹100', '+₹44'],
             ['23 Nov', '₹6', '₹6', '₹30', '−₹24']
         ]);
         expect(document.querySelectorAll('#lhDays tbody td:not(.num)')).toHaveLength(0);
@@ -157,7 +157,7 @@ describe('Money › Labour', () => {
     test('paid extra over the period: the true minus, in green', () => {
         AppState.expensesHistory.push(wage('e6', 24, 100));
         openMoney('this-week');
-        expect(text('lhBalance')).toBe('Balance −₹50');
+        expect(text('lhBalance')).toBe('Balance −₹80');
         expect(document.querySelector('#lhBalance strong').className).toBe('tone-pos');
         expect(cells()[1]).toEqual(['24 Nov', '₹0', '₹0', '₹100', '−₹100']);
     });
@@ -173,7 +173,7 @@ describe('Money › Labour', () => {
         expect(link.dataset.onclick).toBe("nav.showTab('money-labour')");
         expect(link.closest('button.today-labour-open')).toBeNull();
         openMoney('today');
-        expect(cells()).toEqual([['25 Nov', ...today, '+₹74']]);
+        expect(cells()).toEqual([['25 Nov', ...today, '+₹44']]);
     });
 
     test('period filter: Money\'s presets and chosen days', () => {
@@ -244,17 +244,17 @@ describe('Money › Labour', () => {
         box.innerHTML = html;
         expect([...box.querySelectorAll('table tbody tr')].map(tr => [...tr.children].map(c => c.textContent))).toEqual([
             ['Ram <b>Lal</b>#P1', '12', '₹72'],
-            ['Shyam#P2', '8', '₹0']
+            ['Shyam#P2', '20', '₹0']
         ]);
         expect([...box.querySelectorAll('.row')].map(r => r.textContent)).toEqual(['LabourEvening gang₹100']);
-        expect(box.querySelector('.lh-balance').textContent).toBe('Balance +₹74');
+        expect(box.querySelector('.lh-balance').textContent).toBe('Balance +₹44');
     });
 
     test('Hindi: the same figures, Hindi words', () => {
         openMoney('this-week', 'hi');
         expect(document.querySelector('#moneyLabourHistory .st-bar strong').textContent).toBe('मज़दूरी');
         expect([...document.querySelectorAll('#lhDays thead th')].slice(0, 4).map(th => th.textContent)).toEqual(['तारीख', 'काटी गई', 'अनुमान', 'दिया']);
-        expect(text('lhBalance')).toBe('बाकी +₹50');
+        expect(text('lhBalance')).toBe('बाकी +₹20');
     });
 
     test('reads nothing: the figures come from the bills and expenses already on the phone', () => {

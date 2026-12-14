@@ -73,22 +73,21 @@ describe('hand-worked example (docs/calculations.md, Worked example)', () => {
         expect(outstandingTotals({ ...data, purchases: withDiff(data.purchases, 4) })).toEqual(outstandingTotals(data));
     });
 
-    test('labour for a period: M7 = T-LAB-1 summed, M18 = each day\'s ⌈kg ÷ package⌉ × rate summed (utils/labour.js)', async () => {
+    test('labour for a period: M7 = T-LAB-1 summed, M18 = each day\'s T-LAB-2 (deducted + ⌈light kg ÷ package⌉ × rate) summed (utils/labour.js)', async () => {
         const { labourSummary, labourToPayByDay } = await import('../../www/js/utils/labour.js');
         const { billsInRange } = await import('../../www/js/utils/finance-calc.js');
         const { toLocalISODate } = await import('../../www/js/utils/dates.js');
         const settings = { laborRate: 6, labourPackageKg: 35 };
         const bills = billsInRange(data.purchases, OCT.from, OCT.to);
         expect(labourSummary(bills, settings).deducted.amount).toBe(moneySummary(input, OCT).M7);
-        const kgByDay = {};
+        const dayAt = new Map();
         data.purchases.filter(b => !O.isOpening(b)).forEach(b => {
             const t = O.timeOf(b.timestamp ?? b.date);
-            if (!(t >= OCT.from && t < OCT.to)) return;
-            const day = toLocalISODate(new Date(t));
-            kgByDay[day] = (kgByDay[day] || 0) + (b.items || []).reduce((a, l) => a + (Number(l.qty ?? l.quantity) || 0), 0);
+            if (t >= OCT.from && t < OCT.to) dayAt.set(toLocalISODate(new Date(t)), t);
         });
-        const M18 = Object.values(kgByDay).reduce((a, kg) => a + Math.ceil(kg / 35 - 1e-9) * 6, 0);
-        expect(M18).toBeGreaterThan(0);
+        const M18 = [...dayAt.values()].reduce((a, t) => a + O.labourDay({ purchases: data.purchases }, t, settings).T_LAB_2_toPay, 0);
+        // 5 Oct: Labour unticked (₹0) → 0; 21 Oct: ₹6 deducted, its 40 kg line one heavy packet → 6 (D-108)
+        expect(M18).toBe(6);
         expect(labourToPayByDay(bills, settings, b => toLocalISODate(new Date(O.timeOf(b.timestamp ?? b.date)))).amount).toBe(M18);
     });
 

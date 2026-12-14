@@ -131,7 +131,7 @@ See B-INS-072 to B-INS-077.
 - **Source:** #395, #551, #557, `www/js/modules/day.js` (renderSettle).
 
 ### B-CASH-021 Labour details sheet
-- **Behavior:** **Details ›** opens "Labour today": a table Bill | kg | Packets | Deducted, one row per today's purchase bill ("#R… Name"), a Total row (total kg, packets, deducted), then "To pay labour (estimate) ₹174 (1,000 kg ÷ 35 kg = 29 packages × ₹6)", "A part package counts as a full one." and a note explaining Deducted, Paid and the estimate. With no purchase today the table says "No purchases today".
+- **Behavior:** **Details ›** opens "Labour today": a table Bill | kg | Packets | Deducted, one row per today's purchase bill ("#R… Name"), a Total row (total kg, packets, deducted), then "To pay labour (estimate) ₹150 = deducted ₹60 + light packets 500 kg ÷ 35 kg = 15 × ₹6" (D-108), "A part package counts as a full one." and a note explaining Deducted, Paid and the estimate. With no purchase today the table says "No purchases today".
 - **Who:** everyone.
 - **Status:** `As built`.
 - **Source:** `www/js/modules/day.js` (showLabourBreakdown), `www/js/utils/labour.js` (labourCalcText).
@@ -177,10 +177,10 @@ See B-INS-072 to B-INS-077.
 - **Source:** `www/js/utils/labour.js` (labourDeducted), `docs/calculations.md` T-LAB-1.
 
 ### B-CASH-028 Estimated pay (T-LAB-2)
-- **Behavior:** Estimated pay = ⌈total kg of every line on the day's purchase bills ÷ package weight⌉ × labour rate. The kg count with or without Labour ticked. The package weight is Settings › Aadhat "Package weight for labour (kg)", default 35, allowed 1–200 (anything else is 35). The rate is the labour rate per heavy packet, default ₹6 (blank, 0 or invalid is ₹6). A part package is paid as a full one (1,000 kg ÷ 35 = 28.57 → 29 packages × ₹6 = ₹174); 0 kg → ₹0. Over a period each day is rounded up on its own, then summed.
+- **Behavior:** Estimated pay = the labour deducted on the day's purchase bills (T-LAB-1, typed amounts included) + ⌈kg of the light packets (at or below the heavy packet weight, default 30 kg) on the bills with Labour ticked ÷ package weight⌉ × labour rate (D-108; until then every line's kg, with or without Labour ticked). Bills with Labour unticked add nothing. A bill counts as ticked when it has labour or a saved working ("6 × 0"); older lines without packet weights are light only when their average packet is at or below the heavy weight. The package weight is Settings › Aadhat "Package weight for labour (kg)", default 35, allowed 1–200 (anything else is 35). The rate is the labour rate per heavy packet, default ₹6 (blank, 0 or invalid is ₹6). A part package is paid as a full one (₹60 deducted + 500 kg light ÷ 35 = 14.29 → 15 packages × ₹6 = ₹150); 0 kg → nothing added. Over a period each day is rounded up on its own, then summed.
 - **Who:** everyone.
-- **Status:** `Decided` (owner decision on #20: rate 6; OD-03 step 1).
-- **Source:** `www/js/utils/labour.js` (labourToPay, labourPackages, labourToPayByDay), `www/js/utils/money.js` (normalizeLabourSettings).
+- **Status:** `Decided` (owner decision on #20: rate 6; OD-03 step 1; D-108: deducted + light packets).
+- **Source:** `www/js/utils/labour.js` (labourToPay, labourTicked, billLightKg, labourPackages, labourToPayByDay), `www/js/utils/money.js` (normalizeLabourSettings).
 
 ### B-CASH-029 Paid (T-LAB-4) and the labour expense types
 - **Behavior:** Paid = Σ today's business expenses whose type starts with the word Labour, Labor, Labours, Labourer(s), Laborer(s), मजदूरी / मज़दूरी or लेबर (any case, extra spaces ignored): "Labor", "LABOUR charges", "Labour-loading", "लेबर चार्ज" count; "Laboratory", "Salary", "Tea" don't. Personal expenses never count. Display only: these expenses are already in business expenses. Paid − Deducted is the shop's own labour cost (T-LAB-5), not shown on Today.

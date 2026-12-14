@@ -309,18 +309,36 @@ export function todayItems(data, nowMs) {
 
 /**
  * T-LAB-1 / T-LAB-2 / T-LAB-3 for the local day containing `nowMs`: labour deducted
- * on the day's purchases, and labour to pay = ⌈kg ÷ package kg⌉ × rate (whole
- * paise integers, so the rounding up does not depend on float division).
+ * on the day's purchases, and labour to pay (D-108) = deducted + ⌈light kg ÷ package kg⌉ × rate,
+ * light kg = packets at or below the heavy weight on the bills with Labour ticked (labour > 0
+ * or a saved working); a line without weights is light when its average packet is (its packets,
+ * else the bill's packets left for such lines, else 1). Whole paise integers, so the rounding up
+ * does not depend on float division.
  */
-export function labourDay(data, nowMs, { laborRate = 6, labourPackageKg = 35 } = {}) {
+export function labourDay(data, nowMs, { laborRate = 6, labourPackageKg = 35, heavyWeightThreshold = 30 } = {}) {
     const purchases = dayBills(data.purchases, dayRange(nowMs));
     const deducted = purchases.map(labourOf);
-    const kg = r2(sum(purchases, b => sum(b.items || [], i => n(i.qty ?? i.quantity))));
+    const ticked = purchases.filter(b => labourOf(b) > 0 || String(b.laborCalc ?? '').trim() !== '');
+    const lightOf = (b) => {
+        let light = 0, counted = 0, bareKg = 0, bare = [];
+        for (const i of b.items || []) {
+            const ws = (i.weights || []).map(Number).filter(w => w > 0);
+            const q = n(i.qty ?? i.quantity);
+            if (ws.length) { counted += ws.length; light += sum(ws.filter(w => w <= heavyWeightThreshold), w => w); }
+            else if (n(i.packets) > 0) { counted += n(i.packets); if (q > 0 && q <= heavyWeightThreshold * n(i.packets)) light += q; }
+            else { bare.push(q); if (q > 0) bareKg += q; }
+        }
+        const left = Math.round(n(b.totalPackets)) - counted;
+        if (bare.length && n(b.totalPackets) > 0 && left > 0) { if (bareKg > 0 && bareKg <= heavyWeightThreshold * left) light += bareKg; }
+        else light += sum(bare.filter(q => q > 0 && q <= heavyWeightThreshold), q => q);
+        return light;
+    };
+    const kg = r2(sum(ticked, lightOf));
     const kgP = Math.round(kg * 100);
     const pkP = Math.round(labourPackageKg * 100);
     const packages = kgP > 0 ? Math.floor((kgP + pkP - 1) / pkP) : 0;
-    const toPay = r2(packages * laborRate);
     const ded = r2(sum(deducted, x => x));
+    const toPay = r2(ded + packages * laborRate);
     return {
         T_LAB_1_deducted: ded, T_LAB_1_bills: deducted.filter(x => x > 0).length,
         T_LAB_2_kg: kg, T_LAB_2_packages: packages, T_LAB_2_toPay: toPay,

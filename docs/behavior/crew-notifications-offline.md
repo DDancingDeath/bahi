@@ -279,7 +279,7 @@
 - **Source:** `docs/research/crew.md`.
 
 ### B-APP-045 Labour is separate from crew pay
-- **Behavior:** Labour (मज़दूरी) is worked out from purchase bills: labour deducted from farmers on the bills, and labour to pay = kg ÷ package weight (default 35 kg, 1–200), rounded up (a part package pays as one), × labour rate; a longer period rounds each day on its own and adds them. To pay and deducted "match" within 50 paise. Crew pay never counts as Labour paid.
+- **Behavior:** Labour (मज़दूरी) is worked out from purchase bills: labour deducted from farmers on the bills, and labour to pay = the labour deducted + the light packets' kg on the bills with Labour ticked ÷ package weight (default 35 kg, 1–200), rounded up (a part package pays as one), × labour rate (D-108); a longer period rounds each day on its own and adds them. To pay and deducted "match" within 50 paise. Crew pay never counts as Labour paid.
 - **Who:** Whoever sees Today's / Money's labour.
 - **Status:** `As built` (T-LAB-1 … T-LAB-3; Crew pay kept out of Labour per D-026)
 - **Source:** `www/js/utils/labour.js`, `docs/calculations.md`.

@@ -15,7 +15,7 @@ import { billDayTime } from './cash.js';
  * One day's labour: T-LAB-1 deducted, T-LAB-2 estimate and T-LAB-4 paid, with T-LAB-3 / T-LAB-5 gaps.
  * @param {Array<?Bill|undefined>} purchaseBills the day's purchase bills (BILL-TIME)
  * @param {Expense[]} businessExpenses the day's business expenses (T4's filter)
- * @param {Rec} [settings] laborRate, labourPackageKg
+ * @param {Rec} [settings] laborRate, labourPackageKg, heavyWeightThreshold
  */
 export function labourForDay(purchaseBills, businessExpenses, settings = {}) {
     const labour = labourSummary(purchaseBills, settings);

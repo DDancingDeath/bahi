@@ -114,7 +114,7 @@ export function dayBillRows(byType) {
  * @param {?{total?: number, count?: number, online?: number}} [src.personalDay] Today's personal expense total, count and online part
  *   (personalExpenseDays) when this phone's role can't read the personal rows (#98)
  * @param {CashSession[]} [src.sessions] Cash sessions of the day whose due legs count (each payment id once)
- * @param {Rec} [src.settings] Labour settings (laborRate, labourPackageKg); showHindi names the T17 items in Hindi
+ * @param {Rec} [src.settings] Labour settings (laborRate, labourPackageKg, heavyWeightThreshold); showHindi names the T17 items in Hindi
  * @param {Array<{id: string, name?: string, hindiName?: string}>} [src.items] The item catalogue (T17 names)
  * @param {*} [src.today=new Date()] Any instant of the day (Date, ms or a bill date)
  */

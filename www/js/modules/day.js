@@ -871,7 +871,7 @@ export const DayManager = {
         const labour = this.lastLabour;
         if (!labour) return Promise.resolve(false);
         const esc = (v) => Helpers.escapeHtml(v == null ? '' : String(v));
-        const { deducted, toPay, rows, packets } = labour;
+        const { deducted, toPay, rows, packets, kg: totalKg } = labour;
         const body = rows.length ? rows.map(({ bill, kg, packets, labour: amount }) => {
             const name = [bill.billNumber ? `#${bill.billNumber}` : '', bill.customerName || bill.seller || ''].filter(Boolean).join(' ');
             return `<tr><td>${esc(name || t('ui.reports.unknown'))}</td><td>${esc(formatKg(kg))}</td><td>${esc(packets)}</td><td>${esc(moneyText(amount))}</td></tr>`;
@@ -880,7 +880,7 @@ export const DayManager = {
             <table class="table labour-breakdown">
                 <thead><tr><th>${esc(t('ui.today.labour_col_bill'))}</th><th>${esc(t('ui.today.labour_col_kg'))}</th><th>${esc(t('ui.today.labour_col_packets'))}</th><th>${esc(t('ui.today.labour_col_deducted'))}</th></tr></thead>
                 <tbody>${body}</tbody>
-                <tfoot><tr><th>${esc(t('ui.today.labour_total'))}</th><th>${esc(formatKg(toPay.kg))}</th><th>${esc(packets)}</th><th>${esc(moneyText(deducted.amount))}</th></tr></tfoot>
+                <tfoot><tr><th>${esc(t('ui.today.labour_total'))}</th><th>${esc(formatKg(totalKg))}</th><th>${esc(packets)}</th><th>${esc(moneyText(deducted.amount))}</th></tr></tfoot>
             </table>
             <p class="labour-breakdown-note"><strong>${esc(t('ui.today.labour_to_pay'))}</strong> ${esc(moneyText(toPay.amount))} ${esc(labourCalcText(toPay, 'ui.today.labour_to_pay_calc'))}</p>
             <p class="labour-breakdown-note">${esc(t('ui.today.labour_part_package'))}</p>

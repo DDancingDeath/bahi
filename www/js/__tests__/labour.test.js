@@ -6,7 +6,7 @@
 import fs from 'fs';
 import path from 'path';
 import {
-    labourDeducted, labourGap, periodLabourGap, labourToPay, labourPackages, labourSummary, labourToPayByDay, billKg, billPackets,
+    labourDeducted, labourGap, periodLabourGap, labourToPay, labourPackages, labourSummary, labourToPayByDay, billKg, billPackets, billLightKg, labourTicked,
     normalizePackageKg, DEFAULT_LABOUR_PACKAGE_KG
 } from '../utils/labour.js';
 import { buildDayReportText } from '../utils/anomalies.js';
@@ -26,36 +26,73 @@ const LATIN_WORD = /(?!kg(?![A-Za-z]))[A-Za-z]{2,}/;
 const RATE = { laborRate: 6, labourPackageKg: 35 };
 
 const line = (qty, packets = 0) => ({ name: 'Wheat', qty, rate: 25, total: qty * 25, weights: Array(packets).fill(packets ? qty / packets : 0) });
+const bags = (...groups) => groups.flatMap(([n, kg]) => Array(n).fill(kg));
+const weighed = (weights) => ({ name: 'Wheat', qty: weights.reduce((a, w) => a + w, 0), rate: 25, total: 0, weights });
 const purchase = (id, items, laborCharges, extra = {}) => ({ id, date: `${todayLocalISO()}T10:00:00`, items, laborCharges, ...extra });
-const opening = (id) => ({ id, date: `${todayLocalISO()}T09:00:00`, items: [line(500, 10)], laborCharges: 60, openingBalance: { amount: 900 } });
+// Labour ticked with no heavy packet: ₹0 deducted, the form saves its working "6 × 0"
+const tickedLight = (id, items, extra = {}) => purchase(id, items, 0, { laborCalc: '6 × 0', ...extra });
+const opening = (id) => ({ id, date: `${todayLocalISO()}T09:00:00`, items: [line(500, 25)], laborCharges: 60, laborCalc: '6 × 10', openingBalance: { amount: 900 } });
 
 describe('utils/labour.js', () => {
     test('0 kg: nothing to pay, nothing deducted', () => {
-        expect(labourToPay([], RATE)).toEqual({ kg: 0, packageKg: 35, packages: 0, rate: 6, amount: 0 });
-        expect(labourToPay([purchase('p', [], 0)], RATE).packages).toBe(0);
+        expect(labourToPay([], RATE)).toEqual({ deducted: 0, kg: 0, packageKg: 35, packages: 0, rate: 6, amount: 0 });
+        expect(labourToPay([tickedLight('p', [])], RATE).packages).toBe(0);
         expect(labourDeducted([])).toEqual({ amount: 0, bills: 0 });
-        expect(labourSummary(undefined, RATE)).toMatchObject({ difference: 0, rows: [] });
+        expect(labourSummary(undefined, RATE)).toMatchObject({ difference: 0, rows: [], kg: 0 });
     });
 
-    test.each([[35, 1], [70, 2], [350, 10], [3500, 100]])('exact multiple: %p kg = %p packages', (kg, packages) => {
-        expect(labourToPay([purchase('p', [line(kg)], 0)], RATE)).toMatchObject({ kg, packages, amount: packages * 6 });
+    test.each([[35, 1], [70, 2], [350, 10], [3500, 100]])('exact multiple of light kg: %p kg = %p packages', (kg, packages) => {
+        expect(labourToPay([tickedLight('p', [line(kg, kg / 5)])], RATE)).toMatchObject({ deducted: 0, kg, packages, amount: packages * 6 });
     });
 
     test.each([[1, 1], [34.99, 1], [35.01, 2], [1000, 29], [69.5, 2]])('a part package is rounded up: %p kg = %p packages', (kg, packages) => {
         expect(labourPackages(kg, 35)).toBe(packages);
     });
 
-    test('kg summed from several lines is not pushed over a package by float error', () => {
-        expect(labourToPay([purchase('p', [line(23.1), line(11.9)], 0)], RATE)).toMatchObject({ kg: 35, packages: 1 });
+    test('light kg summed from several lines is not pushed over a package by float error', () => {
+        expect(labourToPay([tickedLight('p', [line(23.1, 1), line(11.9, 1)])], RATE)).toMatchObject({ kg: 35, packages: 1 });
     });
 
-    test('1,000 kg ÷ 35 kg = 29 packages × ₹6 = ₹174', () => {
-        expect(labourToPay([purchase('p1', [line(600, 12)], 72), purchase('p2', [line(400, 8)], 0)], RATE))
-            .toEqual({ kg: 1000, packageKg: 35, packages: 29, rate: 6, amount: 174 });
+    test('D-108 worked example: A 10 × 40 kg ₹60 + B 20 × 25 kg ₹0 = 60 + ⌈500 ÷ 35⌉ = 15 × ₹6 = ₹150', () => {
+        const A = purchase('A', [weighed(bags([10, 40]))], 60, { laborCalc: '6 × 10' });
+        const B = tickedLight('B', [weighed(bags([20, 25]))]);
+        expect(labourToPay([A, B], RATE)).toEqual({ deducted: 60, kg: 500, packageKg: 35, packages: 15, rate: 6, amount: 150 });
+        // C: Labour unticked (5 × 40 + 4 × 25): adds nothing, its light packets included
+        const C = purchase('C', [weighed(bags([5, 40], [4, 25]))], 0);
+        expect(labourToPay([A, B, C], RATE)).toMatchObject({ deducted: 60, kg: 500, packages: 15, amount: 150 });
+        // D: 10 heavy packets, ₹40 typed by hand (no working saved): adds the ₹40 typed
+        const D = purchase('D', [weighed(bags([10, 40]))], 40);
+        expect(labourToPay([A, B, C, D], RATE)).toMatchObject({ deducted: 100, kg: 500, packages: 15, amount: 190 });
+        expect(labourSummary([A, B, C, D], RATE)).toMatchObject({ difference: 90, kg: 1600 });
+    });
+
+    test('a bill with heavy and light packets: the heavy ones are deducted, the light ones estimated', () => {
+        const mixed = purchase('M', [weighed(bags([3, 40], [2, 25])), weighed(bags([2, 30], [1, 30.5]))], 18, { laborCalc: '6 × 3' });
+        // light: 2 × 25 + 2 × 30 (at the heavy weight is light) = 110 kg → ⌈110 ÷ 35⌉ = 4
+        expect(labourToPay([mixed], RATE)).toEqual({ deducted: 18, kg: 110, packageKg: 35, packages: 4, rate: 6, amount: 42 });
+        expect(labourToPay([mixed], { ...RATE, heavyWeightThreshold: 24 })).toMatchObject({ kg: 0, packages: 0, amount: 18 });
+        expect(labourToPay([mixed], { ...RATE, heavyWeightThreshold: 50 })).toMatchObject({ kg: 260.5, packages: 8, amount: 66 });
+    });
+
+    test('Labour ticked: labour on the bill or a saved working; ₹0 with no working is unticked', () => {
+        expect([{ laborCharges: 6 }, { labour: 6 }, { laborCalc: '6 × 0' }, { laborCharges: 0 }, { laborCalc: ' ' }, {}, null].map(labourTicked))
+            .toEqual([true, true, true, false, false, false, false]);
+    });
+
+    test('older lines without packet weights: light only when their average packet is at or below the heavy weight', () => {
+        expect(billLightKg({ items: [{ qty: 250, packets: 10 }, { qty: 400, packets: 10 }] }, 30)).toBe(250);
+        expect(billLightKg({ items: [{ quantity: 300, packets: 10 }] }, 30)).toBe(300);
+        // no packet count on the line: the bill's packets not counted on other lines, else one packet of its kg
+        expect(billLightKg({ items: [{ qty: 300 }], totalPackets: 12 }, 30)).toBe(300);
+        expect(billLightKg({ items: [{ qty: 300 }], totalPackets: 5 }, 30)).toBe(0);
+        expect(billLightKg({ items: [{ qty: 50, weights: [25, 25] }, { qty: 100 }], totalPackets: 6 }, 30)).toBe(150);
+        expect(billLightKg({ items: [{ qty: 20 }, { qty: 40 }] }, 30)).toBe(20);
+        expect(billLightKg({ items: [{ qty: 40 }], totalPackets: 'x' }, 30)).toBe(0);
+        expect(billLightKg({}, 30)).toBe(0);
     });
 
     test('a package weight change changes the packages; out-of-range values use 35 kg', () => {
-        const bills = [purchase('p', [line(1000)], 0)];
+        const bills = [tickedLight('p', [line(1000, 50)])];
         expect(labourToPay(bills, { laborRate: 6, labourPackageKg: 40 })).toMatchObject({ packages: 25, amount: 150 });
         expect(labourToPay(bills, { laborRate: 6, labourPackageKg: 50 })).toMatchObject({ packages: 20, amount: 120 });
         expect(labourToPay(bills, { laborRate: 8, labourPackageKg: 1 })).toMatchObject({ packages: 1000, amount: 8000 });
@@ -68,33 +105,34 @@ describe('utils/labour.js', () => {
     });
 
     test('old-app opening records are left out of both figures', () => {
-        const s = labourSummary([opening('o1'), purchase('p', [line(70, 2)], 12)], RATE);
-        expect(s.deducted).toEqual({ amount: 12, bills: 1 });
+        const s = labourSummary([opening('o1'), tickedLight('p', [line(70, 7)])], RATE);
+        expect(s.deducted).toEqual({ amount: 0, bills: 0 });
         expect(s.toPay).toMatchObject({ kg: 70, packages: 2, amount: 12 });
         expect(s.rows.map(r => r.bill.id)).toEqual(['p']);
     });
 
-    test('mixed bills: deducted counts ticked labour only, to pay counts every kg', () => {
+    test('mixed bills: deducted counts ticked labour; the estimate adds the light kg of ticked bills only', () => {
         const bills = [
-            purchase('ticked', [line(600, 12)], 72),
-            purchase('unticked', [line(400, 8)], 0),
+            purchase('ticked', [line(600, 12)], 72, { laborCalc: '6 × 12' }),
+            purchase('unticked', [line(400, 20)], 0),
             purchase('legacy', [{ item: 'Rice', quantity: 35, amount: 700 }], undefined, { labour: 6, totalPackets: 1 })
         ];
         const s = labourSummary(bills, RATE);
         expect(s.deducted).toEqual({ amount: 78, bills: 2 });
-        expect(s.toPay).toMatchObject({ kg: 1035, packages: 30, amount: 180 });
-        expect(s.difference).toBe(102);
+        expect(s.toPay).toMatchObject({ deducted: 78, kg: 0, packages: 0, amount: 78 });
+        expect(s.difference).toBe(0);
+        expect(s.kg).toBe(1035);
         expect(s.rows.map(r => [r.bill.id, r.kg, r.packets, r.labour])).toEqual([
-            ['ticked', 600, 12, 72], ['unticked', 400, 8, 0], ['legacy', 35, 1, 6]
+            ['ticked', 600, 12, 72], ['unticked', 400, 20, 0], ['legacy', 35, 1, 6]
         ]);
         expect(billKg({})).toBe(0);
         expect(billPackets({ totalPackets: 'x' })).toBe(0);
     });
 
     test('a period is rounded up day by day', () => {
-        const bills = [{ ...purchase('a', [line(10)], 0), day: 'd1' }, { ...purchase('b', [line(10)], 0), day: 'd2' }, opening('o')];
-        expect(labourToPayByDay(bills, RATE, b => b.day || 'd1')).toEqual({ kg: 20, packages: 2, amount: 12, days: 2 });
-        expect(labourToPay(bills, RATE).packages).toBe(1);
+        const bills = [{ ...tickedLight('a', [line(10, 1)]), day: 'd1' }, { ...purchase('b', [line(10, 1)], 6), day: 'd2' }, opening('o')];
+        expect(labourToPayByDay(bills, RATE, b => b.day || 'd1')).toEqual({ deducted: 6, kg: 20, packages: 2, amount: 18, days: 2 });
+        expect(labourToPay(bills, RATE)).toMatchObject({ packages: 1, amount: 12 });
     });
 
     test('normalizePackageKg keeps 1–200 kg', () => {
@@ -165,8 +203,8 @@ describe('Today Labour card (single language)', () => {
         jest.spyOn(AnomaliesManager, 'renderDayReport').mockImplementation(() => {});
         modal = jest.spyOn(UIManager, 'showModalWithHtml').mockResolvedValue(true);
         AppState.purchaseHistory = [
-            purchase('p1', [line(600, 12)], 72, { billNumber: 'P1', customerName: 'Ram <b>Lal</b>' }),
-            purchase('p2', [line(400, 8)], 0, { billNumber: 'P2', customerName: 'Shyam' }),
+            purchase('p1', [line(600, 12)], 72, { laborCalc: '6 × 12', billNumber: 'P1', customerName: 'Ram <b>Lal</b>' }),
+            tickedLight('p2', [line(400, 20)], { billNumber: 'P2', customerName: 'Shyam' }),
             opening('o1')
         ];
         AppState.salesHistory = [];
@@ -193,10 +231,10 @@ describe('Today Labour card (single language)', () => {
 
     test('English: one closed line "Deducted · Est. pay"; open: Deducted, Estimated pay and Paid with no mismatch lines', () => {
         const card = render('en');
-        expect(line1()).toBe('Deducted ₹72 · Est. pay ₹174');
+        expect(line1()).toBe('Deducted ₹72 · Est. pay ₹144');
         expect(document.getElementById('todayLabourToggle').getAttribute('aria-expanded')).toBe('false');
         expect(document.querySelector('[data-disclosure="today-labour"] [data-disclosure-alert]')).toBeNull();
-        expect(rows()).toEqual(['Deducted ₹72', 'Estimated pay ₹174', 'Paid ₹0']);
+        expect(rows()).toEqual(['Deducted ₹72', 'Estimated pay ₹144', 'Paid ₹0']);
         expect(card).not.toMatch(/less|more|differs|bills?\)|expenses?\)|kg ÷|part package|matches/);
         expect(card).toContain('Details');
         expect(card).not.toMatch(DEVANAGARI);
@@ -206,8 +244,8 @@ describe('Today Labour card (single language)', () => {
 
     test('Hindi: the same numbers with no English words', () => {
         const card = render('hi');
-        expect(line1()).toBe('काटी ₹72 · अनुमान ₹174');
-        expect(rows()).toEqual(['काटी गई ₹72', 'अनुमानित मज़दूरी ₹174', 'दिया ₹0']);
+        expect(line1()).toBe('काटी ₹72 · अनुमान ₹144');
+        expect(rows()).toEqual(['काटी गई ₹72', 'अनुमानित मज़दूरी ₹144', 'दिया ₹0']);
         expect(card).not.toMatch(LATIN_WORD);
     });
 
@@ -217,7 +255,7 @@ describe('Today Labour card (single language)', () => {
             render('en');
             expect(document.querySelector('#todayLabourCard.panel-float > .panel-legend').textContent).toBe('Labour');
             expect(document.getElementById('todayLabourToggle')).toBeNull();
-            expect(rows()).toEqual(['Deducted ₹72', 'Estimated pay ₹174', 'Paid ₹0']);
+            expect(rows()).toEqual(['Deducted ₹72', 'Estimated pay ₹144', 'Paid ₹0']);
         } finally {
             DayManager.wideToday = null;
         }
@@ -253,11 +291,11 @@ describe('Today Labour card (single language)', () => {
         const rows = [...box.querySelectorAll('tbody tr, tfoot tr')].map(tr => [...tr.children].map(td => td.textContent));
         expect(rows).toEqual([
             ['#P1 Ram <b>Lal</b>', '600', '12', '₹72'],
-            ['#P2 Shyam', '400', '8', '₹0'],
-            ['Total', '1,000', '20', '₹72']
+            ['#P2 Shyam', '400', '20', '₹0'],
+            ['Total', '1,000', '32', '₹72']
         ]);
         expect(box.querySelector('b')).toBeNull();
-        expect(box.textContent).toContain('₹174 (1,000 kg ÷ 35 kg = 29 packages × ₹6)');
+        expect(box.textContent).toContain('To pay labour (estimate) ₹144 = deducted ₹72 + light packets 400 kg ÷ 35 kg = 12 × ₹6');
         expect(box.textContent).toContain('A part package counts as a full one.');
     });
 
@@ -267,11 +305,11 @@ describe('Today Labour card (single language)', () => {
         const totals = AnomaliesManager.renderDayReport.mock.calls.at(-1)[0];
         const en = buildDayReportText({ dayKey: todayLocalISO(), totals });
         expect(en).toContain('Labour deducted from farmers: ₹72 (1 bill)');
-        expect(en).toContain('Labour to pay: ₹174 (1,000 kg ÷ 35 kg = 29 packages × ₹6)');
+        expect(en).toContain('Labour to pay: ₹144 (deducted ₹72 + light packets 400 kg ÷ 35 kg = 12 × ₹6)');
         setLang('hi', { store: null });
         const hi = buildDayReportText({ dayKey: todayLocalISO(), totals });
         expect(hi).toContain('किसानों से काटी गई मज़दूरी: ₹72 (1 बिल)');
-        expect(hi).toContain('मज़दूरों को देनी है: ₹174 (1,000 kg ÷ 35 kg = 29 बोरी × ₹6)');
+        expect(hi).toContain('मज़दूरों को देनी है: ₹144 (काटी गई ₹72 + हल्की बोरियाँ 400 kg ÷ 35 kg = 12 × ₹6)');
         expect(hi.split('\n').filter(l => /मज़दूरी|मज़दूरों/.test(l)).join(' ')).not.toMatch(LATIN_WORD);
     });
 });

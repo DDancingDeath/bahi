@@ -31,7 +31,7 @@ export const MoneyLabour = {
      */
     renderLabourNotes({ deducted, paid, toPay: days }) {
         const { laborRate: rate, labourPackageKg: packageKg } = normalizeLabourSettings(AppState.settings || {});
-        const toPay = { ...days, packageKg, rate };
+        const toPay = { ...days, deducted: deducted.amount, packageKg, rate };
         this.text('moneyLabourBills', tn('ui.today.labour_deducted_bills', deducted.bills));
         const paidGap = labourPaidGap(paid.amount, deducted.amount);
         this.text('moneyLabourPaidCount', tn('ui.today.labour_paid_count', paid.count));

@@ -94,7 +94,7 @@
     "labourToday": {
       "settings": { "laborRate": 6, "labourPackageKg": 35 },
       "T_LAB_1_deducted": 6, "T_LAB_1_bills": 1,
-      "T_LAB_2_kg": 40, "T_LAB_2_packages": 2, "T_LAB_2_toPay": 12, "T_LAB_3_difference": 6
+      "T_LAB_2_kg": 0, "T_LAB_2_packages": 0, "T_LAB_2_toPay": 6, "T_LAB_3_difference": 0
     },
     "stock": {
       "perItem": { "i-rice": { "qty": 63, "value": 1959.04 }, "i-wheat": { "qty": 33, "value": 858 } },

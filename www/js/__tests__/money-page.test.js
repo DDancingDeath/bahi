@@ -1525,7 +1525,7 @@ describe('labour on Money › Labour, one line in the profit ladder (T-LAB-1, T-
         const { unexplainedValues } = await import('../utils/metric-registry.js');
         unexplainedValuesOf = (id) => unexplainedValues(document.getElementById(id));
     });
-    test('deducted = M7 and to pay = each day\'s packages × rate, with the more / less line', () => {
+    test('deducted = M7 and to pay = each day\'s deducted + light packages × rate, with the more / less line', () => {
         AppState.settings = { laborRate: 6, labourPackageKg: 35 };
         MoneyManager.init('spending');
         const w = O.metrics(data, OCT);
@@ -1535,14 +1535,13 @@ describe('labour on Money › Labour, one line in the profit ladder (T-LAB-1, T-
         expect(document.querySelectorAll('#moneySpending [data-metric="M18"], #moneySpending [data-metric="M20"]')).toHaveLength(0);
         MoneyManager.setSection('labour');
         expect(shown('lhDeducted')).toBe(rupee(w.M7_labour));
-        const kgByDay = {};
+        // each day's T-LAB-2 (D-108: deducted + light packets of the ticked bills ÷ package weight), summed
+        const dayAt = new Map();
         FIX.purchases.filter(b => !O.isOpening(b)).forEach(b => {
             const t = O.timeOf(b.timestamp ?? b.date);
-            if (t < OCT[0] || t >= OCT[1]) return;
-            const d = new Date(t).toDateString();
-            kgByDay[d] = (kgByDay[d] || 0) + b.items.reduce((a, l) => a + Number(l.qty ?? l.quantity ?? 0), 0);
+            if (t >= OCT[0] && t < OCT[1]) dayAt.set(new Date(t).toDateString(), t);
         });
-        const toPay = Object.values(kgByDay).reduce((a, kg) => a + Math.ceil(kg / 35) * 6, 0);
+        const toPay = [...dayAt.values()].reduce((a, t) => a + O.labourDay({ purchases: FIX.purchases }, t, AppState.settings).T_LAB_2_toPay, 0);
         expect(shown('lhEst')).toBe(toPay);
         expect(document.getElementById('moneyLabourCalc').textContent).toMatch(/35 kg/);
         expect(document.getElementById('moneyLabourDiff').textContent).toMatch(toPay > w.M7_labour ? /more than deducted/ : /less than deducted|matches/);
