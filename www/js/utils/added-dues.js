@@ -81,12 +81,14 @@ export function validateAddedDue({ party = '', dir = '', amount = '', mode = '',
 }
 
 /**
- * DUE-ADD: the record a new added due is saved as (the repository adds createdAt and clientVersion).
+ * DUE-ADD: the record a new added due is saved as (the repository adds createdAt and clientVersion). No `enteredAt`:
+ * the rules' bill-time checks that read it cost more than the rules' expression budget allows on top of the record's
+ * own checks; its day is checked by the app as a bill's (validateBillDay, allowBackdatedCash).
  * @param {{id: string, party: string, phone?: string, dir: 'theyOwe'|'weOwe', amount: number, mode: string, note?: string,
- *   at: Date, enteredAt: number, userId: string, userName: string}} f
+ *   at: Date, userId: string, userName: string}} f
  * @returns {Rec}
  */
-export function addedDueRecord({ id, party, phone = '', dir, amount, mode, note = '', at, enteredAt, userId, userName }) {
+export function addedDueRecord({ id, party, phone = '', dir, amount, mode, note = '', at, userId, userName }) {
     const purchase = dir === 'weOwe';
     const value = round2(amount);
     /** @type {Rec} */
@@ -103,7 +105,6 @@ export function addedDueRecord({ id, party, phone = '', dir, amount, mode, note 
         payment: { cash: 0, online: 0, due: value, total: 0 },
         date: at.toISOString(),
         timestamp: at.getTime(),
-        enteredAt,
         userId,
         userName,
         createdByName: userName,

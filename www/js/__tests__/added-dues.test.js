@@ -20,11 +20,11 @@ const to = new Date(2026, 11, 15).getTime();
 const user = { userId: 'u1', userName: 'Owner' };
 
 const advance = (amount = 5000, mode = 'cash', extra = {}) => ({
-    ...addedDueRecord({ id: `adv-${amount}-${mode}`, party: 'Ramesh', dir: 'theyOwe', amount, mode, note: 'advance for wheat', at: at(9), enteredAt: at(9).getTime(), ...user }),
+    ...addedDueRecord({ id: `adv-${amount}-${mode}`, party: 'Ramesh', dir: 'theyOwe', amount, mode, note: 'advance for wheat', at: at(9), ...user }),
     ...extra
 });
 const weOwe = (amount = 2000, mode = 'cash') =>
-    addedDueRecord({ id: `owe-${amount}`, party: 'Suresh', dir: 'weOwe', amount, mode, note: '', at: at(11), enteredAt: at(11).getTime(), ...user });
+    addedDueRecord({ id: `owe-${amount}`, party: 'Suresh', dir: 'weOwe', amount, mode, note: '', at: at(11), ...user });
 // A purchase from Ramesh: ₹8,000 of goods, ₹3,000 paid in cash, ₹5,000 left as due
 const purchase = () => ({
     id: 'p1', billNumber: 'P-1', customerName: 'Ramesh', type: 'purchase', isPurchase: true, items: [{ name: 'Wheat', qty: 400, rate: 20, total: 8000 }],

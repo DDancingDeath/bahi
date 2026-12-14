@@ -19,9 +19,9 @@ const at = (offset) => new Date(NOW - offset);
 const user = { userId: 'u1', userName: 'Owner' };
 
 function withAddedDues() {
-    const advance = addedDueRecord({ id: 'adv1', party: 'Kisan Ram', dir: 'theyOwe', amount: 3000, mode: 'cash', note: 'advance', at: at(3600000), enteredAt: NOW, ...user });
-    const owe = addedDueRecord({ id: 'owe1', party: 'Mohan', dir: 'weOwe', amount: 1200, mode: 'online', note: '', at: at(1800000), enteredAt: NOW, ...user });
-    const carried = addedDueRecord({ id: 'old1', party: 'Gita', dir: 'theyOwe', amount: 900, mode: 'none', note: 'from the notebook', at: at(600000), enteredAt: NOW, ...user });
+    const advance = addedDueRecord({ id: 'adv1', party: 'Kisan Ram', dir: 'theyOwe', amount: 3000, mode: 'cash', note: 'advance', at: at(3600000), ...user });
+    const owe = addedDueRecord({ id: 'owe1', party: 'Mohan', dir: 'weOwe', amount: 1200, mode: 'online', note: '', at: at(1800000), ...user });
+    const carried = addedDueRecord({ id: 'old1', party: 'Gita', dir: 'theyOwe', amount: 900, mode: 'none', note: 'from the notebook', at: at(600000), ...user });
     // An advance adjusted on a purchase of Kisan Ram's goods: ₹2,000 of its ₹2,500 due
     const p = { id: 'kp1', billNumber: 'P-K1', customerName: 'Kisan Ram', type: 'purchase', isPurchase: true, items: [{ name: 'Wheat', qty: 100, rate: 25, total: 2500 }],
         billTotal: 2500, grandTotal: 2500, amountPayable: 2500, cashPayment: 0, onlinePayment: 0, payment: { cash: 0, online: 0, due: 2500, total: 0 },

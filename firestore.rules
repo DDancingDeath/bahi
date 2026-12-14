@@ -180,9 +180,11 @@ service cloud.firestore {
     function paymentMoneyOk(changed, p, rp, before) {
       let e = changed.hasAny(['payments']) ? request.resource.data.payments[request.resource.data.payments.size() - 1] : {};
       return moneyOk(p.get('cash', null)) && moneyOk(p.get('online', null)) && moneyOk(p.get('due', null))
-        && moneyOrAbsent(p, 'writtenOff') && moneyOrAbsent(p, 'total') && moneyOrAbsent(p, 'adjusted')
+        && moneyOrAbsent(p, 'writtenOff') && moneyOrAbsent(p, 'total')
         && rp is map && before != null && p.get('ignoredDiff', 0) == rp.get('ignoredDiff', 0)
-        && math.abs(p.get('adjusted', 0) - rp.get('adjusted', 0) - (e.get('kind', '') == 'adjust' ? e.amount : 0)) <= 0.005
+        && (e.get('kind', '') != 'adjust' ? p.get('adjusted', 0) == rp.get('adjusted', 0)
+            : (resource.data.get('isPurchase', false) == true || 'addedDue' in resource.data)
+              && math.abs(p.get('adjusted', 0) - rp.get('adjusted', 0) - e.amount) <= 0.005)
         && entryMatches(
              p.cash - rp.get('cash', resource.data.get('cashPayment', 0)),
              p.online - rp.get('online', resource.data.get('onlinePayment', 0)),
@@ -204,11 +206,11 @@ service cloud.firestore {
 
     function addedDueOk(d, r) {
       let a = d.get('addedDue', null);
-      return r == null ? a == null || (a is map && a.keys().hasOnly(['mode', 'note']) && a.get('mode', '') in ['cash', 'online', 'none']
-          && a.get('note', '') is string && a.get('note', '').size() <= 200 && d.get('items', [0]) == [] && d.get('total', 0) is number
-          && d.total > 0 && d.get('payment', {}).get('due', 0) == d.total && d.payment.get('cash', 1) == 0 && d.payment.get('online', 1) == 0)
-        : a == r.get('addedDue', null) || (a is map && a.keys().hasOnly(['mode', 'note']) && a.get('mode', 0) == r.get('addedDue', {}).get('mode', 1)
-          && a.get('note', '') is string && a.get('note', '').size() <= 200);
+      let ok = a is map && a.keys().hasOnly(['mode', 'note']) && a.get('note', '') is string && a.get('note', '').size() <= 200;
+      return r == null ? (ok && a.get('mode', '') in ['cash', 'online', 'none']
+          && d.get('items', [0]) == [] && d.get('total', 0) is number && d.total > 0 && d.get('payment', {}).get('due', 0) == d.total
+          && d.payment.get('cash', 1) == 0 && d.payment.get('online', 1) == 0)
+        : a == r.get('addedDue', null) || (ok && a.get('mode', 0) == r.get('addedDue', {}).get('mode', 1));
     }
 
     function partsMatch(cash, online, amount, ec, eo) {
@@ -276,7 +278,7 @@ service cloud.firestore {
                && d.get('createdAt', null) == resource.data.get('createdAt', null)))
           && (!changed.hasAny(editLoggedFields()) || changed.hasAny(['editCount']))
           ? (role == 'owner' ? !changed.hasAny(['openingBalance', 'amountPaid', 'due']) && dueMirrorOk(changed) : changedMoneyOk(changed))
-            && clearFieldsOk(changed, d)
+            && clearFieldsOk(changed, d) && (!changed.hasAny(['addedDue']) || addedDueOk(d, resource.data))
         : bookkeepingOnly(docId, changed) ? paymentEditOk(changed)
         : false;
     }
@@ -284,7 +286,7 @@ service cloud.firestore {
     function validBillCreate(usersCol) {
       let d = request.resource.data;
       let now = request.time.toMillis();
-      return request.resource.data.get('userId', request.auth.uid) == request.auth.uid
+      return d.get('userId', request.auth.uid) == request.auth.uid
         && (!('enteredAt' in d)
             || (d.enteredAt is number && d.get('timestamp', null) is number
                 && d.timestamp <= d.enteredAt + 600000
@@ -295,10 +297,10 @@ service cloud.firestore {
                 && d.enteredAt >= now - 259200000
                 && d.timestamp is number
                 && d.timestamp >= d.enteredAt - ((d.enteredAt + 19800000) % 86400000)))
-        && !request.resource.data.keys().hasAny(['payments', 'paidAt', 'cleared', 'editCount',
+        && !d.keys().hasAny(['payments', 'paidAt', 'cleared', 'editCount',
              'voided', 'voidedAt', 'voidedBy', 'voidedByName', 'voidReason'])
-        && changedMoneyOk(request.resource.data.keys())
-        && request.resource.data.createdAt == request.time;
+        && changedMoneyOk(d.keys())
+        && d.createdAt == request.time;
     }
 
     function createdByCaller() {
@@ -1824,7 +1826,7 @@ service cloud.firestore {
         && canReadRecord(baseName(collection), usersOf(collection), docId, false);
       allow create: if businessAccess(collection) && shopOn(collection)
         && (collection in ['purchases', 'retailSales', 'wholesaleSales', 'dev_purchases', 'dev_retailSales', 'dev_wholesaleSales']
-            ? writesCurrentClient(collection) && addedDueOk(request.resource.data, null)
+            ? writesCurrentClient(collection) && (!('addedDue' in request.resource.data) || addedDueOk(request.resource.data, null))
               && (isOwnerIn(usersOf(collection)) || validBillCreate(usersOf(collection)))
           : inC(collection, 'autoSaves') ? ownAutoSaveWrite(docId)
           : inC(collection, 'drafts') ? validDraftCreate()
@@ -1859,7 +1861,7 @@ service cloud.firestore {
         && (!(inC(collection, 'stockAdjustments')) || writesCurrentClient(collection));
       allow update: if businessAccess(collection)
         && (collection in ['purchases', 'retailSales', 'wholesaleSales', 'dev_purchases', 'dev_retailSales', 'dev_wholesaleSales']
-            ? writesCurrentClient(collection) && addedDueOk(request.resource.data, resource.data)
+            ? writesCurrentClient(collection)
               && billUpdateAs(usersOf(collection), baseName(collection), docId,
                    myRole(usersOf(collection)),
                    changedKeys())

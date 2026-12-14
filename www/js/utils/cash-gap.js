@@ -15,7 +15,7 @@
  */
 
 import { detectAnomalies, billTime } from './anomalies.js';
-import { activeExpenses, activityBills, billIgnoredDiff, billTotal, isActiveBill, isOnlineExpense, isOpeningRecord, isPersonalExpense, outstandingDue, readPayment, round2, toMoney } from './money.js';
+import { activeExpenses, activityBills, billIgnoredDiff, billTotal, isActiveBill, isOnlineExpense, isOpeningBalance, isPersonalExpense, outstandingDue, readPayment, round2, toMoney } from './money.js';
 import { validatePaymentSplit } from './calc/billing.js';
 import { billDayTime, dayBounds, drawerDay, WARN_FROM } from './calc/cash.js';
 import { isNotCounted, sessionTotals } from './cash-session.js';
@@ -308,7 +308,8 @@ export function investigateCashGap({ date, session, bills = {}, voided = {}, exp
     // SAMPLE bills go in as well: drawerDay leaves them out and, through them, their payments' session legs
     /** @type {Object<string, Array<Rec>>} */
     const drawerBills = {};
-    KINDS.forEach(kind => { drawerBills[kind] = (bills[kind] || []).filter(b => b && b.id != null && isActiveBill(b) && !isOpeningRecord(b)); });
+    // A due added on Dues (D-107) stays: its cash is in the drawer (C11); only the old app's balances are left out
+    KINDS.forEach(kind => { drawerBills[kind] = (bills[kind] || []).filter(b => b && b.id != null && isActiveBill(b) && !isOpeningBalance(b)); });
     const live = sessionTotals(session, drawerDay({ date, bills: drawerBills, expenses, session, personalReadable: true })).expected;
     const moved = round2(live - expected);
     if (Math.abs(moved) >= CHANGED_MIN) {

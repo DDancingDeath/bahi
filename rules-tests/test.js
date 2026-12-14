@@ -2267,7 +2267,10 @@ function defineSuite(prefix) {
             openDue: 100 - amount > 0, paidAt: PAID_AT, clientVersion: 3, ...extra
         });
         for (const coll of bills) {
-            await seedBill(coll, 'b', dueBill);
+            // Only on a purchase or a due added on Dues (the two sides of an advance), never on a sale bill
+            await seedBill(coll, 'plain', dueBill);
+            await assertFails(as('staff1').collection(coll).doc('plain').update(adjust(60)));
+            await seedBill(coll, 'b', coll.endsWith('purchases') ? { ...dueBill, isPurchase: true } : { ...dueBill, items: [], addedDue: { mode: 'cash', note: '' } });
             const ref = as('staff1').collection(coll).doc('b');
             await assertFails(ref.update(adjust(60, { payment: { online: 0, cash: 0, due: 40, total: 0 } })));
             await assertFails(ref.update(adjust(60, { payment: { online: 0, cash: 0, due: 40, total: 0, adjusted: 50 } })));
@@ -2299,6 +2302,10 @@ function defineSuite(prefix) {
             await assertFails(db.collection(coll).doc('d1').set(rec({ payment: { cash: 100, online: 0, due: 400, total: 100 } })));
             await assertFails(db.collection(coll).doc('d1').set(rec({ total: 0, payment: { cash: 0, online: 0, due: 0, total: 0 } })));
             await assertFails(db.collection(coll).doc('d1').set(rec({ userId: 'manager1' })));
+            // An earlier day: the app checks it as a bill's day (validateBillDay, allowBackdatedCash)
+            const earlier = { timestamp: Date.now() - DAY - HOUR };
+            await assertSucceeds(db.collection(coll).doc('d4').set(rec(earlier, { mode: 'online' })));
+            await assertSucceeds(as('legacyOwner').collection(coll).doc('d5').set(rec({ ...earlier, userId: 'legacyOwner' })));
             // The owner is held to the same shape
             await assertFails(as('legacyOwner').collection(coll).doc('d2').set(rec({ userId: 'legacyOwner' }, { mode: 'cheque' })));
             await assertSucceeds(db.collection(coll).doc('d1').set(rec()));

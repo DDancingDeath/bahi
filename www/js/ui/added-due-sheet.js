@@ -241,7 +241,7 @@ export const AddedDueSheet = {
         if (!this.pendingId) this.pendingId = Helpers.generateId();
         const record = addedDueRecord({
             id: this.pendingId, party: f.party, dir: this.dir, amount: check.amount, mode: /** @type {string} */ (this.mode), note: f.note,
-            at: billTimeFor(f.day, now), enteredAt: now.getTime(),
+            at: billTimeFor(f.day, now),
             userId: AppState.currentUser?.uid || 'unknown', userName: AppState.userName || AppState.currentUser?.email || 'User'
         });
         const collKey = ADDED_DUE_COLLECTION[this.dir];
