@@ -122,7 +122,15 @@ describe('B. BILL-DUE: Outstanding › Wholesale = Outstanding / Money', () => {
         const { OutstandingManager } = await import('../../www/js/modules/outstanding.js');
         document.body.innerHTML = '<div id="due"><div id="dueAging"></div><div id="dueList"></div></div>';
         OutstandingManager.filterDue('wholesale');
-        const text = document.getElementById(OutstandingManager.paymentInputIds('w1', 'wholesale').cash).closest('[data-history-item]').textContent.replace(/\s+/g, ' ');
+        // its total, received and due head its Receive or clear sheet (D-109)
+        const { UIManager } = await import('../../www/js/ui/ui-manager.js');
+        let text = '';
+        jest.spyOn(UIManager, 'showModalWithHtml').mockImplementationOnce(async (html) => {
+            document.body.insertAdjacentHTML('beforeend', `<div id="modalMessage">${html}</div>`);
+            text = document.querySelector('.due-clear-head').textContent.replace(/\s+/g, ' ');
+            return false;
+        });
+        await OutstandingManager.clearBill('w1', 'wholesale');
         expect(text).toMatch(/₹1,000.*₹700.*₹300/);
     });
     test('openDue (the phone\'s dues query) uses the same rule', () => {
@@ -135,13 +143,13 @@ describe('B. BILL-DUE: Outstanding › Wholesale = Outstanding / Money', () => {
             document.body.innerHTML = '<div id="due"><div id="dueAging"></div><div id="dueList"></div></div>';
             OutstandingManager.filterDue(filter);
             const rows = Object.fromEntries([...document.querySelectorAll('#dueList [data-history-item]')].map(row => {
-                const id = row.querySelector('input[id^="duePayment_"]').id.slice('duePayment_'.length);
+                const id = row.querySelector('[data-clear-open]').getAttribute('data-onclick').match(/clearBill\('([^']+)'/)[1];
                 return [id, Number(row.querySelector('.history-header').textContent.match(/Due:? ₹([\d,.]+)/)[1].replace(/,/g, ''))];
             }));
             expect(rows).toEqual({ w1: due.w1, 'opening-wholesale-x': due['opening-wholesale-x'] });
             expect(Number(document.querySelector('#dueAging .aging-total').textContent.replace(/[^\d.]/g, ''))).toBe(outstandingTotals(data).receivable.total);
             // the old-app record keeps its chip and ages from its own date
-            const old = document.getElementById('duePayment_opening-wholesale-x').closest('[data-history-item]');
+            const old = document.querySelector('#dueList [data-clear-open][data-onclick*="opening-wholesale-x"]').closest('[data-history-item]');
             expect(old.querySelector('.old-app-chip')).not.toBeNull();
             expect(old.querySelector('.aging-age').textContent).toMatch(/284 days/);
         }

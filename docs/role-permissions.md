@@ -76,6 +76,10 @@ setting is missing or invalid.
   (app only), each bill's write an ordinary payment for the rules. The rules can't tell a bulk
   payment from single ones (a member may record the same payments one by one), so a rules-level
   check would add no protection; the owner/manager limit is the app's (#152).
+  **"Receive or clear"** on Dues (D-109: one sheet for a person or a bill with Receive payment, Mark as
+  cleared and Write off as loss) adds no right: each choice is what each bill already allowed (any role that
+  may record a payment, U-20), and the rules check every bill's write as before (a person's Mark as cleared
+  and write-off are one transaction of ordinary settling / write-off entries, each with its audit entry).
   **"＋ Add due"** on Dues (D-107: a due with no bill, such as an advance) is for everyone who may record
   a payment there; for the rules it is a new bill (the creator's own, `createdAt` = now) whose `addedDue`
   must have its shape, for the owner too. Changing or deleting one follows the bill edit and void rules.
@@ -413,7 +417,7 @@ the bill lists.
 **The owner's own changes (OD-13, OD-14; owner decisions 8 Nov 2026).** The rules hold the owner to
 the same records as everyone, only without the edit window: a total, the items, a party, a date or a
 due changes only with its edit record; a due goes down only by a recorded payment (a `payments[]`
-entry), an explicit **Write off as bad debt** (a write-off entry with a reason: Money counts it as a bad
+entry), an explicit **Write off as loss** (a write-off entry with a reason: Money counts it as a bad
 debt, M5, and it stays on the bill and in the customer's statement) or a recorded bill edit; `cleared` /
 `openDue` follow the due (`clearFieldsOk`); `payments[]` is append-only; a bill is deleted only once
 voided. The owner may still change the notes, a bill's creator (`userId`) and `createdAt` without a
@@ -425,10 +429,12 @@ plainly ("Not saved: the server refused this change…", or "Your phone's time i
 audit entry's phone time is over 10 minutes ahead), never the raw error. Every app version that
 can edit bills (`clientVersion` ≥ 4) already writes these records, so no app version needed a bump.
 
-**Write off as bad debt** (Outstanding and Wholesale › Outstanding, on bills to receive): asks for a
-reason and shows the amount ("Write off ₹495 as bad debt": it will not be received, stays on the bill and
-the customer's history, and Money counts it as a loss). The same write-off is the third choice of **Mark
-as cleared** ("Write off as bad debt — will not be received"; on purchases "Write off — will not be paid").
+**Write off as loss** (D-109; was "Write off as bad debt"; Dues' Receive or clear sheet, on dues to receive,
+for one bill or all of a person's dues at once): shows the amount ("Write off ₹495": it will not be received,
+stays on the bill and the customer's history, and Money counts it as a loss) with the reason filled in ("Not
+paid for a long time"; kept when emptied, so every write-off still has a reason of 3+ letters). The same
+write-off is the third choice of **Mark as cleared** ("Write off as loss — will not be received", reason
+typed; on purchases "Write off — will not be paid").
 Everyone who records payments may do it (it is bookkeeping, as before); a write-off by anyone is in the
 audit log and the anomaly scan's write-off rule.
 - Old apps (#75): a void, an edit and every write of a figure built from bills (stock checkpoint

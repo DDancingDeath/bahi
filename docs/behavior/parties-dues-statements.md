@@ -227,7 +227,7 @@ Roles: **owner**, **manager**, **member** (stored as `staff`). "Sees Dues" = the
 - **Source:** `www/js/utils/aging.js` (chaseFirst), `www/js/modules/outstanding.js` (renderAging).
 
 ### B-DUE-035 Tapping a chase line
-- **Behavior:** When the person may receive payments and the party's bills are all on one list (Retail or Wholesale), the tap opens **Receive payment** for that party at once; otherwise it shows that party's bills.
+- **Behavior:** When the person may receive payments and the party's bills are all on one list (Retail or Wholesale), the tap opens that party's **Receive or clear** sheet on Receive payment at once (B-DUE-126); otherwise it shows that party's bills.
 - **Who:** everyone who sees Dues.
 - **Status:** `As built` (U-20).
 - **Source:** `#512`, `www/js/modules/outstanding.js` (chaseTap).
@@ -253,9 +253,9 @@ Roles: **owner**, **manager**, **member** (stored as `staff`). "Sees Dues" = the
 - **Source:** `#512`, `www/js/modules/outstanding.js` (openParty, renderPartyFilterNote).
 
 ### B-DUE-039 A party row's actions
-- **Behavior:** **Receive payment** (Sales) / **Pay** (Purchases) when the person may receive payments; in Sales › All a party with both retail and wholesale dues shows "Receive payment on Retail or Wholesale" instead of the button. A 📞 **Call** button only when a phone is stored on the party's bills. A ⋯ menu with **Remind** (Sales only) and **Statement**.
-- **Who:** everyone who sees Dues (Receive payment: B-DUE-060).
-- **Status:** `As built` (#77, U-20).
+- **Behavior:** **Receive or clear** (पैसा लें या चुकता करें; Purchases: **Pay or clear**) when the person may receive payments: it opens the party's Receive or clear sheet (B-DUE-126), also for a party with both retail and wholesale dues in Sales › All. A 📞 **Call** button only when a phone is stored on the party's bills. A ⋯ menu with **Remind** (Sales only) and **Statement**.
+- **Who:** everyone who sees Dues (Receive or clear: B-DUE-060).
+- **Status:** `Decided` (D-109 for the one button; #77, U-20).
 - **Source:** `#512`, `www/js/modules/outstanding.js` (renderAging).
 
 ### B-DUE-040 The party's phone
@@ -278,10 +278,10 @@ Roles: **owner**, **manager**, **member** (stored as `staff`). "Sees Dues" = the
 - **Status:** `As built` (F19).
 - **Source:** `www/js/modules/outstanding.js` (renderDue, showDetails).
 
-### B-DUE-043 Receive or clear this bill
-- **Behavior:** Each bill has a closed "Receive or clear this bill" (Sales) / "Pay or clear this bill" (Purchases) part. Open, it shows the bill's total ("Total to receive" / "Total to pay"), "Received" / "Paid" so far and "Due"; a Received / Pay line with **Cash ₹** and **Online ₹** boxes and **Record**; **Mark as cleared…**; and on sale bills **Write off as bad debt**. Which bills are open is kept when the page redraws.
+### B-DUE-043 Receive or clear on a bill
+- **Behavior:** Each bill has one **Receive or clear** button (Purchases: **Pay or clear**), and **Change** next to it on a due added on Dues. It opens the bill's Receive or clear sheet (B-DUE-126): at the top the bill number (or "Due added" / "Old app"), the party, "Total to receive" / "Total to pay", "Received" / "Paid" so far and "Due"; then Receive payment (Pay), Mark as cleared and, on sale bills, Write off as loss. (It replaced the bill's folded "Receive or clear this bill" part with its Cash ₹ / Online ₹ boxes, Record, Mark as cleared… and Write off as bad debt.)
 - **Who:** everyone who sees Dues.
-- **Status:** `As built`.
+- **Status:** `Decided` (D-109).
 - **Source:** `www/js/modules/outstanding.js` (renderDue).
 
 ### B-DUE-044 Search
@@ -299,7 +299,7 @@ Roles: **owner**, **manager**, **member** (stored as `staff`). "Sees Dues" = the
 ## Recording a payment on one bill
 
 ### B-DUE-046 Amounts
-- **Behavior:** Cash and online are typed separately; either may be blank. Each part is saved in whole rupees, rounded half up. Only when an old bill's due has paise (saved before whole rupees) and the payment is exactly that due, the paise go into one part (the one typed with paise, else the larger) so the due reaches ₹0. Negative or empty: "Please enter a valid payment amount". More than the bill's due (+ ₹0.01): "Payment is more than the due". On success the boxes clear and the toast says "✓ Payment of ₹X recorded".
+- **Behavior:** In the bill's sheet (B-DUE-126) the amount is typed with **All in cash**, **All online** or **Part cash, part online** (the cash typed; the rest online), saved as the cash and online parts. Each part is saved in whole rupees, rounded half up. Only when an old bill's due has paise (saved before whole rupees) and the payment is exactly that due, the paise go into one part (the one typed with paise, else the larger) so the due reaches ₹0. Negative or empty: "Please enter a valid payment amount". More than the bill's due (+ ₹0.01): "Payment is more than the due" (said under the amount, the sheet stays open). On success the sheet closes and the toast says "✓ Payment of ₹X recorded".
 - **Who:** everyone who sees Dues.
 - **Status:** `As built` (DUE-CHECK, #129).
 - **Source:** `www/js/utils/calc/billing.js` (validateDuePayment), `www/js/modules/outstanding.js` (recordPayment).
@@ -311,7 +311,7 @@ Roles: **owner**, **manager**, **member** (stored as `staff`). "Sees Dues" = the
 - **Source:** `www/js/modules/outstanding.js` (_recordDuePayment, applyPaymentTransaction).
 
 ### B-DUE-048 Recorded at most once
-- **Behavior:** A double tap records one payment; the Record, Mark as cleared and Write off buttons are disabled while one is saving. When the server's answer is lost the app says "No answer from the server. Checking whether the payment was recorded…", looks at the bill (this phone's copy, then the server) and then says it was recorded, "The payment of ₹X was not recorded. Please try again.", or "Could not confirm the payment of ₹X: no answer from the server. Check this bill before entering it again; the same amount entered again is never recorded twice." The same payment (same bill, cash, online and action) tried again is never recorded twice.
+- **Behavior:** A double tap records one payment; the Receive or clear buttons are disabled while one is saving. When the server's answer is lost the app says "No answer from the server. Checking whether the payment was recorded…", looks at the bill (this phone's copy, then the server) and then says it was recorded, "The payment of ₹X was not recorded. Please try again.", or "Could not confirm the payment of ₹X: no answer from the server. Check this bill before entering it again; the same amount entered again is never recorded twice." The same payment (same bill, cash, online and action) tried again is never recorded twice.
 - **Who:** everyone who sees Dues.
 - **Status:** `Decided` (D-1 of #70; docs/pages/outstanding.md DUE-PAY).
 - **Source:** `#70`, `www/js/services/payment-intents.js`, `www/js/modules/outstanding.js` (afterPaymentFailure).
@@ -343,10 +343,10 @@ Roles: **owner**, **manager**, **member** (stored as `staff`). "Sees Dues" = the
 ## Mark as cleared and write-offs
 
 ### B-DUE-053 Mark as cleared asks how
-- **Behavior:** **Mark as cleared…** (चुकता करें…) opens a dialog with the bill number, party and "Remaining due ₹X", and "How was it settled?": "Received in cash (₹X)" / "Received online (₹X)" (purchases: "Paid in cash" / "Paid online"), or "Write off as bad debt — will not be received" (purchases: "Write off — will not be paid"); and "Reason / note (required for a write-off)" (up to 300 letters). No choice: "Choose how the due was settled" under the choices; a write-off with a reason under 3 letters: "Please write a reason for the write-off" under the box; the dialog stays open. A bill with nothing due: "Nothing is due on this bill".
+- **Behavior:** **Mark as cleared** (चुकता करें), a choice of the Receive or clear sheet (B-DUE-126), asks "How was it settled?": "Received in cash (₹X)" / "Received online (₹X)" (purchases: "Paid in cash" / "Paid online"), or "Write off as loss — will not be received" (purchases: "Write off — will not be paid"); and "Reason / note (required for a write-off)" (up to 300 letters). No choice: "Choose how the due was settled" under the choices; a write-off with a reason under 3 letters: "Please write a reason for the write-off" under the box; the dialog stays open. A bill with nothing due: "Nothing is due on this bill".
 - **Who:** everyone who sees Dues.
-- **Status:** `As built` (#104, F52).
-- **Source:** `www/js/modules/outstanding.js` (markAsCleared, markClearedValidate).
+- **Status:** `As built` (#104, F52; D-109 for where it is).
+- **Source:** `www/js/modules/outstanding.js` (markAsCleared, clearPanelHtml, markClearedValidate).
 
 ### B-DUE-054 Cleared by cash or online
 - **Behavior:** Records one payment of the whole remaining due (with the note) and marks the bill cleared, with the same checks and messages as a payment. Toast: "✓ Due cleared: ₹X in cash" / "✓ Due cleared: ₹X online".
@@ -360,11 +360,11 @@ Roles: **owner**, **manager**, **member** (stored as `staff`). "Sees Dues" = the
 - **Status:** `Decided` (owner, 8 Nov 2026, OD-13 / OD-14).
 - **Source:** commit 47cb3ebb, `firestore.rules` (clearOk), docs/pages/outstanding.md.
 
-### B-DUE-056 Write off as bad debt
-- **Behavior:** On sale bills (retail and wholesale) **Write off as bad debt** (डूबा उधार मानकर माफ़ करें) opens "Write off ₹X as bad debt" with "₹X will not be received. It stays on the bill and in the customer's history, and Money counts it as a bad debt (a loss) under Dues written off." and a reason box; the red **Write off** button needs a reason of at least 3 letters ("Please write a reason for the write-off"). Toast: "✓ Due written off".
+### B-DUE-056 Write off as loss
+- **Behavior:** On sale bills (retail and wholesale) **Write off as loss** (नुकसान मानकर माफ़ करें), a choice of the bill's Receive or clear sheet, says "₹X will not be received. It stays on the bill and in the customer's history, and Money counts it as a loss under Dues written off." with **Reason (optional)** filled in as "Not paid for a long time" (बहुत समय से नहीं दिया); the red button reads **Write off ₹X**. Left empty, the filled-in reason is saved; 1–2 letters: "Please write a reason for the write-off" under the box. Toast: "✓ Due written off". (Before D-109: its own button "Write off as bad debt", a reason of 3+ letters typed every time.)
 - **Who:** everyone who sees Dues.
-- **Status:** `Decided` (OD-13; docs/pages/outstanding.md).
-- **Source:** `www/js/modules/outstanding.js` (writeOffDue, confirmWriteOff).
+- **Status:** `Decided` (OD-13, D-109; docs/pages/outstanding.md).
+- **Source:** `www/js/modules/outstanding.js` (writeOffDue, writeOffPanelHtml, confirmWriteOff).
 
 ### B-DUE-057 What a write-off does
 - **Behavior:** The bill's due becomes ₹0 and the bill is cleared; a write-off entry with the amount, reason, who and when stays on the bill. It is never money: no cash or online, nothing in the drawer. A written-off sale due counts as a bad debt in Money (M5) and lowers profit, and is a "Written off" row in the party ledger, the day book and the CA's file. A purchase due written off (through Mark as cleared) is "Written off (to pay)" and is not a bad debt. Writing off an old-app opening record is not a bad debt. Needs the internet: "Internet required to clear a due".
@@ -375,10 +375,22 @@ Roles: **owner**, **manager**, **member** (stored as `staff`). "Sees Dues" = the
 ### B-DUE-058 The owner hears of others' write-offs
 See B-INS-079.
 
+### B-DUE-126 One Receive or clear sheet for a person or a bill
+- **Behavior:** A party row's and a bill's **Receive or clear** (Purchases: **Pay or clear**) open the same sheet, titled "Receive or clear": at the top the person and "Total due ₹X" (a bill: as B-DUE-043), then three choices: **Receive payment** | **Mark as cleared** | **Write off as loss** (Purchases: **Pay** | **Mark as cleared**, no write-off). The chosen one shows its fields and the confirm button says what it does: **Record payment**, **Mark cleared** or a red **Write off ₹X**. Receive payment is B-DUE-061 for a person and B-DUE-046 for a bill; Mark as cleared is B-DUE-053 (a person: all their listed dues in one save, as Complete all due: each its own settling entry, cleared; "✓ N dues cleared: ₹X"); Write off as loss is B-DUE-056 / B-DUE-127. In Sales › All a person with both retail and wholesale dues is told, under Receive payment and Mark as cleared, to pick Retail or Wholesale above; Write off takes both. Money is saved exactly as before each choice was moved here.
+- **Who:** everyone who sees Dues (as B-DUE-060; Mark as cleared and Write off as before).
+- **Status:** `Decided` (D-109).
+- **Source:** `www/js/modules/outstanding.js` (clearBill, clearParty, openClearSheet, submitClearSheet), `www/js/__tests__/dues-clear-sheet.test.js`, `tests/e2e/dues-clear-sheet.spec.js`.
+
+### B-DUE-127 Write off all of a person's dues as a loss
+- **Behavior:** From a person's sheet, **Write off as loss** says "N dues, ₹X in all, will not be received. Each is written off as a loss: it stays on its bill and in their statement, and Money counts it under Dues written off." with "Show the N dues" (folded: date, bill no. / Due added / Old app, due) and the reason filled in as for one bill. The red **Write off ₹X** writes off every open due to receive of theirs on the list shown (bills, old-app openings, dues added on Dues "They owe us"), each exactly as one Write off, all in one save (up to 200 dues; more go 200 at a time). Toast "✓ N dues written off: ₹X"; the person leaves Dues. A due changed on another phone meanwhile: nothing is written off ("A due changed meanwhile; nothing was written off. Check and try again"). A later batch that fails: "N of M dues written off (₹X); the rest were not. Try again for the rest." Trying again writes off only what is still due. Needs the internet.
+- **Who:** everyone who sees Dues (as one Write off).
+- **Status:** `Decided` (D-109).
+- **Source:** `www/js/modules/outstanding.js` (writeOffParty, writeOffBills, writeOffFields), `www/js/utils/due-payments.js` (writeOffStep), `docs/calculations.md` (DUE-WRITEOFF-ALL).
+
 ## Receive payment from a party (one amount over many bills)
 
 ### B-DUE-059 Where
-- **Behavior:** **Receive payment** (भुगतान लें) on a Sales party row, **Pay** on a Purchases party row, or a tap on a chase line. It works on one list's bills: Retail, Wholesale (only the bills saved from the Wholesale page) or Purchases. Nothing open: "Nothing is due for this party". Offline: "Internet required to record payment".
+- **Behavior:** **Receive payment** (भुगतान लें), the first choice of a Sales party row's Receive or clear sheet (B-DUE-126), **Pay** on a Purchases party row, or a tap on a chase line. It works on one list's bills: Retail, Wholesale (only the bills saved from the Wholesale page) or Purchases. Nothing open: "Nothing is due for this party". Offline: "Internet required to record payment".
 - **Who:** see B-DUE-060.
 - **Status:** `As built` (#152).
 - **Source:** PR `#247`, `www/js/modules/outstanding.js` (receiveFromParty, partyPayList).
@@ -390,10 +402,10 @@ See B-INS-079.
 - **Source:** `#512`, `www/js/modules/outstanding.js` (canReceiveFromParty), `www/js/__tests__/party-payment-fifo.test.js` ("members can use it").
 
 ### B-DUE-061 The dialog
-- **Behavior:** Title "Receive payment" / "Pay customer". It shows the party name and "N bills due, ₹X in all"; with more than 100 open bills "Only the oldest 100 of N bills are listed; receive or pay again for the rest."; an **Amount received** / **Amount paid** box (required); chips **Full ₹X** (every due) and, with more than one bill, **Oldest bill ₹Y** (whole rupees, rounded up); "How?" with **All in cash**, **All online**, **Part cash, part online**; the note "The amount fills the oldest bills first. You can change any bill's part."; a table Bill (date and bill no.) · Due · This payment; and the running "Total: ₹X". Amounts show paise only when an old due has them. The button is **Record payment**.
+- **Behavior:** In the sheet titled "Receive or clear" / "Pay or clear" (B-DUE-126) under the party name and its total due: "N bills due, ₹X in all"; with more than 100 open bills "Only the oldest 100 of N bills are listed; receive or pay again for the rest."; an **Amount received** / **Amount paid** box (required); chips **Full ₹X** (every due) and, with more than one bill, **Oldest bill ₹Y** (whole rupees, rounded up); "How?" with **All in cash**, **All online**, **Part cash, part online**; the note "The amount fills the oldest bills first. You can change any bill's part."; a table Bill (date and bill no.) · Due · This payment; and the running "Total: ₹X". Amounts show paise only when an old due has them. The button is **Record payment**.
 - **Who:** as B-DUE-060.
-- **Status:** `As built` (#152, U-68).
-- **Source:** `www/js/modules/outstanding.js` (receiveFromParty).
+- **Status:** `As built` (#152, U-68; D-109 for the sheet).
+- **Source:** `www/js/modules/outstanding.js` (receiveFromParty, receivePanelHtml).
 
 ### B-DUE-062 Oldest bills first
 - **Behavior:** Typing the amount fills the bills oldest first (by saved time, else bill date, then document id): each bill reached in full gets its whole due, the last bill reached gets the whole rupees left and is the only part-paid one, later bills get nothing. Any part can be changed by hand, from 0 up to that bill's due; a part is saved in whole rupees unless it pays that bill's whole old paise due.

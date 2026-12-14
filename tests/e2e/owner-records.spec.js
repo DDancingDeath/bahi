@@ -1,30 +1,27 @@
 /**
  * OD-13 / OD-14: the owner's own money changes keep their record, as the rules now require. A due
- * goes down by a recorded payment or an explicit "Write off as bad debt" (a write-off entry, M5),
- * each with its audit entry written in the same commit (D-3).
+ * goes down by a recorded payment or an explicit "Write off as loss" (a write-off entry, M5; D-109: a choice
+ * of the bill's Receive or clear sheet), each with its audit entry written in the same commit (D-3).
  */
 const { test, expect, login, expectToast } = require('./support/app');
 const { listDocs, getDoc } = require('./support/emulator');
-const { creditSale, openDueRow, record } = require('./support/due');
+const { creditSale, openDueRow, openBillSheet, record } = require('./support/due');
 
-test('the owner records a payment, then writes the rest off as bad debt; both are on the bill with their audit entries', async ({ page, problems }, testInfo) => {
+test('the owner records a payment, then writes the rest off as a loss; both are on the bill with their audit entries', async ({ page, problems }, testInfo) => {
     await login(page, 'owner');
     const sale = await creditSale(page, `E2E owner write-off ${testInfo.project.name} ${Date.now()}`);
     await openDueRow(page, sale.id);
     await record(page, sale.id, 100);
     await expect(page.locator('#toast')).toHaveText(/Payment of ₹100 recorded/, { timeout: 30000 });
 
-    const button = page.locator(`#dueList [data-write-off][data-onclick*="${sale.id}"]`);
-    await expect(button).toHaveText('Write off as bad debt');
-    // The bill's Record / clear part is folded under its row (U-19): open it, then write off
-    await page.evaluate((id) => {
-        const btn = document.querySelector(`#dueList [data-write-off][data-onclick*="${id}"]`);
-        document.getElementById('dueList').hidden = false;
-        btn.closest('details').open = true;
-        btn.click();
-    }, sale.id);
-    await expect(page.locator('#modalTitle')).toHaveText(/Write off ₹260 as bad debt/);
-    await expect(page.locator('#modalMessage')).toContainText('Money counts it as a bad debt (a loss) under Dues written off');
+    // The bill's Receive or clear sheet: Write off as loss turns the confirm into a red "Write off ₹260"
+    await openBillSheet(page, sale.id);
+    await expect(page.locator('#modalTitle')).toHaveText('Receive or clear');
+    await page.click('#modalMessage [data-clear-choice="writeOff"]');
+    await expect(page.locator('#modalConfirm')).toHaveText('Write off ₹260');
+    await expect(page.locator('#modalConfirm')).toHaveClass(/btn-danger/);
+    await expect(page.locator('#modalMessage')).toContainText('Money counts it as a loss under Dues written off');
+    await expect(page.locator('#writeOffReason')).toHaveValue('Not paid for a long time');
     await page.fill('#writeOffReason', 'Customer left town');
     await page.click('#modalConfirm');
     await expectToast(page, /Due written off/, 30000);

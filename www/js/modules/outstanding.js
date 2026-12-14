@@ -9,7 +9,7 @@ import { AppState } from '../utils/state.js';
 import { on, REFRESH } from '../utils/events.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
-import { readBillFromServer, updateBillInTransaction, updateBillsInTransaction } from '../firebase/repos/bill-payments.js';
+import { readBillFromServer, updateBillGroupInTransaction, updateBillInTransaction, updateBillsInTransaction } from '../firebase/repos/bill-payments.js';
 import { Helpers } from '../utils/helpers.js';
 import { AuditService } from '../services/audit.js';
 import {
@@ -19,7 +19,7 @@ import { formatAmount, formatRupees, isActiveBill, isAddedDue, isOpeningBalance,
 import { addedDueDirection, addedDueMode, addedDueNote } from '../utils/added-dues.js';
 import { AddedDueSheet } from '../ui/added-due-sheet.js';
 import { formatDayTime, parseAnyBillDate, startOfLocalDay, todayLocalISO } from '../utils/dates.js';
-import { directionFor, duePaymentUpdate, partyDues, settleDueUpdate } from '../utils/due-payments.js';
+import { billAgeOrder, directionFor, duePaymentUpdate, partyDues, settleDueUpdate, writeOffStep } from '../utils/due-payments.js';
 import { allocateOldestFirst, checkAllocation, hasPaise, validateDuePayment } from '../utils/calc/billing.js';
 import { CashManagementManager } from './cash-management.js';
 import { PrinterService } from '../services/printer.js';
@@ -54,6 +54,8 @@ import { quickAmount, splitCash, onlineRest, splitCashOldestFirst, paymentParts 
 const PAYMENT_TOLERANCE = 0.01;
 /** Most bills one party payment is spread over (oldest first), as Complete all due. */
 const PARTY_PAY_MAX = 100;
+/** Most dues one write-off transaction holds (D-109): two writes each (the bill, its audit entry), under Firestore's 500. */
+const WRITE_OFF_CHUNK = 200;
 /** ₹ with paise only when there are any (party payment dialog: old dues may carry paise). */
 const paiseText = (v) => formatRupees(v, { decimals: hasPaise(v) ? 2 : 0 });
 const COLLECTION_BY_TYPE = { purchase: 'purchases', retail: 'retailSales', wholesale: 'wholesaleSales' };
@@ -61,7 +63,7 @@ const COLLECTION_BY_TYPE = { purchase: 'purchases', retail: 'retailSales', whole
 const RECEIVABLE_TITLE = { retail: 'ui.outstanding.retail_by_age', wholesale: 'ui.outstanding.wholesale_by_age' };
 
 /** Record / Mark cleared buttons disabled while a due payment is being saved (#70, #95) */
-const RECORD_PAYMENT_BUTTONS = '[data-record-payment], [data-mark-cleared], [data-write-off]';
+const RECORD_PAYMENT_BUTTONS = '[data-record-payment], [data-mark-cleared], [data-write-off], [data-clear-open]';
 
 /** Age tag tone per aging bucket: ink, amber after 30 days, red after 90 (DIRECTION 3.1). */
 const AGE_TONE = ['', ' warn', ' warn', ' neg'];
@@ -289,8 +291,6 @@ export class OutstandingManager {
         
         const isPurchase = currentDueFilter === 'purchase';
         const tt = (key, params) => Helpers.escapeHtml(t(key, params));
-        const totalLabel = tt(isPurchase ? 'ui.outstanding.total_payable' : 'ui.outstanding.total_receivable');
-        const paidLabel = tt(isPurchase ? 'ui.outstanding.paid' : 'ui.outstanding.received');
 
         const today = startOfLocalDay();
         shownTransactions.forEach(transaction => {
@@ -306,7 +306,6 @@ export class OutstandingManager {
             const billNumber = transaction.billNumber || transaction.id?.toString().substring(0, 8) || 'N/A';
             const id = Helpers.escapeJsAttr(transaction.id);
             const type = Helpers.escapeJsAttr(transaction.transactionType);
-            const inputIds = this.paymentInputIds(transaction.id, transaction.transactionType);
             
             const added = isAddedDue(transaction);
             // DUE-ADD (D-107): a due added on Dues has no bill number: "Due added" opens it to change or delete
@@ -323,43 +322,18 @@ export class OutstandingManager {
                 <div class="history-date">${Helpers.formatDate(transaction.date)}${transaction.createdByName ? ` • ${byNameHtml(transaction.createdByName)}` : ''} ${ageBadge}</div>
                 ${added && addedNote ? `<div class="history-date added-due-note">${Helpers.escapeHtml(addedNote)}</div>` : ''}
                 ${openingOldTotals(transaction) ? `<div class="history-date">${tt('ui.outstanding.opening_balance', { total: formatAmount(openingOldTotals(transaction).total), paid: formatAmount(openingOldTotals(transaction).paid) })}</div>` : ''}
-                <details class="due-bill-more"${this.openBills.has(String(transaction.id)) ? ' open' : ''} data-ontoggle="outstanding.billMoreToggled('${id}', this.open)">
-                <summary class="btn btn-sm btn-ghost">${tt(isPurchase ? 'ui.outstanding.bill_pay_or_clear' : 'ui.outstanding.bill_receive_or_clear')} ${icon('chevD', 'i-sm')}</summary>
-                <div class="due-bill-body">
-                    <div class="due-bill-line">
-                        <span>${totalLabel}</span>
-                        <strong>${moneyHtml(transaction.totalAmount)}</strong>
-                    </div>
-                    <div class="due-bill-line">
-                        <span>${paidLabel}</span>
-                        <strong>${moneyHtml(transaction.paidAmount)}</strong>
-                    </div>
-                    <div class="due-bill-line due-bill-out">
-                        <span>${tt('ui.outstanding.outstanding_label')}</span>
-                        <strong>${moneyHtml(transaction.outstanding)}</strong>
-                    </div>
-                    <div class="due-bill-pay">
-                        <label for="${Helpers.escapeHtml(inputIds.cash)}">${tt(isPurchase ? 'ui.outstanding.pay_label' : 'ui.outstanding.received_label')}</label>
-                        <input type="text" class="input" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="${Helpers.escapeHtml(inputIds.cash)}" placeholder="${tt('ui.outstanding.cash_placeholder')}" aria-label="${tt('ui.outstanding.cash_amount')}" />
-                        <input type="text" class="input" inputmode="decimal" autocomplete="off" enterkeyhint="done" id="${Helpers.escapeHtml(inputIds.online)}" placeholder="${tt('ui.outstanding.online_placeholder')}" aria-label="${tt('ui.outstanding.online_amount')}" />
-                        <button type="button" class="btn btn-tonal" data-record-payment data-onclick="outstanding.recordPayment('${id}', '${type}')">${tt('ui.outstanding.record')}</button>
-                    </div>
-                    <div class="due-bill-actions">
-                        ${added ? `<button type="button" class="btn btn-sm btn-ghost" data-edit-added-due data-onclick="outstanding.editAddedDue('${id}', '${type}')">${tt('ui.dues_add.change')}</button>` : ''}
-                        <button type="button" class="btn btn-sm btn-ghost" data-mark-cleared data-onclick="outstanding.markAsCleared('${id}', '${type}')">${tt('ui.outstanding.mark_as_cleared')}</button>
-                        ${transaction.transactionType === 'purchase' ? '' : `<button type="button" class="btn btn-sm btn-ghost due-write-off" data-write-off data-onclick="outstanding.writeOffDue('${id}', '${type}')">${tt('ui.outstanding.write_off_bad_debt')}</button>`}
-                    </div>
+                <div class="due-bill-actions">
+                    <button type="button" class="btn btn-sm btn-tonal" data-clear-open data-onclick="outstanding.clearBill('${id}', '${type}')">${tt(isPurchase ? 'ui.outstanding.pay_or_clear' : 'ui.outstanding.receive_or_clear')}</button>
+                    ${added ? `<button type="button" class="btn btn-sm btn-ghost" data-edit-added-due data-onclick="outstanding.editAddedDue('${id}', '${type}')">${tt('ui.dues_add.change')}</button>` : ''}
                 </div>
-                </details>
             `;
             
             list.appendChild(div);
         });
     }
 
-    /** Bills list shown on its own (U-19), and the bills whose Record / clear part is open (kept over redraws). */
+    /** Bills list shown on its own (U-19), kept over redraws. */
     static billsOpen = false;
-    static openBills = new Set();
 
     static billsShown() {
         const search = document.getElementById('outstandingSearchInput')?.value.trim();
@@ -373,11 +347,6 @@ export class OutstandingManager {
             this.agingBucket = null;
         }
         this.renderDue();
-    }
-
-    static billMoreToggled(id, open) {
-        if (open) this.openBills.add(String(id));
-        else this.openBills.delete(String(id));
     }
 
     /** A party row tapped: only that party's bills, shown (U-19). */
@@ -493,8 +462,7 @@ export class OutstandingManager {
                 </button>
                 <strong class="aging-party-total row-amt">${moneyHtml(p.total)}</strong>
                 <div class="aging-party-actions">
-                    ${!canReceive ? '' : payType(p) ? `<button type="button" class="btn btn-sm btn-tonal" data-party-pay data-onclick="outstanding.receiveFromParty('${attr(p.key)}', '${attr(payType(p))}')">${tt(isPayable ? 'ui.outstanding.party_pay_pay' : 'ui.outstanding.party_pay_receive')}</button>`
-                        : `<span class="aging-party-meta">${tt('ui.outstanding.party_pay_pick_list')}</span>`}
+                    ${!canReceive ? '' : `<button type="button" class="btn btn-sm btn-tonal" data-party-pay data-onclick="outstanding.clearParty('${attr(p.key)}', '${attr(payType(p) || '')}')">${tt(isPayable ? 'ui.outstanding.pay_or_clear' : 'ui.outstanding.receive_or_clear')}</button>`}
                     ${phone ? `<button type="button" class="btn btn-sm btn-ghost btn-icon" data-party-call data-onclick="outstanding.callParty('${attr(p.key)}')" aria-label="${tt('ui.outstanding.call_name', { name: p.name || '' })}">${icon('phone', 'i-sm')}</button>` : ''}
                     <details class="menu aging-more">
                         <summary class="btn btn-sm btn-ghost btn-icon" aria-label="${tt('ui.outstanding.more_actions')}">${icon('dots', 'i-sm')}</summary>
@@ -1060,14 +1028,24 @@ export class OutstandingManager {
     }
 
     /**
-     * "Mark as cleared" (#104): asks how the remaining due was settled —
-     * received in cash, received online, or written off (reason required) —
-     * and records it. Never zeroes a due silently.
+     * "Mark as cleared" (#104) on one bill: the Receive or clear sheet (D-109) open on Mark as cleared —
+     * received in cash, received online, or written off (reason required). Never zeroes a due silently.
      * @param {string} transactionId
      * @param {'purchase'|'retail'|'wholesale'} transactionType
      * @returns {Promise<boolean>} true when the bill was cleared
      */
     static async markAsCleared(transactionId, transactionType) {
+        return this.clearBill(transactionId, transactionType, 'clear');
+    }
+
+    /**
+     * A bill card's "Receive or clear" (D-109): the one sheet for this bill, open on `choice`.
+     * @param {string} transactionId
+     * @param {'purchase'|'retail'|'wholesale'} transactionType
+     * @param {'receive'|'clear'|'writeOff'} [choice]
+     * @returns {Promise<boolean>} true when something was recorded
+     */
+    static async clearBill(transactionId, transactionType, choice = 'receive') {
         if (Helpers.isBusy('due-payment')) return false;
         const transaction = this.findBill(transactionType, transactionId);
         if (!transaction) {
@@ -1079,14 +1057,230 @@ export class OutstandingManager {
             UIManager.showToast(t('msg.outstanding.nothing_due_on_bill'));
             return false;
         }
+        const isPayable = transactionType === 'purchase';
+        // The bill's total and what was paid, as its row on Dues works them out (BILL-DUE)
+        const row = dueRows({
+            purchases: AppState.purchaseHistory, retailSales: AppState.retailSalesHistory, wholesaleSales: AppState.salesHistory
+        }, transactionType).find(r => String(r.id) === String(transaction.id));
+        return this.openClearSheet({
+            kind: 'bill',
+            isPayable,
+            billType: transactionType,
+            name: String(transaction.customerName || '').trim(),
+            bill: transaction,
+            billTotal: row ? row.totalAmount : null,
+            billPaid: row ? row.paidAmount : null,
+            total: due,
+            payBills: [{ bill: transaction, due }],
+            payAll: 1,
+            offBills: isPayable ? [] : [{ billType: transactionType, bill: transaction, due }]
+        }, choice);
+    }
 
-        const isPurchase = transactionType === 'purchase';
-        const esc = (v) => Helpers.escapeHtml(v);
-        const party = transaction.customerName ? ` — ${Helpers.escapeHtml(transaction.customerName)}` : '';
-        const html = `
-            <div class="due-dlg">
-                <div>${esc(t('ui.outstanding.bill_no', { billNumber: transaction.billNumber || String(transaction.id).slice(0, 8) }))}${party}<br>
-                    ${esc(t('ui.outstanding.remaining_due'))} <strong>${moneyHtml(due, { exact: true })}</strong></div>
+    /**
+     * A party row's "Receive or clear" (D-109): the one sheet for all of this person's dues in the list shown.
+     * @param {string} partyKey
+     * @param {string} [billType] - the one kind of bill they have here; '' when retail and wholesale (receive / clear
+     *   then ask to pick a list; Write off takes both)
+     */
+    static clearParty(partyKey, billType = '') {
+        return this.receiveFromParty(partyKey, billType || null);
+    }
+
+    /** The Receive or clear sheet's choices: Pay | Mark as cleared on Purchases; Write off too for dues to receive. */
+    static clearChoices(scope) {
+        return ['receive', 'clear', ...(!scope.isPayable && scope.offBills.length ? ['writeOff'] : [])];
+    }
+
+    /** Σ of the dues a write-off of this sheet takes off (DUE-WRITEOFF-ALL). */
+    static writeOffTotal(scope) {
+        return sumMoney(scope.offBills, x => x.due);
+    }
+
+    /** The sheet's confirm button for a choice: Record payment, Mark cleared, or a red "Write off ₹X". */
+    static clearConfirm(scope, choice) {
+        if (choice === 'writeOff') {
+            return { confirmLabel: t('ui.outstanding.write_off_confirm', { amount: formatRupees(this.writeOffTotal(scope), { exact: true }) }), danger: true };
+        }
+        return { confirmLabel: t(choice === 'clear' ? 'ui.confirm.mark_cleared' : 'ui.confirm.record_payment'), danger: false };
+    }
+
+    /**
+     * The one "Receive or clear" sheet (D-109) for a bill or a person: Receive payment (Pay) | Mark as cleared |
+     * Write off as loss (dues to receive only). Each choice saves exactly as before: a bill's payment as Record
+     * (recordDuePayment), a person's as the party payment (DUE-FIFO, one transaction), Mark as cleared as before
+     * (a person's in one transaction, settleAllDues), a write-off as Write off (writeOffFields), a person's all at once.
+     * @param {{kind: 'bill'|'party', isPayable: boolean, billType: ?string, name: string, bill?: Object, total: number,
+     *   payBills: Array<{bill: Object, due: number}>, payAll: number, offBills: Array<{billType: string, bill: Object, due: number}>}} scope
+     *   `billType` null: a person with retail and wholesale dues (receive / clear need one list)
+     * @param {'receive'|'clear'|'writeOff'} choice - the choice it opens on
+     * @returns {Promise<boolean>} true when something was recorded
+     */
+    static async openClearSheet(scope, choice) {
+        const choices = this.clearChoices(scope);
+        const pick = choices.includes(choice) ? choice : choices[0];
+        this.partyPay = { dues: scope.payBills.map(x => x.due) };
+        const sheet = { scope, choice: pick };
+        this.clearSheet = sheet;
+        const confirm = this.clearConfirm(scope, pick);
+        const ok = await UIManager.showModalWithHtml(this.clearSheetHtml(scope, pick),
+            t(scope.isPayable ? 'ui.outstanding.pay_or_clear' : 'ui.outstanding.receive_or_clear'), true,
+            { confirmLabel: confirm.confirmLabel, danger: confirm.danger, validate: () => this.clearSheetValidate(sheet) });
+        if (this.clearSheet === sheet) this.clearSheet = null;
+        if (!ok) return false;
+        return this.submitClearSheet(scope, sheet.choice);
+    }
+
+    /** Tap on a choice of the sheet: its part shows and the confirm button says what it will do. */
+    static setClearChoice(choice) {
+        const sheet = this.clearSheet;
+        if (!sheet || !this.clearChoices(sheet.scope).includes(choice)) return;
+        sheet.choice = choice;
+        document.querySelectorAll('[data-clear-choice]').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-clear-choice') === choice)));
+        document.querySelectorAll('[data-clear-panel]').forEach(p => { p.hidden = p.getAttribute('data-clear-panel') !== choice; });
+        UIManager.setModalConfirm(this.clearConfirm(sheet.scope, choice));
+    }
+
+    /** On confirm: the shown choice's fields are checked; what is wrong is said under its field and the sheet stays open. */
+    static clearSheetValidate(sheet = this.clearSheet) {
+        if (!sheet) return true;
+        if (sheet.choice === 'writeOff') return this.writeOffValidate();
+        if (!sheet.scope.billType) return false;
+        if (sheet.choice === 'clear') return this.markClearedValidate();
+        return sheet.scope.kind === 'bill' ? this.billPayValidate(sheet.scope) : this.partyPayValidate();
+    }
+
+    /**
+     * One bill's Receive payment: the cash and online parts of the amount typed, as its Record saved them
+     * (the cash typed for a part cash, part online; the rest online). `error`: the cash is more than the amount.
+     * @returns {{method: string, cash: number, online: number, error?: string}}
+     */
+    static billPayParts() {
+        const amount = Number(document.getElementById('ppAmount')?.value) || 0;
+        const method = document.querySelector('input[name="partyPayMethod"]:checked')?.value || '';
+        if (method === 'split') {
+            const cash = splitCash(document.getElementById('ppCash')?.value ?? '', amount, PAYMENT_TOLERANCE);
+            return cash === null ? { method, cash: 0, online: 0, error: 'cash-too-much' } : { method, cash, online: onlineRest(amount, cash) };
+        }
+        return { method, cash: method === 'cash' ? amount : 0, online: method === 'online' ? amount : 0 };
+    }
+
+    /** One bill's Receive payment, checked as its Record checks it (validateDuePayment): said under its field. */
+    static billPayValidate(scope) {
+        const show = (id, text, input) => {
+            const el = document.getElementById(id);
+            if (el) { el.textContent = text || ''; el.hidden = !text; }
+            const field = input && document.getElementById(input);
+            if (field) {
+                if (text) field.setAttribute('aria-invalid', 'true');
+                else field.removeAttribute('aria-invalid');
+            }
+        };
+        const typed = Number(document.getElementById('ppAmount')?.value) || 0;
+        const parts = this.billPayParts();
+        const check = parts.method && !parts.error ? validateDuePayment(parts.cash, parts.online, scope.payBills[0].due, PAYMENT_TOLERANCE) : null;
+        const amountText = !(typed > 0) ? t('ui.outstanding.party_pay_enter')
+            : check && !check.ok ? t(check.error === 'exceeds-due' ? 'msg.common.payment_amount_exceeds_outstanding_amount' : 'msg.common.enter_valid_payment_amount') : '';
+        const methodText = amountText ? '' : !parts.method ? t('msg.outstanding.choose_how_due_was_settled')
+            : parts.error ? t('msg.outstanding.party_pay_cash_too_much') : '';
+        show('ppAmountError', amountText, 'ppAmount');
+        show('ppMethodError', methodText, parts.method === 'split' ? 'ppCash' : null);
+        if (amountText) document.getElementById('ppAmount')?.focus();
+        return !amountText && !methodText;
+    }
+
+    /** Write off: the reason may be left empty (the default is kept), but not 1–2 letters (as before). */
+    static writeOffValidate() {
+        const reason = (document.getElementById('writeOffReason')?.value || '').trim();
+        const text = reason && reason.length < 3 ? t('msg.outstanding.write_reason_write_off') : '';
+        const el = document.getElementById('writeOffReasonError');
+        if (el) { el.textContent = text; el.hidden = !text; }
+        const field = document.getElementById('writeOffReason');
+        if (field) {
+            if (text) { field.setAttribute('aria-invalid', 'true'); field.focus?.(); } else field.removeAttribute('aria-invalid');
+        }
+        return !text;
+    }
+
+    /** The sheet: who and how much at the top, the three choices, then the chosen one's fields. @private */
+    static clearSheetHtml(scope, pick) {
+        const esc = (v) => Helpers.escapeHtml(String(v ?? ''));
+        const isPay = scope.isPayable;
+        const label = { receive: isPay ? 'ui.outstanding.choice_pay' : 'ui.outstanding.choice_receive', clear: 'ui.outstanding.choice_clear', writeOff: 'ui.outstanding.choice_write_off' };
+        const choices = this.clearChoices(scope).map(c => `<button type="button" data-clear-choice="${esc(c)}" aria-pressed="${c === pick}" data-onclick="outstanding.setClearChoice('${esc(c)}')">${esc(t(label[c]))}</button>`).join('');
+        const billLabel = (b) => (isAddedDue(b) ? t(addedDueDirection(b) === 'weOwe' ? 'ui.dues_add.chip_we_owe' : 'ui.dues_add.chip_they_owe')
+            : isOpeningBalance(b) ? t('ui.history.old_app_chip')
+                : t('ui.outstanding.bill_no', { billNumber: b.billNumber || String(b.id).slice(0, 8) }));
+        const sums = scope.billTotal === null || scope.billTotal === undefined ? ''
+            : `${esc(t(isPay ? 'ui.outstanding.total_payable' : 'ui.outstanding.total_receivable'))} ${moneyHtml(scope.billTotal)} · ${esc(t(isPay ? 'ui.outstanding.paid' : 'ui.outstanding.received'))} ${moneyHtml(scope.billPaid)} · `;
+        const head = scope.kind === 'bill'
+            ? `<div>${esc(billLabel(scope.bill))}${scope.name ? ` — <strong>${esc(scope.name)}</strong>` : ''}</div>
+                <div class="row-meta">${sums}${esc(t('ui.outstanding.outstanding_label'))} <strong>${moneyHtml(scope.total, { exact: true })}</strong></div>`
+            : `<div><strong>${esc(scope.name)}</strong></div>
+                <div class="row-meta">${esc(t('ui.outstanding.party_due_total'))} <strong>${moneyHtml(scope.total, { exact: true })}</strong></div>`;
+        const panel = (name, body) => `<div class="due-clear-part" data-clear-panel="${name}"${name === pick ? '' : ' hidden'}>${body}</div>`;
+        const pickList = `<p class="notice info">${esc(t('ui.outstanding.party_pay_pick_list'))}</p>`;
+        const oldest = scope.payBills.length < scope.payAll ? `<div class="due-dlg-note">${esc(tn('ui.outstanding.party_pay_oldest', scope.payBills.length, { all: scope.payAll }))}</div>` : '';
+        return `
+            <div class="due-dlg due-clear">
+                <div class="due-clear-head">${head}</div>
+                <div class="seg due-clear-choices" role="group" aria-label="${esc(t('ui.outstanding.clear_choice'))}">${choices}</div>
+                ${panel('receive', scope.billType ? this.receivePanelHtml(scope, oldest) : pickList)}
+                ${panel('clear', scope.billType ? `${oldest}${this.clearPanelHtml(scope)}` : pickList)}
+                ${scope.offBills.length && !isPay ? panel('writeOff', this.writeOffPanelHtml(scope, billLabel)) : ''}
+            </div>`;
+    }
+
+    /** Receive payment / Pay: amount, Full, how, and the oldest-first split over the bills (one bill: no table). @private */
+    static receivePanelHtml(scope, oldest) {
+        const esc = (v) => Helpers.escapeHtml(String(v ?? ''));
+        const chosen = scope.payBills;
+        const one = scope.kind === 'bill';
+        const rows = chosen.map((x, i) => `<tr>
+                <td>${esc(Helpers.formatDate(billDateOf(x.bill) || x.bill.date))}<br><small class="due-pp-billno">${esc(x.bill.billNumber || String(x.bill.id))}</small></td>
+                <td class="num">${moneyHtml(x.due, { decimals: hasPaise(x.due) ? 2 : 0 })}</td>
+                <td class="num"><input type="text" class="input due-pp-part" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="ppPart-${i}" data-party-part
+                    data-oninput="outstanding.partyPaySum()" aria-label="${esc(t('ui.outstanding.party_pay_part', { bill: x.bill.billNumber || '' }))}"></td></tr>`).join('');
+        const isPay = scope.isPayable;
+        const full = sumMoney(chosen, x => x.due);
+        const quick = (what, key, amount) => `<button type="button" class="chip" data-onclick="outstanding.partyPayQuick('${esc(what)}')">${esc(t(key, { amount: paiseText(amount) }))}</button>`;
+        return `
+                ${one ? '' : `<div>${esc(tn('ui.outstanding.party_pay_summary', chosen.length, { total: paiseText(full) }))}</div>`}
+                ${oldest}
+                <div class="field">
+                    <label for="ppAmount">${esc(t(isPay ? 'ui.outstanding.party_pay_amount_paid' : 'ui.outstanding.party_pay_amount_received'))}</label>
+                    <input type="text" class="input" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="ppAmount" required aria-describedby="ppAmountError" data-oninput="outstanding.partyPayFill()">
+                    <div class="field-error" id="ppAmountError" role="alert" hidden></div>
+                </div>
+                <div class="chips due-pp-chips">${quick('full', 'ui.outstanding.party_pay_full', full)}${chosen.length > 1 ? quick('oldest', 'ui.outstanding.party_pay_oldest_bill', chosen[0].due) : ''}</div>
+                <div class="due-dlg-head" id="ppHowLabel">${esc(t('ui.outstanding.party_pay_how'))}</div>
+                <div role="radiogroup" aria-labelledby="ppHowLabel" data-onchange="outstanding.partyPaySplitShow()">
+                    <label class="due-dlg-opt"><input type="radio" name="partyPayMethod" value="cash"> ${esc(t('ui.wholesale.complete_all_due_cash'))}</label>
+                    <label class="due-dlg-opt"><input type="radio" name="partyPayMethod" value="online"> ${esc(t('ui.wholesale.complete_all_due_online'))}</label>
+                    <label class="due-dlg-opt"><input type="radio" name="partyPayMethod" value="split"> ${esc(t('ui.outstanding.party_pay_split'))}</label>
+                </div>
+                <div class="field" id="ppCashField" hidden>
+                    <label for="ppCash">${esc(t('ui.outstanding.party_pay_cash_part'))}</label>
+                    <input type="text" class="input" inputmode="decimal" autocomplete="off" enterkeyhint="done" id="ppCash" aria-describedby="ppOnlineRest" data-oninput="outstanding.partyPaySum()">
+                    <div class="row-meta" id="ppOnlineRest" role="status"></div>
+                </div>
+                <div class="field-error" id="ppMethodError" role="alert" hidden></div>
+                <div${one ? ' hidden' : ''}>
+                    <div class="due-dlg-note">${esc(t('ui.outstanding.party_pay_oldest_first'))}</div>
+                    <table class="table due-pp-table">
+                        <thead><tr><th>${esc(t('ui.outstanding.party_pay_col_bill'))}</th><th class="num">${esc(t('ui.outstanding.party_pay_col_due'))}</th><th class="num">${esc(t('ui.outstanding.party_pay_col_part'))}</th></tr></thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                </div>
+                <div id="ppSum" class="due-dlg-head" role="status"${one ? ' hidden' : ''}></div>`;
+    }
+
+    /** Mark as cleared: how the whole due was settled (cash, online, written off with a reason), as before (#104, F52). @private */
+    static clearPanelHtml(scope) {
+        const esc = (v) => Helpers.escapeHtml(String(v ?? ''));
+        const isPurchase = scope.isPayable;
+        const due = sumMoney(scope.payBills, x => x.due);
+        return `
                 <fieldset class="radio-rows" id="clearMethodSet" aria-describedby="clearMethodError" data-onchange="outstanding.clearFieldError('clearMethodError')">
                     <legend>${esc(t('ui.outstanding.how_settled'))}</legend>
                     <label><input type="radio" name="clearMethod" value="cash"> ${esc(t(isPurchase ? 'ui.outstanding.paid_in_cash' : 'ui.outstanding.received_in_cash', { amount: formatAmount(due, { exact: true }) }))}</label>
@@ -1098,26 +1292,169 @@ export class OutstandingManager {
                     <label for="clearReason">${esc(t('ui.outstanding.write_off_reason'))}</label>
                     <textarea id="clearReason" class="input" rows="2" maxlength="300" aria-describedby="clearReasonError" data-oninput="outstanding.clearFieldError('clearReasonError', 'clearReason')"></textarea>
                     <div class="field-error" id="clearReasonError" role="alert" hidden></div>
-                </div>
-            </div>`;
-        const confirmed = await UIManager.showModalWithHtml(html, t('msg.outstanding.mark_as_cleared'), true,
-            { confirmLabel: t('ui.confirm.mark_cleared'), validate: () => this.markClearedValidate() });
-        if (!confirmed || !this.markClearedValidate()) return false;
+                </div>`;
+    }
 
-        const method = document.querySelector('input[name="clearMethod"]:checked')?.value || '';
-        const reason = (document.getElementById('clearReason')?.value || '').trim();
+    /** Write off as loss: what it does, the dues it takes (a person's, folded), and the reason, filled in. @private */
+    static writeOffPanelHtml(scope, billLabel) {
+        const esc = (v) => Helpers.escapeHtml(String(v ?? ''));
+        const n = scope.offBills.length;
+        const amount = formatRupees(this.writeOffTotal(scope), { exact: true });
+        const list = scope.kind === 'bill' ? '' : `
+                <details class="due-wo-more">
+                    <summary>${esc(tn('ui.outstanding.write_off_list', n))}</summary>
+                    <table class="table due-pp-table"><tbody>${scope.offBills.map(x => `<tr><td>${esc(Helpers.formatDate(billDateOf(x.bill) || x.bill.date))}<br><small class="due-pp-billno">${esc(billLabel(x.bill))}</small></td>
+                        <td class="num">${moneyHtml(x.due, { exact: true })}</td></tr>`).join('')}</tbody></table>
+                </details>`;
+        return `
+                <div class="due-dlg-note">${esc(scope.kind === 'bill' ? t('ui.outstanding.write_off_explain', { amount }) : tn('ui.outstanding.write_off_party_explain', n, { amount }))}</div>
+                ${list}
+                <div class="field">
+                    <label for="writeOffReason">${esc(t('ui.outstanding.write_off_reason_optional'))}</label>
+                    <textarea id="writeOffReason" class="input" rows="2" maxlength="300" aria-describedby="writeOffReasonError" data-oninput="outstanding.clearFieldError('writeOffReasonError', 'writeOffReason')">${esc(t('ui.outstanding.write_off_default_reason'))}</textarea>
+                    <div class="field-error" id="writeOffReasonError" role="alert" hidden></div>
+                </div>`;
+    }
 
-        if (method === 'cash' || method === 'online') {
-            return this.recordDuePayment({
-                billType: transactionType,
-                billId: transactionId,
-                cash: method === 'cash' ? due : 0,
-                online: method === 'online' ? due : 0,
-                note: reason,
-                clear: true
-            });
+    /** Saves the sheet's choice, each the way it was saved before (see openClearSheet). @private */
+    static async submitClearSheet(scope, choice) {
+        if (choice === 'writeOff') {
+            const reason = (document.getElementById('writeOffReason')?.value || '').trim() || t('ui.outstanding.write_off_default_reason');
+            if (scope.kind === 'bill') return this.confirmWriteOff(scope.billType, scope.bill, reason);
+            return this.writeOffParty(scope.offBills, reason);
         }
-        return this.confirmWriteOff(transactionType, transaction, reason);
+        if (!scope.billType) return false;
+        if (choice === 'clear') {
+            if (!this.markClearedValidate()) return false;
+            const method = document.querySelector('input[name="clearMethod"]:checked')?.value || '';
+            const reason = (document.getElementById('clearReason')?.value || '').trim();
+            if (scope.kind === 'party') return this.clearPartyAs(scope, method, reason);
+            const due = scope.payBills[0].due;
+            if (method === 'cash' || method === 'online') {
+                return this.recordDuePayment({
+                    billType: scope.billType,
+                    billId: scope.bill.id,
+                    cash: method === 'cash' ? due : 0,
+                    online: method === 'online' ? due : 0,
+                    note: reason,
+                    clear: true
+                });
+            }
+            return this.confirmWriteOff(scope.billType, scope.bill, reason);
+        }
+        return scope.kind === 'party' ? this.receiveOnParty(scope) : this.receiveOnBill(scope);
+    }
+
+    /** Receive payment on one bill: the amount and how, saved as the bill's Record (cash and online parts, recordDuePayment). @private */
+    static async receiveOnBill(scope) {
+        const parts = this.billPayParts();
+        if (!parts.method) {
+            UIManager.showToast(t('msg.outstanding.choose_how_due_was_settled'));
+            return false;
+        }
+        if (parts.error) {
+            UIManager.showToast(t('msg.outstanding.party_pay_cash_too_much'));
+            return false;
+        }
+        return this.recordDuePayment({ billType: scope.billType, billId: scope.bill.id, cash: parts.cash, online: parts.online });
+    }
+
+    /**
+     * Mark as cleared for a person: every listed due settled in cash or online in ONE transaction, as Complete all due
+     * (settleAllDues: each bill its own settling entry, marked cleared), or written off with the reason (writeOffParty).
+     * @private
+     */
+    static async clearPartyAs(scope, method, reason) {
+        if (method === 'writeOff') return this.writeOffParty(scope.payBills.map(x => ({ billType: scope.billType, bill: x.bill, due: x.due })), reason);
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            UIManager.showToast(t('msg.common.internet_required_record_payment'));
+            return false;
+        }
+        const ok = await Helpers.runExclusive('due-payment', `${RECORD_PAYMENT_BUTTONS}, [data-complete-all]`,
+            () => this._clearParty(scope.billType, scope.name, scope.payBills, method));
+        return ok === true;
+    }
+
+    /** Settling entry ids of a person's Mark as cleared, kept for the same person, method and bills until a definite result (#70). */
+    static clearEntryIds(name, method, bills) {
+        const key = [partyNameKey(name), method, ...bills.map(b => this.docIdOf(b))].join('|');
+        if (this.pendingClear?.key !== key) this.pendingClear = { key, ids: bills.map(() => Helpers.generateId()) };
+        return this.pendingClear.ids;
+    }
+
+    static async _clearParty(billType, name, chosen, method) {
+        const bills = chosen.map(x => x.bill);
+        let result;
+        try {
+            result = await this.settleAllDues(billType, bills, method, chosen.map(x => x.due), this.clearEntryIds(name, method, bills), { name });
+        } catch (error) {
+            console.error('Mark as cleared for a party failed:', error);
+            // A definite refusal forgets the ids; any other error may have reached the server: a retry reuses them
+            if (['due-changed', 'voided', 'not-found', 'permission-denied', 'invalid-argument'].includes(error?.code)) this.pendingClear = null;
+            if (this.isOfflineError(error)) UIManager.showToast(t('msg.common.internet_required_record_payment'));
+            else if (error?.code === 'due-changed') UIManager.showToast(t('msg.wholesale.complete_all_due_changed'));
+            else if (error?.code === 'not-found') UIManager.showToast(t('msg.outstanding.error_transaction_not_found'));
+            else UIManager.showToast(await this.paymentRefusedText(error));
+            this.refreshAfterPayment();
+            return false;
+        }
+        this.pendingClear = null;
+        const { settled, total } = result;
+        settled.forEach(s => Object.assign(s.bill, s.fields));
+        UIManager.showToast(settled.length ? tn('msg.outstanding.party_cleared', settled.length, { total: paiseText(total) }) : t('msg.wholesale.complete_all_due_already'));
+        if (settled.length) UIManager.hapticFeedback('light');
+        try {
+            this.refreshAfterPayment();
+        } catch (e) {
+            console.warn('Redraw after Mark as cleared failed:', e);
+        }
+        return settled.length > 0;
+    }
+
+    /**
+     * Write off a person's dues (D-109): each exactly as Write off (writeOffBills), all at once.
+     * @param {Array<{billType: string, bill: Object, due: number}>} items
+     * @param {string} reason
+     * @returns {Promise<boolean>} true when every due was written off
+     */
+    static async writeOffParty(items, reason) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            UIManager.showToast(t('msg.outstanding.internet_required_clear_due'));
+            return false;
+        }
+        const ok = await Helpers.runExclusive('due-payment', RECORD_PAYMENT_BUTTONS, () => this._writeOffParty(items, reason));
+        return ok === true;
+    }
+
+    static async _writeOffParty(items, reason) {
+        const { written, total, error } = await this.writeOffBills(items, reason);
+        try {
+            this.refreshAfterPayment();
+        } catch (e) {
+            console.warn('Redraw after write-off failed:', e);
+        }
+        if (!error) {
+            UIManager.showToast(written.length ? tn('msg.outstanding.party_written_off', written.length, { total: paiseText(total) }) : t('msg.outstanding.nothing_due_party'));
+            if (written.length) UIManager.hapticFeedback('light');
+            return written.length > 0;
+        }
+        console.error('Writing off a party\'s dues failed:', error);
+        // Each chunk is all or nothing and only open dues are written off: trying again never writes one off twice
+        if (paymentOutcomeUnknown(error) && !this.isOfflineError(error)) {
+            // The last chunk may have been saved without its answer: say so, never "the rest were not"
+            UIManager.showToast(t('msg.outstanding.party_write_off_unconfirmed'));
+        } else if (written.length) {
+            UIManager.showToast(t('msg.outstanding.party_write_off_partial', { done: written.length, all: items.length, total: paiseText(total) }));
+        } else if (error?.code === 'due-changed') {
+            UIManager.showToast(t('msg.outstanding.party_write_off_changed'));
+        } else if (error?.code === 'not-found') {
+            UIManager.showToast(t('msg.outstanding.error_transaction_not_found'));
+        } else if (this.isOfflineError(error)) {
+            UIManager.showToast(t('msg.outstanding.internet_required_clear_due'));
+        } else {
+            UIManager.showToast(await this.paymentRefusedText(error));
+        }
+        return false;
     }
 
     /**
@@ -1153,38 +1490,16 @@ export class OutstandingManager {
     }
 
     /**
-     * "Write off as bad debt" (OD-13): a due to receive that will never come is taken off with
-     * a reason as a write-off entry (applyWriteOffTransaction), never by zeroing it. It counts as
-     * a bad debt in Money (M5) and stays on the bill and in the customer's history.
+     * "Write off as loss" (OD-13) on one bill: the Receive or clear sheet (D-109) open on Write off. A due to
+     * receive that will never come is taken off with a reason as a write-off entry (applyWriteOffTransaction), never
+     * by zeroing it; the reason is filled in ("Not paid for a long time") and kept when cleared. It counts as a bad
+     * debt in Money (M5) and stays on the bill and in the customer's history. Not for purchases.
      * @param {string} transactionId
      * @param {'purchase'|'retail'|'wholesale'} transactionType
      * @returns {Promise<boolean>} true when written off
      */
     static async writeOffDue(transactionId, transactionType) {
-        if (Helpers.isBusy('due-payment')) return false;
-        const transaction = this.findBill(transactionType, transactionId);
-        if (!transaction) {
-            UIManager.showToast(t('msg.outstanding.error_transaction_not_found'));
-            return false;
-        }
-        const due = readPayment(transaction).due;
-        if (due <= PAYMENT_TOLERANCE) {
-            UIManager.showToast(t('msg.outstanding.nothing_due_on_bill'));
-            return false;
-        }
-        const esc = (v) => Helpers.escapeHtml(v);
-        const amount = formatRupees(due, { exact: true });
-        const party = transaction.customerName ? ` — ${esc(transaction.customerName)}` : '';
-        const html = `
-            <div class="due-dlg">
-                <div>${esc(t('ui.outstanding.bill_no', { billNumber: transaction.billNumber || String(transaction.id).slice(0, 8) }))}${party}</div>
-                <div>${esc(t('ui.outstanding.write_off_explain', { amount }))}</div>
-                <label for="writeOffReason">${esc(t('ui.outstanding.write_off_reason'))}</label>
-                <textarea id="writeOffReason" class="input" rows="2" maxlength="300"></textarea>
-            </div>`;
-        const confirmed = await UIManager.showModalWithHtml(html, t('ui.outstanding.write_off_title', { amount }), true, { confirmLabel: t('ui.confirm.write_off'), danger: true });
-        if (!confirmed) return false;
-        return this.confirmWriteOff(transactionType, transaction, (document.getElementById('writeOffReason')?.value || '').trim());
+        return this.clearBill(transactionId, transactionType, 'writeOff');
     }
 
     /** Writes off a bill's remaining due once a reason is given (Mark as cleared or Write off). @private */
@@ -1318,80 +1633,78 @@ export class OutstandingManager {
     }
 
     /**
-     * One payment from (or to) a party spread over their open bills (#152): the
-     * amount fills the oldest bills first (DUE-FIFO); each bill's part can be
-     * changed by hand before saving. All bills are written in one transaction.
+     * One payment from (or to) a party spread over their open bills (#152), in the Receive or clear sheet (D-109):
+     * the amount fills the oldest bills first (DUE-FIFO); each bill's part can be changed by hand before saving.
+     * All bills are written in one transaction. The same sheet clears or writes off all of the person's dues.
      * @param {string} partyKey - partyNameKey of the party
-     * @param {'purchase'|'retail'|'wholesale'} [billType] - default: the Outstanding list shown
+     * @param {?('purchase'|'retail'|'wholesale')} [billType] - default: the Outstanding list shown; null: retail and
+     *   wholesale dues (receive / clear ask to pick a list)
+     * @returns {Promise<boolean>} true when something was recorded
      */
     static async receiveFromParty(partyKey, billType = ({ purchase: 'purchase', wholesale: 'wholesale' })[this.dueFilter()] || 'retail') {
-        if (Helpers.isBusy('due-payment')) return;
+        if (Helpers.isBusy('due-payment')) return false;
         if (!this.canReceiveFromParty()) {
             UIManager.showToast(t('msg.common.access_denied'), 'error');
-            return;
+            return false;
         }
-        const { chosen, all } = this.partyOpenBills(billType, String(partyKey ?? ''));
-        if (!chosen.length) {
+        const key = String(partyKey ?? '');
+        const { chosen, all } = billType ? this.partyOpenBills(billType, key) : { chosen: [], all: 0 };
+        const offBills = billType === 'purchase' ? [] : this.partyWriteOffBills(key);
+        if (!chosen.length && !offBills.length) {
             UIManager.showToast(t('msg.outstanding.nothing_due_party'));
-            return;
+            return false;
         }
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
             UIManager.showToast(t('msg.common.internet_required_record_payment'));
-            return;
+            return false;
         }
-        const dues = chosen.map(x => x.due);
-        this.partyPay = { dues };
-        const esc = (v) => Helpers.escapeHtml(String(v ?? ''));
-        const name = String(chosen[0].bill.customerName || '').trim();
-        const rows = chosen.map((x, i) => `<tr>
-                <td>${esc(Helpers.formatDate(billDateOf(x.bill) || x.bill.date))}<br><small class="due-pp-billno">${esc(x.bill.billNumber || String(x.bill.id))}</small></td>
-                <td class="num">${moneyHtml(x.due, { decimals: hasPaise(x.due) ? 2 : 0 })}</td>
-                <td class="num"><input type="text" class="input due-pp-part" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="ppPart-${i}" data-party-part
-                    data-oninput="outstanding.partyPaySum()" aria-label="${esc(t('ui.outstanding.party_pay_part', { bill: x.bill.billNumber || '' }))}"></td></tr>`).join('');
-        const isPay = billType === 'purchase';
-        const full = sumMoney(chosen, x => x.due);
-        const quick = (what, key, amount) => `<button type="button" class="chip" data-onclick="outstanding.partyPayQuick('${esc(what)}')">${esc(t(key, { amount: paiseText(amount) }))}</button>`;
-        const html = `
-            <div class="due-dlg">
-                <div><strong>${esc(name)}</strong><br>${esc(tn('ui.outstanding.party_pay_summary', chosen.length, { total: paiseText(full) }))}</div>
-                ${chosen.length < all ? `<div>${esc(tn('ui.outstanding.party_pay_oldest', chosen.length, { all }))}</div>` : ''}
-                <div class="field">
-                    <label for="ppAmount">${esc(t(isPay ? 'ui.outstanding.party_pay_amount_paid' : 'ui.outstanding.party_pay_amount_received'))}</label>
-                    <input type="text" class="input" inputmode="decimal" autocomplete="off" enterkeyhint="next" id="ppAmount" required aria-describedby="ppAmountError" data-oninput="outstanding.partyPayFill()">
-                    <div class="field-error" id="ppAmountError" role="alert" hidden></div>
-                </div>
-                <div class="chips due-pp-chips">${quick('full', 'ui.outstanding.party_pay_full', full)}${chosen.length > 1 ? quick('oldest', 'ui.outstanding.party_pay_oldest_bill', dues[0]) : ''}</div>
-                <div class="due-dlg-head" id="ppHowLabel">${esc(t('ui.outstanding.party_pay_how'))}</div>
-                <div role="radiogroup" aria-labelledby="ppHowLabel" data-onchange="outstanding.partyPaySplitShow()">
-                    <label class="due-dlg-opt"><input type="radio" name="partyPayMethod" value="cash"> ${esc(t('ui.wholesale.complete_all_due_cash'))}</label>
-                    <label class="due-dlg-opt"><input type="radio" name="partyPayMethod" value="online"> ${esc(t('ui.wholesale.complete_all_due_online'))}</label>
-                    <label class="due-dlg-opt"><input type="radio" name="partyPayMethod" value="split"> ${esc(t('ui.outstanding.party_pay_split'))}</label>
-                </div>
-                <div class="field" id="ppCashField" hidden>
-                    <label for="ppCash">${esc(t('ui.outstanding.party_pay_cash_part'))}</label>
-                    <input type="text" class="input" inputmode="decimal" autocomplete="off" enterkeyhint="done" id="ppCash" aria-describedby="ppOnlineRest" data-oninput="outstanding.partyPaySum()">
-                    <div class="row-meta" id="ppOnlineRest" role="status"></div>
-                </div>
-                <div class="field-error" id="ppMethodError" role="alert" hidden></div>
-                <div class="due-dlg-note">${esc(t('ui.outstanding.party_pay_oldest_first'))}</div>
-                <table class="table due-pp-table">
-                    <thead><tr><th>${esc(t('ui.outstanding.party_pay_col_bill'))}</th><th class="num">${esc(t('ui.outstanding.party_pay_col_due'))}</th><th class="num">${esc(t('ui.outstanding.party_pay_col_part'))}</th></tr></thead>
-                    <tbody>${rows}</tbody>
-                </table>
-                <div id="ppSum" class="due-dlg-head" role="status"></div>
-            </div>`;
-        const ok = await UIManager.showModalWithHtml(html, t(isPay ? 'ui.outstanding.party_pay_title_pay' : 'ui.outstanding.party_pay_title_receive'), true,
-            { confirmLabel: t('ui.confirm.record_payment'), validate: () => this.partyPayValidate() });
-        if (!ok) return;
+        const isPayable = billType === 'purchase';
+        return this.openClearSheet({
+            kind: 'party',
+            isPayable,
+            billType: chosen.length ? billType : null,
+            name: String((chosen[0] || offBills[0]).bill.customerName || '').trim(),
+            total: isPayable || !offBills.length ? sumMoney(chosen, x => x.due) : this.writeOffTotal({ offBills }),
+            payBills: chosen,
+            payAll: all,
+            offBills
+        }, 'receive');
+    }
+
+    /**
+     * DUE-WRITEOFF-ALL (D-109): every open due to receive of a person on the list shown (bills, old-app openings, dues
+     * added on Dues; retail and wholesale on Sales), oldest first, with its due now.
+     * @param {string} partyKey
+     * @returns {Array<{billType: string, bill: Object, due: number}>}
+     */
+    static partyWriteOffBills(partyKey) {
+        const filter = this.dueFilter();
+        if (filter === 'purchase') return [];
+        return dueRows({
+            purchases: AppState.purchaseHistory, retailSales: AppState.retailSalesHistory, wholesaleSales: AppState.salesHistory
+        }, filter, { wholesale: this.seesWholesale() })
+            .filter(r => partyNameKey(r.customerName) === partyKey)
+            .map(r => ({ billType: r.transactionType, bill: this.findBill(r.transactionType, r.id) }))
+            .filter(x => x.bill)
+            .map(x => ({ ...x, due: readPayment(x.bill).due }))
+            .filter(x => x.due > PAYMENT_TOLERANCE)
+            .sort((a, b) => billAgeOrder(a.bill, b.bill));
+    }
+
+    /** Receive payment from a person (the sheet's first choice): checked, then saved oldest first in one transaction. @private */
+    static async receiveOnParty(scope) {
+        const billType = scope.billType;
+        const chosen = scope.payBills;
+        const name = scope.name;
         const method = document.querySelector('input[name="partyPayMethod"]:checked')?.value || '';
         const check = this.partyPayCheck();
         if (!check.ok) {
             UIManager.showToast(this.partyPayProblem(check));
-            return;
+            return false;
         }
         if (!method) {
             UIManager.showToast(t('msg.outstanding.choose_how_due_was_settled'));
-            return;
+            return false;
         }
         const picked = chosen.map((x, i) => ({ bill: x.bill, due: x.due, amount: check.amounts[i] })).filter(x => x.amount > 0);
         let cashParts = null;
@@ -1399,13 +1712,14 @@ export class OutstandingManager {
             const cash = this.partyPayCash(check.total);
             if (cash === null) {
                 UIManager.showToast(t('msg.outstanding.party_pay_cash_too_much'));
-                return;
+                return false;
             }
             cashParts = splitCashOldestFirst(picked.map(x => x.amount), cash);
         }
-        if (await this.partyLandedBeforeSend(billType, name, picked, method, cashParts)) return;
-        await Helpers.runExclusive('due-payment', `${RECORD_PAYMENT_BUTTONS}, [data-complete-all], [data-party-pay]`,
+        if (await this.partyLandedBeforeSend(billType, name, picked, method, cashParts)) return true;
+        const ok = await Helpers.runExclusive('due-payment', `${RECORD_PAYMENT_BUTTONS}, [data-complete-all], [data-party-pay]`,
             () => this._receiveFromParty(billType, name, picked, method, cashParts));
+        return ok === true;
     }
 
     /** The cash typed for a split (U-68); null when more than the total. */
@@ -1585,7 +1899,7 @@ export class OutstandingManager {
                 UIManager.showToast(await this.paymentRefusedText(error));
             }
             this.refreshAfterPayment();
-            return;
+            return false;
         }
         settlePaymentIntent(key);
         const { settled } = result;
@@ -1597,6 +1911,7 @@ export class OutstandingManager {
         } catch (e) {
             console.warn('Redraw after party payment failed:', e);
         }
+        return true;
     }
 
     /**
@@ -1673,53 +1988,116 @@ export class OutstandingManager {
      */
     static async applyWriteOffTransaction(transactionType, bill, reason) {
         return updateBillInTransaction(COLLECTION_BY_TYPE[transactionType] || 'wholesaleSales', bill.id, null, (fresh) => {
-            if (!isActiveBill(fresh)) throw Object.assign(new Error('This bill was voided'), { code: 'voided' });
-            const pay = readPayment(fresh);
-            const amount = pay.due > PAYMENT_TOLERANCE ? pay.due : 0;
-            const base = fresh.payment && typeof fresh.payment === 'object' ? fresh.payment : {};
-            const update = {
-                payment: {
-                    ...base,
-                    cash: pay.cash,
-                    online: pay.online,
-                    due: 0,
-                    writtenOff: round2((Number(base.writtenOff) || 0) + amount)
-                },
-                ...this.clearedFields()
-            };
-            let audit = null;
-            if (amount > 0) {
-                const by = this.clearedFields();
-                const at = Date.now();
-                const id = Helpers.generateId();
-                update.payments = [...(Array.isArray(fresh.payments) ? fresh.payments : []), {
-                    id,
-                    kind: 'writeOff',
-                    amount,
-                    reason,
-                    date: by.clearedAt,
-                    at,
-                    recordedBy: by.clearedByName,
-                    recordedById: by.clearedBy
-                }];
-                // A write-off is a bad debt of this period: phones keep loading the bill (#163).
-                update.paidAt = at;
-                audit = {
-                    id: `wo_${id}`,
-                    data: AuditService.entry(AuditService.ACTIONS.CLEAR_DUE, {
-                        billNumber: fresh.billNumber || bill.billNumber || 'N/A',
-                        transactionType,
-                        method: 'writeOff',
-                        amount,
-                        reason,
-                        customer: fresh.customerName || 'N/A'
-                    })
-                };
-            }
-            update.openDue = false;
-            update.clientVersion = FirebaseService.CLIENT_VERSION;
+            const { update, audit } = this.writeOffFields(transactionType, bill, fresh, reason);
             return { bill: update, result: update, audit };
         });
+    }
+
+    /**
+     * The fields one write-off writes on a bill, from the bill as the server has it (`fresh`), and its
+     * CLEAR_DUE audit entry (null when nothing is due): the one write-off of applyWriteOffTransaction and
+     * writeOffBills. Throws code 'voided' for a deleted bill.
+     * @returns {{update: Object, audit: ?{id: string, data: Object}, amount: number}}
+     */
+    static writeOffFields(transactionType, bill, fresh, reason) {
+        if (!isActiveBill(fresh)) throw Object.assign(new Error('This bill was voided'), { code: 'voided' });
+        const pay = readPayment(fresh);
+        const amount = pay.due > PAYMENT_TOLERANCE ? pay.due : 0;
+        const base = fresh.payment && typeof fresh.payment === 'object' ? fresh.payment : {};
+        const update = {
+            payment: {
+                ...base,
+                cash: pay.cash,
+                online: pay.online,
+                due: 0,
+                writtenOff: round2((Number(base.writtenOff) || 0) + amount)
+            },
+            ...this.clearedFields()
+        };
+        let audit = null;
+        if (amount > 0) {
+            const by = this.clearedFields();
+            const at = Date.now();
+            const id = Helpers.generateId();
+            update.payments = [...(Array.isArray(fresh.payments) ? fresh.payments : []), {
+                id,
+                kind: 'writeOff',
+                amount,
+                reason,
+                date: by.clearedAt,
+                at,
+                recordedBy: by.clearedByName,
+                recordedById: by.clearedBy
+            }];
+            // A write-off is a bad debt of this period: phones keep loading the bill (#163).
+            update.paidAt = at;
+            audit = {
+                id: `wo_${id}`,
+                data: AuditService.entry(AuditService.ACTIONS.CLEAR_DUE, {
+                    billNumber: fresh.billNumber || bill.billNumber || 'N/A',
+                    transactionType,
+                    method: 'writeOff',
+                    amount,
+                    reason,
+                    customer: fresh.customerName || 'N/A'
+                })
+            };
+        }
+        update.openDue = false;
+        update.clientVersion = FirebaseService.CLIENT_VERSION;
+        return { update, audit, amount };
+    }
+
+    /**
+     * Writes off several dues (a person's, D-109), each exactly as one Write off (writeOffFields: its own
+     * write-off entry and CLEAR_DUE audit entry). Up to WRITE_OFF_CHUNK bills go in ONE transaction (all or
+     * none; two writes a bill, under Firestore's 500); more are written chunk by chunk, oldest first, and the
+     * first chunk that fails stops the rest. A due already 0 on the server is skipped; a due higher than the
+     * one shown (`items[i].due`, an edit meanwhile) aborts its chunk with code 'due-changed'.
+     * @param {Array<{billType: string, bill: Object, due: number}>} items
+     * @param {string} reason
+     * @returns {Promise<{written: Array<{billType: string, bill: Object, amount: number, fields: Object}>, total: number, error: *}>}
+     *   `error`: what stopped a chunk (null when all were written)
+     */
+    static async writeOffBills(items, reason) {
+        const written = [];
+        let error = null;
+        for (let start = 0; start < items.length; start += WRITE_OFF_CHUNK) {
+            const chunk = items.slice(start, start + WRITE_OFF_CHUNK);
+            try {
+                const done = await updateBillGroupInTransaction(
+                    chunk.map(x => ({ collKey: COLLECTION_BY_TYPE[x.billType] || 'wholesaleSales', id: this.docIdOf(x.bill) })),
+                    (freshList) => {
+                        const bills = [];
+                        const audits = [];
+                        const result = [];
+                        freshList.forEach((fresh, i) => {
+                            const x = chunk[i];
+                            if (!isActiveBill(fresh)) throw Object.assign(new Error('This bill was voided'), { code: 'voided' });
+                            const step = writeOffStep(readPayment(fresh).due, x.due, PAYMENT_TOLERANCE);
+                            if (step === 'changed') throw Object.assign(new Error('A due changed'), { code: 'due-changed' });
+                            if (step === 'none') {
+                                bills.push(null);
+                                return;
+                            }
+                            const out = this.writeOffFields(x.billType, x.bill, fresh, reason);
+                            bills.push(out.update);
+                            if (out.audit) audits.push(out.audit);
+                            result.push({ index: i, amount: out.amount, fields: out.update });
+                        });
+                        return { bills, audits, result };
+                    });
+                done.forEach(d => {
+                    const x = chunk[d.index];
+                    Object.assign(x.bill, d.fields);
+                    written.push({ billType: x.billType, bill: x.bill, amount: d.amount, fields: d.fields });
+                });
+            } catch (e) {
+                error = e;
+                break;
+            }
+        }
+        return { written, total: sumMoney(written, w => w.amount), error };
     }
 
     /** Dues › ＋ Add due (D-107): the sheet for a new due; a party picked here (party filter) is filled in. */

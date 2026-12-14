@@ -21,6 +21,7 @@ import fs from 'fs';
 import { createFakeFirestore } from './__mocks__/fake-firestore.js';
 import path from 'path';
 import * as O from '../../../tests/oracle/oracle.js';
+import { answerDueSheet } from '../../../tests/fixtures/due-sheet.js';
 
 const CASH_TEMPLATE = fs.readFileSync(path.join(__dirname, '../../templates/cash-management.html'), 'utf8');
 const setVal = (id, v) => { document.getElementById(id).value = String(v); };
@@ -488,17 +489,24 @@ describe('#107 Outstanding: cash + online split', () => {
         CashManagementManager.todaySession = null;
     });
 
-    test('each row has a cash and an online box', () => {
+    test('each row opens its Receive or clear sheet (D-109): all cash, all online, or part cash part online', async () => {
         OutstandingManager.renderDue();
-        expect(document.getElementById('payment_r0').placeholder).toBe('Cash ₹');
-        expect(document.getElementById('paymentOnline_r0').placeholder).toBe('Online ₹');
+        const btn = document.querySelector('#dueList [data-clear-open]');
+        expect(btn.textContent.trim()).toBe('Receive or clear');
+        expect(btn.getAttribute('data-onclick')).toBe("outstanding.clearBill('r0', 'retail')");
+        let seen = null;
+        answerDueSheet(UIManager, OutstandingManager, { ok: false, seen: (x) => { seen = x; } });
+        await OutstandingManager.clearBill('r0', 'retail');
+        expect(seen.title).toBe('Receive or clear');
+        expect(seen.choice).toBe('receive');
+        expect([...document.querySelectorAll('input[name="partyPayMethod"]')].map(i => i.value)).toEqual(['cash', 'online', 'split']);
+        expect([...document.querySelectorAll('[data-clear-choice]')].map(b => b.textContent)).toEqual(['Receive payment', 'Mark as cleared', 'Write off as loss']);
     });
 
     test('cash and online parts go to payment.cash / payment.online; only cash reaches the drawer', async () => {
         OutstandingManager.renderDue();
-        setVal('payment_r0', 100);
-        setVal('paymentOnline_r0', 200);
-        await OutstandingManager.recordPayment('r0', 'retail');
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'receive', amount: 300, method: 'split', cash: 100 });
+        await OutstandingManager.clearBill('r0', 'retail');
 
         const bill = ctx.fake.raw('retailSales').get('r0');
         expect(bill.payment).toMatchObject({ cash: 500, online: 200, due: 300 });
@@ -517,10 +525,9 @@ describe('#107 Outstanding: cash + online split', () => {
 
     test('a split larger than the due is refused without writing', async () => {
         OutstandingManager.renderDue();
-        setVal('payment_r0', 500);
-        setVal('paymentOnline_r0', 101);
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'receive', amount: 601, method: 'split', cash: 500 });
         const writes = ctx.fake.stats.writes;
-        await OutstandingManager.recordPayment('r0', 'retail');
+        await OutstandingManager.clearBill('r0', 'retail');
         expect(ctx.fake.stats.writes).toBe(writes);
         expect(toast).toHaveBeenCalledWith('Payment is more than the due');
     });
@@ -751,11 +758,20 @@ describe('#104 "Mark as cleared" asks how and records it (no silent write-off)',
         CashManagementManager.todaySession = null;
     });
 
-    test('the row offers a "Mark as Cleared…" button instead of a one-tap checkbox', () => {
+    test('the row offers one "Receive or clear" button (D-109), not a one-tap checkbox; Mark as cleared is a choice of its sheet', async () => {
         OutstandingManager.renderDue();
         const list = document.getElementById('dueList');
         expect(list.querySelector('input[type="checkbox"]')).toBeNull();
-        expect([...list.querySelectorAll('button')].map(b => b.textContent.trim())).toContain('Mark as cleared…');
+        expect([...list.querySelectorAll('button[data-clear-open]')].map(b => b.textContent.trim())).toEqual(['Receive or clear', 'Receive or clear']);
+        expect(list.querySelectorAll('[data-mark-cleared], [data-write-off], [data-record-payment]').length).toBe(0);
+        let seen = null;
+        answerDueSheet(UIManager, OutstandingManager, { ok: false, seen: (x) => { seen = x; } });
+        await OutstandingManager.markAsCleared('r1', 'retail');
+        expect(seen.choice).toBe('clear');
+        expect(seen.opts.confirmLabel).toBe('Mark cleared');
+        expect(document.querySelector('[data-clear-panel="clear"]').hidden).toBe(false);
+        expect(document.querySelector('[data-clear-panel="receive"]').hidden).toBe(true);
+        expect(document.querySelector('[data-clear-choice="clear"]').getAttribute('aria-pressed')).toBe('true');
     });
 
     test('write-off: the due to 0, a write-off entry with amount/reason/who/when, not counted as money', async () => {
@@ -785,29 +801,32 @@ describe('#104 "Mark as cleared" asks how and records it (no silent write-off)',
             action: 'CLEAR_DUE', details: { method: 'writeOff', amount: 495, reason: 'Customer moved away', transactionType: 'retail' } });
     });
 
-    test('OD-13: "Write off as bad debt" on a sale row says the amount and that it is a loss, needs a reason, and writes a write-off entry', async () => {
+    test('OD-13: "Write off as loss" (D-109) says the amount and that it is a loss, fills in a reason, refuses 1–2 letters, and writes a write-off entry', async () => {
         AppState.purchaseHistory = [{ id: 'p9', billNumber: 'P9', total: 100, payment: { cash: 0, online: 0, due: 100 }, timestamp: TODAY_SALE.timestamp }];
-        OutstandingManager.renderDue();
-        expect([...document.querySelectorAll('#dueList [data-write-off]')].map(b => b.textContent.trim())).toEqual(['Write off as bad debt', 'Write off as bad debt']);
+        // Purchases: Pay | Mark as cleared, no Write off
         AppState.currentDueFilter = 'purchase';
         OutstandingManager.renderDue();
-        expect(document.querySelectorAll('#dueList [data-mark-cleared]').length).toBe(1);
-        expect(document.querySelectorAll('#dueList [data-write-off]').length).toBe(0);
+        expect([...document.querySelectorAll('#dueList [data-clear-open]')].map(b => b.textContent.trim())).toEqual(['Pay or clear']);
+        answerDueSheet(UIManager, OutstandingManager, { ok: false });
+        await OutstandingManager.clearBill('p9', 'purchase');
+        expect([...document.querySelectorAll('[data-clear-choice]')].map(b => b.textContent)).toEqual(['Pay', 'Mark as cleared']);
+        expect(await OutstandingManager.writeOffDue('p9', 'purchase')).toBe(false);
+        expect(document.querySelector('[data-clear-choice="writeOff"]')).toBeNull();
+        AppState.currentDueFilter = 'sale';
 
         let shown = null;
-        const reply = (reason, ok = true) => jest.spyOn(UIManager, 'showModalWithHtml').mockImplementation(async (html, title) => {
-            shown = { html, title };
-            document.getElementById('modalMessage').innerHTML = html;
-            document.getElementById('writeOffReason').value = reason;
-            return ok;
-        });
+        const reply = (reason, ok = true) => answerDueSheet(UIManager, OutstandingManager, { reason, ok, seen: (x) => { shown = { ...x, filled: document.getElementById('writeOffReason').defaultValue }; } });
         reply('ab');
         const writes = ctx.fake.stats.writes;
         expect(await OutstandingManager.writeOffDue('r1', 'retail')).toBe(false);
         expect(toast).toHaveBeenCalledWith('Please write a reason for the write-off');
         expect(ctx.fake.stats.writes).toBe(writes);
-        expect(shown.title).toBe('Write off ₹495 as bad debt');
-        expect(shown.html).toContain('Money counts it as a bad debt (a loss) under Dues written off');
+        expect(shown.title).toBe('Receive or clear');
+        expect(shown.choice).toBe('writeOff');
+        expect(shown.opts).toMatchObject({ confirmLabel: 'Write off ₹495', danger: true });
+        expect(shown.filled).toBe('Not paid for a long time');
+        expect(shown.html).toContain('Money counts it as a loss under Dues written off');
+        expect(shown.html).toContain('Reason (optional)');
 
         reply('Shop closed down');
         expect(await OutstandingManager.writeOffDue('r1', 'retail')).toBe(true);
@@ -822,6 +841,13 @@ describe('#104 "Mark as cleared" asks how and records it (no silent write-off)',
         AppState.retailSalesHistory[1] = { ...TODAY_SALE, ...bill };
         expect(await OutstandingManager.writeOffDue('r1', 'retail')).toBe(false);
         expect(toast).toHaveBeenLastCalledWith('Nothing is due on this bill');
+    });
+
+    test('D-109: a write-off whose reason is cleared keeps the reason filled in', async () => {
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'writeOff', reason: '   ' });
+        expect(await OutstandingManager.clearBill('r0', 'retail')).toBe(true);
+        const bill = ctx.fake.raw('retailSales').get('r0');
+        expect(bill.payments).toEqual([expect.objectContaining({ kind: 'writeOff', amount: 600, reason: 'Not paid for a long time' })]);
     });
 
     test.each([

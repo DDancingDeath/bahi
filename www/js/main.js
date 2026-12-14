@@ -81,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261214c-labour-estimate';
+const BUILD_ID = '20261214d-dues-clear-sheet';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1543,7 +1543,6 @@ window.app = {
         // Opened from the menu / tab bar, or 'wholesale' from Wholesale dues (that visit only)
         open: (section) => OutstandingManager.open(section),
         toggleBills: () => OutstandingManager.toggleBills(),
-        billMoreToggled: (id, open) => OutstandingManager.billMoreToggled(id, open),
         openParty: (partyKey) => OutstandingManager.openParty(partyKey),
         callParty: (partyKey) => OutstandingManager.callParty(partyKey),
         clearSearch: () => OutstandingManager.clearSearch(),
@@ -1562,6 +1561,9 @@ window.app = {
         setPartiesOpen: (open) => OutstandingManager.setPartiesOpen(open),
         sendReminder: (partyKey) => OutstandingManager.sendReminder(partyKey),
         receiveFromParty: (partyKey, billType) => OutstandingManager.receiveFromParty(partyKey, billType),
+        clearParty: (partyKey, billType) => OutstandingManager.clearParty(partyKey, billType),
+        clearBill: (txnId, txnType) => OutstandingManager.clearBill(txnId, txnType),
+        setClearChoice: (choice) => OutstandingManager.setClearChoice(choice),
         partyPayFill: () => OutstandingManager.partyPayFill(),
         partyPaySum: () => OutstandingManager.partyPaySum(),
         printStatement: (partyKey) => OutstandingManager.printStatement(partyKey),

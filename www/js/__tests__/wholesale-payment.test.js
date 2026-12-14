@@ -31,6 +31,7 @@ import { UIManager } from '../ui/ui-manager.js';
 import { readPayment, NAME_REQUIRED_FOR_DUE_KEY } from '../utils/money.js';
 import { t } from '../i18n/index.js';
 import { withCanonicalDue } from '../firebase/repos/bill-due.js';
+import { answerDueSheet } from '../../../tests/fixtures/due-sheet.js';
 
 beforeEach(() => {
     document.body.innerHTML = '<div id="due"><div id="dueAging"></div><div id="dueList"></div></div><div id="toast"></div>';
@@ -43,8 +44,11 @@ beforeEach(() => {
 });
 
 describe('wholesale recordPayment uses the payment transaction', () => {
-    const cashInput = (id) => document.getElementById(OutstandingManager.paymentInputIds(id, 'wholesale').cash);
-    const record = (id) => OutstandingManager.recordPayment(id, 'wholesale');
+    // The bill card's Receive or clear sheet (D-109): an amount received in cash
+    const receive = (id, amount) => {
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'receive', amount, method: 'cash' });
+        return OutstandingManager.clearBill(id, 'wholesale');
+    };
 
     function fakeDb(serverDoc) {
         const ref = { id: 's1' };
@@ -79,9 +83,8 @@ describe('wholesale recordPayment uses the payment transaction', () => {
         FirebaseService.db = db;
         AppState.salesHistory = [local];
         OutstandingManager.filterDue('wholesale');
-        cashInput('s1').value = '30';
 
-        await record('s1');
+        await receive('s1', 30);
 
         expect(db.runTransaction).toHaveBeenCalledTimes(1);
         expect(FirebaseService.updateWholesaleSale).not.toHaveBeenCalled();
@@ -107,10 +110,9 @@ describe('wholesale recordPayment uses the payment transaction', () => {
         FirebaseService.db = db;
         AppState.salesHistory = [local];
         OutstandingManager.filterDue('wholesale');
-        cashInput('s1').value = '50';
         jest.spyOn(console, 'error').mockImplementation(() => {});
 
-        await record('s1');
+        await receive('s1', 50);
 
         expect(tx.update).not.toHaveBeenCalled();
         expect(FirebaseService.updateWholesaleSale).not.toHaveBeenCalled();
@@ -123,10 +125,9 @@ describe('wholesale recordPayment uses the payment transaction', () => {
         FirebaseService.db = db;
         AppState.salesHistory = [local];
         OutstandingManager.filterDue('wholesale');
-        cashInput('s1').value = '10';
         const spy = jest.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
 
-        await record('s1');
+        await receive('s1', 10);
 
         spy.mockRestore();
         expect(db.runTransaction).not.toHaveBeenCalled();

@@ -9328,6 +9328,32 @@ tr.bill-check-line .bill-check-msg {
     font-size: var(--fs-sm);
 }
 
+/* Receive or clear (D-109): one sheet for a person or a bill, its three choices and the dues a write-off takes */
+.due-clear-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+}
+
+.due-clear-part {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+}
+
+.due-clear-part[hidden] {
+    display: none;
+}
+
+.due-wo-more > summary {
+    display: flex;
+    align-items: center;
+    min-height: var(--tap-min);
+    color: var(--ink-2);
+    font-size: var(--fs-sm);
+    cursor: pointer;
+}
+
 /* Dues › ＋ Add due (D-107): the sheet, and the "Due added" chip on its row */
 .add-due { padding-top: var(--sp-2); }
 .add-due .add-due-group { margin-bottom: var(--sp-3); }

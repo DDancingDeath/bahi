@@ -99,6 +99,30 @@ export async function updateBillsInTransaction(collKey, billIds, change) {
 }
 
 /**
+ * Bills of one or more collections read and updated in ONE transaction (all or nothing), each with
+ * its own audit entry: a person's dues written off at once (D-109). A bill that is not there aborts it.
+ * @param {Array<{collKey: string, id: string|number}>} items - collection and document id of each bill
+ * @param {function(Object[]): {result: *, bills: Array<?Object>, audits?: Array<{id: string, data: Object}>}} change
+ *   fresh bill data (same order) → `bills`: fields to update per bill (null = no write), `audits`: audit
+ *   entries created in the same commit, `result`: what the transaction returns. May run more than once.
+ * @returns {Promise<*>} change's result
+ * @throws {Error} code 'not-found' when a bill document is missing
+ */
+export async function updateBillGroupInTransaction(items, change) {
+    const db = FirebaseService.db;
+    const refs = items.map(it => db.collection(colName(it.collKey)).doc(String(it.id)));
+    return db.runTransaction(async (tx) => {
+        const snaps = await Promise.all(refs.map(ref => tx.get(ref)));
+        const missing = items.filter((it, i) => !snaps[i].exists).map(it => it.id);
+        if (missing.length) throw Object.assign(new Error('Bill not found'), { code: 'not-found', ids: missing });
+        const out = change(snaps.map(s => s.data() || {}));
+        (out.bills || []).forEach((fields, i) => { if (fields) tx.update(refs[i], withCanonicalDue(fields)); });
+        (out.audits || []).forEach(a => setAudit(tx, a));
+        return out.result;
+    });
+}
+
+/**
  * A bill as the server has it now (not this phone's cache): what a payment whose answer
  * was lost really did (D-1). Legacy documents are found by their `id` field, as above.
  * @param {string} collKey - 'purchases' | 'retailSales' | 'wholesaleSales'
