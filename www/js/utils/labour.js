@@ -61,6 +61,7 @@ export function billLightKg(bill, heavyWeightThreshold) {
         const n = toMoney(item.packets);
         return n && n > 0 ? n : 0;
     };
+    const centi = (/** @type {number} */ kg) => Math.round(kg * 100);
     let light = 0;
     let counted = 0;
     /** @type {number[]} */
@@ -76,7 +77,7 @@ export function billLightKg(bill, heavyWeightThreshold) {
         const packets = countOf(item);
         if (packets) {
             counted += packets;
-            if (qty > 0 && qty / packets <= heavyWeightThreshold) light += qty;
+            if (qty > 0 && centi(qty) <= centi(heavyWeightThreshold) * packets) light += qty;
             return;
         }
         bare.push(qty);
@@ -85,7 +86,7 @@ export function billLightKg(bill, heavyWeightThreshold) {
     const stored = toMoney(bill?.totalPackets);
     const left = stored && stored > 0 ? Math.round(stored) - counted : 0;
     if (bare.length && left > 0) {
-        if (bareKg > 0 && bareKg / left <= heavyWeightThreshold) light += bareKg;
+        if (bareKg > 0 && centi(bareKg) <= centi(heavyWeightThreshold) * left) light += bareKg;
     } else {
         bare.forEach(q => { if (q > 0 && q <= heavyWeightThreshold) light += q; });
     }

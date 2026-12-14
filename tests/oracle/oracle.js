@@ -325,11 +325,11 @@ export function labourDay(data, nowMs, { laborRate = 6, labourPackageKg = 35, he
             const ws = (i.weights || []).map(Number).filter(w => w > 0);
             const q = n(i.qty ?? i.quantity);
             if (ws.length) { counted += ws.length; light += sum(ws.filter(w => w <= heavyWeightThreshold), w => w); }
-            else if (n(i.packets) > 0) { counted += n(i.packets); if (q > 0 && q <= heavyWeightThreshold * n(i.packets)) light += q; }
+            else if (n(i.packets) > 0) { counted += n(i.packets); if (q > 0 && Math.round(q * 100) <= Math.round(heavyWeightThreshold * 100) * n(i.packets)) light += q; }
             else { bare.push(q); if (q > 0) bareKg += q; }
         }
         const left = Math.round(n(b.totalPackets)) - counted;
-        if (bare.length && n(b.totalPackets) > 0 && left > 0) { if (bareKg > 0 && bareKg <= heavyWeightThreshold * left) light += bareKg; }
+        if (bare.length && n(b.totalPackets) > 0 && left > 0) { if (bareKg > 0 && Math.round(bareKg * 100) <= Math.round(heavyWeightThreshold * 100) * left) light += bareKg; }
         else light += sum(bare.filter(q => q > 0 && q <= heavyWeightThreshold), q => q);
         return light;
     };

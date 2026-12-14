@@ -435,6 +435,17 @@ describe('#129: editing a bill saved with paise', () => {
         expect(saved.payment).toEqual({ cash: 488, online: 499, due: 0, total: 987 });
     });
 
+    test('Labour ticked with no heavy packet (₹0, working "6 × 0") reopens ticked and keeps its working (T-LAB-2, D-108)', async () => {
+        const bill = { ...oldPurchase({ cash: 1000, online: 0, due: 0 }), laborCharges: 0, laborCalc: '6 × 0', grandTotal: 1000, amountPayable: 1000,
+            items: [{ itemId: 'rice', name: 'Rice', qty: 40, rate: 25, total: 1000, weights: [20, 20] }], totalPackets: 2 };
+        await openPurchase(bill);
+        expect(document.getElementById('autoLaborCharge').checked).toBe(true);
+        PurchaseManager.setBillItems([{ itemId: 'rice', name: 'Rice', qty: 40, rate: 25, total: 1000, weights: [10, 30] }]);
+        PurchaseManager.updateTotals();
+        const saved = await BillingManager.saveEditedBill();
+        expect(saved).toMatchObject({ laborCharges: 0, laborCalc: '6 × 0', grandTotal: 1000 });
+    });
+
     test('3 legs (300.50 + 300.50 + 386.50): the split check passes and the due takes the remainder', async () => {
         await openPurchase(oldPurchase({ cash: 300.5, online: 300.5, due: 386.5 }));
         setVal('manualLaborCharges', 13);

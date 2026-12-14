@@ -17,6 +17,7 @@ import { PrinterService } from '../services/printer.js';
 import { AuditService } from '../services/audit.js';
 import { Helpers } from '../utils/helpers.js';
 import { billLabour, isActiveBill, readPayment, sumMoney, formatRupees } from '../utils/money.js';
+import { labourTicked } from '../utils/labour.js';
 import { hasAdjustment } from '../utils/added-dues.js';
 import { buildPaymentSplit, computeRetailTotals, editIgnoreUnder, editKeepsMoney, ignoreDiffUnder, labourWorkingParts, withClearedFromDue } from '../utils/calc/billing.js';
 import { BillChecksUI, clearFieldError, warningsNoticeHtml } from '../ui/bill-highlight.js';
@@ -1927,7 +1928,8 @@ const BillingManager = {
             const labour = billLabour(bill);
             const labourBox = document.getElementById('manualLaborCharges');
             const labourTick = document.getElementById('autoLaborCharge');
-            if (labourTick) labourTick.checked = labour > 0;
+            // Ticked with no heavy packet is ₹0 with its working "6 × 0" (T-LAB-2 reads it): it reopens ticked
+            if (labourTick) labourTick.checked = labourTicked(bill);
             if (labour && labourBox) labourBox.value = labour;
             // Labour typed by hand (its saved working doesn't give it) stays as typed; else it follows the heavy bags (D-072)
             if (labourBox) {
