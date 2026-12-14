@@ -83,6 +83,6 @@ Shop workers at the counter are the main users; the owner is the main reader of 
 
 | Question | Where |
 |---|---|
-| Where do "Mark as cleared" / "Write off" live (list or bill details)? | U-19 in [MEMORY.md](MEMORY.md) |
+| Where do "Mark as cleared" / "Write off" live (list or bill details)? | Answered: one Receive or clear sheet for a bill or a person (D-109 in [DECISIONS.md](DECISIONS.md)) |
 | Read cost once full history is loaded | [MEMORY.md](MEMORY.md), [read-budget.md](../read-budget.md) |
 | Outcome targets marked TBD above | Owner |

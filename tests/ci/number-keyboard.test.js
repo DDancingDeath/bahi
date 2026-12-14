@@ -35,7 +35,6 @@ const KNOWN = {
     // Stock
     adjustQuantity: 'decimal', adjustRate: 'decimal', lowStockInput: 'decimal', 'count_${Helpers.escapeHtml(i.id)}': 'decimal',
     // Dues
-    '${Helpers.escapeHtml(inputIds.cash)}': 'decimal', '${Helpers.escapeHtml(inputIds.online)}': 'decimal',
     'ppPart-${i}': 'decimal', ppAmount: 'decimal', ppCash: 'decimal',
     // Recurring bills, crew pay
     rbDueDay: 'numeric', rbExpected: 'numeric', rbAmount: 'numeric', wpPay: 'numeric', wpAmount: 'numeric',

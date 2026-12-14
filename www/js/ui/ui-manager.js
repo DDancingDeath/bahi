@@ -475,6 +475,14 @@ const UIManager = {
     closeSheet,
 
     /**
+     * Changes the open dialog's confirm button (a form whose choice changes what it saves, D-109).
+     * @param {{confirmLabel?: string, danger?: boolean}} opts
+     */
+    setModalConfirm(opts) {
+        setConfirmButton(opts);
+    },
+
+    /**
      * Closes the modal dialog and resolves with result.
      * @param {boolean} result - The result to resolve the modal promise with
      * @returns {void}

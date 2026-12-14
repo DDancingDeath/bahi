@@ -25,6 +25,7 @@ import { WholesaleSalesManager } from '../modules/wholesale-sales.js';
 import { OutstandingManager } from '../modules/outstanding.js';
 import { CashManagementManager } from '../modules/cash-management.js';
 import { parseAction } from '../ui/actions.js';
+import { UIManager } from '../ui/ui-manager.js';
 
 const IMG = '"><img src=x onerror="window.__pwned=1">';
 const QUOTE_ID = "x');window.__pwned=1;//\"<img src=x>";
@@ -217,9 +218,20 @@ describe('outstanding (Due) list escapes record values', () => {
         const handlers = [...list.querySelectorAll('[onclick],[onchange],[data-onclick],[data-onchange]')]
             .map(el => runHandler(handlerAttr(el)));
         expect(handlers).toEqual([
-            [[QUOTE_ID, 'purchase']], [[QUOTE_ID, 'purchase']], [[QUOTE_ID, 'purchase']]
+            [[QUOTE_ID, 'purchase']], [[QUOTE_ID, 'purchase']]
         ]);
-        expect(list.querySelector('input[inputmode="decimal"]').id).toBe(`payment_${QUOTE_ID}`);
+    });
+
+    test('the Receive or clear sheet (D-109) escapes the party, bill number and ids', async () => {
+        AppState.currentDueFilter = 'purchase';
+        AppState.purchaseHistory = [maliciousBill({ total: 100, payment: { online: 0, cash: 0, due: 100 } })];
+        const box = document.createElement('div');
+        document.body.appendChild(box);
+        jest.spyOn(UIManager, 'showModalWithHtml').mockImplementation(async (html) => { box.innerHTML = html; return false; });
+        await OutstandingManager.clearBill(QUOTE_ID, 'purchase');
+        assertNoInjection(box);
+        expect(box.textContent).toContain(IMG);
+        UIManager.showModalWithHtml.mockRestore();
     });
 });
 

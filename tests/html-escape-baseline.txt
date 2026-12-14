@@ -144,10 +144,13 @@ www/js/modules/money.js: x.elId ? ` id="${x.elId}"` : '' ← x.elId
 www/js/modules/money.js: x.id
 www/js/modules/money.js: x.id
 www/js/modules/outstanding.js: Helpers.formatDate(transaction.date)
+www/js/modules/outstanding.js: body
 www/js/modules/outstanding.js: chaseFirst(aging.parties) (markup via map(p => ` <li class="row aging-b${p.bucket}"><button type="button" class="aging-chase-tap" data-onclick="${esc(chaseTap(p))}"><span class="row-) .bucket)
 www/js/modules/outstanding.js: disclosureHtml({ key: 'dues-chase', id: 'dueChase', line: true, title: tt('ui.outstanding.who_to_chase', { count: chase.length }), summary: 
 www/js/modules/outstanding.js: i
 www/js/modules/outstanding.js: i
+www/js/modules/outstanding.js: name
+www/js/modules/outstanding.js: oldest
 www/js/modules/outstanding.js: p.bucket
 www/js/modules/outstanding.js: p.bucket
 www/js/modules/outstanding.js: p.bucket

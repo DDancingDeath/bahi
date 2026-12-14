@@ -370,3 +370,17 @@ export function settleDueUpdate(fresh, method, entry, tolerance = 0.01, confirme
     const { update } = /** @type {{ok: true, update: Rec, due: number}} */ (duePaymentUpdate(fresh, parts, { ...entry, amount: due, ...parts }, tolerance));
     return { amount: due, update };
 }
+
+/**
+ * DUE-WRITEOFF-ALL (D-109): what a person's write-off does with one due as the server has it now.
+ * 'none': nothing is due (paid or written off meanwhile), skipped; 'changed': more than the due shown
+ * (an edit meanwhile), the write-off stops; 'write': written off whole, as one Write off.
+ * @param {number} due - the due on the server now
+ * @param {number} shown - the due the user saw and confirmed
+ * @param {number} [tolerance]
+ * @returns {'none'|'changed'|'write'}
+ */
+export function writeOffStep(due, shown, tolerance = 0.01) {
+    if (!(due > tolerance)) return 'none';
+    return due > round2(shown) + tolerance ? 'changed' : 'write';
+}

@@ -1,4 +1,4 @@
-/** Due-screen steps shared by the payment specs: a credit sale, its Due row, a payment typed and recorded. */
+/** Due-screen steps shared by the payment specs: a credit sale, its Due row, a payment typed and recorded in its Receive or clear sheet (D-109). */
 const { expect, showTab, expectToast, confirmModalIfOpen, clickAfterTyping } = require('./app');
 const { listDocs } = require('./emulator');
 
@@ -21,22 +21,32 @@ async function creditSale(page, customer) {
     return (await listDocs('dev_retailSales')).find(d => d.customerName === customer);
 }
 
+/** The bill card's "Receive or clear" button on Dues (D-109). */
+const billButton = (id) => `#dueList [data-clear-open][data-onclick*="'${id}'"]`;
+
 async function openDueRow(page, id) {
     await showTab(page, 'due');
     await page.click('#due .filter-sale');
-    await page.waitForFunction((billId) => !!document.getElementById(`payment_${billId}`), id, { timeout: 30000 });
+    await page.waitForFunction((sel) => !!document.querySelector(sel), billButton(id), { timeout: 30000 });
 }
 
-/** Types the amount and presses Record in one go (rows redraw whenever the bill lists change). */
+/**
+ * Opens a bill's Receive or clear sheet from its card (folded under the party rows, U-19, so pressed from script;
+ * rows redraw whenever the bill lists change, the sheet does not).
+ */
+async function openBillSheet(page, id) {
+    await page.waitForFunction((sel) => !!document.querySelector(sel), billButton(id), { timeout: 30000 });
+    await page.evaluate((sel) => document.querySelector(sel).click(), billButton(id));
+    await expect(page.locator('#modalMessage .due-clear')).toBeVisible();
+}
+
+/** Receive payment on one bill: the amount in cash, recorded. */
 async function record(page, id, amount) {
     await page.evaluate(() => { document.getElementById('toast').textContent = ''; });
-    await page.waitForFunction((billId) => !!document.getElementById(`payment_${billId}`), id, { timeout: 30000 });
-    await page.evaluate(({ billId, value }) => {
-        const el = document.getElementById(`payment_${billId}`);
-        el.value = String(value);
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.parentElement.querySelector('button[data-record-payment]').click();
-    }, { billId: id, value: amount });
+    await openBillSheet(page, id);
+    await page.fill('#ppAmount', String(amount));
+    await page.check('#modalMessage input[name="partyPayMethod"][value="cash"]');
+    await page.click('#modalConfirm');
 }
 
-module.exports = { creditSale, openDueRow, record };
+module.exports = { creditSale, openDueRow, openBillSheet, record, billButton };

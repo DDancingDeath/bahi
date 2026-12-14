@@ -5,6 +5,7 @@
  */
 const { test, expect, login, showTab, expectToast, confirmModalIfOpen, clickAfterTyping } = require('./support/app');
 const { listDocs, getDoc, deleteAll } = require('./support/emulator');
+const { openDueRow, record } = require('./support/due');
 
 test('bill → History → due payment → cash close', async ({ page, problems }, testInfo) => {
     await deleteAll('dev_cashManagement');
@@ -40,19 +41,9 @@ test('bill → History → due payment → cash close', async ({ page, problems 
     await expect(page.locator('#historyList')).toContainText(customer);
 
     // ---- 3. record part of the due on Outstanding ----
-    await showTab(page, 'due');
-    await page.click('#due .filter-sale');
-    const input = page.locator(`[id="payment_${sale.id}"]`);
-    // Folded under the party rows (U-19); recorded below without needing it on screen
-    await expect(input).toBeAttached();
-    // Outstanding redraws its rows (empty inputs) whenever the bill lists update, at any moment after it
-    // opens: type the amount and press Record in one go so no redraw can come in between.
-    await page.evaluate((id) => {
-        const el = document.getElementById(`payment_${id}`);
-        el.value = '160';
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.parentElement.querySelector('button[data-record-payment]').click();
-    }, sale.id);
+    // The bill's Receive or clear sheet (D-109): folded under the party rows (U-19), opened from its card
+    await openDueRow(page, sale.id);
+    await record(page, sale.id, 160);
     await expectToast(page, /Payment of ₹160 recorded/);
     const paid = await getDoc('dev_retailSales', sale._id);
     expect(paid.payment).toMatchObject({ cash: 160, due: 200 });

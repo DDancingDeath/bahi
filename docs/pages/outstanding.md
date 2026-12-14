@@ -23,16 +23,31 @@ same amount entered again on that bill is never recorded twice (after 10 minutes
 whether it is another payment). If another phone recorded a
 payment on the bill at the same moment, this one is not recorded: the message shows the due now.
 
-A due that will never come is taken off with **Write off as bad debt** (on bills to receive), with a
-reason: the bill shows it as written off, the customer's statement keeps it, and Money counts it as a
-bad debt that lowers the profit (M5). A due never just disappears: it goes down only by a payment, a
-write-off or a recorded bill edit, for the owner too (owner decision, 8 Nov 2026).
+**Receive or clear (one sheet, owner decision 14 Dec 2026).** Each party row and each bill has one **Receive or
+clear** button (**Pay or clear** on Purchases). Both open the same sheet: the person and their total due (or the
+bill with its total, what was received and its due) at the top, then three choices:
+
+- **Receive payment** (**Pay** on Purchases): the amount, **Full ₹X**, all in cash, all online, or part cash part
+  online. For a person the amount fills the oldest bills first and each bill's part can be changed (DUE-FIFO); for a
+  bill it is that bill's payment, as before (DUE-CHECK).
+- **Mark as cleared**: received in cash, received online, or written off (a reason is needed), as before; for a person
+  it clears all their listed dues in one go.
+- **Write off as loss** (dues to receive only, not on Purchases): for a person, every open due of theirs on the list
+  shown (bills, old-app openings and dues added on Dues) at once; for a bill, that bill (DUE-WRITEOFF-ALL). The
+  reason is filled in as "Not paid for a long time": change it or leave it (emptied, it is kept). The red button says
+  the amount: **Write off ₹X**. Each due gets its own write-off on its bill: the person leaves Dues, their statement
+  keeps each due as written off, and Money counts them under Dues written off, a loss that lowers the profit (M5; an
+  old-app opening written off is not counted there, as before). If they cannot all be saved at once (more than 200
+  dues), the message says how many were written off: do it again for the rest.
+
+A due never just disappears: it goes down only by a payment, a write-off or a recorded bill edit, for the owner too
+(owner decision, 8 Nov 2026).
 
 **Add a due (＋).** The ＋ at the end of the search row adds a due that has no bill: an advance given to a supplier or a farmer, money someone took from the shop, money the shop owes someone, or a balance carried over. The sheet asks for the **name** (the names on the bills come up as you type, or type a new one), **They owe us** (chosen at first) or **We owe them**, the **amount** in whole ₹, the **date** (today; an earlier day as for a bill), an optional **note**, and how the money moved: **Cash**, **Online** or **No money moved**.
 
 - They owe us is on Sales (All and Retail) with a **Due added** tag, also for a supplier; We owe them is on Purchases. Its age counts from its date; reminders, the party ledger (with its note), Receive / Pay, Record payment, Mark as cleared and Write off work on it as on a bill (DUE-ADD).
 - Cash leaves (they owe us) or enters (we owe them) the cash drawer that day; Online leaves or enters the bank. Both count in Today's cash and online and in Money in and out, never as income, an expense or profit; net worth stays the same. No money moved changes no money figure (DUE-ADD-MONEY).
-- **Due added** (or Change, under Receive or clear) opens it to change the amount, the date or the note, or to **Delete** it (no reason asked; not while payments are recorded on it). Who may: as for a bill edit. Each add, change and delete is in the audit log (DUE-ADD-EDIT).
+- **Due added** (or **Change**, next to Receive or clear) opens it to change the amount, the date or the note, or to **Delete** it (no reason asked; not while payments are recorded on it). Who may: as for a bill edit. Each add, change and delete is in the audit log (DUE-ADD-EDIT).
 - On the supplier's next purchase bill, **Adjust ₹X advance** settles the bill's due against it (see Billing, DUE-ADJUST).
 
 Added dues are not listed in History (it lists bills); Today › Dues today shows the day's under **Added today**.

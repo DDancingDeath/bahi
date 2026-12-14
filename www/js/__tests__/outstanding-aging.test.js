@@ -20,6 +20,7 @@ import { MENU } from '../ui/menus.js';
 import { AppState } from '../utils/state.js';
 import fs from 'fs';
 import path from 'path';
+import { answerDueSheet } from '../../../tests/fixtures/due-sheet.js';
 
 const DUE_TEMPLATE = fs.readFileSync(path.join(__dirname, '../../templates/due.html'), 'utf8');
 
@@ -295,14 +296,13 @@ describe('#46/#77 Outstanding panel', () => {
         expect(document.querySelector('#dueList .no-results-message')).toBeNull();
     });
 
-    test('F19: the bills are rows in one panel, with the Received label first in the Cash / Online line', () => {
+    test('F19: the bills are rows in one panel, each with one Receive or clear button (D-109)', () => {
         OutstandingManager.renderDue();
         const panels = document.querySelectorAll('#dueList > .panel.due-bills');
         expect(panels).toHaveLength(1);
         expect([...panels[0].children].map(el => el.matches('.due-bill[data-history-item]'))).toEqual([true, true]);
-        const pay = panels[0].querySelector('.due-bill-pay');
-        expect([...pay.children].map(el => el.tagName)).toEqual(['LABEL', 'INPUT', 'INPUT', 'BUTTON']);
-        expect(pay.firstElementChild.textContent).toBe('Received');
+        expect([...panels[0].querySelectorAll('.due-bill-actions > button')].map(b => b.textContent.trim())).toEqual(['Receive or clear', 'Receive or clear']);
+        expect(panels[0].querySelector('input')).toBeNull();
     });
 
     test('payables show no Remind button and no chase list', () => {
@@ -362,7 +362,7 @@ describe('#125 wholesale dues on Outstanding (All / Retail / Wholesale)', () => 
         AppState.purchaseHistory = [];
         AppState.currentDueFilter = 'purchase';
     });
-    const ids = () => [...document.querySelectorAll('#dueList [data-history-item]')].map(el => el.querySelector('input[inputmode="decimal"]').id.replace(/^(due)?[pP]ayment_/, '')).sort();
+    const ids = () => [...document.querySelectorAll('#dueList [data-history-item]')].map(el => el.querySelector('[data-clear-open]').getAttribute('data-onclick').match(/clearBill\('([^']+)'/)[1]).sort();
     const total = () => document.querySelector('#dueAging .aging-total').textContent;
     const active = () => [...document.querySelectorAll('#due .due-seg > .active, #dueSaleKinds > .active')].map(b => b.dataset.dueKind || b.className.match(/filter-(purchase|sale)/)[1]);
 
@@ -444,33 +444,40 @@ describe('#125 wholesale dues on Outstanding (All / Retail / Wholesale)', () => 
 
     test('a wholesale bill on Outstanding records its payment, clears and opens as a wholesale bill', async () => {
         OutstandingManager.filterDue('sale');
-        // its own input ids: the Wholesale page lists the same bill with payment_w2
-        expect(document.getElementById('payment_w2')).toBeNull();
-        const row = document.getElementById('duePayment_w2').closest('[data-history-item]');
-        expect(row.querySelector('#duePaymentOnline_w2')).not.toBeNull();
+        const row = [...document.querySelectorAll('#dueList [data-history-item]')].find(r => r.textContent.includes('W2'));
+        expect(row.querySelector('[data-clear-open]').getAttribute('data-onclick')).toBe("outstanding.clearBill('w2', 'wholesale')");
         const record = jest.spyOn(OutstandingManager, 'recordDuePayment').mockResolvedValue(true);
-        document.body.insertAdjacentHTML('beforeend', '<div id="salesOutstandingList"><input id="payment_w2" value="7"></div>');
-        row.querySelector('#duePayment_w2').value = '100';
-        row.querySelector('#duePaymentOnline_w2').value = '50';
-        await OutstandingManager.recordPayment('w2', 'wholesale');
-        expect(record).toHaveBeenCalledWith(expect.objectContaining({ billType: 'wholesale', billId: 'w2', cash: 100, online: 50 }));
-        expect(document.querySelector('#salesOutstandingList #payment_w2').value).toBe('7');
-        expect(row.querySelector('[data-record-payment]').getAttribute('data-onclick')).toContain("recordPayment('w2', 'wholesale')");
-        expect(row.querySelector('[data-mark-cleared]').getAttribute('data-onclick')).toContain("markAsCleared('w2', 'wholesale')");
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'receive', amount: 150, method: 'split', cash: 100 });
+        await OutstandingManager.clearBill('w2', 'wholesale');
+        expect(record).toHaveBeenCalledWith({ billType: 'wholesale', billId: 'w2', cash: 100, online: 50 });
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'clear', clearMethod: 'online' });
+        await OutstandingManager.clearBill('w2', 'wholesale');
+        expect(record).toHaveBeenLastCalledWith(expect.objectContaining({ billType: 'wholesale', billId: 'w2', cash: 0, online: 600, clear: true }));
         window.app = { wholesaleSales: { reprintSaleById: jest.fn() } };
         await OutstandingManager.showDetails('w2', 'wholesale');
         expect(window.app.wholesaleSales.reprintSaleById).toHaveBeenCalledWith('w2');
         delete window.app;
     });
 
-    test('party rows: Receive payment on one list\'s bills; a party with both kinds pays on Retail or Wholesale', () => {
+    test('party rows: one Receive or clear for each; receive and clear work on one list\'s bills, so a party with both kinds picks Retail or Wholesale (D-109)', async () => {
         OutstandingManager.filterDue('sale');
         const btn = (name) => [...document.querySelectorAll('#dueAgingParties .aging-party')]
             .find(r => r.querySelector('.aging-party-name').textContent.trim().toLowerCase().startsWith(name))?.querySelector('[data-party-pay]');
-        expect(btn('gupta')).toBeNull();
-        expect(document.getElementById('dueAgingParties').textContent).toContain('Receive payment on Retail or Wholesale');
+        expect(btn('gupta').textContent).toBe('Receive or clear');
+        expect(btn('gupta').getAttribute('data-onclick')).toBe("outstanding.clearParty('gupta', '')");
         expect(btn('hotel raj').getAttribute('data-onclick')).toContain("'wholesale')");
         expect(btn('sita').getAttribute('data-onclick')).toContain("'retail')");
+        let seen = null;
+        answerDueSheet(UIManager, OutstandingManager, { ok: false, seen: (x) => { seen = x; } });
+        await OutstandingManager.clearParty('gupta', '');
+        expect(document.querySelector('[data-clear-panel="receive"]').textContent).toContain('pick Retail or Wholesale above');
+        expect(document.querySelector('#ppAmount')).toBeNull();
+        expect(seen.opts.validate()).toBe(false);
+        // Write off takes both
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'writeOff', ok: false, seen: (x) => { seen = x; } });
+        await OutstandingManager.clearParty('gupta', '');
+        expect(seen.opts.validate()).toBe(true);
+        expect(document.querySelectorAll('.due-wo-more tbody tr')).toHaveLength(2);
         OutstandingManager.filterDue('wholesale');
         expect(btn('gupta').getAttribute('data-onclick')).toContain("'wholesale')");
     });

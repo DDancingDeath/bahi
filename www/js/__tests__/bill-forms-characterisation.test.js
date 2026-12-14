@@ -25,6 +25,7 @@ import { AppState } from '../utils/state.js';
 import { buildDraftShareText } from '../utils/bill-share.js';
 import { sampleItems } from '../../../tests/fixtures/sample-items.js';
 import { withCanonicalDue } from '../firebase/repos/bill-due.js';
+import { answerDueSheet } from '../../../tests/fixtures/due-sheet.js';
 
 /** The repository's part of a new bill's save: no legacy dueAmount (repos/bill-due.js). */
 const asSaved = (b) => withCanonicalDue(b);
@@ -585,17 +586,22 @@ describe('wholesale sale form', () => {
         ];
         beforeEach(() => { AppState.salesHistory = JSON.parse(JSON.stringify(SALES)); });
 
-        test('Outstanding › Wholesale: total, received and due of each open bill', async () => {
+        test('Outstanding › Wholesale: each open bill\'s due; its total, received and due in its Receive or clear sheet (D-109)', async () => {
             const { OutstandingManager } = await import('../modules/outstanding.js');
             OutstandingManager.filterDue('wholesale');
             const cards = [...$('dueList').querySelectorAll('[data-history-item]')].map(c => c.textContent.replace(/\s+/g, ' ').trim());
             expect(cards).toHaveLength(2);
             expect(cards[0]).toContain('Due ₹500');
-            expect(cards[0]).toMatch(/Total to receive ₹1,001 .*Received ₹500 .*Due ₹500/);
+            expect(cards[0]).toContain('Receive or clear');
             expect(cards[1]).toContain('Due ₹2,000');
             expect(cards[1]).toContain('₹3,501');
             expect(cards[1]).toContain('₹1,500');
-            expect(cards[1]).toMatch(/Total to receive ₹2,000 .*Received ₹0 .*Due ₹2,000/);
+            const heads = [];
+            answerDueSheet(UIManager, OutstandingManager, { ok: false, seen: () => heads.push(document.querySelector('.due-clear-head').textContent.replace(/\s+/g, ' ').trim()) });
+            await OutstandingManager.clearBill('w1', 'wholesale');
+            await OutstandingManager.clearBill('opening-x', 'wholesale');
+            expect(heads[0]).toMatch(/Total to receive ₹1,001 · Received ₹500 · Due ₹500.25/);
+            expect(heads[1]).toMatch(/Total to receive ₹2,000 · Received ₹0 · Due ₹2,000/);
         });
 
         test('recent sales leave the opening record out; the form figures ignore the history', async () => {
@@ -610,29 +616,25 @@ describe('wholesale sale form', () => {
             const apply = jest.fn();
             const { OutstandingManager } = await import('../modules/outstanding.js');
             OutstandingManager.filterDue('wholesale');
-            const pay = (id, v) => setVal(OutstandingManager.paymentInputIds(id, 'wholesale').cash, v);
-            const record = (id) => OutstandingManager.recordPayment(id, 'wholesale');
-            // The Due screen's payment path (D-1): the amount comes as { cash, online }
+            // The bill card's Receive or clear sheet (D-109), saved by the Due screen's payment path (D-1): { cash, online }
+            const receive = (id, amount) => {
+                answerDueSheet(UIManager, OutstandingManager, { choice: 'receive', amount, method: 'cash' });
+                return OutstandingManager.clearBill(id, 'wholesale');
+            };
             jest.spyOn(OutstandingManager, 'applyPaymentTransaction').mockImplementation(async (kind, sale, amount) => { apply(amount.cash); return {}; });
-            pay('w1', 0);
-            await record('w1');
+            await receive('w1', 0);
             expect(toast).toHaveBeenLastCalledWith('Please enter a valid payment amount');
-            pay('w1', -5);
-            await record('w1');
+            await receive('w1', -5);
             expect(toast).toHaveBeenLastCalledWith('Please enter a valid payment amount');
-            pay('w1', 501);
-            await record('w1');
+            await receive('w1', 501);
             expect(toast).toHaveBeenLastCalledWith('Payment is more than the due');
             // #129: an amount that is not the due is saved in whole rupees (500.27 was refused as above the due)
-            pay('w1', 500.27);
-            await record('w1');
+            await receive('w1', 500.27);
             expect(apply).toHaveBeenLastCalledWith(500);
             // The exact due of a bill saved with paise (₹500.25, within a paisa) pays it off: only its paise remainder carries paise
-            pay('w1', 500.26);
-            await record('w1');
+            await receive('w1', 500.26);
             expect(apply).toHaveBeenLastCalledWith(500.25);
-            pay('opening-x', 2000.004);
-            await record('opening-x');
+            await receive('opening-x', 2000.004);
             expect(apply).toHaveBeenLastCalledWith(2000);
         });
     });
