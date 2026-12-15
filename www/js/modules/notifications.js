@@ -379,11 +379,13 @@ const NotificationsManager = {
     },
 
     /** @private */
-    applyLocalRead(ids) {
+    applyLocalRead(ids, { all = false } = {}) {
         const set = new Set(ids);
         this.panelItems.forEach(n => { if (set.has(n.id)) n.readNow = true; });
         this.unread = this.unread.filter(n => !set.has(n.id));
         this.renderBadge();
+        // Read ones leave the phone's status bar; the others stay (D-111). Never rejects.
+        void PhoneNotify.clearDelivered(ids, { all });
     },
 
     /**
@@ -396,7 +398,7 @@ const NotificationsManager = {
         this.markRentSeen(this.localItems());
         this.rentNew = new Set();
         const ids = idsToMarkRead('all', [...this.unread, ...this.panelItems.filter(n => !n.readNow)]);
-        this.applyLocalRead(ids);
+        this.applyLocalRead(ids, { all: true });
         this.panelItems.forEach(n => { n.read = true; });
         this.renderPanel();
         if (this.shop !== false) FirebaseService.markAllNotificationsRead(this.uid)

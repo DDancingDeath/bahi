@@ -4,6 +4,7 @@
  */
 import PushCore from '../../push-sender/Core.js';
 import { describeNotification } from '../../www/js/utils/notification-format.js';
+import { bellTag } from '../../www/js/utils/phone-reminders.js';
 
 const P = 'bahi-happa';
 const ROOT = `projects/${P}/databases/(default)/documents`;
@@ -77,7 +78,7 @@ describe('who gets what', () => {
         expect(PushCore.wants({ ...on, token: '' }, 'rate_change')).toBe(false);
     });
 
-    test('one message per device; several notifications → "Bahi: 2 new"; pushed or read docs skipped', () => {
+    test('each notification its own message, tag and time, sent oldest first so the newest is on top (D-111); pushed or read docs skipped', () => {
         const docs = [
             notif('a_u1', rate),
             notif('b_u1', { ...rate, type: 'item_edit', action: 'added', timestamp: '2026-11-23T06:00:00Z' }),
@@ -92,15 +93,43 @@ describe('who gets what', () => {
             u2: [device('u2', 'h4', { token: 'X', platform: 'android', on: false, lang: 'en', kinds: {} })]
         };
         const sends = PushCore.planSends(docs, devices, P);
-        expect(sends).toHaveLength(2);
-        const android = sends[0].body.message;
-        expect(android.notification).toEqual({ title: 'Bahi: 2 नई', body: 'नया आइटम जोड़ा गया: गेहूं — Ram' });
-        expect(android.android.notification).toEqual({ channel_id: 'bahi', icon: 'ic_stat_bahi', color: '#89B284', tag: 'happa-bell' });
+        expect(sends.map(s => [s.body.message.token, s.docNames.map(PushCore.docIdOf)])).toEqual([['A', ['a_u1']], ['A', ['b_u1']], ['W', ['a_u1']]]);
+        const [android, item] = sends.map(s => s.body.message);
+        expect(item.notification).toEqual({ title: 'Bahi', body: 'नया आइटम जोड़ा गया: गेहूं — Ram' });
+        expect(item.android.notification).toEqual({ channel_id: 'bahi', icon: 'ic_stat_bahi', color: '#89B284', tag: 'happa-b_u1', event_time: '2026-11-23T06:00:00.000Z' });
+        expect(android.android.notification.tag).toBe('happa-a_u1');
         expect(android.data).toEqual({ route: 'bell' });
-        const web = sends[1].body.message;
+        const web = sends[2].body.message;
         expect(web.notification).toBeUndefined();
-        expect(web.data).toEqual({ route: 'bell', title: 'Bahi', body: 'Wheat: Retail rate ₹24.50 → ₹2,400 — Ram', tag: 'happa-bell' });
-        expect(PushCore.planSends(docs, devices, 'bahi-happa-dev')[1].body.message.data.title).toBe('Bahi Dev');
+        expect(web.data).toEqual({ route: 'bell', title: 'Bahi', body: 'Wheat: Retail rate ₹24.50 → ₹2,400 — Ram', tag: 'happa-a_u1' });
+        expect(PushCore.planSends(docs, devices, 'bahi-happa-dev')[2].body.message.data.title).toBe('Bahi Dev');
+        // the same doc always gets the same tag, the app's own notification of it too
+        expect(PushCore.planSends([docs[0]], devices, P)[0].body.message.android.notification.tag).toBe('happa-a_u1');
+        expect(PushCore.tagOf('cash-open-cash_2026-12-14_u1')).toBe(bellTag('cash-open-cash_2026-12-14_u1'));
+        expect(PushCore.tagOf('a b/c')).toBe(bellTag('a b/c'));
+    });
+
+    test('beyond MAX_EACH the newest go one by one and the rest as one "Bahi: N more" that opens the bell', () => {
+        const many = Array.from({ length: 8 }, (_, i) => notif(`r${i}_u1`, { ...rate, timestamp: `2026-11-23T0${i}:00:00Z` }));
+        const devices = { u1: [device('u1', 'h1', { token: 'A', platform: 'android', on: true, lang: 'en', kinds: {} })] };
+        const sends = PushCore.planSends(many, devices, P);
+        expect(PushCore.MAX_EACH).toBe(5);
+        expect(sends).toHaveLength(5);
+        const more = sends[0];
+        expect(sends.slice(1).map(s => s.body.message.android.notification.tag)).toEqual(['happa-r4_u1', 'happa-r5_u1', 'happa-r6_u1', 'happa-r7_u1']);
+        expect(more.body.message.android.notification.event_time).toBe('2026-11-23T03:00:00.000Z');
+        expect(more.body.message.notification.title).toBe('Bahi: 4 more');
+        expect(more.body.message.android.notification.tag).toBe('happa-bell');
+        expect(more.body.message.data).toEqual({ route: 'bell' });
+        expect(more.docNames.map(PushCore.docIdOf)).toEqual(['r3_u1', 'r2_u1', 'r1_u1', 'r0_u1']);
+        expect(PushCore.planSends(many, { u1: [device('u1', 'h1', { token: 'A', platform: 'web', on: true, lang: 'hi', kinds: {} })] }, P)[0]
+            .body.message.data.title).toBe('Bahi: 4 और');
+    });
+
+    test('cash opened / closed: a tap opens Today › Cash', () => {
+        expect(PushCore.routeOf({ type: 'cash_open' })).toBe('cash');
+        expect(PushCore.routeOf({ type: 'cash_close' })).toBe('cash');
+        expect(PushCore.routeOf({ type: 'rate_change' })).toBe('bell');
     });
 
     test('bills due (RB-13): its own switch; one opens Recurring bills at that bill, several the bell', () => {
@@ -116,6 +145,7 @@ describe('who gets what', () => {
         expect(web.body.message.data).toMatchObject({ route: 'recurring:b1', body: 'Electricity (shop): समय निकला · ₹3,700' });
         const both = PushCore.planSends([notif('rb_u1', bill), notif('a_u1', rate)], devices, P);
         expect(both[0].body.message.data).toEqual({ route: 'bell' });
+        expect(both[1].body.message.data).toEqual({ route: 'recurring:b1' });
         expect(PushCore.routeOf({ ...bill, billId: '../x' })).toBe('bell');
     });
 

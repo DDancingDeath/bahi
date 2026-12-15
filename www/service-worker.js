@@ -3,7 +3,7 @@
  * Provides offline functionality and caching
  */
 
-const CACHE_NAME = 'happa-v893';
+const CACHE_NAME = 'happa-v894';
 // Generated/verified by scripts/check-sw-assets.js (npm run check:sw).
 // Every entry must exist: a 404 here used to make the whole precache fail.
 const STATIC_ASSETS = [
@@ -464,8 +464,8 @@ self.addEventListener('message', (event) => {
 
 /**
  * Push while the app is closed (docs/notifications.md, stage 2): a data message from the push sender.
- * Shown unless the app is on screen (then the bell and its toast tell); the tag merges it with the
- * app's own bell notification.
+ * Shown unless the app is on screen (then the bell and its toast tell). Its tag is its own (`happa-<doc
+ * id>`, D-111), so notifications stack and it merges only with the app's own notification of the same doc.
  */
 self.addEventListener('push', (event) => {
     let payload = {};

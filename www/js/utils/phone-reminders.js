@@ -32,6 +32,35 @@ export const NOTIFY_IDS = Object.freeze({
 });
 export const REMINDER_FIRST = 2000;
 export const REMINDER_LAST = 2899;
+/**
+ * Each bell notification has its own status-bar entry (D-108), so they stack: an id worked out from the
+ * notification doc id, 10000 and up (clear of the bell summary 1001, the reminders 2000–2899 and the tests
+ * 2901 / 2902), and the same tag as its push (push-sender/Core.js `tagOf`), so a browser merges the two.
+ */
+export const BELL_ID_FIRST = 10000;
+const BELL_ID_SPAN = 2000000000;
+/** At most this many bell notifications are shown one by one at a time; beyond it the rest go in one "N more". */
+export const BELL_EACH_MAX = 5;
+
+/**
+ * @param {string} docId - the notification doc id
+ * @returns {number} a stable Android notification id (FNV-1a), BELL_ID_FIRST up to 2^31 - 1
+ */
+export function bellNotifyId(docId) {
+    const s = String(docId || '');
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return BELL_ID_FIRST + (h % BELL_ID_SPAN);
+}
+
+/**
+ * @param {string} docId - the notification doc id
+ * @returns {string} its tag, as the push sender gives it
+ */
+export const bellTag = (docId) => `happa-${String(docId || '').replace(/[^\w-]/g, '_').slice(0, 120)}`;
 const RENT_MAX = 5;
 /**
  * A time of day as the time field gives it ('HH:MM', 24 h).
