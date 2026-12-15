@@ -6,6 +6,15 @@
       "androidVersionCode": 1,
       "notes": {
         "en": [
+          "Phone notifications stack: each one stays until you read it, and tapping one opens its own page. Cash opened / closed opens Today › Cash.",
+          "Dues: ＋ Add due at the top, for an advance or money someone owes, or money the shop owes them; choose Cash, Online or No money moved.",
+          "Purchase bill: an Adjust advance tick when that person has an advance; ticked, the bill's due comes off the advance.",
+          "Today › Dues today: a new Added today list.",
+          "Dues › Add due: a simpler form, with no preview line under the note.",
+          "Dues › Add due: the Name box works like Billing's Customer, with the same suggestions and 📇 contacts.",
+          "Labour: the estimated pay is the labour deducted on bills plus the light packets' kg ÷ package weight × rate.",
+          "Dues: one Receive or clear button (Pay or clear on Purchases) for a person or a bill, with two tabs: Record payment, and Clear due (received in cash, received online, or not received: write off as loss).",
+          "Dues: clear or write off all of a person's dues in one go; for a whole person this is for the owner and managers only.",
           "Notifications: when a member opens or closes the cash drawer or saves a big bill, the owner and managers now get a notification. Each person has their own Big bills switch in Settings › Notifications.",
           "Once a day each phone checks it is still set up for notifications, and sets itself up again if not.",
           "Editing a bill: the reason is optional.",
@@ -81,6 +90,15 @@
           "Many smaller fixes across the app."
         ],
         "hi": [
+          "फ़ोन की सूचनाएँ अब एक के नीचे एक रहती हैं: हर सूचना पढ़ने तक रहती है, और दबाने पर उसी का पेज खुलता है। गल्ला खुला / बंद हुआ दबाने पर आज › नकद खुलता है।",
+          "बकाया: ऊपर ＋ बकाया जोड़ें, एडवांस या किसी पर बाकी रकम के लिए, या दुकान पर उनकी रकम; नकद, ऑनलाइन या कोई पैसा नहीं चला चुनें।",
+          "ख़रीद बिल: जिसका एडवांस बाकी हो उसके बिल पर \"एडवांस काटें\" का निशान; लगाने पर बिल का बकाया एडवांस से कटता है।",
+          "आज › आज का बकाया: नई सूची \"आज जोड़े गए\"।",
+          "बकाया › बकाया जोड़ें: आसान फ़ॉर्म, नोट के नीचे अब कोई झलक वाली लाइन नहीं।",
+          "बकाया › बकाया जोड़ें: नाम का डिब्बा बिलिंग के ग्राहक जैसा, वही सुझाव और 📇 संपर्क।",
+          "मज़दूरी: अनुमानित मज़दूरी = बिलों पर काटी गई मज़दूरी + हल्की बोरियों का kg ÷ बोरी का वज़न × दर।",
+          "बकाया: किसी व्यक्ति या बिल के लिए एक ही बटन \"पैसा लें या चुकता करें\" (ख़रीद में \"भुगतान करें या चुकता करें\"), दो टैब के साथ: भुगतान लिखें, और बकाया चुकता करें (नकद मिला, ऑनलाइन मिला, या नहीं मिला: नुकसान मानकर माफ़ करें)।",
+          "बकाया: किसी व्यक्ति का पूरा बकाया एक साथ चुकता करें या नुकसान मानकर माफ़ करें; पूरे व्यक्ति के लिए यह सिर्फ़ मालिक और मैनेजर कर सकते हैं।",
           "सूचनाएँ: कोई सदस्य गल्ला खोले या बंद करे या बड़ा बिल बनाए, तो अब मालिक और मैनेजर को सूचना मिलती है। सेटिंग › सूचनाएँ में हर व्यक्ति का अपना \"बड़े बिल\" बटन।",
           "हर फ़ोन दिन में एक बार जाँचता है कि वह सूचनाओं के लिए जुड़ा है, और न हो तो अपने-आप फिर से जुड़ जाता है।",
           "बिल बदलते समय कारण लिखना ज़रूरी नहीं।",
