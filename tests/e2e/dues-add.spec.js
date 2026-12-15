@@ -56,6 +56,11 @@ test('an advance added on Dues counts out of the drawer, shows on Today, and adj
     const suggestion = sheet.locator('#partySuggest-dues [role="option"]').filter({ hasText: party });
     await expect(suggestion).toContainText('owes ₹200');
     await shot(page, 'dues-add-name-suggest');
+    // Esc closes the list as on Billing; the sheet stays
+    await page.keyboard.press('Escape');
+    await expect(sheet.locator('#partySuggest-dues')).toBeHidden();
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('ArrowDown');
     await suggestion.click();
     await expect(sheet.locator('#addDueParty')).toHaveValue(party);
     await sheet.locator('[data-dismiss]').click();

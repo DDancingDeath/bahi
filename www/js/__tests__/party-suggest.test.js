@@ -323,6 +323,26 @@ describe('Dues › Add due Name: Billing\'s Customer field over the purchases an
         expect(list().hidden).toBe(true);
     });
 
+    test('Esc with the list open closes the list only, before the sheet\'s own Esc', () => {
+        const sheetEsc = jest.fn();
+        document.addEventListener('keydown', sheetEsc, true);
+        type('si');
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        document.removeEventListener('keydown', sheetEsc, true);
+        expect(list().hidden).toBe(true);
+        expect(sheetEsc).not.toHaveBeenCalled();
+        expect(input.value).toBe('si');
+    });
+
+    test('the read-only box of a changed due opens no list', () => {
+        input.value = 'Si';
+        input.readOnly = true;
+        input.focus();
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+        expect(list()?.hidden ?? true).toBe(true);
+        expect(showSuggestions('dues')).toEqual([]);
+    });
+
     test('a changed due keeps its name: no "Did you mean" on the read-only box', () => {
         input.value = 'Sita Dev';
         input.readOnly = true;

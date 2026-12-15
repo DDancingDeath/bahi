@@ -43,15 +43,15 @@ const listId = (kind) => `partySuggest-${kind}`;
 const hintId = (kind) => `partyHint-${kind}`;
 const inputOf = (kind) => /** @type {?HTMLInputElement} */ (document.getElementById(INPUT_OF[kind]));
 
+/** @type {?{lists: Array<*>, at: number, entries: Array<*>}} */
+let duesCache = null;
+
 function duesEntries() {
-    const purchases = AppState.purchaseHistory || [];
-    const sales = [...(AppState.retailSalesHistory || [])];
-    if (can(/** @type {string} */ (AppState.userRole), 'wholesale', AppState.settings?.roleAccess)) sales.push(...(AppState.salesHistory || []));
-    const stamp = `${purchases.length}|${purchases[0]?.id ?? ''}|${sales.length}|${sales[0]?.id ?? ''}|${sales[sales.length - 1]?.id ?? ''}`;
-    const hit = cache.get('dues');
-    if (hit && hit.bills === purchases && hit.stamp === stamp && Date.now() - hit.at < CACHE_MS) return hit.entries;
-    const entries = duesPartyEntries(purchases, sales);
-    cache.set('dues', { bills: purchases, stamp, at: Date.now(), entries });
+    const wholesale = can(/** @type {string} */ (AppState.userRole), 'wholesale', AppState.settings?.roleAccess);
+    const lists = [AppState.purchaseHistory, AppState.retailSalesHistory, wholesale ? AppState.salesHistory : null];
+    if (duesCache && duesCache.lists.every((l, i) => l === lists[i]) && Date.now() - duesCache.at < CACHE_MS) return duesCache.entries;
+    const entries = duesPartyEntries(lists[0] || [], [...(lists[1] || []), ...(lists[2] || [])]);
+    duesCache = { lists, at: Date.now(), entries };
     return entries;
 }
 
@@ -152,7 +152,7 @@ export function closeSuggestions(kind) {
  */
 export function showSuggestions(kind) {
     const input = inputOf(kind);
-    if (!input) return [];
+    if (!input || (kind === 'dues' && input.readOnly)) return [];
     const items = matchParties(entriesFor(kind, editingId.get(kind) ?? null), input.value, { limit: LIMIT });
     if (!items.length) {
         closeSuggestions(kind);
@@ -347,7 +347,9 @@ export function bindPartySuggest() {
     };
     document.addEventListener('input', typed);
     document.addEventListener('compositionend', typed);
-    document.addEventListener('keydown', onKeydown, true);
+    document.addEventListener('keydown', (e) => { if (KIND_OF[/** @type {HTMLElement} */ (e.target)?.id] !== 'dues') onKeydown(e); }, true);
+    // Add due sits in a sheet: its list takes Esc and Enter before the sheet's own keys (ui-manager, document capture)
+    window.addEventListener('keydown', (e) => { if (KIND_OF[/** @type {HTMLElement} */ (e.target)?.id] === 'dues') onKeydown(e); }, true);
     document.addEventListener('pointerdown', () => { pointerHeld = true; }, true);
     const release = () => {
         pointerHeld = false;
