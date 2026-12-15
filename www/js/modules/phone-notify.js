@@ -29,7 +29,7 @@ import { BigBillSetting } from '../ui/big-bill-setting.js';
 import { aadhatOn } from '../ui/person-areas.js';
 import {
     NOTIFY_PREFS_KEY, LEGACY_SYSTEM_KEY, NOTIFY_TYPES, NOTIFY_IDS, notifyPrefs, planReminders, planKey,
-    ownReminderIds, udhaarSummary, webTimers, inMs, isTimeText
+    ownReminderIds, udhaarSummary, webTimers, inMs, isTimeText, BELL_EACH_MAX, bellNotifyId, bellTag
 } from '../utils/phone-reminders.js';
 
 const CHANNEL_BELL = 'bahi';
@@ -390,24 +390,63 @@ export const PhoneNotify = {
     },
 
     /**
-     * New bell items (notifications.js): one status-bar notification when the app is not in
-     * front. Never for this person's own changes (they are never sent to them either).
+     * New bell items (notifications.js): each its own status-bar notification when the app is not in
+     * front, so they stack (D-111): its own id and tag from the doc id (the same tag as its push, so a
+     * browser merges the two); beyond BELL_EACH_MAX the rest go in one "N more". Never for this person's
+     * own changes (they are never sent to them either).
      */
     bell(fresh, uid) {
         if (!uid || uid !== this.uid || !this.prefs().on || this.foreground()) return false;
         if (isNative() && PushNotify.handlesBell(uid)) return false;
         const list = (fresh || []).filter(n => n && (n.type === TEST_TYPE || (n.byUid !== uid && n.createdBy !== uid)) && this.wants(n));
         if (!list.length) return false;
-        const d = describeNotification(list[0]);
         const name = APP_IDENTITY.appName || 'Bahi';
-        const title = list.length > 1 ? t('ui.notify.bell_many', { app: name, count: list.length }) : name;
-        const body = `${pickLang(d)}${d.who ? ` — ${d.who}` : ''}`;
-        const one = list.length === 1 ? d.target : null;
-        const route = one?.tab === 'day-cash' ? 'cash' : one?.tab === 'recurring' && one.billId ? `recurring:${one.billId}`
-            : one?.bill ? `bill:${one.bill.kind}:${one.bill.id}` : 'bell';
-        this.show({ id: NOTIFY_IDS.bell, title, body, route, tag: 'happa-bell' })
-            .catch(e => console.warn('Bell notification failed:', e?.message || e));
+        const text = (d) => `${pickLang(d)}${d.who ? ` — ${d.who}` : ''}`;
+        const each = list.length > BELL_EACH_MAX ? list.slice(0, BELL_EACH_MAX - 1) : list;
+        const rest = list.slice(each.length);
+        const failed = (e) => console.warn('Bell notification failed:', e?.message || e);
+        const notes = rest.length ? [{ id: NOTIFY_IDS.bell, tag: 'happa-bell', title: t('ui.notify.bell_more', { app: name, count: rest.length }),
+            body: text(describeNotification(rest[0])), route: 'bell' }] : [];
+        // Oldest first, one after another (the summary before them), so the newest is on top
+        each.slice().reverse().forEach(n => {
+            const d = describeNotification(n);
+            const one = d.target;
+            const route = one?.tab === 'day-cash' ? 'cash' : one?.tab === 'recurring' && one.billId ? `recurring:${one.billId}`
+                : one?.bill ? `bill:${one.bill.kind}:${one.bill.id}` : 'bell';
+            const own = n.id ? { id: bellNotifyId(n.id), tag: bellTag(n.id) } : { id: NOTIFY_IDS.bell, tag: 'happa-bell' };
+            notes.push({ ...own, title: name, body: text(d), route });
+        });
+        notes.reduce((chain, note) => chain.then(() => this.show(note)).catch(failed), Promise.resolve());
         return true;
+    },
+
+    /**
+     * Read in the bell (opened, tapped or Mark all read): those notifications leave the status bar, the
+     * app's own (its id) and the pushed one (its tag; Android shows a push with id 0). `all` also clears
+     * the "N more" summary. Never rejects.
+     * @param {string[]} ids - notification doc ids
+     * @param {{all?: boolean}} [opts]
+     */
+    async clearDelivered(ids, { all = false } = {}) {
+        const list = [...new Set((ids || []).filter(Boolean))];
+        if (!list.length && !all) return;
+        try {
+            const native = this.plugin();
+            if (native?.removeDeliveredNotifications) {
+                const notes = list.flatMap(id => [{ id: bellNotifyId(id) }, { id: 0, tag: bellTag(id) }]);
+                if (all) notes.push({ id: NOTIFY_IDS.bell }, { id: 0, tag: 'happa-bell' });
+                await native.removeDeliveredNotifications({ notifications: notes });
+                return;
+            }
+            if (isNative() || typeof navigator === 'undefined' || !navigator.serviceWorker) return;
+            const reg = await navigator.serviceWorker.getRegistration();
+            if (!reg?.getNotifications) return;
+            const tags = new Set(list.map(bellTag));
+            if (all) tags.add('happa-bell');
+            (await reg.getNotifications()).forEach(n => { if (tags.has(n.tag)) n.close(); });
+        } catch (e) {
+            console.warn('Clearing notifications failed:', e?.message || e);
+        }
     },
 
     /** A tap on a notification (or the browser's message about one): the page it is about. */

@@ -85,7 +85,8 @@ Help behind ⓘ: the page's ⓘ says how this platform delivers, each group's �
 Code: `js/modules/phone-notify.js` (plugin, browser, settings, taps), plan in
 `js/utils/phone-reminders.js` (pure, tested).
 
-- **Ids:** bell 1001 (each one replaces the last), test 2901 / 2902; reminders 2000–2899: Udhaar
+- **Ids:** each bell notification its own id from its doc id (`bellNotifyId`, 10000 and up, D-111), so they
+  stack; 1001 is only the "Bahi: N more" for the rest when more than 5 come at once; test 2901 / 2902; reminders 2000–2899: Udhaar
   2001, Rent 2010–2014, Backup 2020, To do 2100–2149 (soonest first).
 - **Rescheduling** happens when the app starts (after 8 s, once the data is in), when it goes to the
   background, when it comes back, on a change of To do reminders, of the rent / lease / pay
@@ -177,24 +178,31 @@ Bahi tab open. Still ₹0: no card, no Cloud Functions (they need the Blaze plan
     devices (`users/{uid}/devices`): only with Phone notifications on and that kind's own switch under
     "Updates from others" not off (`kinds`, a copy of `happa.notify`; `rate_change` → `rate`, `item_edit` → `item`,
     `role_change` → `role` (always on), `cash_open` → `cashOpen`, `cash_close` → `cashClose`, `bills_due` → `billsDue`, `big_bill` → `bigBill` (D-101); any
-    other type always goes; `test` needs only Phone notifications on). Several new ones for a phone go as one ("Bahi: 3 new").
+    other type always goes; `test` needs only Phone notifications on). Each notification is its own message with its own
+    tag `happa-<doc id>` (`tagOf`, D-111) and, on Android, `event_time` = its time; sent oldest first so the newest is on top; they stack in the status bar; when more than 5 are due for a
+    phone at once, the newest 4 go one by one and the rest as one "Bahi: N more" (tag `happa-bell`, opens the bell).
   - **Text:** the bell's own words in the phone's language (`push-sender/Core.js` `describe`, checked
     against `describeNotification` by `tests/push-sender/core.test.js`), then "— who". A tap goes to the bell, or for
-    a single `bills_due` to Recurring bills at that bill (`route` `recurring:<bill id>`, `routeOf`), a single `big_bill` to that bill (`bill:<purchase|retail|wholesale>:<bill id>`; rc26 and older ignore this route and just open the app).
+    a `bills_due` to Recurring bills at that bill (`route` `recurring:<bill id>`, `routeOf`), a `big_bill` to that bill (`bill:<purchase|retail|wholesale>:<bill id>`; rc26 and older ignore this route and just open the app), a `cash_open` / `cash_close` to Today › Cash (`cash`, D-111).
   - **Stale tokens:** FCM 404 / `UNREGISTERED` / `SENDER_ID_MISMATCH` / an invalid token → the device doc
     is deleted. A 429 / 5xx is tried once more.
 - **Android:** `@capacitor-firebase/messaging` 7.5.0 (the other `@capacitor-firebase` plugins are 7.5.0
   too) with the APK's `google-services.json`. The message is an FCM *notification* message on channel
-  `bahi`, icon `ic_stat_bahi`, colour `#89B284`, tag `happa-bell` (a new one replaces the last), so
+  `bahi`, icon `ic_stat_bahi`, colour `#89B284`, its own tag `happa-<doc id>` (D-111: they stack; one with the same tag replaces only
+  itself; FCM v1 has no group key, so Android bundles 4 or more from Bahi under its name by itself), so
   Android shows it itself with the app swiped away or after a restart. The manifest names `bahi` and
   `ic_stat_bahi` as defaults too. With the app on screen Android shows nothing (toast + badge as
   before). A tap opens the bell (`notificationActionPerformed`, also on a cold start). Once this phone
-  has a device doc, the app no longer shows its own bell notification 1001 in the background: the push
-  does, so one change never gives two.
+  has a device doc, the app no longer shows its own bell notifications in the background: the push
+  does, so one change never gives two. Swiping one away leaves the others. Reading one in the bell (the inbox
+  opened, a row tapped, Mark all read) removes it from the status bar, the app's own (its id) and the push (its tag,
+  id 0) through `LocalNotifications.removeDeliveredNotifications`; Mark all read also removes "Bahi: N more"
+  (`PhoneNotify.clearDelivered`).
 - **Browser:** the Firebase messaging SDK (`vendor/firebase/10.7.1/firebase-messaging-compat.js`, loaded
   only when the project has a VAPID key) subscribes **our** service worker; the message is data only
-  and the service worker's `push` handler shows it (tag `happa-bell`, so it merges with the app's own
-  bell notification) unless a Bahi tab is on screen. A tap goes through `notificationclick` as before.
+  and the service worker's `push` handler shows it (its own tag `happa-<doc id>`, so they stack and it merges only with the
+  app's own notification of the same doc) unless a Bahi tab is on screen. Reading one in the bell closes it
+  (`getNotifications`, by tag). A tap goes through `notificationclick` as before.
 - **Device doc** `users/{uid}/devices/{sha256(token) first 40 hex}`: `token`, `platform` (`android` |
   `web`), `on`, `kinds`, `lang` (`en` | `hi`), `updatedAt` (server). Written at sign-in, when a switch
   or the language changes, and at least once a week (`happa.pushDevice` remembers the last write); once a day at

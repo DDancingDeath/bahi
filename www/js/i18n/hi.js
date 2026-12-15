@@ -1448,7 +1448,7 @@ export default {
     'ui.notify.rent_body_one': "1 यूनिट से {amount} बाकी",
     'ui.notify.backup_title': "बैकअप जाँचें",
     'ui.notify.backup_body': "हर 30 दिन में एक बैकअप फ़ाइल जाँचें। अगली जाँच का समय हो गया।",
-    'ui.notify.bell_many': "{app}: {count} नई",
+    'ui.notify.bell_more': "{app}: {count} और",
     'ui.notify.test_body': "जाँच: इस फ़ोन पर सूचनाएं आ रही हैं।",
     'ui.notify.test_later_body': "जाँच (10 सेकंड बाद): यह ऐप बंद होने पर भी आती है।",
     'ui.notify.test_bg_body': "जाँच (15 सेकंड बाद): यह ऐप पीछे चलते समय आई।",

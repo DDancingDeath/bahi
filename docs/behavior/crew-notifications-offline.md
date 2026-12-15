@@ -522,10 +522,10 @@ See B-ACC-018.
 ## Phone notifications: what comes when
 
 ### B-APP-084 Bell update in the status bar
-- **Behavior:** A new bell item whose kind is on shows a phone notification only when the app is not on screen (on screen: toast + badge only). Title "Bahi" (or "Bahi: N new"), body the bell text "— who"; each new one replaces the last (one bell notification at a time). Needs Phone notifications on. In the Android app, once this phone is registered for push, the app no longer shows its own bell notification: the push does, so one change never gives two.
+- **Behavior:** A new bell item whose kind is on shows a phone notification only when the app is not on screen (on screen: toast + badge only). Title "Bahi", body the bell text "— who"; each one is its own notification, so they stack and swiping one away leaves the others; more than 5 at once: the newest 4 and one "Bahi: N more" (Hindi "Bahi: N और") for the rest. Each opens its own page (B-APP-091). Reading one in the bell (inbox opened, row tapped) takes it off the status bar; Mark all read takes them all off. Needs Phone notifications on. In the Android app, once this phone is registered for push, the app no longer shows its own bell notification: the push does, so one change never gives two.
 - **Who:** Everyone signed in.
-- **Status:** `As built`
-- **Source:** #518, #552, `phone-notify.js` (`bell`), `push-notify.js` (`handlesBell`).
+- **Status:** `Decided` (D-111 stacking); otherwise `As built`
+- **Source:** #518, #552, `phone-notify.js` (`bell`, `clearDelivered`), `utils/phone-reminders.js` (`bellNotifyId`, `bellTag`), `push-notify.js` (`handlesBell`).
 
 ### B-APP-085 To do reminders
 - **Behavior:** Each open To do with a future date comes at its time, or 9:00 am without a time; title "To do", body "title · party"; at most 50, soonest first. Done or cancelled ones never fire.
@@ -584,10 +584,10 @@ See B-ACC-018.
 - **Source:** #552, #559, `www/js/firebase/push-trigger.js`, `push-sender/`.
 
 ### B-APP-094 Who gets a push
-- **Behavior:** Each of the recipient's registered phones, only with Phone notifications on and that kind's switch not off (a test needs only Phone notifications). Several new ones for a phone come as one ("Bahi: 3 new"). The text is the bell's own words in the phone's language, then "— who". With the app on screen Android shows nothing (toast + badge instead); a browser with a Bahi tab visible shows nothing.
+- **Behavior:** Each of the recipient's registered phones, only with Phone notifications on and that kind's switch not off (a test needs only Phone notifications). Each comes as its own notification (they stack, D-111); more than 5 at once: the newest 4 and one "Bahi: N more" for the rest. The text is the bell's own words in the phone's language, then "— who". With the app on screen Android shows nothing (toast + badge instead); a browser with a Bahi tab visible shows nothing.
 - **Who:** Recipients.
-- **Status:** `Decided` (D-024)
-- **Source:** #552, `utils/push-device.js` (`pushDeviceDoc`), `service-worker.js` (`push`).
+- **Status:** `Decided` (D-024; stacking D-111)
+- **Source:** #552, `utils/push-device.js` (`pushDeviceDoc`), `service-worker.js` (`push`), `push-sender/Core.js` (`planSends`, `tagOf`).
 
 ### B-APP-095 Push registration of this phone
 - **Behavior:** A phone registers for push at sign-in, right after the phone allows notifications at the first start (B-APP-136), when a switch or the language changes, and at least once a week; once a day at start it also looks on the server whether its registration is still there and registers again when it went (the push sender drops a token FCM refused; D-101, one read a day). Switching Phone notifications off unregisters it; signing out unregisters it first (waits at most 3 s), so a shared phone gets nothing for the last person. Needs an APK built with the sender URL (rc19 or later).
@@ -602,7 +602,7 @@ See B-ACC-018.
 - **Source:** `push-notify.js` (`kind`), `push-trigger.js`.
 
 ### B-APP-097 Push tap
-- **Behavior:** Tapping a push opens the bell, Recurring bills at that bill for a single bill due, or that bill for a single big bill (the Android app before rc27 just opens the app); also from a cold start.
+- **Behavior:** Tapping a push opens its own page: Recurring bills at that bill for a bill due, that bill for a big bill (the Android app before rc27 just opens the app), Today › Cash for cash opened / closed (D-111), else the bell; "Bahi: N more" opens the bell; also from a cold start.
 - **Who:** Recipients.
 - **Status:** `As built`; the big bill tap `Decided` (D-087 / #662)
 - **Source:** #662, `push-notify.js` (`init`), `push-sender/Core.js` (`routeOf`), `docs/notifications.md`.

@@ -9,7 +9,8 @@ import { FirebaseService } from '../firebase/firestore-service.js';
 import { AppState } from '../utils/state.js';
 import { saveRentReminder } from '../utils/reminders.js';
 import {
-    notifyPrefs, planReminders, planKey, ownReminderIds, udhaarSummary, NOTIFY_IDS, NOTIFY_PREFS_KEY
+    notifyPrefs, planReminders, planKey, ownReminderIds, udhaarSummary, NOTIFY_IDS, NOTIFY_PREFS_KEY,
+    bellNotifyId, bellTag, BELL_ID_FIRST, REMINDER_FIRST, REMINDER_LAST
 } from '../utils/phone-reminders.js';
 
 const fs = require('fs');
@@ -300,7 +301,7 @@ describe('Android app (@capacitor/local-notifications, mocked)', () => {
         expect(PhoneNotify.bell([n], 'u2')).toBe(false);
         expect(PhoneNotify.bell([n], 'u1')).toBe(true);
         await Promise.resolve();
-        const sent = ln.schedule.mock.calls.map(c => c[0].notifications[0]).find(x => x.id === NOTIFY_IDS.bell);
+        const sent = ln.schedule.mock.calls.map(c => c[0].notifications[0]).find(x => x.id === bellNotifyId('n1'));
         expect(sent).toMatchObject({ channelId: 'bahi', extra: { route: 'bell' } });
         expect(sent.body).toMatch(/Wheat/);
         PhoneNotify.setType('bell', false);
@@ -355,7 +356,7 @@ describe('Android app (@capacitor/local-notifications, mocked)', () => {
         const n = { id: 'c1', type: 'cash_close', amount: 12300, difference: -200, changedBy: 'Ramesh' };
         expect(PhoneNotify.bell([n], 'u1')).toBe(true);
         await Promise.resolve();
-        const sent = ln.schedule.mock.calls.map(c => c[0].notifications[0]).find(x => x.id === NOTIFY_IDS.bell);
+        const sent = ln.schedule.mock.calls.map(c => c[0].notifications[0]).find(x => x.id === bellNotifyId('c1'));
         expect(sent.extra.route).toBe('cash');
         expect(sent.body).toBe('Cash closed by Ramesh · counted ₹12,300 · short ₹200');
         PhoneNotify.setUpdate('cashClose', false);
@@ -368,6 +369,53 @@ describe('Android app (@capacitor/local-notifications, mocked)', () => {
         delete window.app;
     });
 
+    test('D-111: bell notifications stack: each its own stable id from the doc id, clear of the reminders and tests', () => {
+        const ids = ['cash-open-cash_2026-12-14_yz', 'cash-close-cash_2026-12-14-mxn8_yz', 'bigbill-purchases-b1_yz', 'rate-a-sale_u1', '', 'x'];
+        const mapped = ids.map(bellNotifyId);
+        expect(mapped).toEqual(ids.map(bellNotifyId));
+        expect(new Set(mapped).size).toBe(ids.length);
+        mapped.forEach(id => {
+            expect(Number.isInteger(id)).toBe(true);
+            expect(id).toBeGreaterThanOrEqual(BELL_ID_FIRST);
+            expect(id).toBeLessThanOrEqual(2147483647);
+            expect(id < REMINDER_FIRST || id > REMINDER_LAST).toBe(true);
+            expect(Object.values(NOTIFY_IDS)).not.toContain(id);
+        });
+        expect(ownReminderIds(mapped.map(id => ({ id })))).toEqual([]);
+        expect(bellTag('a b/c_u1')).toBe('happa-a_b_c_u1');
+    });
+
+    test('D-111: several new ones stack, each with its own route; beyond 5 the rest in one "N more"; reading clears only those', async () => {
+        const { ln, listeners } = nativePlugin();
+        ln.removeDeliveredNotifications = jest.fn(async () => {});
+        await PhoneNotify.start('u1');
+        listeners['app:appStateChange']({ isActive: false });
+        const cash = { id: 'c1', type: 'cash_open', amount: 5000, changedBy: 'Ramesh' };
+        const big = { id: 'b1', type: 'big_bill', billId: 'x1', kind: 'purchases', billNo: 'P-1', party: '', amount: 60000, changedBy: 'Ramesh' };
+        ln.schedule.mockClear();
+        expect(PhoneNotify.bell([big, cash], 'u1')).toBe(true);
+        await new Promise(r => setTimeout(r, 0));
+        const shown = ln.schedule.mock.calls.map(c => c[0].notifications[0]);
+        expect(shown.map(x => [x.id, x.extra.route, x.title])).toEqual([
+            [bellNotifyId('c1'), 'cash', 'Bahi'], [bellNotifyId('b1'), 'bill:purchase:x1', 'Bahi']]);
+        ln.schedule.mockClear();
+        const many = Array.from({ length: 7 }, (_, i) => ({ ...cash, id: `m${i}` }));
+        PhoneNotify.bell(many, 'u1');
+        await new Promise(r => setTimeout(r, 0));
+        const ids = ln.schedule.mock.calls.map(c => c[0].notifications[0]);
+        // oldest first, the summary before them, so the newest (m0) ends up on top
+        expect(ids[0]).toMatchObject({ id: NOTIFY_IDS.bell, title: 'Bahi: 3 more', extra: { route: 'bell' } });
+        expect(ids.slice(1).map(x => x.id)).toEqual(['m3', 'm2', 'm1', 'm0'].map(bellNotifyId));
+        await PhoneNotify.clearDelivered(['c1']);
+        expect(ln.removeDeliveredNotifications).toHaveBeenCalledWith({ notifications: [{ id: bellNotifyId('c1') }, { id: 0, tag: 'happa-c1' }] });
+        await PhoneNotify.clearDelivered([], { all: true });
+        expect(ln.removeDeliveredNotifications).toHaveBeenLastCalledWith({ notifications: [{ id: NOTIFY_IDS.bell }, { id: 0, tag: 'happa-bell' }] });
+        await PhoneNotify.clearDelivered([]);
+        expect(ln.removeDeliveredNotifications).toHaveBeenCalledTimes(2);
+        ln.removeDeliveredNotifications.mockRejectedValueOnce(new Error('x'));
+        await expect(PhoneNotify.clearDelivered(['c1'])).resolves.toBeUndefined();
+    });
+
     test('bills due (RB-13): a status-bar notification that opens Recurring bills at that bill; its own switch, the master switch too', async () => {
         const { ln, listeners } = nativePlugin();
         await PhoneNotify.start('u1');
@@ -375,7 +423,7 @@ describe('Android app (@capacitor/local-notifications, mocked)', () => {
         const n = { id: 'r1', type: 'bills_due', billId: 'b1', itemName: 'Electricity (shop)', stage: 'soon', days: 3, amount: 3700, changedBy: 'Ramesh' };
         expect(PhoneNotify.bell([n], 'u1')).toBe(true);
         await Promise.resolve();
-        const sent = ln.schedule.mock.calls.map(c => c[0].notifications[0]).find(x => x.id === NOTIFY_IDS.bell);
+        const sent = ln.schedule.mock.calls.map(c => c[0].notifications[0]).find(x => x.id === bellNotifyId('r1'));
         expect(sent.extra.route).toBe('recurring:b1');
         expect(sent.body).toBe('Electricity (shop) due in 3 days · ₹3,700');
         const showTab = jest.fn();
@@ -456,9 +504,23 @@ describe('browser (service worker showNotification)', () => {
         hidden(true);
         expect(PhoneNotify.bell([n], 'u1')).toBe(true);
         await new Promise(r => setTimeout(r, 0));
-        expect(showNotification).toHaveBeenCalledWith('Bahi', expect.objectContaining({ tag: 'happa-bell', data: { route: 'bell' }, body: expect.stringMatching(/Rice/) }));
+        expect(showNotification).toHaveBeenCalledWith('Bahi', expect.objectContaining({ tag: 'happa-n1', data: { route: 'bell' }, body: expect.stringMatching(/Rice/) }));
         expect(window.Notification).not.toHaveBeenCalled();
         hidden(false);
+    });
+
+    test('D-111: reading one closes only its browser notification (and Mark all read the "N more" one)', async () => {
+        const close = { a: jest.fn(), b: jest.fn(), sum: jest.fn() };
+        const getNotifications = jest.fn(async () => [
+            { tag: 'happa-a_u1', close: close.a }, { tag: 'happa-b_u1', close: close.b }, { tag: 'happa-bell', close: close.sum }]);
+        navigator.serviceWorker.getRegistration = jest.fn(async () => ({ showNotification, getNotifications }));
+        await PhoneNotify.clearDelivered(['a_u1']);
+        expect(close.a).toHaveBeenCalled();
+        expect(close.b).not.toHaveBeenCalled();
+        expect(close.sum).not.toHaveBeenCalled();
+        await PhoneNotify.clearDelivered(['b_u1'], { all: true });
+        expect(close.b).toHaveBeenCalled();
+        expect(close.sum).toHaveBeenCalled();
     });
 
     test('Send test notification shows one now (no second one: the browser cannot schedule)', async () => {

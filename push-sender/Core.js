@@ -16,6 +16,8 @@ var PushCore = (function () {
     var ICON = 'ic_stat_bahi';
     var COLOR = '#89B284';
     var TAG = 'happa-bell';
+    /** At most this many notifications are pushed one by one to a device per call or sweep (D-111). */
+    var MAX_EACH = 5;
     var TEST = 'test';
     /** A test doc this young waits for its own (possibly delayed) web app call instead of the sweep. */
     var TEST_HOLD_MS = 90 * 1000;
@@ -244,20 +246,34 @@ var PushCore = (function () {
         });
     }
 
-    /** Where a tap goes: one bill reminder opens Recurring bills at that bill (RB-13), one big bill that bill, anything else the bell. */
+    /** Where a tap goes: one bill reminder opens Recurring bills at that bill (RB-13), one big bill that bill, cash opened / closed Today › Cash, anything else the bell. */
     function routeOf(n) {
         if (n && n.type === BIG_BILL && Object.prototype.hasOwnProperty.call(BIG_BILL_KINDS, n.kind) && BILL_ID_RE.test(String(n.billId || ''))) {
             return 'bill:' + BIG_BILL_KINDS[n.kind] + ':' + n.billId;
         }
+        if (n && (n.type === 'cash_open' || n.type === 'cash_close')) return 'cash';
         return n && n.type === BILLS_DUE && BILL_ID_RE.test(String(n.billId || '')) ? 'recurring:' + n.billId : 'bell';
     }
 
+    /** A notification doc's id, from its REST name. */
+    function docIdOf(name) {
+        var s = String(name || '');
+        return s.slice(s.lastIndexOf('/') + 1);
+    }
+
+    /** Each notification's own tag (D-111), so they stack; the app's own notification of it has the same (utils/phone-reminders.js bellTag). */
+    function tagOf(docId) {
+        return 'happa-' + String(docId || '').replace(/[^\w-]/g, '_').slice(0, 120);
+    }
+
     /** FCM v1 message. Android: shown by the system on the "Bahi" channel, app closed or not. Web: data only; the service worker shows it. */
-    function buildMessage(device, title, body, test, route) {
+    function buildMessage(device, title, body, test, route, tag, at) {
         var to = route || 'bell';
+        var t = tag || TAG;
+        var when = Date.parse(at || '');
         var data = test ? { route: to, test: '1' } : { route: to };
         if (device.platform === 'web') {
-            var web = { route: to, title: title, body: body, tag: TAG };
+            var web = { route: to, title: title, body: body, tag: t };
             if (test) web.test = '1';
             return {
                 message: {
@@ -267,6 +283,9 @@ var PushCore = (function () {
                 }
             };
         }
+        var note = { channel_id: CHANNEL, icon: ICON, color: COLOR, tag: t };
+        // The notification's own time, so Android lists them newest on top (D-111)
+        if (isFinite(when)) note.event_time = new Date(when).toISOString();
         return {
             message: {
                 token: device.token,
@@ -275,14 +294,17 @@ var PushCore = (function () {
                 android: {
                     priority: 'HIGH',
                     ttl: '86400s',
-                    notification: { channel_id: CHANNEL, icon: ICON, color: COLOR, tag: TAG }
+                    notification: note
                 }
             }
         };
     }
 
     /**
-     * One message per device: the newest wanted notification's text; the title says "Bahi: 3 new" for several.
+     * Per device, each wanted notification as its own message with its own tag (D-111), so they stack in
+     * the status bar (Android bundles 4 or more from one app under its name by itself; FCM has no group
+     * key). Beyond MAX_EACH the newest MAX_EACH - 1 go one by one and the rest as one "Bahi: N more" (tag
+     * happa-bell, opens the bell). Sent oldest first with their own times, so the newest is on top.
      * @returns {Array<{uid: string, device: Object, body: Object, docNames: string[]}>}
      */
     function planSends(docs, devicesByUid, project) {
@@ -300,13 +322,26 @@ var PushCore = (function () {
                 if (!mine.length) return;
                 tokens[data.token] = true;
                 var lang = data.lang === 'hi' ? 'hi' : 'en';
-                var title = mine.length > 1 ? name + ': ' + mine.length + (lang === 'hi' ? ' नई' : ' new') : name;
-                out.push({
-                    uid: uid,
-                    device: dev,
-                    body: buildMessage({ token: data.token, platform: data.platform }, title, pushText(mine[0].data, lang), mine[0].data.type === TEST,
-                        mine.length === 1 ? routeOf(mine[0].data) : 'bell'),
-                    docNames: mine.map(function (d) { return d.name; })
+                var target = { token: data.token, platform: data.platform };
+                var each = mine.length > MAX_EACH ? mine.slice(0, MAX_EACH - 1) : mine;
+                var rest = mine.slice(each.length);
+                // Sent oldest first (the summary before them), each with its own time, so the newest is on top
+                if (rest.length) {
+                    out.push({
+                        uid: uid,
+                        device: dev,
+                        body: buildMessage(target, name + ': ' + rest.length + (lang === 'hi' ? ' और' : ' more'), pushText(rest[0].data, lang), false, 'bell', TAG,
+                            rest[0].data.timestamp),
+                        docNames: rest.map(function (d) { return d.name; })
+                    });
+                }
+                each.slice().reverse().forEach(function (d) {
+                    out.push({
+                        uid: uid,
+                        device: dev,
+                        body: buildMessage(target, name, pushText(d.data, lang), d.data.type === TEST, routeOf(d.data), tagOf(docIdOf(d.name)), d.data.timestamp),
+                        docNames: [d.name]
+                    });
                 });
             });
         });
@@ -437,8 +472,14 @@ var PushCore = (function () {
         });
         var url = FCM + '/projects/' + project + '/messages:send';
         var sends = planSends(sendable, devices, project);
-        stats.targets = sends.length;
+        // targets / sent count phones (a phone may get several messages, D-111)
+        var targeted = {};
+        var accepted = {};
+        var gone = {};
         sends.forEach(function (s) {
+            var key = s.device.name;
+            if (gone[key]) return;
+            targeted[key] = true;
             var r = req(io, project, 'post', url, s.body);
             var result = sendResult(r.status, r.text);
             if (result === 'retry') {
@@ -446,8 +487,9 @@ var PushCore = (function () {
                 r = req(io, project, 'post', url, s.body);
                 result = sendResult(r.status, r.text);
             }
-            if (result === 'ok') stats.sent++;
+            if (result === 'ok') accepted[key] = true;
             else if (result === 'stale') {
+                gone[key] = true;
                 stats.stale++;
                 req(io, project, 'delete', FS + '/' + s.device.name);
             } else {
@@ -455,6 +497,8 @@ var PushCore = (function () {
                 if (io.log) io.log('FCM ' + r.status + ' ' + String(r.text).slice(0, 200));
             }
         });
+        stats.targets = Object.keys(targeted).length;
+        stats.sent = Object.keys(accepted).length;
         markPushed(io, project, todo.map(function (d) { return d.name; }));
         return stats;
     }
@@ -516,6 +560,9 @@ var PushCore = (function () {
         pending: pending,
         buildMessage: buildMessage,
         routeOf: routeOf,
+        docIdOf: docIdOf,
+        tagOf: tagOf,
+        MAX_EACH: MAX_EACH,
         planSends: planSends,
         sendResult: sendResult,
         eventQuery: eventQuery,

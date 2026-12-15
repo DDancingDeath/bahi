@@ -1448,7 +1448,7 @@ export default {
     'ui.notify.rent_body_one': "{amount} due from 1 unit",
     'ui.notify.backup_title': "Check a backup",
     'ui.notify.backup_body': "Check a backup file every 30 days. It's time for the next one.",
-    'ui.notify.bell_many': "{app}: {count} new",
+    'ui.notify.bell_more': "{app}: {count} more",
     'ui.notify.test_body': "Test: notifications work on this phone.",
     'ui.notify.test_later_body': "Test (10 seconds later): this one also comes with the app closed.",
     'ui.notify.test_bg_body': "Test (15 seconds later): it came while the app was in the background.",
