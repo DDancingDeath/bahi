@@ -206,7 +206,7 @@ describe('DUE-WRITEOFF-ALL: Write off as loss for a person (D-109)', () => {
         expect(fake.raw('auditLogs').size).toBe(201);
     });
 
-    test('Purchases: Pay | Mark as cleared only, no Write off as loss', async () => {
+    test('Purchases: Record payment | Clear due with Paid in cash / Paid online only, no write-off', async () => {
         const p = { id: 'p1', billNumber: 'P1', customerName: 'Ram', date: DAY(3).toISOString(), timestamp: DAY(3).getTime(), grandTotal: 500, payment: { cash: 0, online: 0, due: 500, total: 0 } };
         fake.seed('purchases', [p]);
         AppState.purchaseHistory = [{ ...p }];
@@ -217,12 +217,14 @@ describe('DUE-WRITEOFF-ALL: Write off as loss for a person (D-109)', () => {
         expect(document.querySelector('#dueAgingParties [data-party-pay]').textContent).toBe('Pay or clear');
         await OutstandingManager.clearParty(normalizePartyName('Ram'), 'purchase');
         expect(seen.title).toBe('Pay or clear');
-        expect([...document.querySelectorAll('[data-clear-choice]')].map(b => b.textContent)).toEqual(['Pay', 'Mark as cleared']);
-        expect(document.querySelector('[data-clear-panel="writeOff"]')).toBeNull();
+        expect([...document.querySelectorAll('[data-clear-choice]')].map(b => b.textContent)).toEqual(['Record payment', 'Clear due']);
+        expect(document.getElementById('ppAmount').labels[0].textContent).toBe('Amount paid');
+        expect([...document.querySelectorAll('#clearMethodSet label')].map(l => l.textContent.trim())).toEqual(['Paid in cash (₹500)', 'Paid online (₹500)']);
+        expect(document.querySelector('input[name="clearMethod"][value="writeOff"]')).toBeNull();
     });
 });
 
-describe('Mark as cleared for a person (D-109)', () => {
+describe('Clear due for a person (D-109, D-110)', () => {
     test('received in cash: every listed due settled in one transaction and marked cleared, as Complete all due', async () => {
         seedShop();
         const tx = jest.spyOn(fake.db, 'runTransaction');
@@ -241,16 +243,40 @@ describe('Mark as cleared for a person (D-109)', () => {
         expect(events).toMatchObject({ receivedCash: 1595, receivedOnline: 0, writtenOffReceivable: 0 });
     });
 
-    test('written off: needs a reason (as before) and writes each as one Write off', async () => {
+    test('not received: written off as a loss: all their dues to receive at once (retail and wholesale), the reason only for it', async () => {
         seedShop();
-        let opts = null;
-        answerDueSheet(UIManager, OutstandingManager, { choice: 'clear', clearMethod: 'writeOff', reason: '', ok: false, seen: (x) => { opts = x.opts; } });
+        let seen = null;
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'clear', clearMethod: 'cash', ok: false, seen: (x) => { seen = { ...x, box: document.getElementById('writeOffReasonField').hidden, confirm: document.getElementById('modalConfirm').textContent }; } });
         await OutstandingManager.clearParty(SITA, 'retail');
-        expect(opts.validate()).toBe(false);
-        expect(document.getElementById('clearReasonError').textContent).toBe('Please write a reason for the write-off');
+        expect([seen.box, seen.confirm]).toEqual([true, 'Clear ₹1,595']);
         answerDueSheet(UIManager, OutstandingManager, { choice: 'clear', clearMethod: 'writeOff', reason: 'Shop closed' });
         expect(await OutstandingManager.clearParty(SITA, 'retail')).toBe(true);
         expect(fake.raw('retailSales').get('r1').payments.at(-1)).toMatchObject({ kind: 'writeOff', amount: 495, reason: 'Shop closed' });
-        expect(fake.raw('wholesaleSales').get('w1').payment.due).toBe(400);
+        expect(fake.raw('wholesaleSales').get('w1').payment).toMatchObject({ due: 0, writtenOff: 400 });
+        expect(toast).toHaveBeenLastCalledWith('✓ 5 dues written off: ₹1,995');
+    });
+
+    test('permissions: a person\'s Clear due is for the owner and managers (as Complete all due); a member gets Record payment only, and still clears a bill', async () => {
+        seedShop();
+        AppState.userRole = 'staff';
+        let seen = null;
+        answerDueSheet(UIManager, OutstandingManager, { ok: false, seen: (x) => { seen = x; } });
+        await OutstandingManager.clearParty(SITA, 'retail');
+        expect(seen.choice).toBe('receive');
+        expect(document.querySelector('[data-clear-choice]')).toBeNull();
+        expect(document.querySelector('[data-clear-panel="clear"]')).toBeNull();
+        expect(document.getElementById('ppAmount')).not.toBeNull();
+        // A forced Clear due for a person is refused, nothing written
+        expect(await OutstandingManager.openClearSheet({ kind: 'party', isPayable: false, billType: 'retail', name: 'Sita', total: 600,
+            payBills: [], payAll: 0, offBills: [{ billType: 'retail', bill: AppState.retailSalesHistory[0], due: 600 }] }, 'clear')).toBe(false);
+        expect(fake.raw('auditLogs').size).toBe(0);
+        // The bill's sheet keeps both tabs
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'clear', clearMethod: 'cash' });
+        expect(await OutstandingManager.clearBill('r0', 'retail')).toBe(true);
+        expect(fake.raw('retailSales').get('r0')).toMatchObject({ cleared: true, payment: { due: 0 } });
+        AppState.userRole = 'manager';
+        answerDueSheet(UIManager, OutstandingManager, { ok: false });
+        await OutstandingManager.clearParty(SITA, 'retail');
+        expect([...document.querySelectorAll('[data-clear-choice]')].map(b => b.textContent)).toEqual(['Record payment', 'Clear due']);
     });
 });
