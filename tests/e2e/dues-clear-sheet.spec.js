@@ -146,7 +146,7 @@ test('a person\'s Clear due settles all their dues in one go; a bill\'s sheet cl
     await page.evaluate(() => document.querySelector('#dueList [data-clear-open]').click());
     await expect(page.locator('#modalTitle')).toHaveText('Pay or clear');
     await page.click('#modalMessage [data-clear-choice="clear"]');
-    await expect(page.locator('#modalMessage #clearMethodSet label')).toHaveText([/^Paid in cash/, /^Paid online/]);
+    await expect(page.locator('#modalMessage #clearMethodSet label')).toHaveText([/^\s*Paid in cash/, /^\s*Paid online/]);
     await expect(page.locator('#modalMessage input[name="clearMethod"][value="writeOff"]')).toHaveCount(0);
     await attach(page, testInfo, 'purchase-bill-clear-due');
     await page.click('#modalCancel');
