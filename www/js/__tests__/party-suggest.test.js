@@ -3,7 +3,7 @@
  * loaded bills (any spelling, Latin or Devanagari), "Did you mean", and the Billing name
  * field's suggestion list and warning line (keyboard and tap, warn-never-block).
  */
-import { closeParty, editDistance, entriesFromNames, looseWord, matchParties, partyEntries, rankPartyMatches } from '../utils/party-match.js';
+import { closeParty, duesPartyEntries, editDistance, entriesFromNames, looseWord, matchParties, partyEntries, rankPartyMatches } from '../utils/party-match.js';
 import { bindPartySuggest, closeSuggestions, renderNameHint, showSuggestions } from '../ui/party-suggest.js';
 import { AppState } from '../utils/state.js';
 
@@ -281,5 +281,54 @@ describe('Billing name field (ui/party-suggest)', () => {
     test('no suggestions or warning on a field it does not know', () => {
         expect(showSuggestions('wholesale')).toEqual([]);
         expect(renderNameHint('wholesale')).toBeNull();
+    });
+});
+
+describe('Dues › Add due Name: Billing\'s Customer field over the purchases and the sales (D-107)', () => {
+    let input;
+    const type = (value) => {
+        input.focus();
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    const list = () => document.getElementById('partySuggest-dues');
+    const PURCHASES = [bill('p1', 'Sita Devi', 150, 4), bill('p2', 'Kishan Farm', 0, 0)];
+    const SALES = [bill('s1', 'Sita Devi', 200, 1), bill('s2', 'Ramesh Kumar', 0, 2)];
+
+    beforeAll(() => bindPartySuggest());
+    beforeEach(() => {
+        document.body.innerHTML = `<div class="add-due"><div class="field-float"><label for="addDueParty">Name</label><div class="bill-party">
+            <input id="addDueParty"></div></div><input id="other"></div>`;
+        input = document.getElementById('addDueParty');
+        AppState.purchaseHistory = PURCHASES.map(b => ({ ...b }));
+        AppState.retailSalesHistory = SALES.map(b => ({ ...b }));
+        closeSuggestions('dues');
+    });
+
+    test('one entry per party over both, newest first, what they owe us and what we owe them kept apart', () => {
+        const entries = duesPartyEntries(PURCHASES, SALES);
+        expect(entries.map(e => e.name)).toEqual(['Kishan Farm', 'Sita Devi', 'Ramesh Kumar']);
+        expect(entries[1]).toMatchObject({ owes: 200, weOwe: 150, due: 350 });
+        expect(entries[0]).toMatchObject({ owes: 0, weOwe: 0, due: 0 });
+    });
+
+    test('typing lists purchase and sale parties with both dues; a tap fills the name', () => {
+        type('si');
+        expect(input.getAttribute('role')).toBe('combobox');
+        expect([...list().querySelectorAll('[role="option"]')].map(li => li.textContent)).toEqual(['Sita Deviowes ₹200 · we owe ₹150']);
+        type('k');
+        expect([...list().querySelectorAll('.party-suggest-name')].map(n => n.textContent)).toEqual(['Kishan Farm', 'Ramesh Kumar']);
+        list().querySelector('[role="option"]').click();
+        expect(input.value).toBe('Kishan Farm');
+        expect(list().hidden).toBe(true);
+    });
+
+    test('a changed due keeps its name: no "Did you mean" on the read-only box', () => {
+        input.value = 'Sita Dev';
+        input.readOnly = true;
+        document.getElementById('other').focus();
+        expect(renderNameHint('dues')).toBeNull();
+        input.readOnly = false;
+        expect(renderNameHint('dues')?.name).toBe('Sita Devi');
     });
 });

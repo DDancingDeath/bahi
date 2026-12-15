@@ -588,6 +588,9 @@
 
 /* Dues › ＋ Add due (D-107): the sheet, and the "Due added" chip on its row */
 .add-due { padding-top: var(--sp-2); }
+/* Name: Billing's Customer field (input + 📇, the suggestions under it) */
+.add-due .bill-party > .input { width: 100%; }
+.add-due .bill-party > .input:not([readonly]) { padding-right: var(--bill-party-pad, 52px); }
 .add-due .add-due-group { margin-bottom: var(--sp-3); }
 .add-due .add-due-line { display: flex; gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-3); }
 .add-due .add-due-amount { flex: 1 1 auto; min-width: 0; }
