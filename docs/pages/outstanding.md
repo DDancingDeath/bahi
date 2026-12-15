@@ -23,22 +23,24 @@ same amount entered again on that bill is never recorded twice (after 10 minutes
 whether it is another payment). If another phone recorded a
 payment on the bill at the same moment, this one is not recorded: the message shows the due now.
 
-**Receive or clear (one sheet, owner decision 14 Dec 2026).** Each party row and each bill has one **Receive or
-clear** button (**Pay or clear** on Purchases). Both open the same sheet: the person and their total due (or the
-bill with its total, what was received and its due) at the top, then three choices:
+**Receive or clear (one sheet, owner decisions 14 and 15 Dec 2026).** Each party row and each bill has one **Receive
+or clear** button (**Pay or clear** on Purchases). Both open the same sheet: the person and their total due (or the
+bill with its total, what was received and its due) at the top, then two tabs:
 
-- **Receive payment** (**Pay** on Purchases): the amount, **Full ₹X**, all in cash, all online, or part cash part
-  online. For a person the amount fills the oldest bills first and each bill's part can be changed (DUE-FIFO); for a
-  bill it is that bill's payment, as before (DUE-CHECK).
-- **Mark as cleared**: received in cash, received online, or written off (a reason is needed), as before; for a person
-  it clears all their listed dues in one go.
-- **Write off as loss** (dues to receive only, not on Purchases): for a person, every open due of theirs on the list
-  shown (bills, old-app openings and dues added on Dues) at once; for a bill, that bill (DUE-WRITEOFF-ALL). The
-  reason is filled in as "Not paid for a long time": change it or leave it (emptied, it is kept). The red button says
-  the amount: **Write off ₹X**. Each due gets its own write-off on its bill: the person leaves Dues, their statement
-  keeps each due as written off, and Money counts them under Dues written off, a loss that lowers the profit (M5; an
-  old-app opening written off is not counted there, as before). If they cannot all be saved at once (more than 200
-  dues), the message says how many were written off: do it again for the rest.
+- **Record payment** (part or all; Pay wording on Purchases): the amount, **Full ₹X**, all in cash, all online, or part
+  cash part online. For a person the amount fills the oldest bills first and each bill's part can be changed
+  (DUE-FIFO); for a bill it is that bill's payment, as before (DUE-CHECK).
+- **Clear due**: the whole due in one go (the person's listed dues, or the bill), as **Received in cash**, **Received
+  online** or, on sales only, **Not received: write off as loss**. The button says what it does: **Clear ₹X**, or a red
+  **Write off ₹X**. Purchases have **Paid in cash** / **Paid online** only. A person's Clear due is for the owner and
+  managers (as Complete all due); a member records payments for a person and still clears a bill.
+  - The write-off takes, for a person, every open due of theirs on the list shown (bills, old-app openings and dues
+    added on Dues) at once; for a bill, that bill (DUE-WRITEOFF-ALL). Its reason shows only for it, filled in as "Not
+    paid for a long time": change it or leave it (emptied, it is kept). Each due gets its own write-off on its bill:
+    the person leaves Dues, their statement keeps each due as written off, and Money counts them under Dues written
+    off, a loss that lowers the profit (M5; an old-app opening written off is not counted there, as before). If they
+    cannot all be saved at once (more than 200 dues), the message says how many were written off: do it again for the
+    rest.
 
 A due never just disappears: it goes down only by a payment, a write-off or a recorded bill edit, for the owner too
 (owner decision, 8 Nov 2026).

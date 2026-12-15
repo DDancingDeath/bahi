@@ -650,12 +650,12 @@ describe('review fixes (2)', () => {
         const sale = AppState.salesHistory.find(s => !s.cleared && readPayment(s).due > 0);
         const { UIManager } = await import('../ui/ui-manager.js');
         const toast = jest.spyOn(UIManager, 'showToast').mockImplementation(() => {});
-        // #104: clearing asks how; answer "write off" with a reason
+        // #104 / D-110: Clear due asks how; answer "write off" with a reason
         document.body.insertAdjacentHTML('beforeend', '<div id="clearDialogHost"></div>');
         jest.spyOn(UIManager, 'showModalWithHtml').mockImplementation(async (html) => {
             document.getElementById('clearDialogHost').innerHTML = html;
             document.querySelector('input[name="clearMethod"][value="writeOff"]').checked = true;
-            document.getElementById('clearReason').value = 'Settled by discount';
+            document.getElementById('writeOffReason').value = 'Settled by discount';
             return true;
         });
         const runTx = fake.db.runTransaction;

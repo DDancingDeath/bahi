@@ -1,8 +1,10 @@
 /**
- * Dues: one "Receive or clear" sheet for a person or a bill (D-109). From a party row: Receive payment (oldest first),
- * Mark as cleared (all of their dues in one go) and Write off as loss (all of their dues to receive at once, the reason
- * filled in; the person leaves Dues and Money's "Dues written off" goes up by the total). From a bill card: the same
- * sheet for that bill. Nothing covers the sheet's buttons. Screenshots of the steps are attached to the report (phone).
+ * Dues: one "Receive or clear" sheet for a person or a bill (D-109) with two tabs (D-110): Record payment (part or all,
+ * oldest first) and Clear due (the whole due: received in cash, received online or, on sales, not received: written
+ * off as a loss — a person's dues to receive all at once, the reason filled in; they leave Dues and Money's "Dues written
+ * off" goes up by the total). A person's Clear due is for the owner and managers. From a bill card: the same sheet for
+ * that bill. Purchases: Paid in cash / Paid online only. Nothing covers the sheet's buttons. Screenshots of the steps
+ * are attached to the report (phone).
  */
 const { test, expect, login, showTab, expectToast } = require('./support/app');
 const { listDocs } = require('./support/emulator');
@@ -52,7 +54,7 @@ test('a person\'s Receive or clear: receive oldest first, then write off the res
     await showTab(page, 'money-profit');
     const before = rupees(await page.locator('#moneyBadDebts').textContent());
 
-    // Receive payment: ₹400 in cash fills the oldest bill (₹360) and ₹40 of the next
+    // Record payment: ₹400 in cash fills the oldest bill (₹360) and ₹40 of the next
     if (testInfo.project.name === 'phone') {
         await showTab(page, 'due');
         await page.click('#due .filter-sale');
@@ -62,7 +64,7 @@ test('a person\'s Receive or clear: receive oldest first, then write off the res
     }
     await openPartySheet(page, name);
     await attach(page, testInfo, 'party-sheet-receive');
-    await expect(page.locator('#modalMessage [data-clear-choice]')).toHaveText(['Receive payment', 'Mark as cleared', 'Write off as loss']);
+    await expect(page.locator('#modalMessage [data-clear-choice]')).toHaveText(['Record payment', 'Clear due']);
     await expectFooterClear(page);
     await page.fill('#ppAmount', '400');
     await page.check('#modalMessage input[name="partyPayMethod"][value="cash"]');
@@ -70,9 +72,12 @@ test('a person\'s Receive or clear: receive oldest first, then write off the res
     await expectToast(page, /₹400 recorded on 2 bills/, 30000);
     expect((await docsOf(name)).map(d => d.payment.due).sort((a, b) => a - b)).toEqual([0, 320]);
 
-    // Write off as loss: the confirm is a red "Write off ₹320", the reason is filled in
+    // Clear due › Not received: write off as loss: the confirm is a red "Write off ₹320", the reason is filled in
     await openPartySheet(page, name);
-    await page.click('#modalMessage [data-clear-choice="writeOff"]');
+    await page.click('#modalMessage [data-clear-choice="clear"]');
+    await expect(page.locator('#modalConfirm')).toHaveText('Clear ₹320');
+    await expect(page.locator('#writeOffReason')).toBeHidden();
+    await page.check('#modalMessage input[name="clearMethod"][value="writeOff"]');
     await expect(page.locator('#modalConfirm')).toHaveText('Write off ₹320');
     await expect(page.locator('#modalConfirm')).toHaveClass(/btn-danger/);
     await expect(page.locator('#writeOffReason')).toHaveValue('Not paid for a long time');
@@ -97,7 +102,7 @@ test('a person\'s Receive or clear: receive oldest first, then write off the res
     expect(problems.pageErrors).toEqual([]);
 });
 
-test('a person\'s Mark as cleared settles all their dues in one go; a bill\'s sheet clears that bill', async ({ page, problems }, testInfo) => {
+test('a person\'s Clear due settles all their dues in one go; a bill\'s sheet clears that bill', async ({ page, problems }, testInfo) => {
     test.setTimeout(240000);
     const name = `E2E Clear ${testInfo.project.name} ${Date.now()}`;
     const other = `E2E Bill ${testInfo.project.name} ${Date.now()}`;
@@ -108,9 +113,9 @@ test('a person\'s Mark as cleared settles all their dues in one go; a bill\'s sh
 
     await openPartySheet(page, name);
     await page.click('#modalMessage [data-clear-choice="clear"]');
-    await expect(page.locator('#modalConfirm')).toHaveText('Mark cleared');
     await page.check('#modalMessage input[name="clearMethod"][value="online"]');
-    await attach(page, testInfo, 'party-sheet-mark-cleared');
+    await expect(page.locator('#modalConfirm')).toHaveText('Clear ₹720');
+    await attach(page, testInfo, 'party-sheet-clear-due');
     await page.click('#modalConfirm');
     await expectToast(page, /2 dues cleared: ₹720/, 30000);
     const cleared = await docsOf(name);
@@ -127,10 +132,43 @@ test('a person\'s Mark as cleared settles all their dues in one go; a bill\'s sh
     await page.click('#modalMessage [data-clear-choice="clear"]');
     await page.check('#modalMessage input[name="clearMethod"][value="cash"]');
     await expectFooterClear(page);
-    await attach(page, testInfo, 'bill-sheet-mark-cleared');
+    await attach(page, testInfo, 'bill-sheet-clear-due');
     await page.click('#modalConfirm');
     await expectToast(page, /Due cleared: ₹360 in cash/, 30000);
     const [bill] = await docsOf(other);
     expect(bill).toMatchObject({ cleared: true, payment: { due: 0, cash: 360 } });
+
+    // Purchases (seeded supplier dues)
+    await showTab(page, 'due');
+    await page.click('#due .filter-purchase');
+    const row = page.locator('#dueAgingParties .aging-party').first();
+    await expect(row.locator('[data-party-pay]')).toHaveText('Pay or clear', { timeout: 30000 });
+    await page.evaluate(() => document.querySelector('#dueList [data-clear-open]').click());
+    await expect(page.locator('#modalTitle')).toHaveText('Pay or clear');
+    await page.click('#modalMessage [data-clear-choice="clear"]');
+    await expect(page.locator('#modalMessage #clearMethodSet label')).toHaveText([/^\s*Paid in cash/, /^\s*Paid online/]);
+    await expect(page.locator('#modalMessage input[name="clearMethod"][value="writeOff"]')).toHaveCount(0);
+    await attach(page, testInfo, 'purchase-bill-clear-due');
+    await page.click('#modalCancel');
+    expect(problems.pageErrors).toEqual([]);
+});
+
+test('a member gets Record payment only on a person, and both tabs on a bill', async ({ page, problems }, testInfo) => {
+    test.setTimeout(180000);
+    const name = `E2E Member ${testInfo.project.name} ${Date.now()}`;
+    await login(page, 'staff');
+    await creditSale(page, name);
+    await openPartySheet(page, name);
+    await expect(page.locator('#modalMessage [data-clear-choice]')).toHaveCount(0);
+    await expect(page.locator('#modalMessage #ppAmount')).toBeVisible();
+    await expect(page.locator('#modalMessage input[name="clearMethod"]')).toHaveCount(0);
+    await attach(page, testInfo, 'member-party-sheet');
+    await page.click('#modalCancel');
+    // The bill's sheet keeps Clear due for every role (as before)
+    const [bill] = await docsOf(name);
+    await openBillSheet(page, bill.id);
+    await expect(page.locator('#modalMessage [data-clear-choice]')).toHaveText(['Record payment', 'Clear due']);
+    await page.click('#modalCancel');
+
     expect(problems.pageErrors).toEqual([]);
 });

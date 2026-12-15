@@ -500,7 +500,7 @@ describe('#107 Outstanding: cash + online split', () => {
         expect(seen.title).toBe('Receive or clear');
         expect(seen.choice).toBe('receive');
         expect([...document.querySelectorAll('input[name="partyPayMethod"]')].map(i => i.value)).toEqual(['cash', 'online', 'split']);
-        expect([...document.querySelectorAll('[data-clear-choice]')].map(b => b.textContent)).toEqual(['Receive payment', 'Mark as cleared', 'Write off as loss']);
+        expect([...document.querySelectorAll('[data-clear-choice]')].map(b => b.textContent)).toEqual(['Record payment', 'Clear due']);
     });
 
     test('cash and online parts go to payment.cash / payment.online; only cash reaches the drawer', async () => {
@@ -735,17 +735,20 @@ describe('Today counts every cash session of the day (T6–T14; two sessions on 
     });
 });
 
-describe('#104 "Mark as cleared" asks how and records it (no silent write-off)', () => {
+describe('#104 / D-110 "Clear due" asks how and records it (no silent write-off)', () => {
     const ctx = useFakeShop();
     let dialogShown;
-    /** Answers the clearing dialog like a user: pick a method, type a reason, press OK/Cancel. */
-    const answer = (method, reason = '', ok = true) => {
+    /** Answers Clear due like a user: pick a choice, change the write-off reason (undefined keeps it), press OK/Cancel. */
+    const answer = (method, reason = undefined, ok = true) => {
         dialogShown = false;
         jest.spyOn(UIManager, 'showModalWithHtml').mockImplementation(async (html) => {
             dialogShown = true;
             document.getElementById('modalMessage').innerHTML = html;
-            if (method) document.querySelector(`input[name="clearMethod"][value="${method}"]`).checked = true;
-            document.getElementById('clearReason').value = reason;
+            if (method) {
+                document.querySelector(`input[name="clearMethod"][value="${method}"]`).checked = true;
+                OutstandingManager.clearMethodChanged();
+            }
+            if (reason !== undefined && document.getElementById('writeOffReason')) document.getElementById('writeOffReason').value = reason;
             return ok;
         });
     };
@@ -758,7 +761,7 @@ describe('#104 "Mark as cleared" asks how and records it (no silent write-off)',
         CashManagementManager.todaySession = null;
     });
 
-    test('the row offers one "Receive or clear" button (D-109), not a one-tap checkbox; Mark as cleared is a choice of its sheet', async () => {
+    test('the row offers one "Receive or clear" button (D-109), not a one-tap checkbox; its sheet has two tabs, Record payment | Clear due (D-110)', async () => {
         OutstandingManager.renderDue();
         const list = document.getElementById('dueList');
         expect(list.querySelector('input[type="checkbox"]')).toBeNull();
@@ -768,7 +771,8 @@ describe('#104 "Mark as cleared" asks how and records it (no silent write-off)',
         answerDueSheet(UIManager, OutstandingManager, { ok: false, seen: (x) => { seen = x; } });
         await OutstandingManager.markAsCleared('r1', 'retail');
         expect(seen.choice).toBe('clear');
-        expect(seen.opts.confirmLabel).toBe('Mark cleared');
+        expect([...document.querySelectorAll('[data-clear-choice]')].map(b => b.textContent)).toEqual(['Record payment', 'Clear due']);
+        expect(seen.opts.confirmLabel).toBe('Clear ₹495');
         expect(document.querySelector('[data-clear-panel="clear"]').hidden).toBe(false);
         expect(document.querySelector('[data-clear-panel="receive"]').hidden).toBe(true);
         expect(document.querySelector('[data-clear-choice="clear"]').getAttribute('aria-pressed')).toBe('true');
@@ -801,30 +805,37 @@ describe('#104 "Mark as cleared" asks how and records it (no silent write-off)',
             action: 'CLEAR_DUE', details: { method: 'writeOff', amount: 495, reason: 'Customer moved away', transactionType: 'retail' } });
     });
 
-    test('OD-13: "Write off as loss" (D-109) says the amount and that it is a loss, fills in a reason, refuses 1–2 letters, and writes a write-off entry', async () => {
+    test('OD-13: "Not received: write off as loss" (D-110) says the amount and that it is a loss, shows the reason filled in only for it, refuses 1–2 letters, and writes a write-off entry', async () => {
         AppState.purchaseHistory = [{ id: 'p9', billNumber: 'P9', total: 100, payment: { cash: 0, online: 0, due: 100 }, timestamp: TODAY_SALE.timestamp }];
-        // Purchases: Pay | Mark as cleared, no Write off
+        // Purchases: Record payment | Clear due with Paid in cash / Paid online only
         AppState.currentDueFilter = 'purchase';
         OutstandingManager.renderDue();
         expect([...document.querySelectorAll('#dueList [data-clear-open]')].map(b => b.textContent.trim())).toEqual(['Pay or clear']);
-        answerDueSheet(UIManager, OutstandingManager, { ok: false });
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'clear', ok: false });
         await OutstandingManager.clearBill('p9', 'purchase');
-        expect([...document.querySelectorAll('[data-clear-choice]')].map(b => b.textContent)).toEqual(['Pay', 'Mark as cleared']);
+        expect([...document.querySelectorAll('[data-clear-choice]')].map(b => b.textContent)).toEqual(['Record payment', 'Clear due']);
+        expect([...document.querySelectorAll('#clearMethodSet label')].map(l => l.textContent.trim())).toEqual(['Paid in cash (₹100)', 'Paid online (₹100)']);
+        expect(document.getElementById('writeOffReason')).toBeNull();
         expect(await OutstandingManager.writeOffDue('p9', 'purchase')).toBe(false);
-        expect(document.querySelector('[data-clear-choice="writeOff"]')).toBeNull();
         AppState.currentDueFilter = 'sale';
 
+        // Sales: the reason box shows only once the write-off is picked; the button turns red
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'clear', clearMethod: 'cash', ok: false });
+        await OutstandingManager.clearBill('r1', 'retail');
+        expect([...document.querySelectorAll('#clearMethodSet label')].map(l => l.textContent.trim())).toEqual(['Received in cash (₹495)', 'Received online (₹495)', 'Not received: write off as loss (₹495)']);
+        expect(document.getElementById('writeOffReasonField').hidden).toBe(true);
+
         let shown = null;
-        const reply = (reason, ok = true) => answerDueSheet(UIManager, OutstandingManager, { reason, ok, seen: (x) => { shown = { ...x, filled: document.getElementById('writeOffReason').defaultValue }; } });
+        const reply = (reason, ok = true) => answerDueSheet(UIManager, OutstandingManager, { reason, ok, seen: (x) => { shown = { ...x, filled: document.getElementById('writeOffReason').defaultValue, boxHidden: document.getElementById('writeOffReasonField').hidden }; } });
         reply('ab');
         const writes = ctx.fake.stats.writes;
         expect(await OutstandingManager.writeOffDue('r1', 'retail')).toBe(false);
-        expect(toast).toHaveBeenCalledWith('Please write a reason for the write-off');
+        expect(document.getElementById('writeOffReasonError').textContent).toBe('Please write a reason for the write-off');
         expect(ctx.fake.stats.writes).toBe(writes);
         expect(shown.title).toBe('Receive or clear');
-        expect(shown.choice).toBe('writeOff');
+        expect(shown.choice).toBe('clear');
         expect(shown.opts).toMatchObject({ confirmLabel: 'Write off ₹495', danger: true });
-        expect(shown.filled).toBe('Not paid for a long time');
+        expect([shown.filled, shown.boxHidden]).toEqual(['Not paid for a long time', false]);
         expect(shown.html).toContain('Money counts it as a loss under Dues written off');
         expect(shown.html).toContain('Reason (optional)');
 
@@ -843,7 +854,7 @@ describe('#104 "Mark as cleared" asks how and records it (no silent write-off)',
         expect(toast).toHaveBeenLastCalledWith('Nothing is due on this bill');
     });
 
-    test('D-109: a write-off whose reason is cleared keeps the reason filled in', async () => {
+    test('D-109 / D-110: a write-off whose reason is cleared keeps the reason filled in', async () => {
         answerDueSheet(UIManager, OutstandingManager, { choice: 'writeOff', reason: '   ' });
         expect(await OutstandingManager.clearBill('r0', 'retail')).toBe(true);
         const bill = ctx.fake.raw('retailSales').get('r0');
@@ -851,8 +862,8 @@ describe('#104 "Mark as cleared" asks how and records it (no silent write-off)',
     });
 
     test.each([
-        ['writeOff', '', true, ['clearReasonError', 'Please write a reason for the write-off']],
-        [null, 'x', true, ['clearMethodError', 'Choose how the due was settled']],
+        ['writeOff', 'ab', true, ['writeOffReasonError', 'Please write a reason for the write-off']],
+        [null, undefined, true, ['clearMethodError', 'Choose how the due was settled']],
         ['writeOff', 'Moved away', false, null]
     ])('nothing is written when method=%p reason=%p ok=%p', async (method, reason, ok, error) => {
         answer(method, reason, ok);
@@ -868,7 +879,7 @@ describe('#104 "Mark as cleared" asks how and records it (no silent write-off)',
         }
     });
 
-    test('F52: the dialog asks in a fieldset of radio rows and stays open, with field errors, until answered', async () => {
+    test('F52: Clear due asks in a fieldset of radio rows and stays open, with field errors, until answered', async () => {
         let opts = null;
         jest.spyOn(UIManager, 'showModalWithHtml').mockImplementation(async (html, title, cancel, o) => {
             document.getElementById('modalMessage').innerHTML = html;
@@ -879,24 +890,26 @@ describe('#104 "Mark as cleared" asks how and records it (no silent write-off)',
         const set = document.querySelector('#modalMessage fieldset.radio-rows');
         expect(set.querySelector('legend').textContent).toBe('How was it settled?');
         expect(set.querySelectorAll('label > input[type="radio"][name="clearMethod"]')).toHaveLength(3);
-        expect(document.querySelector('#modalMessage .field > label[for="clearReason"]')).not.toBeNull();
+        expect(document.querySelector('#modalMessage .field > label[for="writeOffReason"]')).not.toBeNull();
 
         expect(opts.validate()).toBe(false);
         expect(document.getElementById('clearMethodError').hidden).toBe(false);
         document.querySelector('input[name="clearMethod"][value="writeOff"]').checked = true;
-        expect(opts.validate()).toBe(false);
+        OutstandingManager.clearMethodChanged();
         expect(document.getElementById('clearMethodError').hidden).toBe(true);
-        expect(document.getElementById('clearReason').getAttribute('aria-invalid')).toBe('true');
-        expect(document.getElementById('clearReasonError').textContent).toBe('Please write a reason for the write-off');
-        document.getElementById('clearReason').value = 'Left town';
+        document.getElementById('writeOffReason').value = 'ab';
+        expect(opts.validate()).toBe(false);
+        expect(document.getElementById('writeOffReason').getAttribute('aria-invalid')).toBe('true');
+        expect(document.getElementById('writeOffReasonError').textContent).toBe('Please write a reason for the write-off');
+        document.getElementById('writeOffReason').value = 'Left town';
         expect(opts.validate()).toBe(true);
-        expect(document.getElementById('clearReasonError').hidden).toBe(true);
-        expect(document.getElementById('clearReason').hasAttribute('aria-invalid')).toBe(false);
+        expect(document.getElementById('writeOffReasonError').hidden).toBe(true);
+        expect(document.getElementById('writeOffReason').hasAttribute('aria-invalid')).toBe(false);
         expect(toast).not.toHaveBeenCalled();
     });
 
     test('received in cash: records the remaining due as a cash payment (drawer leg) and marks the bill cleared', async () => {
-        answer('cash', '');
+        answer('cash');
         expect(await OutstandingManager.markAsCleared('r0', 'retail')).toBe(true);
         const bill = ctx.fake.raw('retailSales').get('r0');
         expect(bill.payment).toMatchObject({ cash: 1000, due: 0 });
@@ -907,14 +920,15 @@ describe('#104 "Mark as cleared" asks how and records it (no silent write-off)',
     });
 
     test('received online: no drawer cash', async () => {
-        answer('online', 'UPI ref 123');
+        answer('online');
         await OutstandingManager.markAsCleared('r0', 'retail');
         const bill = ctx.fake.raw('retailSales').get('r0');
         expect(bill.payment).toMatchObject({ cash: 400, online: 600, due: 0 });
-        expect(bill.payments[0]).toMatchObject({ online: 600, cash: 0, note: 'UPI ref 123' });
+        expect(bill.payments[0]).toMatchObject({ online: 600, cash: 0, settlesDue: true });
+        expect(bill.cleared).toBe(true);
     });
 
-    test('wholesale "Mark as cleared" (Outstanding › Wholesale) uses the same dialog and transaction', async () => {
+    test('wholesale Clear due (Dues › Wholesale) uses the same sheet and transaction', async () => {
         const W = { id: 'w1', billNumber: 'W1', customerName: 'Gupta', source: 'sales-tab', date: '2026-10-20T10:00:00', total: 5000, payment: { cash: 3000, online: 0, due: 2000 } };
         ctx.fake.seed('wholesaleSales', [W]);
         AppState.salesHistory = [{ ...W }];

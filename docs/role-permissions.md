@@ -76,10 +76,12 @@ setting is missing or invalid.
   (app only), each bill's write an ordinary payment for the rules. The rules can't tell a bulk
   payment from single ones (a member may record the same payments one by one), so a rules-level
   check would add no protection; the owner/manager limit is the app's (#152).
-  **"Receive or clear"** on Dues (D-109: one sheet for a person or a bill with Receive payment, Mark as
-  cleared and Write off as loss) adds no right: each choice is what each bill already allowed (any role that
-  may record a payment, U-20), and the rules check every bill's write as before (a person's Mark as cleared
-  and write-off are one transaction of ordinary settling / write-off entries, each with its audit entry).
+  **"Receive or clear"** on Dues (D-109, D-110: one sheet for a person or a bill with Record payment and Clear due)
+  adds no right: Record payment and a bill's Clear due are what each bill already allowed (any role that may record a
+  payment, U-20). **A person's Clear due** (all their dues at once, in cash, online or written off as a loss) is for the
+  **owner and managers only** (app), as Complete all due (#150, Q36; D-110); a member's sheet for a person has Record
+  payment only. The rules check every bill's write as before (one transaction of ordinary settling / write-off
+  entries, each with its audit entry), so the owner/manager limit is the app's, like Complete all due's.
   **"＋ Add due"** on Dues (D-107: a due with no bill, such as an advance) is for everyone who may record
   a payment there; for the rules it is a new bill (the creator's own, `createdAt` = now) whose `addedDue`
   must have its shape, for the owner too. Changing or deleting one follows the bill edit and void rules.
@@ -430,11 +432,11 @@ audit entry's phone time is over 10 minutes ahead), never the raw error. Every a
 can edit bills (`clientVersion` ≥ 4) already writes these records, so no app version needed a bump.
 
 **Write off as loss** (D-109; was "Write off as bad debt"; Dues' Receive or clear sheet, on dues to receive,
-for one bill or all of a person's dues at once): shows the amount ("Write off ₹495": it will not be received,
-stays on the bill and the customer's history, and Money counts it as a loss) with the reason filled in ("Not
-paid for a long time"; kept when emptied, so every write-off still has a reason of 3+ letters). The same
-write-off is the third choice of **Mark as cleared** ("Write off as loss — will not be received", reason
-typed; on purchases "Write off — will not be paid").
+for one bill or, for the owner and managers, all of a person's dues at once): "Not received: write off as loss",
+a choice of **Clear due** (D-110), shows the amount ("Write off ₹495": it will not be received, stays on the bill
+and the customer's history, and Money counts it as a loss) with the reason filled in ("Not paid for a long time";
+kept when emptied, so every write-off still has a reason of 3+ letters). Purchases' Clear due has Paid in cash /
+Paid online only.
 Everyone who records payments may do it (it is bookkeeping, as before); a write-off by anyone is in the
 audit log and the anomaly scan's write-off rule.
 - Old apps (#75): a void, an edit and every write of a figure built from bills (stock checkpoint

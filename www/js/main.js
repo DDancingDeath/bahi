@@ -81,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261215a-notify-stack';
+const BUILD_ID = '20261215b-dues-clear-two-tabs';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1564,6 +1564,7 @@ window.app = {
         clearParty: (partyKey, billType) => OutstandingManager.clearParty(partyKey, billType),
         clearBill: (txnId, txnType) => OutstandingManager.clearBill(txnId, txnType),
         setClearChoice: (choice) => OutstandingManager.setClearChoice(choice),
+        clearMethodChanged: () => OutstandingManager.clearMethodChanged(),
         partyPayFill: () => OutstandingManager.partyPayFill(),
         partyPaySum: () => OutstandingManager.partyPaySum(),
         printStatement: (partyKey) => OutstandingManager.printStatement(partyKey),

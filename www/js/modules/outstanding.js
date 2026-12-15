@@ -1028,8 +1028,8 @@ export class OutstandingManager {
     }
 
     /**
-     * "Mark as cleared" (#104) on one bill: the Receive or clear sheet (D-109) open on Mark as cleared —
-     * received in cash, received online, or written off (reason required). Never zeroes a due silently.
+     * "Mark as cleared" (#104) on one bill: the Receive or clear sheet (D-109, D-110) open on Clear due —
+     * received in cash, received online, or (sales) written off as a loss. Never zeroes a due silently.
      * @param {string} transactionId
      * @param {'purchase'|'retail'|'wholesale'} transactionType
      * @returns {Promise<boolean>} true when the bill was cleared
@@ -1039,13 +1039,14 @@ export class OutstandingManager {
     }
 
     /**
-     * A bill card's "Receive or clear" (D-109): the one sheet for this bill, open on `choice`.
+     * A bill card's "Receive or clear" (D-109, D-110): the one sheet for this bill, open on `choice`.
      * @param {string} transactionId
      * @param {'purchase'|'retail'|'wholesale'} transactionType
-     * @param {'receive'|'clear'|'writeOff'} [choice]
+     * @param {'receive'|'clear'} [choice]
+     * @param {?string} [method] - Clear due's choice picked at first ('writeOff' for Write off)
      * @returns {Promise<boolean>} true when something was recorded
      */
-    static async clearBill(transactionId, transactionType, choice = 'receive') {
+    static async clearBill(transactionId, transactionType, choice = 'receive', method = null) {
         if (Helpers.isBusy('due-payment')) return false;
         const transaction = this.findBill(transactionType, transactionId);
         if (!transaction) {
@@ -1074,7 +1075,7 @@ export class OutstandingManager {
             payBills: [{ bill: transaction, due }],
             payAll: 1,
             offBills: isPayable ? [] : [{ billType: transactionType, bill: transaction, due }]
-        }, choice);
+        }, choice, method);
     }
 
     /**
@@ -1087,9 +1088,17 @@ export class OutstandingManager {
         return this.receiveFromParty(partyKey, billType || null);
     }
 
-    /** The Receive or clear sheet's choices: Pay | Mark as cleared on Purchases; Write off too for dues to receive. */
+    /**
+     * Clear due for a person (all their dues at once) is for the owner and managers, as Complete all due (#150, Q36;
+     * D-110); a bill's Clear due and Record payment stay with every role that may record a payment (U-20).
+     */
+    static canClearParty() {
+        return ['owner', 'manager'].includes(AppState.userRole);
+    }
+
+    /** The Receive or clear sheet's tabs (D-110): Record payment | Clear due (a person's Clear due: owner / manager). */
     static clearChoices(scope) {
-        return ['receive', 'clear', ...(!scope.isPayable && scope.offBills.length ? ['writeOff'] : [])];
+        return ['receive', ...(scope.kind === 'bill' || this.canClearParty() ? ['clear'] : [])];
     }
 
     /** Σ of the dues a write-off of this sheet takes off (DUE-WRITEOFF-ALL). */
@@ -1097,33 +1106,48 @@ export class OutstandingManager {
         return sumMoney(scope.offBills, x => x.due);
     }
 
-    /** The sheet's confirm button for a choice: Record payment, Mark cleared, or a red "Write off ₹X". */
-    static clearConfirm(scope, choice) {
-        if (choice === 'writeOff') {
+    /** Σ of the dues Clear due settles in cash or online (one list's, DUE-ALL). */
+    static clearTotal(scope) {
+        return sumMoney(scope.payBills, x => x.due);
+    }
+
+    /** Clear due's choice picked in the sheet ('cash' | 'online' | 'writeOff', '' for none). */
+    static clearMethodPicked() {
+        return document.querySelector('input[name="clearMethod"]:checked')?.value || '';
+    }
+
+    /** The sheet's confirm button: Record payment, "Clear ₹X", or a red "Write off ₹X". */
+    static clearConfirm(scope, choice, method = '') {
+        if (choice !== 'clear') return { confirmLabel: t('ui.confirm.record_payment'), danger: false };
+        if (method === 'writeOff') {
             return { confirmLabel: t('ui.outstanding.write_off_confirm', { amount: formatRupees(this.writeOffTotal(scope), { exact: true }) }), danger: true };
         }
-        return { confirmLabel: t(choice === 'clear' ? 'ui.confirm.mark_cleared' : 'ui.confirm.record_payment'), danger: false };
+        const amount = scope.billType ? this.clearTotal(scope) : scope.total;
+        return { confirmLabel: t('ui.outstanding.clear_confirm', { amount: formatRupees(amount, { exact: true }) }), danger: false };
     }
 
     /**
-     * The one "Receive or clear" sheet (D-109) for a bill or a person: Receive payment (Pay) | Mark as cleared |
-     * Write off as loss (dues to receive only). Each choice saves exactly as before: a bill's payment as Record
-     * (recordDuePayment), a person's as the party payment (DUE-FIFO, one transaction), Mark as cleared as before
-     * (a person's in one transaction, settleAllDues), a write-off as Write off (writeOffFields), a person's all at once.
+     * The one "Receive or clear" sheet (D-109, two tabs since D-110) for a bill or a person: **Record payment** (part or
+     * all; Pay wording on Purchases) | **Clear due** (the whole due: received in cash, received online or, on sales, not
+     * received: written off as a loss). Each saves exactly as before: a bill's payment as Record (recordDuePayment), a
+     * person's as the party payment (DUE-FIFO, one transaction), a cash / online clear as Mark as cleared (a person's in one
+     * transaction, settleAllDues), a write-off as Write off (writeOffFields), a person's all at once (writeOffBills).
      * @param {{kind: 'bill'|'party', isPayable: boolean, billType: ?string, name: string, bill?: Object, total: number,
      *   payBills: Array<{bill: Object, due: number}>, payAll: number, offBills: Array<{billType: string, bill: Object, due: number}>}} scope
-     *   `billType` null: a person with retail and wholesale dues (receive / clear need one list)
-     * @param {'receive'|'clear'|'writeOff'} choice - the choice it opens on
+     *   `billType` null: a person with retail and wholesale dues (Record payment and a cash / online clear need one list)
+     * @param {'receive'|'clear'} choice - the tab it opens on
+     * @param {?string} [method] - Clear due's choice picked at first
      * @returns {Promise<boolean>} true when something was recorded
      */
-    static async openClearSheet(scope, choice) {
+    static async openClearSheet(scope, choice, method = null) {
         const choices = this.clearChoices(scope);
         const pick = choices.includes(choice) ? choice : choices[0];
         this.partyPay = { dues: scope.payBills.map(x => x.due) };
         const sheet = { scope, choice: pick };
         this.clearSheet = sheet;
-        const confirm = this.clearConfirm(scope, pick);
-        const ok = await UIManager.showModalWithHtml(this.clearSheetHtml(scope, pick),
+        const preset = pick === 'clear' && method && this.clearMethods(scope).includes(method) ? method : '';
+        const confirm = this.clearConfirm(scope, pick, preset);
+        const ok = await UIManager.showModalWithHtml(this.clearSheetHtml(scope, pick, preset),
             t(scope.isPayable ? 'ui.outstanding.pay_or_clear' : 'ui.outstanding.receive_or_clear'), true,
             { confirmLabel: confirm.confirmLabel, danger: confirm.danger, validate: () => this.clearSheetValidate(sheet) });
         if (this.clearSheet === sheet) this.clearSheet = null;
@@ -1131,22 +1155,36 @@ export class OutstandingManager {
         return this.submitClearSheet(scope, sheet.choice);
     }
 
-    /** Tap on a choice of the sheet: its part shows and the confirm button says what it will do. */
+    /** Clear due's choices: cash and online (one list's dues), and on sales the write-off. */
+    static clearMethods(scope) {
+        return [...(scope.billType ? ['cash', 'online'] : []), ...(!scope.isPayable && scope.offBills.length ? ['writeOff'] : [])];
+    }
+
+    /** Tap on a tab of the sheet: its part shows and the confirm button says what it will do. */
     static setClearChoice(choice) {
         const sheet = this.clearSheet;
         if (!sheet || !this.clearChoices(sheet.scope).includes(choice)) return;
         sheet.choice = choice;
         document.querySelectorAll('[data-clear-choice]').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-clear-choice') === choice)));
         document.querySelectorAll('[data-clear-panel]').forEach(p => { p.hidden = p.getAttribute('data-clear-panel') !== choice; });
-        UIManager.setModalConfirm(this.clearConfirm(sheet.scope, choice));
+        UIManager.setModalConfirm(this.clearConfirm(sheet.scope, choice, this.clearMethodPicked()));
+    }
+
+    /** Clear due: a choice picked; the reason shows only for the write-off; the button says the amount. */
+    static clearMethodChanged() {
+        this.clearFieldError('clearMethodError');
+        const method = this.clearMethodPicked();
+        const box = document.getElementById('writeOffReasonField');
+        if (box) box.hidden = method !== 'writeOff';
+        const sheet = this.clearSheet;
+        if (sheet) UIManager.setModalConfirm(this.clearConfirm(sheet.scope, 'clear', method));
     }
 
     /** On confirm: the shown choice's fields are checked; what is wrong is said under its field and the sheet stays open. */
     static clearSheetValidate(sheet = this.clearSheet) {
         if (!sheet) return true;
-        if (sheet.choice === 'writeOff') return this.writeOffValidate();
-        if (!sheet.scope.billType) return false;
         if (sheet.choice === 'clear') return this.markClearedValidate();
+        if (!sheet.scope.billType) return false;
         return sheet.scope.kind === 'bill' ? this.billPayValidate(sheet.scope) : this.partyPayValidate();
     }
 
@@ -1202,11 +1240,11 @@ export class OutstandingManager {
         return !text;
     }
 
-    /** The sheet: who and how much at the top, the three choices, then the chosen one's fields. @private */
-    static clearSheetHtml(scope, pick) {
+    /** The sheet: who and how much at the top, the two tabs, then the chosen one's fields. @private */
+    static clearSheetHtml(scope, pick, method = '') {
         const esc = (v) => Helpers.escapeHtml(String(v ?? ''));
         const isPay = scope.isPayable;
-        const label = { receive: isPay ? 'ui.outstanding.choice_pay' : 'ui.outstanding.choice_receive', clear: 'ui.outstanding.choice_clear', writeOff: 'ui.outstanding.choice_write_off' };
+        const label = { receive: 'ui.outstanding.choice_record', clear: 'ui.outstanding.choice_clear_due' };
         const choices = this.clearChoices(scope).map(c => `<button type="button" data-clear-choice="${esc(c)}" aria-pressed="${c === pick}" data-onclick="outstanding.setClearChoice('${esc(c)}')">${esc(t(label[c]))}</button>`).join('');
         const billLabel = (b) => (isAddedDue(b) ? t(addedDueDirection(b) === 'weOwe' ? 'ui.dues_add.chip_we_owe' : 'ui.dues_add.chip_they_owe')
             : isOpeningBalance(b) ? t('ui.history.old_app_chip')
@@ -1224,10 +1262,9 @@ export class OutstandingManager {
         return `
             <div class="due-dlg due-clear">
                 <div class="due-clear-head">${head}</div>
-                <div class="seg due-clear-choices" role="group" aria-label="${esc(t('ui.outstanding.clear_choice'))}">${choices}</div>
+                ${this.clearChoices(scope).length > 1 ? `<div class="seg due-clear-choices" role="group" aria-label="${esc(t('ui.outstanding.clear_choice'))}">${choices}</div>` : ''}
                 ${panel('receive', scope.billType ? this.receivePanelHtml(scope, oldest) : pickList)}
-                ${panel('clear', scope.billType ? `${oldest}${this.clearPanelHtml(scope)}` : pickList)}
-                ${scope.offBills.length && !isPay ? panel('writeOff', this.writeOffPanelHtml(scope, billLabel)) : ''}
+                ${this.clearChoices(scope).includes('clear') ? panel('clear', `${scope.billType ? oldest : pickList}${this.clearPanelHtml(scope, billLabel, method)}`) : ''}
             </div>`;
     }
 
@@ -1275,73 +1312,68 @@ export class OutstandingManager {
                 <div id="ppSum" class="due-dlg-head" role="status"${one ? ' hidden' : ''}></div>`;
     }
 
-    /** Mark as cleared: how the whole due was settled (cash, online, written off with a reason), as before (#104, F52). @private */
-    static clearPanelHtml(scope) {
+    /**
+     * Clear due (D-110): the whole due settled in one go — received (paid) in cash, received online, or on sales "Not
+     * received: write off as loss" with its reason (filled in, shown only for it). A person's dues are listed, folded.
+     * @private
+     */
+    static clearPanelHtml(scope, billLabel, method = '') {
         const esc = (v) => Helpers.escapeHtml(String(v ?? ''));
         const isPurchase = scope.isPayable;
-        const due = sumMoney(scope.payBills, x => x.due);
-        return `
-                <fieldset class="radio-rows" id="clearMethodSet" aria-describedby="clearMethodError" data-onchange="outstanding.clearFieldError('clearMethodError')">
-                    <legend>${esc(t('ui.outstanding.how_settled'))}</legend>
-                    <label><input type="radio" name="clearMethod" value="cash"> ${esc(t(isPurchase ? 'ui.outstanding.paid_in_cash' : 'ui.outstanding.received_in_cash', { amount: formatAmount(due, { exact: true }) }))}</label>
-                    <label><input type="radio" name="clearMethod" value="online"> ${esc(t(isPurchase ? 'ui.outstanding.paid_online' : 'ui.outstanding.received_online', { amount: formatAmount(due, { exact: true }) }))}</label>
-                    <label><input type="radio" name="clearMethod" value="writeOff"> ${esc(t(isPurchase ? 'ui.outstanding.write_off_not_paid' : 'ui.outstanding.write_off_not_received'))}</label>
-                </fieldset>
-                <div class="field-error" id="clearMethodError" role="alert" hidden></div>
-                <div class="field">
-                    <label for="clearReason">${esc(t('ui.outstanding.write_off_reason'))}</label>
-                    <textarea id="clearReason" class="input" rows="2" maxlength="300" aria-describedby="clearReasonError" data-oninput="outstanding.clearFieldError('clearReasonError', 'clearReason')"></textarea>
-                    <div class="field-error" id="clearReasonError" role="alert" hidden></div>
-                </div>`;
-    }
-
-    /** Write off as loss: what it does, the dues it takes (a person's, folded), and the reason, filled in. @private */
-    static writeOffPanelHtml(scope, billLabel) {
-        const esc = (v) => Helpers.escapeHtml(String(v ?? ''));
-        const n = scope.offBills.length;
-        const amount = formatRupees(this.writeOffTotal(scope), { exact: true });
-        const list = scope.kind === 'bill' ? '' : `
+        const methods = this.clearMethods(scope);
+        const due = formatAmount(this.clearTotal(scope), { exact: true });
+        const off = formatRupees(this.writeOffTotal(scope), { exact: true });
+        const radio = (value, text) => `<label><input type="radio" name="clearMethod" value="${esc(value)}"${method === value ? ' checked' : ''}> ${esc(text)}</label>`;
+        const listed = scope.billType ? scope.payBills : scope.offBills;
+        const list = scope.kind === 'bill' || !listed.length ? '' : `
                 <details class="due-wo-more">
-                    <summary>${esc(tn('ui.outstanding.write_off_list', n))}</summary>
-                    <table class="table due-pp-table"><tbody>${scope.offBills.map(x => `<tr><td>${esc(Helpers.formatDate(billDateOf(x.bill) || x.bill.date))}<br><small class="due-pp-billno">${esc(billLabel(x.bill))}</small></td>
+                    <summary>${esc(tn('ui.outstanding.write_off_list', listed.length))}</summary>
+                    <table class="table due-pp-table"><tbody>${listed.map(x => `<tr><td>${esc(Helpers.formatDate(billDateOf(x.bill) || x.bill.date))}<br><small class="due-pp-billno">${esc(billLabel(x.bill))}</small></td>
                         <td class="num">${moneyHtml(x.due, { exact: true })}</td></tr>`).join('')}</tbody></table>
                 </details>`;
-        return `
-                <div class="due-dlg-note">${esc(scope.kind === 'bill' ? t('ui.outstanding.write_off_explain', { amount }) : tn('ui.outstanding.write_off_party_explain', n, { amount }))}</div>
-                ${list}
-                <div class="field">
+        const n = scope.offBills.length;
+        const writeOff = methods.includes('writeOff') ? `
+                <div class="field" id="writeOffReasonField"${method === 'writeOff' ? '' : ' hidden'}>
+                    <div class="due-dlg-note">${esc(scope.kind === 'bill' ? t('ui.outstanding.write_off_explain', { amount: off }) : tn('ui.outstanding.write_off_party_explain', n, { amount: off }))}</div>
                     <label for="writeOffReason">${esc(t('ui.outstanding.write_off_reason_optional'))}</label>
                     <textarea id="writeOffReason" class="input" rows="2" maxlength="300" aria-describedby="writeOffReasonError" data-oninput="outstanding.clearFieldError('writeOffReasonError', 'writeOffReason')">${esc(t('ui.outstanding.write_off_default_reason'))}</textarea>
                     <div class="field-error" id="writeOffReasonError" role="alert" hidden></div>
-                </div>`;
+                </div>` : '';
+        return `${list}
+                <fieldset class="radio-rows" id="clearMethodSet" aria-describedby="clearMethodError" data-onchange="outstanding.clearMethodChanged()">
+                    <legend>${esc(t('ui.outstanding.how_settled'))}</legend>
+                    ${methods.includes('cash') ? radio('cash', t(isPurchase ? 'ui.outstanding.paid_in_cash' : 'ui.outstanding.received_in_cash', { amount: due })) : ''}
+                    ${methods.includes('online') ? radio('online', t(isPurchase ? 'ui.outstanding.paid_online' : 'ui.outstanding.received_online', { amount: due })) : ''}
+                    ${methods.includes('writeOff') ? radio('writeOff', t('ui.outstanding.clear_write_off', { amount: off })) : ''}
+                </fieldset>
+                <div class="field-error" id="clearMethodError" role="alert" hidden></div>${writeOff}`;
     }
 
     /** Saves the sheet's choice, each the way it was saved before (see openClearSheet). @private */
     static async submitClearSheet(scope, choice) {
-        if (choice === 'writeOff') {
-            const reason = (document.getElementById('writeOffReason')?.value || '').trim() || t('ui.outstanding.write_off_default_reason');
-            if (scope.kind === 'bill') return this.confirmWriteOff(scope.billType, scope.bill, reason);
-            return this.writeOffParty(scope.offBills, reason);
-        }
-        if (!scope.billType) return false;
         if (choice === 'clear') {
             if (!this.markClearedValidate()) return false;
-            const method = document.querySelector('input[name="clearMethod"]:checked')?.value || '';
-            const reason = (document.getElementById('clearReason')?.value || '').trim();
-            if (scope.kind === 'party') return this.clearPartyAs(scope, method, reason);
-            const due = scope.payBills[0].due;
-            if (method === 'cash' || method === 'online') {
-                return this.recordDuePayment({
-                    billType: scope.billType,
-                    billId: scope.bill.id,
-                    cash: method === 'cash' ? due : 0,
-                    online: method === 'online' ? due : 0,
-                    note: reason,
-                    clear: true
-                });
+            const method = this.clearMethodPicked();
+            if (!this.clearMethods(scope).includes(method)) return false;
+            if (scope.kind === 'party' && !this.canClearParty()) {
+                UIManager.showToast(t('msg.common.access_denied'), 'error');
+                return false;
             }
-            return this.confirmWriteOff(scope.billType, scope.bill, reason);
+            if (method === 'writeOff') {
+                const reason = (document.getElementById('writeOffReason')?.value || '').trim() || t('ui.outstanding.write_off_default_reason');
+                return scope.kind === 'bill' ? this.confirmWriteOff(scope.billType, scope.bill, reason) : this.writeOffParty(scope.offBills, reason);
+            }
+            if (scope.kind === 'party') return this.clearPartyAs(scope, method);
+            const due = scope.payBills[0].due;
+            return this.recordDuePayment({
+                billType: scope.billType,
+                billId: scope.bill.id,
+                cash: method === 'cash' ? due : 0,
+                online: method === 'online' ? due : 0,
+                clear: true
+            });
         }
+        if (!scope.billType) return false;
         return scope.kind === 'party' ? this.receiveOnParty(scope) : this.receiveOnBill(scope);
     }
 
@@ -1360,12 +1392,11 @@ export class OutstandingManager {
     }
 
     /**
-     * Mark as cleared for a person: every listed due settled in cash or online in ONE transaction, as Complete all due
-     * (settleAllDues: each bill its own settling entry, marked cleared), or written off with the reason (writeOffParty).
+     * Clear due for a person in cash or online: every listed due settled in ONE transaction, as Complete all due
+     * (settleAllDues: each bill its own settling entry, marked cleared).
      * @private
      */
-    static async clearPartyAs(scope, method, reason) {
-        if (method === 'writeOff') return this.writeOffParty(scope.payBills.map(x => ({ billType: scope.billType, bill: x.bill, due: x.due })), reason);
+    static async clearPartyAs(scope, method) {
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
             UIManager.showToast(t('msg.common.internet_required_record_payment'));
             return false;
@@ -1458,28 +1489,20 @@ export class OutstandingManager {
     }
 
     /**
-     * Mark as cleared (F52): a missing choice or write-off reason is said under its field, and the dialog stays open.
+     * Clear due (F52): a missing choice, or a write-off reason of 1–2 letters, is said under its field, and the sheet
+     * stays open. An empty write-off reason keeps the one filled in.
      * @returns {boolean} true when the answers can be saved
      */
     static markClearedValidate() {
-        const show = (id, text, input) => {
-            const el = document.getElementById(id);
-            if (el) { el.textContent = text; el.hidden = !text; }
-            const field = input && document.getElementById(input);
-            if (field) {
-                if (text) field.setAttribute('aria-invalid', 'true');
-                else field.removeAttribute('aria-invalid');
-            }
-        };
-        const method = document.querySelector('input[name="clearMethod"]:checked')?.value || '';
-        const reason = (document.getElementById('clearReason')?.value || '').trim();
-        const methodText = method ? '' : t('msg.outstanding.choose_how_due_was_settled');
-        const reasonText = method === 'writeOff' && reason.length < 3 ? t('msg.outstanding.write_reason_write_off') : '';
-        show('clearMethodError', methodText, null);
-        show('clearReasonError', reasonText, 'clearReason');
-        if (methodText) document.querySelector('input[name="clearMethod"]')?.focus();
-        else if (reasonText) document.getElementById('clearReason')?.focus();
-        return !methodText && !reasonText;
+        const method = this.clearMethodPicked();
+        const text = method ? '' : t('msg.outstanding.choose_how_due_was_settled');
+        const el = document.getElementById('clearMethodError');
+        if (el) { el.textContent = text; el.hidden = !text; }
+        if (text) {
+            document.querySelector('input[name="clearMethod"]')?.focus();
+            return false;
+        }
+        return method === 'writeOff' ? this.writeOffValidate() : true;
     }
 
     /** Hides a dialog field's error once it is answered. */
@@ -1490,7 +1513,8 @@ export class OutstandingManager {
     }
 
     /**
-     * "Write off as loss" (OD-13) on one bill: the Receive or clear sheet (D-109) open on Write off. A due to
+     * "Write off as loss" (OD-13) on one bill: the Receive or clear sheet (D-109) open on Clear due with "Not received:
+     * write off as loss" picked (D-110). A due to
      * receive that will never come is taken off with a reason as a write-off entry (applyWriteOffTransaction), never
      * by zeroing it; the reason is filled in ("Not paid for a long time") and kept when cleared. It counts as a bad
      * debt in Money (M5) and stays on the bill and in the customer's history. Not for purchases.
@@ -1499,7 +1523,7 @@ export class OutstandingManager {
      * @returns {Promise<boolean>} true when written off
      */
     static async writeOffDue(transactionId, transactionType) {
-        return this.clearBill(transactionId, transactionType, 'writeOff');
+        return this.clearBill(transactionId, transactionType, 'clear', 'writeOff');
     }
 
     /** Writes off a bill's remaining due once a reason is given (Mark as cleared or Write off). @private */

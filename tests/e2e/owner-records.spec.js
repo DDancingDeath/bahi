@@ -1,7 +1,7 @@
 /**
  * OD-13 / OD-14: the owner's own money changes keep their record, as the rules now require. A due
  * goes down by a recorded payment or an explicit "Write off as loss" (a write-off entry, M5; D-109: a choice
- * of the bill's Receive or clear sheet), each with its audit entry written in the same commit (D-3).
+ * of the bill's Receive or clear sheet, under Clear due since D-110), each with its audit entry written in the same commit (D-3).
  */
 const { test, expect, login, expectToast } = require('./support/app');
 const { listDocs, getDoc } = require('./support/emulator');
@@ -17,7 +17,8 @@ test('the owner records a payment, then writes the rest off as a loss; both are 
     // The bill's Receive or clear sheet: Write off as loss turns the confirm into a red "Write off ₹260"
     await openBillSheet(page, sale.id);
     await expect(page.locator('#modalTitle')).toHaveText('Receive or clear');
-    await page.click('#modalMessage [data-clear-choice="writeOff"]');
+    await page.click('#modalMessage [data-clear-choice="clear"]');
+    await page.check('#modalMessage input[name="clearMethod"][value="writeOff"]');
     await expect(page.locator('#modalConfirm')).toHaveText('Write off ₹260');
     await expect(page.locator('#modalConfirm')).toHaveClass(/btn-danger/);
     await expect(page.locator('#modalMessage')).toContainText('Money counts it as a loss under Dues written off');
