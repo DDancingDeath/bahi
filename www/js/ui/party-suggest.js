@@ -6,19 +6,22 @@
  * a new name close to a known one shows "Did you mean …?" with [Use] and [Yes, it's right]:
  * a warning only, it never stops the bill. A phone keyboard types (and its own mic dictates) through a
  * composition: the list follows it letter by letter, and again when it ends; Enter and the arrow keys are left
- * to the keyboard until the composition ends.
+ * to the keyboard until the composition ends. Dues › Add due's Name (kind 'dues', D-107) is the same field over the
+ * purchases and the sales together, each name with what they owe us and what we owe them.
  * @module ui/party-suggest
  */
 
 import { AppState } from '../utils/state.js';
 import { billsForKind } from '../utils/party-due.js';
-import { closeParty, entriesFromNames, matchParties, partyEntries } from '../utils/party-match.js';
+import { closeParty, duesPartyEntries, entriesFromNames, matchParties, partyEntries } from '../utils/party-match.js';
+import { can } from '../utils/role-access.js';
 import { partyNameKey } from '../utils/parties.js';
 import { formatRupees } from '../utils/money.js';
 import { t } from '../i18n/index.js';
 
-const KIND_OF = { customerName: 'purchase', saleCustomerName: 'retail' };
-const INPUT_OF = { purchase: 'customerName', retail: 'saleCustomerName' };
+// 'dues': the Name of Dues › Add due (D-107), the same field over the purchases and the sales together
+const KIND_OF = { customerName: 'purchase', saleCustomerName: 'retail', addDueParty: 'dues' };
+const INPUT_OF = { purchase: 'customerName', retail: 'saleCustomerName', dues: 'addDueParty' };
 const OPTIONS_OF = { purchase: 'customerOptions', retail: 'saleCustomerOptions' };
 const LIMIT = 5;
 const CACHE_MS = 10000;
@@ -40,7 +43,20 @@ const listId = (kind) => `partySuggest-${kind}`;
 const hintId = (kind) => `partyHint-${kind}`;
 const inputOf = (kind) => /** @type {?HTMLInputElement} */ (document.getElementById(INPUT_OF[kind]));
 
+/** @type {?{lists: Array<*>, at: number, entries: Array<*>}} */
+let duesCache = null;
+
+function duesEntries() {
+    const wholesale = can(/** @type {string} */ (AppState.userRole), 'wholesale', AppState.settings?.roleAccess);
+    const lists = [AppState.purchaseHistory, AppState.retailSalesHistory, wholesale ? AppState.salesHistory : null];
+    if (duesCache && duesCache.lists.every((l, i) => l === lists[i]) && Date.now() - duesCache.at < CACHE_MS) return duesCache.entries;
+    const entries = duesPartyEntries(lists[0] || [], [...(lists[1] || []), ...(lists[2] || [])]);
+    duesCache = { lists, at: Date.now(), entries };
+    return entries;
+}
+
 function entriesFor(kind, excludeId = null) {
+    if (kind === 'dues') return duesEntries();
     const bills = billsForKind(AppState, kind);
     const stamp = `${bills.length}|${bills[0]?.id ?? ''}|${bills[bills.length - 1]?.id ?? ''}|${excludeId ?? ''}`;
     const hit = cache.get(kind);
@@ -65,6 +81,12 @@ function fillOptions(kind, entries) {
 /** "owes ₹200" / "we owe ₹200" / "no dues" */
 export function dueText(kind, entry) {
     if (!(entry?.due > 0)) return t('ui.billing.suggest_no_due');
+    if (kind === 'dues') {
+        return [
+            entry.owes > 0 ? t('ui.billing.suggest_owes', { amount: formatRupees(entry.owes) }) : '',
+            entry.weOwe > 0 ? t('ui.billing.suggest_we_owe', { amount: formatRupees(entry.weOwe) }) : '',
+        ].filter(Boolean).join(' · ');
+    }
     return t(kind === 'purchase' ? 'ui.billing.suggest_we_owe' : 'ui.billing.suggest_owes', { amount: formatRupees(entry.due) });
 }
 
@@ -130,7 +152,7 @@ export function closeSuggestions(kind) {
  */
 export function showSuggestions(kind) {
     const input = inputOf(kind);
-    if (!input) return [];
+    if (!input || (kind === 'dues' && input.readOnly)) return [];
     const items = matchParties(entriesFor(kind, editingId.get(kind) ?? null), input.value, { limit: LIMIT });
     if (!items.length) {
         closeSuggestions(kind);
@@ -235,6 +257,8 @@ export function renderNameHint(kind, draft = undefined) {
     if (typeof document === 'undefined' || !INPUT_OF[kind]) return null;
     const input = inputOf(kind);
     if (!input) return null;
+    // A changed added due keeps its name (the box is read-only): nothing to suggest
+    if (kind === 'dues' && input.readOnly) return null;
     if (draft !== undefined) editingId.set(kind, draft?.editingBill?.id ?? null);
     const typed = input.value;
     const key = partyNameKey(typed);
@@ -323,7 +347,9 @@ export function bindPartySuggest() {
     };
     document.addEventListener('input', typed);
     document.addEventListener('compositionend', typed);
-    document.addEventListener('keydown', onKeydown, true);
+    document.addEventListener('keydown', (e) => { if (KIND_OF[/** @type {HTMLElement} */ (e.target)?.id] !== 'dues') onKeydown(e); }, true);
+    // Add due sits in a sheet: its list takes Esc and Enter before the sheet's own keys (ui-manager, document capture)
+    window.addEventListener('keydown', (e) => { if (KIND_OF[/** @type {HTMLElement} */ (e.target)?.id] === 'dues') onKeydown(e); }, true);
     document.addEventListener('pointerdown', () => { pointerHeld = true; }, true);
     const release = () => {
         pointerHeld = false;

@@ -1,7 +1,7 @@
 /**
  * @fileoverview Dues › ＋ Add due (D-107): a sheet to add a due by hand (an advance given to a supplier, money
  * someone took from the shop, money the shop owes someone, a balance carried over), and to change or delete one.
- * Party (the names on the bills, or a new one), They owe us (the default) / We owe them, amount (whole ₹), date
+ * Name (Billing's Customer field: the names on the bills as suggestions, 📇 a phone contact, or a new one), They owe us (the default) / We owe them, amount (whole ₹), date
  * (today by default), an optional note and how the money moved: Cash / Online / No money moved. Saved with the
  * sales (they owe us) or the purchases (we owe them) as a balance record (utils/added-dues.js): Dues, aging,
  * reminders, statements and Record payment work on it; the money it moved counts in the drawer (C11), Today
@@ -22,8 +22,8 @@ import { billTotal, formatRupees, isActiveBill } from '../utils/money.js';
 import { toLocalISODate } from '../utils/dates.js';
 import { billDayRange, billTimeFor, validateBillDay } from '../utils/bill-date.js';
 import { allowBackdatedCash } from './bill-date-input.js';
-import { partyEntries } from '../utils/party-match.js';
-import { canEditBillWith, canVoidBillWith, can } from '../utils/role-access.js';
+import { bindPartySuggest, closeSuggestions } from './party-suggest.js';
+import { canEditBillWith, canVoidBillWith } from '../utils/role-access.js';
 import { friendlyError } from '../utils/friendly-error.js';
 import {
     ADDED_DUE_COLLECTION, ADDED_DUE_NOTE_MAX, ADDED_DUE_TYPE, addedDueDirection, addedDueEdit, addedDueMode, addedDueNote,
@@ -35,13 +35,6 @@ const esc = (/** @type {*} */ s) => Helpers.escapeHtml(String(s ?? ''));
 /** Whether the signed-in role may add a due: everyone who may record a payment on Dues (U-20). */
 export function canAddDue() {
     return ['owner', 'manager', 'staff'].includes(/** @type {string} */ (AppState.userRole));
-}
-
-/** The names on the bills this phone has (purchases and sales), for the party box. */
-function partyNames() {
-    const sales = [...(AppState.retailSalesHistory || [])];
-    if (can(/** @type {string} */ (AppState.userRole), 'wholesale', AppState.settings?.roleAccess)) sales.push(...(AppState.salesHistory || []));
-    return partyEntries([...(AppState.purchaseHistory || []), ...sales]).map(e => e.name).slice(0, 300);
 }
 
 const who = () => ({ uid: AppState.currentUser?.uid, role: /** @type {string} */ (AppState.userRole), raw: AppState.settings?.roleAccess });
@@ -121,9 +114,12 @@ export const AddedDueSheet = {
         body.innerHTML = `
             <div class="field-float">
                 <label for="addDueParty">${esc(t('ui.dues_add.party'))}</label>
-                <input type="text" class="input" id="addDueParty" list="addDuePartyList" autocomplete="off" enterkeyhint="next" maxlength="120"
-                    value="${esc(bill ? bill.customerName || '' : party)}"${bill ? ' readonly' : ''}>
-                <datalist id="addDuePartyList">${bill ? '' : partyNames().map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+                <div class="bill-party">
+                    <input type="text" class="input" id="addDueParty" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="120"
+                        value="${esc(bill ? bill.customerName || '' : party)}"${bill ? ' readonly' : ''}>
+                    ${bill ? '' : `<button type="button" class="btn btn-ghost btn-icon" id="addDueContact" data-perm="contacts" title="${esc(t('ui.common.pick_contact'))}"
+                        aria-label="${esc(t('ui.common.pick_contact'))}"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-contact"/></svg></button>`}
+                </div>
             </div>
             ${seg('dir', [['theyOwe', 'ui.dues_add.they_owe'], ['weOwe', 'ui.dues_add.we_owe']], this.dir, t('ui.dues_add.direction'))}
             <div class="add-due-line">
@@ -143,6 +139,9 @@ export const AddedDueSheet = {
                     placeholder="${esc(t('ui.dues_add.note_ph'))}" value="${esc(bill ? addedDueNote(bill) : '')}">
             </div>
             ${bill && addedDueSettled(bill) > 0 ? `<p class="row-meta">${esc(t('ui.dues_add.settled_so_far', { amount: formatRupees(addedDueSettled(bill)) }))}</p>` : ''}`;
+        // Billing's Customer field (ui/party-suggest.js, Helpers.pickContact): the same suggestions and 📇 contact pick
+        bindPartySuggest();
+        body.querySelector('#addDueContact')?.addEventListener('click', () => Helpers.pickContact('addDueParty'));
         body.querySelectorAll('[data-due-dir]').forEach(b => b.addEventListener('click', () => this.setDir(/** @type {HTMLElement} */ (b).dataset.dueDir || 'theyOwe')));
         body.querySelectorAll('[data-due-mode]').forEach(b => b.addEventListener('click', () => this.setMode(/** @type {HTMLElement} */ (b).dataset.dueMode || 'none')));
         body.querySelector('#addDueNote')?.addEventListener('keydown', (e) => {
@@ -173,6 +172,7 @@ export const AddedDueSheet = {
 
     close() {
         if (!this.overlay) return;
+        closeSuggestions('dues');
         closeSheet(this.overlay);
         this.overlay.remove();
         this.overlay = null;

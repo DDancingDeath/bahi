@@ -91,6 +91,25 @@ export function partyEntries(bills, { today = new Date(), excludeId = null } = {
 }
 
 /**
+ * The parties on purchases and sales together, for a name box that is not one bill's kind (Dues › Add due):
+ * the same entries and order as partyEntries over all the bills, each with what they owe us on the sales
+ * (owes) and what we owe them on the purchases (weOwe), kept apart; due is both, for "has a due".
+ * @param {?Array<?Rec>|undefined} purchases
+ * @param {?Array<?Rec>|undefined} sales
+ * @param {{today?: Date}} [opts]
+ * @returns {Array<PartyEntry & {owes: number, weOwe: number}>}
+ */
+export function duesPartyEntries(purchases, sales, opts = {}) {
+    const owes = new Map(partyEntries(sales, opts).map(e => [e.key, e.due]));
+    const weOwe = new Map(partyEntries(purchases, opts).map(e => [e.key, e.due]));
+    return partyEntries([...(purchases || []), ...(sales || [])], opts).map(e => {
+        const o = owes.get(e.key) || 0;
+        const w = weOwe.get(e.key) || 0;
+        return { ...e, owes: o, weOwe: w, due: o + w };
+    });
+}
+
+/**
  * Suggestions for a typed name: every typed word starts a word of the party's name, in any
  * spelling ("sit" → Sita Devi, "सीता" → Sita Devi, "devi s" → Sita Devi). Newest first; the
  * party already typed exactly is not suggested.

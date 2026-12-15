@@ -49,6 +49,23 @@ test('an advance added on Dues counts out of the drawer, shows on Today, and adj
     expect(advance).toMatchObject({ items: [], total: 200, payment: { cash: 0, online: 0, due: 200 }, addedDue: { mode: 'cash', note: 'advance for wheat' }, openDue: true });
     expect((await listDocs('dev_auditLogs')).some(a => a.action === 'ADD_DUE' && a.details?.party === party)).toBe(true);
 
+    // Name is Billing's Customer field: the same suggestions (with their dues) and the 📇 contacts button
+    await page.click('#dueAddBtn');
+    await expect(sheet.locator('.bill-party #addDueContact[data-perm="contacts"]')).toBeVisible();
+    await sheet.locator('#addDueParty').pressSequentially(party.slice(0, 12));
+    const suggestion = sheet.locator('#partySuggest-dues [role="option"]').filter({ hasText: party });
+    await expect(suggestion).toContainText('owes ₹200');
+    await shot(page, 'dues-add-name-suggest');
+    // Esc closes the list as on Billing; the sheet stays
+    await page.keyboard.press('Escape');
+    await expect(sheet.locator('#partySuggest-dues')).toBeHidden();
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await suggestion.click();
+    await expect(sheet.locator('#addDueParty')).toHaveValue(party);
+    await sheet.locator('[data-dismiss]').click();
+    await expect(sheet).toHaveCount(0);
+
     // On Dues › Sales with its tag and note
     await page.waitForFunction((name) => [...document.querySelectorAll('#dueAgingParties .aging-party')].some(r => r.textContent.includes(name)), party);
     await page.evaluate((name) => window.app.outstanding.showParty('sale', name), party);
