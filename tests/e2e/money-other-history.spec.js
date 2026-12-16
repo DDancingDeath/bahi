@@ -22,8 +22,8 @@ const worth = async (page) => (await page.locator('#moneyWorthValue').textConten
 test.describe('Money: other money with a history (D-103)', () => {
     test('owner: lines, delete with a confirm, Merge into… keeps net worth', async ({ page }, testInfo) => {
         // Phone and desktop share the emulator: each run its own names
-        const H = `Hitesh ${testInfo.project.name}`;
-        const OLD = `Hitesh- old ${testInfo.project.name}`;
+        const H = `Hitesh ${testInfo.project.name}${testInfo.retry || ''}`;
+        const OLD = `Hitesh- old ${testInfo.project.name}${testInfo.retry || ''}`;
         await login(page, 'owner');
         await showTab(page, 'money-worth');
         const box = page.locator('#moneyAccountsBox');
@@ -32,6 +32,8 @@ test.describe('Money: other money with a history (D-103)', () => {
         await addAmount(page, OLD, 2000000, 'asset');
         await expect(row(page, OLD)).toBeVisible();
         await expect(row(page, H).locator('[data-acc-dir="lent"]')).toHaveText('lent to business ₹6,50,000');
+        // Net worth is known (not "—" while stock or the drawer load) before it is compared
+        await expect.poll(() => worth(page)).toMatch(/₹/);
         const before = await worth(page);
         if (SHOTS) await box.screenshot({ path: `${SHOTS}/other-money-section-${testInfo.project.name}.png` });
 
@@ -84,11 +86,13 @@ test.describe('Money: other money with a history (D-103)', () => {
     });
 
     test('owner: Edit changes a bank account typed as a person to Bank, savings, gold; its amount stays (D-104)', async ({ page }, testInfo) => {
-        const B = `Business account ${testInfo.project.name}`;
+        const B = `Business account ${testInfo.project.name}${testInfo.retry || ''}`;
         await login(page, 'owner');
         await showTab(page, 'money-worth');
         await addAmount(page, B, 216000, 'asset');
         await expect(row(page, B).locator('[data-acc-dir="owes"]')).toHaveText('owes business ₹2,16,000');
+        // Net worth is known (not "—" while stock or the drawer load) before it is compared
+        await expect.poll(() => worth(page)).toMatch(/₹/);
         const before = await worth(page);
         await row(page, B).click();
         await page.locator('#modalMessage [data-acc-edit]').click();
