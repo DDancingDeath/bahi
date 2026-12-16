@@ -413,7 +413,7 @@ export const PhoneNotify = {
             const one = d.target;
             const route = one?.tab === 'day-cash' ? 'cash' : one?.tab === 'recurring' && one.billId ? `recurring:${one.billId}`
                 : one?.bill ? `bill:${one.bill.kind}:${one.bill.id}`
-                    : one?.tab === 'due' && one.filter ? `dues:${one.filter}:${encodeURIComponent(one.party || '').slice(0, 180)}` : 'bell';
+                    : one?.tab === 'due' && one.filter ? `dues:${one.filter}:${encodeURIComponent(String(one.party || '').slice(0, 60))}` : 'bell';
             const own = n.id ? { id: bellNotifyId(n.id), tag: bellTag(n.id) } : { id: NOTIFY_IDS.bell, tag: 'happa-bell' };
             notes.push({ ...own, title: name, body: text(d), route });
         });
@@ -465,7 +465,7 @@ export const PhoneNotify = {
     route(r) {
         const bill = /^recurring:([\w-]{1,60})$/.exec(String(r || ''));
         const big = /^bill:(purchase|retail|wholesale):([\w-]{1,60})$/.exec(String(r || ''));
-        const dues = /^dues:(purchase|sale):([^\s]{0,200})$/.exec(String(r || ''));
+        const dues = /^dues:(purchase|sale):([^\s]{0,600})$/.exec(String(r || ''));
         const page = ROUTES.has(r) || bill || big || dues ? r : null;
         if (!page) return;
         if (!this.uid || !window.app?.nav) {

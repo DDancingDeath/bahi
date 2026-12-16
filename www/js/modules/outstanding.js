@@ -2043,6 +2043,8 @@ export class OutstandingManager {
                     ? true : await readBillFromServer(COLLECTION_BY_TYPE[billType] || 'wholesaleSales', docId);
                 if (server === true || (server && paymentEntryOf(server, entryIds[0]))) {
                     settlePaymentIntent(key);
+                    // Recorded after all: the owners hear of it (what is left unknown here)
+                    this.notifyDue({ eventId: `due-${entryIds[0]}`, action: 'paid', kind: COLLECTION_BY_TYPE[billType] || 'wholesaleSales', party: name, amount: sum, method, count: picked.length });
                     UIManager.showToast(tn('msg.outstanding.party_pay_done', picked.length, { total: paiseText(sum) }));
                     UIManager.hapticFeedback('light');
                 } else {

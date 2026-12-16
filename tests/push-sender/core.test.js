@@ -52,6 +52,7 @@ describe('push text matches the bell', () => {
         { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'retailSales', amount: 2000.5, action: 'bill_deleted', billNo: '' },
         { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'retailSales', amount: 2000.5, action: 'mystery' },
         { type: 'due_change', changedBy: '', party: '', kind: 'retailSales', amount: 10, action: 'paid' },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'retailSales', amount: 10, action: 'paid', left: 0 },
         { type: 'stale_outbox', message: 'Writes not sent', messageHi: 'नहीं भेजा', byName: 'Ram' },
         { type: 'mystery' }
     ];
@@ -72,6 +73,10 @@ describe('push text matches the bell', () => {
         expect(PushCore.wants({ ...on, kinds: { dueChange: false } }, 'due_change')).toBe(false);
         expect(PushCore.routeOf({ type: 'due_change', kind: 'purchases', party: 'Ram & Sons' })).toBe('dues:purchase:Ram%20%26%20Sons');
         expect(PushCore.routeOf({ type: 'due_change', kind: 'wholesaleSales', party: '' })).toBe('dues:sale:');
+        // a long Hindi name is cut before it is encoded: the route always decodes to a whole name
+        const hindi = 'श्री गणेश किराना एवं जनरल स्टोर रामपुर वाले भाई साहब का बकाया खाता';
+        const route = PushCore.routeOf({ type: 'due_change', kind: 'retailSales', party: hindi });
+        expect(decodeURIComponent(route.split(':').slice(2).join(':'))).toBe(hindi.slice(0, 60));
     });
 
     test('rupees as formatRate writes them', () => {

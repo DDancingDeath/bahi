@@ -115,8 +115,10 @@ export function dueChangeText(n) {
     const left = Number(n?.left) || 0;
     switch (n?.action) {
     case 'paid': {
-        const enLeft = left > 0.005 ? ` · ${money(left)} still due` : ' · cleared';
-        const hiLeft = left > 0.005 ? ` · ${money(left)} बाकी` : ' · चुकता';
+        // `left` unknown (a payment found after a lost answer): neither "still due" nor "cleared"
+        const known = n?.left !== undefined && n?.left !== null;
+        const enLeft = !known ? '' : left > 0.005 ? ` · ${money(left)} still due` : ' · cleared';
+        const hiLeft = !known ? '' : left > 0.005 ? ` · ${money(left)} बाकी` : ' · चुकता';
         return pay
             ? { en: `${enWho} paid ${enParty} ${amount}${enM}${enLeft}${enN}`, hi: `${hiWho} ने ${hiParty} को ${amount} दिए${hiM}${hiLeft}${hiN}` }
             : { en: `${enWho} received ${amount} from ${enParty}${enM}${enLeft}${enN}`, hi: `${hiWho} ने ${hiParty} से ${amount} लिए${hiM}${hiLeft}${hiN}` };

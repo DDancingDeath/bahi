@@ -240,8 +240,11 @@ var PushCore = (function () {
         var t;
         switch (n.action) {
         case 'paid':
-            el = el || ' · cleared';
-            hl = hl || ' · चुकता';
+            // left unknown (a payment found after a lost answer): no "still due" / "cleared"
+            if (n.left !== undefined && n.left !== null) {
+                el = el || ' · cleared';
+                hl = hl || ' · चुकता';
+            }
             t = pay ? [w + ' paid ' + p + ' ' + amount + em + el + en, hw + ' ने ' + hp + ' को ' + amount + ' दिए' + hm + hl + hn]
                 : [w + ' received ' + amount + ' from ' + p + em + el + en, hw + ' ने ' + hp + ' से ' + amount + ' लिए' + hm + hl + hn];
             break;
@@ -303,7 +306,7 @@ var PushCore = (function () {
             return 'bill:' + BIG_BILL_KINDS[n.kind] + ':' + n.billId;
         }
         if (n && (n.type === 'cash_open' || n.type === 'cash_close')) return 'cash';
-        if (n && n.type === DUE_CHANGE) return 'dues:' + (DUE_LISTS[n.kind] || 'sale') + ':' + encodeURIComponent(clean(n.party)).slice(0, 180);
+        if (n && n.type === DUE_CHANGE) return 'dues:' + (DUE_LISTS[n.kind] || 'sale') + ':' + encodeURIComponent(clean(n.party).slice(0, 60));
         return n && n.type === BILLS_DUE && BILL_ID_RE.test(String(n.billId || '')) ? 'recurring:' + n.billId : 'bell';
     }
 
