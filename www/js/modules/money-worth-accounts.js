@@ -10,14 +10,15 @@ import { saveFailedText, safeSetItem } from '../utils/storage-full.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { t, tn, getLang } from '../i18n/index.js';
-import { formatMonth, formatDay, monthStart, parseLocalDate, toLocalISODate, rangeChunks } from '../utils/dates.js';
+import { formatMonth, formatDay, monthStart, parseLocalDate, toLocalISODate, rangeChunks, endUpToNow } from '../utils/dates.js';
 import {
     outstandingTotals, netWorth, accountsTotal, accountsList, accountEntry, accountsFromPhone, MAX_WORTH_ACCOUNTS,
     DRAWER_MAX_AGE_DAYS, oldAccounts, accountAgeDays, bankBook, bookBoundary, bookAdjustment, MAX_BANK_ADJUSTMENTS, upiBook
 } from '../utils/business-metrics.js';
 import { ensureHistoryFrom } from '../utils/history-window.js';
 import { moneyText } from '../utils/money.js';
-import { monthKeyOf, worthSince, worthSeries } from '../utils/month-snapshots.js';
+import { monthKeyOf, worthSince, worthSeries, snapshotsFrom, figuresFromSnapshot, monthBounds } from '../utils/month-snapshots.js';
+import { worthMonths, worthLinePoints, worthSpan, worthWhyBars } from '../utils/worth-trend.js';
 import { worthTakeaways } from '../utils/takeaways.js';
 import { canEditWorthAccounts, canReadWorthAccounts } from '../utils/role-access.js';
 import {
@@ -28,6 +29,7 @@ import { moneyHtml, emptyState } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { warningHtml, warningNotesHtml } from '../ui/disclosure.js';
 import { doubtfulRatesNoticeHtml } from '../ui/doubtful-rates.js';
+import { infoTipHtml } from '../ui/info-tip.js';
 import { esc, TM, SESSION_TTL_MS, takeawayTipHtml } from './money-view.js';
 
 const ACCOUNTS_KEY = 'financeCustomAccounts';
@@ -39,6 +41,20 @@ const newLineId = () => `l${Date.now().toString(36)}${Math.random().toString(36)
 
 /** A bank book's failed bill load is asked again after this long. */
 const BOOK_RETRY_MS = 60 * 1000;
+
+/** Net worth over time's series (M15-TREND; M15-EST dashed, D-121): the same chart and legend chips as Money's others. */
+export const WORTH_SERIES = Object.freeze({
+    worth: Object.freeze({ id: 'worth', labelKey: 'ui.money.series_worth', color: 'accent' }),
+    est: Object.freeze({ id: 'est', labelKey: 'ui.money.series_worth_est', color: 'accent', dashed: true })
+});
+/** What changed it (M15-WHY): a month's parts, stacked (personal expenses and withdrawals below ₹0). */
+export const WORTH_WHY_SERIES = Object.freeze([
+    { id: 'profit', labelKey: 'ui.money.series_profit', color: 'sign' },
+    { id: 'personal', labelKey: 'ui.money.series_personal', color: 'personal' },
+    { id: 'withdrawals', labelKey: 'ui.money.withdrawals', color: 'c2' },
+    { id: 'flows', labelKey: 'ui.money.series_flows', color: 'c3' },
+    { id: 'other', labelKey: 'ui.money.series_other_changes', color: 'other' }
+]);
 
 export const MoneyWorthAccounts = {
     /**
@@ -746,12 +762,23 @@ export const MoneyWorthAccounts = {
             + (cfg.netWorthTerms.includes('drawer') ? drawerRow : '')
             + (cfg.netWorthTerms.includes('accounts') ? accountsRow : accountsNote)
             + term('ui.money.to_pay', -dues.payable.total, 'due', 'O3'));
-        // Net worth over time (M15-TREND): a line from the month snapshots' net worth to now, once there are two points
+        // Net worth over time (M15-TREND, M15-WEEK): a line from the snapshots' net worth (weekly where kept) to now, once there are two points
         // Only for those who see the accounts: the snapshots' net worth counts them (as M15-SINCE)
         const series = seeStock && seeAccounts ? worthSeries(this.snapshots, worth, now.getTime()) : [];
+        // M15-EST / M15-WHY (D-121): the months before it was saved estimated, and what changed it; they show profit and
+        // personal expenses, so only with both
+        const why = seeStock && seeAccounts && this.can('profit') && this.can('personalExpenses') && series.length
+            ? worthMonths({ points: series, figuresFor: this.worthFigures(now), accounts: this.sharedAccounts.map, now: now.getTime(), firstMonth: snapshotsFrom(now.getTime()) })
+            : [];
+        const line = worthLinePoints(series, why);
         const trend = document.getElementById('moneyWorthTrend');
-        if (trend) trend.hidden = series.length < 2;
-        if (series.length >= 2) this.chart('worth').setData({ points: series.map(p => ({ ...p, values: { worth: p.value } })), now: now.getTime() });
+        if (trend) trend.hidden = line.points.length < 2;
+        if (line.points.length >= 2) {
+            const chart = this.chart('worth');
+            chart.spec.series = line.estimated ? [WORTH_SERIES.worth, WORTH_SERIES.est] : [WORTH_SERIES.worth];
+            chart.setData({ points: line.points, now: now.getTime() });
+        }
+        this.renderWorthWhy(why, now);
         const list = now2 ? now2.list : null;
         const state = this.sharedAccounts.state;
         const edit = this.canEditAccounts();
@@ -814,5 +841,138 @@ export const MoneyWorthAccounts = {
             const n = document.getElementById('moneyAccountsMoveText');
             if (n && phone) n.textContent = tn('ui.money.accounts_on_phone', phone);
         }
+    },
+
+    // ------------------------------------------------------------------ What changed it (M15-WHY, M15-EST, M15-SPAN; D-121)
+
+    /**
+     * Profit (M6), Personal expenses (M8) and Withdrawals (M9) of [from, to) in a month (M15-WHY): worked out from the
+     * loaded bills when they are loaded (as Profit by month), else the month's snapshot (the whole month). No reads.
+     * @returns {(key: string, from: number, to: number) => ?{M6: ?number, M8: ?number, M9: ?number}}
+     */
+    worthFigures(now) {
+        const nowMs = now.getTime();
+        return (k, from, to) => {
+            if (!this.covered(from)) return figuresFromSnapshot(this.snapshots?.[k]);
+            const s = this.summary({ from, to: endUpToNow(to === nowMs ? Infinity : to, now) });
+            return { M6: s.M6.total, M8: s.M8.total, M9: s.M9 };
+        };
+    },
+
+    /**
+     * The lines of one month's (or a span's) breakdown: start + profit − personal − withdrawals ± money put in or taken
+     * out ± other changes = end. A line with its own list opens it (that month's profit working, personal expenses,
+     * withdrawals; Other money's list), no new lists.
+     */
+    worthWhyLinesHtml(x, lang, key = null) {
+        const when = (p) => (p.est ? t('ui.money.why_est_at', { day: formatDay(p.at, { lang, year: false }) }) : formatDay(p.at, { lang, year: false }));
+        const row = (label, value, { open = null, meta = '', tip = '', total = false } = {}) => {
+            const tap = open ? ` ins-tap" data-worth-open="${esc(open)}" role="button" tabindex="0` : '';
+            return `<div class="row ins-line${total ? ' ins-total' : ''}${tap}"><span class="row-main"><span class="row-title">${esc(t(label))}${tip}</span>`
+                + `${meta ? `<span class="row-meta">${esc(meta)}</span>` : ''}</span><span class="row-amt">${moneyHtml(value, TM)}</span></div>`;
+        };
+        const p = x.parts;
+        // A month whose bills are loaded opens its list; an older one's list would be empty
+        const on = (kind) => (key && this.covered(monthBounds(key).from) ? `${kind}:${key}` : null);
+        return `<div class="ins-ladder" data-metric="M15-WHY">`
+            + row('ui.money.why_start', x.start.value, { meta: when(x.start) })
+            + (p ? row('ui.money.why_profit', p.profit, { open: on('profit') })
+                + row('ui.money.why_personal', p.personal, { open: on('personal') })
+                + row('ui.money.why_withdrawals', p.withdrawals, { open: on('withdrawn') })
+                + row('ui.money.why_flows', p.flows, { open: 'accounts:', tip: infoTipHtml(t('ui.money.why_flows_tip')) })
+                : `<p class="ins-hint">${esc(t('ui.money.why_not_known'))}</p>`)
+            + row('ui.money.why_other', x.other, { tip: infoTipHtml(t('ui.money.why_other_tip')) })
+            + row('ui.money.why_end', x.end.value, { meta: !x.end.est && x.current && x.end.at === this.worthNow ? t('ui.money.tip_now') : when(x.end), total: true })
+            + (x.est ? `<p class="ins-hint" data-why-est>${esc(t('ui.money.why_est_note'))}</p>` : '')
+            + '</div>';
+    },
+
+    /** One month of What changed it: its name ("so far" for this month), its change, and its lines when opened. */
+    worthWhyMonthHtml(m, lang) {
+        const name = formatMonth(monthBounds(m.key).from, { lang });
+        const title = m.current ? t('ui.money.why_so_far', { month: name }) : name;
+        return `<details class="ins-details ins-why" data-why-month="${esc(m.key)}"${this.worthOpenMonth === m.key ? ' open' : ''}>`
+            + `<summary class="row"><span class="row-main"><span class="row-title">${esc(title)}</span>${m.est ? `<span class="row-meta" data-why-est>${esc(t('ui.money.why_estimated'))}</span>` : ''}</span>`
+            + `<span class="row-trail"><span class="row-amt">${moneyHtml(m.change, TM)}</span> ${icon('chevD', 'i-sm ins-chev')}</span></summary>`
+            + `<div class="panel-pad">${this.worthWhyLinesHtml(m, lang, m.key)}</div></details>`;
+    },
+
+    /**
+     * What changed it, under the line (collapsed, D-121): the stacked bars (a month each), Compare (two months: the span
+     * from the start of one to the end of the other, M15-SPAN) and the months, newest first. Hidden without months.
+     * @param {Array<Object>} months worthMonths(), newest first
+     */
+    renderWorthWhy(months, now) {
+        const box = document.getElementById('moneyWorthWhyBox');
+        if (!box) return;
+        this.worthWhy = months;
+        this.worthNow = now.getTime();
+        box.hidden = !months.length;
+        if (!months.length) {
+            this.html('moneyWorthWhyList', '');
+            this.html('moneyWorthSpan', '');
+            return;
+        }
+        const lang = getLang();
+        this.html('moneyWorthWhyList', months.map(m => this.worthWhyMonthHtml(m, lang)).join(''));
+        this.renderWorthSpan(lang);
+        this.chart('worthWhy').setData({ points: worthWhyBars(months), now: now.getTime() });
+    },
+
+    /** Compare: From and To (months, oldest first); the span's breakdown under them. */
+    renderWorthSpan(lang = getLang()) {
+        const months = this.worthWhy || [];
+        const keys = months.map(m => m.key).sort();
+        if (keys.length < 2) { this.html('moneyWorthSpan', ''); return; }
+        const chosen = this.worthSpanPick && keys.includes(this.worthSpanPick.from) && keys.includes(this.worthSpanPick.to)
+            ? [this.worthSpanPick.from, this.worthSpanPick.to].sort() : [keys[0], keys[keys.length - 1]];
+        const pick = { from: chosen[0], to: chosen[1] };
+        const opts = (sel) => keys.map(k => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(formatMonth(monthBounds(k).from, { lang }))}</option>`).join('');
+        const span = worthSpan(months, pick.from, pick.to);
+        this.html('moneyWorthSpan', `<p class="row-title">${esc(t('ui.money.why_compare'))}</p><div class="ins-form ins-inline" data-worth-span>`
+            + `<label class="row-meta" for="moneyWorthFrom">${esc(t('ui.money.why_from'))}</label><select class="input" id="moneyWorthFrom" data-onchange="money.setWorthSpan()">${opts(pick.from)}</select>`
+            + `<label class="row-meta" for="moneyWorthTo">${esc(t('ui.money.why_to'))}</label><select class="input" id="moneyWorthTo" data-onchange="money.setWorthSpan()">${opts(pick.to)}</select></div>`
+            + (span ? `<div data-metric="M15-SPAN">${this.worthWhyLinesHtml(span, lang)}</div>` : ''));
+    },
+
+    setWorthSpan() {
+        const from = document.getElementById('moneyWorthFrom')?.value;
+        const to = document.getElementById('moneyWorthTo')?.value;
+        if (from && to) this.worthSpanPick = { from, to };
+        this.renderWorthSpan();
+    },
+
+    /** The box opened: its bars are drawn now (a closed box's canvas has no width). */
+    worthWhyToggled(open) {
+        if (open && this.charts?.worthWhy?.data) this.charts.worthWhy.draw();
+    },
+
+    /** A point's or a bar's "Open ›": What changed it, open at that month. */
+    openWorthMonth(key) {
+        this.worthOpenMonth = key;
+        const box = document.getElementById('moneyWorthWhyBox');
+        if (!box || box.hidden) return;
+        box.open = true;
+        box.querySelectorAll('[data-why-month]').forEach(d => { d.open = d.dataset.whyMonth === key; });
+        this.worthWhyToggled(true);
+        box.querySelector(`[data-why-month="${key}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    },
+
+    /**
+     * A breakdown line's tap (`kind:month`): that month's existing list. Profit: Money › Profit for that month with its
+     * working open; Personal expenses / Withdrawals: their sheet for that month; Money put in / taken out: Other money.
+     */
+    worthOpen(spec) {
+        const [kind, key] = String(spec).split(':');
+        if (kind === 'accounts') { this.openAccountsBox(true); return; }
+        if (!/^\d{4}-\d{2}$/.test(key || '')) return;
+        if (kind === 'profit') {
+            this.setSection('profit');
+            this.openMonth(key);
+            this.showBlock('moneyLadder', true);
+            return;
+        }
+        this.openMonth(key);
+        if (kind === 'personal' || kind === 'withdrawn') this.openBreakdown(kind);
     }
 };

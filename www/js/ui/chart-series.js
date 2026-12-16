@@ -47,14 +47,15 @@ export function toggleSeries(chartId, series, id) {
 }
 
 /**
- * The legend as chips: a swatch (`.tc-sw-<color>`) and the series' name; aria-pressed says whether it is shown.
- * @param {Array<{id: string, labelKey: string, color: string}>} series
+ * The legend as chips: a swatch (`.tc-sw-<color>`; `.tc-sw-dash` for a dashed line, an estimate) and the series' name;
+ * aria-pressed says whether it is shown.
+ * @param {Array<{id: string, labelKey: string, color: string, dashed?: boolean}>} series
  * @param {Set<string>} visible
  * @returns {string}
  */
 export function seriesChipsHtml(series, visible) {
     return series.map(s => `<button type="button" class="chip tc-key" data-series="${esc(s.id)}" aria-pressed="${esc(String(visible.has(s.id)))}">`
-        + `<i class="tc-sw tc-sw-${esc(s.color)}" aria-hidden="true"></i>${esc(s.label ?? t(s.labelKey))}</button>`).join('');
+        + `<i class="tc-sw tc-sw-${esc(s.color)}${s.dashed ? ' tc-sw-dash' : ''}" aria-hidden="true"></i>${esc(s.label ?? t(s.labelKey))}</button>`).join('');
 }
 
 /** Test helper. */

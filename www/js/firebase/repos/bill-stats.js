@@ -7,6 +7,7 @@
  */
 
 import { getDb, col, voidAwareStamp } from '../db.js';
+import { withStoredWeeks } from '../../utils/month-snapshots.js';
 
 /** FirebaseService methods for figures built from bills; spread into FirebaseService (`this` is FirebaseService). */
 export const billStatsMethods = {
@@ -171,8 +172,10 @@ export const billStatsMethods = {
             const stored = snap.exists ? { ...snap.data(), month: doc.month } : null;
             if (stored && !stored.stale) return { status: 'fresh', doc: stored };
             if (stored && stored.staleAt !== staleAt) return { status: 'newer', doc: stored };
-            tx.set(ref, { ...doc, ...voidAwareStamp() });
-            return { status: 'written', doc };
+            // M15-WEEK: the weeks already stored stay (another phone's), no extra read
+            const out = withStoredWeeks(doc, stored);
+            tx.set(ref, { ...out, ...voidAwareStamp() });
+            return { status: 'written', doc: out };
         });
     },
 
@@ -192,8 +195,10 @@ export const billStatsMethods = {
             const snap = await tx.get(ref);
             const stored = snap.exists ? { ...snap.data(), month: doc.month } : null;
             if (stored?.stale && !(handled && stored.staleAt === handled.staleAt)) return { status: 'newer', doc: stored };
-            tx.set(ref, { ...doc, ...voidAwareStamp() });
-            return { status: 'written', doc };
+            // M15-WEEK: the weeks already stored stay (another phone's), no extra read
+            const out = withStoredWeeks(doc, stored);
+            tx.set(ref, { ...out, ...voidAwareStamp() });
+            return { status: 'written', doc: out };
         });
     }
 };

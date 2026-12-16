@@ -81,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261216l-rc31-notes';
+const BUILD_ID = '20261216w-worth-trend';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1693,7 +1693,8 @@ window.app = {
             'saveWithdrawal', 'saveAccount', 'removeAccount', 'toggleAccountForm', 'editAccount', 'useThisPhonesAccounts', 'render',
             'setCompare', 'applyDates', 'applySaved', 'saveRange', 'removeRange', 'shareSummary', 'printSummary', 'toggleCompare', 'openLabourDay',
             'openBook', 'openBookBill', 'adjustBook', 'editBook', 'setUpiAccount', 'labourBack', 'openStatement', 'fixOnStock',
-            'openAccount', 'startLine', 'startLineEdit', 'cancelLine', 'saveLine', 'deleteLine', 'renameAccount', 'confirmRemoveAccount', 'mergeAccount', 'accountsBoxToggled']
+            'openAccount', 'startLine', 'startLineEdit', 'cancelLine', 'saveLine', 'deleteLine', 'renameAccount', 'confirmRemoveAccount', 'mergeAccount', 'accountsBoxToggled',
+            'setWorthSpan', 'worthWhyToggled']
             .map(name => [name, (...args) => loadMoney().then(m => m[name](...args))]))
     },
     // Insights (redesign §5.3): insights.js is imported on first use
