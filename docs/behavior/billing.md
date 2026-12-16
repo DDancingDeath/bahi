@@ -576,7 +576,7 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `billing.js` (editToRestore).
 
 ### B-BILL-091 Save draft
-- **Behavior:** ⋯ › **Save draft** keeps the open form as a draft (a weight still typed is added as a chip first), empties the form and says "✓ Draft saved to cloud!" (offline "Saved on this phone, will sync"). With no lines and no weights: "No items or weights to save as draft". A draft keeps lines, weights, name, note, "Print in bill" and (purchase) labour; it does not keep the Cash / Online / Due amounts. A draft of an edit loads back as that edit, never as a second bill.
+- **Behavior:** ⋯ › **Save draft** keeps the open form as a draft (a weight still typed is added as a chip first), empties the form and says "✓ Draft saved to cloud!" (offline "Saved on this phone, will sync"). With no lines and no weights: "No items or weights to save as draft". A draft keeps lines, weights, name, note, "Print in bill" and (purchase) labour; it does not keep the Cash / Online / Due amounts. A draft of an edit loads back as that edit, never as a second bill; saving it ends the edit on the form (B-BILL-122).
 - **Who:** everyone signed in.
 - **Status:** `As built`.
 - **Source:** `billing.js` (_saveDraft).
@@ -596,7 +596,7 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 ## Clear and Undo
 
 ### B-BILL-094 Clear asks first and can be undone
-- **Behavior:** ⋯ › **Clear** with lines or weights asks "Clear this bill?" with "3 lines, ₹16,191 will be removed." (or "4 weights will be removed."): **Keep as draft** (default, saves a draft), **Clear** (red), Cancel (also Esc / Back). After Clear, "Form cleared · Undo" for about 6 s puts it back (without the payment amounts). An empty form clears at once.
+- **Behavior:** ⋯ › **Clear** with lines or weights asks "Clear this bill?" with "3 lines, ₹16,191 will be removed." (or "4 weights will be removed."): **Keep as draft** (default, saves a draft), **Clear** (red), Cancel (also Esc / Back). After Clear, "Form cleared · Undo" for about 6 s puts it back (without the payment amounts). An empty form clears at once. On a bill being edited it adds "The saved bill stays as it was." and Clear ends the edit (B-BILL-122).
 - **Who:** everyone.
 - **Status:** `As built` (U-06).
 - **Source:** `#514`, `billing.js` (confirmClear, askClearBill, formSnapshot).
@@ -610,7 +610,7 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `www/js/utils/role-access.js` (canEditBillWith), `www/js/ui/bill-status.js` (setBillActions), `billing.js` (editBill).
 
 ### B-BILL-096 Edit opens the latest copy on the form
-- **Behavior:** Edit reads the bill's server copy first; if it changed on another phone: "Changed on another phone": "… Load the latest copy and edit that?" (**Reload**). Offline it edits the phone's copy ("Couldn't check for changes from other phones — editing this phone's copy."). The bill opens in its Billing form with its lines, name, note, labour (switch on when it had labour) and Cash / Online / Due ticked where not 0. A notice above says "Editing #P20261210-004. Save to update this bill." The date shows the bill's own day, locked. Wholesale bills open on the Wholesale page.
+- **Behavior:** Edit reads the bill's server copy first; if it changed on another phone: "Changed on another phone": "… Load the latest copy and edit that?" (**Reload**). Offline it edits the phone's copy ("Couldn't check for changes from other phones — editing this phone's copy."). The bill opens in its Billing form with its lines, name, note, labour (switch on when it had labour) and Cash / Online / Due ticked where not 0. A notice above says "Editing #P20261210-004. Save to update this bill." with **Cancel edit** (B-BILL-122). The date shows the bill's own day, locked. Wholesale bills open on the Wholesale page.
 - **Who:** those allowed (B-BILL-095).
 - **Status:** `As built` (#127).
 - **Source:** `billing.js` (latestCopyForEdit, openEditor, renderEditNotice).
@@ -622,10 +622,16 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `billing.js` (saveEditedBill, askEditReason, commitBillEdit), `www/js/utils/bill-edits.js`.
 
 ### B-BILL-098 Edit money rules
-- **Behavior:** An edit that changes no money keeps every stored money figure exactly. Otherwise cash and online stay as entered (only a paise remainder is settled) and the payment rows show the gap as on a new bill ("₹200 left", Rest → due). Cash or online below what was received later on the bill is blocked: "Cash can't be below ₹X: that much was received (paid) on this bill later." A cleared bill that owes again is open again. A purchase edit keeps its labour until the heavy bags change, then follows the rule, unless the labour was typed by hand. The edit window is not reset by an edit. Leaving edit mode on Billing happens only by saving (Clear keeps the edit open).
+- **Behavior:** An edit that changes no money keeps every stored money figure exactly. Otherwise cash and online stay as entered (only a paise remainder is settled) and the payment rows show the gap as on a new bill ("₹200 left", Rest → due). Cash or online below what was received later on the bill is blocked: "Cash can't be below ₹X: that much was received (paid) on this bill later." A cleared bill that owes again is open again. A purchase edit keeps its labour until the heavy bags change, then follows the rule, unless the labour was typed by hand. The edit window is not reset by an edit. Leaving an edit without saving: B-BILL-122.
 - **Who:** those allowed.
 - **Status:** `Decided` (D-072).
 - **Source:** `#635`, `calc/billing.js` (editKeepsMoney, editSplitFor, editBelowLaterPayments, withClearedFromDue).
+
+### B-BILL-122 Leaving an edit without saving
+- **Behavior:** **Cancel edit** on the "Editing #…" notice, ⋯ › **Clear** (after its question, at once when no lines are left) and **Keep as draft** / **Save draft** end the edit without saving: the saved bill stays as it was, the notice goes and the form is an empty new bill of the same kind (Purchase or Retail sale) on today, with the payment rows empty and labour as on a new bill; nothing of the edit is auto-saved, so a reload offers nothing. "Edit cancelled. The saved bill is unchanged." (or "Form cleared") has **Undo** for about 6 s: it opens the edit again as it was (lines, name, note, payment rows), unless another bill is in that form by then. Clear on the other form leaves the edit open. Weights photos already linked to the bill stay; one taken during the edit goes once Undo has passed, as on Clear (B-BILL-121). Leaving Billing and coming back keeps an edit open. Wholesale: **Cancel edit** (B-BILL-102).
+- **Who:** those allowed to edit (B-BILL-095).
+- **Status:** `Decided` (owner, 16 Dec 2026, #702: cancelling or discarding an edit returns to an empty new bill).
+- **Source:** `billing.js` (cancelEdit, exitEdit, resumeEdit, confirmClear, saveDraft), `www/templates/billing.html` (`#billCancelEditBtn`).
 
 ## Wholesale bill form
 
