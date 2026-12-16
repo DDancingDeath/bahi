@@ -71,7 +71,6 @@ setting is missing or invalid.
   Outstanding › Wholesale **"Complete all due"** (settle every open bill of a party at once,
   #150, Q36) is shown to the owner and managers only (app); the rules check each bill's write
   like any payment (its own `payments[]` entry with `at` = now, #184), so it adds no new right.
-
   **"Receive or clear"** on Dues (D-109, D-110: one sheet for a person or a bill with Record payment and Clear due)
   adds no right: Record payment and a bill's Clear due are what each bill already allowed (any role that may record a
   payment, U-20). **A person's Clear due** (all their dues at once, in cash, online or written off as a loss) is for
@@ -595,7 +594,7 @@ client-only (below).
    may be marked taken by any approved user: only `takenBy` = own uid and `takenAt`, U-37); a
    notification is created for another user (a test or Bills due one may be for oneself) with
    `changedByUserId` = own uid, server `timestamp`, `read: false`, id `<eventKey>_<userId>` and only the
-   fields of its type: `cash_open`, `cash_close`, `bills_due` and `big_bill` by any approved user (what
+   fields of its type: `cash_open`, `cash_close`, `bills_due`, `big_bill` and `due_change` (D-115) by any approved user (what
    a member does reaches the owners and managers too, D-101), `rate_change`, `item_edit`, `role_change`
    and `test` by owners and managers. Only the recipient updates a notification, and only `read` /
    `readAt`. Drafts and notifications are deleted by their own user (drafts also by a manager), auto-saves by theirs; the
