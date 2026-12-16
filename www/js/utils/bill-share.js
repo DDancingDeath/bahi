@@ -6,7 +6,7 @@
  * @module utils/bill-share
  */
 
-import { billLabour, billLineTotal, billTotal, outstandingDue, readPayment, readLineItem, formatKg, formatRupees } from './money.js';
+import { billLabour, billLineTotal, billTotal, outstandingDue, readPayment, readLineItem, formatKg, formatRupees, round2, toMoney } from './money.js';
 import { billDateOf } from './history-filters.js';
 import { getLang, t } from '../i18n/index.js';
 import { formatDay, formatTimeOfDay } from './dates.js';
@@ -52,6 +52,36 @@ export function receiptDateTime(billData, now = new Date()) {
  */
 export function receiptPayable(billData) {
     return billTotal(billData);
+}
+
+/**
+ * @typedef {{key: string, amount: number, bold?: boolean}} PaymentLine
+ */
+
+/**
+ * The payment lines under the payable on the slip, the shared picture and the WhatsApp text
+ * (D-112), each only when its amount is above 0: Cash, Online (its own line whenever anything
+ * was paid online, also on a bill paid fully online), Total paid / received only when both cash
+ * and online are above 0, From advance (DUE-ADJUST, D-107), then Due (BILL-DUE, bold on the slip).
+ * Amounts as the bill holds them (BILL-PAY), as the slip printed them before.
+ * @param {Rec} bill
+ * @param {boolean} isPurchase
+ * @returns {PaymentLine[]}
+ */
+export function receiptPaymentLines(bill, isPurchase) {
+    const pay = readPayment(bill);
+    /** @type {PaymentLine[]} */
+    const lines = [];
+    if (pay.cash > 0) lines.push({ key: 'ui.history.cash', amount: pay.cash });
+    if (pay.online > 0) lines.push({ key: 'ui.history.online', amount: pay.online });
+    if (pay.cash > 0 && pay.online > 0) {
+        lines.push({ key: isPurchase ? 'ui.print.total_paid' : 'ui.print.total_received', amount: pay.paid });
+    }
+    const adjusted = round2(toMoney(bill?.payment?.adjusted) || 0);
+    if (adjusted > 0) lines.push({ key: 'ui.print.from_advance', amount: adjusted });
+    const due = outstandingDue(bill);
+    if (due > 0) lines.push({ key: 'ui.bill.due', amount: due, bold: true });
+    return lines;
 }
 
 /**
@@ -209,11 +239,10 @@ export function buildBillShareText(bill, type, { copy = true, catalogue = null }
     } else {
         lines.push(`*${t('ui.bill.total')}: ${formatRupees(billTotal(p))}*`);
     }
-    const paid = p.payment.cash + p.payment.online;
-    if (paid > 0) lines.push(`${t(kind === 'purchase' ? 'ui.bill.paid' : 'ui.bill.received')}: ${formatRupees(paid)}`);
-    if (p.payment.due > 0) lines.push(`${t('ui.bill.due')}: ${formatRupees(p.payment.due)}`);
+    // The slip's payment lines (D-112)
+    receiptPaymentLines(p, kind === 'purchase').forEach(({ key, amount }) => lines.push(`${t(key)}: ${formatRupees(amount)}`));
     // Paid beyond the bill: kept as the party's advance (D-072)
-    else if (p.payment.due < 0) lines.push(t('ui.statements.advance', { amount: formatRupees(-p.payment.due) }));
+    if (p.payment.due < 0) lines.push(t('ui.statements.advance', { amount: formatRupees(-p.payment.due) }));
     return lines.join('\n');
 }
 

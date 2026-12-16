@@ -122,9 +122,25 @@ Share, the "Last saved" strip) sends the **receipt picture**, not text
   headers; a column moves left only as far as its widest cell needs to stay on the paper and 10 dots
   clear of the next. The labels are the old slip's: वस्तु · दर(₹) · मात्रा(kg) · कुल(₹), then
   "कुल:" (the lines before labour), "मजदूरी:" with the working as rate × bags ("6 × 36"), the bold
-  "कुल:" payable, "कुल भुगतान:" / "कुल प्राप्त:", "बकाया:" (English: Total, Labour, Total, Total
-  paid / Total received, Due). Every slip and shared picture ends with a small centred **"by happa"**
+  "कुल:" payable, then the payment lines (English: Total, Labour, Total, then Cash, Online, Total paid / Total
+  received, From advance, Due). Every slip and shared picture ends with a small centred **"by happa"**
   (#109), in English in every receipt language.
+- **Payment lines (D-112):** under the bold payable, each line only when its amount is above ₹0,
+  label left and amount in the totals' column (58 and 80 mm):
+  ```
+  कुल:          ₹1,200   (bold payable)
+  नकद:            ₹500   Cash
+  ऑनलाइन:         ₹500   Online
+  कुल भुगतान:     ₹1,000  Total paid / कुल प्राप्त: Total received; only when both cash and online are above ₹0
+  एडवांस से:       ₹100   From advance: an advance adjusted on the bill (D-107)
+  बकाया:          ₹100   Due (bold)
+  ```
+  All cash prints only "नकद:", all online only "ऑनलाइन:" (online money always has its own Online
+  line, never only a total, never "UPI"), unpaid only "बकाया:". Amounts are what the bill holds
+  (`receiptPaymentLines()` in `utils/bill-share.js`: BILL-PAY, BILL-DUE), so a reprint after a later
+  payment shows the bill as it stands. The shared picture, desktop printing and the WhatsApp text
+  print the same lines (the text in the app language: Cash / Online / Due). A difference ignored at
+  the save prints nothing (BF-IGNORE).
 
 ### Cordova or Capacitor for Bluetooth? (decision, #135)
 

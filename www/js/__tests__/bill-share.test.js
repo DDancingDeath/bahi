@@ -15,6 +15,7 @@ import {
 import { BluetoothPrinterManager, PrinterService, loadReceiptDrawing } from '../services/printer.js';
 import { HistoryManager } from '../modules/history.js';
 import { AppState } from '../utils/state.js';
+import { setLang } from '../i18n/index.js';
 
 // The receipt drawing is imported on the first print (#59)
 beforeAll(() => loadReceiptDrawing());
@@ -91,7 +92,7 @@ describe('buildBillShareText', () => {
         expect(text).toContain('Customer: Shyam Traders');
         expect(text).toContain('  ₹40.00 × 100 kg = ₹4,000');
         expect(text).toContain('*Total: ₹4,000*');
-        expect(text).toContain('Received: ₹1,500');
+        expect(text).toContain('Cash: ₹1,000\nOnline: ₹500\nTotal received: ₹1,500\nDue: ₹2,500');
         expect(text).toContain('Due: ₹2,500');
         expect(text).not.toMatch(/[\u0900-\u097F]/);
         expect(text).not.toMatch(/profit|expense|owner|staff|स्टाफ/i);
@@ -111,7 +112,7 @@ describe('buildBillShareText', () => {
         expect(text).toContain('Date: 3 Oct 2026, 2:45 pm');
         expect(text).toContain('Labour: ₹12');
         expect(text).toContain('*Payable: ₹988*');
-        expect(text).toContain('Paid: ₹500');
+        expect(text).toContain('Cash: ₹500\nDue: ₹488');
         expect(text).not.toContain('internal note');
         expect(buildBillShareText({ ...PURCHASE, printComments: true })).toContain('Note: internal note');
         expect(buildBillShareText(PURCHASE, 'purchase', { copy: false })).not.toContain(copyMark());
@@ -159,12 +160,12 @@ describe('receipt totals come from the shared money functions (BILL-TOTAL, BILL-
 
     test('payment.cash 0 wins over a stale top-level cashPayment', () => {
         const bill = { ...WHOLESALE, cashPayment: 1000, payment: { cash: 0, online: 1500, due: 2500 } };
-        expect(totals(bill)).toEqual(['Total:', '₹4,000', 'Total received:', '₹1,500', 'Due:', '₹2,500']);
+        expect(totals(bill)).toEqual(['Total:', '₹4,000', 'Online:', '₹1,500', 'Due:', '₹2,500']);
     });
     test('the lines total (BILL-LINES) prints as "Total" (कुल, like the old slip, D-083) only when it differs from the payable as printed, or labour comes between', () => {
         const labels = (bill, lang) => totals(bill, lang).filter((s) => /:$/.test(s) && !/₹/.test(s));
-        expect(labels(WHOLESALE)).toEqual(['Total:', 'Total received:', 'Due:']);
-        expect(labels({ ...WHOLESALE, billTotal: 4000.4 })).toEqual(['Total:', 'Total received:', 'Due:']);
+        expect(labels(WHOLESALE)).toEqual(['Total:', 'Cash:', 'Online:', 'Total received:', 'Due:']);
+        expect(labels({ ...WHOLESALE, billTotal: 4000.4 })).toEqual(['Total:', 'Cash:', 'Online:', 'Total received:', 'Due:']);
         const adjusted = { ...WHOLESALE, billTotal: 4200, grandTotal: 4000 };
         expect(totals(adjusted).slice(0, 4)).toEqual(['Total:', '₹4,200', 'Total:', '₹4,000']);
         expect(labels(PURCHASE).slice(0, 3)).toEqual(['Total:', 'Labour:', 'Total:']);
@@ -175,7 +176,7 @@ describe('receipt totals come from the shared money functions (BILL-TOTAL, BILL-
     test('a cleared bill prints no due; a legacy purchase prints its BILL-TOTAL as payable', () => {
         expect(totals({ ...WHOLESALE, cleared: true })).not.toContain('Due:');
         const legacy = { isPurchase: true, billTotal: 1000, total: 970, laborCharges: 30, items: [], cashPayment: 970, dueAmount: 0 };
-        expect(totals(legacy)).toEqual(['Total:', '₹1,000', 'Labour:', '₹30', 'Total:', '₹970', 'Total paid:', '₹970']);
+        expect(totals(legacy)).toEqual(['Total:', '₹1,000', 'Labour:', '₹30', 'Total:', '₹970', 'Cash:', '₹970']);
         expect(buildBillShareText(legacy, 'purchase')).toContain('*Payable: ₹970*');
     });
 
@@ -189,5 +190,66 @@ describe('receipt totals come from the shared money functions (BILL-TOTAL, BILL-
         expect(buildBillShareText(noLines, 'purchase')).toContain('*Payable: ₹950*');
         const oldLabour = { isPurchase: true, grandTotal: 950, labour: 30, items: [], payment: { cash: 950, online: 0, due: 0 } };
         expect(totals(oldLabour).slice(0, 6)).toEqual(['Total:', '₹980', 'Labour:', '₹30', 'Total:', '₹950']);
+    });
+});
+
+describe('payment lines on the slip, the picture and the WhatsApp text (D-112)', () => {
+    const SALE = { id: 'r1', type: 'retail', isPurchase: false, billNumber: 'R1', items: [{ name: 'Rice', rate: 40, qty: 30, total: 1200 }], total: 1200 };
+    const sale = (payment) => ({ ...SALE, payment });
+    function slip(bill, lang) {
+        const drawn = [];
+        const ctx = { fillText: (txt) => drawn.push(txt), measureText: () => ({ width: 50 }), font: '', fillStyle: '', textAlign: '' };
+        const config = { width: 384, padding: { left: 10 }, spacing: { line: 24 }, fonts: { body: { size: 20 }, total: { size: 24 } } };
+        const manager = new BluetoothPrinterManager();
+        manager._receipt = { lang };
+        manager._drawTotalsSection(ctx, bill, config, {}, 0);
+        return drawn.slice(2);
+    }
+    const text = (bill, lang) => {
+        setLang(lang);
+        try {
+            return buildBillShareText(bill, 'retail', { copy: false }).split('\n*')[2].split('\n').slice(1);
+        } finally {
+            setLang('en');
+        }
+    };
+    const CASES = {
+        'all cash': [{ cash: 1200, online: 0, due: 0 }, ['Cash:', '₹1,200'], ['नकद:', '₹1,200']],
+        'all online': [{ cash: 0, online: 1200, due: 0 }, ['Online:', '₹1,200'], ['ऑनलाइन:', '₹1,200']],
+        'cash and online': [{ cash: 500, online: 500, due: 200 },
+            ['Cash:', '₹500', 'Online:', '₹500', 'Total received:', '₹1,000', 'Due:', '₹200'],
+            ['नकद:', '₹500', 'ऑनलाइन:', '₹500', 'कुल प्राप्त:', '₹1,000', 'बकाया:', '₹200']],
+        'cash and due': [{ cash: 700, online: 0, due: 500 }, ['Cash:', '₹700', 'Due:', '₹500'], ['नकद:', '₹700', 'बकाया:', '₹500']],
+        'all due': [{ cash: 0, online: 0, due: 1200 }, ['Due:', '₹1,200'], ['बकाया:', '₹1,200']],
+        'advance adjusted (D-107)': [{ cash: 200, online: 0, due: 300, adjusted: 700 },
+            ['Cash:', '₹200', 'From advance:', '₹700', 'Due:', '₹300'], ['नकद:', '₹200', 'एडवांस से:', '₹700', 'बकाया:', '₹300']]
+    };
+    test.each(Object.entries(CASES))('%s: only the non-zero lines, Total received only with both cash and online', (_, [payment, en, hi]) => {
+        const bill = sale(payment);
+        expect(slip(bill, 'en')).toEqual(en);
+        expect(slip(bill, 'mixed')).toEqual(hi);
+        expect(slip(bill, 'hi')).toEqual(hi);
+        const pairs = (row) => row.flatMap((s, i) => (i % 2 ? [] : [`${s} ${row[i + 1]}`]));
+        expect(text(bill, 'en')).toEqual(pairs(en));
+        expect(text(bill, 'hi')).toEqual(pairs(hi));
+    });
+
+    test('a bill paid fully online always says Online, never only a total and never UPI, in every language', () => {
+        const bill = sale({ cash: 0, online: 1200, due: 0 });
+        for (const lang of ['en', 'mixed', 'hi']) {
+            const drawn = slip(bill, lang);
+            expect(drawn).toEqual([lang === 'en' ? 'Online:' : 'ऑनलाइन:', '₹1,200']);
+        }
+        expect(text(bill, 'en')).toEqual(['Online: ₹1,200']);
+        expect(text(bill, 'hi')).toEqual(['ऑनलाइन: ₹1,200']);
+        for (const lang of ['en', 'hi']) expect(text(bill, lang).join(' ')).not.toMatch(/UPI|Total|कुल/);
+    });
+
+    test('a purchase says Total paid; a reprint after a later payment prints what the bill holds now, as before', () => {
+        expect(slip({ ...PURCHASE, payment: { cash: 400, online: 88, due: 500 } }, 'en').slice(-8))
+            .toEqual(['Cash:', '₹400', 'Online:', '₹88', 'Total paid:', '₹488', 'Due:', '₹500']);
+        const later = sale({ cash: 700, online: 0, due: 0 });
+        later.payments = [{ cash: 200, online: 0 }];
+        expect(slip(later, 'en')).toEqual(['Cash:', '₹700']);
     });
 });

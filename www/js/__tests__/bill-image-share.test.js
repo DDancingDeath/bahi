@@ -147,7 +147,7 @@ describe('one receipt layout for the print and the WhatsApp picture', () => {
             const shown = await render(null);
             expect(shown).toEqual(expect.arrayContaining(['Receipt', 'Bill: P20261209-026', 'Customer: Test Party', 'Note: sample note']));
             expect(shown).toEqual(expect.arrayContaining(['वस्तु', 'दर(₹)', 'मात्रा(kg)', 'कुल(₹)', 'धान', 'Jau']));
-            expect(shown).toEqual(expect.arrayContaining(['मजदूरी:', 'कुल:', 'कुल भुगतान:', 'by happa']));
+            expect(shown).toEqual(expect.arrayContaining(['मजदूरी:', 'कुल:', 'नकद:', 'by happa']));
             // the old slip: कुल before labour and कुल after it (D-083)
             expect(shown.filter(s => s === 'कुल:')).toHaveLength(2);
             expect(shown).not.toContain('Total:');
@@ -159,7 +159,7 @@ describe('one receipt layout for the print and the WhatsApp picture', () => {
 
         test('English and Hindi stay whole-slip choices, worded like the old slip', async () => {
             const en = await render('en');
-            expect(en).toEqual(expect.arrayContaining(['Receipt', 'Item', 'Dhan', 'Labour:', 'Total:', 'Total paid:', 'Customer: Test Party']));
+            expect(en).toEqual(expect.arrayContaining(['Receipt', 'Item', 'Dhan', 'Labour:', 'Total:', 'Cash:', 'Customer: Test Party']));
             expect(en.filter(s => s === 'Total:')).toHaveLength(2);
             const hi = await render('hi');
             expect(hi).toEqual(expect.arrayContaining(['रसीद', 'बिल: P20261209-026', 'ग्राहक: Test Party', 'नोट: sample note', 'कुल:']));
@@ -283,7 +283,7 @@ describe('caption, number and text', () => {
         const text = buildBillShareText(BILL, 'purchase', { copy: false });
         expect(text).toBe([
             '*Purchase bill*', '', 'Bill: #P20261125-001', 'Date: 25 Nov 2026, 12:14 am', 'Customer: Hitesh - 9876543210',
-            '', '*Items:*', 'Mahua', '  ₹55.00 × 20 kg = ₹1,100', '', '*Total: ₹1,100*', 'Paid: ₹600', 'Due: ₹500'
+            '', '*Items:*', 'Mahua', '  ₹55.00 × 20 kg = ₹1,100', '', '*Total: ₹1,100*', 'Cash: ₹600', 'Due: ₹500'
         ].join('\n'));
         const draft = buildDraftShareText({ kind: 'purchase', customer: 'Hitesh', date: new Date(2026, 10, 25, 0, 14), items: BILL.items, total: 1100 });
         expect(draft).toContain('Date: 25 Nov 2026, 12:14 am');

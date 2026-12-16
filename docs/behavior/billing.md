@@ -512,10 +512,10 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `receipt-drawing.js` (_itemName), `docs/printing.md`.
 
 ### B-BILL-081 Totals block wording
-- **Behavior:** "कुल:" (Total:) for the lines before labour, printed only when a labour line follows or it differs from the payable; "मजदूरी:" (Labour:) with the working as rate × bags ("6 × 36") in the middle and the amount right (the working only while it still gives the saved labour); bold "कुल:" (Total:) for the payable / sale total; "कुल भुगतान:" (Total paid, purchase) or "कुल प्राप्त:" (Total received, sale); bold "बकाया:" (Due) only when a due is left.
+- **Behavior:** "कुल:" (Total:) for the lines before labour, printed only when a labour line follows or it differs from the payable; "मजदूरी:" (Labour:) with the working as rate × bags ("6 × 36") in the middle and the amount right (the working only while it still gives the saved labour); bold "कुल:" (Total:) for the payable / sale total; then, each only when above ₹0: "नकद:" (Cash), "ऑनलाइन:" (Online; always its own line when anything was paid online), "कुल भुगतान:" (Total paid, purchase) or "कुल प्राप्त:" (Total received, sale) only when both cash and online are above ₹0, "एडवांस से:" (From advance, D-107), bold "बकाया:" (Due). The shared picture and the WhatsApp text show the same lines.
 - **Who:** everyone.
-- **Status:** `Decided` (D-083).
-- **Source:** `#655`, `receipt-drawing.js` (_drawTotalsSection, _labourWords).
+- **Status:** `Decided` (D-083, D-112).
+- **Source:** `#655`, `receipt-drawing.js` (_drawTotalsSection, _labourWords), `utils/bill-share.js` (receiptPaymentLines).
 
 ### B-BILL-082 Receipt language: Mixed by default
 - **Behavior:** Settings › Printing & receipts › Printed bill › Bill language: **Mixed (like old app)** (मिला-जुला; default; also what an unset or old "same as the app" choice prints), English or Hindi. Mixed prints the header (Receipt, Bill and date, Customer, Note) in English and the item table and totals in Hindi. "by happa" is English in every language.
