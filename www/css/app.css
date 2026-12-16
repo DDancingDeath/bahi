@@ -8956,6 +8956,42 @@ tr.bill-check-line .bill-check-msg {
     cursor: pointer;
 }
 
+/* Dues groups (D-114): the words carry the group; the dot only repeats the party rows' strip colour */
+.due-group-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+}
+
+.due-group-dot {
+    width: var(--sp-2);
+    height: var(--sp-2);
+    border-radius: var(--r-full);
+}
+
+.due-gc-long > .due-group-dot { background: var(--negative); }
+.due-gc-months > .due-group-dot { background: var(--warning); }
+.due-gc-recent > .due-group-dot { background: var(--positive); }
+
+.due-group-count {
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+}
+
+/* A party row's left strip in its group colour; the "oldest N days" text beside it says the same in words */
+.aging-party.due-g-long { box-shadow: var(--stripe) var(--negative); }
+.aging-party.due-g-months { box-shadow: var(--stripe) var(--warning); }
+.aging-party.due-g-recent { box-shadow: var(--stripe) var(--positive); }
+
+/* The strip follows the panel's rounded corners */
+.aging-party:first-child { border-top-left-radius: inherit; }
+.aging-party:last-child { border-bottom-left-radius: inherit; }
+
+/* Small (under the Small due amount): a plain grey tag */
+.due-small-tag {
+    color: var(--ink-2);
+}
+
 /* ---------- Hero: what is owed, its meter and the age groups (O1–O4, OVERDUE) ---------- */
 .aging-hero {
     margin: var(--sp-5) 0 var(--sp-2);

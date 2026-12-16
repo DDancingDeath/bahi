@@ -11,8 +11,9 @@ const path = require('path');
 const RULES = path.resolve(__dirname, '..', 'firestore.rules');
 // The size after the compile rework plus 10%, raised by 1,000 bytes for D-107 (added dues, adjusted advances)
 // after a compile measurement: the emulator compiled 126,851 bytes in a median 2.15 s against 2.13 s for
-// 125,790 (10 runs each). Raise it only with a passing compile measurement (docs/security.md, "Firestore rules").
-const BUDGET_BYTES = 127000;
+// 125,790 (10 runs each); then by 1,000 for D-114 (dues groups, settings/app dueGroups): 127,406 bytes in a median
+// 2.28 s against 2.25 s for 126,837 (10 runs each). Raise it only with a passing compile measurement (docs/security.md, "Firestore rules").
+const BUDGET_BYTES = 128000;
 
 const size = fs.statSync(RULES).size;
 if (size > BUDGET_BYTES) {

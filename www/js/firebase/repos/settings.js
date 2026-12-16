@@ -184,6 +184,21 @@ export const settingsMethods = {
     },
 
     /**
+     * Dues by age (D-114): the Recent / Long pending days and the Small amount, for every phone.
+     * Owner, or a manager allowed in Roles & access (firestore.rules check the shape and ranges).
+     * @param {{recentDays: number, longDays: number, smallBelow: number}} groups checked (utils/aging.js checkDueGroups)
+     * @returns {Promise<void>}
+     */
+    async saveDueGroupsSettings({ recentDays, longDays, smallBelow }, opts) {
+        const fields = {
+            dueGroups: { recentDays: Number(recentDays), longDays: Number(longDays), smallBelow: Number(smallBelow) },
+            dueGroupsUpdatedAt: Date.now(),
+            dueGroupsUpdatedBy: AppState.currentUser?.uid || 'unknown'
+        };
+        await saveSettingsSection(this, fields, 'dueGroupsUpdatedAt', opts);
+    },
+
+    /**
      * Business name and details printed on bills (Settings › Aadhat). settings/app:
      * owner, or a manager allowed in Roles & access (firestore.rules).
      * @param {{businessName: string, businessDetails: string, upiId?: string}} details upiId: the shop's UPI ID for payment reminders

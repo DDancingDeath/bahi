@@ -42,7 +42,8 @@ function ageKey(days) {
     return [days === 1 ? 'ui.outstanding.day_one' : 'ui.outstanding.days_many', { count: days }];
 }
 import {
-    AGING_BUCKETS, DUE_FILTERS, ageInDays, bucketIndex, buildAging, chaseFirst, dueRows, filterBillsByBucket, sortParties
+    AGING_BUCKETS, DUE_FILTERS, DUE_GROUP_FILTERS, ageInDays, bucketIndex, buildAging, chaseFirst, dueGroupBills, dueGroupOf,
+    dueRows, filterBillsByBucket, groupDueParties, normalizeDueGroups, sortParties
 } from '../utils/aging.js';
 import { partyNameKey } from '../utils/parties.js';
 import { can, canOpenTab } from '../utils/role-access.js';
@@ -67,7 +68,9 @@ const RECORD_PAYMENT_BUTTONS = '[data-record-payment], [data-mark-cleared], [dat
 
 /** Age tag tone per aging bucket: ink, amber after 30 days, red after 90 (DIRECTION 3.1). */
 const AGE_TONE = ['', ' warn', ' warn', ' neg'];
-const AGE_TEXT_TONE = ['', ' tone-warn', ' tone-warn', ' tone-neg'];
+/** Dues groups (D-114): the label and text tone of each chip; a party row's strip is its `due-g-<group>` class. */
+const DUE_GROUP_LABEL = { all: 'ui.outstanding.group_all', long: 'ui.outstanding.group_long', months: 'ui.outstanding.group_months', recent: 'ui.outstanding.group_recent', small: 'ui.outstanding.group_small' };
+const DUE_GROUP_TONE = { recent: ' tone-pos', months: ' tone-warn', long: ' tone-neg' };
 
 /** Translated text that holds formatRupees(amount), with that figure drawn by moneyHtml(); the text is unchanged. */
 function withMoney(text, amount) {
@@ -174,6 +177,7 @@ export class OutstandingManager {
         if (opts?.once !== true) this.homeFilter = AppState.currentDueFilter;
         this.agingBucket = null;
         this.partyFilter = null;
+        this.dueGroup = 'all';
         
         const searchInput = document.getElementById("outstandingSearchInput");
         if (searchInput) searchInput.value = '';
@@ -257,9 +261,15 @@ export class OutstandingManager {
         // Aging summary + per-party rows for the same bills (#46)
         const party = this.partyFilter;
         const partyBills = party ? dueTransactions.filter(t => partyNameKey(t.customerName) === party.key) : dueTransactions;
-        this.renderAging(partyBills, currentDueFilter === 'purchase' ? 'payable' : 'receivable');
+        // Dues groups (DUE-GROUP, D-114): the chips count every party; the chosen one narrows the hero, parties and bills
+        const groupCfg = normalizeDueGroups(AppState.settings?.dueGroups);
+        const grouped = groupDueParties(buildAging(partyBills).parties, groupCfg);
+        if (!DUE_GROUP_FILTERS.includes(this.dueGroup)) this.dueGroup = 'all';
+        this.renderDueGroups(grouped);
+        const groupBills = dueGroupBills(partyBills, grouped.parties, this.dueGroup);
+        this.renderAging(groupBills, currentDueFilter === 'purchase' ? 'payable' : 'receivable', groupCfg);
         this.renderPartyFilterNote();
-        const shownTransactions = filterBillsByBucket(partyBills, this.agingBucket);
+        const shownTransactions = filterBillsByBucket(groupBills, this.agingBucket);
 
         // Sort by date (newest first) - use timestamp if available, otherwise parse date
         shownTransactions.sort((a, b) => {
@@ -274,7 +284,8 @@ export class OutstandingManager {
         if (toggle) toggle.setAttribute('aria-expanded', String(!container.hidden));
 
         if (shownTransactions.length === 0) {
-            const message = t(partyBills.length > 0 ? 'ui.outstanding.no_bills_in_age_group'
+            const message = t(groupBills.length > 0 ? 'ui.outstanding.no_bills_in_age_group'
+                : partyBills.length > 0 ? 'ui.outstanding.group_none'
                 : party ? 'ui.outstanding.nothing_for_party'
                 : currentDueFilter === 'purchase' ? 'ui.outstanding.no_purchase_due'
                 : currentDueFilter === 'retail' ? 'ui.outstanding.no_retail_due'
@@ -391,8 +402,9 @@ export class OutstandingManager {
      * Remind / Statement actions (#77).
      * @param {Array<Object>} bills Open bills of the current filter
      * @param {'receivable'|'payable'} kind
+     * @param {import('../utils/aging.js').DueGroupSettings} [groupCfg] Dues groups (D-114): each party row's strip, age tone and Small tag
      */
-    static renderAging(bills, kind) {
+    static renderAging(bills, kind, groupCfg = normalizeDueGroups(AppState.settings?.dueGroups)) {
         const el = document.getElementById('dueAging');
         if (!el) return;
         const aging = buildAging(bills);
@@ -449,16 +461,19 @@ export class OutstandingManager {
             .filter(p => !this.agingBucket || p.bills.some(b => AGING_BUCKETS[b.bucket].key === this.agingBucket));
         // One statement per party (ST-5): Statement opens the Party ledger when this role may open Statements
         const ledger = canOpenTab('statements', AppState.userRole, AppState.settings?.roleAccess);
+        const groupOf = new Map(groupDueParties(aging.parties, groupCfg).parties.map(g => [g.key, g]));
         const rows = parties.map(p => {
             const phone = normalizePhone(p.phone);
+            const group = groupOf.get(p.key)?.group || dueGroupOf(p.oldestDays, groupCfg);
+            const small = groupOf.get(p.key)?.small === true;
             const more = `${isPayable ? '' : `<button type="button" class="btn btn-sm btn-ghost aging-remind" data-onclick="outstanding.sendReminder('${attr(p.key)}')">${icon('wa', 'i-sm i-fill')}${tt('ui.outstanding.remind')}</button>`}
                         <button type="button" class="btn btn-sm btn-ghost" data-onclick="outstanding.${ledger && p.key ? 'openLedger' : 'printStatement'}('${attr(p.key)}')">${icon('file', 'i-sm')}${tt('ui.outstanding.statement')}</button>`;
             return `
-            <div class="aging-party row aging-b${p.bucket}">
+            <div class="aging-party row aging-b${Number(p.bucket)} due-g-${esc(group)}" data-due-group="${esc(group)}"${small ? ' data-due-small' : ''}>
                 <span class="lead-icon aging-avatar" data-initials="${esc(initials(p.name))}" aria-hidden="true">${p.name ? '' : icon('user')}</span>
                 <button type="button" class="aging-party-main" data-onclick="outstanding.openParty('${attr(p.key)}')">
-                    <span class="aging-party-name">${partyName(p)}${p.longOverdue ? ` <span class="aging-badge tag neg">${tt('ui.outstanding.long_overdue')}</span>` : ''}</span>
-                    <span class="aging-party-meta">${esc(billsText(p.bills.length))} · <span class="aging-oldest${esc(AGE_TEXT_TONE[p.bucket])}">${tt('ui.outstanding.oldest', { age: daysText(p.oldestDays) })}</span>${p.overdue > 0 ? ` · ${withMoney(t('ui.outstanding.party_overdue', { amount: formatRupees(p.overdue) }), p.overdue)}` : ''}</span>
+                    <span class="aging-party-name">${partyName(p)}${p.longOverdue ? ` <span class="aging-badge tag neg">${tt('ui.outstanding.long_overdue')}</span>` : ''}${small ? ` <span class="aging-badge tag due-small-tag">${tt('ui.outstanding.group_small')}</span>` : ''}</span>
+                    <span class="aging-party-meta">${esc(billsText(p.bills.length))} · <span class="aging-oldest${esc(DUE_GROUP_TONE[group])}">${tt('ui.outstanding.oldest', { age: daysText(p.oldestDays) })}</span>${p.overdue > 0 ? ` · ${withMoney(t('ui.outstanding.party_overdue', { amount: formatRupees(p.overdue) }), p.overdue)}` : ''}</span>
                 </button>
                 <strong class="aging-party-total row-amt">${moneyHtml(p.total)}</strong>
                 <div class="aging-party-actions">
@@ -480,7 +495,7 @@ export class OutstandingManager {
             <div>
                 <section class="aging-hero" aria-labelledby="dueAgingTitle">
                     <div class="aging-head">
-                        <p class="aging-title" id="dueAgingTitle">${tt(isPayable ? 'ui.outstanding.payables_by_age' : RECEIVABLE_TITLE[this.dueFilter()] || 'ui.outstanding.receivables_by_age')}</p>
+                        <p class="aging-title" id="dueAgingTitle">${tt(this.dueGroup && this.dueGroup !== 'all' ? DUE_GROUP_LABEL[this.dueGroup] || DUE_GROUP_LABEL.all : isPayable ? 'ui.outstanding.payables_by_age' : RECEIVABLE_TITLE[this.dueFilter()] || 'ui.outstanding.receivables_by_age')}</p>
                         <strong class="aging-total hero-num">${moneyHtml(aging.total)}</strong>
                     </div>
                     <div class="aging-overdue">${tt('ui.outstanding.overdue_total')} <strong class="aging-overdue-amount">${moneyHtml(aging.overdue)}</strong></div>
@@ -501,6 +516,38 @@ export class OutstandingManager {
     static setAgingBucket(key) {
         this.agingBucket = this.agingBucket === key ? null : key;
         this.renderDue();
+    }
+
+    /** Dues group chip chosen (D-114): 'all' | 'long' | 'months' | 'recent' | 'small'; back to All on another list or visit. */
+    static dueGroup = 'all';
+
+    /**
+     * The chips row under the control row (D-114): All · Long pending · 1–3 months · Recent · Small, each with how many
+     * parties it holds; the words carry the meaning, the dot only repeats the row colour. Hidden while nothing is due.
+     * @param {{counts: Record<string, number>}} grouped groupDueParties() of the list shown
+     */
+    static renderDueGroups(grouped) {
+        const el = document.getElementById('dueGroups');
+        if (!el) return;
+        el.hidden = !(grouped.counts.all > 0);
+        if (el.hidden) {
+            el.innerHTML = '';
+            return;
+        }
+        const esc = (v) => Helpers.escapeHtml(v);
+        el.setAttribute('aria-label', t('ui.outstanding.groups_label'));
+        el.innerHTML = DUE_GROUP_FILTERS.map(g => {
+            const on = this.dueGroup === g;
+            return `<button type="button" class="chip due-group-chip due-gc-${esc(g)}" data-due-group="${esc(g)}" aria-pressed="${on}" data-onclick="outstanding.setDueGroup('${Helpers.escapeJsAttr(g)}')">${g === 'all' || g === 'small' ? '' : '<span class="due-group-dot" aria-hidden="true"></span>'}<span>${esc(t(DUE_GROUP_LABEL[g]))}</span> <span class="due-group-count">${esc(String(grouped.counts[g] || 0))}</span></button>`;
+        }).join('');
+    }
+
+    /** A dues group chip tapped: that group only (All shows everyone). */
+    static setDueGroup(group) {
+        this.dueGroup = DUE_GROUP_FILTERS.includes(group) ? group : 'all';
+        this.renderDue();
+        const search = document.getElementById('outstandingSearchInput');
+        if (search?.value.trim()) this.searchOutstanding();
     }
 
     /** Party opened from a bill's "Already owes" line (#166): {key, name} or null. */

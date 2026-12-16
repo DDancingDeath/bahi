@@ -81,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261216b-weights-photo';
+const BUILD_ID = '20261216c-dues-groups';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1561,6 +1561,7 @@ window.app = {
         writeOffDue: (txnId, txnType) => OutstandingManager.writeOffDue(txnId, txnType),
         showDetails: (txnId, txnType) => OutstandingManager.showDetails(txnId, txnType),
         setAgingBucket: (key) => OutstandingManager.setAgingBucket(key),
+        setDueGroup: (group) => OutstandingManager.setDueGroup(group),
         setAgingSort: (by) => OutstandingManager.setAgingSort(by),
         setPartiesOpen: (open) => OutstandingManager.setPartiesOpen(open),
         sendReminder: (partyKey) => OutstandingManager.sendReminder(partyKey),
@@ -1766,6 +1767,7 @@ window.app = {
         saveUpi: () => SettingsManager.saveUpi(),
         saveCheckThresholds: () => SettingsManager.saveCheckThresholds(),
         saveIgnoreDiff: () => SettingsManager.saveIgnoreDiff(),
+        saveDueGroups: () => SettingsManager.saveDueGroups(),
         saveRentals: () => SettingsManager.saveRentals(),
         openOpeningStock: () => SettingsManager.openOpeningStock(),
         setAppearance: (appearance) => SettingsManager.setAppearance(appearance),

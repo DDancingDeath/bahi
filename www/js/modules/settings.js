@@ -17,6 +17,7 @@ import { LABOUR_PACKAGE_KG_MAX, LABOUR_PACKAGE_KG_MIN, formatRupees, moneyText, 
 import { BIG_BILL_MIN, parseBigBillAmount } from '../utils/big-bill.js';
 import { BigBillSetting } from '../ui/big-bill-setting.js';
 import { DEFAULT_THRESHOLDS, normalizeThresholds } from '../utils/bill-checks.js';
+import { checkDueGroups, normalizeDueGroups } from '../utils/aging.js';
 import { IGNORE_DIFF_MAX } from '../utils/calc/billing.js';
 import { CHANGED_ELSEWHERE, NEEDS_INTERNET, writeErrorKey } from '../utils/write-conflict.js';
 import { getLang, t } from '../i18n/index.js';
@@ -41,6 +42,8 @@ import { on, PRINTER_CHANGED } from '../utils/events.js';
 
 const LABOUR_OWNER_ONLY_KEY = 'msg.settings.labour_owner_only';
 const LABOUR_INPUTS = ['settingHeavyWeight', 'settingLaborRate', 'settingLabourPackageKg'];
+/** Settings › Aadhat › Dues by age (D-114): input id → settings/app dueGroups key. */
+const DUE_GROUP_INPUTS = [['settingDueRecentDays', 'recentDays'], ['settingDueLongDays', 'longDays'], ['settingDueSmallBelow', 'smallBelow']];
 /** '1' = item names follow the app language, '0' = the user chose "Show item names in Hindi" (#143). */
 export const ITEM_NAMES_FOLLOW_LANG_KEY = 'aadhat.itemNamesFollowLang';
 /** '1' once this phone was offered to share its own printed-bill choices with every phone (#107). */
@@ -476,8 +479,11 @@ export class SettingsManager {
         // Printed bill (#107): the shop's receipt choices, the same on every phone
         PrinterService.setSharedReceipt(appSettings?.receipt);
         this.renderReceiptOptions();
-        // Bill-check limits (#37): shop-wide, defaults when the owner has not set any
-        AppState.settings.checkThresholds = normalizeThresholds(appSettings?.checkThresholds);
+        // Bill-check limits (#37) and Dues by age (D-114): shop-wide, defaults when the owner has not set any
+        Object.assign(AppState.settings, {
+            checkThresholds: normalizeThresholds(appSettings?.checkThresholds),
+            dueGroups: normalizeDueGroups(appSettings?.dueGroups)
+        });
         // Business name/details (Settings › Aadhat): shared; a name set only on this device is kept until one is saved
         if (typeof appSettings?.businessName === 'string') AppState.settings.shopName = appSettings.businessName;
         if (typeof appSettings?.businessDetails === 'string') AppState.settings.businessDetails = appSettings.businessDetails;
@@ -509,9 +515,11 @@ export class SettingsManager {
      * @param {{laborRate: number, heavyWeightThreshold: number, labourPackageKg: number}} labour
      */
     static applyLabourLocally(labour) {
-        AppState.settings.laborRate = labour.laborRate;
-        AppState.settings.heavyWeightThreshold = labour.heavyWeightThreshold;
-        AppState.settings.labourPackageKg = normalizePackageKg(labour.labourPackageKg);
+        Object.assign(AppState.settings, {
+            laborRate: labour.laborRate,
+            heavyWeightThreshold: labour.heavyWeightThreshold,
+            labourPackageKg: normalizePackageKg(labour.labourPackageKg)
+        });
         storeLocalSettings();
         setField('settingLaborRate', 'value', labour.laborRate);
         setField('settingHeavyWeight', 'value', labour.heavyWeightThreshold);
@@ -643,7 +651,61 @@ export class SettingsManager {
         const code = document.getElementById('settingBillDeviceCode');
         if (code) code.textContent = Helpers.getBillDeviceCode();
         this.renderCheckThresholds(editable);
+        this.renderDueGroups(editable);
         PhotoWeights.apply();
+    }
+
+    /** Dues by age (D-114): the three shop-wide numbers, greyed out for anyone who may not change shop settings. */
+    static renderDueGroups(editable = this.canEditShop()) {
+        const cfg = normalizeDueGroups(AppState.settings?.dueGroups);
+        DUE_GROUP_INPUTS.forEach(([id, key]) => {
+            setField(id, 'value', String(cfg[key]));
+            setField(id, 'disabled', !editable);
+        });
+    }
+
+    /**
+     * Save Dues by age for everyone (owner, or a manager allowed in Roles & access). Blank = its default; a value
+     * out of range (or Long pending not after Recent) is refused with a message and the saved values come back.
+     * @returns {Promise<boolean>} true when saved
+     */
+    static async saveDueGroups() {
+        if (!this.canEditShop()) { this.renderDueGroups(false); return false; }
+        const typed = Object.fromEntries(DUE_GROUP_INPUTS.map(([id, key]) => [key, /** @type {?HTMLInputElement} */ (document.getElementById(id))?.value]));
+        const checked = checkDueGroups(typed);
+        if (!checked.ok) {
+            UIManager.showToast(t('msg.settings.due_groups_range'), 'warning');
+            this.renderDueGroups();
+            return false;
+        }
+        const previous = normalizeDueGroups(AppState.settings?.dueGroups);
+        const next = checked.value;
+        if (DUE_GROUP_INPUTS.every(([, key]) => previous[key] === next[key])) {
+            this.renderDueGroups();
+            return true;
+        }
+        this.applyDueGroupsLocally(next);
+        try {
+            await FirebaseService.saveDueGroupsSettings(next);
+            noteSettingsChange('due_groups', previous, next);
+            UIManager.showToast(t('msg.admin.settings_saved_everyone'));
+            this.markShopSaved();
+            return true;
+        } catch (error) {
+            console.error('Saving dues by age failed:', error);
+            const messageKey = writeErrorKey(error, 'msg.admin.not_saved_everyone_check_internet');
+            UIManager.showToast(t(messageKey));
+            await this.afterRefusedSave(error, () => this.applyDueGroupsLocally(previous));
+            return false;
+        }
+    }
+
+    /** Dues by age on this phone (AppState, local copy, the form, an open Dues page). */
+    static applyDueGroupsLocally(groups) {
+        AppState.settings.dueGroups = normalizeDueGroups(groups);
+        storeLocalSettings();
+        this.renderDueGroups();
+        window.app?.outstanding?.renderDue?.();
     }
 
     /**

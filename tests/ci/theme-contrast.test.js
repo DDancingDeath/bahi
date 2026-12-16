@@ -166,6 +166,16 @@ describe.each(Object.keys(TOKENS))('%s', (name) => {
         for (const stop of stops) expect(Number(ratio(ink, stop[3] < 1 ? over(stop, colour(t, 'bg')) : stop).toFixed(2))).toBeGreaterThanOrEqual(4.5);
     });
 
+    // Dues groups (D-114): a party row's strip (3:1, WCAG 1.4.11) and its "oldest N days" text (4.5:1) in the
+    // group colour, on the row's panel and on the page: Recent --positive, 1–3 months --warning, Long pending --negative
+    test.each(['positive', 'warning', 'negative'])('the dues-group colour %s on a party row: strip 3:1, age text 4.5:1', (tone) => {
+        for (const bg of ['panel-bg', 'surface', 'bg']) {
+            const bgc = colour(t, bg);
+            const r = Number(ratio(colour(t, `${tone}@${bg}`), bgc).toFixed(2));
+            expect(r).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
     test('the browser / status bar colour is a #rrggbb hex', () => {
         expect(String(resolve(t, t['--status-bar'])).trim()).toMatch(/^#[0-9a-f]{6}$/i);
     });

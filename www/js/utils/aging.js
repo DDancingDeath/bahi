@@ -195,6 +195,115 @@ export function buildAging(bills, { today = new Date() } = {}) {
     return { total, count, overdue, overdueCount, buckets, parties };
 }
 
+/**
+ * Dues groups (DUE-GROUP, D-114): each party by the age of its OLDEST open due, Recent (up to
+ * `recentDays`), 1–3 months (more than `recentDays`, up to `longDays`) and Long pending (more than
+ * `longDays`, or no usable date); Small (party total under ₹`smallBelow`, any age) overlaps them.
+ * Settings › Aadhat › Dues by age (settings/app `dueGroups`); the defaults equal the aging buckets.
+ */
+export const DUE_GROUP_DEFAULTS = Object.freeze({ recentDays: OVERDUE_DAYS, longDays: LONG_OVERDUE_DAYS, smallBelow: 500 });
+/** Whole numbers allowed for each setting [min, max]; Long pending must also be more than Recent (firestore.rules checks the same). */
+export const DUE_GROUP_LIMITS = Object.freeze({ recentDays: [1, 365], longDays: [2, 730], smallBelow: [0, 100000] });
+/** The chips on Dues, in order. */
+export const DUE_GROUP_FILTERS = Object.freeze(['all', 'long', 'months', 'recent', 'small']);
+
+/** @typedef {{recentDays: number, longDays: number, smallBelow: number}} DueGroupSettings */
+
+/**
+ * Checks typed (or stored) dues-group settings: blank = its default, else a whole number in its
+ * range, and Long pending after more days than Recent.
+ * @param {*} raw
+ * @returns {{ok: true, value: DueGroupSettings} | {ok: false, field: 'recentDays'|'longDays'|'smallBelow'}}
+ */
+export function checkDueGroups(raw) {
+    /** @type {Rec} */
+    const value = {};
+    for (const field of /** @type {Array<'recentDays'|'longDays'|'smallBelow'>} */ (['recentDays', 'longDays', 'smallBelow'])) {
+        const v = raw?.[field];
+        if (v === undefined || v === null || String(v).trim() === '') {
+            value[field] = DUE_GROUP_DEFAULTS[field];
+            continue;
+        }
+        const n = Number(v);
+        const [min, max] = DUE_GROUP_LIMITS[field];
+        if (!Number.isInteger(n) || n < min || n > max) return { ok: false, field };
+        value[field] = n;
+    }
+    if (value.longDays <= value.recentDays) return { ok: false, field: 'longDays' };
+    return { ok: true, value: /** @type {DueGroupSettings} */ (value) };
+}
+
+/**
+ * The dues-group settings to use: the stored ones when valid, else the defaults.
+ * @param {*} raw settings/app `dueGroups`
+ * @returns {DueGroupSettings}
+ */
+export function normalizeDueGroups(raw) {
+    const c = raw && typeof raw === 'object' ? checkDueGroups(raw) : null;
+    return c && c.ok ? c.value : { ...DUE_GROUP_DEFAULTS };
+}
+
+/**
+ * The age group of an oldest due (DUE-GROUP): 0..recentDays Recent, up to longDays 1–3 months,
+ * after that (or unknown) Long pending.
+ * @param {?number} days
+ * @param {DueGroupSettings} [cfg]
+ * @returns {'recent'|'months'|'long'}
+ */
+export function dueGroupOf(days, cfg = DUE_GROUP_DEFAULTS) {
+    if (days === null || days === undefined || !Number.isFinite(days)) return 'long';
+    if (days <= cfg.recentDays) return 'recent';
+    return days <= cfg.longDays ? 'months' : 'long';
+}
+
+/**
+ * Each party's group and Small flag, with every chip's count (parties) and total (Σ O1 / O2).
+ * @param {Array<Rec>} parties buildAging() parties
+ * @param {DueGroupSettings} [cfg]
+ * @returns {{parties: Array<Rec>, counts: Record<string, number>, totals: Record<string, number>}}
+ */
+export function groupDueParties(parties, cfg = DUE_GROUP_DEFAULTS) {
+    /** @type {Record<string, number>} */
+    const counts = Object.fromEntries(DUE_GROUP_FILTERS.map(g => [g, 0]));
+    /** @type {Record<string, number>} */
+    const totals = Object.fromEntries(DUE_GROUP_FILTERS.map(g => [g, 0]));
+    const out = (parties || []).map(p => {
+        const group = dueGroupOf(p.oldestDays, cfg);
+        const small = Number(p.total) < cfg.smallBelow;
+        for (const g of ['all', group, ...(small ? ['small'] : [])]) {
+            counts[g]++;
+            totals[g] = round2(totals[g] + (Number(p.total) || 0));
+        }
+        return { ...p, group, small };
+    });
+    return { parties: out, counts, totals };
+}
+
+/**
+ * Whether a grouped party is on a chip's list ('all' and unknown chips: everyone).
+ * @param {Rec} party groupDueParties() party
+ * @param {string} filter one of DUE_GROUP_FILTERS
+ * @returns {boolean}
+ */
+export function inDueGroup(party, filter) {
+    if (filter === 'small') return party.small === true;
+    if (filter === 'long' || filter === 'months' || filter === 'recent') return party.group === filter;
+    return true;
+}
+
+/**
+ * The bills of the parties on a chip's list (the same PARTY key as buildAging); all for 'all'.
+ * @param {Array<Rec>} bills
+ * @param {Array<Rec>} grouped groupDueParties().parties built from these bills
+ * @param {string} filter
+ * @returns {Array<Rec>}
+ */
+export function dueGroupBills(bills, grouped, filter) {
+    if (!DUE_GROUP_FILTERS.includes(filter) || filter === 'all') return bills || [];
+    const keys = new Set((grouped || []).filter(p => inDueGroup(p, filter)).map(p => p.key));
+    return (bills || []).filter(b => keys.has(partyNameKey(partyNameSpelling(b.customerName))));
+}
+
 /** Age used for sorting: unknown counts as oldest. */
 const sortAge = (/** @type {Rec} */ p) => (p.oldestDays === null ? Infinity : p.oldestDays);
 
