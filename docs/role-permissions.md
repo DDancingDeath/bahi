@@ -71,11 +71,7 @@ setting is missing or invalid.
   Outstanding › Wholesale **"Complete all due"** (settle every open bill of a party at once,
   #150, Q36) is shown to the owner and managers only (app); the rules check each bill's write
   like any payment (its own `payments[]` entry with `at` = now, #184), so it adds no new right.
-  **"Receive payment" / "Pay"** on a party (Outstanding: one amount
-  spread over the party's bills, oldest first, #152) follows the same rule: owner and managers
-  (app only), each bill's write an ordinary payment for the rules. The rules can't tell a bulk
-  payment from single ones (a member may record the same payments one by one), so a rules-level
-  check would add no protection; the owner/manager limit is the app's (#152).
+
   **"Receive or clear"** on Dues (D-109, D-110: one sheet for a person or a bill with Record payment and Clear due)
   adds no right: Record payment and a bill's Clear due are what each bill already allowed (any role that may record a
   payment, U-20). **A person's Clear due** (all their dues at once, in cash, online or written off as a loss) is for
@@ -597,16 +593,29 @@ client-only (below).
    written and deleted only by that user (`docId == uid`, `userId` = own uid); drafts are
    created and changed only by their own user with `userId` = own uid, never changed (a shared draft
    may be marked taken by any approved user: only `takenBy` = own uid and `takenAt`, U-37); a
-   notification is created only by an owner or manager (the only roles that edit items) for
-   another user, with `changedByUserId` = own uid, server `timestamp`, `read: false`, id
-   `<eventKey>_<userId>`, type `rate_change` or `item_edit` and only the fields the app
-   writes; members send none. Only the recipient updates a notification, and only `read` /
+   notification is created for another user (a test or Bills due one may be for oneself) with
+   `changedByUserId` = own uid, server `timestamp`, `read: false`, id `<eventKey>_<userId>` and only the
+   fields of its type: `cash_open`, `cash_close`, `bills_due` and `big_bill` by any approved user (what
+   a member does reaches the owners and managers too, D-101), `rate_change`, `item_edit`, `role_change`
+   and `test` by owners and managers. Only the recipient updates a notification, and only `read` /
    `readAt`. Drafts and notifications are deleted by their own user (drafts also by a manager), auto-saves by theirs; the
    owner may delete any of them (Admin › Clear Data) but not write them. Still not checked:
-   who a notification goes to (wholesale rate changes go only to owners/managers, item edits
-   only to owners) — that would cost one profile read per recipient. No extra rule reads
+   who a notification goes to (the app picks the recipients and each person's switches decide;
+   see the table below) — that would cost one profile read per recipient. No extra rule reads
    (the sender's profile is already read). Tests: "per-user records" in `rules-tests/test.js`.
 
+### Enforced in the app only
+
+The rules allow these; only the app stops them (a phone on an old or changed app could do them):
+
+| What | The app | The rules |
+|---|---|---|
+| Write off a due **we owe** (a purchase or a We owe them due) | Clear due offers no Write off on Purchases | a `writeOff` entry is checked like on any bill |
+| Edit a bill with an advance adjusted on it (D-107) | refused in History › Edit, on save and in the save's transaction | the edit is checked like any bill edit |
+| The day of a due added on Dues (D-107) | inside the role's bill window (`validateBillDay`), cash on an earlier day as for a bill | not checked (the record has no `enteredAt`) |
+| Dues and Wholesale pages (Roles & access) | the page is hidden and its route refused | the bills behind it stay readable (Billing, stock and Today need them) |
+| Who gets a notification | the owners and managers, by each person's switches | not checked (one profile read per recipient) |
+| Outstanding › Wholesale **Complete all due** (owner and managers) | the button is shown only to them | each bill's write is an ordinary payment |
 ## Personal expenses (#98)
 
 - **Where**: new personal expenses are saved in `personalExpenses` (+ `dev_`) with the `day` they

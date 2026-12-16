@@ -14,6 +14,7 @@ import { getDb, col, CLIENT_VERSION } from '../db.js';
 import { pauseBackgroundReads } from '../firestore-meter.js';
 import { getWithRetry } from '../core/reads.js';
 import { settleWrite } from '../core/write-settle.js';
+import { updateRequired } from '../../utils/release-info.js';
 
 /** settings/app read once per app open (version check + shared labour settings) */
 let appSettingsPromise = null;
@@ -101,22 +102,22 @@ async function saveSettingsSectionNow(service, fields, stampKey, { checked = tru
 /** FirebaseService methods for settings/app; spread into FirebaseService (`this` is FirebaseService). */
 export const settingsMethods = {
     /**
-     * Startup check against settings/app.minClientVersion. Resolves false when
-     * this app is older than the minimum (caller shows an update message).
-     * Unreadable/missing settings never block.
+     * Startup (and resume) check against the shop's minimum (UPDATE-GATE, utils/release-info.updateRequired):
+     * settings/app.minClientVersion against this app's CLIENT_VERSION, and settings/app.minAppVersion against the
+     * installed APK's version (`installed`, null on the web). Resolves false when this app must be updated (the
+     * caller shows the update screen). Unreadable/missing settings never block.
+     * @param {{installed?: ?string, refresh?: boolean}} [opts] refresh: read settings/app again (on resume)
      * @returns {Promise<boolean>}
      */
-    async isClientVersionSupported() {
+    async isClientVersionSupported({ installed = null, refresh = false } = {}) {
         try {
-            const data = await this.loadAppSettings();
-            const min = data ? Number(data.minClientVersion) : NaN;
-            return !(Number.isFinite(min) && min > CLIENT_VERSION);
+            const data = await this.loadAppSettings({ refresh });
+            return !updateRequired({ installed, minAppVersion: data?.minAppVersion, clientVersion: CLIENT_VERSION, minClientVersion: data?.minClientVersion });
         } catch (e) {
-            console.warn('Reading minClientVersion failed:', e?.code || e);
+            console.warn('Reading the minimum app version failed:', e?.code || e);
             return true;
         }
     },
-
     /**
      * Reads the shared settings/app document once per app open (the version check
      * and the shared labour settings use the same read). Resolves null when the

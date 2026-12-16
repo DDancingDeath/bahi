@@ -522,10 +522,10 @@ See B-ACC-018.
 ## Phone notifications: what comes when
 
 ### B-APP-084 Bell update in the status bar
-- **Behavior:** A new bell item whose kind is on shows a phone notification only when the app is not on screen (on screen: toast + badge only). Title "Bahi", body the bell text "— who"; each one is its own notification, so they stack and swiping one away leaves the others; more than 5 at once: the newest 4 and one "Bahi: N more" (Hindi "Bahi: N और") for the rest. Each opens its own page (B-APP-091). Reading one in the bell (inbox opened, row tapped) takes it off the status bar; Mark all read takes them all off. Needs Phone notifications on. In the Android app, once this phone is registered for push, the app no longer shows its own bell notification: the push does, so one change never gives two.
+- **Behavior:** A new bell item whose kind is on shows a phone notification only when the app is not on screen (on screen: toast + badge only). Title "Bahi", body the bell text "— who"; each one is its own notification, so they stack and swiping one away leaves the others; more than 5 at once: the newest 4 and one "Bahi: N more" (Hindi "Bahi: N और") for the rest. Each opens its own page (B-APP-091). Reading one in the bell (inbox opened, row tapped) takes it off the status bar; Mark all read takes them all off: every bell notification still in the status bar, also ones older than the inbox page the phone loaded and their pushes (Android: the delivered list; a browser: the service worker's list); reminders and test notifications stay. Needs Phone notifications on. In the Android app, once this phone is registered for push, the app no longer shows its own bell notification: the push does, so one change never gives two.
 - **Who:** Everyone signed in.
 - **Status:** `Decided` (D-111 stacking); otherwise `As built`
-- **Source:** #518, #552, `phone-notify.js` (`bell`, `clearDelivered`), `utils/phone-reminders.js` (`bellNotifyId`, `bellTag`), `push-notify.js` (`handlesBell`).
+- **Source:** #518, #552, `phone-notify.js` (`bell`, `clearDelivered`), `utils/phone-reminders.js` (`bellNotifyId`, `bellTag`, `isBellDelivered`), `push-notify.js` (`handlesBell`); the whole tray on Mark all read: parity review (16 Dec 2026).
 
 ### B-APP-085 To do reminders
 - **Behavior:** Each open To do with a future date comes at its time, or 9:00 am without a time; title "To do", body "title · party"; at most 50, soonest first. Done or cancelled ones never fire.

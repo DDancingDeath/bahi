@@ -81,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261216f-dues-changes';
+const BUILD_ID = '20261216f-parity-fixes';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -476,17 +476,51 @@ const VERSION_CHECK_WAIT_MS = 1500;
 const DAILY_SCAN_DELAY_MS = 8000;
 
 let outdatedBlocked = false;
-/** Outdated app: stop syncing and keep the app hidden behind the update message. */
+/**
+ * Outdated app (UPDATE-GATE: below the shop's minClientVersion / minAppVersion): stop syncing, refuse every save
+ * (Helpers.blockWrites) and keep the app hidden behind "Please update Bahi to continue" with Get the update.
+ */
 function blockOutdatedApp() {
     outdatedBlocked = true;
+    Helpers.blockWrites();
     FirebaseService.cleanup();
     NotificationsManager.stop();
     PhoneNotify.stop();
     ManualReminders.reset();
     document.getElementById('appContent')?.classList.add('hidden');
     UIManager.hideLoading();
-    AuthManager.showLoginNotice(t('msg.app.app_version_outdated_update_app'));
-    UIManager.showModal(t('msg.app.app_version_outdated_update_app'));
+    if (!AuthManager.showUpdateRequired()) {
+        AuthManager.showLoginNotice(t('msg.app.app_version_outdated_update_app'));
+        UIManager.showModal(t('msg.app.app_version_outdated_update_app'));
+    }
+}
+
+/** The installed version against the shop's minimum (settings/app; `refresh`: read it again). */
+function versionSupported(refresh = false) {
+    return AppUpdatesManager.installedAppVersion()
+        .catch(() => null)
+        .then(installed => FirebaseService.isClientVersionSupported({ installed, refresh }));
+}
+
+/** UPDATE-GATE on resume: at most one settings/app read per this long. */
+const RESUME_VERSION_CHECK_MS = 15 * 60 * 1000;
+let lastResumeVersionCheck = 0;
+/** Back in front (Android resume, a browser tab shown again): the minimum is read again and checked. */
+function checkVersionOnResume() {
+    const uid = AppState.currentUser?.uid;
+    if (!uid || outdatedBlocked || Date.now() - lastResumeVersionCheck < RESUME_VERSION_CHECK_MS) return;
+    lastResumeVersionCheck = Date.now();
+    versionSupported(true).then(ok => {
+        if (!ok && AppState.currentUser?.uid === uid) blockOutdatedApp();
+    }).catch(e => console.warn('Version check on resume failed:', e?.code || e));
+}
+if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersionOnResume(); });
+    try {
+        window.Capacitor?.Plugins?.App?.addListener?.('resume', checkVersionOnResume);
+    } catch (e) {
+        console.warn('Resume listener failed:', e?.message || e);
+    }
 }
 
 /** TIP (#217) report sink: counters + failure samples for this user/device. */
@@ -612,8 +646,8 @@ async function initializeUserData() {
             }
         }
         
-        // Outdated app check (settings/app.minClientVersion), read alongside the listeners.
-        const versionCheck = FirebaseService.isClientVersionSupported().then(ok => {
+        // Outdated app check (settings/app.minClientVersion / minAppVersion, UPDATE-GATE), read alongside the listeners.
+        const versionCheck = versionSupported().then(ok => {
             markStartup('version-check', { ok });
             return ok;
         });

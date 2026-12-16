@@ -11,6 +11,43 @@ import { itemSummary, partySummary, profitPerDay } from './business-metrics.js';
 
 /** 5: SAMPLE records left out (D-049); 4: profit adds back the labour cut from bills (D-038); 3: stock and cost of goods sold at the saved line amounts (#129). Older months are rebuilt once (outdatedOlderMonths). */
 export const SNAPSHOT_VERSION = 5;
+/**
+ * clientVersion (firebase/db.js) of the first app that knows dues added on Dues (D-107). An older app (rc27–rc30 APKs)
+ * counted an added due as a sale or a purchase, so a snapshot it built since added dues exist (ADDED_DUES_SINCE) may
+ * hold one: it is rebuilt like one of an older calculation version (firestore.rules refuses such writes now).
+ */
+export const ADDED_DUES_CLIENT_VERSION = 6;
+/** Added dues could be saved from this time on (D-107 went live on 14 Dec 2026, 17:19 IST; a little before it). */
+export const ADDED_DUES_SINCE = Date.UTC(2026, 11, 14, 11, 0, 0);
+
+/**
+ * Time a stored snapshot was written or built (ms): the server time of its write, else its builtAt.
+ * @param {?Rec|undefined} doc
+ * @returns {number}
+ */
+function writtenTime(doc) {
+    const w = doc?.writtenAt;
+    const at = typeof w?.toMillis === 'function' ? w.toMillis() : Number(w);
+    return Math.max(Number.isFinite(at) ? at : 0, Number(doc?.builtAt) || 0);
+}
+
+/**
+ * A snapshot stored by an app that does not know added dues, since they exist: its figures may count one as a
+ * sale or a purchase. One built on this phone (no clientVersion yet) never is.
+ * @param {?Rec|undefined} doc
+ * @returns {boolean}
+ */
+export function builtWithoutAddedDues(doc) {
+    const cv = doc?.clientVersion;
+    return typeof cv === 'number' && cv < ADDED_DUES_CLIENT_VERSION && writtenTime(doc) >= ADDED_DUES_SINCE;
+}
+
+/**
+ * Whether a snapshot was built by this calculation (SNAPSHOT_VERSION, by an app that knows added dues).
+ * @param {?Rec|undefined} doc
+ * @returns {boolean}
+ */
+export const builtByThisVersion = (doc) => !!doc && doc.v === SNAPSHOT_VERSION && !builtWithoutAddedDues(doc);
 /** Current / previous month snapshots older than this are rebuilt from the loaded bills. */
 export const SNAPSHOT_ROLL_MS = 6 * 60 * 60 * 1000;
 export const TOP_PARTIES = 50;
@@ -133,10 +170,11 @@ export function buildSnapshot(month, m, src, now = Date.now()) {
 
 /**
  * A snapshot built by an older calculation version (not stale): its figures are not known until it is
- * rebuilt (M2, D-076: "Rebuild history" in Money; before D-038 profit had no labour cut, before D-049 SAMPLE counted).
+ * rebuilt (M2, D-076: "Rebuild history" in Money; before D-038 profit had no labour cut, before D-049 SAMPLE counted),
+ * or stored by an app that does not know added dues since they exist (builtWithoutAddedDues).
  * @param {?Rec} doc
  */
-export const isOutdated = (doc) => !!doc && !doc.stale && !!doc.m && doc.v !== SNAPSHOT_VERSION;
+export const isOutdated = (doc) => !!doc && !doc.stale && !!doc.m && !builtByThisVersion(doc);
 
 /**
  * M15-SINCE (F10): net worth now against the one kept with a month's snapshot (`m.W`, worked out when the
@@ -303,7 +341,7 @@ export function monthsToRoll(docs, { now, loadedFrom }) {
     return keys.filter(k => {
         if (monthBounds(k).from < (loadedFrom || 0)) return false;
         const doc = docs[k];
-        return !doc || doc.stale || doc.v !== SNAPSHOT_VERSION || now - (doc.builtAt || 0) > SNAPSHOT_ROLL_MS;
+        return !doc || doc.stale || !builtByThisVersion(doc) || now - (doc.builtAt || 0) > SNAPSHOT_ROLL_MS;
     });
 }
 
@@ -359,7 +397,7 @@ export function staleOlderMonths(docs, now) {
 export function outdatedOlderMonths(docs, now) {
     const d = new Date(now);
     const prev = new Date(d.getFullYear(), d.getMonth() - 1, 1).getTime();
-    return Object.keys(docs || {}).filter(k => docs[k] && !docs[k].stale && docs[k].v !== SNAPSHOT_VERSION && monthBounds(k).from < prev).sort();
+    return Object.keys(docs || {}).filter(k => docs[k] && !docs[k].stale && !builtByThisVersion(docs[k]) && monthBounds(k).from < prev).sort();
 }
 
 /**

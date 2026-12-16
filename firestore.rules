@@ -2062,7 +2062,7 @@ service cloud.firestore {
       let d = request.resource.data;
       return isManagerIn(usersCol)
         && voidAwareWriter()
-        && d.get('clientVersion', 0) >= 5
+        && d.get('clientVersion', 0) >= 6
         && docId.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
         && d.keys().hasOnly(['month', 'v', 'm', 'items', 'customers', 'suppliers', 'categories', 'days', 'builtAt', 'stale', 'staleAt', 'clientVersion', 'writtenAt'])
         && d.keys().hasAll(['month', 'v', 'm'])

@@ -498,6 +498,11 @@ export class Helpers {
         });
     }
 
+    /** UPDATE-GATE (main.js blockOutdatedApp): from now on every save run through runExclusive is refused. */
+    static blockWrites() {
+        writesBlocked = true;
+    }
+
     /**
      * Run `fn` unless another call with the same key is still running.
      * While running, the matching buttons are disabled so a double tap
@@ -508,7 +513,8 @@ export class Helpers {
      * @returns {Promise<*>}
      */
     static async runExclusive(key, buttonSelector, fn) {
-        if (inFlightLocks.has(key)) return undefined;
+        // UPDATE-GATE: an app that must be updated saves nothing
+        if (writesBlocked || inFlightLocks.has(key)) return undefined;
         inFlightLocks.add(key);
         const buttons = (typeof document !== 'undefined' && buttonSelector)
             ? Array.from(/** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll(buttonSelector)))
@@ -566,6 +572,8 @@ let memoryDeviceCode = null;
 /** @type {Record<string, number>} */
 const memoryOfflineSeq = {};
 const inFlightLocks = new Set();
+/** Set by Helpers.blockWrites (an app below the shop's minimum version). */
+let writesBlocked = false;
 
 /**
  * @template T

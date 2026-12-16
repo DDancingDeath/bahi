@@ -2062,7 +2062,7 @@ function defineSuite(prefix) {
         m: { M1: 1000, M1c: 3, M2: 800, M6: 150, close: 5000 },
         items: { wheat: { s: 1000, c: 800, q: 40, r: 1000, w: 0 } },
         customers: [{ k: 'ram', n: 'Ram', t: 1000, c: 3 }], suppliers: [],
-        categories: { rent: 50 }, days: { 1: { s: 1000, p: 150 } }, builtAt: 1700000000000, ...V4(5), ...extra
+        categories: { rent: 50 }, days: { 1: { s: 1000, p: 150 } }, builtAt: 1700000000000, ...V4(6), ...extra
     });
 
     t('monthStats: owner and manager can write and read month snapshots', async () => {
@@ -2070,6 +2070,12 @@ function defineSuite(prefix) {
         await assertSucceeds(as('legacyOwner').collection(monthStats).doc('2026-10').set(snap({ stale: true })));
         await assertSucceeds(as('manager1').collection(monthStats).doc('2026-10').get());
         await assertSucceeds(as('manager1').collection(monthStats).orderBy(firebase.firestore.FieldPath.documentId()).startAt('2025-01').limit(40).get());
+    });
+
+    t('monthStats: an app that does not know added dues (clientVersion 5, rc27–rc30; D-107) cannot write a snapshot', async () => {
+        await assertFails(as('manager1').collection(monthStats).doc('2026-10').set(snap(V4(5))));
+        await assertFails(as('legacyOwner').collection(monthStats).doc('2026-10').set(snap(V4(5))));
+        await assertSucceeds(as('legacyOwner').collection(monthStats).doc('2026-10').set(snap()));
     });
 
     t('monthStats: members, pending users and strangers cannot read or write', async () => {

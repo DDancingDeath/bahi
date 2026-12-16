@@ -111,6 +111,12 @@
                 <button type="button" class="btn btn-ghost btn-block auth-aside" data-onclick="auth.leavePending()" data-i18n="ui.auth.use_another_account">Sign out</button>
             </div>
 
+            <!-- UPDATE-GATE: this app is older than the shop's minimum; nothing else opens and nothing is saved until it is updated -->
+            <div id="updateCard" class="auth-form auth-pending" role="alert" hidden>
+                <h2 id="updateTitle" data-i18n="ui.update_gate.title">Please update Bahi to continue</h2>
+                <p data-i18n="ui.update_gate.body">This version can't be used any more. Install the new version: your data stays safe in the shop's account.</p>
+                <button type="button" class="btn btn-primary btn-block" id="updateGetBtn" data-onclick="updates.openDownloadPage()" data-i18n="ui.update_gate.get">Get the update</button>
+            </div>
             <div class="auth-lang-links" id="authLangLinks" role="group" aria-label="Language" data-i18n-aria-label="ui.settings.language">
                 <button type="button" class="auth-lang-link" data-lang-option="en" lang="en" aria-pressed="true" data-onclick="i18n.setLang('en')">English</button>
                 <span class="auth-lang-sep" aria-hidden="true">|</span>

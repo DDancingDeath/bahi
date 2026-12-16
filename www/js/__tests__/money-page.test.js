@@ -12,7 +12,7 @@ import { FinanceBreakdownSheet } from '../ui/finance-breakdown-sheet.js';
 import { AppState } from '../utils/state.js';
 import { moneySummary, change, compareDelta, comparisonRanges, periodRange, netMoneyByDay, accountsTotal, accountEntry, accountsList, accountsFromPhone, accountId, netWorth, bankBook } from '../utils/business-metrics.js';
 import {
-    buildSnapshot, figuresFromSnapshot, partialFigures, sumFigures, rangeFigures, monthsToRoll, monthKeysBetween, lastMonthKeys, monthBounds, SNAPSHOT_VERSION, outdatedOlderMonths,
+    buildSnapshot, figuresFromSnapshot, partialFigures, sumFigures, rangeFigures, monthsToRoll, monthKeysBetween, lastMonthKeys, monthBounds, SNAPSHOT_VERSION, outdatedOlderMonths, ADDED_DUES_SINCE, isOutdated,
     snapshotCustomers
 } from '../utils/month-snapshots.js';
 import { profitTakeaways, noSalesTakeaway, cashTakeaways, spendingTakeaways, worthTakeaways, caveatKey } from '../utils/takeaways.js';
@@ -1163,6 +1163,23 @@ describe('month snapshots', () => {
         expect(outdatedOlderMonths(docs, now)).toEqual(['2026-06']);
     });
 
+    test('D-107: a snapshot an app without added dues (clientVersion 5) stored since they exist is rebuilt; older ones and this phone\'s stay', () => {
+        const now = new Date(2027, 1, 10, 15).getTime();
+        const before = ADDED_DUES_SINCE - 1000;
+        const docs = {
+            '2026-10': { v: SNAPSHOT_VERSION, m: { M1: 1 }, clientVersion: 5, builtAt: before },
+            '2026-11': { v: SNAPSHOT_VERSION, m: { M1: 1 }, clientVersion: 5, builtAt: before, writtenAt: { toMillis: () => ADDED_DUES_SINCE + 1 } },
+            '2026-12': { v: SNAPSHOT_VERSION, m: { M1: 1 }, clientVersion: 5, builtAt: ADDED_DUES_SINCE + 1 },
+            '2027-01': { v: SNAPSHOT_VERSION, m: { M1: 1 }, clientVersion: 6, builtAt: now - 1000 },
+            '2027-02': { v: SNAPSHOT_VERSION, m: { M1: 1 }, builtAt: now - 1000 }
+        };
+        expect(outdatedOlderMonths(docs, now)).toEqual(['2026-11', '2026-12']);
+        expect(isOutdated(docs['2026-12'])).toBe(true);
+        expect(figuresFromSnapshot(docs['2026-12'])).toBeNull();
+        expect(isOutdated(docs['2026-10'])).toBe(false);
+        expect(monthsToRoll(docs, { now, loadedFrom: 0 })).toEqual([]);
+        expect(monthsToRoll({ ...docs, '2027-01': { ...docs['2027-01'], clientVersion: 5 } }, { now, loadedFrom: 0 })).toEqual(['2027-01']);
+    });
     test('month keys', () => {
         expect(monthKeysBetween(new Date(2025, 10, 15).getTime(), new Date(2026, 1, 2).getTime())).toEqual(['2025-11', '2025-12', '2026-01', '2026-02']);
         expect(lastMonthKeys(new Date(2026, 0, 5).getTime(), 3)).toEqual(['2025-11', '2025-12', '2026-01']);

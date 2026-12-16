@@ -22,8 +22,8 @@ On a computer 1280 px and wider the page has two columns: on the left the net st
 | Purchases, Sales (T1, T2) | Sum of today's bill totals, with the number of bills on the label line. |
 | Cash in drawer (C7, C8) | Open: the drawer's opening + cash added + cash in − cash out, as Today › Cash shows it. Closed: the saved count against what was expected. |
 | Business / personal expenses (T4, T5) | Today's expenses of each kind, cash and online. Personal exp. opens a sheet to add one (amount, note, Cash / Online, date) with the day's entries: everyone's for the owner, only their own for a manager or member. Shown to roles that may add one. |
-| Cash / online received (T6, T7) | Paid at save on today's sales + due payments received today. |
-| Cash / online paid (T8, T9) | Paid at save on today's purchases + today's expenses + due payments paid today. |
+| Cash / online received (T6, T7) | Paid at save on today's sales + due payments received today + money taken with a due added on Dues today (We owe them, Cash or Online). |
+| Cash / online paid (T8, T9) | Paid at save on today's purchases + today's expenses + due payments paid today + money given with a due added on Dues today (They owe us, e.g. an advance, Cash or Online). |
 | Total in, total out, net (T10–T12) | In = cash + online received; out = cash + online paid; net = in − out. |
 | Dues today › Collected / Paid off (T13, T14) | Due payments received / paid today. |
 | Dues today › Get / Pay: new to collect, new to pay (T15, T16) | What today's own sales / purchases still owe (not the total dues). The all-time totals are on Dues. |

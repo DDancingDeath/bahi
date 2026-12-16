@@ -1,9 +1,10 @@
 /**
  * Leaving an edit without saving (owner, 16 Dec 2026): History › bill › Edit, then Cancel edit or Clear,
  * ends the edit and leaves an empty new bill of the same kind (no "Editing" notice, nothing saved over the
- * bill, no unsaved edit offered after a reload). Purchase, retail sale and wholesale.
+ * bill, no unsaved edit offered after a reload). Purchase, retail sale and wholesale. An edit belongs to its own form:
+ * the other form's Save never saves it (parity review).
  */
-const { test, expect, isReady, login, showTab } = require('./support/app');
+const { test, expect, isReady, login, showTab, expectToast } = require('./support/app');
 const { USERS, commit, getDoc, deleteDocs } = require('./support/emulator');
 
 const DAY = 86400000;
@@ -108,5 +109,35 @@ test('wholesale: Cancel edit leaves the edit; the form is empty', async ({ page,
         expect(problems.pageErrors).toEqual([]);
     } finally {
         await deleteDocs('dev_wholesaleSales', [id]);
+    }
+});
+
+test('a purchase open for editing: the Retail sale form\'s Save says to finish it and saves nothing', async ({ page, problems }, testInfo) => {
+    const id = `own_form_${testInfo.project.name}`;
+    const number = `POWN-${testInfo.project.name.toUpperCase()}`;
+    await commit([['dev_purchases', id, bill(id, number, 'Edit Me', { type: 'purchase', isPurchase: true })]]);
+    try {
+        await login(page, 'owner');
+        await openEdit(page, 'purchase', number);
+        await expect(page.locator('#billEditNotice')).toBeVisible();
+        await page.fill('#customerName', 'Changed in the edit');
+        // Over to the Retail sale form, and its Save
+        await page.click('#saleModeBtn');
+        await expect(page.locator('#saleSection')).toBeVisible();
+        await page.fill('#saleCustomerName', 'A new sale');
+        await page.click('#saveSaleBtn');
+        await expectToast(page, new RegExp(`Purchase bill #${number} is open for editing`));
+        await page.waitForTimeout(1000);
+        // Nothing saved over the purchase, and no sale written under its id
+        expect(await getDoc('dev_purchases', id)).toMatchObject({ customerName: 'Edit Me', payment: { cash: 220, due: 0 }, items: [expect.objectContaining({ name: 'Wheat' })] });
+        expect(await getDoc('dev_retailSales', id)).toBeFalsy();
+        // The edit is still open on the Purchase form, as it was
+        await page.click('#purchaseModeBtn');
+        await expect(page.locator('#billEditNotice')).toBeVisible();
+        await expect(page.locator('#customerName')).toHaveValue('Changed in the edit');
+        expect(problems.pageErrors).toEqual([]);
+    } finally {
+        await deleteDocs('dev_purchases', [id]);
+        await deleteDocs('dev_retailSales', [id]);
     }
 });

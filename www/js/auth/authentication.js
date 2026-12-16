@@ -739,6 +739,21 @@ const AuthManager = {
         return true;
     },
 
+    /**
+     * UPDATE-GATE: this app is older than the shop's minimum. The sign-in screen shows only "Please update Bahi to
+     * continue" with Get the update (the download page); the app stays hidden and nothing is saved (main.js
+     * blockOutdatedApp). It stays until the app is updated (a new start of the new version).
+     */
+    showUpdateRequired() {
+        const card = document.getElementById('updateCard');
+        if (!card) return false;
+        document.querySelectorAll('#authScreen .auth-switch, #loginForm, #registerForm, #pendingCard, #googleSignIn').forEach(el => { /** @type {HTMLElement} */ (el).hidden = true; });
+        card.hidden = false;
+        const screen = document.getElementById('authScreen');
+        if (screen) screen.style.display = 'flex';
+        /** @type {?HTMLElement} */ (document.getElementById('updateGetBtn'))?.focus?.();
+        return true;
+    },
     /** Back to the sign-in forms (signed out). */
     hidePending() {
         this.pendingSession++;

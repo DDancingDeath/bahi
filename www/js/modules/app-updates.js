@@ -37,13 +37,17 @@ function isNative() {
 
 /** The APK's versionName (its release tag, e.g. 1.0.0-rc11); the bundled web version if unknown. */
 async function installedVersion() {
+    return (await nativeVersion()) || APP_VERSION;
+}
+
+/** In the Android app: the APK's versionName as a version (e.g. 1.0.0-rc31); null on the web, a dev APK or unknown. */
+async function nativeVersion() {
+    if (!isNative()) return null;
     try {
-        const version = formatVersion((await window.Capacitor?.Plugins?.App?.getInfo?.())?.version);
-        if (version) return version;
+        return formatVersion((await window.Capacitor?.Plugins?.App?.getInfo?.())?.version);
     } catch (_) {
-        // No App plugin: use the bundled version.
+        return null;
     }
-    return APP_VERSION;
 }
 
 function el(tag, className, text) {
@@ -58,6 +62,11 @@ let changelogPromise = null;
 export class AppUpdatesManager {
     static get appVersion() {
         return APP_VERSION;
+    }
+
+    /** UPDATE-GATE: the installed APK's version (Android), null on the web or a dev APK. */
+    static installedAppVersion() {
+        return nativeVersion();
     }
 
     /** Fetches changelog.json (bypassing the HTTP cache; the SW serves it network-first). */

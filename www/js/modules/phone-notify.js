@@ -29,7 +29,7 @@ import { BigBillSetting } from '../ui/big-bill-setting.js';
 import { aadhatOn } from '../ui/person-areas.js';
 import {
     NOTIFY_PREFS_KEY, LEGACY_SYSTEM_KEY, NOTIFY_TYPES, NOTIFY_IDS, notifyPrefs, planReminders, planKey,
-    ownReminderIds, udhaarSummary, webTimers, inMs, isTimeText, BELL_EACH_MAX, bellNotifyId, bellTag
+    ownReminderIds, udhaarSummary, webTimers, inMs, isTimeText, BELL_EACH_MAX, bellNotifyId, bellTag, isBellDelivered
 } from '../utils/phone-reminders.js';
 
 const CHANNEL_BELL = 'bahi';
@@ -423,8 +423,8 @@ export const PhoneNotify = {
 
     /**
      * Read in the bell (opened, tapped or Mark all read): those notifications leave the status bar, the
-     * app's own (its id) and the pushed one (its tag; Android shows a push with id 0). `all` also clears
-     * the "N more" summary. Never rejects.
+     * app's own (its id) and the pushed one (its tag; Android shows a push with id 0). `all` (Mark all read) also
+     * clears the "N more" summary and every other bell notification still shown (isBellDelivered). Never rejects.
      * @param {string[]} ids - notification doc ids
      * @param {{all?: boolean}} [opts]
      */
@@ -435,7 +435,13 @@ export const PhoneNotify = {
             const native = this.plugin();
             if (native?.removeDeliveredNotifications) {
                 const notes = list.flatMap(id => [{ id: bellNotifyId(id) }, { id: 0, tag: bellTag(id) }]);
-                if (all) notes.push({ id: NOTIFY_IDS.bell }, { id: 0, tag: 'happa-bell' });
+                if (all) {
+                    notes.push({ id: NOTIFY_IDS.bell }, { id: 0, tag: 'happa-bell' });
+                    // Mark all read: every bell one still in the status bar, also those older than the inbox page
+                    // this phone loaded (its pushes included); reminders and tests stay
+                    const shown = native.getDeliveredNotifications ? ((await native.getDeliveredNotifications())?.notifications || []) : [];
+                    shown.filter(isBellDelivered).forEach(n => notes.push(n.tag ? { id: Number(n.id) || 0, tag: n.tag } : { id: Number(n.id) }));
+                }
                 await native.removeDeliveredNotifications({ notifications: notes });
                 return;
             }
@@ -444,7 +450,7 @@ export const PhoneNotify = {
             if (!reg?.getNotifications) return;
             const tags = new Set(list.map(bellTag));
             if (all) tags.add('happa-bell');
-            (await reg.getNotifications()).forEach(n => { if (tags.has(n.tag)) n.close(); });
+            (await reg.getNotifications()).forEach(n => { if (tags.has(n.tag) || (all && isBellDelivered({ tag: n.tag }))) n.close(); });
         } catch (e) {
             console.warn('Clearing notifications failed:', e?.message || e);
         }
