@@ -81,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261216d-edit-cancel';
+const BUILD_ID = '20261216e-dues-filters';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1563,6 +1563,8 @@ window.app = {
         showDetails: (txnId, txnType) => OutstandingManager.showDetails(txnId, txnType),
         setAgingBucket: (key) => OutstandingManager.setAgingBucket(key),
         setDueGroup: (group) => OutstandingManager.setDueGroup(group),
+        toggleFilters: () => OutstandingManager.toggleFilters(),
+        clearFilters: () => OutstandingManager.clearFilters(),
         setAgingSort: (by) => OutstandingManager.setAgingSort(by),
         setPartiesOpen: (open) => OutstandingManager.setPartiesOpen(open),
         sendReminder: (partyKey) => OutstandingManager.sendReminder(partyKey),

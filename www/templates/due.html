@@ -10,7 +10,7 @@
             <button type="button" class="filter-sale active" aria-pressed="true" data-onclick="outstanding.filterDue('sale', event)"><span class="mode-dot sale" aria-hidden="true"></span><span data-i18n="ui.common.sales">Sales</span> <span class="due-seg-total" id="dueSegTotalSale"></span></button>
         </div>
 
-        <!-- One control row (D-078, as Insights): search, then the parties' order as a compact select -->
+        <!-- One control row (D-078): search, the parties' order as a compact select, Filters (as History) and ＋ Add due -->
         <div class="page-tools due-tools">
         <div class="due-search">
             <svg class="i" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
@@ -24,18 +24,28 @@
             <option value="amount" data-i18n="ui.outstanding.sort_amount">Amount</option>
             <option value="age" data-i18n="ui.outstanding.sort_oldest">Oldest</option>
         </select>
+        <!-- Filters (Type, Age) behind one button, as on History and Expenses (owner, 16 Dec 2026) -->
+        <button type="button" class="btn btn-icon history-filters-open" id="dueFilterBtn" aria-label="Filters" aria-expanded="false" aria-controls="dueFilters" data-i18n-aria-label="ui.history.filters" data-onclick="outstanding.toggleFilters()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg><span class="history-filter-count" id="dueFilterCount" aria-hidden="true" hidden></span></button>
         <!-- D-107: add a due (an advance, money owed) by hand -->
         <button type="button" class="btn btn-tonal btn-icon" id="dueAddBtn" data-onclick="outstanding.addDue()" aria-label="Add due" title="Add due" data-i18n-aria-label="ui.dues_add.title" data-i18n-title="ui.dues_add.title"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
         </div>
 
-        <div class="due-chips" id="dueSaleKinds" role="group" hidden>
-            <button type="button" class="chip" data-due-kind="sale" data-onclick="outstanding.filterDue('sale')" data-i18n="ui.outstanding.kind_all">All</button>
-            <button type="button" class="chip" data-due-kind="retail" data-onclick="outstanding.filterDue('retail')" data-i18n="ui.outstanding.kind_retail">Retail</button>
-            <button type="button" class="chip" data-due-kind="wholesale" data-onclick="outstanding.filterDue('wholesale')" data-i18n="ui.outstanding.kind_wholesale">Wholesale</button>
+        <div id="dueFilters" class="panel panel-pad history-filters" hidden>
+        <div class="history-date-filter" id="dueKindField" hidden>
+            <span class="history-date-label" id="dueKindLabel" data-i18n="ui.history.kind">Type</span>
+            <div class="seg history-kind-filter" id="dueSaleKinds" role="group" aria-labelledby="dueKindLabel" hidden>
+                <button type="button" aria-pressed="true" data-due-kind="sale" data-onclick="outstanding.filterDue('sale')" data-i18n="ui.outstanding.kind_all">All</button>
+                <button type="button" aria-pressed="false" data-due-kind="retail" data-onclick="outstanding.filterDue('retail')" data-i18n="ui.outstanding.kind_retail">Retail</button>
+                <button type="button" aria-pressed="false" data-due-kind="wholesale" data-onclick="outstanding.filterDue('wholesale')" data-i18n="ui.outstanding.kind_wholesale">Wholesale</button>
+            </div>
         </div>
-
         <!-- D-114: dues groups by the oldest due (All · Long pending · 1–3 months · Recent · Small), drawn by outstanding.js -->
-        <div class="due-chips due-groups" id="dueGroups" role="group" hidden></div>
+        <div class="history-date-filter" id="dueGroupField" hidden>
+            <span class="history-date-label" id="dueGroupLabel" data-i18n="ui.outstanding.filter_age">Age</span>
+            <div class="due-chips due-groups" id="dueGroups" role="group" aria-labelledby="dueGroupLabel" hidden></div>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost due-filters-clear" id="dueFiltersClear" hidden data-onclick="outstanding.clearFilters()" data-i18n="ui.outstanding.clear_filters">Clear filters</button>
+        </div>
 
         <div id="dueAging"></div>
 

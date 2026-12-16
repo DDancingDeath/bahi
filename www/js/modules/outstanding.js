@@ -33,6 +33,7 @@ import { paymentRecordProps, paymentErrorOutcome } from '../tip/scenarios/paymen
 import { refusedForClock } from '../utils/clock-skew.js';
 import { icon } from '../ui/icons.js';
 import { disclosureHtml } from '../ui/disclosure.js';
+import { syncFilterCount, toggleFilterPanel } from '../ui/filter-panel.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
 
 /** i18n key + params for a bill age in days (null = unknown). */
@@ -214,6 +215,8 @@ export class OutstandingManager {
         document.querySelectorAll('#due .filter-sale').forEach(btn => set(btn, sale));
         const kinds = document.getElementById('dueSaleKinds');
         if (kinds) kinds.hidden = !sale || !this.seesWholesale();
+        const kindField = document.getElementById('dueKindField');
+        if (kindField) kindField.hidden = !sale || !this.seesWholesale();
         document.querySelectorAll('#dueSaleKinds [data-due-kind]').forEach(btn => set(btn, btn.dataset.dueKind === filter));
         const search = document.getElementById('outstandingSearchInput');
         if (search) {
@@ -266,6 +269,7 @@ export class OutstandingManager {
         const grouped = groupDueParties(buildAging(partyBills).parties, groupCfg);
         if (!DUE_GROUP_FILTERS.includes(this.dueGroup)) this.dueGroup = 'all';
         this.renderDueGroups(grouped);
+        this.syncFilterBadge(currentDueFilter);
         const groupBills = dueGroupBills(partyBills, grouped.parties, this.dueGroup);
         this.renderAging(groupBills, currentDueFilter === 'purchase' ? 'payable' : 'receivable', groupCfg);
         this.renderPartyFilterNote();
@@ -530,6 +534,8 @@ export class OutstandingManager {
         const el = document.getElementById('dueGroups');
         if (!el) return;
         el.hidden = !(grouped.counts.all > 0);
+        const field = document.getElementById('dueGroupField');
+        if (field) field.hidden = el.hidden;
         if (el.hidden) {
             el.innerHTML = '';
             return;
@@ -540,6 +546,30 @@ export class OutstandingManager {
             const on = this.dueGroup === g;
             return `<button type="button" class="chip due-group-chip due-gc-${esc(g)}" data-due-group="${esc(g)}" aria-pressed="${on}" data-onclick="outstanding.setDueGroup('${Helpers.escapeJsAttr(g)}')">${g === 'all' || g === 'small' ? '' : '<span class="due-group-dot" aria-hidden="true"></span>'}<span>${esc(t(DUE_GROUP_LABEL[g]))}</span> <span class="due-group-count">${esc(String(grouped.counts[g] || 0))}</span></button>`;
         }).join('');
+    }
+
+    /** The Filters button opens or closes the Type / Age panel under the search row (as History and Expenses). */
+    static toggleFilters() {
+        toggleFilterPanel('dueFilters', 'dueFilterBtn');
+    }
+
+    /**
+     * The Filters button's badge: how many filters are not at All (Type Retail / Wholesale, an Age group),
+     * and Clear filters only while one is on.
+     * @param {string} [filter] the list shown
+     */
+    static syncFilterBadge(filter = this.dueFilter()) {
+        const n = (filter === 'retail' || filter === 'wholesale' ? 1 : 0) + (this.dueGroup && this.dueGroup !== 'all' ? 1 : 0);
+        syncFilterCount('dueFilterBtn', 'dueFilterCount', n);
+        const clear = document.getElementById('dueFiltersClear');
+        if (clear) clear.hidden = !n;
+    }
+
+    /** Clear filters: Type back to All (on Sales) and Age back to All; the panel stays as it is. */
+    static clearFilters() {
+        const filter = this.dueFilter();
+        if (filter === 'retail' || filter === 'wholesale') this.filterDue('sale');
+        else this.setDueGroup('all');
     }
 
     /** A dues group chip tapped: that group only (All shows everyone). */

@@ -52,6 +52,15 @@
     cursor: pointer;
 }
 
+/* Inside the Filters panel (Type, Age) the panel's gap spaces the rows */
+.history-filters .due-chips {
+    margin-bottom: 0;
+}
+
+.due-filters-clear {
+    justify-self: start;
+}
+
 /* Dues groups (D-114): the words carry the group; the dot only repeats the party rows' strip colour */
 .due-group-chip {
     display: inline-flex;

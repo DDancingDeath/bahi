@@ -193,6 +193,49 @@ describe('Dues page: group chips (D-114)', () => {
         expect(document.querySelector('#dueAgingParties .aging-party').classList.contains('due-g-months')).toBe(true);
     });
 
+    test('Type and Age sit in the Filters panel, closed at first; the button counts what is on and Clear filters resets', () => {
+        AppState.salesHistory = [{ ...sale('w1', 'Trader', 10, 900), source: 'sales-tab' }];
+        OutstandingManager.renderDue();
+        const btn = document.getElementById('dueFilterBtn');
+        const panel = document.getElementById('dueFilters');
+        expect(panel.hidden).toBe(true);
+        expect(btn.getAttribute('aria-expanded')).toBe('false');
+        expect(panel.contains(document.getElementById('dueSaleKinds'))).toBe(true);
+        expect(panel.contains(document.getElementById('dueGroups'))).toBe(true);
+        expect(document.getElementById('dueKindField').hidden).toBe(false);
+        expect(document.getElementById('dueGroupField').hidden).toBe(false);
+        expect(document.getElementById('dueFilterCount').hidden).toBe(true);
+        expect(document.getElementById('dueFiltersClear').hidden).toBe(true);
+        expect(btn.getAttribute('aria-label')).toBe('Filters');
+
+        OutstandingManager.toggleFilters();
+        expect(panel.hidden).toBe(false);
+        expect(btn.getAttribute('aria-expanded')).toBe('true');
+        OutstandingManager.setDueGroup('long');
+        expect(document.getElementById('dueFilterCount').textContent).toBe('1');
+        expect(btn.getAttribute('aria-label')).toBe('Filters (1 on)');
+        expect(document.getElementById('dueAgingTitle').textContent).toBe('Long pending');
+        expect(document.getElementById('dueFiltersClear').hidden).toBe(false);
+        OutstandingManager.clearFilters();
+        expect(OutstandingManager.dueGroup).toBe('all');
+        expect(document.getElementById('dueFilterCount').hidden).toBe(true);
+        expect(panel.hidden).toBe(false);
+
+        // Type Retail counts too; Clear filters goes back to Sales › All
+        OutstandingManager.filterDue('retail');
+        OutstandingManager.setDueGroup('recent');
+        expect(document.getElementById('dueFilterCount').textContent).toBe('2');
+        OutstandingManager.clearFilters();
+        expect(OutstandingManager.dueFilter()).toBe('sale');
+        expect(OutstandingManager.dueGroup).toBe('all');
+        expect(document.getElementById('dueFilterCount').hidden).toBe(true);
+        // Purchases: no Type, Age only
+        OutstandingManager.filterDue('purchase');
+        expect(document.getElementById('dueKindField').hidden).toBe(true);
+        expect(document.getElementById('dueGroupField').hidden).toBe(false);
+        OutstandingManager.toggleFilters();
+    });
+
     test('the shop settings move the boundaries and the Small amount', () => {
         AppState.settings = { dueGroups: { recentDays: 7, longDays: 60, smallBelow: 1000 } };
         OutstandingManager.renderDue();
@@ -203,6 +246,7 @@ describe('Dues page: group chips (D-114)', () => {
         AppState.retailSalesHistory = [];
         OutstandingManager.renderDue();
         expect(document.getElementById('dueGroups').hidden).toBe(true);
+        expect(document.getElementById('dueGroupField').hidden).toBe(true);
     });
 });
 
