@@ -171,19 +171,22 @@ export class OutstandingManager {
      * Filter outstanding payments by type (#125): Purchases, or Sales with All /
      * Retail / Wholesale (wholesale only for roles that may open Wholesale).
      * @param {'purchase'|'sale'|'retail'|'wholesale'} filter
-     * @param {{once?: boolean}} [opts] once: a link's list, shown this visit only (not remembered)
+     * @param {{once?: boolean, keep?: boolean}} [opts] once: a link's list, shown this visit only (not remembered);
+     *   keep: Clear filters, the search, a party shown and an age bucket stay
      */
     static filterDue(filter, opts) {
         AppState.currentDueFilter = DUE_FILTERS.includes(filter) ? filter : 'sale';
         if (opts?.once !== true) this.homeFilter = AppState.currentDueFilter;
-        this.agingBucket = null;
-        this.partyFilter = null;
         this.dueGroup = 'all';
-        
         const searchInput = document.getElementById("outstandingSearchInput");
-        if (searchInput) searchInput.value = '';
+        if (opts?.keep !== true) {
+            this.agingBucket = null;
+            this.partyFilter = null;
+            if (searchInput) searchInput.value = '';
+        }
         
         this.renderDue();
+        if (opts?.keep === true && searchInput?.value.trim()) this.searchOutstanding();
     }
 
     /**
@@ -568,11 +571,8 @@ export class OutstandingManager {
     /** Clear filters: Type back to All (on Sales) and Age back to All; the search, a party shown and the panel stay. */
     static clearFilters() {
         const filter = this.dueFilter();
-        if (filter === 'retail' || filter === 'wholesale') {
-            AppState.currentDueFilter = 'sale';
-            this.homeFilter = 'sale';
-        }
-        this.setDueGroup('all');
+        if (filter === 'retail' || filter === 'wholesale') this.filterDue('sale', { keep: true });
+        else this.setDueGroup('all');
     }
 
     /** A dues group chip tapped: that group only (All shows everyone). */
