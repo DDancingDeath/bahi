@@ -481,6 +481,13 @@ if they are older than the mark and writes each month it can mark (the last two 
 previous month, ≤ 23 reads) in such a transaction: a mark this device has not handled, e.g. one set
 by another phone after the snapshots were loaded, is kept and shown "not known" until the next build.
 
+**Snapshots from an app that doesn't know added dues (D-116).** An app with clientVersion below 6 (the
+rc27–rc30 APKs) reads a due added on Dues (DUE-ADD) as a sale or a purchase. firestore.rules accept a
+month snapshot only from clientVersion 6 or later, and a snapshot stored with clientVersion below 6 since
+added dues exist (written or built from 14 Dec 2026, 11:00 UTC) counts as built by an older version
+(`builtWithoutAddedDues`, `isOutdated`): it gives no figures and is rebuilt, the current and previous month
+on the next roll, an older one once from the full history. Older snapshots are kept.
+
 "Loaded bills" on a phone: bills from the 1st of the previous month, older bills that still owe
 (`openDue`), and older bills paid or written off since then (`paidAt` ≥ that day, stamped by every
 payment and write-off; bills paid by older app versions are pinned by the stock-checkpoint rebuild),

@@ -96,6 +96,17 @@ new APK.
 - [ ] If a phone that needs to work gets blocked by mistake, set
       `minClientVersion` back to the previous value at once.
 
+**The APK's own minimum (`minAppVersion`, D-116).** From the first APK after rc30, the app also compares its
+installed version with `settings/app.minAppVersion` (a release version such as `1.0.0-rc30`) at start and when it
+comes back to the front: an older APK shows only "Please update Bahi to continue" with **Get the update** and
+saves nothing. The web app and dev APKs follow `minClientVersion` only. Raise it only after the newer APK is
+published and installed on every shop phone; set it back at once if a phone is blocked by mistake. APKs up to
+rc30 don't read it.
+
+- [ ] **Once every shop phone has the first APK with `CLIENT_VERSION` 6** (the one after rc30): set
+      `minClientVersion: 6`. rc27–rc30 (all `CLIENT_VERSION` 5; rc27–rc29 misread the dues added on Dues,
+      D-107) then show "This app version is outdated" at start and stop syncing. Until then the rules already
+      refuse their month snapshots (D-116).
 ## 6a. Old phones after the cut-over (rc12 / rc13)
 
 rc12 and rc13 were built for `happa-bfc07` (myhappa). Since the cut-over (16 Nov 2026) that

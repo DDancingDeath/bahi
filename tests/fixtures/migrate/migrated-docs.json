@@ -157,7 +157,7 @@
         },
         "openDue": true,
         "cleared": false,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "openingBalance": {
           "migrated": true,
           "kind": "receivable",

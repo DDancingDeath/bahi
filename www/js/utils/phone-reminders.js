@@ -61,6 +61,28 @@ export function bellNotifyId(docId) {
  * @returns {string} its tag, as the push sender gives it
  */
 export const bellTag = (docId) => `happa-${String(docId || '').replace(/[^\w-]/g, '_').slice(0, 120)}`;
+
+/** Tags of the phone's own reminders (never a bell notification). */
+const NOT_BELL_TAGS = Object.freeze(['happa-todo', 'happa-udhaar', 'happa-rent', 'happa-backup']);
+
+/**
+ * Whether a notification in the phone's status bar (Android getDeliveredNotifications, a browser's
+ * getNotifications) is a bell one: the app's own (the summary, or 10000 and up), or a push (its tag
+ * `happa-<doc id>`, Android id 0). Reminders (2000–2899, their `happa-<kind>` tags) and the test ones
+ * (2901 / 2902, `happa-test…`) are not.
+ * @param {?{id?: *, tag?: *}} n
+ * @returns {boolean}
+ */
+export function isBellDelivered(n) {
+    if (!n) return false;
+    const id = Number(n.id);
+    const tag = typeof n.tag === 'string' ? n.tag : '';
+    if (tag.startsWith('happa-test') || NOT_BELL_TAGS.includes(tag)) return false;
+    if (id === NOTIFY_IDS.bell || id >= BELL_ID_FIRST) return true;
+    if (Number.isFinite(id) && id > 0) return false;
+    return tag.startsWith('happa-');
+}
+
 const RENT_MAX = 5;
 /**
  * A time of day as the time field gives it ('HH:MM', 24 h).

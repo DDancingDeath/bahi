@@ -12,38 +12,53 @@ import { noteStockWrite } from '../core/stock-checkpoint.js';
 import { HISTORY_SPEC } from '../core/records.js';
 import { setAuditEntry } from './bill-fields.js';
 import { withCanonicalDue } from './bill-due.js';
-import { adjustUpdate } from '../../utils/added-dues.js';
+import { addedDueChangedSince, adjustUpdate, sameAddedDue } from '../../utils/added-dues.js';
 import { isActiveBill, readPayment, sumMoney } from '../../utils/money.js';
 import { notifyDueChange } from './notifications.js';
 
 /**
  * Saves a new added due (DUE-ADD). Needs a connection: refused offline by the caller. The document is
- * created only while its id is free (a retry after a lost answer never writes twice).
+ * created only while its id is free: a retry after a lost answer never writes twice, and returns the record
+ * the server holds under that id, read in the same transaction (its first try landed). A record already
+ * there that is not this one (sameAddedDue) is refused: code 'changed-since' when it is this due, saved and then
+ * changed or deleted on Dues (addedDueChangedSince), else 'id-taken'; never reported as saved as sent.
  * @param {'retailSales'|'purchases'} collKey
  * @param {Object} record utils/added-dues.addedDueRecord()
  * @param {?{id: string, data: Object}} audit its audit entry, in the same transaction
- * @returns {Promise<Object>} the record as kept on this phone
+ * @returns {Promise<Object>} the record as kept on this phone (the stored one when it was already there)
  */
 export async function createAddedDue(collKey, record, audit = null) {
     prepareStockRecord(collKey, record, true);
     withCanonicalDue(record);
     const ref = getDb().collection(col(collKey)).doc(String(record.id));
     let created = false;
+    let stored = null;
     await getDb().runTransaction(async tx => {
         created = false;
+        stored = null;
         const snap = await tx.get(ref);
-        if (snap.exists) return;
+        if (snap.exists) {
+            stored = snap.data() || {};
+            if (!sameAddedDue(stored, record)) {
+                // Saved by an earlier try, then changed or deleted on Dues: saved, but not as sent
+                if (addedDueChangedSince(stored, record)) throw Object.assign(new Error('This due was saved and changed since'), { code: 'changed-since', stored });
+                throw Object.assign(new Error('Another record has this id'), { code: 'id-taken' });
+            }
+            return;
+        }
         tx.set(ref, { ...record, createdAt: serverCreatedAt() });
         setAuditEntry(tx, audit);
         created = true;
     });
-    const saved = { ...record, createdAt: Date.now() };
+    const createdAt = created ? Date.now() : (typeof stored?.createdAt?.toMillis === 'function' ? stored.createdAt.toMillis() : (stored?.createdAt ?? Date.now()));
+    const saved = created ? { ...record, createdAt } : { ...stored, id: String(record.id), createdAt };
     if (created) {
         noteStockWrite(collKey, null, saved);
-        noteMonthWrite(collKey, null, saved);
         // Dues changes (D-115): the owners hear of a due added by someone else
         notifyDueChange({ eventId: `due-add-${record.id}`, action: 'added', kind: collKey, party: record.customerName, amount: Number(record.total) || 0, billId: String(record.id) });
     }
+    // Also when an earlier try landed unseen: its month was never marked stale here (marking again is harmless)
+    noteMonthWrite(collKey, null, saved);
     noteLocalRecordWrite(collKey, String(record.id), saved);
     return saved;
 }

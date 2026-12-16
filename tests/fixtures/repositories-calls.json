@@ -1209,7 +1209,7 @@
         ],
         "paidAt": 1792557000000,
         "openDue": true,
-        "clientVersion": 5
+        "clientVersion": 6
       }
     ],
     [
@@ -1315,7 +1315,7 @@
         ],
         "paidAt": 1792557000000,
         "openDue": true,
-        "clientVersion": 5
+        "clientVersion": 6
       }
     ]
   ],
@@ -1365,7 +1365,7 @@
         ],
         "paidAt": 1792557000000,
         "openDue": false,
-        "clientVersion": 5
+        "clientVersion": 6
       }
     ],
     [
@@ -1759,7 +1759,7 @@
       {
         "year": "2026",
         "updatedAt": 1792557000000,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "writtenAt": "SERVER_TIME"
       }
     ],
@@ -1803,7 +1803,7 @@
       "set",
       {
         "done": false,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "writtenAt": "SERVER_TIME"
       },
       {
@@ -1848,7 +1848,7 @@
       {
         "month": "2026-07",
         "sales": 0,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "writtenAt": "SERVER_TIME"
       }
     ],
@@ -1877,7 +1877,7 @@
       {
         "month": "2026-09",
         "sales": 5,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "writtenAt": "SERVER_TIME"
       }
     ],
@@ -1935,7 +1935,7 @@
       {
         "month": "2026-10",
         "sales": 6,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "writtenAt": "SERVER_TIME"
       }
     ],
@@ -1961,7 +1961,7 @@
       {
         "month": "2026-11",
         "sales": 6,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "writtenAt": "SERVER_TIME"
       }
     ],
@@ -4180,7 +4180,7 @@
       {
         "rebuildingUntil": 1792557600000,
         "rebuildingBy": "u1:1792557000000:i",
-        "clientVersion": 5,
+        "clientVersion": 6,
         "writtenAt": "SERVER_TIME"
       },
       {
@@ -4492,7 +4492,7 @@
           "wholesaleSales": []
         },
         "fullBuiltAt": 1792557000000,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "writtenAt": "SERVER_TIME"
       }
     ],
@@ -5598,7 +5598,7 @@
         "userId": "u1",
         "userName": "Owner",
         "timestamp": 1792540800000,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "openDue": false,
         "id": "auto000001",
         "createdAt": "SERVER_TIME"
@@ -5677,7 +5677,7 @@
         "userId": "u1",
         "userName": "Owner",
         "timestamp": 1792540800000,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "openDue": false,
         "createdAt": "SERVER_TIME",
         "editCount": 1
@@ -5788,7 +5788,7 @@
           "due": 130
         },
         "openDue": true,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "editCount": 1
       }
     ],
@@ -6081,7 +6081,7 @@
       {
         "rebuildingUntil": 1792557607000,
         "rebuildingBy": "u1:1792557007000:i",
-        "clientVersion": 5,
+        "clientVersion": 6,
         "writtenAt": "SERVER_TIME"
       },
       {
@@ -6130,7 +6130,7 @@
       {
         "rebuildingUntil": 1792557607000,
         "rebuildingBy": "u1:1792557007000:i",
-        "clientVersion": 5,
+        "clientVersion": 6,
         "writtenAt": "SERVER_TIME"
       },
       {
@@ -6442,7 +6442,7 @@
           "wholesaleSales": []
         },
         "fullBuiltAt": 1792557007000,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "writtenAt": "SERVER_TIME"
       }
     ],
@@ -6503,7 +6503,7 @@
         "userId": "u1",
         "userName": "Owner",
         "timestamp": 1792540800000,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "openDue": false,
         "id": "auto000002",
         "createdAt": "SERVER_TIME"
@@ -6562,7 +6562,7 @@
         "userId": "u1",
         "userName": "Owner",
         "timestamp": 1792540800000,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "openDue": true,
         "id": "auto000003",
         "createdAt": "SERVER_TIME"
@@ -6627,7 +6627,7 @@
         "voidedByName": "Owner",
         "voidReason": "Wrong bill",
         "openDue": false,
-        "clientVersion": 5
+        "clientVersion": 6
       }
     ],
     [
@@ -7017,7 +7017,7 @@
         "userId": "u1",
         "userName": "Owner",
         "timestamp": 1792540800000,
-        "clientVersion": 5
+        "clientVersion": 6
       }
     ]
   ],
@@ -7427,7 +7427,7 @@
           "wholesaleSales": []
         },
         "fullBuiltAt": 1796013000000,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "writtenAt": "SERVER_TIME"
       }
     ],
@@ -7860,7 +7860,7 @@
           "due": 160
         },
         "openDue": true,
-        "clientVersion": 5,
+        "clientVersion": 6,
         "editCount": 1
       }
     ],

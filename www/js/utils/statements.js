@@ -102,7 +102,7 @@ export function dayBook(src, { from, to }, { personal = true, sessions = [] } = 
     addedDueRows(bills, from, to).forEach(r => {
         const out = r.dir === 'theyOwe';
         rows.push({ t: r.at, kind: out ? 'dueAddedOut' : 'dueAddedIn', billNo: '', party: r.party, amount: r.amount,
-            cash: r.mode === 'cash' ? r.amount : 0, online: r.mode === 'online' ? r.amount : 0, due: 0, note: r.note });
+            cash: r.mode === 'cash' ? r.amount : 0, online: r.mode === 'online' ? r.amount : 0, due: 0, note: r.note, memo: r.note });
     });
     rows.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
     Object.keys(totals).forEach(k => { if (!/Count$/.test(k)) totals[k] = round2(totals[k]); });

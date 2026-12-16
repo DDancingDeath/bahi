@@ -175,6 +175,20 @@ export function updateToOffer(appVersion, latestTag, dismissedVersion) {
 }
 
 /**
+ * UPDATE-GATE: whether this app must be updated before it is used (the shop's minimum in settings/app):
+ * its data version (CLIENT_VERSION) below `minClientVersion`, or the installed APK's version below
+ * `minAppVersion` (e.g. "1.0.0-rc30"). A minimum that is missing or not a number / version never blocks;
+ * an installed version that is not a release version (the web app, a dev APK) is checked by
+ * `minClientVersion` only.
+ * @param {{installed?: *, minAppVersion?: *, clientVersion: number, minClientVersion?: *}} p
+ * @returns {boolean}
+ */
+export function updateRequired({ installed = null, minAppVersion = null, clientVersion, minClientVersion = null }) {
+    const minCv = minClientVersion === null || minClientVersion === undefined || minClientVersion === '' ? NaN : Number(minClientVersion);
+    if (Number.isFinite(minCv) && minCv > clientVersion) return true;
+    return compareVersions(installed, minAppVersion) === -1;
+}
+/**
  * WhatsApp-ready text for sharing the app, in `lang` (notes fall back to the other language).
  * @param {?Rec|undefined} release
  * @param {string} [url]

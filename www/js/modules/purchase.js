@@ -643,7 +643,9 @@ const PurchaseManager = {
             })
         };
         try {
-            await FirebaseService.adjustAdvance({ id: bill.id }, parts, entry, audit);
+            const written = await FirebaseService.adjustAdvance({ id: bill.id }, parts, entry, audit);
+            // The bill as committed (its due, payment.adjusted and the entry): what is printed, shared and shown as Last saved
+            if (written?.purchase) Object.assign(bill, written.purchase);
             return { amount: plan.amount, missed: null };
         } catch (error) {
             console.error('Advance not adjusted:', error);
@@ -692,6 +694,7 @@ const PurchaseManager = {
             UIManager.showToast(t('msg.common.no_items_in_bill'));
             return;
         }
+        if (this.billingManager?.editOpenInOtherForm?.('purchase')) return;
         const ready = await PrinterService.beforeSavePrint();
         if (ready === 'cancel') return;
         if (ready === 'save') {
@@ -729,6 +732,8 @@ const PurchaseManager = {
      * @private
      */
     async _saveBill(options = {}) {
+        // A sale open for editing is saved by its own form: this form's Save never saves it
+        if (this.billingManager?.editOpenInOtherForm?.('purchase')) return undefined;
         if (!(await this.settleEntryLine())) return undefined;
         // Check if in edit mode
         if (this.billingManager?.editingBillIndex !== undefined) {
@@ -838,7 +843,8 @@ const PurchaseManager = {
             const writePromise = FirebaseService.savePurchase(bill, { retry, createOnly: restored || !retry, ...(restored ? { strict: true } : {}) });
             // A restored copy is printed only once it is known not to be a copy of a saved bill
             if (restored) await writePromise;
-            if (typeof options.onWriteIssued === 'function') {
+            // An adjust-ticked bill is printed once its advance is adjusted (DUE-ADJUST): the slip shows From advance
+            if (!adjustTicked && typeof options.onWriteIssued === 'function') {
                 options.onWriteIssued(bill);
             }
             await writePromise;
@@ -851,6 +857,7 @@ const PurchaseManager = {
             }
             // D-107: "Adjust ₹X advance" was ticked: settle the bill's due against the supplier's advance
             const adjusted = adjustTicked ? await this.adjustAfterSave(bill) : { amount: 0, missed: null };
+            if (adjustTicked && typeof options.onWriteIssued === 'function') options.onWriteIssued(bill);
             
             const savedItems = bill.items;
             const billingManager = this.billingManager;

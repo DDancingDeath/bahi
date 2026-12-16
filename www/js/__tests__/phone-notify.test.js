@@ -416,6 +416,26 @@ describe('Android app (@capacitor/local-notifications, mocked)', () => {
         await expect(PhoneNotify.clearDelivered(['c1'])).resolves.toBeUndefined();
     });
 
+    test('Mark all read clears every bell notification still in the status bar, also older than the inbox page; reminders and tests stay', async () => {
+        const { ln } = nativePlugin();
+        ln.removeDeliveredNotifications = jest.fn(async () => {});
+        // 30 bell notifications shown (more than one 20-row inbox page), their pushes, a reminder and the tests
+        const backlog = Array.from({ length: 30 }, (_, i) => ({ id: bellNotifyId(`old${i}`), tag: `happa-old${i}` }));
+        ln.getDeliveredNotifications = jest.fn(async () => ({ notifications: [
+            ...backlog, { id: 0, tag: 'happa-push9' }, { id: NOTIFY_IDS.udhaar, tag: 'happa-udhaar' }, { id: NOTIFY_IDS.todo + 1 },
+            { id: NOTIFY_IDS.testNow, tag: 'happa-test' }, { id: NOTIFY_IDS.testLater }, { id: 0, tag: 'happa-test-later' }] }));
+        await PhoneNotify.clearDelivered(['c1'], { all: true });
+        const removed = ln.removeDeliveredNotifications.mock.calls[0][0].notifications;
+        backlog.forEach(n => expect(removed).toContainEqual(n));
+        expect(removed).toContainEqual({ id: 0, tag: 'happa-push9' });
+        expect(removed).toContainEqual({ id: bellNotifyId('c1') });
+        [NOTIFY_IDS.udhaar, NOTIFY_IDS.todo + 1, NOTIFY_IDS.testNow, NOTIFY_IDS.testLater].forEach(id => expect(removed.some(n => n.id === id)).toBe(false));
+        expect(removed.some(n => n.tag === 'happa-test-later')).toBe(false);
+        // Reading one still clears only that one (the tray is not looked through)
+        ln.getDeliveredNotifications.mockClear();
+        await PhoneNotify.clearDelivered(['c1']);
+        expect(ln.getDeliveredNotifications).not.toHaveBeenCalled();
+    });
     test('bills due (RB-13): a status-bar notification that opens Recurring bills at that bill; its own switch, the master switch too', async () => {
         const { ln, listeners } = nativePlugin();
         await PhoneNotify.start('u1');
@@ -523,6 +543,16 @@ describe('browser (service worker showNotification)', () => {
         expect(close.sum).toHaveBeenCalled();
     });
 
+    test('Mark all read closes every bell notification the browser still shows; reminders and tests stay', async () => {
+        const shown = [...Array.from({ length: 25 }, (_, i) => `happa-old${i}_u1`), 'happa-bell', 'happa-udhaar', 'happa-rent', 'happa-test', 'happa-test-later', 'other']
+            .map(tag => ({ tag, close: jest.fn() }));
+        navigator.serviceWorker.getRegistration = jest.fn(async () => ({ showNotification, getNotifications: jest.fn(async () => shown) }));
+        await PhoneNotify.clearDelivered([], { all: true });
+        const closed = shown.filter(n => n.close.mock.calls.length).map(n => n.tag);
+        expect(closed).toHaveLength(26);
+        expect(closed).not.toEqual(expect.arrayContaining(['happa-udhaar']));
+        ['happa-rent', 'happa-test', 'happa-test-later', 'other'].forEach(tag => expect(closed).not.toContain(tag));
+    });
     test('Send test notification shows one now (no second one: the browser cannot schedule)', async () => {
         await PhoneNotify.start('u1');
         expect(await PhoneNotify.sendTest()).toBe(true);

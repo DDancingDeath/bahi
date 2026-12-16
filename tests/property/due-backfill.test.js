@@ -24,7 +24,7 @@ function backfill(bills) {
         expect(need?.reason).not.toBe('changes');
         if (!need?.fields) return b;
         writes++;
-        return { ...b, ...need.fields, clientVersion: 5 };
+        return { ...b, ...need.fields, clientVersion: 6 };
     });
     return { bills: out, writes };
 }

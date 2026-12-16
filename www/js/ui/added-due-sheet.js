@@ -32,6 +32,12 @@ import {
 
 const esc = (/** @type {*} */ s) => Helpers.escapeHtml(String(s ?? ''));
 
+/** Error codes that say the server refused the write: nothing was saved under the id (else the outcome is not known). */
+const REFUSED_CODES = Object.freeze(['permission-denied', 'invalid-argument', 'failed-precondition', 'id-taken', 'already-exists', 'unauthenticated', 'resource-exhausted']);
+
+/** @param {*} error */
+const outcomeKnown = (error) => REFUSED_CODES.includes(String(error?.code || '').replace(/^firestore\//, ''));
+
 /** Whether the signed-in role may add a due: everyone who may record a payment on Dues (U-20). */
 export function canAddDue() {
     return ['owner', 'manager', 'staff'].includes(/** @type {string} */ (AppState.userRole));
@@ -48,8 +54,12 @@ export const AddedDueSheet = {
     mode: null,
     /** The due being changed ({bill, billType}), or null for a new one. @type {?{bill: Rec, billType: string}} */
     editing: null,
-    /** Id of a new due whose save had no answer: the next Save writes the same one. @type {?string} */
-    pendingId: null,
+    /**
+     * A new due whose save had no answer (its outcome not known): frozen until it is. The sheet shows it as sent, its
+     * fields can't be changed, and the next Save sends exactly this record again (the same id), whatever is typed.
+     * @type {?{record: Rec, collKey: string, audit: {id: string, data: Rec}, dir: 'theyOwe'|'weOwe', day: string}}
+     */
+    pending: null,
 
     /**
      * Opens the sheet for a new due.
@@ -81,14 +91,17 @@ export const AddedDueSheet = {
     /**
      * @param {?{bill: Rec, billType: string}} editing
      * @param {string} party
+     * @param {?{record: Rec, dir: 'theyOwe'|'weOwe', day: string}} [refill] a refused new due: its fields again, to change
      */
-    build(editing, party) {
+    build(editing, party, refill = null) {
         this.close();
         this.editing = editing;
         const bill = editing?.bill || null;
-        this.dir = bill ? addedDueDirection(bill) : 'theyOwe';
-        this.mode = bill ? addedDueMode(bill) : null;
-        if (!bill) this.pendingId = null;
+        // A new due still waiting for its outcome opens as it was sent, frozen (never a second one)
+        const sent = bill ? null : (this.pending || refill);
+        this.dir = bill ? addedDueDirection(bill) : (sent ? sent.dir : 'theyOwe');
+        this.mode = bill ? addedDueMode(bill) : (sent ? addedDueMode(sent.record) : null);
+        const frozen = !!(bill || (sent && this.pending));
         const { overlay, title, body, footer } = buildSheet({ labelId: 'addDueTitle', title: t(bill ? 'ui.dues_add.edit_title' : 'ui.dues_add.title') });
         const head = document.createElement('div');
         head.className = 'dialog-head';
@@ -106,18 +119,19 @@ export const AddedDueSheet = {
         head.appendChild(x);
 
         const range = billDayRange({ role: /** @type {string} */ (AppState.userRole), roleAccess: AppState.settings?.roleAccess });
-        const day = bill ? toLocalISODate(new Date(Number(bill.timestamp) || Date.now())) : range.max;
+        const day = bill ? toLocalISODate(new Date(Number(bill.timestamp) || Date.now())) : (sent ? sent.day : range.max);
+        const lock = sent && this.pending ? ' disabled' : '';
         const seg = (/** @type {string} */ name, /** @type {Array<[string, string]>} */ opts, /** @type {?string} */ on, /** @type {string} */ label) =>
             `<div class="add-due-group"><div class="seg" role="group" aria-label="${esc(label)}">${opts.map(([v, k]) =>
-                `<button type="button" data-due-${esc(name)}="${esc(v)}" aria-pressed="${String(v === on)}"${bill ? ' disabled' : ''}>${esc(t(k))}</button>`).join('')}</div></div>`;
+                `<button type="button" data-due-${esc(name)}="${esc(v)}" aria-pressed="${String(v === on)}"${frozen ? ' disabled' : ''}>${esc(t(k))}</button>`).join('')}</div></div>`;
         body.classList.add('add-due');
         body.innerHTML = `
             <div class="field-float">
                 <label for="addDueParty">${esc(t('ui.dues_add.party'))}</label>
                 <div class="bill-party">
                     <input type="text" class="input" id="addDueParty" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="120"
-                        value="${esc(bill ? bill.customerName || '' : party)}"${bill ? ' readonly' : ''}>
-                    ${bill ? '' : `<button type="button" class="btn btn-ghost btn-icon" id="addDueContact" data-perm="contacts" title="${esc(t('ui.common.pick_contact'))}"
+                        value="${esc(bill ? bill.customerName || '' : (sent ? sent.record.customerName : party))}"${frozen ? ' readonly' : ''}>
+                    ${frozen ? '' : `<button type="button" class="btn btn-ghost btn-icon" id="addDueContact" data-perm="contacts" title="${esc(t('ui.common.pick_contact'))}"
                         aria-label="${esc(t('ui.common.pick_contact'))}"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-contact"/></svg></button>`}
                 </div>
             </div>
@@ -126,18 +140,19 @@ export const AddedDueSheet = {
                 <div class="adorn add-due-amount">
                     <span class="adorn-pre" aria-hidden="true">₹</span>
                     <input type="text" class="input" id="addDueAmount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="next" data-money
-                        placeholder="0" aria-label="${esc(t('ui.dues_add.amount'))}" value="${bill ? esc(String(billTotal(bill))) : ''}">
+                        placeholder="0" aria-label="${esc(t('ui.dues_add.amount'))}" value="${bill || sent ? esc(String(billTotal(bill || sent?.record))) : ''}"${lock}>
                 </div>
                 <input type="date" class="input add-due-date" id="addDueDate" value="${esc(day)}" max="${esc(range.max)}"${range.min ? ` min="${esc(range.min)}"` : ''}
-                    aria-label="${esc(t('ui.dues_add.date'))}">
+                    aria-label="${esc(t('ui.dues_add.date'))}"${lock}>
             </div>
             <p class="row-meta add-due-label">${esc(t('ui.dues_add.how'))}</p>
             ${seg('mode', [['cash', 'ui.dues_add.mode_cash'], ['online', 'ui.dues_add.mode_online'], ['none', 'ui.dues_add.mode_none']], this.mode, t('ui.dues_add.how'))}
             <div class="field-float">
                 <label for="addDueNote">${esc(t('ui.dues_add.note'))}</label>
                 <input type="text" class="input" id="addDueNote" enterkeyhint="done" maxlength="${esc(ADDED_DUE_NOTE_MAX)}"
-                    placeholder="${esc(t('ui.dues_add.note_ph'))}" value="${esc(bill ? addedDueNote(bill) : '')}">
+                    placeholder="${esc(t('ui.dues_add.note_ph'))}" value="${esc(bill || sent ? addedDueNote(bill || sent?.record) : '')}"${lock}>
             </div>
+            ${sent && this.pending ? `<p class="notice warn" role="note" id="addDuePending">${esc(t('ui.dues_add.pending_note'))}</p>` : ''}
             ${bill && addedDueSettled(bill) > 0 ? `<p class="row-meta">${esc(t('ui.dues_add.settled_so_far', { amount: formatRupees(addedDueSettled(bill)) }))}</p>` : ''}`;
         // Billing's Customer field (ui/party-suggest.js, Helpers.pickContact): the same suggestions and 📇 contact pick
         bindPartySuggest();
@@ -180,14 +195,14 @@ export const AddedDueSheet = {
 
     /** @param {string} dir */
     setDir(dir) {
-        if (this.editing) return;
+        if (this.editing || this.pending) return;
         this.dir = dir === 'weOwe' ? 'weOwe' : 'theyOwe';
         this.overlay?.querySelectorAll('[data-due-dir]').forEach(b => b.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (b).dataset.dueDir === this.dir)));
     },
 
     /** @param {string} mode */
     setMode(mode) {
-        if (this.editing) return;
+        if (this.editing || this.pending) return;
         this.mode = ['cash', 'online', 'none'].includes(mode) ? mode : null;
         this.overlay?.querySelectorAll('[data-due-mode]').forEach(b => b.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (b).dataset.dueMode === this.mode)));
     },
@@ -213,46 +228,74 @@ export const AddedDueSheet = {
 
     async saveNew() {
         if (!this.overlay) return false;
-        const f = this.read();
-        const check = validateAddedDue({ party: f.party, dir: this.dir, amount: f.amount, mode: this.mode || '', note: f.note });
-        if (!check.ok) return this.refuse(check.key, check.field);
-        const now = new Date();
-        const dayProblem = validateBillDay(f.day, { role: AppState.userRole, roleAccess: AppState.settings?.roleAccess, now });
-        if (dayProblem) return this.refuse(dayProblem.key);
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return this.refuse('msg.dues_add.internet_required');
-        // Cash on an earlier day: as on a bill (#147), that day's drawer may already be counted
-        if (!(await allowBackdatedCash(f.day, this.mode === 'cash' ? check.amount : 0))) return false;
-        if (!this.pendingId) this.pendingId = Helpers.generateId();
-        const record = addedDueRecord({
-            id: this.pendingId, party: f.party, dir: this.dir, amount: check.amount, mode: /** @type {string} */ (this.mode), note: f.note,
-            at: billTimeFor(f.day, now),
-            userId: AppState.currentUser?.uid || 'unknown', userName: AppState.userName || AppState.currentUser?.email || 'User'
-        });
-        const collKey = ADDED_DUE_COLLECTION[this.dir];
-        const audit = {
-            id: `due_${record.id}`,
-            data: AuditService.entry(AuditService.ACTIONS.ADD_DUE, {
-                party: record.customerName, direction: this.dir, amount: check.amount, mode: this.mode, note: f.note, date: f.day
-            })
-        };
+        // A due sent before with no answer: exactly that record again (its outcome first), never the fields on screen
+        let sent = this.pending;
+        if (!sent) {
+            const f = this.read();
+            const check = validateAddedDue({ party: f.party, dir: this.dir, amount: f.amount, mode: this.mode || '', note: f.note });
+            if (!check.ok) return this.refuse(check.key, check.field);
+            const now = new Date();
+            const dayProblem = validateBillDay(f.day, { role: AppState.userRole, roleAccess: AppState.settings?.roleAccess, now });
+            if (dayProblem) return this.refuse(dayProblem.key);
+            // Cash on an earlier day: as on a bill (#147), that day's drawer may already be counted
+            if (!(await allowBackdatedCash(f.day, this.mode === 'cash' ? check.amount : 0))) return false;
+            const record = addedDueRecord({
+                id: Helpers.generateId(), party: f.party, dir: this.dir, amount: check.amount, mode: /** @type {string} */ (this.mode), note: f.note,
+                at: billTimeFor(f.day, now),
+                userId: AppState.currentUser?.uid || 'unknown', userName: AppState.userName || AppState.currentUser?.email || 'User'
+            });
+            sent = {
+                record, collKey: ADDED_DUE_COLLECTION[this.dir], dir: this.dir, day: f.day,
+                audit: {
+                    id: `due_${record.id}`,
+                    data: AuditService.entry(AuditService.ACTIONS.ADD_DUE, {
+                        party: record.customerName, direction: this.dir, amount: check.amount, mode: this.mode, note: f.note, date: f.day
+                    })
+                }
+            };
+        }
+        let saved;
         try {
             UIManager.showLoading();
-            await FirebaseService.createAddedDue(collKey, record, audit);
+            // A copy: the repository adds its own fields to what it is given
+            saved = await FirebaseService.createAddedDue(sent.collKey, { ...sent.record }, sent.audit);
         } catch (error) {
             UIManager.hideLoading();
             console.error('Add due failed:', error);
-            UIManager.showToast(t('msg.dues_add.not_saved', { message: friendlyError(error) }), 'error');
+            if (error?.code === 'changed-since') {
+                // The first try landed and the due was changed or deleted on Dues since: saved, never a second one
+                this.pending = null;
+                this.close();
+                UIManager.showToast(t('msg.dues_add.saved_changed_since', { name: sent.record.customerName }), 'warning');
+                window.app?.outstanding?.afterAddedDue?.(ADDED_DUE_TYPE[sent.dir], sent.record.customerName);
+                return false;
+            }
+            if (outcomeKnown(error)) {
+                // Refused: nothing was saved under this id, so the form can be changed and sent as a new due
+                const wasPending = this.pending;
+                this.pending = null;
+                if (wasPending) this.build(null, '', sent);
+                UIManager.showToast(t('msg.dues_add.not_saved', { message: friendlyError(error) }), 'error');
+            } else {
+                // No answer: it may have been saved. Frozen as sent until a Save finds out
+                const fresh = !this.pending;
+                this.pending = sent;
+                if (fresh) this.build(null, '');
+                UIManager.showToast(t('msg.dues_add.not_confirmed'), 'warning');
+            }
             return false;
         }
         UIManager.hideLoading();
-        this.pendingId = null;
+        this.pending = null;
         this.close();
-        UIManager.showToast(t('msg.dues_add.saved', { amount: formatRupees(check.amount), name: record.customerName }));
+        // What the server holds under the id (on a retry whose first try landed: that record)
+        const name = saved?.customerName || sent.record.customerName;
+        UIManager.showToast(t('msg.dues_add.saved', { amount: formatRupees(billTotal(saved || sent.record)), name }));
         UIManager.hapticFeedback?.('success');
-        window.app?.outstanding?.afterAddedDue?.(ADDED_DUE_TYPE[this.dir], record.customerName);
+        window.app?.outstanding?.afterAddedDue?.(ADDED_DUE_TYPE[sent.dir], name);
         return true;
     },
-
     async saveEdit() {
         const editing = this.editing;
         if (!this.overlay || !editing) return false;
