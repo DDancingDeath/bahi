@@ -133,9 +133,10 @@ export function syncBillNotes(inputId, open = false) {
 /**
  * "Clear bill: 3 lines, ₹16,191?" with Keep as draft (focused) and Clear; Esc / Back keep the bill (U-06).
  * @param {string} summary
+ * @param {{editing?: boolean}} [opts] - editing: the form holds an edit (the saved bill stays as it was)
  * @returns {Promise<'draft'|'clear'|'cancel'>}
  */
-function askClearBill(summary) {
+function askClearBill(summary, { editing = false } = {}) {
     return new Promise((resolve) => {
         const { overlay, body, footer } = buildSheet({
             role: 'alertdialog', labelId: 'clearBillTitle', title: t('ui.billing.clear_title'), describedBy: 'clearBillMessage', className: 'clear-bill-sheet'
@@ -144,6 +145,11 @@ function askClearBill(summary) {
         p.id = 'clearBillMessage';
         p.textContent = summary;
         body.appendChild(p);
+        if (editing) {
+            const note = document.createElement('p');
+            note.textContent = t('msg.billing.clear_edit_note');
+            body.appendChild(note);
+        }
         let done = false;
         const finish = (/** @type {'draft'|'clear'|'cancel'} */ choice) => {
             if (done) return;
@@ -223,6 +229,44 @@ function editTargetOf(data) {
         mode: billType === 'retail' ? 'sale' : 'purchase',
         base: data.editingBase || null
     };
+}
+
+/** What an edit's form holds besides a draft's fields: the payment rows and (purchase) the labour switch. */
+const EDIT_FIELDS = {
+    purchase: { values: ['onlinePayment', 'cashPayment', 'dueAmount'], ticks: ['onlineCheckbox', 'cashCheckbox', 'dueCheckbox', 'autoLaborCharge'] },
+    sale: { values: ['saleOnlinePayment', 'saleCashPayment', 'saleDueAmount'], ticks: ['saleOnlineCheckbox', 'saleCashCheckbox', 'saleDueCheckbox'] }
+};
+
+/** @param {'purchase'|'sale'} mode */
+function readEditFields(mode) {
+    const { values, ticks } = EDIT_FIELDS[mode];
+    const labour = document.getElementById('manualLaborCharges');
+    return {
+        values: Object.fromEntries(values.map(id => [id, /** @type {?HTMLInputElement} */ (document.getElementById(id))?.value ?? ''])),
+        ticks: Object.fromEntries(ticks.map(id => [id, !!/** @type {?HTMLInputElement} */ (document.getElementById(id))?.checked])),
+        labourTyped: mode === 'purchase' ? !!labour?.dataset.manuallySet : null
+    };
+}
+
+/**
+ * Puts back what readEditFields read.
+ * @param {?{values?: Object<string, string>, ticks?: Object<string, boolean>, labourTyped?: ?boolean}} [fields]
+ */
+function writeEditFields(fields) {
+    if (!fields) return;
+    Object.entries(fields.values || {}).forEach(([id, value]) => {
+        const el = /** @type {?HTMLInputElement} */ (document.getElementById(id));
+        if (el) el.value = value;
+    });
+    Object.entries(fields.ticks || {}).forEach(([id, on]) => {
+        const el = /** @type {?HTMLInputElement} */ (document.getElementById(id));
+        if (el) el.checked = on;
+    });
+    const labour = document.getElementById('manualLaborCharges');
+    if (labour && typeof fields.labourTyped === 'boolean') {
+        if (fields.labourTyped) labour.dataset.manuallySet = 'true';
+        else delete labour.dataset.manuallySet;
+    }
 }
 
 /**
@@ -829,6 +873,7 @@ const BillingManager = {
             draft.saleTotal = sumMoney(saleItems, item => item.total);
         }
         // A draft of an edit loads back as that edit, never as a second bill (#93)
+        const edit = this.editFormMode() === mode ? this.editContext() : null;
         if (this.editFormMode() === mode) Object.assign(draft, this.editMarker(), { pendingBill: null });
 
         let write;
@@ -843,7 +888,9 @@ const BillingManager = {
         write.catch(error => {
             console.error('Failed to save draft:', error);
             UIManager.showToast(saveFailedText(error, t('msg.billing.failed_save_draft')), 'error');
-            if (this.editorEmpty(draft.mode)) this.applyDraft(draft);
+            // A draft of an edit comes back as that edit, never as a new bill
+            if (edit) this.resumeEdit(edit, draft);
+            else if (this.editorEmpty(draft.mode)) this.applyDraft(draft);
             this.updateDraftCount().catch(e => console.error('Draft count refresh failed:', e));
         });
         const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -852,6 +899,8 @@ const BillingManager = {
         // A weights photo held for this bill stays with the draft (D-113)
         const photoId = mode === 'purchase' ? PurchaseManager.photoDraftId({ create: false }) : null;
         this.clearBill();
+        // The draft holds the edit: the form is a new bill again
+        if (edit) this.exitEdit();
         WeightPhotoDrafts.keep(photoId);
         this.updateDraftCount().catch(e => console.error('Draft count refresh failed:', e));
     },
@@ -872,26 +921,33 @@ const BillingManager = {
         } else {
             RetailSaleManager.clearSale();
         }
-        // Still editing (Clear keeps edit mode): the box stays on the bill's own day
+        // An edit is still open here (Cancel edit, Clear and Save draft leave it): the box stays on the bill's own day
         this.prepareBillDates();
         this.deleteAutoSave().catch(e => console.warn('Auto-save cleanup failed:', e));
     },
 
     /**
      * Clear from the ⋯ menu (U-06): with lines or weights it says what goes ("3 lines, ₹16,191")
-     * and offers Keep as draft; a clear can be undone for a few seconds.
+     * and offers Keep as draft; a clear can be undone for a few seconds. On a bill being edited
+     * Clear leaves the edit too (the saved bill stays as it was; Undo opens the edit again).
      */
     async confirmClear() {
+        const editing = () => this.editFormMode() === this.currentMode;
         if (this.editorEmpty(this.currentMode)) {
-            this.clearBill();
+            if (editing()) this.cancelEdit(t('msg.billing.bill_cleared'));
+            else this.clearBill();
             return;
         }
-        const choice = await askClearBill(this.clearSummary());
+        const choice = await askClearBill(this.clearSummary(), { editing: editing() });
         if (choice === 'draft') {
             await this.saveDraft();
             return;
         }
         if (choice !== 'clear') return;
+        if (editing()) {
+            this.cancelEdit(t('msg.billing.bill_cleared'));
+            return;
+        }
         const snapshot = this.formSnapshot();
         this.clearBill();
         const form = this.currentMode === 'purchase' ? PurchaseManager : RetailSaleManager;
@@ -899,6 +955,73 @@ const BillingManager = {
             this.applyDraft(snapshot, { exact: true });
             this.triggerAutoSave();
         }, { tag: () => form.getPendingBill()?.id ?? null });
+    },
+
+    /**
+     * Cancel edit on the "Editing #…" notice (owner, 16 Dec 2026), also Clear on an edit: the edit ends
+     * without saving, the saved bill stays as it was and the form is an empty new bill of the same kind.
+     * Undo (a few seconds) opens the edit again as it was.
+     * @param {string} [message]
+     */
+    cancelEdit(message = t('msg.billing.edit_cancelled')) {
+        const edit = this.editContext();
+        if (!edit) return;
+        if (this.currentMode !== edit.mode) this.switchMode(edit.mode);
+        const snapshot = { ...this.formSnapshot(), fields: readEditFields(edit.mode) };
+        this.clearBill();
+        this.exitEdit();
+        if (edit.bill) showUndo(message, () => this.resumeEdit(edit, snapshot));
+    },
+
+    /** The edit open in the form: its bill, kind, place in History and form; null when none. */
+    editContext() {
+        const mode = this.editFormMode();
+        if (!mode) return null;
+        return { bill: this.getEditingBill(), billType: this.editingBillType || 'purchase', index: this.editingBillIndex, mode };
+    },
+
+    /** The editor's state goes (after a save, or an edit left without saving). */
+    clearEditState() {
+        this.editingBillIndex = undefined;
+        this.editingBillId = undefined;
+        this.editingBillType = undefined;
+        this.editingBillPaymentSig = undefined;
+        this.editingBill = undefined;
+    },
+
+    /**
+     * An edit left without saving (its form already cleared): no "Editing" notice, the Date box
+     * back to today and, on a purchase, labour as on a new bill.
+     */
+    exitEdit() {
+        const purchase = this.editFormMode() === 'purchase';
+        this.clearEditState();
+        if (purchase) {
+            const tick = /** @type {?HTMLInputElement} */ (document.getElementById('autoLaborCharge'));
+            if (tick) tick.checked = tick.defaultChecked;
+            PurchaseManager.renderBill();
+        }
+        this.prepareBillDates();
+        this.renderBillNumber();
+        this.focusFirstItem();
+    },
+
+    /**
+     * Undo of a cancelled edit (or a draft of an edit whose save failed): the bill opens in the editor
+     * again with the form as it was. Nothing happens once another edit or bill is in that form.
+     * @param {{bill: ?Object, billType: string, index: number, mode: 'purchase'|'sale'}} edit
+     * @param {Object} form - the form as a draft (formSnapshot), with `fields` from readEditFields
+     */
+    resumeEdit(edit, form) {
+        if (!edit?.bill || this.editingBillIndex !== undefined || !this.editorEmpty(edit.mode)) return;
+        this.openEditor(edit.bill, edit.billType, edit.index);
+        this.applyDraft({ ...form, mode: edit.mode, pendingBill: null }, { exact: true });
+        writeEditFields(form.fields);
+        if (edit.mode === 'purchase') PurchaseManager.updateTotals();
+        else RetailSaleManager.updateSaleTotals();
+        this.prepareBillDates();
+        this.renderBillNumber();
+        this.triggerAutoSave();
     },
 
     /** "3 lines, ₹16,191" for the Clear question. */
@@ -2124,11 +2247,7 @@ const BillingManager = {
                 // A weights photo taken while editing is linked to the bill (D-113)
                 WeightPhotoDrafts.saved(updatedBill);
                 
-                this.editingBillIndex = undefined;
-                this.editingBillId = undefined;
-                this.editingBillType = undefined;
-                this.editingBillPaymentSig = undefined;
-                this.editingBill = undefined;
+                this.clearEditState();
                 PurchaseManager.clearBill();
                 
                 return updatedBill;
@@ -2185,11 +2304,7 @@ const BillingManager = {
                 
                 UIManager.showToast(t('msg.billing.sale_updated_successfully'));
                 
-                this.editingBillIndex = undefined;
-                this.editingBillId = undefined;
-                this.editingBillType = undefined;
-                this.editingBillPaymentSig = undefined;
-                this.editingBill = undefined;
+                this.clearEditState();
                 RetailSaleManager.clearSale();
                 
                 return updatedSale;

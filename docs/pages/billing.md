@@ -43,6 +43,8 @@ While a bill is being typed:
   (the message says so). A bill with an adjusted advance can't be edited.
 - **Editing a saved bill**: cash and online stay as entered; a new total shows ₹X left / extra as on a new
   bill. Cash or online below what was received later on the bill is refused. A cleared bill that owes again is open again.
+  **Cancel edit** on the "Editing #…" notice, **Clear** or **Keep as draft** leave the edit without saving: the saved
+  bill stays as it was and the form is an empty new bill of the same kind (**Undo**, for a few seconds, opens the edit again).
 - **Wholesale profit** (WS-PROFIT) = total − cost (kg × the item's current
   average cost) − expenses. Shown as "—" when an item's cost is not known (never
   bought, no opening stock).
