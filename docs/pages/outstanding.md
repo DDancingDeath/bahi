@@ -34,8 +34,8 @@ bill with its total, what was received and its due) at the top, then two tabs:
   (DUE-FIFO); for a bill it is that bill's payment, as before (DUE-CHECK).
 - **Clear due**: the whole due in one go (the person's listed dues, or the bill), as **Received in cash**, **Received
   online** or, on sales only, **Not received: write off as loss**. The button says what it does: **Clear ₹X**, or a red
-  **Write off ₹X**. Purchases have **Paid in cash** / **Paid online** only. A person's Clear due is for the owner and
-  managers (as Complete all due); a member records payments for a person and still clears a bill.
+  **Write off ₹X**. Purchases have **Paid in cash** / **Paid online** only. Everyone who may record a payment may
+  clear a bill or a whole person (owner decision, 16 Dec 2026); the owners are told (below).
   - The write-off takes, for a person, every open due of theirs on the list shown (bills, old-app openings and dues
     added on Dues) at once; for a bill, that bill (DUE-WRITEOFF-ALL). Its reason shows only for it, filled in as "Not
     paid for a long time": change it or leave it (emptied, it is kept). Each due gets its own write-off on its bill:
@@ -43,6 +43,15 @@ bill with its total, what was received and its due) at the top, then two tabs:
     off, a loss that lowers the profit (M5; an old-app opening written off is not counted there, as before). If they
     cannot all be saved at once (more than 200 dues), the message says how many were written off: do it again for the
     rest.
+
+**The owners hear of every due change (owner decision, 16 Dec 2026).** Whenever someone other than that owner records a payment (part:
+"Ravi received ₹2,000 from Ramesh (cash) · ₹500 still due"; or the last of it: "· cleared"; Purchases: "Ravi paid
+Ramesh ₹2,000 …"), clears a due or a whole person ("Ravi cleared Ramesh's due ₹1,595 (cash) · 4 dues"), writes off
+("Ravi wrote off Ramesh's ₹2,000 as loss"), uses Complete all due, adds, changes or deletes an added due, adjusts an
+advance on a purchase bill, edits a bill so its due changes ("due ₹2,500 → ₹2,000") or deletes a bill that had a due,
+each owner gets one **Dues changes** notification for that action (a whole person: one, with the total and the
+number of dues). A tap opens Dues on that party. A new bill saved with a due is not one (normal billing; Big bill covers
+large ones). Each owner can switch Dues changes off in Settings › Notifications.
 
 A due never just disappears: it goes down only by a payment, a write-off or a recorded bill edit, for the owner too
 (owner decision, 8 Nov 2026).

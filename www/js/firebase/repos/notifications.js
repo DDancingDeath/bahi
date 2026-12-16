@@ -15,6 +15,8 @@ import { triggerPush } from '../push-trigger.js';
 import { readBigBillSetting } from './settings.js';
 import { BIG_BILL_KINDS, bigBillDocs, bigBillSettings, crossesBigBill, mayBeBigBill } from '../../utils/big-bill.js';
 import { billTotal } from '../../utils/money.js';
+import { dueChangeDocs, dueChangeRecipients } from '../../utils/due-change.js';
+import { todayLocalISO } from '../../utils/dates.js';
 
 /**
  * Writes planned notification docs ({id, data}) one by one, so a refused doc (say a recipient whose role
@@ -69,8 +71,39 @@ export async function notifyBigBill(collKey, bill, prevTotal = null, { readSetti
     }
 }
 
+/**
+ * Dues changes (D-115): tells every owner but the person who did it about one change to a due (a payment, a clear,
+ * a write-off, an added due added / changed / deleted, an advance adjusted, a bill edit that changed its due, a bill
+ * with a due deleted); one notification per action. `eventId` is stable per action (a retry writes the same docs,
+ * which the rules refuse to overwrite). Fire and forget: never rejects.
+ * @param {{eventId: string, action: string, kind: string, party: *, amount: number, left?: ?number, before?: ?number,
+ *   method?: string, count?: number, billId?: string, billNo?: string}} change
+ * @returns {Promise<number>} docs written
+ */
+export async function notifyDueChange(change) {
+    try {
+        const uid = AppState.currentUser?.uid || '';
+        if (!uid || !change) return 0;
+        const recipientIds = dueChangeRecipients(await getUsersForNotifications(), uid);
+        const docs = dueChangeDocs({ ...change, date: todayLocalISO() }, recipientIds, { uid, name: AppState.userName || '' },
+            { read: false, timestamp: firebase.firestore.FieldValue.serverTimestamp() });
+        if (!docs.length) return 0;
+        const written = await writeEach(docs);
+        if (written) triggerPush(docs[0].data.eventKey);
+        return written;
+    } catch (error) {
+        console.warn('Dues change notification not sent:', error?.code || error?.message || error);
+        return 0;
+    }
+}
+
 /** FirebaseService methods for notifications; spread into FirebaseService (`this` is FirebaseService). */
 export const notificationMethods = {
+    /** Dues changes to the owners (D-115); never rejects. */
+    notifyDueChange(change) {
+        return notifyDueChange(change);
+    },
+
     /**
      * Sends one notification event to the given recipients (actor excluded)
      * in batched writes. Callers fire-and-forget with `.catch(...)` logging.

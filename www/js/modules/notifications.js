@@ -420,6 +420,9 @@ const NotificationsManager = {
         const shown = Promise.resolve(window.app.nav.showTab(target.tab));
         if (target.tab === 'recurring' && target.billId) shown.then(() => window.app.recurring?.focus?.(target.billId));
         if (target.bill) shown.then(() => window.app.history?.viewBill?.(`id:${target.bill.id}`, target.bill.kind));
+        if (target.tab === 'due' && target.filter) {
+            shown.then(() => (target.party ? window.app.outstanding?.showParty?.(target.filter, target.party) : window.app.outstanding?.filterDue?.(target.filter)));
+        }
         if (target.tab === 'items' && target.query) {
             shown.then(() => setTimeout(() => {
                 const input = document.getElementById('itemsSearchInput');

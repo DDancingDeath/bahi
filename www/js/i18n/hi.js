@@ -1432,6 +1432,7 @@ export default {
     'ui.notify.update_cash_close': "नकद बंद हुआ",
     'ui.notify.update_bills_due': "बिल देने हैं",
     'ui.notify.update_big_bill': "बड़े बिल",
+    'ui.notify.update_due_change': "बकाया में बदलाव",
     'ui.notify.big_bill': "बड़ा बिल, इतने या ज़्यादा का",
     'ui.notify.big_bill_switch': "बड़ा बिल",
     'ui.notify.big_bill_help': "पूरी दुकान के लिए: खरीद, फुटकर या थोक का बिल इतने या ज़्यादा का सेव हो तो मालिकों को और उस तरह के रेट देखने वाले मैनेजरों को सूचना मिलती है, बिल बनाने वाले को नहीं। हर बिल पर एक बार। हर कोई अपने लिए बड़े बिल बंद कर सकता है।",

@@ -14,8 +14,9 @@ import {
     findRecord, forgetRecord, noteLocalRecordWrite, noteMonthWrite, prepareStockRecord
 } from '../core/history-window.js';
 import { noteStockWrite } from '../core/stock-checkpoint.js';
-import { isActiveBill, billTotal } from '../../utils/money.js';
-import { notifyBigBill } from './notifications.js';
+import { isActiveBill, billTotal, isAddedDue, outstandingDue, readPayment } from '../../utils/money.js';
+import { notifyBigBill, notifyDueChange } from './notifications.js';
+import { dueMoved } from '../../utils/due-change.js';
 import { getWithRetry } from '../core/reads.js';
 import { billEditsRef, keepEditCount, keepStoredCreatedAt, newAuditId, setAuditEntry } from './bill-fields.js';
 import { withCanonicalDue } from './bill-due.js';
@@ -40,10 +41,12 @@ export async function updateBillChecked(collKey, record, { reason = null, audit 
     const why = editReasonOf(reason);
     const entry = audit ? { id: newAuditId(), data: audit } : null;
     let prevTotal = null;
+    let prevDue = null;
     await getDb().runTransaction(async tx => {
         const snap = await tx.get(ref);
         const stored = snap.exists ? snap.data() : null;
         prevTotal = stored ? billTotal(stored) : null;
+        prevDue = stored ? readPayment(stored).due : null;
         if (stored && !isActiveBill(stored)) {
             throw Object.assign(new Error('This bill was voided'), { code: 'voided' });
         }
@@ -78,6 +81,16 @@ export async function updateBillChecked(collKey, record, { reason = null, audit 
     noteLocalRecordWrite(collKey, String(record.id), record);
     // An edit that takes the bill over the Big bill amount (D-087), in the background
     notifyBigBill(collKey, record, prevTotal);
+    // An edit that changed the bill's due (D-115): the owners hear of it
+    const due = readPayment(record).due;
+    if (prevDue !== null && dueMoved(prevDue, due)) {
+        notifyDueChange({
+            eventId: `due-edit-${collKey}-${record.id}-${record.editCount || 0}-${Date.now().toString(36)}`,
+            action: isAddedDue(record) ? 'edited' : 'bill_edited',
+            kind: collKey, party: record.customerName, amount: due, before: prevDue,
+            billId: String(record.id), billNo: record.billNumber || ''
+        });
+    }
     return record;
 }
 
@@ -131,6 +144,15 @@ export async function voidBillDoc(collKey, bill, reason, { audit = null } = {}) 
         setAuditEntry(tx, entry);
     });
     const voided = { id: docId, ...stored, ...fields, voidedAt: Date.now() };
+    // A deleted bill that still had a due (D-115): the owners hear of it
+    const due = outstandingDue({ ...stored, id: docId });
+    if (dueMoved(0, due)) {
+        notifyDueChange({
+            eventId: `due-del-${collKey}-${docId}`,
+            action: isAddedDue(stored) ? 'deleted' : 'bill_deleted',
+            kind: collKey, party: stored.customerName, amount: due, billId: String(docId), billNo: stored.billNumber || ''
+        });
+    }
     noteStockWrite(collKey, previous, voided, { oldUnknown: true });
     noteMonthWrite(collKey, previous || stored, voided);
     noteLocalRecordWrite(collKey, docId, voided);

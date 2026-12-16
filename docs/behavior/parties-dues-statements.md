@@ -344,7 +344,7 @@ Roles: **owner**, **manager**, **member** (stored as `staff`). "Sees Dues" = the
 
 ### B-DUE-053 Clear due asks how
 - **Behavior:** **Clear due** (बकाया चुकता करें), the second tab of the Receive or clear sheet (B-DUE-126), settles the whole due and asks "How was it settled?": "Received in cash (₹X)" / "Received online (₹X)" (purchases: "Paid in cash" / "Paid online", nothing else), or on sales "Not received: write off as loss (₹X)" (B-DUE-056). The button reads "Clear ₹X", or a red "Write off ₹X" for the write-off. No choice: "Choose how the due was settled" under the choices; the sheet stays open. A bill with nothing due: "Nothing is due on this bill". (Before D-110: Mark as cleared, with a note box for every choice and the write-off also a separate tab.)
-- **Who:** everyone who sees Dues for a bill; for a person, the owner and managers (B-DUE-126).
+- **Who:** everyone who sees Dues, for a bill or a person (D-115).
 - **Status:** `Decided` (#104, F52; D-110).
 - **Source:** `www/js/modules/outstanding.js` (markAsCleared, clearPanelHtml, markClearedValidate, clearMethodChanged).
 
@@ -362,7 +362,7 @@ Roles: **owner**, **manager**, **member** (stored as `staff`). "Sees Dues" = the
 
 ### B-DUE-056 Write off as loss
 - **Behavior:** On sale bills (retail and wholesale) and people with dues to receive, Clear due's **Not received: write off as loss** (नहीं मिला: नुकसान मानकर माफ़ करें) shows, only when picked, "₹X will not be received. It stays on the bill and in the customer's history, and Money counts it as a loss under Dues written off." with **Reason (optional)** filled in as "Not paid for a long time" (बहुत समय से नहीं दिया); the red button reads **Write off ₹X**. Left empty, the filled-in reason is saved; 1–2 letters: "Please write a reason for the write-off" under the box. Toast: "✓ Due written off". Not on Purchases.
-- **Who:** everyone who sees Dues (a person's: owner and managers, B-DUE-126).
+- **Who:** everyone who sees Dues (D-115).
 - **Status:** `Decided` (OD-13, D-109, D-110; docs/pages/outstanding.md).
 - **Source:** `www/js/modules/outstanding.js` (writeOffDue, clearPanelHtml, writeOffValidate, confirmWriteOff).
 
@@ -377,17 +377,24 @@ See B-INS-079.
 
 ### B-DUE-126 One Receive or clear sheet for a person or a bill, two tabs
 - **Behavior:** A party row's and a bill's **Receive or clear** (Purchases: **Pay or clear**) open the same sheet, titled "Receive or clear" / "Pay or clear": at the top the person and "Total due ₹X" (a bill: as B-DUE-043), then two tabs: **Record payment** (part or all; B-DUE-061 for a person, B-DUE-046 for a bill; Pay wording on Purchases) | **Clear due** (the whole due, B-DUE-053: a person's listed dues settled in one save, as Complete all due, each its own settling entry, cleared, "✓ N dues cleared: ₹X"; on sales the write-off, B-DUE-056 / B-DUE-127). In Sales › All a person with both retail and wholesale dues is told to pick Retail or Wholesale above for Record payment and a cash / online clear; the write-off takes both. Money is saved exactly as before.
-- **Who:** everyone who sees Dues may record payments (B-DUE-060) and clear a bill; **a person's Clear due is for the owner and managers only**, as Complete all due (#150): a member's sheet for a person has Record payment only.
-- **Status:** `Decided` (D-109, D-110).
-- **Source:** `www/js/modules/outstanding.js` (clearBill, clearParty, canClearParty, openClearSheet, submitClearSheet), `www/js/__tests__/dues-clear-sheet.test.js`, `tests/e2e/dues-clear-sheet.spec.js`.
+- **Who:** everyone who sees Dues may record payments (B-DUE-060) and clear a bill or a whole person (D-115; owner / manager only from D-110 until D-115); the owners are told of each change (B-DUE-129).
+- **Status:** `Decided` (D-109, D-110, D-115).
+- **Source:** `www/js/modules/outstanding.js` (clearBill, clearParty, openClearSheet, submitClearSheet), `www/js/__tests__/dues-clear-sheet.test.js`, `tests/e2e/dues-clear-sheet.spec.js`.
 
 ### B-DUE-127 Write off all of a person's dues as a loss
 - **Behavior:** In a person's sheet, Clear due › **Not received: write off as loss** says "N dues, ₹X in all, will not be received. Each is written off as a loss: it stays on its bill and in their statement, and Money counts it under Dues written off." with "Show the N dues" (folded: date, bill no. / Due added / Old app, due) and the reason filled in as for one bill. The red **Write off ₹X** writes off every open due to receive of theirs on the list shown (bills, old-app openings, dues added on Dues "They owe us"), each exactly as one Write off, all in one save (up to 200 dues; more go 200 at a time). Toast "✓ N dues written off: ₹X"; the person leaves Dues. A due changed on another phone meanwhile: nothing is written off ("A due changed meanwhile; nothing was written off. Check and try again"). A later batch that fails: "N of M dues written off (₹X); the rest were not. Try again for the rest." Trying again writes off only what is still due. Needs the internet.
-- **Who:** the owner and managers (B-DUE-126).
+- **Who:** everyone who sees Dues (D-115); the owners are told (B-DUE-129).
 - **Status:** `Decided` (D-109, D-110).
 - **Source:** `www/js/modules/outstanding.js` (writeOffParty, writeOffBills, writeOffFields), `www/js/utils/due-payments.js` (writeOffStep), `docs/calculations.md` (DUE-WRITEOFF-ALL).
 
 ## Receive payment from a party (one amount over many bills)
+
+
+### B-DUE-129 The owners hear of every due change
+- **Behavior:** When someone other than that owner changes a due, each owner gets one **Dues changes** (बकाया में बदलाव) notification for that action: a payment, part ("Ravi received ₹2,000 from Ramesh (cash) · ₹500 still due"; Purchases "Ravi paid Ramesh ₹2,000 (cash) · …") or the last of it ("· cleared"); a clear of a bill or a whole person ("Ravi cleared Ramesh's due ₹1,595 (cash) · 4 dues"); a write-off ("Ravi wrote off Ramesh's ₹2,000 as loss"); Complete all due; an added due added, changed ("₹1,500 → ₹2,000") or deleted; an advance adjusted on a purchase bill; a bill edit that changed its due ("due ₹2,500 → ₹2,000"); a bill with a due deleted. A whole person or a batch is one notification with the total and the number of dues. Never to the person who did it; a new bill saved with a due is not one. A tap opens Dues on that party. Each its own stacking tag (D-111); its own switch, **Dues changes**, in Settings › Notifications (owners, on by default).
+- **Who:** sent by anyone who changes a due; received by the owners.
+- **Status:** `Decided` (D-115).
+- **Source:** `www/js/utils/due-change.js`, `www/js/firebase/repos/notifications.js` (notifyDueChange), `www/js/modules/outstanding.js` (notifyDue), `www/js/firebase/repos/bill-edit.js`, `www/js/firebase/repos/added-dues.js`, `push-sender/Core.js`, `firestore.rules` (cashNoteOk).
 
 ### B-DUE-059 Where
 - **Behavior:** **Record payment** (भुगतान लिखें), the first tab of a party row's Receive or clear sheet (B-DUE-126; Pay wording on Purchases), or a tap on a chase line. It works on one list's bills: Retail, Wholesale (only the bills saved from the Wholesale page) or Purchases. Nothing open: "Nothing is due for this party". Offline: "Internet required to record payment".

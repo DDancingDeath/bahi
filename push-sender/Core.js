@@ -30,8 +30,13 @@ var PushCore = (function () {
         cash_open: 'cashOpen',
         cash_close: 'cashClose',
         bills_due: 'billsDue',
-        big_bill: 'bigBill'
+        big_bill: 'bigBill',
+        due_change: 'dueChange'
     };
+    var DUE_CHANGE = 'due_change';
+    /** Bill collection → its Dues list (utils/due-change.js DUE_CHANGE_LISTS). */
+    var DUE_LISTS = { purchases: 'purchase', retailSales: 'sale', wholesaleSales: 'sale' };
+    var DUE_METHODS = { cash: { en: 'cash', hi: 'नकद' }, online: { en: 'online', hi: 'ऑनलाइन' }, split: { en: 'cash + online', hi: 'नकद + ऑनलाइन' } };
     var BILLS_DUE = 'bills_due';
     var BIG_BILL = 'big_bill';
     var BILL_ID_RE = /^[\w-]{1,60}$/;
@@ -194,6 +199,7 @@ var PushCore = (function () {
                 who: who
             };
         }
+        if (type === DUE_CHANGE) return dueText(n);
         if (type === TEST) {
             return { en: 'Test notification: it reached this phone.', hi: 'जाँच की सूचना: इस फ़ोन तक पहुँच गई।', who: who };
         }
@@ -208,6 +214,54 @@ var PushCore = (function () {
             hi: clean(n.messageHi) || clean(n.titleHi) || 'नई सूचना',
             who: who
         };
+    }
+
+    /** Dues changes (D-115): the bell's words, utils/due-change.js dueChangeText. */
+    function dueText(n) {
+        var who = clean(n.changedBy);
+        var w = who || 'Someone';
+        var hw = who || 'किसी';
+        var party = clean(n.party);
+        var p = party || 'Walk-in';
+        var hp = party || 'सीधा ग्राहक';
+        var amount = rupees(Number(n.amount) || 0);
+        var m = DUE_METHODS[n.method] || null;
+        var em = m ? ' (' + m.en + ')' : '';
+        var hm = m ? ' (' + m.hi + ')' : '';
+        var c = Math.trunc(Number(n.count)) > 1 ? Math.trunc(Number(n.count)) : 0;
+        var en = c ? ' · ' + c + ' dues' : '';
+        var hn = c ? ' · ' + c + ' बकाया' : '';
+        var pay = n.kind === 'purchases';
+        var no = clean(n.billNo) ? ' ' + clean(n.billNo) : '';
+        var left = Number(n.left) || 0;
+        var before = rupees(Number(n.before) || 0);
+        var el = left > 0.005 ? ' · ' + rupees(left) + ' still due' : '';
+        var hl = left > 0.005 ? ' · ' + rupees(left) + ' बाकी' : '';
+        var t;
+        switch (n.action) {
+        case 'paid':
+            // left unknown (a payment found after a lost answer): no "still due" / "cleared"
+            if (n.left !== undefined && n.left !== null) {
+                el = el || ' · cleared';
+                hl = hl || ' · चुकता';
+            }
+            t = pay ? [w + ' paid ' + p + ' ' + amount + em + el + en, hw + ' ने ' + hp + ' को ' + amount + ' दिए' + hm + hl + hn]
+                : [w + ' received ' + amount + ' from ' + p + em + el + en, hw + ' ने ' + hp + ' से ' + amount + ' लिए' + hm + hl + hn];
+            break;
+        case 'cleared': t = [w + ' cleared ' + p + "'s due " + amount + em + en, hw + ' ने ' + hp + ' का बकाया ' + amount + ' चुकता किया' + hm + hn]; break;
+        case 'written_off': t = [w + ' wrote off ' + p + "'s " + amount + ' as loss' + en, hw + ' ने ' + hp + ' के ' + amount + ' नुकसान मानकर माफ़ किए' + hn]; break;
+        case 'added':
+            t = pay ? [w + ' added a due: the shop owes ' + p + ' ' + amount, hw + ' ने बकाया जोड़ा: दुकान पर ' + hp + ' के ' + amount + ' बाकी']
+                : [w + ' added a due: ' + p + ' owes ' + amount, hw + ' ने बकाया जोड़ा: ' + hp + ' को ' + amount + ' देने हैं'];
+            break;
+        case 'edited': t = [w + ' changed ' + p + "'s added due " + before + ' → ' + amount, hw + ' ने ' + hp + ' का जोड़ा गया बकाया बदला: ' + before + ' → ' + amount]; break;
+        case 'deleted': t = [w + ' deleted ' + p + "'s added due of " + amount, hw + ' ने ' + hp + ' का जोड़ा गया बकाया ' + amount + ' हटाया']; break;
+        case 'adjusted': t = [w + ' adjusted ' + amount + ' of ' + p + "'s advance on a purchase bill" + el, hw + ' ने ' + hp + ' के एडवांस से ' + amount + ' खरीद बिल में काटे' + hl]; break;
+        case 'bill_edited': t = [w + ' edited ' + p + "'s bill" + no + ': due ' + before + ' → ' + amount, hw + ' ने ' + hp + ' का बिल' + no + ' बदला: बकाया ' + before + ' → ' + amount]; break;
+        case 'bill_deleted': t = [w + ' deleted ' + p + "'s bill" + no + ' with ' + amount + ' due', hw + ' ने ' + hp + ' का बिल' + no + ' हटाया (' + amount + ' बाकी था)']; break;
+        default: t = [w + ' changed ' + p + "'s due", hw + ' ने ' + hp + ' का बकाया बदला'];
+        }
+        return { en: t[0], hi: t[1], who: '' };
     }
 
     /** The status-bar line: the bell's text in the device's language, then who did it. */
@@ -252,6 +306,7 @@ var PushCore = (function () {
             return 'bill:' + BIG_BILL_KINDS[n.kind] + ':' + n.billId;
         }
         if (n && (n.type === 'cash_open' || n.type === 'cash_close')) return 'cash';
+        if (n && n.type === DUE_CHANGE) return 'dues:' + (DUE_LISTS[n.kind] || 'sale') + ':' + encodeURIComponent(clean(n.party).slice(0, 60));
         return n && n.type === BILLS_DUE && BILL_ID_RE.test(String(n.billId || '')) ? 'recurring:' + n.billId : 'bell';
     }
 

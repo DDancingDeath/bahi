@@ -61,7 +61,7 @@ Help behind ⓘ: the page's ⓘ says how this platform delivers, each group's �
   Allowed: the push device token is registered at once (`syncPush`).
 - **Updates from others** (per kind, on by default, work even with phone notifications off):
   **Rate changes** (everyone), **Item edits** (owner), **Cash opened**, **Cash closed**, **Bills due** (RB-13) and
-  **Big bills** (D-101) (owner and managers). Each switch decides the bell's toast and badge **and** the phone notification for that
+  **Big bills** (D-101) (owner and managers), **Dues changes** (D-115, owners). Each switch decides the bell's toast and badge **and** the phone notification for that
   kind; a switched-off kind is still written and still listed in the inbox (marked read when the
   inbox opens), it just doesn't pop up, count or reach the status bar. Filtering happens on the
   recipient's phone, so no extra reads or writes. **Role changes always come** (they are about the
@@ -76,7 +76,7 @@ Help behind ⓘ: the page's ⓘ says how this platform delivers, each group's �
   **Udhaar summary** (owner and managers, on), **Rent due** (Rentals roles, on), **Backup check**
   (owner, on). A kind someone can't see in the app is not offered.
 - **Daily summary time** (default 9:30 am): Udhaar summary, Rent due and Backup check.
-- Stored per phone in localStorage `happa.notify` (`{on, asked, todo, udhaar, rent, backup, time, rate, item, cashOpen, cashClose, billsDue, bigBill}`;
+- Stored per phone in localStorage `happa.notify` (`{on, asked, todo, udhaar, rent, backup, time, rate, item, cashOpen, cashClose, billsDue, bigBill, dueChange}`;
   unset = on). The update kind keys are `UPDATE_KINDS` in `js/utils/notification-format.js`
   (`role` is listed there but always on).
 
@@ -136,6 +136,7 @@ text/rules in `js/utils/notification-format.js`, writes in
 | `cash_close` (`date`, `amount` = counted, `difference`) | the day's cash is closed with a count; short / extra shown when not zero. Auto-closed past days don't notify | owners and managers with Aadhat on (D-101; except the person who closed it) | live |
 | `bills_due` (`billId`, `itemName`, `stage` soon / overdue, `days`, `date` = due date, `amount`) | a recurring bill is due in 3 days or less, or overdue (RB-13), once per bill, period and stage (event `rb-<bill>-<period>-<stage>`); written by the first phone of anyone who sees Recurring bills that loads the bills (page open / save, the daily Today refresh) | owners, and managers whose Recurring bills page is on; the writer too. Rules: `cashNoteOk` (2026-12-08) | live |
 | `big_bill` (`billId`, `kind` = `purchases` / `retailSales` / `wholesaleSales`, `billNo`, `party` = first name or '', `amount`, `date` = the bill's date) | a bill is saved at or above the owner's Big bill amount (new, or an edit that takes it from under to at or above; D-087), once per bill (event `bigbill-<kind>-<bill id>`); the amount is read from `settings/app` at save time | owners, and managers with Aadhat on who see that kind's rates (D-101); never the person who saved it. Rules: `cashNoteOk` (the bill must exist) | live |
+| `due_change` (`action` paid / cleared / written_off / added / edited / deleted / adjusted / bill_edited / bill_deleted, `kind` = the bill's collection, `party` (the name as on the bill, ≤ 60), `amount`, `left` = still due, `before` = the due before an edit, `method` cash / online / split, `count` = dues in one action, `billId`, `billNo`, `date`) | someone changes a due (D-115): a payment, part or all (Record payment on a bill or a person, the Cash tab's), Clear due (cash / online / written off as a loss; a bill or a whole person), Mark as cleared, Complete all due, an added due added / changed / deleted, an advance adjusted, a bill edit that changed its due, a bill with a due deleted. Not a new bill saved with a due. One event per action (a whole person or a batch = one; event id from its payment entry, so a retry writes nothing new) | the owners, never the person who did it (`dueChangeRecipients`); text `dueChangeText` (`utils/due-change.js`); a tap opens Dues on that party (route `dues:<purchase\|sale>:<party>`). Rules: `cashNoteOk` | live |
 | `test` (only `changedBy`) | Settings › Notifications › Test notifications (owner, managers): the push test or "Other phones" | the chosen team members, or the sender (push test); rules: `testNoteOk`. Needs only the master switch, no per-kind switch | live |
 | `edit` (`documentType`) | a bill / sale / payment was edited | owners | text supported; no sender wired yet |
 | `review_flag` | an open review-queue flag | owners/managers | planned |
@@ -177,13 +178,13 @@ Bahi tab open. Still ₹0: no card, no Cloud Functions (they need the Blaze plan
   - **Who gets what:** the doc's `userId` (the writer is never a recipient). For each of that person's
     devices (`users/{uid}/devices`): only with Phone notifications on and that kind's own switch under
     "Updates from others" not off (`kinds`, a copy of `happa.notify`; `rate_change` → `rate`, `item_edit` → `item`,
-    `role_change` → `role` (always on), `cash_open` → `cashOpen`, `cash_close` → `cashClose`, `bills_due` → `billsDue`, `big_bill` → `bigBill` (D-101); any
+    `role_change` → `role` (always on), `cash_open` → `cashOpen`, `cash_close` → `cashClose`, `bills_due` → `billsDue`, `big_bill` → `bigBill` (D-101), `due_change` → `dueChange` (D-115); any
     other type always goes; `test` needs only Phone notifications on). Each notification is its own message with its own
     tag `happa-<doc id>` (`tagOf`, D-111) and, on Android, `event_time` = its time; sent oldest first so the newest is on top; they stack in the status bar; when more than 5 are due for a
     phone at once, the newest 4 go one by one and the rest as one "Bahi: N more" (tag `happa-bell`, opens the bell).
   - **Text:** the bell's own words in the phone's language (`push-sender/Core.js` `describe`, checked
     against `describeNotification` by `tests/push-sender/core.test.js`), then "— who". A tap goes to the bell, or for
-    a `bills_due` to Recurring bills at that bill (`route` `recurring:<bill id>`, `routeOf`), a `big_bill` to that bill (`bill:<purchase|retail|wholesale>:<bill id>`; rc26 and older ignore this route and just open the app), a `cash_open` / `cash_close` to Today › Cash (`cash`, D-111).
+    a `bills_due` to Recurring bills at that bill (`route` `recurring:<bill id>`, `routeOf`), a `big_bill` to that bill (`bill:<purchase|retail|wholesale>:<bill id>`; rc26 and older ignore this route and just open the app), a `cash_open` / `cash_close` to Today › Cash (`cash`, D-111), a `due_change` to Dues on that party (`dues:<purchase|sale>:<party, URI-encoded>`, D-115; an older app ignores it and opens the app).
   - **Stale tokens:** FCM 404 / `UNREGISTERED` / `SENDER_ID_MISMATCH` / an invalid token → the device doc
     is deleted. A 429 / 5xx is tried once more.
 - **Android:** `@capacitor-firebase/messaging` 7.5.0 (the other `@capacitor-firebase` plugins are 7.5.0

@@ -256,27 +256,40 @@ describe('Clear due for a person (D-109, D-110)', () => {
         expect(toast).toHaveBeenLastCalledWith('✓ 5 dues written off: ₹1,995');
     });
 
-    test('permissions: a person\'s Clear due is for the owner and managers (as Complete all due); a member gets Record payment only, and still clears a bill', async () => {
+    test('D-115: a member clears a whole person (Clear due, as everyone may) and the owners get ONE Dues change; partial and bill payments notify too', async () => {
         seedShop();
         AppState.userRole = 'staff';
+        AppState.currentUser = { uid: 'm1', email: 'm@x' };
+        AppState.userName = 'Ravi';
+        const notify = jest.spyOn(FirebaseService, 'notifyDueChange').mockResolvedValue(1);
         let seen = null;
         answerDueSheet(UIManager, OutstandingManager, { ok: false, seen: (x) => { seen = x; } });
         await OutstandingManager.clearParty(SITA, 'retail');
-        expect(seen.choice).toBe('receive');
-        expect(document.querySelector('[data-clear-choice]')).toBeNull();
-        expect(document.querySelector('[data-clear-panel="clear"]')).toBeNull();
-        expect(document.getElementById('ppAmount')).not.toBeNull();
-        // A forced Clear due for a person is refused, nothing written
-        expect(await OutstandingManager.openClearSheet({ kind: 'party', isPayable: false, billType: 'retail', name: 'Sita', total: 600,
-            payBills: [], payAll: 0, offBills: [{ billType: 'retail', bill: AppState.retailSalesHistory[0], due: 600 }] }, 'clear')).toBe(false);
-        expect(fake.raw('auditLogs').size).toBe(0);
-        // The bill's sheet keeps both tabs
-        answerDueSheet(UIManager, OutstandingManager, { choice: 'clear', clearMethod: 'cash' });
-        expect(await OutstandingManager.clearBill('r0', 'retail')).toBe(true);
-        expect(fake.raw('retailSales').get('r0')).toMatchObject({ cleared: true, payment: { due: 0 } });
-        AppState.userRole = 'manager';
-        answerDueSheet(UIManager, OutstandingManager, { ok: false });
-        await OutstandingManager.clearParty(SITA, 'retail');
         expect([...document.querySelectorAll('[data-clear-choice]')].map(b => b.textContent)).toEqual(['Record payment', 'Clear due']);
+        expect(seen.choice).toBe('receive');
+        // the whole person in cash: one notification with the total and the number of dues
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'clear', clearMethod: 'cash' });
+        expect(await OutstandingManager.clearParty(SITA, 'retail')).toBe(true);
+        expect(notify).toHaveBeenCalledTimes(1);
+        expect(notify.mock.calls[0][0]).toMatchObject({ action: 'cleared', kind: 'retailSales', party: 'Sita', amount: 1595, method: 'cash', count: 4 });
+        // a person's write-off of the rest (the wholesale bill): one more
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'writeOff' });
+        // (a manager: members don't see wholesale dues by default)
+        AppState.userRole = 'manager';
+        expect(await OutstandingManager.clearParty(SITA, '')).toBe(true);
+        AppState.userRole = 'staff';
+        expect(notify).toHaveBeenCalledTimes(2);
+        expect(notify.mock.calls[1][0]).toMatchObject({ action: 'written_off', kind: 'wholesaleSales', amount: 400, billId: 'w1' });
+        // a part payment on a bill leaves a balance: "₹Y still due"
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'receive', amount: 40, method: 'online' });
+        expect(await OutstandingManager.clearBill('rv1', 'retail')).toBe(true);
+        expect(notify).toHaveBeenCalledTimes(3);
+        expect(notify.mock.calls[2][0]).toMatchObject({ action: 'paid', party: 'Ravi', amount: 40, left: 60, method: 'online', billId: 'rv1' });
+        // the rest: cleared by that payment ("· cleared")
+        answerDueSheet(UIManager, OutstandingManager, { choice: 'receive', amount: 60, method: 'cash' });
+        expect(await OutstandingManager.clearBill('rv1', 'retail')).toBe(true);
+        expect(notify.mock.calls[3][0]).toMatchObject({ action: 'paid', amount: 60, left: 0 });
+        // the event ids are the entries' own, so a retry never notifies twice
+        expect(new Set(notify.mock.calls.map(c => c[0].eventId)).size).toBe(4);
     });
 });

@@ -185,6 +185,12 @@
                     <input type="checkbox" class="switch" id="notifUpdateBigBill" data-onchange="notifications.setUpdate('bigBill', this.checked)">
                 </label>
             </div>
+            <div data-notify-update="dueChange">
+                <label class="set-toggle">
+                    <span data-i18n="ui.notify.update_due_change">Dues changes</span>
+                    <input type="checkbox" class="switch" id="notifUpdateDueChange" data-onchange="notifications.setUpdate('dueChange', this.checked)">
+                </label>
+            </div>
             <div id="bigBillSetting" hidden>
                 <div class="set-toggle">
                     <span><label for="settingBigBillAmount" data-i18n="ui.notify.big_bill">Big bill at or above</label></span>
