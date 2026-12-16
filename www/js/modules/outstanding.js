@@ -565,11 +565,14 @@ export class OutstandingManager {
         if (clear) clear.hidden = !n;
     }
 
-    /** Clear filters: Type back to All (on Sales) and Age back to All; the panel stays as it is. */
+    /** Clear filters: Type back to All (on Sales) and Age back to All; the search, a party shown and the panel stay. */
     static clearFilters() {
         const filter = this.dueFilter();
-        if (filter === 'retail' || filter === 'wholesale') this.filterDue('sale');
-        else this.setDueGroup('all');
+        if (filter === 'retail' || filter === 'wholesale') {
+            AppState.currentDueFilter = 'sale';
+            this.homeFilter = 'sale';
+        }
+        this.setDueGroup('all');
     }
 
     /** A dues group chip tapped: that group only (All shows everyone). */

@@ -221,13 +221,16 @@ describe('Dues page: group chips (D-114)', () => {
         expect(document.getElementById('dueFilterCount').hidden).toBe(true);
         expect(panel.hidden).toBe(false);
 
-        // Type Retail counts too; Clear filters goes back to Sales › All
+        // Type Retail counts too; Clear filters goes back to Sales › All and keeps the search
         OutstandingManager.filterDue('retail');
         OutstandingManager.setDueGroup('recent');
+        document.getElementById('outstandingSearchInput').value = 'mohan';
         expect(document.getElementById('dueFilterCount').textContent).toBe('2');
         OutstandingManager.clearFilters();
         expect(OutstandingManager.dueFilter()).toBe('sale');
         expect(OutstandingManager.dueGroup).toBe('all');
+        expect(document.getElementById('outstandingSearchInput').value).toBe('mohan');
+        expect(document.querySelector('#dueSaleKinds [data-due-kind="sale"]').getAttribute('aria-pressed')).toBe('true');
         expect(document.getElementById('dueFilterCount').hidden).toBe(true);
         // Purchases: no Type, Age only
         OutstandingManager.filterDue('purchase');
