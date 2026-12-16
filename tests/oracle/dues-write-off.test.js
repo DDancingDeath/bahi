@@ -20,7 +20,7 @@ describe('Write off as loss for a person (D-109) == oracle', () => {
         const before = O.withoutVoided(copy(FIX));
         const open = [['retail', before.retailSales], ['wholesale', before.wholesaleSales]]
             .flatMap(([type, list]) => (list || []).map(bill => ({ type, bill, due: O.openDue(bill) })))
-            .filter(x => x.due > 0.01 && !O.isOpening(x.bill));
+            .filter(x => x.due > 0.01);
         const byParty = new Map();
         open.forEach(x => {
             const k = partyNameKey(x.bill.customerName);

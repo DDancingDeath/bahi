@@ -363,11 +363,11 @@ Roles: **owner**, **manager**, **member** (stored as `staff`). "Sees Dues" = the
 ### B-DUE-056 Write off as loss
 - **Behavior:** On sale bills (retail and wholesale) and people with dues to receive, Clear due's **Not received: write off as loss** (नहीं मिला: नुकसान मानकर माफ़ करें) shows, only when picked, "₹X will not be received. It stays on the bill and in the customer's history, and Money counts it as a loss under Dues written off." with **Reason (optional)** filled in as "Not paid for a long time" (बहुत समय से नहीं दिया); the red button reads **Write off ₹X**. Left empty, the filled-in reason is saved; 1–2 letters: "Please write a reason for the write-off" under the box. Toast: "✓ Due written off". Not on Purchases.
 - **Who:** everyone who sees Dues (D-115).
-- **Status:** `Decided` (OD-13, D-109, D-110; docs/pages/outstanding.md).
+- **Status:** `Decided` (OD-13, D-109, D-110, D-118: every write-off, an old-app balance's too, counts as a loss; docs/pages/outstanding.md).
 - **Source:** `www/js/modules/outstanding.js` (writeOffDue, clearPanelHtml, writeOffValidate, confirmWriteOff).
 
 ### B-DUE-057 What a write-off does
-- **Behavior:** The bill's due becomes ₹0 and the bill is cleared; a write-off entry with the amount, reason, who and when stays on the bill. It is never money: no cash or online, nothing in the drawer. A written-off sale due counts as a bad debt in Money (M5) and lowers profit, and is a "Written off" row in the party ledger, the day book and the CA's file. A purchase due written off (through Mark as cleared) is "Written off (to pay)" and is not a bad debt. Writing off an old-app opening record is not a bad debt. Needs the internet: "Internet required to clear a due".
+- **Behavior:** The bill's due becomes ₹0 and the bill is cleared; a write-off entry with the amount, reason, who and when stays on the bill. It is never money: no cash or online, nothing in the drawer. A written-off sale due counts as a bad debt in Money (M5) and lowers profit, and is a "Written off" row in the party ledger, the day book and the CA's file. A purchase due written off (through Mark as cleared) is "Written off (to pay)" and is not a bad debt. Writing off an old-app opening record is a bad debt too (D-118: every write-off is a loss). Needs the internet: "Internet required to clear a due".
 - **Who:** everyone who sees Dues.
 - **Status:** `Decided` (OD-13, D-075).
 - **Source:** `www/js/modules/outstanding.js` (applyWriteOffTransaction), `docs/calculations.md` (M5, ST1, ST6).
