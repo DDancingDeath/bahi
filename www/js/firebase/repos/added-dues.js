@@ -12,7 +12,7 @@ import { noteStockWrite } from '../core/stock-checkpoint.js';
 import { HISTORY_SPEC } from '../core/records.js';
 import { setAuditEntry } from './bill-fields.js';
 import { withCanonicalDue } from './bill-due.js';
-import { adjustUpdate, sameAddedDue } from '../../utils/added-dues.js';
+import { addedDueChangedSince, adjustUpdate, sameAddedDue } from '../../utils/added-dues.js';
 import { isActiveBill, readPayment, sumMoney } from '../../utils/money.js';
 import { notifyDueChange } from './notifications.js';
 
@@ -20,7 +20,8 @@ import { notifyDueChange } from './notifications.js';
  * Saves a new added due (DUE-ADD). Needs a connection: refused offline by the caller. The document is
  * created only while its id is free: a retry after a lost answer never writes twice, and returns the record
  * the server holds under that id, read in the same transaction (its first try landed). A record already
- * there that is not this one (sameAddedDue) is refused with code 'id-taken', never reported as saved.
+ * there that is not this one (sameAddedDue) is refused: code 'changed-since' when it is this due, saved and then
+ * changed or deleted on Dues (addedDueChangedSince), else 'id-taken'; never reported as saved as sent.
  * @param {'retailSales'|'purchases'} collKey
  * @param {Object} record utils/added-dues.addedDueRecord()
  * @param {?{id: string, data: Object}} audit its audit entry, in the same transaction
@@ -39,6 +40,8 @@ export async function createAddedDue(collKey, record, audit = null) {
         if (snap.exists) {
             stored = snap.data() || {};
             if (!sameAddedDue(stored, record)) {
+                // Saved by an earlier try, then changed or deleted on Dues: saved, but not as sent
+                if (addedDueChangedSince(stored, record)) throw Object.assign(new Error('This due was saved and changed since'), { code: 'changed-since', stored });
                 throw Object.assign(new Error('Another record has this id'), { code: 'id-taken' });
             }
             return;

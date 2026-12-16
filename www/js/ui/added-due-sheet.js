@@ -263,6 +263,14 @@ export const AddedDueSheet = {
         } catch (error) {
             UIManager.hideLoading();
             console.error('Add due failed:', error);
+            if (error?.code === 'changed-since') {
+                // The first try landed and the due was changed or deleted on Dues since: saved, never a second one
+                this.pending = null;
+                this.close();
+                UIManager.showToast(t('msg.dues_add.saved_changed_since', { name: sent.record.customerName }), 'warning');
+                window.app?.outstanding?.afterAddedDue?.(ADDED_DUE_TYPE[sent.dir], sent.record.customerName);
+                return false;
+            }
             if (outcomeKnown(error)) {
                 // Refused: nothing was saved under this id, so the form can be changed and sent as a new due
                 const wasPending = this.pending;

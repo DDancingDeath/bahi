@@ -4871,6 +4871,7 @@ export default {
     'msg.dues_add.not_saved': "सेव नहीं हुआ। {message}",
     'msg.dues_add.saved': "बकाया जोड़ा: {amount}, {name}",
     'msg.dues_add.not_confirmed': "जवाब नहीं आया, हो सकता है यह सेव हो चुका हो। जाँचने के लिए फिर सेव दबाएँ। तब तक इसे बदल नहीं सकते।",
+    'msg.dues_add.saved_changed_since': "{name} का यह बकाया पहले ही सेव हो गया था, और बाद में बकाया पेज पर बदला या हटाया गया। वहीं देखें।",
     'msg.dues_add.changed': "बकाया बदला",
     'msg.dues_add.changed_elsewhere': "यह बकाया दूसरे फ़ोन पर बदला गया। इसे फिर से खोलें।",
     'msg.dues_add.below_settled': "इसमें से {amount} चुकता हो चुका है: रकम इससे कम नहीं हो सकती।",

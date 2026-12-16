@@ -80,6 +80,17 @@ describe('Add due retried after a lost answer (DUE-ADD)', () => {
     });
 });
 
+describe('Add due retried after the due was changed or deleted on Dues (DUE-ADD)', () => {
+    test('saved, then edited or deleted: "changed-since" (saved, never a second due), not "id-taken"', async () => {
+        await FirebaseService.createAddedDue('retailSales', { ...due() });
+        await fake.db.collection('retailSales').doc('d1').update({ total: 6000, editCount: 1 });
+        await expect(FirebaseService.createAddedDue('retailSales', { ...due() })).rejects.toMatchObject({ code: 'changed-since' });
+        await fake.db.collection('retailSales').doc('d1').update({ total: 5000, editCount: 0, voided: true });
+        await expect(FirebaseService.createAddedDue('retailSales', { ...due() })).rejects.toMatchObject({ code: 'changed-since' });
+        // Another person's due under the id is still not this one
+        await expect(FirebaseService.createAddedDue('retailSales', { ...due({ userId: 'u2' }) })).rejects.toMatchObject({ code: 'id-taken' });
+    });
+});
 describe('Add due sheet: a save with no answer is frozen until its outcome is known', () => {
     const $ = (id) => document.getElementById(id);
     const fill = ({ party = 'Ramesh', amount = '5000', note = 'advance' } = {}) => {
@@ -131,6 +142,20 @@ describe('Add due sheet: a save with no answer is frozen until its outcome is kn
         expect(UIManager.showToast).toHaveBeenLastCalledWith(expect.stringContaining('₹5,000'));
     });
 
+    test('the pending due was saved and changed on Dues since: the sheet closes and says so, nothing new is sent', async () => {
+        create.mockRejectedValueOnce(Object.assign(new Error('offline'), { code: 'unavailable' }));
+        AddedDueSheet.open();
+        fill();
+        await AddedDueSheet.save();
+        create.mockRejectedValueOnce(Object.assign(new Error('changed'), { code: 'changed-since' }));
+        expect(await AddedDueSheet.save()).toBe(false);
+        expect(AddedDueSheet.pending).toBeNull();
+        expect(document.getElementById('addDueSheet')).toBeNull();
+        expect(UIManager.showToast).toHaveBeenLastCalledWith(expect.stringContaining('saved before'), 'warning');
+        AddedDueSheet.open();
+        expect($('addDueAmount').value).toBe('');
+        expect(create).toHaveBeenCalledTimes(2);
+    });
     test('a refusal is a known outcome: nothing frozen, the fields can be changed and sent as a new due', async () => {
         create.mockRejectedValueOnce(Object.assign(new Error('no'), { code: 'permission-denied' }));
         AddedDueSheet.open();

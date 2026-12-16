@@ -127,10 +127,25 @@ const ADDED_DUE_KEY_FIELDS = Object.freeze(['customerName', 'customerPhone', 'ty
  * @returns {boolean}
  */
 export function sameAddedDue(stored, record) {
-    if (!isAddedDue(stored) || !isAddedDue(record)) return false;
+    if (!isAddedDue(stored) || !isAddedDue(record) || !isActiveBill(stored)) return false;
     const norm = (/** @type {*} */ v) => (v === undefined || v === null ? '' : v);
     if (ADDED_DUE_KEY_FIELDS.some(k => norm(/** @type {Rec} */ (stored)[k]) !== norm(/** @type {Rec} */ (record)[k]))) return false;
     return addedDueMode(stored) === addedDueMode(record) && addedDueNote(stored) === addedDueNote(record);
+}
+
+/**
+ * DUE-ADD: a record under a new added due's id that is that due, saved and then changed or deleted since (its first
+ * try landed unseen, then someone edited or deleted it on Dues): the same party, direction, writer and way the money
+ * moved (what can't change), and edited (editCount) or deleted. Never a second due to save.
+ * @param {?Rec|undefined} stored the server's record
+ * @param {?Rec|undefined} record addedDueRecord() sent
+ * @returns {boolean}
+ */
+export function addedDueChangedSince(stored, record) {
+    if (!isAddedDue(stored) || !isAddedDue(record)) return false;
+    const fixed = ['customerName', 'type', 'isPurchase', 'userId'];
+    if (fixed.some(k => /** @type {Rec} */ (stored)[k] !== /** @type {Rec} */ (record)[k]) || addedDueMode(stored) !== addedDueMode(record)) return false;
+    return Number(/** @type {Rec} */ (stored).editCount) > 0 || !isActiveBill(stored);
 }
 
 /**

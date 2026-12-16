@@ -4871,6 +4871,7 @@ export default {
     'msg.dues_add.not_saved': "Not saved. {message}",
     'msg.dues_add.saved': "Due added: {amount}, {name}",
     'msg.dues_add.not_confirmed': "No answer, so it may already be saved. Tap Save again to check. It can't be changed until then.",
+    'msg.dues_add.saved_changed_since': "This due for {name} was saved before, and changed or deleted on Dues since. Check it there.",
     'msg.dues_add.changed': "Due changed",
     'msg.dues_add.changed_elsewhere': "This due changed on another phone. Open it again.",
     'msg.dues_add.below_settled': "{amount} of it is already settled: the amount can't be less than that.",
