@@ -112,6 +112,7 @@ this repo.
 | D-116 | A shop-wide minimum app version: an older app shows only "Please update Bahi to continue" and saves nothing; month snapshots need clientVersion 6 (knows added dues) | Accepted |
 | D-117 | An edit belongs to its own form: the other form's Save is refused while it is open | Accepted |
 | D-118 | Every write-off counts as a loss, including old-app balances (owner) | Accepted |
+| D-120 | WhatsApp bill caption: one short neutral line, no Sale / Purchase title (owner) | Accepted |
 
 
 ---
@@ -872,3 +873,10 @@ this repo.
 - **Decision** Every due to receive written off is a loss: M5 is Σ every sale-side `writeOff` entry in the period, old-app openings and dues added on Dues included, on the write-off date; M6 profit drops by it. One place (`dueEvents()` in `utils/due-payments.js`) feeds Money's profit ladder, Statements and the day book, month snapshots, Insights, Ask and Number checks, so all read the same. Month snapshots are rebuilt once with the existing version mechanism (SNAPSHOT_VERSION 5 → 6). A purchase write-off is still not a bad debt; an old-app purchase balance written off is now a "Written off (to pay)" row in the day book like any other. The write-off texts are unchanged and now true.
 - **Consequences** Past profit changes only where an old-app balance was already written off: on 16 Dec 2026 none on dev and none on prod (read-only count: 0 write-offs, ₹0), so no past figure moves. No data, rules or permission change. Web only; Android with the next APK.
 - **Confirmation** `opening-records.test.js` (an opening's write-off counts in M5), `dues-clear-sheet.test.js` (a person's write-off with an opening: M5 and profit move by the whole total, against the oracle), oracle `oracle.js` / `dues-write-off.test.js` (the person with an opening included).
+
+### D-120 — WhatsApp bill caption: one short neutral line, no Sale / Purchase title (owner)
+- **Status** Accepted · **Date** 2026-12-16 · **Decider** Owner (16 Dec: the caption is redundant, and "Purchase bill" reads wrongly to the supplier who receives it) · **Related** B-BILL-085, [printing.md](../printing.md) › WhatsApp, `#567`
+- **Context** The caption sent with the bill picture (`buildBillShareCaption`) was four lines: `*Purchase bill*`, `Bill: #N`, `Total: ₹X`, `Due: ₹Y`. The picture already shows all of it, and the supplier who gets a purchase bill sees it called a "Purchase bill".
+- **Decision** One line in the app language, the same for every bill kind: `Bill #123 · ₹4,500 · Due ₹1,000` (Hindi `बिल #123 · ₹4,500 · बकाया ₹1,000`). No `#N` without a bill number; a draft reads `Bill (draft) · ₹4,500`, a reprint keeps its mark (`Bill #123 (COPY) · …`); the due only when some is owed (`outstandingDue` > 0). Amounts with `formatRupees`.
+- **Consequences** Only the caption changes: the picture, the text-only message (`buildBillShareText` / `buildDraftShareText`) and the text fallback are as before. Web only; Android with the next APK.
+- **Confirmation** `bill-image-share.test.js` ("caption: one neutral line …", "caption in Hindi").

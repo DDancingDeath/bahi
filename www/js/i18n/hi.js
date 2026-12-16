@@ -2279,6 +2279,7 @@ export default {
     'ui.deadstock.failed_load': "लोड नहीं हुआ",
     'ui.bill.copy_mark': "प्रति",
     'ui.bill.draft_mark': "ड्राफ़्ट, सेव नहीं हुआ",
+    'ui.bill.draft_short': "ड्राफ़्ट",
     'ui.bill.title_purchase': "खरीद बिल",
     'ui.bill.title_retail': "बिक्री बिल",
     'ui.bill.title_wholesale': "थोक बिल",
