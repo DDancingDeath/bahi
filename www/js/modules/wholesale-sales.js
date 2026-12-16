@@ -1059,6 +1059,8 @@ export class WholesaleSalesManager {
             return;
         }
         settled.forEach(s => Object.assign(s.bill, s.fields));
+        // Dues changes (D-115): one notification for the owners
+        OutstandingManager.notifyDue({ eventId: `due-${entryIds[0]}`, action: 'cleared', kind: 'wholesaleSales', party: name, amount: total, method, count: settled.length });
         UIManager.showToast(tn('msg.wholesale.complete_all_due_done', settled.length, { total: formatRupees(total) }));
         UIManager.hapticFeedback('light');
         // Saved: a screen that fails to redraw must not look like a failed payment

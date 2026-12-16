@@ -11,12 +11,13 @@ import { getLang } from '../i18n/index.js';
 import { formatRate, formatRupees } from './money.js';
 import { BIG_BILL_TYPE, BIG_BILL_KINDS, bigBillText } from './big-bill.js';
 import { personAreas, canSeeRateKind } from './role-access.js';
+import { DUE_CHANGE_TYPE, dueChangeText, dueChangeTarget } from './due-change.js';
 
 /**
  * Per-kind switches for updates from others, stored in localStorage `happa.notify` under these
  * keys (true / false, unset = on). Stable names: stage-2 push reads them too.
  */
-export const UPDATE_KINDS = Object.freeze(['rate', 'item', 'cashOpen', 'cashClose', 'billsDue', 'bigBill', 'role']);
+export const UPDATE_KINDS = Object.freeze(['rate', 'item', 'cashOpen', 'cashClose', 'billsDue', 'bigBill', 'dueChange', 'role']);
 /** The notification type of a test from Settings › Notifications: no switch of its own, may go to its sender. */
 export const TEST_TYPE = 'test';
 /** Kinds that cannot be switched off (a role change is about the person's own access). */
@@ -24,20 +25,20 @@ export const ALWAYS_ON_KINDS = Object.freeze(['role']);
 /** @type {Readonly<Object<string, string>>} notification `type` → update kind */
 export const TYPE_KINDS = Object.freeze({
     rate_change: 'rate', item_edit: 'item', cash_open: 'cashOpen', cash_close: 'cashClose', bills_due: 'billsDue',
-    [BIG_BILL_TYPE]: 'bigBill', role_change: 'role'
+    [BIG_BILL_TYPE]: 'bigBill', [DUE_CHANGE_TYPE]: 'dueChange', role_change: 'role'
 });
 /** A recurring bill due in 3 days or overdue (RB-13): written by a phone that loads the bills, may go to that person too. */
 export const BILLS_DUE_TYPE = 'bills_due';
 
 /**
  * Update kinds a role can receive (and so is offered a switch for): rates go to everyone,
- * item edits to owners, cash open / close, bills due (RB-13) and big bills (D-101) to owners and managers.
+ * item edits and dues changes (D-115) to owners, cash open / close, bills due (RB-13) and big bills (D-101) to owners and managers.
  * @param {?string|undefined} role
  * @returns {Object<string, boolean>}
  */
 export function updateKindsFor(role) {
     const manager = role === 'owner' || role === 'manager';
-    return { rate: true, item: role === 'owner', cashOpen: manager, cashClose: manager, billsDue: manager, bigBill: manager, role: true };
+    return { rate: true, item: role === 'owner', cashOpen: manager, cashClose: manager, billsDue: manager, bigBill: manager, dueChange: role === 'owner', role: true };
 }
 
 /** @type {Readonly<Object<string, string>>} A rate_change's `rateType` → the "Rates they can see" kind (role-access.js RATE_KIND_PERMISSIONS). */
@@ -290,6 +291,11 @@ export function describeNotification(n = {}) {
         const kind = BIG_BILL_KINDS[n.kind];
         const id = clean(n.billId);
         return { icon: '🧾', en: text.en, hi: text.hi, who, target: kind && id ? { tab: 'history', bill: { kind, id } } : { tab: 'history' } };
+    }
+
+    if (type === DUE_CHANGE_TYPE) {
+        const text = dueChangeText(n);
+        return { icon: '💰', en: text.en, hi: text.hi, who: '', target: dueChangeTarget(n) };
     }
 
     if (type === TEST_TYPE) {

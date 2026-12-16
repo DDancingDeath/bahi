@@ -78,10 +78,13 @@ setting is missing or invalid.
   check would add no protection; the owner/manager limit is the app's (#152).
   **"Receive or clear"** on Dues (D-109, D-110: one sheet for a person or a bill with Record payment and Clear due)
   adds no right: Record payment and a bill's Clear due are what each bill already allowed (any role that may record a
-  payment, U-20). **A person's Clear due** (all their dues at once, in cash, online or written off as a loss) is for the
-  **owner and managers only** (app), as Complete all due (#150, Q36; D-110); a member's sheet for a person has Record
-  payment only. The rules check every bill's write as before (one transaction of ordinary settling / write-off
-  entries, each with its audit entry), so the owner/manager limit is the app's, like Complete all due's.
+  payment, U-20). **A person's Clear due** (all their dues at once, in cash, online or written off as a loss) is for
+  **everyone who may record a payment**, as a bill's (owner, D-115; it was owner / manager in D-110). The rules check
+  every bill's write as before (one transaction of ordinary settling / write-off entries, each with its audit entry).
+  Instead, **the owners are told**: every due change by anyone else (a payment, a clear, a write-off, Complete all due,
+  an added due added / changed / deleted, an advance adjusted, a bill edit or delete that changed a due) writes one
+  "Dues changes" notification to each owner (D-115; rules: `cashNoteOk`, type `due_change`). Complete all due on the
+  Wholesale page stays owner / manager (#150).
   **"＋ Add due"** on Dues (D-107: a due with no bill, such as an advance) is for everyone who may record
   a payment there; for the rules it is a new bill (the creator's own, `createdAt` = now) whose `addedDue`
   must have its shape, for the owner too. Changing or deleting one follows the bill edit and void rules.

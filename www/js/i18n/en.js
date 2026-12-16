@@ -1432,6 +1432,7 @@ export default {
     'ui.notify.update_cash_close': "Cash closed",
     'ui.notify.update_bills_due': "Bills due",
     'ui.notify.update_big_bill': "Big bills",
+    'ui.notify.update_due_change': "Dues changes",
     'ui.notify.big_bill': "Big bill at or above",
     'ui.notify.big_bill_switch': "Big bill",
     'ui.notify.big_bill_help': "A purchase, retail or wholesale bill saved at or above this amount, for the whole shop: the owners and the managers who see that kind's rates get a notification, not the person who made the bill. Once per bill. Each person can switch Big bills off for themselves.",

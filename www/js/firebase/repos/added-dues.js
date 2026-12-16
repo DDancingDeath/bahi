@@ -13,7 +13,8 @@ import { HISTORY_SPEC } from '../core/records.js';
 import { setAuditEntry } from './bill-fields.js';
 import { withCanonicalDue } from './bill-due.js';
 import { adjustUpdate } from '../../utils/added-dues.js';
-import { isActiveBill, sumMoney } from '../../utils/money.js';
+import { isActiveBill, readPayment, sumMoney } from '../../utils/money.js';
+import { notifyDueChange } from './notifications.js';
 
 /**
  * Saves a new added due (DUE-ADD). Needs a connection: refused offline by the caller. The document is
@@ -40,6 +41,8 @@ export async function createAddedDue(collKey, record, audit = null) {
     if (created) {
         noteStockWrite(collKey, null, saved);
         noteMonthWrite(collKey, null, saved);
+        // Dues changes (D-115): the owners hear of a due added by someone else
+        notifyDueChange({ eventId: `due-add-${record.id}`, action: 'added', kind: collKey, party: record.customerName, amount: Number(record.total) || 0, billId: String(record.id) });
     }
     noteLocalRecordWrite(collKey, String(record.id), saved);
     return saved;
@@ -84,7 +87,13 @@ export async function adjustAdvance(purchase, advances, entry, audit = null) {
         return { purchase: pUpdate, advances: aUpdates, before: data };
     });
     if (!written) return null;
-    noteLocalRecordWrite('purchases', String(purchase.id), { ...written.before[0], ...written.purchase });
+    const after = { ...written.before[0], ...written.purchase };
+    noteLocalRecordWrite('purchases', String(purchase.id), after);
+    // Dues changes (D-115): one notification for the adjustment
+    notifyDueChange({
+        eventId: `due-adj-${entry.id}`, action: 'adjusted', kind: 'purchases', party: after.customerName, amount: total,
+        left: readPayment(after).due, billId: String(purchase.id), billNo: after.billNumber || ''
+    });
     advances.forEach((a, i) => noteLocalRecordWrite('retailSales', String(a.id), { ...written.before[i + 1], ...written.advances[i] }));
     return written;
 }

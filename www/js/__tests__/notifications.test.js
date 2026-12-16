@@ -88,7 +88,7 @@ describe('notification text', () => {
     });
 
     test('per-kind switches: unset = on, role changes always on, other types always shown', () => {
-        expect(UPDATE_KINDS).toEqual(['rate', 'item', 'cashOpen', 'cashClose', 'billsDue', 'bigBill', 'role']);
+        expect(UPDATE_KINDS).toEqual(['rate', 'item', 'cashOpen', 'cashClose', 'billsDue', 'bigBill', 'dueChange', 'role']);
         expect(notificationKind({ type: 'big_bill' })).toBe('bigBill');
         expect(wantsUpdate({ type: 'big_bill' }, { bigBill: false })).toBe(false);
         expect(['owner', 'manager', 'staff'].map(r => updateKindsFor(r).bigBill)).toEqual([true, true, false]);

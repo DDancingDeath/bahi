@@ -412,7 +412,8 @@ export const PhoneNotify = {
             const d = describeNotification(n);
             const one = d.target;
             const route = one?.tab === 'day-cash' ? 'cash' : one?.tab === 'recurring' && one.billId ? `recurring:${one.billId}`
-                : one?.bill ? `bill:${one.bill.kind}:${one.bill.id}` : 'bell';
+                : one?.bill ? `bill:${one.bill.kind}:${one.bill.id}`
+                    : one?.tab === 'due' && one.filter ? `dues:${one.filter}:${encodeURIComponent(one.party || '').slice(0, 180)}` : 'bell';
             const own = n.id ? { id: bellNotifyId(n.id), tag: bellTag(n.id) } : { id: NOTIFY_IDS.bell, tag: 'happa-bell' };
             notes.push({ ...own, title: name, body: text(d), route });
         });
@@ -449,11 +450,23 @@ export const PhoneNotify = {
         }
     },
 
+    /** A Dues change (D-115): Dues on that party (its list), or Dues when the name can't be read. */
+    openDues(filter, encoded) {
+        let party = '';
+        try { party = decodeURIComponent(encoded || ''); } catch (_) { party = ''; }
+        const app = window.app;
+        Promise.resolve(app.nav.showTab('due')).then(() => {
+            if (party) app.outstanding?.showParty?.(filter, party);
+            else app.outstanding?.filterDue?.(filter);
+        }).catch(e => console.warn('Opening Dues failed:', e?.message || e));
+    },
+
     /** A tap on a notification (or the browser's message about one): the page it is about. */
     route(r) {
         const bill = /^recurring:([\w-]{1,60})$/.exec(String(r || ''));
         const big = /^bill:(purchase|retail|wholesale):([\w-]{1,60})$/.exec(String(r || ''));
-        const page = ROUTES.has(r) || bill || big ? r : null;
+        const dues = /^dues:(purchase|sale):([^\s]{0,200})$/.exec(String(r || ''));
+        const page = ROUTES.has(r) || bill || big || dues ? r : null;
         if (!page) return;
         if (!this.uid || !window.app?.nav) {
             this.pendingRoute = page;
@@ -470,6 +483,7 @@ export const PhoneNotify = {
         else if (page === 'backup') app.day?.openBackupCheck?.();
         else if (bill) Promise.resolve(app.nav.showTab('recurring')).then(() => app.recurring?.focus?.(bill[1]));
         else if (big) Promise.resolve(app.nav.showTab('history')).then(() => app.history?.viewBill?.(`id:${big[2]}`, big[1]));
+        else if (dues) this.openDues(dues[1], dues[2]);
     },
 
     // ---------- Settings › Notifications ----------

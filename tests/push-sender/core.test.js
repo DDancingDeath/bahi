@@ -38,6 +38,20 @@ describe('push text matches the bell', () => {
         { type: 'bills_due', billId: 'b1', itemName: '', stage: 'overdue', days: 0, amount: 3700, changedBy: 'Ram' },
         { type: 'big_bill', billId: 'b2', kind: 'purchases', billNo: 'P20261210-001', party: 'Ramesh', amount: 125000.4, changedBy: 'Sita' },
         { type: 'big_bill', billId: 'b2', kind: 'retailSales', billNo: '', party: '', amount: 50000, changedBy: '' },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'retailSales', amount: 2000.5, action: 'paid', left: 500, method: 'cash' },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'retailSales', amount: 2000.5, action: 'paid', left: 0, method: 'online', count: 3 },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'purchases', amount: 2000.5, action: 'paid', left: 10, method: 'split' },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'wholesaleSales', amount: 2000.5, action: 'cleared', method: 'cash', count: 4 },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'retailSales', amount: 2000.5, action: 'written_off', count: 2 },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'purchases', amount: 2000.5, action: 'added' },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'retailSales', amount: 2000.5, action: 'added' },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'retailSales', amount: 2000.5, action: 'edited', before: 1500 },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'retailSales', amount: 2000.5, action: 'deleted' },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'purchases', amount: 2000.5, action: 'adjusted', left: 300 },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'purchases', amount: 2000.5, action: 'bill_edited', before: 2500, billNo: 'P1' },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'retailSales', amount: 2000.5, action: 'bill_deleted', billNo: '' },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'retailSales', amount: 2000.5, action: 'mystery' },
+        { type: 'due_change', changedBy: '', party: '', kind: 'retailSales', amount: 10, action: 'paid' },
         { type: 'stale_outbox', message: 'Writes not sent', messageHi: 'नहीं भेजा', byName: 'Ram' },
         { type: 'mystery' }
     ];
@@ -50,6 +64,14 @@ describe('push text matches the bell', () => {
     test('decoded REST values give the same text', () => {
         const back = notif('x', rate).data;
         expect(PushCore.pushText(back, 'en')).toBe(PushCore.pushText(rate, 'en'));
+    });
+
+    test('Dues changes (D-115): their own switch; a tap opens Dues on that party', () => {
+        const on = { on: true, token: 't' };
+        expect(PushCore.wants({ ...on, kinds: { bigBill: false } }, 'due_change')).toBe(true);
+        expect(PushCore.wants({ ...on, kinds: { dueChange: false } }, 'due_change')).toBe(false);
+        expect(PushCore.routeOf({ type: 'due_change', kind: 'purchases', party: 'Ram & Sons' })).toBe('dues:purchase:Ram%20%26%20Sons');
+        expect(PushCore.routeOf({ type: 'due_change', kind: 'wholesaleSales', party: '' })).toBe('dues:sale:');
     });
 
     test('rupees as formatRate writes them', () => {

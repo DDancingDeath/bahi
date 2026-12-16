@@ -5915,6 +5915,13 @@
     ],
     [
       "collection",
+      "dev_users"
+    ],
+    [
+      "get"
+    ],
+    [
+      "collection",
       "dev_itemFrequency"
     ],
     [
@@ -6082,8 +6089,40 @@
       }
     ],
     [
+      "collection",
+      "dev_settings"
+    ],
+    [
+      "doc",
+      "team"
+    ],
+    [
+      "get"
+    ],
+    [
       "tx.get",
       "ref(dev_stockCheckpoints/current)"
+    ],
+    [
+      "collection",
+      "dev_settings"
+    ],
+    [
+      "doc",
+      "team"
+    ],
+    [
+      "set",
+      {
+        "people": {},
+        "updatedAt": "SERVER_TIME"
+      },
+      {
+        "mergeFields": [
+          "people",
+          "updatedAt"
+        ]
+      }
     ],
     [
       "tx.set",

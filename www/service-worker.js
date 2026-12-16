@@ -260,6 +260,7 @@ const STATIC_ASSETS = [
     '/js/utils/number-check-flags.js',
     '/js/utils/notification-format.js',
     '/js/utils/big-bill.js',
+    '/js/utils/due-change.js',
     '/js/utils/notify-test.js',
     '/js/utils/phone-reminders.js',
     '/js/utils/push-device.js',

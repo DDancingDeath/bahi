@@ -4062,6 +4062,28 @@ function defineSuite(prefix) {
         await assertFails(sendAs('pending1', bigNote('pending1', 'owner2', { eventKey: 'bb-pending' })));
     });
 
+    t('notifications: dues changes (D-115): anyone to the owners about a due change, never to themselves; once', async () => {
+        const dueNote = (actor, recipient, extra = {}) => ({
+            type: 'due_change', action: 'paid', kind: 'retailSales', party: 'Ramesh Kumar', amount: 2000, left: 500, method: 'cash',
+            count: 2, billId: 'r1', billNo: 'S20261216-001', date: '2026-12-16',
+            changedBy: 'Ravi', changedByUserId: actor, read: false, timestamp: serverTimestamp(), userId: recipient,
+            eventKey: `due-pay1-${actor}`, ...extra });
+        for (const actor of ['staff1', 'manager1', 'legacyOwner']) {
+            await assertSucceeds(sendAs(actor, dueNote(actor, 'owner2')));
+            await assertSucceeds(sendAs(actor, dueNote(actor, 'owner2', { eventKey: `w-${actor}`, action: 'bill_edited', before: 900, kind: 'purchases', method: 'online' })));
+            await assertFails(sendAs(actor, dueNote(actor, 'staff1', { eventKey: `s-${actor}` })));
+            await assertFails(sendAs(actor, dueNote(actor, actor, { eventKey: `self-${actor}` })));
+            await assertFails(sendAs(actor, dueNote(actor, 'owner2', { eventKey: `m-${actor}`, message: 'Call 98000' })));
+            await assertFails(sendAs(actor, dueNote(actor, 'owner2', { eventKey: `k-${actor}`, kind: 'users' })));
+            await assertFails(sendAs(actor, dueNote(actor, 'owner2', { eventKey: `a-${actor}`, amount: 'lots' })));
+            await assertFails(sendAs(actor, dueNote('owner2', 'owner2', { eventKey: `f-${actor}` })));
+            await assertFails(sendAs(actor, dueNote(actor, 'owner2', { eventKey: `p-${actor}`, pushed: true })));
+        }
+        // a second write of the same notification is refused (an update): one per action
+        await assertFails(sendAs('legacyOwner', dueNote('staff1', 'owner2', { changedByUserId: 'legacyOwner' })));
+        await assertFails(sendAs('pending1', dueNote('pending1', 'owner2', { eventKey: 'due-pending' })));
+    });
+
     t('settings/app.bigBill (D-087): the owner only', async () => {
         const big = { bigBill: { on: true, amount: 10000, managers: true }, bigBillUpdatedAt: 1 };
         await assertSucceeds(as('legacyOwner').collection(`${prefix}settings`).doc('app').set(big, { merge: true }));

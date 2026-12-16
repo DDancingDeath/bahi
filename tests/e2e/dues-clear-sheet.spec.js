@@ -153,22 +153,28 @@ test('a person\'s Clear due settles all their dues in one go; a bill\'s sheet cl
     expect(problems.pageErrors).toEqual([]);
 });
 
-test('a member gets Record payment only on a person, and both tabs on a bill', async ({ page, problems }, testInfo) => {
+test('a member clears a whole person (D-115: everyone may) and each owner gets one "Dues changes" notification', async ({ page, problems }, testInfo) => {
     test.setTimeout(180000);
     const name = `E2E Member ${testInfo.project.name} ${Date.now()}`;
     await login(page, 'staff');
     await creditSale(page, name);
+    await creditSale(page, name);
     await openPartySheet(page, name);
-    await expect(page.locator('#modalMessage [data-clear-choice]')).toHaveCount(0);
-    await expect(page.locator('#modalMessage #ppAmount')).toBeVisible();
-    await expect(page.locator('#modalMessage input[name="clearMethod"]')).toHaveCount(0);
-    await attach(page, testInfo, 'member-party-sheet');
-    await page.click('#modalCancel');
-    // The bill's sheet keeps Clear due for every role (as before)
-    const [bill] = await docsOf(name);
-    await openBillSheet(page, bill.id);
     await expect(page.locator('#modalMessage [data-clear-choice]')).toHaveText(['Record payment', 'Clear due']);
-    await page.click('#modalCancel');
-
+    await page.click('#modalMessage [data-clear-choice="clear"]');
+    await page.check('#modalMessage input[name="clearMethod"][value="cash"]');
+    await expect(page.locator('#modalConfirm')).toHaveText('Clear ₹720');
+    await attach(page, testInfo, 'member-party-clear-due');
+    await page.click('#modalConfirm');
+    await expectToast(page, /2 dues cleared: ₹720/, 30000);
+    const users = await listDocs('dev_users');
+    const me = users.find(u => u.email === 'staff@e2e.local');
+    const owners = users.filter(u => u.role === 'owner').map(u => u._id);
+    await expect.poll(async () => (await listDocs('dev_notifications'))
+        .filter(n => n.type === 'due_change' && n.party === name).map(n => [n.userId, n.action, n.amount, n.count, n.method]).sort(),
+    { timeout: 30000 }).toEqual(owners.map(o => [o, 'cleared', 720, 2, 'cash']).sort());
+    const notes = (await listDocs('dev_notifications')).filter(n => n.type === 'due_change' && n.party === name);
+    expect(new Set(notes.map(n => n.eventKey)).size).toBe(1);
+    if (me) expect(notes.every(n => n.userId !== me._id && n.changedByUserId === me._id)).toBe(true);
     expect(problems.pageErrors).toEqual([]);
 });

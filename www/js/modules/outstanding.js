@@ -821,11 +821,12 @@ export class OutstandingManager {
             if (clear) entry.settlesDue = true;
             run = tip.start('PaymentRecord', { flags: { billType, clear: !!clear, split: split.cash > 0 && split.online > 0 } });
             this.lastPaymentTip = null;
-            sent = { key, billType, billId: transaction.id, entryId: entry.id, total: split.total, dueBefore: outstanding, clear, online: split.online };
+            sent = { key, billType, billId: transaction.id, entryId: entry.id, total: split.total, dueBefore: outstanding, clear, cash: split.cash, online: split.online };
             const audit = this.paymentAudit(transaction, billType, split);
             const written = await this.applyPaymentTransaction(billType, transaction, { cash: split.cash, online: split.online }, entry, { clear, audit });
             settlePaymentIntent(key);
             Object.assign(transaction, written);
+            this.notifyPayment(sent, transaction);
             track('payment.record');
             try {
                 const info = this.lastPaymentTip || {};
@@ -941,10 +942,46 @@ export class OutstandingManager {
         return false;
     }
 
+    /**
+     * Dues changes (D-115): tells the owners (never the doer) about a due change, in the background.
+     * @param {Object} change - repos/notifications.js notifyDueChange
+     */
+    static notifyDue(change) {
+        try {
+            const sent = FirebaseService.notifyDueChange?.(change);
+            if (sent && typeof sent.catch === 'function') sent.catch(e => console.warn('Dues change notification failed:', e?.message || e));
+        } catch (e) {
+            console.warn('Dues change notification failed:', e?.message || e);
+        }
+    }
+
+    /** 'cash' | 'online' | 'split' of the cash and online parts of a payment. */
+    static methodOf(cash, online) {
+        if (cash > 0 && online > 0) return 'split';
+        return cash > 0 ? 'cash' : 'online';
+    }
+
+    /** A bill's payment or cash / online clear (recorded): its Dues change, with what is still due. */
+    static notifyPayment(sent, bill) {
+        this.notifyDue({
+            eventId: `due-${sent.entryId}`,
+            action: sent.clear ? 'cleared' : 'paid',
+            kind: COLLECTION_BY_TYPE[sent.billType] || 'wholesaleSales',
+            party: bill.customerName,
+            amount: sent.total,
+            left: readPayment(bill).due,
+            method: this.methodOf(sent.cash, sent.online),
+            billId: String(bill.id),
+            billNo: bill.billNumber || ''
+        });
+    }
+
     /** The payment whose answer was lost is on the bill: recorded once (with its audit entry). */
     static paymentFoundRecorded(sent, server) {
         settlePaymentIntent(sent.key);
         if (server) this.takeServerPayment(sent.billType, sent.billId, server);
+        const bill = this.findBill(sent.billType, sent.billId);
+        if (bill) this.notifyPayment(sent, bill);
         this.refreshAfterPayment();
         UIManager.showToast(this.recordedText(sent));
         UIManager.hapticFeedback('light');
@@ -1169,16 +1206,11 @@ export class OutstandingManager {
     }
 
     /**
-     * Clear due for a person (all their dues at once) is for the owner and managers, as Complete all due (#150, Q36;
-     * D-110); a bill's Clear due and Record payment stay with every role that may record a payment (U-20).
+     * The Receive or clear sheet's tabs (D-110): Record payment | Clear due, for a bill or a person, for every role that
+     * may record a payment (U-20; D-115: the owners hear of each change).
      */
-    static canClearParty() {
-        return ['owner', 'manager'].includes(AppState.userRole);
-    }
-
-    /** The Receive or clear sheet's tabs (D-110): Record payment | Clear due (a person's Clear due: owner / manager). */
-    static clearChoices(scope) {
-        return ['receive', ...(scope.kind === 'bill' || this.canClearParty() ? ['clear'] : [])];
+    static clearChoices() {
+        return ['receive', 'clear'];
     }
 
     /** Σ of the dues a write-off of this sheet takes off (DUE-WRITEOFF-ALL). */
@@ -1435,10 +1467,6 @@ export class OutstandingManager {
             if (!this.markClearedValidate()) return false;
             const method = this.clearMethodPicked();
             if (!this.clearMethods(scope).includes(method)) return false;
-            if (scope.kind === 'party' && !this.canClearParty()) {
-                UIManager.showToast(t('msg.common.access_denied'), 'error');
-                return false;
-            }
             if (method === 'writeOff') {
                 const reason = (document.getElementById('writeOffReason')?.value || '').trim() || t('ui.outstanding.write_off_default_reason');
                 return scope.kind === 'bill' ? this.confirmWriteOff(scope.billType, scope.bill, reason) : this.writeOffParty(scope.offBills, reason);
@@ -1495,9 +1523,10 @@ export class OutstandingManager {
 
     static async _clearParty(billType, name, chosen, method) {
         const bills = chosen.map(x => x.bill);
+        const ids = this.clearEntryIds(name, method, bills);
         let result;
         try {
-            result = await this.settleAllDues(billType, bills, method, chosen.map(x => x.due), this.clearEntryIds(name, method, bills), { name });
+            result = await this.settleAllDues(billType, bills, method, chosen.map(x => x.due), ids, { name });
         } catch (error) {
             console.error('Mark as cleared for a party failed:', error);
             // A definite refusal forgets the ids; any other error may have reached the server: a retry reuses them
@@ -1512,6 +1541,9 @@ export class OutstandingManager {
         this.pendingClear = null;
         const { settled, total } = result;
         settled.forEach(s => Object.assign(s.bill, s.fields));
+        if (settled.length) {
+            this.notifyDue({ eventId: `due-${ids[0]}`, action: 'cleared', kind: COLLECTION_BY_TYPE[billType] || 'wholesaleSales', party: name, amount: total, method, count: settled.length });
+        }
         UIManager.showToast(settled.length ? tn('msg.outstanding.party_cleared', settled.length, { total: paiseText(total) }) : t('msg.wholesale.complete_all_due_already'));
         if (settled.length) UIManager.hapticFeedback('light');
         try {
@@ -1539,6 +1571,7 @@ export class OutstandingManager {
 
     static async _writeOffParty(items, reason) {
         const { written, total, error } = await this.writeOffBills(items, reason);
+        if (written.length) this.notifyWriteOff(written, total);
         try {
             this.refreshAfterPayment();
         } catch (e) {
@@ -1620,10 +1653,30 @@ export class OutstandingManager {
         return ok === true;
     }
 
+    /** Written off (one bill or a person's dues at once): one Dues change for the owners. */
+    static notifyWriteOff(written, total) {
+        const first = written[0];
+        const entries = Array.isArray(first?.fields?.payments) ? first.fields.payments : [];
+        const id = entries.length ? entries[entries.length - 1]?.id : null;
+        if (!id) return;
+        const one = written.length === 1;
+        this.notifyDue({
+            eventId: `due-wo-${id}`,
+            action: 'written_off',
+            kind: COLLECTION_BY_TYPE[first.billType] || 'wholesaleSales',
+            party: first.bill?.customerName,
+            amount: total,
+            count: written.length,
+            ...(one ? { billId: String(first.bill?.id || ''), billNo: first.bill?.billNumber || '' } : {})
+        });
+    }
+
     static async _writeOff(transactionType, transaction, reason) {
         try {
             const written = await this.applyWriteOffTransaction(transactionType, transaction, reason);
             Object.assign(transaction, written);
+            const entry = Array.isArray(written?.payments) ? written.payments[written.payments.length - 1] : null;
+            if (entry?.kind === 'writeOff') this.notifyWriteOff([{ billType: transactionType, bill: transaction, amount: entry.amount, fields: written }], entry.amount);
             this.refreshAfterPayment();
             UIManager.hapticFeedback('light');
             UIManager.showToast(t('msg.outstanding.due_written_off'));
@@ -2008,6 +2061,18 @@ export class OutstandingManager {
         settlePaymentIntent(key);
         const { settled } = result;
         settled.forEach(s => Object.assign(s.bill, s.fields));
+        if (settled.length) {
+            this.notifyDue({
+                eventId: `due-${entryIds[0]}`,
+                action: 'paid',
+                kind: COLLECTION_BY_TYPE[billType] || 'wholesaleSales',
+                party: name,
+                amount: result.total,
+                left: partyDues(this.partyPayList(billType), partyNameKey(name), partyNameKey).total,
+                method,
+                count: settled.length
+            });
+        }
         UIManager.showToast(tn('msg.outstanding.party_pay_done', settled.length, { total: paiseText(result.total) }));
         UIManager.hapticFeedback('light');
         try {
