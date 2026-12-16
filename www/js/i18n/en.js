@@ -1287,6 +1287,8 @@ export default {
     'ui.outstanding.group_recent': "Recent",
     'ui.outstanding.group_small': "Small",
     'ui.outstanding.groups_label': "Dues by age",
+    'ui.outstanding.filter_age': "Age",
+    'ui.outstanding.clear_filters': "Clear filters",
     'ui.outstanding.long_overdue': "Over 90 days",
     'ui.outstanding.party_overdue': "{amount} overdue",
     'ui.outstanding.overdue_total': "Overdue (> 30 days)",

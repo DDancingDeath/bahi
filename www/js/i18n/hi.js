@@ -1287,6 +1287,8 @@ export default {
     'ui.outstanding.group_recent': "हाल का",
     'ui.outstanding.group_small': "छोटा",
     'ui.outstanding.groups_label': "बकाया, कितना पुराना",
+    'ui.outstanding.filter_age': "कितना पुराना",
+    'ui.outstanding.clear_filters': "छाँटना हटाएँ",
     'ui.outstanding.long_overdue': "90 दिन से पुराना",
     'ui.outstanding.party_overdue': "{amount} समय निकला",
     'ui.outstanding.overdue_total': "समय निकला बकाया (30 दिन से ज़्यादा)",

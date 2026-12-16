@@ -1,5 +1,5 @@
 /**
- * Dues groups (D-114): the chips under the control row count the parties of each group (by their oldest due:
+ * Dues groups (D-114): Type and Age sit behind the Filters button (closed at first, as on History); the chips under the control row count the parties of each group (by their oldest due:
  * Recent, 1–3 months, Long pending; Small = under ₹500 in all), a chip filters the parties and bills and the
  * hero shows that group's total under its name, and Settings › Aadhat › Dues by age moves the boundaries.
  * DUES_SHOTS=<dir> keeps phone-width screenshots (light and dark, and the settings boxes).
@@ -54,6 +54,17 @@ test('dues groups: chips count, filter and total the parties by their oldest due
         await expect(row(names.small).locator('.due-small-tag')).toHaveText('Small');
         await expect(row(names.long).locator('.aging-oldest')).toHaveClass(/tone-neg/);
 
+        // Type and Age are behind the Filters button, closed at first (as History and Expenses)
+        const filterBtn = page.locator('#dueFilterBtn');
+        await expect(page.locator('#dueFilters')).toBeHidden();
+        await expect(filterBtn).toHaveAttribute('aria-expanded', 'false');
+        await expect(page.locator('#dueFilterCount')).toBeHidden();
+        await shot(page, 'dues-filters-collapsed');
+        await filterBtn.click();
+        await expect(filterBtn).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.locator('#dueFilters')).toBeVisible();
+        await expect(page.locator('#dueKindField')).toBeVisible();
+
         // Each chip's count is the parties of its group in the whole list
         const chips = page.locator('#dueGroups .chip');
         await expect(chips).toHaveText([/^All \d+$/, /^Long pending \d+$/, /^1–3 months \d+$/, /^Recent \d+$/, /^Small \d+$/]);
@@ -73,6 +84,11 @@ test('dues groups: chips count, filter and total the parties by their oldest due
         await page.locator('#dueGroups [data-due-group="long"]').click();
         await expect(page.locator('#dueGroups [data-due-group="long"]')).toHaveAttribute('aria-pressed', 'true');
         await expect(page.locator('#dueAgingTitle')).toHaveText('Long pending');
+        // The Filters button shows that one filter is on, as History's does
+        await expect(page.locator('#dueFilterCount')).toHaveText('1');
+        await expect(filterBtn).toHaveAttribute('aria-label', 'Filters (1 on)');
+        await expect(page.locator('#dueFiltersClear')).toBeVisible();
+        await shot(page, 'dues-filters-open', page.locator('#dueFilters'));
         await expect(row(names.long)).toHaveCount(1);
         await expect(row(names.recent)).toHaveCount(0);
         const sums = await page.evaluate(() => ({
@@ -91,8 +107,13 @@ test('dues groups: chips count, filter and total the parties by their oldest due
         await page.fill('#outstandingSearchInput', names.small);
         await expect(row(names.small)).toBeVisible();
         await page.click('#outstandingSearchClear');
-        await page.locator('#dueGroups [data-due-group="all"]').click();
+        // Clear filters: Age back to All, the badge goes
+        await page.locator('#dueFiltersClear').click();
+        await expect(page.locator('#dueGroups [data-due-group="all"]')).toHaveAttribute('aria-pressed', 'true');
         await expect(page.locator('#dueAgingTitle')).toHaveText(/to receive, by age/i);
+        await expect(page.locator('#dueFilterCount')).toBeHidden();
+        await expect(page.locator('#dueFiltersClear')).toBeHidden();
+        await expect(row(names.recent)).toHaveCount(1);
 
         await page.emulateMedia({ colorScheme: 'dark' });
         await shot(page, 'dues-groups-dark', page.locator('#dueGroups'));

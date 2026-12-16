@@ -45,10 +45,10 @@ const STEPS = [
     { name: 'Wholesale › Sale', route: 'wholesale-sales', page: 'wholesale-sales', roles: OM, expect: '#salesEntrySection' },
     // Wholesale has no History / Outstanding tabs of its own (F14): its links open the global pages with Wholesale picked
     { name: 'Wholesale › Wholesale bills', route: 'wholesale-sales', page: 'history', act: "document.querySelector('#wholesale-sales .ws-links [data-onclick*=\"wholesale-history\"]').click()", timers: 150, roles: OM, expect: '#history .filter-sale.active', hidden: ['#history .filter-purchase.active'] },
-    { name: 'Wholesale › Wholesale dues', route: 'wholesale-sales', page: 'due', act: "document.querySelector('#wholesale-sales .ws-links [data-onclick*=\"wholesale-outstanding\"]').click()", timers: 150, roles: OM, expect: '#dueSaleKinds [data-due-kind="wholesale"].active' },
+    { name: 'Wholesale › Wholesale dues', route: 'wholesale-sales', page: 'due', act: "document.querySelector('#wholesale-sales .ws-links [data-onclick*=\"wholesale-outstanding\"]').click()", timers: 150, roles: OM, expect: '#dueFilterCount:not([hidden])', attached: '#dueSaleKinds [data-due-kind="wholesale"].active' },
     // NEW-01: the links' Wholesale filter is for that visit only; the tab bar opens the pages as usual
     { name: 'History from the tab bar after Wholesale bills', route: 'history', page: 'history', roles: OM, expect: '#history .filter-purchase.active', hidden: ['#history .filter-sale.active'] },
-    { name: 'Outstanding from the tab bar after Wholesale dues', route: 'due', page: 'due', roles: OM, expect: '#dueSaleKinds [data-due-kind="sale"].active', hidden: ['#dueSaleKinds [data-due-kind="wholesale"].active'] },
+    { name: 'Outstanding from the tab bar after Wholesale dues', route: 'due', page: 'due', roles: OM, expect: '#dueFilterBtn', attached: '#dueSaleKinds [data-due-kind="sale"].active', hidden: ['#dueFilterCount:not([hidden])'] },
     { name: 'Expenses › Business', route: 'expenses', page: 'expenses', roles: A, expect: '#businessExpenseSection' },
     // Off for managers and members until the owner turns it on (#98)
     { name: 'Expenses › Personal', route: 'expenses', page: 'expenses', act: "window.app.expenses.filterExpenseTab('personal')", roles: O, expect: '#personalExpenseSection' },
@@ -66,7 +66,7 @@ const STEPS = [
     { name: 'Stock › Not selling and Adjustment stay closed', route: 'stock', page: 'stock', act: "(window.app.stock.filterTab('dead'), window.app.stock.filterTab('adjustment'))", roles: M, expect: '#currentStockSection', hidden: ['#deadStockSection', '#stockAdjustmentSection', '#deadStockTabBtn'] },
     { name: 'Outstanding › Purchase', route: 'due', page: 'due', act: "window.app.outstanding.filterDue('purchase', { target: document.querySelector('#due .filter-purchase') })", roles: A, expect: '#due .filter-purchase.active' },
     { name: 'Outstanding › Sale', route: 'due', page: 'due', act: "window.app.outstanding.filterDue('sale', { target: document.querySelector('#due .filter-sale') })", roles: A, expect: '#due .filter-sale.active' },
-    { name: 'Outstanding › Wholesale', route: 'wholesale-outstanding', page: 'due', roles: OM, expect: '#dueSaleKinds [data-due-kind="wholesale"].active' },
+    { name: 'Outstanding › Wholesale', route: 'wholesale-outstanding', page: 'due', roles: OM, expect: '#dueFilterCount:not([hidden])', attached: '#dueSaleKinds [data-due-kind="wholesale"].active' },
     { name: 'Money › Profit', route: 'money-profit', page: 'money', roles: OM, expect: '#moneyProfit' },
     // In & out (D-096): Money in − out, the day chart and Sales & purchases; money-cash opens its Money in and out, which links to Today › Cash (F62)
     { name: 'Money › In & out', route: 'money-inout', page: 'money', roles: OM, expect: '#moneyInOut:not([hidden]) #moneyNetCash' },
@@ -262,6 +262,8 @@ for (const role of A) {
                         await expect.poll(() => activeTab(page), { message: `${s.name} shows #${s.page}` }).toBe(s.page);
                     }
                     if (s.expect) await expect(page.locator(s.expect).first(), `${s.name} shows ${s.expect}`).toBeVisible();
+                    // In the page but behind a closed panel (Dues' Filters: Type)
+                    if (s.attached) await expect(page.locator(s.attached).first(), `${s.name} has ${s.attached}`).toBeAttached();
                     for (const sel of s.hidden || []) await expect(page.locator(sel), `${s.name} keeps ${sel} hidden`).toBeHidden();
                     if (s.overlay) await expect(page.locator(s.overlay)).toBeVisible();
                     if (!(await settle(page, s.settle))) all.stuck.push(s.name);
