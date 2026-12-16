@@ -182,7 +182,7 @@ export function duePaymentsIn(bills, sessions, range) {
             if (seen.has(id)) return;
             seen.add(id);
             add(type === 'purchase' ? 'paid' : 'received', x.cash, x.online);
-            if (type !== 'purchase' && !isOpening(bill)) out.writtenOffReceivable += x.writeOff;
+            if (type !== 'purchase') out.writtenOffReceivable += x.writeOff;
         });
     }));
     (sessions || []).forEach(s => (s.duePayments || []).forEach((leg, i) => {

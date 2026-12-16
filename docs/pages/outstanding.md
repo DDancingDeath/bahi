@@ -40,7 +40,7 @@ bill with its total, what was received and its due) at the top, then two tabs:
     added on Dues) at once; for a bill, that bill (DUE-WRITEOFF-ALL). Its reason shows only for it, filled in as "Not
     paid for a long time": change it or leave it (emptied, it is kept). Each due gets its own write-off on its bill:
     the person leaves Dues, their statement keeps each due as written off, and Money counts them under Dues written
-    off, a loss that lowers the profit (M5; an old-app opening written off is not counted there, as before). If they
+    off, a loss that lowers the profit (M5), an old-app opening's too. If they
     cannot all be saved at once (more than 200 dues), the message says how many were written off: do it again for the
     rest.
 

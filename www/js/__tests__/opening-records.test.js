@@ -132,7 +132,7 @@ describe('one shared rule: isOpeningRecord / activityBills', () => {
         expect(checks.find(c => c.id === 'AC4')).toMatchObject({ problems: 0, checked: 0 });
     });
 
-    test('money paid on an opening due counts on its day; its write-off is not a bad debt', () => {
+    test('money paid on an opening due counts on its day; its write-off is a loss too (D-118)', () => {
         const paidAt = new Date(2026, 9, 25, 12).getTime();
         const bill = partyAOpening({
             payment: { cash: 1000, online: 0, due: 0, total: 1000, writtenOff: 249000 }, cleared: true,
@@ -140,6 +140,6 @@ describe('one shared rule: isOpeningRecord / activityBills', () => {
         });
         const t = sumDueEvents(dueEvents({ bills: { retail: [bill] }, from: paidAt - 1, to: paidAt + 1 }));
         expect(t.receivedCash).toBe(1000);
-        expect(t.writtenOffReceivable).toBe(0);
+        expect(t.writtenOffReceivable).toBe(249000);
     });
 });

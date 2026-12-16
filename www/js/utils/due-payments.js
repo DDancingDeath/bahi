@@ -14,7 +14,7 @@
  * @module utils/due-payments
  */
 
-import { activeBills, billIgnoredDiff, countsInFigures, isActiveBill, isOpeningBalance, outstandingDue, readPayment, round2 } from './money.js';
+import { activeBills, billIgnoredDiff, countsInFigures, isActiveBill, outstandingDue, readPayment, round2 } from './money.js';
 import { parseAnyBillDate } from './dates.js';
 
 /** Bill type → collection key. */
@@ -212,9 +212,7 @@ export function dueEvents({ bills = {}, sessions = [], from, to }) {
                 list.forEach(entry => { if (entry?.id) seen.add(String(entry.id)); });
                 return;
             }
-            // Money paid on an old-app due is real money on its day; writing it off is not a bad debt here.
-            // (A due added on Dues, D-107, is money the shop gave or owes: its write-off counts as one.)
-            const opening = isOpeningBalance(bill);
+            // Every write-off is a loss (D-116), an old-app opening's too; money paid on one is real money on its day
             const parts = billEntryParts(bill);
             list.forEach((entry, i) => {
                 const at = entryTime(entry);
@@ -223,7 +221,7 @@ export function dueEvents({ bills = {}, sessions = [], from, to }) {
                 if (seen.has(id)) return;
                 seen.add(id);
                 events.push({
-                    id, direction: directionFor(billType), ...parts[i], ...(opening ? { writeOff: 0 } : {}), at,
+                    id, direction: directionFor(billType), ...parts[i], at,
                     party: bill.customerName || bill.supplierName || '', billId: bill.id != null ? String(bill.id) : null,
                     billNo: String(bill.billNumber || bill.billNo || '')
                 });

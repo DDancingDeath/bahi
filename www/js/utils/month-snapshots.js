@@ -9,8 +9,8 @@
 
 import { itemSummary, partySummary, profitPerDay } from './business-metrics.js';
 
-/** 5: SAMPLE records left out (D-049); 4: profit adds back the labour cut from bills (D-038); 3: stock and cost of goods sold at the saved line amounts (#129). Older months are rebuilt once (outdatedOlderMonths). */
-export const SNAPSHOT_VERSION = 5;
+/** 6: an old-app opening's write-off counts in M5 (D-118); 5: SAMPLE records left out (D-049); 4: profit adds back the labour cut from bills (D-038); 3: stock and cost of goods sold at the saved line amounts (#129). Older months are rebuilt once (outdatedOlderMonths). */
+export const SNAPSHOT_VERSION = 6;
 /**
  * clientVersion (firebase/db.js) of the first app that knows dues added on Dues (D-107). An older app (rc27–rc30 APKs)
  * counted an added due as a sale or a purchase, so a snapshot it built since added dues exist (ADDED_DUES_SINCE) may

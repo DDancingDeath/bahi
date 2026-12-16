@@ -122,19 +122,19 @@ describe('DUE-WRITEOFF-ALL: Write off as loss for a person (D-109)', () => {
         expect(document.getElementById('dueAgingParties').textContent).toContain('Ravi');
         expect(document.getElementById('dueAgingParties').textContent).not.toContain('Sita');
 
-        // Money, against the oracle: M5 up and profit down by what was written off (an old-app opening written off
-        // is not a bad debt, as before); no money moved (drawer, M12); net worth down by every due written off
+        // Money, against the oracle: M5 up and profit down by every due written off, the old-app opening's too
+        // (D-118); no money moved (drawer, M12); net worth down by every due written off
         const after = O.withoutVoided(server());
         const [m0, m1] = [O.metrics(before), O.metrics(after)];
-        expect(m1.M5_badDebts - m0.M5_badDebts).toBe(1795);
-        expect(m0.M6_profit - m1.M6_profit).toBe(1795);
+        expect(m1.M5_badDebts - m0.M5_badDebts).toBe(1995);
+        expect(m0.M6_profit - m1.M6_profit).toBe(1995);
         expect([m1.M12_inCash, m1.M12_inOnline]).toEqual([m0.M12_inCash, m0.M12_inOnline]);
         expect(O.netWorth(before) - O.netWorth(after)).toBe(1995);
         const app = moneySummary({ ...JSON.parse(JSON.stringify(after)), sessions: [] }, { from: -Infinity, to: Infinity });
         // The app's Money (M5) is the oracle's; its profit needs a stock history, which this shop has not got
         expect(app.M5).toBe(m1.M5_badDebts);
         const events = sumDueEvents(dueEvents({ bills: { retail: after.retailSales, wholesale: after.wholesaleSales }, from: DAY(21).setHours(0), to: DAY(22).setHours(0) }));
-        expect(events).toMatchObject({ receivedCash: 0, receivedOnline: 0, writtenOffReceivable: 1795 });
+        expect(events).toMatchObject({ receivedCash: 0, receivedOnline: 0, writtenOffReceivable: 1995 });
         // Statements keep each due, written off (the party's bills carry their write-off entry)
         expect(after.retailSales.filter(b => b.customerName.trim() === 'Sita' || b.customerName === 'sita ').every(b => b.payments.at(-1).kind === 'writeOff')).toBe(true);
     });
