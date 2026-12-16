@@ -47,6 +47,9 @@ import {
     dueRows, filterBillsByBucket, groupDueParties, normalizeDueGroups, sortParties
 } from '../utils/aging.js';
 import { partyNameKey } from '../utils/parties.js';
+import { likelyDuplicatePair, partyEntries, partyPairKey } from '../utils/party-match.js';
+import { NOT_SAME_MAX, mergeSpellings, mergeStep } from '../utils/party-merge.js';
+import { PartyMergeSheet } from '../ui/party-merge-sheet.js';
 import { can, canOpenTab } from '../utils/role-access.js';
 import {
     buildReminderText, buildStatement, normalizePhone, whatsAppReminderUrl
@@ -398,6 +401,142 @@ export class OutstandingManager {
         return true;
     }
 
+    /** Merge into… and "Same person?" (D-119) are for the owner and managers (the rules allow them a name-only change on any bill). */
+    static canMergeParties() {
+        return ['owner', 'manager'].includes(AppState.userRole);
+    }
+
+    /**
+     * The parties of the list shown (Purchases, or Sales with All / Retail / Wholesale), settled ones too, each with
+     * its due on that list: the Merge into… picker's names.
+     * @returns {Array<{key: string, name: string, total: number}>}
+     */
+    static mergeListParties() {
+        const filter = this.dueFilter();
+        const lists = filter === 'purchase' ? [AppState.purchaseHistory]
+            : filter === 'retail' ? [AppState.retailSalesHistory]
+            : filter === 'wholesale' ? [AppState.salesHistory]
+            : [AppState.retailSalesHistory, ...(this.seesWholesale() ? [AppState.salesHistory] : [])];
+        return partyEntries(lists.flatMap(l => l || [])).map(e => ({ key: e.key, name: e.name, total: e.due }));
+    }
+
+    /** A party's ⋯ › Merge into… (D-119): pick the other name of the same person, then confirm. */
+    static async mergeParty(partyKey) {
+        if (!this.canMergeParties()) return false;
+        const parties = this.mergeListParties();
+        const from = parties.find(p => p.key === String(partyKey ?? ''));
+        if (!from) return false;
+        const to = await PartyMergeSheet.pick({ from, parties });
+        return to ? this.mergeParties(from, to) : false;
+    }
+
+    /** "Same person?" › Merge: which of the two names stays, then the same confirm as Merge into…. */
+    static async mergeSuggested(keyA, keyB) {
+        if (!this.canMergeParties()) return false;
+        const parties = this.mergeListParties();
+        const a = parties.find(p => p.key === keyA);
+        const b = parties.find(p => p.key === keyB);
+        if (!a || !b) return false;
+        const keep = await UIManager.showCustomModal(`<p>${Helpers.escapeHtml(t('ui.dues_merge.keep_which'))}</p>`, [
+            { text: t('ui.dues_merge.keep_name', { name: a.name }), value: a.key, class: 'btn btn-tonal btn-block' },
+            { text: t('ui.dues_merge.keep_name', { name: b.name }), value: b.key, class: 'btn btn-tonal btn-block' },
+            { text: t('ui.modals.cancel'), value: null, class: 'btn btn-ghost btn-block' }
+        ]);
+        if (keep === a.key) return this.mergeParties(b, a);
+        if (keep === b.key) return this.mergeParties(a, b);
+        return false;
+    }
+
+    /**
+     * "Same person?" › Not the same: the pair is never suggested again on this shop's phones (settings/app
+     * `notSameParties`); hidden here at once, also when offline (the write is sent later).
+     */
+    static notSameParty(keyA, keyB) {
+        if (!this.canMergeParties()) return;
+        const pair = partyPairKey(keyA, keyB);
+        PartyMergeSheet.dismiss(pair);
+        this.renderDue();
+        const stored = AppState.settings?.notSameParties || [];
+        if (stored.includes(pair) || stored.length >= NOT_SAME_MAX) return;
+        UIManager.showToast(t('msg.dues_merge.not_same_saved'));
+        Promise.resolve(FirebaseService.addNotSameParties(pair))
+            .catch(err => console.warn('Dues: "Not the same" not saved for every phone:', err?.code || err));
+    }
+
+    /**
+     * Merges party `from` into party `to` (D-119): finds every bill stored under `from`'s names on the server (open and
+     * settled, purchases and sales, dues added on Dues), asks "Move N bills (₹X) from A to B?" and renames them, a few
+     * per transaction, each as a name-only bill edit with its edit record and audit entry. Amounts never change. A
+     * partial failure says how many moved; trying again moves only the rest.
+     * @param {{key: string, name: string, total?: number}} from
+     * @param {{key: string, name: string}} to
+     * @returns {Promise<boolean>} true when every bill was moved
+     */
+    static async mergeParties(from, to) {
+        if (!this.canMergeParties() || !from?.key || !to?.key || from.key === to.key) return false;
+        if (Helpers.isBusy('party-merge')) return false;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            UIManager.showToast(t('msg.dues_merge.needs_internet'));
+            return false;
+        }
+        const loaded = [AppState.purchaseHistory, AppState.retailSalesHistory, AppState.salesHistory].flatMap(l => l || []);
+        let items;
+        try {
+            items = (await FirebaseService.findPartyBills(mergeSpellings(loaded, from.key, from.name)))
+                .filter(x => mergeStep(x.bill, from.key) === 'rename');
+        } catch (err) {
+            console.error('Dues: finding the bills to merge failed:', err);
+            UIManager.showToast(t(this.isOfflineError(err) || err?.code === 'offline' ? 'msg.dues_merge.needs_internet' : 'msg.dues_merge.failed'));
+            return false;
+        }
+        if (!items.length) {
+            UIManager.showToast(t('msg.dues_merge.nothing', { name: from.name }));
+            return false;
+        }
+        const esc = (v) => Helpers.escapeHtml(v);
+        const ask = `<p><strong>${esc(tn('msg.dues_merge.confirm', items.length, { amount: formatRupees(from.total || 0), from: from.name, to: to.name }))}</strong></p>`
+            + `<p>${esc(t('msg.dues_merge.confirm_note', { from: from.name, to: to.name }))}</p>`;
+        const ok = await UIManager.showModalWithHtml(ask, t('ui.dues_merge.title'), true, { confirmLabel: t('ui.dues_merge.confirm_btn') });
+        if (!ok) return false;
+        const done = await Helpers.runExclusive('party-merge', '[data-merge-party], [data-same-merge]', () => this._mergeParties(from, to, items));
+        return done === true;
+    }
+
+    static async _mergeParties(from, to, items) {
+        const audit = AuditService.entry(AuditService.ACTIONS.PARTY_MERGE, {
+            from: from.name, to: to.name, total: items.length, due: Number(from.total || 0)
+        });
+        const { renamed, error } = await FirebaseService.renamePartyBills(
+            items.map(x => ({ collKey: x.collKey, id: x.id })),
+            {
+                fromKey: from.key, toName: to.name, reason: t('ui.dues_merge.reason', { to: to.name }), audit,
+                notice: { from: from.name, due: Number(from.total || 0), kind: COLLECTION_BY_TYPE[this.dueFilter()] || 'retailSales' }
+            }
+        );
+        if (this.partyFilter?.key === from.key) this.partyFilter = { key: to.key, name: to.name };
+        try {
+            this.renderDue();
+        } catch (e) {
+            console.warn('Redraw after a merge failed:', e);
+        }
+        if (!error) {
+            UIManager.showToast(tn('msg.dues_merge.done', renamed.length, { from: from.name, to: to.name }), 'success');
+            UIManager.hapticFeedback('light');
+            return true;
+        }
+        console.error('Dues: merging names failed:', error);
+        if (renamed.length) {
+            UIManager.showToast(t('msg.dues_merge.partial', { done: renamed.length, all: items.length, left: items.length - renamed.length }), 'warning');
+        } else if (this.isOfflineError(error)) {
+            UIManager.showToast(t('msg.dues_merge.needs_internet'));
+        } else if (error?.code === 'permission-denied') {
+            UIManager.showToast(t('msg.dues_merge.refused'));
+        } else {
+            UIManager.showToast(t('msg.dues_merge.failed'));
+        }
+        return false;
+    }
+
     /** Selected aging bucket key (null = all) and party sort, kept while the tab is open. */
     static agingBucket = null;
     static agingSort = 'amount';
@@ -469,12 +608,17 @@ export class OutstandingManager {
         // One statement per party (ST-5): Statement opens the Party ledger when this role may open Statements
         const ledger = canOpenTab('statements', AppState.userRole, AppState.settings?.roleAccess);
         const groupOf = new Map(groupDueParties(aging.parties, groupCfg).parties.map(g => [g.key, g]));
+        // Merge into… and "Same person?" (D-119): owner and managers
+        const merge = this.canMergeParties();
+        const sameCardHtml = merge && !this.partyFilter
+            ? PartyMergeSheet.cardHtml(likelyDuplicatePair(aging.parties, PartyMergeSheet.notSame(AppState.settings?.notSameParties))) : '';
         const rows = parties.map(p => {
             const phone = normalizePhone(p.phone);
             const group = groupOf.get(p.key)?.group || dueGroupOf(p.oldestDays, groupCfg);
             const small = groupOf.get(p.key)?.small === true;
             const more = `${isPayable ? '' : `<button type="button" class="btn btn-sm btn-ghost aging-remind" data-onclick="outstanding.sendReminder('${attr(p.key)}')">${icon('wa', 'i-sm i-fill')}${tt('ui.outstanding.remind')}</button>`}
-                        <button type="button" class="btn btn-sm btn-ghost" data-onclick="outstanding.${ledger && p.key ? 'openLedger' : 'printStatement'}('${attr(p.key)}')">${icon('file', 'i-sm')}${tt('ui.outstanding.statement')}</button>`;
+                        <button type="button" class="btn btn-sm btn-ghost" data-onclick="outstanding.${ledger && p.key ? 'openLedger' : 'printStatement'}('${attr(p.key)}')">${icon('file', 'i-sm')}${tt('ui.outstanding.statement')}</button>${merge && p.key ? `
+                        <button type="button" class="btn btn-sm btn-ghost" data-merge-party data-onclick="outstanding.mergeParty('${attr(p.key)}')">${icon('users', 'i-sm')}${tt('ui.dues_merge.menu')}</button>` : ''}`;
             return `
             <div class="aging-party row aging-b${Number(p.bucket)} due-g-${esc(group)}" data-due-group="${esc(group)}"${small ? ' data-due-small' : ''}>
                 <span class="lead-icon aging-avatar" data-initials="${esc(initials(p.name))}" aria-hidden="true">${p.name ? '' : icon('user')}</span>
@@ -499,7 +643,7 @@ export class OutstandingManager {
         if (sortSelect) sortSelect.value = this.agingSort;
 
         el.innerHTML = `
-            <div>
+            <div>${sameCardHtml}
                 <section class="aging-hero" aria-labelledby="dueAgingTitle">
                     <div class="aging-head">
                         <p class="aging-title" id="dueAgingTitle">${tt(this.dueGroup && this.dueGroup !== 'all' ? DUE_GROUP_LABEL[this.dueGroup] || DUE_GROUP_LABEL.all : isPayable ? 'ui.outstanding.payables_by_age' : RECEIVABLE_TITLE[this.dueFilter()] || 'ui.outstanding.receivables_by_age')}</p>

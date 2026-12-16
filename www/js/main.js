@@ -81,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261216j-share-caption';
+const BUILD_ID = '20261216k-dues-merge';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1617,6 +1617,10 @@ window.app = {
         addDue: () => OutstandingManager.addDue(),
         editAddedDue: (txnId, txnType) => OutstandingManager.editAddedDue(txnId, txnType),
         afterAddedDue: (txnType) => OutstandingManager.afterAddedDue(txnType),
+        // Dues › Merge into… and "Same person?" (D-119)
+        mergeParty: (partyKey) => OutstandingManager.mergeParty(partyKey),
+        mergeSuggested: (keyA, keyB) => OutstandingManager.mergeSuggested(keyA, keyB),
+        notSameParty: (keyA, keyB) => OutstandingManager.notSameParty(keyA, keyB),
         // Tap on a bill's "Already owes" line (#166)
         showParty: (kind, name) => {
             const tab = 'due';

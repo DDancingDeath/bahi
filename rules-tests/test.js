@@ -2363,6 +2363,52 @@ function defineSuite(prefix) {
         }
     });
 
+    t('D-119: Merge into… renames an old bill (name only, with its edit record) for the owner and a manager; not a member; nothing else with it', async () => {
+        const old = { userId: 'staff1', customerName: 'Anil bhaiya', total: 500, items: [], cashPayment: 200,
+            payment: { cash: 200, online: 0, due: 300, total: 200, adjusted: 0 }, payments: [{ id: 'a1', kind: 'adjust', amount: 0, at: 1 }],
+            openDue: true, clientVersion: 3, createdAt: savedAgo(40 * DAY) };
+        const to = 'Anil Bhaiya Aadhat';
+        const merged = { rec: { reason: `Merged into ${to}` }, cv: 5 };
+        for (const coll of bills) {
+            for (const id of ['m', 's', 'x', 'o']) await seedBill(coll, id, old);
+            await assertSucceeds(logged('manager1', coll, 'm', 1, { customerName: to }, merged));
+            await assertFails(logged('staff1', coll, 's', 1, { customerName: to }, merged));
+            await assertFails(logged('manager1', coll, 'x', 1, { customerName: to, total: 600 }, merged));
+            await assertFails(logged('manager1', coll, 'x', 1, { customerName: to, cashPayment: 100 }, merged));
+            await assertFails(logged('manager1', coll, 'x', 1, { customerName: '' }, merged));
+            await assertFails(as('manager1').collection(coll).doc('x').update({ customerName: to, clientVersion: 5 }));
+            await assertFails(logged('manager1', coll, 'x', 1, { customerName: to }, { ...merged, rec: { fields: { customerName: { before: 'Someone', after: to } } } }));
+            await assertSucceeds(logged('legacyOwner', coll, 'o', 1, { customerName: to }, merged));
+            // A deleted bill never changes, also by a merge
+            await seedBill(coll, 'v', { ...old, voided: true, openDue: false });
+            await assertFails(logged('legacyOwner', coll, 'v', 1, { customerName: to }, merged));
+            await assertFails(logged('manager1', coll, 'v', 1, { customerName: to }, merged));
+        }
+        // Five bills in one transaction (utils/party-merge MERGE_CHUNK): each rule reads the bill and its edit record
+        const db = as('manager1');
+        const ids = ['t1', 't2', 't3', 't4', 't5'];
+        for (const id of ids) await seedBill(purchases, id, old);
+        await assertSucceeds(db.runTransaction(async (tx) => {
+            const refs = ids.map(id => db.collection(purchases).doc(id));
+            const snaps = await Promise.all(refs.map(r => tx.get(r)));
+            snaps.forEach((s, i) => {
+                tx.update(refs[i], { customerName: to, editCount: 1, clientVersion: 5 });
+                tx.set(refs[i].collection('edits').doc('1'), editRec('manager1', 1, { reason: `Merged into ${to}`, fields: { customerName: { before: s.data().customerName, after: to } } }));
+            });
+        }));
+    });
+
+    t('D-119: settings/app notSameParties: the owner and a manager add a pair; a member cannot; only that list, at most 100', async () => {
+        const app = (uid) => as(uid).collection(`${prefix}settings`).doc('app');
+        await env.withSecurityRulesDisabled((ctx) => ctx.firestore().collection(`${prefix}settings`).doc('app')
+            .set({ minClientVersion: 3, roleAccess: { manager: {}, staff: {} } }));
+        await assertSucceeds(app('manager1').update({ notSameParties: FieldValue.arrayUnion('nirdos|raju') }));
+        await assertSucceeds(app('legacyOwner').update({ notSameParties: FieldValue.arrayUnion('a|b') }));
+        await assertFails(app('staff1').update({ notSameParties: FieldValue.arrayUnion('c|d') }));
+        await assertFails(app('manager1').update({ notSameParties: FieldValue.arrayUnion('c|d'), laborRate: 9 }));
+        await assertFails(app('manager1').update({ notSameParties: Array.from({ length: 101 }, (_, i) => `a${i}|b`) }));
+    });
+
     t('payment edits: "Complete all due" (#150) settles several bills in one write, each with its own entry at now', async () => {
         const settle = (at, extra = {}) => ({
             payment: { online: 0, cash: 100, due: 0, total: 100 },
@@ -4094,6 +4140,8 @@ function defineSuite(prefix) {
         for (const actor of ['staff1', 'manager1', 'legacyOwner']) {
             await assertSucceeds(sendAs(actor, dueNote(actor, 'owner2')));
             await assertSucceeds(sendAs(actor, dueNote(actor, 'owner2', { eventKey: `w-${actor}`, action: 'bill_edited', before: 900, kind: 'purchases', method: 'online' })));
+            // Merge into… (D-119): the name merged away in `from`
+            await assertSucceeds(sendAs(actor, dueNote(actor, 'owner2', { eventKey: `mg-${actor}`, action: 'merged', from: 'Anil bhaiya', count: 3 })));
             await assertFails(sendAs(actor, dueNote(actor, 'staff1', { eventKey: `s-${actor}` })));
             await assertFails(sendAs(actor, dueNote(actor, actor, { eventKey: `self-${actor}` })));
             await assertFails(sendAs(actor, dueNote(actor, 'owner2', { eventKey: `m-${actor}`, message: 'Call 98000' })));

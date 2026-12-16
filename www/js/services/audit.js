@@ -55,6 +55,8 @@ export class AuditService {
         EDIT_DUE: 'EDIT_DUE',
         DELETE_DUE: 'DELETE_DUE',
         ADJUST_ADVANCE: 'ADJUST_ADVANCE',
+        // Dues › Merge into… (D-119): a party's bills renamed to another party's name (details: from, to, bills, due)
+        PARTY_MERGE: 'PARTY_MERGE',
         // Cash day opened / counted and closed (#85)
         CASH_OPEN: 'CASH_OPEN',
         CASH_CLOSE: 'CASH_CLOSE',

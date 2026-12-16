@@ -259,6 +259,12 @@ var PushCore = (function () {
         case 'adjusted': t = [w + ' adjusted ' + amount + ' of ' + p + "'s advance on a purchase bill" + el, hw + ' ने ' + hp + ' के एडवांस से ' + amount + ' खरीद बिल में काटे' + hl]; break;
         case 'bill_edited': t = [w + ' edited ' + p + "'s bill" + no + ': due ' + before + ' → ' + amount, hw + ' ने ' + hp + ' का बिल' + no + ' बदला: बकाया ' + before + ' → ' + amount]; break;
         case 'bill_deleted': t = [w + ' deleted ' + p + "'s bill" + no + ' with ' + amount + ' due', hw + ' ने ' + hp + ' का बिल' + no + ' हटाया (' + amount + ' बाकी था)']; break;
+        case 'merged':
+            // Dues › Merge into… (D-119): `from` is the name merged away, `party` the name kept
+            var mb = Math.max(1, Math.trunc(Number(n.count)) || 1);
+            var mf = clean(n.from);
+            t = [w + ' merged ' + (mf || p) + ' into ' + p + ' (' + (mb === 1 ? '1 bill' : mb + ' bills') + ', ' + amount + ')', hw + ' ने ' + (mf || hp) + ' को ' + hp + ' में मिलाया (' + mb + ' बिल, ' + amount + ')'];
+            break;
         default: t = [w + ' changed ' + p + "'s due", hw + ' ने ' + hp + ' का बकाया बदला'];
         }
         return { en: t[0], hi: t[1], who: '' };

@@ -212,6 +212,154 @@ export function editDistance(a, b, max) {
     return prev[b.length];
 }
 
+const VOWELS = new Set(['a', 'e', 'i', 'o', 'u', 'y']);
+
+/** Two loose spellings one slip apart: two letters next to each other swapped, one letter more or less, or other vowels. */
+function oneSlipApart(/** @type {string} */ a, /** @type {string} */ b) {
+    if (a.length === b.length) {
+        let first = -1;
+        let second = -1;
+        for (let i = 0; i < a.length; i++) {
+            if (a[i] === b[i]) continue;
+            if (first < 0) first = i;
+            else if (second < 0) second = i;
+            else return false;
+        }
+        if (first < 0) return false;
+        if (second === first + 1 && a[first] === b[second] && a[second] === b[first]) return true;
+        return VOWELS.has(a[first]) && VOWELS.has(b[first]) && (second < 0 || (VOWELS.has(a[second]) && VOWELS.has(b[second])));
+    }
+    const [short, long] = a.length < b.length ? [a, b] : [b, a];
+    if (long.length !== short.length + 1) return false;
+    let i = 0;
+    while (i < short.length && short[i] === long[i]) i++;
+    for (let j = i; j < short.length; j++) if (short[j] !== long[j + 1]) return false;
+    return true;
+}
+
+/**
+ * How alike two party names look for "Same person?" on Dues and the Merge into… picker (D-119), or Infinity when
+ * they don't: 0 the same name written differently (case, spaces, Hindi / English, honorifics: "Ramesh Kumar" ~
+ * "रमेश कुमार" ~ "RameshKumar Ji"), 1 one name's words all in the other, starting with the same word ("Anil bhaiya"
+ * ~ "Anil Bhaiya Aadhat"), 2 one slip apart (two letters swapped, one letter more or less, or other vowels:
+ * "vishnu bhaiya" ~ "Vishun bhaiya"), from 4 letters. Never two names of one PARTY (they already are one).
+ * A suggestion only: nothing is ever merged by itself.
+ * @param {*} a
+ * @param {*} b
+ * @returns {number}
+ */
+export function partySimilarity(a, b) {
+    return preparedSimilarity(prepareName(a), prepareName(b));
+}
+
+/**
+ * @typedef {{key: string, words: string[], joined: string}} PreparedName
+ * key: PARTY key; words: the loose words without honorifics (all of them when it is only honorifics); joined: those words in one run
+ */
+
+/** A name worked out once for partySimilarity (the comparisons only read these). */
+function prepareName(/** @type {*} */ name) {
+    const all = looseWords(nameWithoutPhone(name));
+    const core = all.filter(w => !HONORIFICS.has(w));
+    const words = core.length ? core : all;
+    return { key: partyNameKey(name), words, joined: words.join('') };
+}
+
+/** partySimilarity of two prepared names. */
+function preparedSimilarity(/** @type {PreparedName} */ a, /** @type {PreparedName} */ b) {
+    if (!a.key || !b.key || a.key === b.key) return Infinity;
+    if (a.joined.length < 3 || b.joined.length < 3) return Infinity;
+    if (a.joined === b.joined) return 0;
+    const [short, long] = a.words.length <= b.words.length ? [a.words, b.words] : [b.words, a.words];
+    if (short[0] === long[0] && short.every(w => long.includes(w))) return 1;
+    if (Math.min(a.joined.length, b.joined.length) >= 4 && oneSlipApart(a.joined, b.joined)) return 2;
+    return Infinity;
+}
+
+/**
+ * The stored key of a pair of parties ("Not the same", settings/app `notSameParties`): both PARTY keys, sorted, joined by "|".
+ * @param {*} a
+ * @param {*} b
+ * @returns {string}
+ */
+export function partyPairKey(a, b) {
+    return [partyNameKey(a), partyNameKey(b)].sort().join('|');
+}
+
+/**
+ * "Same person?" on Dues (D-119): the two parties of the list whose names look most alike (partySimilarity), leaving
+ * out the pairs told "Not the same"; on a tie the pair with more due. Null when no names look alike.
+ * @param {Array<{key: string, name: string, total?: number}>} parties the parties listed
+ * @param {Iterable<string>} [notSame] partyPairKey()s told "Not the same"
+ * @returns {?{a: {key: string, name: string, total?: number}, b: {key: string, name: string, total?: number}, score: number}}
+ */
+export function likelyDuplicatePair(parties, notSame = []) {
+    const skip = new Set(notSame || []);
+    const memoKey = `${[...skip].sort().join('\n')}\n\n${(parties || []).map(p => `${p?.key}\t${p?.name}\t${p?.total}`).join('\n')}`;
+    if (lastPair.key === memoKey) return lastPair.value;
+    const value = findLikelyPair(parties, skip);
+    lastPair.key = memoKey;
+    lastPair.value = value;
+    return value;
+}
+
+/** The last likelyDuplicatePair answer: Dues draws again on every data change, mostly with the same parties. */
+const lastPair = { key: '', value: /** @type {*} */ (null) };
+
+function findLikelyPair(/** @type {Array<{key: string, name: string, total?: number}>} */ parties, /** @type {Set<string>} */ skip) {
+    const list = (parties || []).filter(p => p && p.key && p.name).map(p => ({ p, n: prepareName(p.name) }));
+    /** @type {?{a: *, b: *, score: number, due: number}} */
+    let best = null;
+    const consider = (/** @type {*} */ x, /** @type {*} */ y) => {
+        const score = preparedSimilarity(x.n, y.n);
+        if (!Number.isFinite(score) || skip.has([x.n.key, y.n.key].sort().join('|'))) return;
+        const due = Number(x.p.total || 0) + Number(y.p.total || 0);
+        if (!best || score < best.score || (score === best.score && due > best.due)) best = { a: x.p, b: y.p, score, due };
+    };
+    // Only pairs that can look alike: the same first word (one name inside the other), or loose runs at most one
+    // letter apart in length (the same run, or one slip): a few hundred parties stay quick on every redraw
+    /** @type {Map<string, Array<*>>} */
+    const byFirst = new Map();
+    list.forEach(x => {
+        const first = x.n.words[0] || '';
+        if (!byFirst.has(first)) byFirst.set(first, []);
+        /** @type {Array<*>} */ (byFirst.get(first)).push(x);
+    });
+    byFirst.forEach(group => {
+        for (let i = 0; i < group.length; i++) for (let j = i + 1; j < group.length; j++) consider(group[i], group[j]);
+    });
+    const byLength = [...list].sort((x, y) => x.n.joined.length - y.n.joined.length);
+    for (let i = 0; i < byLength.length; i++) {
+        for (let j = i + 1; j < byLength.length && byLength[j].n.joined.length <= byLength[i].n.joined.length + 1; j++) {
+            if ((byLength[i].n.words[0] || '') !== (byLength[j].n.words[0] || '')) consider(byLength[i], byLength[j]);
+        }
+    }
+    const top = /** @type {?{a: *, b: *, score: number, due: number}} */ (best);
+    if (!top) return null;
+    // The one with more due first ("Anil Bhaiya Aadhat / Anil bhaiya"): usually the name to keep
+    const [a, b] = Number(top.b.total || 0) > Number(top.a.total || 0) ? [top.b, top.a] : [top.a, top.b];
+    return { a, b, score: top.score };
+}
+
+/**
+ * The Merge into… picker (D-119): the other parties, the names most like `from` first (partySimilarity), then by
+ * name; a typed search keeps the names whose words start with the typed words (any spelling, as matchParties).
+ * @template {{key: string, name: string}} P
+ * @param {P[]} parties
+ * @param {*} from the party being merged
+ * @param {*} [typed]
+ * @returns {Array<P & {score: number}>}
+ */
+export function rankMergeTargets(parties, from, typed = '') {
+    const fromKey = partyNameKey(from);
+    const words = looseWords(typed);
+    return (parties || [])
+        .filter(p => p && p.key && p.key !== fromKey)
+        .filter(p => !words.length || words.every(w => looseWords(p.name).some(x => x.startsWith(w))))
+        .map(p => ({ ...p, score: partySimilarity(from, p.name) }))
+        .sort((x, y) => (x.score === y.score ? 0 : x.score < y.score ? -1 : 1) || String(x.name).localeCompare(String(y.name)));
+}
+
 /**
  * "Did you mean …?": a known party whose name is close to a typed name that no bill uses
  * yet. Close = the same loose spelling (honorifics left out: "Ramesh Ji" ~ "Ramesh",

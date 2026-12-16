@@ -224,12 +224,29 @@ export function monthTimeOf(collKey, rec) {
 export function noteMonthWrite(collKey, oldRec, newRec) {
     noteRateWrite(collKey, oldRec, newRec);
     try {
+        const times = [monthTimeOf(collKey, oldRec), monthTimeOf(collKey, newRec)];
+        const cascade = !!HISTORY_SPEC[collKey]?.stock && stockFingerprint(oldRec) !== stockFingerprint(newRec);
+        return markMonthsStale(times, cascade);
+    } catch (e) {
+        console.error('Month snapshot stale mark failed:', e);
+        return Promise.resolve([]);
+    }
+}
+
+/**
+ * Marks stale the month snapshots of these record times that are before this month (staleMonthsFor; `cascade`:
+ * the later months too, for a stock change): one merge write per month, in one batch, never blocking.
+ * @private
+ * @param {Array<?number>} times
+ * @param {boolean} cascade
+ * @returns {Promise<string[]>} the months marked
+ */
+export function markMonthsStale(times, cascade = false) {
+    try {
         const now = Date.now();
         const d = new Date(now);
         const current = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
-        const times = [monthTimeOf(collKey, oldRec), monthTimeOf(collKey, newRec)];
         if (!times.some(t => Number.isFinite(t) && t < current)) return (S.lastMonthMark = Promise.resolve([]));
-        const cascade = !!HISTORY_SPEC[collKey]?.stock && stockFingerprint(oldRec) !== stockFingerprint(newRec);
         S.lastMonthMark = import('../../utils/month-snapshots.js').then(({ staleMonthsFor, staleMark }) => {
             const months = staleMonthsFor(times, { now, cascade });
             if (!months.length) return months;
