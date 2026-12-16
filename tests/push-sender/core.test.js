@@ -50,6 +50,8 @@ describe('push text matches the bell', () => {
         { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'purchases', amount: 2000.5, action: 'adjusted', left: 300 },
         { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'purchases', amount: 2000.5, action: 'bill_edited', before: 2500, billNo: 'P1' },
         { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'retailSales', amount: 2000.5, action: 'bill_deleted', billNo: '' },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Anil Bhaiya Aadhat', from: 'Anil bhaiya', kind: 'retailSales', amount: 2400, action: 'merged', count: 3 },
+        { type: 'due_change', changedBy: 'Ravi', party: 'Anil Bhaiya Aadhat', from: 'Anil bhaiya', kind: 'purchases', amount: 0, action: 'merged' },
         { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'retailSales', amount: 2000.5, action: 'mystery' },
         { type: 'due_change', changedBy: '', party: '', kind: 'retailSales', amount: 10, action: 'paid' },
         { type: 'due_change', changedBy: 'Ravi', party: 'Ramesh', kind: 'retailSales', amount: 10, action: 'paid', left: 0 },

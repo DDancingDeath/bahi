@@ -270,14 +270,14 @@ describe('#46/#77 Outstanding panel', () => {
         AppState.userRole = 'owner';
     });
 
-    test('a party row\'s ⋯ is the shared floating menu (Remind, Statement), so opening it moves nothing', () => {
+    test('a party row\'s ⋯ is the shared floating menu (Remind, Statement, and Merge into… for the owner, D-119), so opening it moves nothing', () => {
         OutstandingManager.renderDue();
         const row = document.querySelector('#dueAgingParties .aging-party');
         const menu = row.querySelector('.aging-party-actions > details.menu.aging-more');
         expect(menu.matches(MENU)).toBe(true);
         expect(menu.querySelector('summary').getAttribute('aria-label')).toBe('More actions');
         expect(menu.lastElementChild.matches('.panel.menu-list')).toBe(true);
-        expect([...menu.querySelectorAll('.menu-list > .btn')].map(b => b.textContent.trim())).toEqual(['Remind', 'Statement']);
+        expect([...menu.querySelectorAll('.menu-list > .btn')].map(b => b.textContent.trim())).toEqual(['Remind', 'Statement', 'Merge into…']);
         expect(fs.readFileSync(path.join(__dirname, '../../css/outstanding.css'), 'utf8')).not.toMatch(/\.aging-more/);
     });
 

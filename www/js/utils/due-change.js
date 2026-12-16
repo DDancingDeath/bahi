@@ -12,7 +12,7 @@ import { formatRupees, round2 } from './money.js';
 
 export const DUE_CHANGE_TYPE = 'due_change';
 /** What happened: a payment, a whole-due clear, a write-off, an added due added / changed / deleted, an advance adjusted, a bill edited / deleted. */
-export const DUE_CHANGE_ACTIONS = Object.freeze(['paid', 'cleared', 'written_off', 'added', 'edited', 'deleted', 'adjusted', 'bill_edited', 'bill_deleted']);
+export const DUE_CHANGE_ACTIONS = Object.freeze(['paid', 'cleared', 'written_off', 'added', 'edited', 'deleted', 'adjusted', 'bill_edited', 'bill_deleted', 'merged']);
 /** @type {Readonly<Object<string, string>>} Bill collection → its Dues list. */
 export const DUE_CHANGE_LISTS = Object.freeze({ purchases: 'purchase', retailSales: 'sale', wholesaleSales: 'sale' });
 
@@ -48,7 +48,7 @@ function partyName(name) {
 /**
  * Notification docs for one due change, one per owner but the doer.
  * @param {{eventId: string, action: string, kind: string, party: *, amount: number, left?: ?number, before?: ?number,
- *   method?: string, count?: number, billId?: string, billNo?: string, date: string}} change
+ *   method?: string, count?: number, billId?: string, billNo?: string, from?: string, date: string}} change
  * @param {string[]} recipientIds
  * @param {{uid: string, name: string}} actor
  * @param {Object} [stamps] - read, timestamp
@@ -76,6 +76,8 @@ export function dueChangeDocs(change, recipientIds, actor, stamps = {}) {
     if (Number(change.count) > 1) data.count = Math.trunc(Number(change.count));
     if (change.billId) data.billId = String(change.billId).slice(0, 60);
     if (change.billNo) data.billNo = String(change.billNo).slice(0, 40);
+    // Merge into… (D-119): the name merged away; `party` is the name kept
+    if (change.from) data.from = partyName(change.from);
     return ids.map(userId => ({
         id: `${eventKey}_${userId}`.replace(/[/\s]/g, '_'),
         data: { ...data, userId, eventKey, ...stamps }
@@ -144,6 +146,15 @@ export function dueChangeText(n) {
         return { en: `${enWho} edited ${enParty}'s bill${enNo}: due ${money(n?.before)} → ${amount}`, hi: `${hiWho} ने ${hiParty} का बिल${enNo} बदला: बकाया ${money(n?.before)} → ${amount}` };
     case 'bill_deleted':
         return { en: `${enWho} deleted ${enParty}'s bill${enNo} with ${amount} due`, hi: `${hiWho} ने ${hiParty} का बिल${enNo} हटाया (${amount} बाकी था)` };
+    case 'merged': {
+        // Dues › Merge into… (D-119): "Ravi merged Anil bhaiya into Anil Bhaiya Aadhat (3 bills, ₹2,400)"
+        const from = String(n?.from || '').trim();
+        const bills = Math.max(1, Math.trunc(Number(n?.count)) || 1);
+        return {
+            en: `${enWho} merged ${from || enParty} into ${enParty} (${bills === 1 ? '1 bill' : `${bills} bills`}, ${amount})`,
+            hi: `${hiWho} ने ${from || hiParty} को ${hiParty} में मिलाया (${bills} बिल, ${amount})`
+        };
+    }
     default:
         return { en: `${enWho} changed ${enParty}'s due`, hi: `${hiWho} ने ${hiParty} का बकाया बदला` };
     }

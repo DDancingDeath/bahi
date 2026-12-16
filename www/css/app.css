@@ -9547,6 +9547,37 @@ tr.bill-check-line .bill-check-msg {
 .add-due .add-due-label { margin: 0 0 var(--sp-1); }
 .add-due-delete { margin-right: auto; }
 .added-due-chip { cursor: pointer; }
+/* "Same person?" (D-119): one compact card at the top of Dues, a .notice */
+.due-same {
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: var(--sp-3);
+}
+
+.due-same-text {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.due-same-actions {
+    display: flex;
+    gap: var(--sp-2);
+}
+
+/* Merge into… (D-119): the search above the list of names */
+.party-merge-search {
+    margin: var(--sp-3) 0;
+}
+
+.party-merge-list {
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+.party-merge-none {
+    padding: var(--sp-3) var(--sp-4);
+}
 
 /* ---- css/stock.css ---- */
 /* Stock page (5.6): Current stock, Not selling and Adjustment on the shared components */

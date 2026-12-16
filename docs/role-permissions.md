@@ -85,6 +85,13 @@ setting is missing or invalid.
   must have its shape, for the owner too. Changing or deleting one follows the bill edit and void rules.
   **"Adjust ₹X advance"** on a purchase bill writes an ordinary `payments[]` entry of kind `adjust` on the
   bill and the advance: the rules let it move no cash or online and raise `payment.adjusted` by its amount.
+  **"Merge into…"** and the **"Same person?"** card on Dues (D-119) are for the **owner and managers** (app and
+  rules). A merge renames each of the party's bills as a bill edit with its edit record (`customerName` before → after,
+  reason "Merged into B"); the rules let a manager make that name-only change on any bill, also past the edit days
+  (only `customerName`, `editCount` and `clientVersion` change, the name is not empty, and the edit record must match),
+  while a member's renames stay limited to their own bills inside the window, as any edit. Amounts, payments and dates
+  can't change in it. A deleted bill never changes. **Not the same** adds the pair to `settings/app.notSameParties`
+  (a list of at most 100; the owner, or a manager changing only that list).
   The same days limit how far back a new expense may be dated (#118): 2 = today, yesterday
   and the day before; 0 = today only (`utils/expense-entry.js`; the rules check it with 3
   more days for a phone that saved offline, `expenseDayInWindow`, on every non-owner expense

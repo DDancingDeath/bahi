@@ -3,7 +3,7 @@
  * Provides offline functionality and caching
  */
 
-const CACHE_NAME = 'happa-v906';
+const CACHE_NAME = 'happa-v907';
 // Generated/verified by scripts/check-sw-assets.js (npm run check:sw).
 // Every entry must exist: a 404 here used to make the whole precache fail.
 const STATIC_ASSETS = [
@@ -53,6 +53,7 @@ const STATIC_ASSETS = [
     '/js/firebase/repos/reminders.js',
     '/js/firebase/repos/bill-edit.js',
     '/js/firebase/repos/added-dues.js',
+    '/js/firebase/repos/party-merge.js',
     '/js/firebase/repos/bill-fields.js',
     '/js/firebase/repos/bill-due.js',
     '/js/firebase/repos/bill-payments.js',
@@ -138,6 +139,7 @@ const STATIC_ASSETS = [
     '/js/ui/party-due-line.js',
     '/js/ui/advance-adjust.js',
     '/js/ui/added-due-sheet.js',
+    '/js/ui/party-merge-sheet.js',
     '/js/ui/party-suggest.js',
     '/js/ui/pending-line.js',
     '/js/ui/rate-check.js',
@@ -205,6 +207,7 @@ const STATIC_ASSETS = [
     '/js/utils/aging.js',
     '/js/utils/parties.js',
     '/js/utils/party-match.js',
+    '/js/utils/party-merge.js',
     '/js/utils/anomalies.js',
     '/js/utils/party-due.js',
     '/js/utils/due-reminder.js',

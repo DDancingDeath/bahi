@@ -18,6 +18,7 @@ import { BIG_BILL_MIN, parseBigBillAmount } from '../utils/big-bill.js';
 import { BigBillSetting } from '../ui/big-bill-setting.js';
 import { DEFAULT_THRESHOLDS, normalizeThresholds } from '../utils/bill-checks.js';
 import { checkDueGroups, normalizeDueGroups } from '../utils/aging.js';
+import { notSameList } from '../utils/party-merge.js';
 import { IGNORE_DIFF_MAX } from '../utils/calc/billing.js';
 import { CHANGED_ELSEWHERE, NEEDS_INTERNET, writeErrorKey } from '../utils/write-conflict.js';
 import { getLang, t } from '../i18n/index.js';
@@ -482,7 +483,9 @@ export class SettingsManager {
         // Bill-check limits (#37) and Dues by age (D-114): shop-wide, defaults when the owner has not set any
         Object.assign(AppState.settings, {
             checkThresholds: normalizeThresholds(appSettings?.checkThresholds),
-            dueGroups: normalizeDueGroups(appSettings?.dueGroups)
+            dueGroups: normalizeDueGroups(appSettings?.dueGroups),
+            // Dues › Same person? (D-119): the pairs told "Not the same", never suggested again
+            notSameParties: notSameList(appSettings?.notSameParties)
         });
         // Business name/details (Settings › Aadhat): shared; a name set only on this device is kept until one is saved
         if (typeof appSettings?.businessName === 'string') AppState.settings.shopName = appSettings.businessName;
