@@ -125,7 +125,16 @@ www/js/modules/money-view.js: tag ← onTap
 www/js/modules/money-view.js: text
 www/js/modules/money-view.js: text
 www/js/modules/money-withdrawals.js: SyncStatus.chipHtml(w.id)
+www/js/modules/money-worth-accounts.js: formatDay(p.at, { lang, year: false }) (markup via row)
+www/js/modules/money-worth-accounts.js: key (markup via row)
+www/js/modules/money-worth-accounts.js: kind (markup via row)
+www/js/modules/money-worth-accounts.js: m (markup via this.worthWhyMonthHtml .key)
+www/js/modules/money-worth-accounts.js: m.key (markup via this.worthWhyLinesHtml)
+www/js/modules/money-worth-accounts.js: months (markup via map(m => this.worthWhyMonthHtml(m, lang)))
 www/js/modules/money-worth-accounts.js: ref ? ` data-metric-ref="${ref}"` : '' ← ref
+www/js/modules/money-worth-accounts.js: t('ui.money.why_est_at', { day: formatDay(p.at, { lang, year: false }) }) (markup via row)
+www/js/modules/money-worth-accounts.js: tip
+www/js/modules/money-worth-accounts.js: worthMonths({ points: series, figuresFor: this.worthFigures(now), accounts: this.sharedAccounts.map, now: now.getTime(), firstMonth: snapsho (markup via this.renderWorthWhy)
 www/js/modules/money.js: card
 www/js/modules/money.js: compareTableHtml(this.compareRows(m, b), { a, b: labels.b }) (sink via this.html)
 www/js/modules/money.js: delta ← deltaPillHtml(compareDelta(x.value, base?.[x.id]), x.tone, x.id)

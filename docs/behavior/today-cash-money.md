@@ -643,10 +643,16 @@ See B-INS-072 to B-INS-077.
 - **Source:** #635, `www/js/utils/business-metrics.js` (upiBook), `www/js/modules/money-worth-accounts.js` (setUpiAccount).
 
 ### B-CASH-103 Net worth since last month and over time
-- **Behavior:** Under the headline: "▲ ₹5,000 since 1 Dec" (▼ when down, ＝ when the same) = net worth now − the net worth kept with last month's snapshot; when the drawer is not known now, both sides leave it out. **Net worth over time** is a line through each month's kept net worth and today's, shown once there are two points (range chips 3m · 6m · 1y · All, 1y first).
+- **Behavior:** Under the headline: "▲ ₹5,000 since 1 Dec" (▼ when down, ＝ when the same) = net worth now − the net worth kept with last month's snapshot; when the drawer is not known now, both sides leave it out. **Net worth over time** is a line through each week's kept net worth (from the first save by D-121's app), each month's and today's; months before net worth was saved are a dashed **Net worth (estimated)** part (only with Profit and Personal expenses), shown once there are two points. It is Money's chart: range chips 3m · 6m · 1y · All (only those shorter than the data, 1y first), zoom and Reset, a tap shows the figures, legend chips hide a series (one stays), Open › opens that month in What changed it (B-CASH-123).
 - **Who:** owner and managers who see the accounts and stock value.
-- **Status:** `Decided` (D-042, D-050, D-076).
-- **Source:** #613, #622, `www/js/utils/month-snapshots.js` (worthSince, worthSeries), `www/js/modules/money-worth-accounts.js`.
+- **Status:** `Decided` (D-042, D-050, D-076, D-121).
+- **Source:** #613, #622, `www/js/utils/month-snapshots.js` (worthSince, worthSeries, keptWeeks), `www/js/utils/worth-trend.js`, `www/js/modules/money-worth-accounts.js`.
+
+### B-CASH-123 What changed net worth
+- **Behavior:** Under Net worth over time, **What changed it** (closed until tapped): a stacked bar a month (Profit, Personal, Withdrawals, Other money (took, gave), Other changes; the tooltip's Total is the month's change; Open › opens that month below), **Compare** (From and To months: the same lines for the span) and the months newest first, this month "so far". A month opens to: Net worth at start, + Profit, − Personal expenses, − Withdrawals, ± Other money (took, gave) (as net worth counts them: Took +, Gave −; the cash that went with them is in Other changes), ± Other changes (ⓘ: what the other lines don't explain), = Net worth at end; they add up exactly in whole rupees. A month whose start or end is estimated says "Estimated". For a month whose bills are loaded, Profit opens Money › Profit for that month with its working, Personal expenses and Withdrawals their sheet for that month; Other money (took, gave) opens the Other money list. Nothing is read or saved for it.
+- **Who:** owner and managers with Money who see the bank balances, profit and personal expenses.
+- **Status:** `Decided` (D-121).
+- **Source:** `www/js/utils/worth-trend.js`, `www/js/modules/money-worth-accounts.js` (renderWorthWhy, worthOpen).
 
 ### B-CASH-104 Moving old phone accounts
 - **Behavior:** Accounts saved only on one phone before the shared list don't count. While the shared list is empty, the owner sees "This phone has 2 accounts saved only here. Your other phones don't see them." with **Use this phone's accounts for all phones**; names differing only in case become one account; ones that can't be moved stay on the phone and the owner is told.

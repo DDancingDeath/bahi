@@ -20,6 +20,8 @@ import { visibleSeries, toggleSeries, seriesChipsHtml } from './chart-series.js'
 const esc = (v) => Helpers.escapeHtml(v == null ? '' : String(v));
 const token = (name) => (typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue(name).trim() : '');
 const PAD = { right: 10, top: 10, bottom: 22 };
+/** An estimate's line (`dashed` series): dash, gap. */
+const DASH = [5, 4];
 const CHIP_KEYS = { '1m': 'ui.trends.chip_1m', '3m': 'ui.trends.chip_3m', '6m': 'ui.trends.chip_6m', '1y': 'ui.trends.chip_1y', all: 'ui.trends.all' };
 const isDesktop = () => typeof matchMedia === 'function' && matchMedia('(min-width: 1024px)').matches;
 /** A series colour name → its token: sign = green above ₹0 and red below. */
@@ -32,8 +34,10 @@ const seriesName = (s) => s.label ?? t(s.labelKey);
 /**
  * A chart in `spec.id` (an element id). A point: {key, start, end, gran, values: {seriesId: ?number}} (bars over
  * [start, end)); for a line, start = end = the instant.
- * A series has a catalogue `labelKey` or its own `label`; `apart` keeps it out of a stack's total, `outline` draws it outlined.
- * @param {{id: string, kind: 'group'|'stack'|'line', labelKey: string, series: Array<{id: string, labelKey?: string, label?: string, color: string, off?: boolean, apart?: boolean, outline?: boolean}>,
+ * A series has a catalogue `labelKey` or its own `label`; `apart` keeps it out of a stack's total, `outline` draws it outlined,
+ * `dashed` draws a line series dashed with open dots (an estimate). A line point's `join` lists series whose value there only
+ * carries that series' line on to it (no dot, not in the tooltip).
+ * @param {{id: string, kind: 'group'|'stack'|'line', labelKey: string, series: Array<{id: string, labelKey?: string, label?: string, color: string, off?: boolean, apart?: boolean, outline?: boolean, dashed?: boolean}>,
  *   chips?: Array<string>, defaultChip?: string, minSpan?: number, date: (p: Object) => string,
  *   onOpen?: ?((p: Object) => void)}} spec
  */
@@ -217,9 +221,14 @@ export function createTimeChart(spec) {
             return spec.kind === 'line' ? inWindow(pts.map(p => ({ ...p, end: p.start + 1 })), win) : barsInWindow(pts, win);
         },
 
-        /** A point has a figure in one of the series shown. */
+        /** A point has a figure in one of the series shown (a value that only joins a line, `p.join`, is not one). */
         known(p, visible = this.visible()) {
-            return spec.series.some(s => visible.has(s.id) && finite(p.values?.[s.id]));
+            return spec.series.some(s => visible.has(s.id) && this.own(p, s));
+        },
+
+        /** The point's own figure of a series (not one that only joins a dashed part of the line to it). */
+        own(p, s) {
+            return finite(p.values?.[s.id]) && !(Array.isArray(p.join) && p.join.includes(s.id));
         },
 
         /** ← → step through the points that have a figure. */
@@ -235,7 +244,7 @@ export function createTimeChart(spec) {
         /** The tooltip of a point: its date, each series shown with its figure, and a stack's total. */
         tipModel(p) {
             const visible = this.visible();
-            const shown = spec.series.filter(s => visible.has(s.id) && finite(p.values?.[s.id]));
+            const shown = spec.series.filter(s => visible.has(s.id) && this.own(p, s));
             const line = (s) => `${seriesName(s)} ${moneyText(p.values[s.id], 'signed')}`;
             // A series kept apart (Withdrawals on Spending) is not in the stack's total; its line comes after it
             const inTotal = shown.filter(s => !s.apart);
@@ -326,9 +335,10 @@ export function createTimeChart(spec) {
             ctx.rect(L.left, PAD.top - 4, L.plotW, plotH + 8);
             ctx.clip();
             const series = spec.series.filter(s => visible.has(s.id));
-            if (spec.kind === 'line') this.drawLine(ctx, L, y, pts, series[0]);
+            // A dashed series (an estimate) under the others
+            if (spec.kind === 'line') [...series].sort((a, b) => Number(!!b.dashed) - Number(!!a.dashed)).forEach(s => this.drawLine(ctx, L, y, pts, s));
             else this.drawBars(ctx, L, y, pts, series);
-            this.drawCross(ctx, L, y, plotH, series[0]);
+            this.drawCross(ctx, L, y, plotH, series);
             ctx.restore();
             this.renderTip();
         },
@@ -429,24 +439,38 @@ export function createTimeChart(spec) {
             ctx.globalAlpha = 1;
         },
 
+        /**
+         * One series as a line with a dot a point. `dashed` (an estimate): a dashed line and open dots, in the series'
+         * colour, so it reads apart in every theme. A value in `p.join` only carries the line on to that point (no dot).
+         */
         drawLine(ctx, L, y, pts, s) {
             const col = colorOf(s.color, 1);
             ctx.strokeStyle = col;
             ctx.fillStyle = col;
             ctx.lineWidth = 2.25;
             const shown = pts.filter(p => finite(p.values?.[s.id]));
+            if (s.dashed && typeof ctx.setLineDash === 'function') ctx.setLineDash(DASH);
             ctx.beginPath();
             shown.forEach((p, i) => (i ? ctx.lineTo(L.x(p.start), y(p.values[s.id])) : ctx.moveTo(L.x(p.start), y(p.values[s.id]))));
             ctx.stroke();
-            shown.forEach(p => {
+            if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+            shown.filter(p => this.own(p, s)).forEach(p => {
                 ctx.beginPath();
                 ctx.arc(L.x(p.start), y(p.values[s.id]), 3, 0, Math.PI * 2);
-                ctx.fill();
+                if (s.dashed) {
+                    ctx.fillStyle = token('--surface');
+                    ctx.fill();
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                    ctx.fillStyle = col;
+                } else {
+                    ctx.fill();
+                }
             });
         },
 
-        /** Crosshair at the chosen point (and the drag-select band). */
-        drawCross(ctx, L, y, plotH, s) {
+        /** Crosshair at the chosen point (and the drag-select band); a line marks each series' figure there. */
+        drawCross(ctx, L, y, plotH, series) {
             const g = this.gesture;
             if (g?.mode === 'select' && Math.abs(g.x1 - g.x0) > 2) {
                 ctx.fillStyle = token('--accent-soft') || token('--surface-3');
@@ -461,7 +485,8 @@ export function createTimeChart(spec) {
             ctx.moveTo(x, PAD.top);
             ctx.lineTo(x, PAD.top + plotH);
             ctx.stroke();
-            if (spec.kind === 'line' && finite(p.values?.[s.id])) {
+            if (spec.kind !== 'line') return;
+            series.filter(s => this.own(p, s)).forEach(s => {
                 ctx.fillStyle = token('--surface');
                 ctx.beginPath();
                 ctx.arc(x, y(p.values[s.id]), 5, 0, Math.PI * 2);
@@ -470,7 +495,7 @@ export function createTimeChart(spec) {
                 ctx.beginPath();
                 ctx.arc(x, y(p.values[s.id]), 3.5, 0, Math.PI * 2);
                 ctx.fill();
-            }
+            });
         },
 
         renderTip() {

@@ -3,7 +3,7 @@
  * Provides offline functionality and caching
  */
 
-const CACHE_NAME = 'happa-v908';
+const CACHE_NAME = 'happa-v909';
 // Generated/verified by scripts/check-sw-assets.js (npm run check:sw).
 // Every entry must exist: a 404 here used to make the whole precache fail.
 const STATIC_ASSETS = [
@@ -317,6 +317,7 @@ const STATIC_ASSETS = [
     '/js/utils/insights-config.js',
     '/js/utils/metric-registry.js',
     '/js/utils/month-snapshots.js',
+    '/js/utils/worth-trend.js',
     '/js/utils/takeaways.js',
     '/js/utils/insights-context.js',
     '/js/utils/statements.js',

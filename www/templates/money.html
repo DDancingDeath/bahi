@@ -182,6 +182,15 @@
                 <h3 class="section-title" data-i18n="ui.money.worth_over_time">Net worth over time</h3>
                 <div class="panel panel-pad"><div class="tc" id="moneyWorthChart" data-metric-ref="M15-SINCE"></div></div>
             </div>
+            <!-- What changed it (M15-WHY, D-121): behind a tap, the parts of each month's change as bars, Compare two months, and the months newest first -->
+            <details class="panel ins-details" id="moneyWorthWhyBox" data-perm="profit" hidden data-ontoggle="money.worthWhyToggled(this.open)">
+                <summary class="row"><span class="row-main" data-i18n="ui.money.worth_why">What changed it</span><svg class="i i-sm ins-chev" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></summary>
+                <div class="panel-pad">
+                    <div class="tc" id="moneyWorthWhyChart" data-metric-ref="M15-WHY"></div>
+                    <div id="moneyWorthSpan"></div>
+                    <div class="ins-list" id="moneyWorthWhyList"></div>
+                </div>
+            </details>
             <!-- The other money (bank, lent, owed): open unless this phone closed it (D-103); a tap on an entry opens its history -->
             <details class="panel ins-details" id="moneyAccountsBox" open data-ontoggle="money.accountsBoxToggled(this.open)">
                 <summary class="row"><span class="row-main" data-i18n="ui.money.other_accounts">Bank, lent, owed and other money</span><svg class="i i-sm ins-chev" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></summary>

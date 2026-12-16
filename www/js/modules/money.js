@@ -56,7 +56,7 @@ import { spendingSplit, spendingByDay } from '../utils/spending-chart.js';
 import { esc, TM, SESSION_TTL_MS, routeAvailable, takeawayTipHtml, takeawayText, tipWithLinkHtml, deltaLineHtml, deltaPillHtml } from './money-view.js';
 import { MoneyLabour } from './money-labour.js';
 import { MoneyWithdrawals } from './money-withdrawals.js';
-import { MoneyWorthAccounts } from './money-worth-accounts.js';
+import { MoneyWorthAccounts, WORTH_SERIES, WORTH_WHY_SERIES } from './money-worth-accounts.js';
 import { MoneyMonthSnapshots } from './money-month-snapshots.js';
 import { CashManagementManager } from './cash-management.js';
 import { sessionForDate } from '../utils/cash-session.js';
@@ -190,9 +190,17 @@ export const MoneyManager = {
             },
             worth: {
                 id: 'moneyWorthChart', kind: 'line', labelKey: 'ui.money.worth_over_time', chips: ['3m', '6m', '1y', 'all'], defaultChip: '1y',
-                minSpan: daysMs(30), onOpen: null,
+                minSpan: daysMs(30), onOpen: (p) => this.openWorthMonth(p.est ? p.key.slice(2) : monthKeyOf(p.start)),
                 date: (p) => (p.key === 'now' ? t('ui.money.tip_now') : formatDay(p.start, { lang: lang() })),
-                series: [{ id: 'worth', labelKey: 'ui.money.series_worth', color: 'accent' }]
+                // Set on each render (renderWorth): Net worth, and Estimated (dashed) when there are months before it was saved (M15-EST)
+                series: [WORTH_SERIES.worth]
+            },
+            // What changed net worth (M15-WHY, D-121): a bar a month, its parts stacked; the total is the month's change
+            worthWhy: {
+                id: 'moneyWorthWhyChart', kind: 'stack', labelKey: 'ui.money.worth_why_chart', chips: ['3m', '6m', '1y', 'all'], defaultChip: '1y',
+                minSpan: daysMs(60), onOpen: (p) => this.openWorthMonth(p.key),
+                date: (p) => (p.est ? t('ui.money.tip_estimated', { when: day(p) }) : day(p)),
+                series: [...WORTH_WHY_SERIES]
             }
         };
         this.charts[name] = createTimeChart(specs[name]);
@@ -1043,6 +1051,9 @@ export const MoneyManager = {
             if (stockLink && e.type === 'click') { stockLink.closest('details')?.removeAttribute('open'); this.openStockCheck(); return; }
             // An ⓘ in a row opens its note, not the row
             if (e.target.closest('.info-tip')) return;
+            // What changed it (M15-WHY): a line opens its existing list for that month
+            const worthLine = e.target.closest('[data-worth-open]');
+            if (worthLine) { if (e.type === 'keydown') e.preventDefault(); this.worthOpen(worthLine.dataset.worthOpen); return; }
             const toggle = e.target.closest('[data-toggle]');
             if (toggle) { if (e.type === 'click') this.showBlock(toggle.dataset.toggle); return; }
             const go = e.target.closest('[data-go]');

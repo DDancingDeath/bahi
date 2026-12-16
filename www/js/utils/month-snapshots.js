@@ -8,6 +8,7 @@
  */
 
 import { itemSummary, partySummary, profitPerDay } from './business-metrics.js';
+import { toLocalISODate } from './dates.js';
 
 /** 6: an old-app opening's write-off counts in M5 (D-118); 5: SAMPLE records left out (D-049); 4: profit adds back the labour cut from bills (D-038); 3: stock and cost of goods sold at the saved line amounts (#129). Older months are rebuilt once (outdatedOlderMonths). */
 export const SNAPSHOT_VERSION = 6;
@@ -198,23 +199,103 @@ export function worthSince(doc, worth, { drawerKnown = true } = {}) {
     return { diff, amount: Math.abs(diff), from: next.getMonth() !== d.getMonth() ? next : new Date(d.getFullYear(), d.getMonth(), d.getDate()) };
 }
 
+const isNum = (/** @type {*} */ v) => typeof v === 'number' && Number.isFinite(v);
+/** A week's key in `m.Ww` (M15-WEEK): its Sunday, 'YYYY-MM-DD'. */
+const WEEK_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
 /**
- * M15-TREND (D-050): net worth over time for its line chart: the net worth each month's snapshot kept (`m.W`, true at
- * `m.Wt`; a month over keeps the last one saved in it), oldest first, then the one now. Only what is already loaded.
+ * M15-WEEK (D-121): the week (Monday to Sunday, local time) holding `ms`, keyed by its last day, the Sunday ('YYYY-MM-DD').
+ * @param {number} ms
+ * @returns {string}
+ */
+export function weekEndKey(ms) {
+    const d = new Date(ms);
+    const dow = d.getDay();
+    return toLocalISODate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + (dow === 0 ? 0 : 7 - dow)));
+}
+
+/**
+ * M15-WEEK (D-121): the weekly net worth a month snapshot keeps (`m.Ww`: week's Sunday → {W, Wt}), with the one of
+ * this save put in for its week (a later save in the same week replaces it). Only the snapshot being saved (the
+ * current month's) gets the new week, so the weeks ride on the 6-hourly save: no read, no extra write.
+ * @param {*} prev the stored `m.Ww` (anything unreadable is dropped)
+ * @param {?{W: number, Wt: number}} entry this save's net worth, null to keep the weeks as they are
+ * @returns {Object<string, {W: number, Wt: number}>}
+ */
+export function keptWeeks(prev, entry) {
+    /** @type {Object<string, {W: number, Wt: number}>} */
+    const out = {};
+    Object.entries(prev && typeof prev === 'object' ? prev : {}).forEach(([k, e]) => {
+        if (WEEK_KEY.test(k) && isNum(e?.W) && isNum(e?.Wt)) out[k] = { W: e.W, Wt: e.Wt };
+    });
+    if (entry && isNum(entry.W) && isNum(entry.Wt)) out[weekEndKey(entry.Wt)] = { W: entry.W, Wt: entry.Wt };
+    return out;
+}
+
+/**
+ * M15-WEEK: two `m.Ww` maps as one, each week with its later save (a stored snapshot's weeks and this phone's, so a
+ * week another phone saved is not lost when this one writes the month).
+ * @param {*} a
+ * @param {*} b
+ * @returns {Object<string, {W: number, Wt: number}>}
+ */
+export function mergeWeeks(a, b) {
+    const out = keptWeeks(a, null);
+    Object.entries(keptWeeks(b, null)).forEach(([k, e]) => { if (!out[k] || e.Wt > out[k].Wt) out[k] = e; });
+    return out;
+}
+
+/**
+ * A snapshot about to be written over `stored`, with the weeks of both (mergeWeeks); `doc` itself when neither has any.
+ * @param {Rec} doc
+ * @param {?Rec|undefined} stored
+ * @returns {Rec}
+ */
+export function withStoredWeeks(doc, stored) {
+    const weeks = mergeWeeks(stored?.m?.Ww, doc?.m?.Ww);
+    return Object.keys(weeks).length ? { ...doc, m: { ...doc.m, Ww: weeks } } : doc;
+}
+
+/**
+ * M15-TREND (D-050) with M15-WEEK (D-121): net worth over time for its line chart, oldest first: each week's net worth
+ * (`m.Ww`, the last one saved in that week; a week across two months may be in both snapshots, the later save wins),
+ * the net worth each month's snapshot kept (`m.W`, true at `m.Wt`; a month over keeps the last one saved in it; left
+ * out when a week already has that same save), then the one now (the current week's and this month's points give way
+ * to it). Only what is already loaded.
  * @param {?Object<string, ?Rec>} snapshots month key → snapshot
  * @param {?number} worth M15 now (null: not known, left out)
  * @param {number} now
- * @returns {Array<{key: string, start: number, end: number, value: number}>}
+ * @returns {Array<{key: string, start: number, end: number, value: number, week?: boolean}>}
  */
 export function worthSeries(snapshots, worth, now) {
-    const known = typeof worth === 'number' && Number.isFinite(worth);
-    const out = Object.entries(snapshots || {})
-        .map(([k, doc]) => ({ k, w: doc?.m?.W, at: doc?.m?.Wt }))
-        .filter(x => typeof x.w === 'number' && Number.isFinite(x.w) && typeof x.at === 'number' && Number.isFinite(x.at) && x.at < now)
+    const known = isNum(worth);
+    /** @type {Map<string, {w: number, at: number}>} */
+    const weeks = new Map();
+    /** @type {Array<{k: string, w: number, at: number}>} */
+    const months = [];
+    Object.entries(snapshots || {}).forEach(([k, doc]) => {
+        const m = doc?.m;
+        if (isNum(m?.W) && isNum(m?.Wt) && m.Wt < now) months.push({ k, w: m.W, at: m.Wt });
+        Object.entries(keptWeeks(m?.Ww, null)).forEach(([wk, e]) => {
+            if (e.Wt >= now) return;
+            const had = weeks.get(wk);
+            if (!had || e.Wt > had.at) weeks.set(wk, { w: e.W, at: e.Wt });
+        });
+    });
+    const thisWeek = weekEndKey(now);
+    /** @type {Array<{key: string, start: number, end: number, value: number, week?: boolean}>} */
+    const out = [];
+    const ats = new Set();
+    weeks.forEach((x, wk) => {
+        if (known && wk === thisWeek) return;
+        ats.add(x.at);
+        out.push({ key: `w:${wk}`, start: x.at, end: x.at, value: x.w, week: true });
+    });
+    months
         // This month's point is the one now
-        .filter(x => !known || monthKeyOf(x.at) !== monthKeyOf(now))
-        .sort((a, b) => a.at - b.at)
-        .map(x => ({ key: x.k, start: x.at, end: x.at, value: x.w }));
+        .filter(x => (!known || monthKeyOf(x.at) !== monthKeyOf(now)) && !ats.has(x.at))
+        .forEach(x => out.push({ key: x.k, start: x.at, end: x.at, value: x.w }));
+    out.sort((a, b) => a.start - b.start);
     if (known) out.push({ key: 'now', start: now, end: now, value: Math.round(/** @type {number} */ (worth)) });
     return out;
 }

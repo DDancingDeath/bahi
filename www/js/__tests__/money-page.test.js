@@ -2062,8 +2062,9 @@ describe('Money › Worth bank book (BANK-1…BANK-4) and net worth since last m
         const worth = shown('moneyWorthValue');
         expect(document.getElementById('moneyWorthTrend').hidden).toBe(false);
         const chart = MoneyManager.chart('worth');
-        expect(chart.data.points.map(p => p.values.worth)).toEqual([1000, 1500, worth]);
-        expect(chart.tipModel(chart.data.points[2])).toEqual({ date: 'Now', lines: [`Net worth ${moneyText(worth, 'signed')}`] });
+        // The real points (D-121: estimated months before them are their own dashed series)
+        expect(chart.data.points.filter(p => !p.est).map(p => p.values.worth)).toEqual([1000, 1500, worth]);
+        expect(chart.tipModel(chart.data.points.find(p => p.key === 'now'))).toEqual({ date: 'Now', lines: [`Net worth ${moneyText(worth, 'signed')}`] });
         // ← → step through the points of a line (new objects on each call) by key
         chart.win = chart.chipWin('all');
         chart.hover = null;
@@ -2076,6 +2077,151 @@ describe('Money › Worth bank book (BANK-1…BANK-4) and net worth since last m
         AppState.settings = { roleAccess: { staff: { finance: true, stockValue: true, purchaseRates: true } } };
         MoneyManager.render();
         expect(document.getElementById('moneyWorthTrend').hidden).toBe(true);
+    });
+
+    describe('D-121: weekly points, estimated months and what changed it', () => {
+        const prevEnd = () => new Date(new Date(NOW).getFullYear(), new Date(NOW).getMonth(), 0, 20).getTime();
+        const keyOf = (ms) => toLocalISODate(new Date(ms)).slice(0, 7);
+        const curKey = () => keyOf(NOW);
+        const amt = (el) => {
+            const s = el.textContent.replace(/[,\s₹]/g, '');
+            return (/^[−-]/.test(s) ? -1 : 1) * Number(s.replace(/^[−-]/, ''));
+        };
+        const setup = async () => {
+            jest.spyOn(MoneyManager, 'drawerNow').mockReturnValue({ state: 'counted', amount: 1000, date: TODAY });
+            await openWorth({
+                a1: { name: 'Bank', balance: 100, type: 'asset', asOf: TODAY, have: true },
+                p1: { name: 'Ramesh', balance: 0, type: 'asset', asOf: '2025-01-01', lines: [{ id: 'l1', d: TODAY, a: 4000, k: 'took', by: 'u', t: NOW }] }
+            });
+            MoneyManager.snapshots = { [keyOf(prevEnd())]: { month: keyOf(prevEnd()), m: { W: 1000000, Wt: prevEnd() } } };
+            MoneyManager.render();
+        };
+
+        test('owner: each month adds up exactly (start + parts = end), this month "so far", estimated ones say so', async () => {
+            await setup();
+            const box = document.getElementById('moneyWorthWhyBox');
+            expect(box.hidden).toBe(false);
+            const months = [...document.querySelectorAll('#moneyWorthWhyList [data-why-month]')];
+            expect(months.length).toBeGreaterThan(1);
+            expect(months[0].dataset.whyMonth).toBe(curKey());
+            expect(months[0].querySelector('summary').textContent).toContain('so far');
+            months.forEach(d => {
+                const v = [...d.querySelectorAll('[data-metric="M15-WHY"] .row-amt')].map(amt);
+                expect(v.length).toBe(7);
+                const [start, profit, personal, withdrawals, flows, other, end] = v;
+                expect(start + profit - personal - withdrawals + flows + other).toBe(end);
+            });
+            // This month: from last month's real point; Took ₹4,000 is Ramesh owing the business ₹4,000 more (as net worth counts it)
+            const cur = [...months[0].querySelectorAll('[data-metric="M15-WHY"] .row-amt')].map(amt);
+            expect(cur[0]).toBe(1000000);
+            expect(cur[4]).toBe(4000);
+            expect(months[0].querySelector('[data-why-est]')).toBeNull();
+            // Months before last month's point are estimated (worked back), and say so
+            expect(months[months.length - 1].querySelector('[data-why-est]')).not.toBeNull();
+            // The line: Net worth and Net worth (estimated), dashed, with the same legend chips
+            const chart = MoneyManager.chart('worth');
+            expect(chart.spec.series.map(s => s.id)).toEqual(['worth', 'est']);
+            expect(document.querySelector('#moneyWorthChart .tc-legend .tc-sw-dash')).not.toBeNull();
+            const est = chart.data.points.find(p => p.est);
+            expect(chart.tipModel(est).lines[0]).toBe(`${t('ui.money.series_worth_est')} ${moneyText(est.values.est, 'signed')}`);
+        });
+
+        test('a line opens its existing list for that month; a bar\'s and a point\'s Open › open that month here', async () => {
+            await setup();
+            const sheet = jest.spyOn(FinanceBreakdownSheet, 'open').mockImplementation(() => {});
+            document.querySelector(`#moneyWorthWhyList [data-worth-open="personal:${curKey()}"]`).click();
+            expect(sheet).toHaveBeenCalledWith('personal', expect.anything());
+            MoneyManager.setSection('worth');
+            MoneyManager.chart('worthWhy').spec.onOpen({ key: curKey() });
+            expect(document.getElementById('moneyWorthWhyBox').open).toBe(true);
+            expect(document.querySelector(`#moneyWorthWhyList [data-why-month="${curKey()}"]`).open).toBe(true);
+            MoneyManager.chart('worth').spec.onOpen({ key: 'now', start: NOW });
+            expect(MoneyManager.worthOpenMonth).toBe(curKey());
+        });
+
+        test('Compare: the span between two months adds up, and says estimated', async () => {
+            await setup();
+            const span = document.querySelector('#moneyWorthSpan [data-metric="M15-SPAN"]');
+            const v = [...span.querySelectorAll('.row-amt')].map(amt);
+            const [start, profit, personal, withdrawals, flows, other, end] = v;
+            expect(start + profit - personal - withdrawals + flows + other).toBe(end);
+            expect(span.querySelector('[data-why-est]')).not.toBeNull();
+            document.getElementById('moneyWorthFrom').value = curKey();
+            MoneyManager.setWorthSpan();
+            expect(document.querySelector('#moneyWorthSpan [data-why-est]')).toBeNull();
+        });
+
+        test('roles: a manager with Money but not profit sees the line (no estimates, no What changed it); without Money, none', async () => {
+            await setup();
+            AppState.userRole = 'manager';
+            AppState.settings = { roleAccess: { manager: { finance: true, stockValue: true, profit: false, personalExpenses: true, personalExpensesChosen: true } } };
+            MoneyManager.render();
+            expect(document.getElementById('moneyWorthTrend').hidden).toBe(false);
+            expect(document.getElementById('moneyWorthWhyBox').hidden).toBe(true);
+            expect(MoneyManager.chart('worth').spec.series.map(s => s.id)).toEqual(['worth']);
+            expect(MoneyManager.chart('worth').data.points.some(p => p.est)).toBe(false);
+            AppState.settings = { roleAccess: { manager: { finance: true, stockValue: true, profit: true, personalExpenses: false } } };
+            MoneyManager.render();
+            expect(document.getElementById('moneyWorthWhyBox').hidden).toBe(true);
+            AppState.settings = { roleAccess: { manager: { finance: false, stockValue: true, profit: true, personalExpenses: true } } };
+            MoneyManager.render();
+            expect(document.getElementById('moneyWorthTrend').hidden).toBe(true);
+            expect(document.getElementById('moneyWorthWhyBox').hidden).toBe(true);
+        });
+
+        test('M15-WEEK: the 6-hourly save keeps this week\'s net worth in the month snapshot with the weeks before (no read)', async () => {
+            jest.spyOn(MoneyManager, 'drawerNow').mockReturnValue({ state: 'counted', amount: 1000, date: TODAY });
+            await openWorth({ a1: { name: 'Bank', balance: 100, type: 'asset', asOf: TODAY } });
+            const key = curKey();
+            const { weekEndKey } = require('../utils/month-snapshots.js');
+            const before = new Date(new Date(NOW).getFullYear(), new Date(NOW).getMonth(), 1, 9).getTime();
+            MoneyManager.snapshots = { [key]: { month: key, m: { W: 5, Wt: before, Ww: { [weekEndKey(before)]: { W: 5, Wt: before } } } } };
+            const doc = MoneyManager.snapshotFor(key, NOW);
+            expect(doc.m.Ww[weekEndKey(NOW)]).toEqual({ W: doc.m.W, Wt: NOW });
+            if (weekEndKey(before) !== weekEndKey(NOW)) expect(doc.m.Ww[weekEndKey(before)]).toEqual({ W: 5, Wt: before });
+            // A month over keeps its weeks as they were
+            const prevKey = keyOf(prevEnd());
+            MoneyManager.snapshots = { [prevKey]: { month: prevKey, m: { W: 7, Wt: prevEnd(), Ww: { [weekEndKey(prevEnd())]: { W: 7, Wt: prevEnd() } } } } };
+            expect(MoneyManager.snapshotFor(prevKey, NOW).m.Ww).toEqual({ [weekEndKey(prevEnd())]: { W: 7, Wt: prevEnd() } });
+        });
+
+        test('parity: the worth charts are the same chart component, chips, legend, zoom and tooltip as Money\'s other charts', async () => {
+            await setup();
+            const names = ['worth', 'worthWhy', 'profit', 'sales'];
+            const charts = Object.fromEntries(names.map(n => [n, MoneyManager.chart(n)]));
+            const methods = (c) => Object.keys(c).filter(k => typeof c[k] === 'function').sort();
+            const { chipsWithin } = require('../utils/chart-window.js');
+            names.forEach(n => {
+                const c = charts[n];
+                expect(methods(c)).toEqual(methods(charts.profit));
+                expect(c.spec.chips).toEqual(charts.profit.spec.chips);
+                expect(c.spec.defaultChip).toBe(charts.profit.spec.defaultChip);
+                expect(typeof c.spec.onOpen).toBe('function');
+                expect(typeof c.spec.date).toBe('function');
+            });
+            ['worth', 'worthWhy'].forEach(n => {
+                const c = charts[n];
+                const host = c.host();
+                for (const sel of ['.tc-bar .tc-range', '.tc-bar .tc-reset', '.tc-legend', '.tc-zoom canvas.tc-canvas', '.tc-zoom .tc-tip']) expect(host.querySelector(sel)).not.toBeNull();
+                // Range chips: only those shorter than the data, then All
+                const b = c.bounds();
+                expect(c.chips()).toEqual(chipsWithin(c.spec.chips, b.max - b.min));
+                // A legend chip hides a series; the last one stays on
+                const ids = c.spec.series.map(s => s.id);
+                ids.forEach(id => c.toggle(id));
+                expect(c.visible().size).toBe(1);
+                ids.forEach(id => { if (!c.visible().has(id)) c.toggle(id); });
+                expect(c.visible().size).toBe(ids.length);
+            });
+            // Bars of What changed it: stacked parts in the shared colours, a month each, Open › on each
+            const why = charts.worthWhy;
+            expect(why.spec.kind).toBe('stack');
+            expect(why.spec.series.map(s => s.color)).toEqual(['sign', 'personal', 'c2', 'c3', 'other']);
+            const bar = why.data.points[why.data.points.length - 1];
+            expect(bar.gran).toBe('month');
+            const tip = why.tipModel(bar);
+            expect(tip.lines[tip.lines.length - 1]).toMatch(new RegExp(`^${t('ui.money.tip_total', { amount: '' }).trim()}`));
+        });
     });
 
     test('F10: the current month\'s snapshot keeps net worth as of its save; an older month keeps the one it had', async () => {

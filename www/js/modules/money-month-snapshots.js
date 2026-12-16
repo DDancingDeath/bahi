@@ -12,7 +12,7 @@ import { parseAnyBillDate, monthStart } from '../utils/dates.js';
 import { historyLoadedFrom, isFullHistoryLoaded, ensureHistoryFrom, refreshOnDemandHistory } from '../utils/history-window.js';
 import { moneySummary, netWorth, outstandingTotals } from '../utils/business-metrics.js';
 import {
-    buildSnapshot, monthsToRoll, monthBounds, monthKeysBetween, snapshotsFrom, staleToRebuild, outdatedOlderMonths, monthKeyOf, SNAPSHOT_ROLL_MS
+    buildSnapshot, monthsToRoll, monthBounds, monthKeysBetween, snapshotsFrom, staleToRebuild, outdatedOlderMonths, monthKeyOf, SNAPSHOT_ROLL_MS, keptWeeks
 } from '../utils/month-snapshots.js';
 
 export const MoneyMonthSnapshots = {
@@ -141,6 +141,9 @@ export const MoneyMonthSnapshots = {
         const kept = this.snapshots?.[month]?.m;
         if (worth !== null) Object.assign(doc.m, { W: Math.round(worth.worth), Wt: now, Wd: Math.round(worth.drawer) });
         else if (typeof kept?.W === 'number' && typeof kept?.Wt === 'number') Object.assign(doc.m, { W: kept.W, Wt: kept.Wt, ...(typeof kept.Wd === 'number' ? { Wd: kept.Wd } : {}) });
+        // M15-WEEK (D-121): the weeks it kept, and this save's net worth for its week (same save, no read, no extra write)
+        const weeks = keptWeeks(kept?.Ww, worth !== null ? { W: doc.m.W, Wt: now } : null);
+        if (Object.keys(weeks).length) doc.m.Ww = weeks;
         return doc;
     },
 
