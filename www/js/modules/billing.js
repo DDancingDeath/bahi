@@ -231,9 +231,9 @@ function editTargetOf(data) {
     };
 }
 
-/** What an edit's form holds besides a draft's fields: the payment rows and (purchase) the labour switch. */
+/** What an edit's form holds besides a draft's fields: the payment rows and (purchase) the labour switch and amount. */
 const EDIT_FIELDS = {
-    purchase: { values: ['onlinePayment', 'cashPayment', 'dueAmount'], ticks: ['onlineCheckbox', 'cashCheckbox', 'dueCheckbox', 'autoLaborCharge'] },
+    purchase: { values: ['onlinePayment', 'cashPayment', 'dueAmount', 'manualLaborCharges'], ticks: ['onlineCheckbox', 'cashCheckbox', 'dueCheckbox', 'autoLaborCharge'] },
     sale: { values: ['saleOnlinePayment', 'saleCashPayment', 'saleDueAmount'], ticks: ['saleOnlineCheckbox', 'saleCashCheckbox', 'saleDueCheckbox'] }
 };
 
@@ -874,6 +874,7 @@ const BillingManager = {
         }
         // A draft of an edit loads back as that edit, never as a second bill (#93)
         const edit = this.editFormMode() === mode ? this.editContext() : null;
+        const editFields = edit ? readEditFields(mode) : null;
         if (this.editFormMode() === mode) Object.assign(draft, this.editMarker(), { pendingBill: null });
 
         let write;
@@ -889,7 +890,7 @@ const BillingManager = {
             console.error('Failed to save draft:', error);
             UIManager.showToast(saveFailedText(error, t('msg.billing.failed_save_draft')), 'error');
             // A draft of an edit comes back as that edit, never as a new bill
-            if (edit) this.resumeEdit(edit, draft);
+            if (edit) this.resumeEdit(edit, { ...draft, fields: editFields });
             else if (this.editorEmpty(draft.mode)) this.applyDraft(draft);
             this.updateDraftCount().catch(e => console.error('Draft count refresh failed:', e));
         });
@@ -999,7 +1000,9 @@ const BillingManager = {
         if (purchase) {
             const tick = /** @type {?HTMLInputElement} */ (document.getElementById('autoLaborCharge'));
             if (tick) tick.checked = tick.defaultChecked;
-            PurchaseManager.renderBill();
+            const labour = document.getElementById('manualLaborCharges');
+            if (labour) delete labour.dataset.manuallySet;
+            PurchaseManager.updateTotals();
         }
         this.prepareBillDates();
         this.renderBillNumber();
@@ -1015,6 +1018,8 @@ const BillingManager = {
     resumeEdit(edit, form) {
         if (!edit?.bill || this.editingBillIndex !== undefined || !this.editorEmpty(edit.mode)) return;
         this.openEditor(edit.bill, edit.billType, edit.index);
+        // The labour switch and "typed by hand" first, so the totals drawn by applyDraft keep a typed labour
+        writeEditFields(form.fields);
         this.applyDraft({ ...form, mode: edit.mode, pendingBill: null }, { exact: true });
         writeEditFields(form.fields);
         if (edit.mode === 'purchase') PurchaseManager.updateTotals();

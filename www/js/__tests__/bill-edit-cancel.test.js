@@ -139,6 +139,21 @@ describe('Cancel edit on the notice', () => {
         expect($('saleDate').disabled).toBe(false);
     });
 
+    test('Undo keeps labour typed by hand in the edit', () => {
+        const heavy = { ...PURCHASE, items: [{ ...rice(40, 25), weights: [40] }], laborCharges: 6, laborCalc: '6 × 1' };
+        AppState.purchaseHistory = [heavy];
+        openEdit(heavy, 'purchase');
+        $('autoLaborCharge').checked = true;
+        $('manualLaborCharges').value = '50';
+        $('manualLaborCharges').dataset.manuallySet = 'true';
+        BillingManager.cancelEdit();
+        expect($('manualLaborCharges').dataset.manuallySet).toBeUndefined();
+        undo();
+        expect($('manualLaborCharges').value).toBe('50');
+        expect($('manualLaborCharges').dataset.manuallySet).toBe('true');
+        expect($('autoLaborCharge').checked).toBe(true);
+    });
+
     test('Undo does nothing once a new bill is in the form', () => {
         openEdit(PURCHASE, 'purchase');
         BillingManager.cancelEdit();
