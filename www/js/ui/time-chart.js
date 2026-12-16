@@ -420,7 +420,7 @@ export function createTimeChart(spec) {
                         const top = Math.min(y(from), y(end));
                         const hgt = Math.max(1, Math.abs(y(end) - y(from)));
                         if (s.outline) {
-                            // Outlined, a faint fill: not counted with the rest (Withdrawals)
+                            // Outlined, a faint fill: Withdrawals' look on every chart (whether in the total is `apart`)
                             const alpha = ctx.globalAlpha;
                             ctx.globalAlpha = alpha * 0.2;
                             ctx.fillRect(left, top, barW, hgt);
