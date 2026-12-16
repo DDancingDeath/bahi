@@ -1298,6 +1298,23 @@ function defineSuite(prefix) {
         // a line queued offline for the entry merged away meanwhile is kept (an entry with only that line, to merge)
         await assertSucceeds(add('manager1', line('z1'), 'a2'));
         await assertFails(add('manager1', line('z2', { by: 'owner9' }), 'a8'));
+        // D-104: one line edited in place (same id, by the caller, checked like a new line); nothing else may change with it
+        let cur = null;
+        await env.withSecurityRulesDisabled(async ctx => { cur = (await ctx.firestore().collection(`${prefix}settings`).doc('accounts').get()).data().accounts.a1.lines; });
+        const swap = (i, l) => cur.map((x, j) => (j === i ? l : x));
+        const edit = (uid, lines) => ref(uid).set({ accounts: { a1: { lines } }, ...stamp(uid, 'a1') }, { merge: true });
+        await assertSucceeds(edit('manager1', swap(0, { ...cur[0], a: 20500, d: '2026-12-09', n: 'fixed', by: 'manager1' })));
+        cur = swap(0, { ...cur[0], a: 20500, d: '2026-12-09', n: 'fixed', by: 'manager1' });
+        await assertFails(edit('manager1', swap(0, { ...cur[0], a: 1, by: 'owner9' })));
+        await assertFails(edit('manager1', swap(0, { ...cur[0], a: 1.5 })));
+        await assertFails(edit('manager1', swap(0, { ...cur[0], id: 'other', a: 2 })));
+        await assertFails(edit('manager1', swap(0, { ...cur[0], a: 3, x: 1 })));
+        await assertFails(edit('manager1', cur.map(x => ({ ...x, a: 4 }))));
+        await assertFails(edit('manager1', [{ ...cur[0], a: 5 }, cur[2], cur[1], ...cur.slice(3)]));
+        await assertSucceeds(edit('manager1', swap(1, { ...cur[1], a: 1999999, by: 'manager1' })));
+        cur = swap(1, { ...cur[1], a: 1999999, by: 'manager1' });
+        // the opening amount and day change like any entry update
+        await assertSucceeds(ref('manager1').set({ accounts: { a1: { balance: 600000, asOf: '2026-11-21' } }, ...stamp('manager1', 'a1') }, { merge: true }));
         // rename: the entry under its new id with its history, the old id gone, in one write
         let snap = null;
         await env.withSecurityRulesDisabled(async ctx => { snap = (await ctx.firestore().collection(`${prefix}settings`).doc('accounts').get()).data(); });

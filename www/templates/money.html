@@ -197,6 +197,7 @@
                 <button type="button" class="btn btn-tonal btn-block" id="moneyAccAdd" data-onclick="money.toggleAccountForm()" hidden><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span data-i18n="ui.money.acc_add">Add amount</span></button>
                 <div class="ins-form ins-inline" id="moneyAccForm" hidden>
                     <input type="text" id="moneyAccName" class="form-control input" maxlength="40" placeholder="e.g. Ramesh, SBI, Gold" aria-label="Name" title="Name" data-i18n-placeholder="ui.money.acc_name_hint" data-i18n-aria-label="ui.money.acc_name" data-i18n-title="ui.money.acc_name">
+                    <p class="ins-caveat" id="moneyAccDateLabel" data-i18n="ui.money.acc_opening_hint" hidden>Opening amount and its day; the history stays.</p>
                     <input type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" min="0" step="1" id="moneyAccBalance" class="form-control input" placeholder="Amount" aria-label="Amount" data-i18n-placeholder="ui.money.acc_balance" data-i18n-aria-label="ui.money.acc_balance">
                     <select id="moneyAccType" class="form-control" aria-label="Type" data-i18n-aria-label="ui.money.acc_type">
                         <option value="asset" data-i18n="ui.money.acc_have">Owes business</option>
@@ -204,6 +205,7 @@
                         <option value="have" data-i18n="ui.money.acc_plain">Bank, savings, gold</option>
                         <option value="book" data-i18n="ui.money.acc_book">Bank, with UPI</option>
                     </select>
+                    <p class="ins-caveat" id="moneyAccTypeHint" data-i18n="ui.money.acc_type_hint" hidden>A bank, savings or gold amount? Pick Bank, savings, gold as its Type. The amount and its history stay.</p>
                     <input type="date" id="moneyAccDate" class="form-control input" aria-label="Amount as of" title="Amount as of" data-i18n-aria-label="ui.money.acc_date" data-i18n-title="ui.money.acc_date">
                     <button type="button" class="btn btn-primary" data-onclick="money.saveAccount()" data-i18n="ui.money.acc_save">Save</button>
                     <button type="button" class="btn btn-ghost" id="moneyAccRemove" data-onclick="money.removeAccount()" data-i18n="ui.money.acc_remove" hidden>Remove</button>

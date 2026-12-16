@@ -2263,14 +2263,14 @@ describe('Money › Worth other money with a history (D-103: lines, delete, merg
         expect(document.querySelector(`#moneyAccounts [data-acc-id="${H}"]`).dataset.onclick).toBe(`money.openAccount('${H}')`);
     });
 
-    test('the sheet: a person has Took and Gave, whatever the balance; Rename, Merge, Remove under ⋯; a plain amount has Update amount', async () => {
+    test('the sheet: a person has Took, Gave and Edit, whatever the balance; Merge and Remove under ⋯; a plain amount has Update amount and Edit', async () => {
         await openWorth();
         const shown = () => [...sheet().querySelectorAll('[data-acc-actions] > [data-line-kind]')].map(b => b.dataset.lineKind);
         const more = () => [...sheet().querySelectorAll('[data-acc-more] button')].map(b => Object.keys(b.dataset).find(k => k.startsWith('acc')));
         MoneyManager.openAccount(H);
         expect(shown()).toEqual(['took', 'gave']);
-        expect(more()).toEqual(['accRename', 'accMerge', 'accRemove']);
-        expect(sheet().querySelectorAll('[data-acc-actions] > button')).toHaveLength(2);
+        expect(more()).toEqual(['accMerge', 'accRemove']);
+        expect([...sheet().querySelectorAll('[data-acc-actions] > button')].map(b => b.textContent)).toEqual(['Took', 'Gave', 'Edit']);
         expect(sheet().querySelector('[data-acc-direction]').dataset.accDirection).toBe('lent');
         expect([...sheet().querySelectorAll('tbody tr')].map(r => r.dataset.line)).toEqual(['opening']);
         expect(sheet().querySelector('tbody tr td.num').textContent).toBe('−₹6,50,000');
@@ -2279,7 +2279,8 @@ describe('Money › Worth other money with a history (D-103: lines, delete, merg
         expect(sheet().querySelector('tbody tr td.num').textContent).toBe('+₹20,00,000');
         MoneyManager.openAccount(accountId('Gold'));
         expect(shown()).toEqual(['set']);
-        expect(more()).toEqual(['accRename', 'accMerge', 'accRemove']);
+        expect(sheet().querySelector('[data-acc-edit]')).not.toBeNull();
+        expect(more()).toEqual(['accMerge', 'accRemove']);
         expect(sheet().querySelector('[data-acc-direction]')).toBeNull();
         await openWorth({ [H]: { name: 'Hitesh', balance: 0, type: 'asset' } });
         MoneyManager.openAccount(H);
@@ -2311,26 +2312,102 @@ describe('Money › Worth other money with a history (D-103: lines, delete, merg
         expect(sheet().querySelector('tbody tr td.num').textContent).toBe('+₹10,00,000');
     });
 
-    test('an amount with lines (e.g. SBI updated under D-103) moves to Bank, savings, gold from ⋯ › Rename, keeping its lines', async () => {
+    test('Edit (D-104): "Business account" typed as a person becomes Bank, savings, gold; its opening and lines stay', async () => {
         const save = jest.spyOn(FirebaseService, 'saveWorthAccount').mockResolvedValue();
-        const SBI = accountId('SBI');
-        const lines = [{ id: 's1', d: '2026-12-05', a: -500, k: 'set', by: 'u', t: 1 }];
-        await openWorth({ [SBI]: { name: 'SBI', balance: 9000, type: 'asset', asOf: '2026-12-01', lines } });
-        MoneyManager.renameAccount(SBI);
+        const BA = accountId('Business account');
+        const lines = [{ id: 's1', d: '2026-10-05', a: -500, k: 'set', by: 'u', t: 1 }];
+        await openWorth({ [BA]: { name: 'Business account', balance: 216000, type: 'asset', asOf: '2026-10-01', lines } });
+        MoneyManager.openAccount(BA);
+        expect(sheet().querySelector('[data-acc-direction]').textContent).toBe('owes business ₹2,15,500');
+        MoneyManager.renameAccount(BA);
         const sel = document.getElementById('moneyAccType');
-        expect(sel.hidden).toBe(false);
-        expect([...sel.options].filter(o => !o.disabled).map(o => o.value)).toEqual(['asset', 'have']);
-        expect(document.getElementById('moneyAccBalance').hidden).toBe(true);
+        expect(document.getElementById('moneyAccForm').hidden).toBe(false);
+        expect(document.getElementById('moneyAccTypeHint').hidden).toBe(false);
+        expect(document.getElementById('moneyAccDateLabel').hidden).toBe(false);
+        // the opening, not the balance after the lines; its own day
+        expect(document.getElementById('moneyAccBalance').value).toBe('216000');
+        expect(document.getElementById('moneyAccDate').value).toBe('2026-10-01');
+        expect([...sel.options].filter(o => !o.disabled).map(o => o.value)).toEqual(['asset', 'liability', 'have']);
         sel.value = 'have';
         MoneyManager.saveAccount();
-        expect(save).toHaveBeenCalledWith(SBI, { name: 'SBI', balance: 9000, type: 'asset', asOf: '2026-12-01', have: true });
-        expect(MoneyManager.sharedAccounts.map[SBI].lines).toEqual(lines);
-        expect(MoneyManager.accountsTotal()).toBe(8500);
-        MoneyManager.openAccount(SBI);
+        expect(save).toHaveBeenCalledWith(BA, { name: 'Business account', balance: 216000, type: 'asset', asOf: '2026-10-01', have: true });
+        expect(MoneyManager.sharedAccounts.map[BA].lines).toEqual(lines);
+        expect(MoneyManager.accountsTotal()).toBe(215500);
+        MoneyManager.openAccount(BA);
         expect([...sheet().querySelectorAll('[data-acc-actions] > [data-line-kind]')].map(b => b.dataset.lineKind)).toEqual(['set']);
-        // the full form opens with every choice again
+        // a plain amount gets no type hint; the add form opens with every choice
+        MoneyManager.renameAccount(BA);
+        expect(document.getElementById('moneyAccTypeHint').hidden).toBe(true);
         MoneyManager.toggleAccountForm();
         expect([...sel.options].every(o => !o.disabled)).toBe(true);
+    });
+
+    test('Edit: an opening of +₹5,000 with lines below zero opens as Owes business ₹5,000; saved unchanged it writes nothing', async () => {
+        const save = jest.spyOn(FirebaseService, 'saveWorthAccount').mockResolvedValue();
+        const R = accountId('Ramesh');
+        await openWorth({ [R]: { name: 'Ramesh', balance: 5000, type: 'asset', asOf: '2026-10-01', lines: [{ id: 'g', d: '2026-10-05', a: -8000, k: 'gave', by: 'u', t: 1 }] } });
+        MoneyManager.renameAccount(R);
+        expect(document.getElementById('moneyAccType').value).toBe('asset');
+        expect(document.getElementById('moneyAccBalance').value).toBe('5000');
+        MoneyManager.saveAccount();
+        expect(save).not.toHaveBeenCalled();
+        expect(MoneyManager.accountsTotal()).toBe(-3000);
+    });
+
+    test('D-104: tap a line to change its amount, date or note; the balance follows, the line keeps its sign, the audit log has it', async () => {
+        const edit = jest.spyOn(FirebaseService, 'editWorthLine').mockResolvedValue();
+        const l1 = { id: 'l1', d: '2026-10-01', a: -100000, k: 'gave', by: 'u2', bn: 'Raushan', t: 1 };
+        await openWorth({ ...copy(OLD), [H]: { ...OLD[H], lines: [l1] } });
+        MoneyManager.openAccount(H);
+        const row = sheet().querySelector('tbody tr[data-line="l1"]');
+        expect(row.getAttribute('role')).toBe('button');
+        expect(row.dataset.onclick).toBe(`money.startLineEdit('${H}', 'l1')`);
+        expect(sheet().querySelector('[data-line="l1"] [data-line-delete]').dataset.onclick).toContain('event.stopPropagation()');
+        MoneyManager.startLineEdit(H, 'l1');
+        expect(document.getElementById('moneyLineAmount').value).toBe('100000');
+        expect(document.getElementById('moneyLineDate').value).toBe('2026-10-01');
+        document.getElementById('moneyLineAmount').value = '120000';
+        document.getElementById('moneyLineNote').value = 'cash';
+        await MoneyManager.saveLine();
+        expect(edit).toHaveBeenCalledWith(H, l1, { ...l1, a: -120000, n: 'cash', by: 'owner1', bn: 'Hitesh' },
+            expect.objectContaining({ action: 'OTHER_MONEY_LINE_EDIT', details: expect.objectContaining({ account: 'Hitesh', amountBefore: -100000, amountAfter: -120000, recordedBy: 'Raushan' }) }));
+        expect(MoneyManager.accountsTotal()).toBe(2000000 + 90000 - 770000);
+        expect(sheet().querySelector('[data-acc-direction]').textContent).toBe('lent to business ₹7,70,000');
+        // nothing changed: nothing written
+        MoneyManager.startLineEdit(H, 'l1');
+        await MoneyManager.saveLine();
+        expect(edit).toHaveBeenCalledTimes(1);
+        expect(UI.showToast).toHaveBeenCalledWith(t('msg.money.line_same'), 'error');
+    });
+
+    test('D-104: the Opening line edits the opening amount and day (its sign stays with the Type), with an audit entry', async () => {
+        const edit = jest.spyOn(FirebaseService, 'editWorthOpening').mockResolvedValue();
+        await openWorth();
+        MoneyManager.openAccount(H);
+        MoneyManager.startLineEdit(H, '');
+        expect(document.getElementById('moneyLineAmount').value).toBe('650000');
+        expect(document.getElementById('moneyLineNote').hidden).toBe(true);
+        document.getElementById('moneyLineAmount').value = '600000';
+        document.getElementById('moneyLineDate').value = '2026-10-15';
+        MoneyManager.saveLine();
+        expect(edit).toHaveBeenCalledWith(H, { balance: 600000, asOf: '2026-10-15' },
+            expect.objectContaining({ action: 'OTHER_MONEY_LINE_EDIT', details: expect.objectContaining({ kind: 'opening', amountBefore: -650000, amountAfter: -600000 }) }));
+        expect(MoneyManager.accountsTotal()).toBe(2000000 + 90000 - 600000);
+        expect(sheet().querySelector('tbody tr td.num').textContent).toBe('−₹6,00,000');
+    });
+
+    test('D-104: a line changed on another phone meanwhile is not written over', async () => {
+        const err = Object.assign(new Error('changed-elsewhere'), { code: 'changed-elsewhere' });
+        jest.spyOn(FirebaseService, 'editWorthLine').mockRejectedValue(err);
+        const l1 = { id: 'l1', d: '2026-10-01', a: 500, k: 'took', by: 'u2', t: 1 };
+        await openWorth({ [H]: { name: 'Hitesh', balance: 0, type: 'asset', lines: [l1] } });
+        MoneyManager.openAccount(H);
+        MoneyManager.startLineEdit(H, 'l1');
+        document.getElementById('moneyLineAmount').value = '700';
+        await MoneyManager.saveLine();
+        await flush();
+        expect(UI.showToast).toHaveBeenCalledWith(t('msg.sync.changed_elsewhere'), 'error');
+        expect(MoneyManager.sharedAccounts.map[H].lines).toEqual([l1]);
     });
 
     test('lines saved before D-104 read as Took / Gave by their sign', async () => {

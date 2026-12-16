@@ -213,3 +213,47 @@ export function mergedLines(source, target, { uid, name, now, id, today = toLoca
     if (lines.length > MAX_ACCOUNT_LINES) return { error: 'full' };
     return { lines };
 }
+
+/**
+ * ACC-LINE-EDIT (D-104): one history line changed in place: the amount (entered without a sign; the line keeps its
+ * own sign, so a Took stays + and a Gave −), its day (not after `today`) and its note. Its id, kind, save time and
+ * "from" stay; `by` / `bn` become the person who edited it (firestore.rules check `by`). `{error: 'same'}` when
+ * nothing changed.
+ * @param {Record<string, *>} stored the line as stored
+ * @param {{amount: *, day?: *, note?: *, uid: string, name?: *}} input
+ * @param {string} [today] 'YYYY-MM-DD'
+ * @returns {{line?: Object, error?: 'amount'|'day'|'same'|'who'}}
+ */
+export function editedLine(stored, { amount, day, note, uid, name }, today = toLocalISODate(new Date())) {
+    if (!uid) return { error: 'who' };
+    const v = whole(amount);
+    if (amount === '' || amount === null || amount === undefined || !Number.isFinite(v) || v <= 0 || v > AMOUNT_MAX) return { error: 'amount' };
+    const d = String(day ?? '').trim();
+    if (!dayOk(d) || d > today) return { error: 'day' };
+    const a = whole((Number(stored?.a) < 0 ? -1 : 1) * v);
+    const n = String(note ?? '').trim().replace(/\s+/g, ' ').slice(0, ACCOUNT_NOTE_MAX).trim();
+    if (a === whole(stored?.a) && d === stored?.d && n === (typeof stored?.n === 'string' ? stored.n : '')) return { error: 'same' };
+    /** @type {Record<string, *>} */
+    const line = { ...stored, d, a, by: String(uid) };
+    if (n) line.n = n; else delete line.n;
+    const who = String(name ?? '').trim().slice(0, NAME_MAX).trim();
+    if (who) line.bn = who; else delete line.bn;
+    return { line };
+}
+
+/**
+ * ACC-LINE-EDIT: the opening changed in place (Edit on the Opening line): its size (≥ 0; the sign stays with the
+ * entry's Type) and its day (not after `today`).
+ * @param {{balance?: *, asOf?: *}} a the entry as stored
+ * @param {{amount: *, day?: *}} input
+ * @param {string} [today]
+ * @returns {{balance?: number, asOf?: string, error?: 'amount'|'day'|'same'}}
+ */
+export function editedOpening(a, { amount, day }, today = toLocalISODate(new Date())) {
+    const v = whole(amount);
+    if (amount === '' || amount === null || amount === undefined || !Number.isFinite(v) || v < 0 || v > AMOUNT_MAX) return { error: 'amount' };
+    const d = String(day ?? '').trim();
+    if (!dayOk(d) || d > today) return { error: 'day' };
+    if (v === whole(a?.balance) && d === a?.asOf) return { error: 'same' };
+    return { balance: v, asOf: d };
+}

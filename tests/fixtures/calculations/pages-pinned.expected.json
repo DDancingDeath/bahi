@@ -715,7 +715,9 @@
       "moneyWorthTerms": "Stock value₹7,31,948 To receive₹42,698 Cash in drawernot counted in the last 30 days— Other money₹7,345 To pay−₹1,52,097",
       "moneyAccounts": "Bankowes business ₹12,346₹12,346 Loanlent to business ₹5,001−₹5,001 Oddsettled₹0",
       "moneyAccAdd": "Add amount",
+      "moneyAccDateLabel": "Opening amount and its day; the history stays.",
       "moneyAccType": "Owes business Lent to business Bank, savings, gold Bank, with UPI",
+      "moneyAccTypeHint": "A bank, savings or gold amount? Pick Bank, savings, gold as its Type. The amount and its history stay.",
       "moneyAccRemove": "Remove"
     },
     "inChart": [
@@ -849,7 +851,9 @@
       "moneyWorthTerms": "Stock value₹8,50,661 To receive₹53,444 Cash in drawernot counted in the last 30 days— Other money₹7,345 To pay−₹1,29,448",
       "moneyAccounts": "Bankowes business ₹12,346₹12,346 Loanlent to business ₹5,001−₹5,001 Oddsettled₹0",
       "moneyAccAdd": "Add amount",
+      "moneyAccDateLabel": "Opening amount and its day; the history stays.",
       "moneyAccType": "Owes business Lent to business Bank, savings, gold Bank, with UPI",
+      "moneyAccTypeHint": "A bank, savings or gold amount? Pick Bank, savings, gold as its Type. The amount and its history stay.",
       "moneyAccRemove": "Remove"
     },
     "inChart": [
@@ -1039,7 +1043,9 @@
       "moneyWorthTerms": "Stock value₹11,67,133 To receive₹37,673 Cash in drawernow₹2,731 Other money₹7,345 To pay−₹1,75,361",
       "moneyAccounts": "Bankowes business ₹12,346₹12,346 Loanlent to business ₹5,001−₹5,001 Oddsettled₹0",
       "moneyAccAdd": "Add amount",
+      "moneyAccDateLabel": "Opening amount and its day; the history stays.",
       "moneyAccType": "Owes business Lent to business Bank, savings, gold Bank, with UPI",
+      "moneyAccTypeHint": "A bank, savings or gold amount? Pick Bank, savings, gold as its Type. The amount and its history stay.",
       "moneyAccRemove": "Remove"
     },
     "inChart": [
@@ -1225,7 +1231,9 @@
       "moneyWorthTerms": "Stock value₹7,93,313 To receive₹49,350 Cash in drawernow₹1,178 Other money₹7,345 To pay−₹1,79,714",
       "moneyAccounts": "Bankowes business ₹12,346₹12,346 Loanlent to business ₹5,001−₹5,001 Oddsettled₹0",
       "moneyAccAdd": "Add amount",
+      "moneyAccDateLabel": "Opening amount and its day; the history stays.",
       "moneyAccType": "Owes business Lent to business Bank, savings, gold Bank, with UPI",
+      "moneyAccTypeHint": "A bank, savings or gold amount? Pick Bank, savings, gold as its Type. The amount and its history stay.",
       "moneyAccRemove": "Remove"
     },
     "inChart": [
@@ -1413,7 +1421,9 @@
       "moneyWorthTerms": "Stock value₹8,34,583 To receive₹36,925 Cash in drawernow₹3,877 Other money₹7,345 To pay−₹1,40,694",
       "moneyAccounts": "Bankowes business ₹12,346₹12,346 Loanlent to business ₹5,001−₹5,001 Oddsettled₹0",
       "moneyAccAdd": "Add amount",
+      "moneyAccDateLabel": "Opening amount and its day; the history stays.",
       "moneyAccType": "Owes business Lent to business Bank, savings, gold Bank, with UPI",
+      "moneyAccTypeHint": "A bank, savings or gold amount? Pick Bank, savings, gold as its Type. The amount and its history stay.",
       "moneyAccRemove": "Remove"
     },
     "inChart": [

@@ -48,6 +48,8 @@ export class AuditService {
         OTHER_MONEY_LINE_DELETE: 'OTHER_MONEY_LINE_DELETE',
         // One entry merged into another (details: from, to, amount, lines)
         OTHER_MONEY_MERGE: 'OTHER_MONEY_MERGE',
+        // A history line (or the opening) changed (D-104; details: account, kind, amount/day/note before and after)
+        OTHER_MONEY_LINE_EDIT: 'OTHER_MONEY_LINE_EDIT',
         // Dues › Add due (D-107): a due added, changed or deleted on Dues; an advance adjusted on a purchase bill
         ADD_DUE: 'ADD_DUE',
         EDIT_DUE: 'EDIT_DUE',
