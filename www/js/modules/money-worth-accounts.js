@@ -21,7 +21,7 @@ import { monthKeyOf, worthSince, worthSeries } from '../utils/month-snapshots.js
 import { worthTakeaways } from '../utils/takeaways.js';
 import { canEditWorthAccounts, canReadWorthAccounts } from '../utils/role-access.js';
 import {
-    accountBalance, accountDirection, accountHistory, isPersonAccount, lineAmountText, lineLabelKind, mergedLines, newAccountLine, ACCOUNT_NOTE_MAX, MAX_ACCOUNT_LINES
+    accountBalance, accountDirection, accountHistory, accountOpening, editedLine, editedOpening, isPersonAccount, lineAmountText, lineLabelKind, mergedLines, newAccountLine, ACCOUNT_NOTE_MAX, MAX_ACCOUNT_LINES
 } from '../utils/other-money.js';
 import { AuditService } from '../services/audit.js';
 import { moneyHtml, emptyState } from '../ui/components.js';
@@ -169,15 +169,19 @@ export const MoneyWorthAccounts = {
         if (open) document.getElementById('moneyAccName')?.focus?.();
     },
 
-    /** Tap an account: the form opens with its values and today's date, to update it (or remove it). `rename`: the name only (an entry with a history, D-103). */
-    editAccount(id, { rename = false } = {}) {
+    /**
+     * Edit (D-104): the form opens with the entry's name, Type and opening amount and day (an entry without lines: its
+     * amount, renewed for today, ACC-ASOF), to change them (or remove it). The history stays with it.
+     */
+    editAccount(id) {
         const a = (this.sharedAccounts.list || []).find(x => x.id === id);
         const f = document.getElementById('moneyAccForm');
         if (!a || !f || !this.canEditAccounts() || this.sharedAccounts.state !== 'ready') return;
-        this.fillAccountForm(a, { rename });
+        this.fillAccountForm(a);
         f.hidden = false;
         this.openAccountsBox();
-        document.getElementById(rename ? 'moneyAccName' : 'moneyAccBalance')?.focus?.();
+        f.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+        document.getElementById('moneyAccBalance')?.focus?.();
     },
 
     /** The accounts list and its form sit behind a tap (D-050): opened when the form is needed. */
@@ -203,35 +207,34 @@ export const MoneyWorthAccounts = {
         box.open = !closed;
     },
 
-    fillAccountForm(a, { adjust = null, rename = false } = {}) {
+    fillAccountForm(a, { adjust = null } = {}) {
         this.editingAccount = a ? a.id : null;
         this.adjustingAccount = adjust !== null && a ? a.id : null;
-        this.renamingAccount = rename && a ? a.id : null;
+        const stored = a ? this.sharedAccounts.map?.[a.id] : null;
+        const lines = Array.isArray(stored?.lines) && stored.lines.length > 0;
         const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
         set('moneyAccName', a ? a.name : '');
-        set('moneyAccBalance', adjust !== null ? String(adjust) : a ? String(a.balance) : '');
-        set('moneyAccType', a?.book ? 'book' : a?.have ? 'have' : a?.type === 'liability' ? 'liability' : 'asset');
-        // "Adjust balance" (BANK-3) asks only the balance and its day; Rename (D-103) only the name
+        // With a history the form edits the opening (as stored), not the balance after the lines (D-104)
+        set('moneyAccBalance', adjust !== null ? String(adjust) : lines ? String(Math.abs(accountOpening(stored))) : a ? String(a.balance) : '');
+        // The Type is the stored opening's (the list's type is the sign of the total after the lines)
+        const src = stored && !a?.book ? stored : a;
+        set('moneyAccType', a?.book ? 'book' : src?.have ? 'have' : src?.type === 'liability' ? 'liability' : 'asset');
+        // "Adjust balance" (BANK-3) asks only the balance and its day
         ['moneyAccName', 'moneyAccType'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = this.adjustingAccount !== null; });
-        ['moneyAccBalance', 'moneyAccDate'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = !!this.renamingAccount; });
-        // Rename (D-104): the type may only move between a person and Bank, savings, gold; the opening's sign and a book stay
-        const stored = a ? this.sharedAccounts.map?.[a.id] : null;
+        // An entry with lines can't become a bank book (a book has no lines: they would stop counting)
         const typeSel = /** @type {HTMLSelectElement|null} */ (document.getElementById('moneyAccType'));
-        if (typeSel) {
-            if (this.renamingAccount) {
-                typeSel.hidden = !!stored?.book;
-                typeSel.value = stored?.have ? 'have' : stored?.type === 'liability' ? 'liability' : 'asset';
-            }
-            [...(typeSel.options || [])].forEach(o => {
-                o.disabled = !!this.renamingAccount && (o.value === 'book' || (stored?.type === 'liability' ? o.value !== 'liability' : o.value === 'liability'));
-            });
-        }
+        [...(typeSel?.options || [])].forEach(o => { o.disabled = lines && o.value === 'book'; });
+        // A person entry that may be a bank or gold amount (D-104): say how to make it one
+        const hint = document.getElementById('moneyAccTypeHint');
+        if (hint) hint.hidden = !a || adjust !== null || !!a.book || !!src?.have || src?.type === 'liability';
         const today = toLocalISODate(new Date());
         const d = document.getElementById('moneyAccDate');
-        // A bank book keeps its opening day (BANK-1); other balances are renewed for today (ACC-ASOF)
-        if (d) { d.max = today; d.value = a?.book && adjust === null && a.asOf ? a.asOf : today; }
+        // A bank book and an entry with lines keep their opening day (BANK-1, D-104); other balances are renewed for today (ACC-ASOF)
+        if (d) { d.max = today; d.value = (a?.book && adjust === null && a.asOf) ? a.asOf : (lines && stored.asOf) ? stored.asOf : today; }
+        const dl = document.getElementById('moneyAccDateLabel');
+        if (dl) dl.hidden = !lines;
         const rm = document.getElementById('moneyAccRemove');
-        if (rm) rm.hidden = !a || this.adjustingAccount !== null || this.renamingAccount !== null;
+        if (rm) rm.hidden = !a || this.adjustingAccount !== null;
     },
 
     closeAccountForm() {
@@ -243,7 +246,6 @@ export const MoneyWorthAccounts = {
     saveAccount() {
         if (!this.canEditAccounts() || this.sharedAccounts.state !== 'ready') return;
         if (this.adjustingAccount) return this.saveAdjustment();
-        if (this.renamingAccount) return this.saveRename();
         const today = toLocalISODate(new Date());
         const type = document.getElementById('moneyAccType')?.value;
         const asOf = document.getElementById('moneyAccDate')?.value || today;
@@ -283,17 +285,13 @@ export const MoneyWorthAccounts = {
     },
 
     /** A rename in one write (moveWorthAccount, needs the internet): the history goes with it. */
-    moveAccount(from, to, entry, { nameOnly = false, have = false } = {}) {
+    moveAccount(from, to, entry) {
         const before = this.sharedAccounts.map?.[from];
         const lines = before?.lines;
-        const renamed = { ...before, name: entry.name };
-        if (have) renamed.have = true; else delete renamed.have;
         this.setLocalAccount(from, null);
-        this.setLocalAccount(to, nameOnly ? renamed : Array.isArray(lines) ? { ...entry, lines } : entry);
+        this.setLocalAccount(to, Array.isArray(lines) ? { ...entry, lines } : entry);
         this.render();
-        // Rename only: the server's copy goes under the new name (another phone's change to it is kept)
-        const move = nameOnly ? { from, to, name: entry.name, have } : { from, to, entry };
-        return Promise.resolve(FirebaseService.moveWorthAccount(move)).catch(err => this.accountMoveFailed(err));
+        return Promise.resolve(FirebaseService.moveWorthAccount({ from, to, entry })).catch(err => this.accountMoveFailed(err));
     },
 
     accountMoveFailed(e) {
@@ -423,13 +421,14 @@ export const MoneyWorthAccounts = {
         const btn = (kind) => `<button type="button" class="btn btn-tonal btn-sm" data-line-kind="${esc(kind)}" data-onclick="money.startLine('${jsId}', '${Helpers.escapeJsAttr(kind)}')">${esc(t(`ui.money.line_${kind}`))}</button>`;
         // D-104: a person's entry has Took / Gave, a plain amount Update amount; the rest is under ⋯
         const shown = person ? ['took', 'gave'] : ['set'];
+        // D-104: Edit (name, Type, opening) next to them; Merge into… and Remove under ⋯
+        const editBtn = a.orphan ? '' : `<button type="button" class="btn btn-tonal btn-sm" data-acc-edit data-onclick="money.renameAccount('${jsId}')">${icon('pencil', 'i-sm')}${esc(t('ui.money.book_edit'))}</button>`;
         const others = (this.sharedAccounts.list || []).filter(x => x.id !== id && !x.book && !x.orphan);
         const more = [
-            a.orphan ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-acc-rename data-onclick="money.renameAccount('${jsId}')">${esc(t(a.lineCount ? 'ui.money.acc_rename' : 'ui.money.book_edit'))}</button>`,
             others.length ? `<button type="button" class="btn btn-ghost btn-sm" data-acc-merge data-onclick="money.mergeAccount('${jsId}')">${esc(t('ui.money.acc_merge'))}</button>` : '',
             `<button type="button" class="btn btn-ghost btn-sm" data-acc-remove data-onclick="money.confirmRemoveAccount('${jsId}')">${icon('trash', 'i-sm')}${esc(t('ui.money.acc_remove'))}</button>`
         ].filter(Boolean);
-        const actions = edit ? `<div class="acc-actions" data-acc-actions>${shown.map(btn).join('')}`
+        const actions = edit ? `<div class="acc-actions" data-acc-actions>${shown.map(btn).join('')}${editBtn}`
             + `<details class="acc-more" data-acc-more><summary class="btn btn-ghost btn-icon btn-sm" aria-label="${esc(t('ui.money.acc_more'))}" title="${esc(t('ui.money.acc_more'))}">${icon('dots', 'i-sm')}</summary>`
             + `<div class="acc-actions">${more.join('')}</div></details></div>` : '';
         const today = toLocalISODate(new Date());
@@ -447,8 +446,11 @@ export const MoneyWorthAccounts = {
             const label = kind === 'open' && r.from ? t('ui.money.hist_open_from', { name: r.from }) : t(`ui.money.hist_${kind}`);
             const meta = [day(r.day), r.from && kind !== 'open' ? t('ui.money.hist_from', { name: r.from }) : '', r.byName ? t('ui.money.hist_by', { name: r.byName }) : ''].filter(Boolean).join(' · ');
             const del = edit && (r.kind !== 'opening' || r.amount !== 0)
-                ? `<button type="button" class="btn btn-ghost btn-icon btn-sm" data-line-delete aria-label="${esc(t('ui.money.line_delete'))}" title="${esc(t('ui.money.line_delete'))}" data-onclick="money.deleteLine('${jsId}', '${Helpers.escapeJsAttr(r.id ?? '')}')">${icon('trash', 'i-sm')}</button>` : '';
-            return `<tr data-line="${esc(r.id ?? 'opening')}"><td><span class="lh-cust">${esc(label)}</span>${r.note ? `<span class="row-meta">${esc(r.note)}</span>` : ''}<span class="row-meta">${esc(meta)}</span></td>`
+                ? `<button type="button" class="btn btn-ghost btn-icon btn-sm" data-line-delete aria-label="${esc(t('ui.money.line_delete'))}" title="${esc(t('ui.money.line_delete'))}" data-onclick="money.deleteLine('${jsId}', '${Helpers.escapeJsAttr(r.id ?? '')}'); event.stopPropagation()">${icon('trash', 'i-sm')}</button>` : '';
+            // D-104: a tap on a line edits it (amount, date, note)
+            const canTap = edit && !a.orphan;
+            const tap = canTap ? ` role="button" tabindex="0" aria-label="${esc(t('ui.money.line_edit_of', { what: label }))}" data-onclick="money.startLineEdit('${jsId}', '${Helpers.escapeJsAttr(r.id ?? '')}')"` : '';
+            return `<tr data-line="${esc(r.id ?? 'opening')}"${tap}><td><span class="lh-cust">${esc(label)}</span>${r.note ? `<span class="row-meta">${esc(r.note)}</span>` : ''}<span class="row-meta">${esc(meta)}</span></td>`
                 + `<td class="num">${esc(lineAmountText(r.amount))}</td><td class="num">${moneyHtml(r.balance, TM)}${del}</td></tr>`;
         }).join('');
         const label = person ? t(`ui.money.acc_dir_${dir}`, { amount: moneyText(Math.abs(total)) })
@@ -465,18 +467,102 @@ export const MoneyWorthAccounts = {
         const f = document.getElementById('moneyLineForm');
         if (!f || f.dataset.acc !== id || !this.ledgerOf(id)) return;
         this.lineKind = kind;
+        this.editingLine = null;
         f.hidden = false;
         document.querySelector('#modalMessage [data-acc-more][open]')?.removeAttribute('open');
+        const date = /** @type {HTMLInputElement|null} */ (document.getElementById('moneyLineDate'));
+        if (date) date.value = toLocalISODate(new Date());
+        const note = /** @type {HTMLInputElement|null} */ (document.getElementById('moneyLineNote'));
+        if (note) { note.value = ''; note.hidden = false; }
         const title = document.getElementById('moneyLineTitle');
         if (title) title.textContent = t(kind === 'set' ? 'ui.money.line_set_title' : `ui.money.line_${kind}_title`);
         const amount = /** @type {HTMLInputElement|null} */ (document.getElementById('moneyLineAmount'));
         if (amount) { amount.value = kind === 'set' ? String(Math.abs(accountBalance(this.sharedAccounts.map[id]))) : ''; amount.focus?.(); }
     },
 
+    /** D-104: a tap on a history line: the same form with its amount (no sign), date and note, to change them. */
+    startLineEdit(id, lineId) {
+        const f = document.getElementById('moneyLineForm');
+        const e = this.ledgerOf(id);
+        if (!f || f.dataset.acc !== id || !e || !this.canEditAccounts() || this.sharedAccounts.state !== 'ready') return;
+        const row = accountHistory(e.raw).find(r => (lineId ? r.id === lineId : r.kind === 'opening'));
+        if (!row) return;
+        this.lineKind = 'edit';
+        this.editingLine = lineId || '';
+        f.hidden = false;
+        document.querySelector('#modalMessage [data-acc-more][open]')?.removeAttribute('open');
+        const kind = row.kind === 'opening' ? 'opening' : lineLabelKind(row.kind);
+        const title = document.getElementById('moneyLineTitle');
+        if (title) title.textContent = t('ui.money.line_edit_title', { what: kind === 'open' && row.from ? t('ui.money.hist_open_from', { name: row.from }) : t(`ui.money.hist_${kind}`) });
+        const amount = /** @type {HTMLInputElement|null} */ (document.getElementById('moneyLineAmount'));
+        if (amount) amount.value = String(Math.abs(row.amount));
+        const date = /** @type {HTMLInputElement|null} */ (document.getElementById('moneyLineDate'));
+        if (date) date.value = row.day || toLocalISODate(new Date());
+        const note = /** @type {HTMLInputElement|null} */ (document.getElementById('moneyLineNote'));
+        // The opening has no note
+        if (note) { note.value = row.note || ''; note.hidden = row.kind === 'opening'; }
+        amount?.focus?.();
+    },
+
+    /** Saves an edited line (a transaction, needs the internet) or opening (queued offline too), with its audit entry. */
+    saveLineEdit(id) {
+        const e = this.ledgerOf(id);
+        if (!e) return;
+        const lineId = this.editingLine;
+        const today = toLocalISODate(new Date());
+        const input = {
+            amount: document.getElementById('moneyLineAmount')?.value, day: document.getElementById('moneyLineDate')?.value,
+            note: document.getElementById('moneyLineNote')?.value, uid: AppState.currentUser?.uid, name: AppState.userName
+        };
+        const fail = (/** @type {string} */ err) => UIManager.showToast(t(err === 'day' ? 'msg.money.line_bad_day' : err === 'same' ? 'msg.money.line_same' : 'msg.common.enter_valid_amount'), 'error');
+        const raw = e.raw;
+        if (!lineId) {
+            const r = editedOpening(raw, input, today);
+            if (r.error) { fail(r.error); return; }
+            const audit = AuditService.entry(AuditService.ACTIONS.OTHER_MONEY_LINE_EDIT, {
+                account: e.a.name, kind: 'opening', amountBefore: accountOpening(raw), amountAfter: accountOpening({ ...raw, balance: r.balance }),
+                dayBefore: raw.asOf || '', dayAfter: r.asOf || ''
+            });
+            this.lineKind = null;
+            this.editingLine = null;
+            this.setLocalAccount(id, { ...raw, balance: r.balance, asOf: r.asOf });
+            Promise.resolve(FirebaseService.editWorthOpening(id, { balance: /** @type {number} */ (r.balance), asOf: /** @type {string} */ (r.asOf) }, audit))
+                .catch(err => this.accountWriteFailed(err));
+            this.render();
+            this.openAccount(id);
+            return;
+        }
+        const stored = (Array.isArray(raw.lines) ? raw.lines : []).find(l => l && l.id === lineId);
+        if (!stored) { this.openAccount(id); return; }
+        const r = editedLine(stored, input, today);
+        if (r.error || !r.line) { fail(r.error || 'amount'); return; }
+        const line = r.line;
+        const audit = AuditService.entry(AuditService.ACTIONS.OTHER_MONEY_LINE_EDIT, {
+            account: e.a.name, kind: lineLabelKind(String(stored.k)), amountBefore: stored.a, amountAfter: line.a,
+            dayBefore: String(stored.d || ''), dayAfter: line.d, noteBefore: typeof stored.n === 'string' ? stored.n : '', noteAfter: line.n || '',
+            recordedBy: typeof stored.bn === 'string' ? stored.bn : ''
+        });
+        return Helpers.runExclusive('money-line-edit', '#moneyLineForm button', async () => {
+            try {
+                await FirebaseService.editWorthLine(id, stored, line, audit);
+                this.lineKind = null;
+                this.editingLine = null;
+                const now = this.ledgerOf(id);
+                if (now) this.setLocalAccount(id, { ...now.raw, lines: (now.raw.lines || []).map(l => (l && l.id === lineId ? line : l)) });
+                this.render();
+                this.openAccount(id);
+            } catch (err) {
+                await this.accountMoveFailed(err);
+                if (this.ledgerOf(id)) this.openAccount(id);
+            }
+        });
+    },
+
     cancelLine() {
         const f = document.getElementById('moneyLineForm');
         if (f) f.hidden = true;
         this.lineKind = null;
+        this.editingLine = null;
     },
 
     /** Saves the line (arrayUnion, offline too); the sheet and Worth show the new balance at once. */
@@ -485,6 +571,7 @@ export const MoneyWorthAccounts = {
         const id = f?.dataset.acc;
         const e = id ? this.ledgerOf(id) : null;
         if (!e || !this.lineKind || !this.canEditAccounts() || this.sharedAccounts.state !== 'ready') return;
+        if (this.lineKind === 'edit') return this.saveLineEdit(id);
         const lines = Array.isArray(e.raw.lines) ? e.raw.lines : [];
         if (lines.length >= MAX_ACCOUNT_LINES) { UIManager.showToast(t('msg.money.lines_full', { n: MAX_ACCOUNT_LINES }), 'error'); return; }
         const r = newAccountLine({
@@ -528,33 +615,12 @@ export const MoneyWorthAccounts = {
         this.openAccount(id);
     },
 
-    /** ⋯ Rename / Edit: an entry with lines changes only its name (its history goes with it); one without, the whole form. */
+    /** Edit (D-104): the entry's form (name, Type, opening amount and day); its history stays. */
     renameAccount(id) {
         const e = this.ledgerOf(id);
-        if (!e) return;
+        if (!e || e.a.orphan) return;
         UIManager.closeModal?.();
-        this.editAccount(id, { rename: !!e.a.lineCount });
-    },
-
-    saveRename() {
-        const from = this.renamingAccount;
-        const before = this.sharedAccounts.map?.[from];
-        if (!before) { this.closeAccountForm(); return; }
-        const have = before.type !== 'liability' && !before.book && document.getElementById('moneyAccType')?.value === 'have';
-        const rest = { ...before };
-        delete rest.lines;
-        if (have) rest.have = true; else delete rest.have;
-        const e = accountEntry({ ...rest, name: document.getElementById('moneyAccName')?.value }, toLocalISODate(new Date()));
-        if (!e) { UIManager.showToast(t('msg.common.enter_valid_amount'), 'error'); return; }
-        if (e.id !== from && this.sharedAccounts.map?.[e.id]) { UIManager.showToast(t('msg.money.account_exists'), 'error'); return; }
-        this.closeAccountForm();
-        if (e.entry.name === before.name && have === (before.have === true)) return;
-        if (e.id !== from) return this.moveAccount(from, e.id, e.entry, { nameOnly: true, have });
-        const local = { ...before, name: e.entry.name };
-        if (have) local.have = true; else delete local.have;
-        this.setLocalAccount(from, local);
-        Promise.resolve(FirebaseService.saveWorthAccount(from, { ...rest, name: e.entry.name })).catch(err => this.accountWriteFailed(err));
-        this.render();
+        this.editAccount(id);
     },
 
     /** ⋯ Remove: asks first when the entry has a history or an amount (net worth changes by it). */

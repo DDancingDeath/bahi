@@ -772,7 +772,8 @@ service cloud.firestore {
       let mv = rm != id && rm in before && !(rm in after);
       let n = after.get(id, {}).get('lines', []);
       let o = before.get(id, {}).get('lines', []);
-      let l = n.size() > 0 ? n[n.size() - 1] : {};
+      let x = n.removeAll(o);
+      let l = x.size() > 0 ? x[0] : {};
       return isManagerIn(usersCol) && moneyPageOn(usersCol)
         && d.keys().hasOnly(['accounts', 'updatedAt', 'updatedBy', 'changedId', 'removedId'])
         && d.updatedBy == request.auth.uid
@@ -783,8 +784,10 @@ service cloud.firestore {
         && after.size() <= 30 && n.size() <= 100
         && (!(id in after) || (worthAccountOk(after[id]) || !(id in before) && after[id].keys().hasOnly(['lines'])) && (mv || n == o
           || n.size() == o.size() - 1 && o.hasAll(n)
-          || n.size() == o.size() + 1 && n.removeAll([l]) == o && l.by == request.auth.uid && dayKeyOk(l.d) && l.a is int
-            && l.keys().hasOnly(['id', 'd', 'a', 'k', 'n', 'by', 'bn', 't']) && l.get('n', '').size() <= 60));
+          || x.size() == 1 && (n.size() == o.size() + 1 ? n.removeAll([l]) == o
+            : n.size() == o.size() && o.removeAll(n)[0].id == l.id && n.removeAll([l]) == o.removeAll(o.removeAll(n)))
+            && l.by == request.auth.uid && dayKeyOk(l.d) && l.a is int
+            && l.keys().hasOnly(['id', 'd', 'a', 'k', 'n', 'by', 'bn', 't', 'f']) && l.get('n', '').size() <= 60));
     }
 
     function checkpointRules(usersCol, docId) {

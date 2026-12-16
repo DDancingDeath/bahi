@@ -16,6 +16,9 @@ import { newAuditId, setAuditEntry } from './bill-fields.js';
 
 const accountsRef = (db) => db.collection(col('settings')).doc('accounts');
 
+/** A stored map with its keys in order, to compare two copies of one line. */
+const sorted = (/** @type {*} */ o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]])) : o);
+
 const stamp = () => ({
     updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     updatedBy: AppState.currentUser?.uid || null
@@ -111,6 +114,46 @@ export const worthAccountMethods = {
         const batch = this.db.batch();
         const change = line ? { lines: firebase.firestore.FieldValue.arrayRemove(line) } : { balance: 0 };
         batch.set(accountsRef(this.db), { accounts: { [id]: change }, changedId: id, ...stamp() }, { merge: true });
+        setAuditEntry(batch, audit ? { id: newAuditId(), data: audit } : null);
+        return batch.commit();
+    },
+
+    /**
+     * ACC-LINE-EDIT (D-104): replaces one history line in place, in a transaction on the server's copy (needs the
+     * internet), with its audit entry. Refused (`changed-elsewhere`) when that line changed or went meanwhile.
+     * @param {string} id
+     * @param {Object} before the line as this phone has it
+     * @param {Object} after the edited line (same id)
+     * @param {?Object} audit AuditService.entry()
+     * @returns {Promise<void>}
+     */
+    editWorthLine(id, before, after, audit) {
+        const ref = accountsRef(this.db);
+        const log = audit ? { id: newAuditId(), data: audit } : null;
+        const same = (/** @type {*} */ x, /** @type {*} */ y) => JSON.stringify(sorted(x)) === JSON.stringify(sorted(y));
+        return this.db.runTransaction(async (tx) => {
+            const snap = await tx.get(ref);
+            const lines = (snap.exists ? (snap.data() || {}).accounts?.[id]?.lines : null);
+            const i = Array.isArray(lines) ? lines.findIndex(l => l && l.id === before.id) : -1;
+            if (i < 0 || !same(lines[i], before)) throw Object.assign(new Error('changed-elsewhere'), { code: 'changed-elsewhere' });
+            const next = lines.slice();
+            next[i] = after;
+            tx.set(ref, { accounts: { [id]: { lines: next } }, changedId: id, ...stamp() }, { merge: true });
+            setAuditEntry(tx, log);
+        });
+    },
+
+    /**
+     * ACC-LINE-EDIT: the opening amount and day of an entry (its `balance` / `asOf`), with its audit entry in the
+     * same batch. Not async: queued at once (offline too).
+     * @param {string} id
+     * @param {{balance: number, asOf: string}} opening
+     * @param {?Object} audit AuditService.entry()
+     * @returns {Promise<void>}
+     */
+    editWorthOpening(id, opening, audit) {
+        const batch = this.db.batch();
+        batch.set(accountsRef(this.db), { accounts: { [id]: { balance: opening.balance, asOf: opening.asOf } }, changedId: id, ...stamp() }, { merge: true });
         setAuditEntry(batch, audit ? { id: newAuditId(), data: audit } : null);
         return batch.commit();
     },

@@ -4,7 +4,7 @@
  */
 import * as O from '../../../tests/oracle/oracle.js';
 import {
-    accountBalance, accountDirection, accountHistory, accountLines, isPersonAccount, lineAmountText, lineLabelKind, mergedLines, newAccountLine,
+    accountBalance, accountDirection, accountHistory, accountLines, editedLine, editedOpening, isPersonAccount, lineAmountText, lineLabelKind, mergedLines, newAccountLine,
     LINE_SIGN, MAX_ACCOUNT_LINES
 } from '../utils/other-money.js';
 import { accountsList, accountsTotal, netWorth } from '../utils/business-metrics.js';
@@ -103,6 +103,31 @@ describe('ACC-LINES: lines and balance', () => {
         expect(lineAmountText(150000)).toBe('+₹1,50,000');
         expect(lineAmountText(-650000)).toBe('−₹6,50,000');
         expect(lineAmountText(0)).toBe('₹0');
+    });
+});
+
+describe('ACC-LINE-EDIT (D-104): a line or the opening changed in place', () => {
+    test('a line keeps its sign, id, kind, time and "from"; who edited it is its recorder; a note can be cleared', () => {
+        const gave = { ...line('gave', 500), n: 'cash', f: 'Old' };
+        const r = editedLine(gave, { amount: '700', day: '2026-12-02', note: '', uid: 'u9', name: 'Raushan' }, TODAY);
+        expect(r.line).toEqual({ id: gave.id, d: '2026-12-02', a: -700, k: 'gave', by: 'u9', bn: 'Raushan', t: 1, f: 'Old' });
+        expect(editedLine(line('took', 500), { amount: 900, day: '2026-12-01', uid: 'u9' }, TODAY).line.a).toBe(900);
+        // the old kinds keep theirs too
+        expect(editedLine(line('borrowed', 300), { amount: 100, day: '2026-12-01', uid: 'u9' }, TODAY).line.a).toBe(-100);
+        expect(editedLine(line('took', 500), { amount: 500, day: '2026-12-01', note: '', uid: 'u9' }, TODAY)).toEqual({ error: 'same' });
+        expect(editedLine(line('took', 500), { amount: 0, day: '2026-12-01', uid: 'u9' }, TODAY)).toEqual({ error: 'amount' });
+        expect(editedLine(line('took', 500), { amount: 5, day: '2026-12-12', uid: 'u9' }, TODAY)).toEqual({ error: 'day' });
+        expect(editedLine(line('took', 500), { amount: 5, day: '2026-12-01', uid: '' }, TODAY)).toEqual({ error: 'who' });
+    });
+
+    test('the opening: its size (0 allowed) and day; the balance follows', () => {
+        const a = { name: 'A', balance: 650000, type: 'liability', asOf: '2026-11-20', lines: [line('took', 50000)] };
+        const r = editedOpening(a, { amount: '600000', day: '2026-11-25' }, TODAY);
+        expect(r).toEqual({ balance: 600000, asOf: '2026-11-25' });
+        expect(accountBalance({ ...a, ...r })).toBe(-550000);
+        expect(editedOpening(a, { amount: 650000, day: '2026-11-20' }, TODAY)).toEqual({ error: 'same' });
+        expect(editedOpening(a, { amount: 0, day: '2026-11-20' }, TODAY)).toEqual({ balance: 0, asOf: '2026-11-20' });
+        expect(editedOpening(a, { amount: -1, day: '2026-11-20' }, TODAY)).toEqual({ error: 'amount' });
     });
 });
 
@@ -222,6 +247,25 @@ describe('settings/accounts repository: lines, delete with its audit entry, rena
         // the source is gone now: a second merge of it is refused and changes nothing
         await expect(FirebaseService.moveWorthAccount({ from: 'a2', to: 'a1', build: (m) => mergedLines(m.a2, m.a1, { ...who, id: 'o2' }) })).rejects.toMatchObject({ code: 'changed-elsewhere' });
         expect((await FirebaseService.loadWorthAccounts()).a1.lines).toHaveLength(2);
+    });
+
+    test('a line edited in place, with its audit entry; refused when that line changed meanwhile; the opening edited in a batch', async () => {
+        await FirebaseService.useAccountsForAllPhones(JSON.parse(JSON.stringify(OLD)));
+        const l1 = line('took', 1000);
+        const l2 = line('gave', 400);
+        await FirebaseService.addWorthLine('a1', l1);
+        await FirebaseService.addWorthLine('a1', l2);
+        const e1 = editedLine(l1, { amount: 1500, day: '2026-12-03', note: 'fixed', uid: 'u2', name: 'M' }, TODAY).line;
+        await FirebaseService.editWorthLine('a1', l1, e1, { action: 'OTHER_MONEY_LINE_EDIT', details: { amountBefore: 1000, amountAfter: 1500 } });
+        let map = await FirebaseService.loadWorthAccounts();
+        expect(map.a1.lines).toEqual([e1, l2]);
+        expect(accountBalance(map.a1)).toBe(-650000 + 1500 - 400);
+        await expect(FirebaseService.editWorthLine('a1', l1, { ...l1, a: 9 }, null)).rejects.toMatchObject({ code: 'changed-elsewhere' });
+        expect((await FirebaseService.loadWorthAccounts()).a1.lines).toEqual([e1, l2]);
+        await FirebaseService.editWorthOpening('a1', { balance: 600000, asOf: '2026-11-25' }, { action: 'OTHER_MONEY_LINE_EDIT', details: { kind: 'opening' } });
+        map = await FirebaseService.loadWorthAccounts();
+        expect(map.a1).toMatchObject({ balance: 600000, asOf: '2026-11-25', type: 'liability', lines: [e1, l2] });
+        expect([...fake.raw('auditLogs').values()].map(e => e.action)).toEqual(['OTHER_MONEY_LINE_EDIT', 'OTHER_MONEY_LINE_EDIT']);
     });
 
     test('rename keeps the history under the new id; an existing name is refused', async () => {
