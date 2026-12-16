@@ -15,6 +15,7 @@ import {
 } from '../core/history-window.js';
 import { noteStockWrite } from '../core/stock-checkpoint.js';
 import { isActiveBill, billTotal, isAddedDue, outstandingDue, readPayment } from '../../utils/money.js';
+import { hasAdjustment } from '../../utils/added-dues.js';
 import { notifyBigBill, notifyDueChange } from './notifications.js';
 import { dueMoved } from '../../utils/due-change.js';
 import { getWithRetry } from '../core/reads.js';
@@ -49,6 +50,11 @@ export async function updateBillChecked(collKey, record, { reason = null, audit 
         prevDue = stored ? readPayment(stored).due : null;
         if (stored && !isActiveBill(stored)) {
             throw Object.assign(new Error('This bill was voided'), { code: 'voided' });
+        }
+        // DUE-ADJUST (D-107): a bill with an advance adjusted on it (on the server's copy) is never edited;
+        // an added due itself is changed by its own sheet, which keeps what is settled on it
+        if (stored && !isAddedDue(stored) && hasAdjustment(stored)) {
+            throw Object.assign(new Error('An advance was adjusted on this bill'), { code: 'adjusted' });
         }
         if (base !== null && (!snap.exists || paymentSignature(stored) !== base)) {
             throw Object.assign(

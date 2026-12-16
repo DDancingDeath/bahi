@@ -115,6 +115,24 @@ export function addedDueRecord({ id, party, phone = '', dir, amount, mode, note 
     return record;
 }
 
+/** The fields a new added due is known by: a stored record with the same values is that due (sameAddedDue). */
+const ADDED_DUE_KEY_FIELDS = Object.freeze(['customerName', 'customerPhone', 'type', 'isPurchase', 'total', 'timestamp', 'userId']);
+
+/**
+ * DUE-ADD: whether a record stored under a new added due's id is that same due (a retry whose first try
+ * landed): same party, direction, amount, time, writer, how the money moved and note. Anything else under
+ * that id is not reported as this due saved.
+ * @param {?Rec|undefined} stored the server's record
+ * @param {?Rec|undefined} record addedDueRecord() sent
+ * @returns {boolean}
+ */
+export function sameAddedDue(stored, record) {
+    if (!isAddedDue(stored) || !isAddedDue(record)) return false;
+    const norm = (/** @type {*} */ v) => (v === undefined || v === null ? '' : v);
+    if (ADDED_DUE_KEY_FIELDS.some(k => norm(/** @type {Rec} */ (stored)[k]) !== norm(/** @type {Rec} */ (record)[k]))) return false;
+    return addedDueMode(stored) === addedDueMode(record) && addedDueNote(stored) === addedDueNote(record);
+}
+
 /**
  * What is already settled on an added due: paid, written off or adjusted (its amount − its open due).
  * @param {?Rec|undefined} bill

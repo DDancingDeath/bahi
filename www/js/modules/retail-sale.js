@@ -540,6 +540,8 @@ const RetailSaleManager = {
      * @private
      */
     async _completeSale(options = {}) {
+        // A purchase open for editing is saved by its own form: this form's Save never saves it
+        if (this.billingManager?.editOpenInOtherForm?.('sale')) return undefined;
         if (!(await this.settleEntryLine())) return undefined;
         // Check if in edit mode
         if (this.billingManager?.editingBillIndex !== undefined) {
@@ -836,6 +838,7 @@ const RetailSaleManager = {
             UIManager.showToast(t('msg.retail.no_items_in_sale'));
             return;
         }
+        if (this.billingManager?.editOpenInOtherForm?.('sale')) return;
         const ready = await PrinterService.beforeSavePrint();
         if (ready === 'cancel') return;
         if (ready === 'save') {

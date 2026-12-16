@@ -864,6 +864,25 @@ describe('FY statement (ST7), the accountant CSV with expenses, and the month st
         expect(document.querySelector('#statementsDoc .info-tip')).not.toBeNull();
     });
 
+    test('accountant export: an added due\'s note is the row\'s note, in the CSV and the printed copy', () => {
+        const t0 = new Date(NOW).setHours(0, 1, 0, 0);
+        const added = {
+            id: 'adv1', billNumber: '', customerName: 'Ramesh', type: 'retail', isPurchase: false, items: [], total: 5000,
+            payment: { cash: 0, online: 0, due: 5000, total: 0 }, timestamp: t0, date: new Date(t0).toISOString(),
+            addedDue: { mode: 'cash', note: 'advance for wheat' }
+        };
+        const r = { from: t0 - 60000, to: NOW + 1 };
+        const line = accountantLines({ ...data, retailSales: [...data.retailSales, added] }, r).find(x => x.entry === 'due_added_receivable');
+        expect(line).toMatchObject({ party: 'Ramesh', payment: 5000, cash: 5000, note: 'advance for wheat' });
+        AppState.retailSalesHistory = [...copy(FIX.retailSales), added];
+        StatementsManager.set('csvFrom', isoDay(NOW));
+        StatementsManager.open('accountant');
+        const cur = StatementsManager.current;
+        const row = cur.csvRows.find(x => x[2] === 'due_added_receivable');
+        expect(row[cur.csvHeader.indexOf('note')]).toBe('advance for wheat');
+        expect(cur.printHtml).toContain('advance for wheat');
+    });
+
     test('CSV days are DD-Mon-YYYY (never month-first in any spreadsheet locale) and times HH:mm, in their own cells', () => {
         expect(csvDay(at(2026, 12, 4, 8, 20))).toBe('04-Dec-2026');
         expect(csvTime(at(2026, 12, 4, 8, 20))).toBe('08:20');

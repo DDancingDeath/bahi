@@ -55,6 +55,12 @@ export function canEditBill(bill) {
         uid: AppState.currentUser?.uid, role: AppState.userRole, raw: AppState.settings?.roleAccess
     });
 }
+/** DUE-ADJUST (D-107): a bill with an advance adjusted on it can't be edited; says so. */
+function adjustedNoEdit(bill) {
+    if (!hasAdjustment(bill)) return false;
+    UIManager.showToast(t('msg.dues_add.adjusted_no_edit'), 'warning');
+    return true;
+}
 export const EDIT_NOT_ALLOWED_KEY = 'msg.billing.edit_not_allowed';
 export const EDIT_WINDOW_CLOSED_KEY = 'msg.roles.edit_window_closed';
 
@@ -1630,6 +1636,20 @@ const BillingManager = {
         return this.editingBillType === 'retail' ? 'sale' : 'purchase';
     },
 
+    /**
+     * An edit belongs to its own form: with a bill of the other form open for editing, this form's Save
+     * (and Save & print) is refused with a message saying which edit to finish first.
+     * @param {'purchase'|'sale'} mode the form whose Save was pressed
+     * @returns {boolean} true: refused (said so)
+     */
+    editOpenInOtherForm(mode) {
+        const editing = this.editFormMode();
+        if (!editing || editing === mode) return false;
+        const number = this.getEditingBill()?.billNumber || '';
+        UIManager.showToast(t(editing === 'sale' ? 'msg.billing.finish_sale_edit_first' : 'msg.billing.finish_purchase_edit_first', { number }), 'warning');
+        return true;
+    },
+
     /** What an auto-save or a draft of an edit carries (#93): the bill and the version the editor opened. */
     editMarker() {
         return {
@@ -1774,6 +1794,8 @@ const BillingManager = {
             UIManager.showToast(editRefusedMessage(bill));
             return null;
         }
+        // DUE-ADJUST (D-107): an advance adjusted on it since the edit was kept
+        if (adjustedNoEdit(bill)) return null;
         if (target.base && FirebaseService.billVersion(bill) === target.base) return { bill, billType: target.billType };
         const { saved, unsaved } = restoreFigures(form, target.mode, bill);
         const apply = await UIManager.showModal(
@@ -1960,6 +1982,7 @@ const BillingManager = {
             UIManager.showToast(t('msg.billing.edit_voided'));
             return false;
         }
+        if (adjustedNoEdit(res.bill)) return false;
         if (!res.changed) return true;
         return !!(await UIManager.showModal(t('msg.billing.changed_while_editing'), t('ui.billing.changed_elsewhere_title'), true, { confirmLabel: t('ui.confirm.save_anyway') }));
     },
@@ -2000,10 +2023,7 @@ const BillingManager = {
                 return;
             }
             // DUE-ADJUST (D-107): a bill with an advance adjusted on it keeps its money as it is
-            if (hasAdjustment(bill)) {
-                UIManager.showToast(t('msg.dues_add.adjusted_no_edit'), 'warning');
-                return;
-            }
+            if (adjustedNoEdit(bill)) return;
             const latest = await this.latestCopyForEdit(billType, bill);
             if (!latest) return;
             if (latest !== bill) {
@@ -2011,6 +2031,8 @@ const BillingManager = {
                 const i = findBillIndex(history, bill.id, -1);
                 if (i !== -1) resolvedIndex = i;
             }
+            // The server's copy may have had an advance adjusted on it since this phone loaded the bill
+            if (adjustedNoEdit(bill)) return;
             if (billType === 'wholesale') {
                 // Wholesale bills are edited on the Wholesale page, with the same window and record (U-30)
                 UIManager.closeSheet(document.getElementById('billDetailsOverlay'));
@@ -2187,7 +2209,8 @@ const BillingManager = {
             }
             if (!(await this.stillLatestBeforeSave(billType, bill))) return undefined;
 
-            if (this.currentMode === 'purchase') {
+            // The edited bill's own form, never the form on screen (an edit belongs to its form)
+            if (billType === 'purchase') {
                 const billItems = PurchaseManager.getBillItems();
                 // Totals come from the items, never from the (rounded) text on screen
                 const { billTotal, laborCharges, totalPackets, grandTotal } = PurchaseManager.computeTotals();
@@ -2330,6 +2353,10 @@ const BillingManager = {
             }
             if (error?.code === 'voided') {
                 UIManager.showToast(t('msg.billing.edit_voided'));
+                return undefined;
+            }
+            if (error?.code === 'adjusted') {
+                UIManager.showToast(t('msg.dues_add.adjusted_no_edit'), 'warning');
                 return undefined;
             }
             if (error?.code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
