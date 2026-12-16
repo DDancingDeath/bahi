@@ -2275,6 +2275,7 @@ export default {
     'ui.print.th_total': "Total(₹)",
     'ui.print.total_paid': "Total paid",
     'ui.print.total_received': "Total received",
+    'ui.print.from_advance': "From advance",
     'ui.print.as_on': "As on",
     'ui.remind.greeting_name': "Namaste {name} ji 🙏",
     'ui.remind.greeting': "Namaste 🙏",

@@ -8,8 +8,8 @@
 
 import { AppState } from '../utils/state.js';
 import { DEFAULT_SETTINGS } from '../utils/constants.js';
-import { billQrText, copyMark, receiptDateTime, receiptPayable } from '../utils/bill-share.js';
-import { billLabour, billLineTotal, outstandingDue, readPayment, formatKg, formatWeight, formatRupees } from '../utils/money.js';
+import { billQrText, copyMark, receiptDateTime, receiptPayable, receiptPaymentLines } from '../utils/bill-share.js';
+import { billLabour, billLineTotal, formatKg, formatWeight, formatRupees } from '../utils/money.js';
 import { labourWorkingParts } from '../utils/calc/billing.js';
 import { parseAnyBillDate } from '../utils/dates.js';
 import { getLang, t, tn } from '../i18n/index.js';
@@ -361,30 +361,15 @@ class ReceiptDrawing {
         ctx.fillText(payableText, config.width - payableWidth - config.padding.left, y);
         y += config.spacing.line;
         
-        // BILL-PAY: nested payment.* wins over the old top-level fields, even when 0
-        const totalReceived = readPayment(billData).paid;
-        
-        // Total Received (कुल प्राप्त / कुल भुगतान)
-        y += 4;
-        ctx.font = `${config.fonts.body.size}px Arial`;
-        const receivedLabel = `${this._t(billData.isPurchase ? 'ui.print.total_paid' : 'ui.print.total_received')}:`;
-        ctx.fillText(receivedLabel, config.padding.left, y);
-        const receivedText = formatRupees(totalReceived);
-        const receivedWidth = ctx.measureText(receivedText).width;
-        ctx.fillText(receivedText, config.width - receivedWidth - config.padding.left, y);
-        y += config.spacing.line;
-        
-        // Due amount (बकाया)
-        const dueAmount = outstandingDue(billData);
-        if (dueAmount > 0) {
-            y += 4; // Small gap
-            ctx.font = `bold ${config.fonts.body.size}px Arial`;
-            ctx.fillText(`${this._t('ui.bill.due')}:`, config.padding.left, y);
-            const dueText = formatRupees(dueAmount);
-            const dueWidth = ctx.measureText(dueText).width;
-            ctx.fillText(dueText, config.width - dueWidth - config.padding.left, y);
+        // Cash, Online, Total paid / received (both only), From advance, Due: non-zero lines only (D-112)
+        receiptPaymentLines(billData, !!billData.isPurchase).forEach(({ key, amount, bold }, i) => {
+            y += i === 0 || bold ? 4 : 0;
+            ctx.font = `${bold ? 'bold ' : ''}${config.fonts.body.size}px Arial`;
+            ctx.fillText(`${this._t(key)}:`, config.padding.left, y);
+            const amountText = formatRupees(amount);
+            ctx.fillText(amountText, config.width - ctx.measureText(amountText).width - config.padding.left, y);
             y += config.spacing.line;
-        }
+        });
         
         // Comments - Only print if printComments flag is true and comments exist
         if (billData.printComments && billData.comments && billData.comments.trim()) {

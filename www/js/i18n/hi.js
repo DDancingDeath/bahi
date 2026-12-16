@@ -2275,6 +2275,7 @@ export default {
     'ui.print.th_total': "कुल(₹)",
     'ui.print.total_paid': "कुल भुगतान",
     'ui.print.total_received': "कुल प्राप्त",
+    'ui.print.from_advance': "एडवांस से",
     'ui.print.as_on': "दिनांक",
     'ui.remind.greeting_name': "नमस्ते {name} जी 🙏",
     'ui.remind.greeting': "नमस्ते 🙏",

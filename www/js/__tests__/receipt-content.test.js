@@ -204,7 +204,7 @@ describe('the printed bill', () => {
             const [last, , markBottom] = placed[placed.length - 1];
             expect(last).toBe('by happa');
             expect(markBottom).toBeGreaterThan(2600);
-            expect(drawn).toEqual(expect.arrayContaining(['Total paid:', 'Due:', '₹100']));
+            expect(drawn).toEqual(expect.arrayContaining(['Cash:', 'Due:', '₹100']));
             expect(height).toBe(Math.ceil((markBottom + 16 + 6) * dots / 384));
             expect(canvas.height).toBeGreaterThanOrEqual(height);
         }

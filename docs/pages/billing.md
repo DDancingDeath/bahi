@@ -78,6 +78,9 @@ While a bill is being typed:
   use, else the last saved printer (even after Disconnect), else the phone's only paired device, which is then remembered.
   Only in the Android app with no printer known at all it asks first: **Save only**, or Cancel to connect the printer in
   Settings. A print that fails after the save keeps the bill saved and shows the picture with Print to try again.
+- **How it was paid, on the bill**: the printed bill, its picture and the WhatsApp text show under the total
+  Cash, Online and Due, each on its own line and only when it is not ₹0; "Total paid / received" only when
+  both cash and online were paid. A bill paid fully online always says Online.
 - **Back-dated**: a bill for another day than today shows "Back-dated: 12 Nov" beside the total
   (and on the date line), day and month always.
 - **Numbers typed in Hindi**: digits typed on a Hindi keyboard (१२३) go into the boxes as 123.
