@@ -34,9 +34,40 @@ owner, managers and members. One tap:
    (BF-BAGCHECK);
 4. **Add N weights** only puts the weights into the line's bag chips, after any already
    entered. The user still picks the item and rate, taps Add to bill and saves. The photo
-   never adds a line and never saves a bill.
+   never adds a line and never saves a bill;
+5. **Kept on this phone** (D-113): a small copy of the checked crop is kept so the owner can check the
+   reading later (below, "Weights photo on this phone").
 
 Spec: PW-1 in [calculations.md](calculations.md). Page doc: [Billing](pages/billing.md).
+
+## Weights photo on this phone (D-113)
+
+- **What is kept:** at **Add N weights**, the crop as checked (upright) is made small on the phone: at most
+  1280 px on the long side, JPEG 0.7, then 0.6 / 0.5 / 0.4 (and 960 px) while it is over about 200 KB
+  (`compressForKeeping`, `utils/weight-photos.js`). With it: the weights added from it and, for comparison, the
+  weights as read (`read`). It is a canvas JPEG, so no EXIF or location.
+- **Where:** IndexedDB `happa-weight-photos` on this phone only (`services/weight-photos.js`): store `meta`
+  (bill id, bill number, weights, size, times; small, so lists never load images) and store `data` (the JPEG as an
+  ArrayBuffer: a Blob in IndexedDB is not reliable in every Android WebView). Never Firestore, Storage or any
+  server; no Firestore schema or rules change. Two localStorage marks (`happa.weightPhotos.kept`,
+  `happa.weightPhotos.drafts`) let start-up, billing and History skip IndexedDB on a phone that keeps none.
+- **Linking:** the photo is held under the id of the bill being entered (`PurchaseManager.photoDraftId()`: the
+  new bill's `pendingBill.id`, which becomes the saved bill's id, or the bill being edited). The save links it
+  (`saved: true`, the bill number); **Clear** drops it 8 s later, after Undo (Undo, a draft or a restored auto-save
+  puts the bill back in the form and keeps it); **Keep as draft** keeps it with the draft. Several photos of one bill
+  are kept, oldest first.
+- **Seen:** History › a Purchase bill › **Weights photo** ("Only on this phone · N bags · X kg"), only on the phone
+  that has it; other phones show nothing (no link). It opens full screen (pinch, double-tap or the wheel to zoom,
+  drag to move; ‹ › between photos) with the weights added from it, and the reading when it was changed first. The
+  image's object URL is revoked as soon as it has loaded.
+- **Cleanup:** at app start (when idle) photos older than 60 days (local days) are deleted, and the oldest while
+  all of them pass 150 MB; when the phone's storage is full, the oldest fifth of the saved ones go once to make
+  room. Settings › Billing tools › Photo of weights shows "Weights photos kept on this phone: N (X MB)" with
+  **Delete all** (asks first). Failures are logged and never stop the billing.
+- **Files:** `www/js/utils/weight-photos.js` (pure rules), `www/js/services/weight-photos.js` (IndexedDB and
+  compression), `www/js/ui/weight-photo-view.js` (the row, the viewer, the Settings line), all imported with
+  `import()` only (service worker `LAZY_ASSETS`); the marks and hooks are in `www/js/ui/photo-weights.js`
+  (`WeightPhotoDrafts`). Tests: `weight-photos.test.js`, e2e `weight-photos.spec.js`.
 
 ## Messages (en / hi, `msg.photo_weights.*`)
 
@@ -64,10 +95,11 @@ free tier's own limit is the cap.
 - **Model:** `gemini-3.5-flash-lite` (the current stable Flash-Lite on Firebase AI Logic,
   billing not required). The spike used the `gemini-flash-lite-latest` alias, which Firebase
   advises against in production. Change the one constant when Google retires the model.
-- **Photos are never stored:** not in Firestore, Storage or on the phone. The full photo is
-  dropped as soon as it is loaded; the crop lives in memory while the sheet is open. What is sent
-  is a canvas JPEG of the crop only: no EXIF, no location (D-033 privacy).
-  Only the weights the user adds end up in the bill, as when typed.
+- **Photos are never uploaded:** not to Firestore or Storage. The full photo is dropped as soon as
+  it is loaded; the crop lives in memory while the sheet is open, and a small copy of it is kept only on
+  this phone for 60 days once its weights are added (D-113, above). What is sent to be read is a canvas
+  JPEG of the crop only: no EXIF, no location (D-033 privacy). Only the weights the user adds end up in
+  the bill, as when typed.
 - **App Check (required):** AI Logic enforces App Check (since 2 Nov 2026), so
   `PHOTO_APP_CHECK_REQUIRED` is true: without `appCheck.siteKey` in `happa.config.json`, or when
   reCAPTCHA can't start, Gemini is never called. Without a key the button is not shown at all and

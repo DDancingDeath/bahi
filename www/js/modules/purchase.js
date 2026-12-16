@@ -36,6 +36,7 @@ import { shareBill } from '../services/bill-image-share.js';
 import { lineItemIdentity, isArchivedItem } from '../utils/item-catalog.js';
 import { billTimeFor, validateBillDay } from '../utils/bill-date.js';
 import { allowBackdatedCash, billDateWho, lockBillDate, pickedBillDay, resetBillDate } from '../ui/bill-date-input.js';
+import { WeightPhotoDrafts } from '../ui/photo-weights.js';
 
 /** Name to show for a catalogue item or bill line in the chosen item-name language. */
 const lineLabel = (line) => lineItemIdentity(line && 'itemId' in line ? line : { itemId: line?.id, name: line?.name }, AppState.items, AppState.settings.showHindi).label;
@@ -866,6 +867,8 @@ const PurchaseManager = {
             
             // Clear bill
             hideUndo();
+            // A weights photo held for this bill is linked to it (D-113)
+            WeightPhotoDrafts.saved(bill);
             pendingBill = null;
             billItems = [];
             emit(BILL_CLEARED, 'purchase');
@@ -988,6 +991,10 @@ const PurchaseManager = {
      */
     clearBill() {
         hideUndo();
+        // Not saved: a weights photo held for it goes once Undo has passed (D-113)
+        WeightPhotoDrafts.cleared(pendingBill?.id);
+        const editingId = this.billingManager?.editingBillIndex !== undefined ? this.billingManager.editingBillId : null;
+        if (editingId != null) WeightPhotoDrafts.cleared(editingId);
         pendingBill = null;
         billItems = [];
         emit(BILL_CLEARED, 'purchase');
@@ -1069,6 +1076,18 @@ const PurchaseManager = {
         return pendingBill;
     },
 
+    /**
+     * The id a weights photo is held under until the bill is saved (D-113): the bill being edited, or the
+     * new bill's own id (made now unless `create` is false), which becomes the saved bill's id.
+     * @param {{create?: boolean}} [opts]
+     * @returns {?string}
+     */
+    photoDraftId({ create = true } = {}) {
+        if (this.billingManager?.editingBillIndex !== undefined) return this.billingManager.editingBillId != null ? String(this.billingManager.editingBillId) : null;
+        if (!pendingBill && !create) return null;
+        return this.ensurePendingBill().id;
+    },
+
     /** @returns {{id: string, billNumber: (string|null)}|null} for auto-save / drafts */
     getPendingBill() {
         return pendingBill ? { ...pendingBill } : null;
@@ -1086,6 +1105,9 @@ const PurchaseManager = {
             restored: !!pending.restored,
             knownSaved: !!pending.knownSaved
         } : null;
+        // Back in the form (Undo, a draft or an auto-save): a weights photo held for it stays (D-113)
+        WeightPhotoDrafts.keep(pendingBill?.id);
+        if (this.billingManager?.editingBillIndex !== undefined) WeightPhotoDrafts.keep(this.billingManager.editingBillId);
         // A restored attempt keeps its day, shown locked; otherwise the box starts again
         if (pendingBill?.timestamp) lockBillDate('billDate', pendingBill.timestamp);
         else resetBillDate('billDate');

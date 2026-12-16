@@ -6,6 +6,7 @@
 
 import { showAmount } from '../ui/number-input.js';
 import { showUndo, hideUndo } from '../ui/undo-bar.js';
+import { WeightPhotoDrafts } from '../ui/photo-weights.js';
 import { AppState } from '../utils/state.js';
 import { printNoteDefault } from '../utils/print-note.js';
 import { SecurityMonitor } from '../services/security-monitor.js';
@@ -848,7 +849,10 @@ const BillingManager = {
         const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
         UIManager.showToast(t(offline ? SAVED_ON_PHONE_KEY : 'msg.billing.draft_saved_cloud'));
         UIManager.hapticFeedback('light');
+        // A weights photo held for this bill stays with the draft (D-113)
+        const photoId = mode === 'purchase' ? PurchaseManager.photoDraftId({ create: false }) : null;
         this.clearBill();
+        WeightPhotoDrafts.keep(photoId);
         this.updateDraftCount().catch(e => console.error('Draft count refresh failed:', e));
     },
 
@@ -2117,6 +2121,8 @@ const BillingManager = {
                 this._refreshAfterEdit();
                 
                 UIManager.showToast(t('msg.billing.bill_updated_successfully'));
+                // A weights photo taken while editing is linked to the bill (D-113)
+                WeightPhotoDrafts.saved(updatedBill);
                 
                 this.editingBillIndex = undefined;
                 this.editingBillId = undefined;

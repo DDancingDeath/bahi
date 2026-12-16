@@ -3,7 +3,7 @@
  * Provides offline functionality and caching
  */
 
-const CACHE_NAME = 'happa-v897';
+const CACHE_NAME = 'happa-v898';
 // Generated/verified by scripts/check-sw-assets.js (npm run check:sw).
 // Every entry must exist: a 404 here used to make the whole precache fail.
 const STATIC_ASSETS = [
@@ -410,6 +410,9 @@ const LAZY_ASSETS = [
     '/js/modules/photo-weights.js',
     '/js/utils/photo-weights.js',
     '/js/firebase/photo-weights-ai.js',
+    '/js/services/weight-photos.js',
+    '/js/utils/weight-photos.js',
+    '/js/ui/weight-photo-view.js',
     '/js/firebase/ask-ai.js',
     '/js/utils/ask-ai.js',
     '/js/utils/contact-scrub.js',
