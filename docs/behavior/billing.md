@@ -538,10 +538,10 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `#567`, `purchase.js` (shareWhatsApp), `www/js/services/bill-image-share.js`.
 
 ### B-BILL-085 Where the picture goes
-- **Behavior:** Android app: the picture goes straight to WhatsApp (or WhatsApp Business; Android asks which when both are installed), to the customer's chat when the name holds a number ("Name - Number" or a stored phone); otherwise WhatsApp asks whom. WhatsApp missing: Android's share sheet. Browser: the system share with the file; without it, the picture downloads and WhatsApp opens with the text. A caption goes with it: title, bill number, total and the due when there is one.
+- **Behavior:** Android app: the picture goes straight to WhatsApp (or WhatsApp Business; Android asks which when both are installed), to the customer's chat when the name holds a number ("Name - Number" or a stored phone); otherwise WhatsApp asks whom. WhatsApp missing: Android's share sheet. Browser: the system share with the file; without it, the picture downloads and WhatsApp opens with the text. A caption goes with it, one neutral line with no Sale / Purchase title: "Bill #123 · ₹4,500 · Due ₹1,000" (Hindi "बिल #123 · ₹4,500 · बकाया ₹1,000"); no "#N" without a bill number, "Bill (draft)" on a draft and "(COPY)" on a reprint, the due only when some is owed.
 - **Who:** everyone.
-- **Status:** `As built`.
-- **Source:** `#567`, `bill-image-share.js`, `bill-share.js` (billPhone, buildBillShareCaption).
+- **Status:** `Decided` (D-120, the caption); `As built` otherwise.
+- **Source:** `#567`, D-120, `bill-image-share.js`, `bill-share.js` (billPhone, buildBillShareCaption).
 
 ### B-BILL-086 Press and hold for text
 - **Behavior:** Pressing and holding (right-click on a computer) any WhatsApp button sends the bill as text instead. If the picture can't be made or shared, the text goes by itself with "The bill picture could not be shared, so the bill went as text." Closing the share sheet sends nothing. Text: title (with COPY / DRAFT mark), "Bill: #…", "Date: 25 Nov 2026, 12:14 am", "Customer: …", the note when Print in bill is on, items as "  ₹55.00 × 20 kg = ₹1,100", "Total", labour and "Payable" on a purchase with labour, "Paid" / "Received", "Due" or the advance. Saved-bill text never includes expenses, profit or who made it.

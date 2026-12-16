@@ -91,7 +91,10 @@ Share, the "Last saved" strip) sends the **receipt picture**, not text
   lines at the same places for the same bill. It is the 58 mm layout drawn at 2× (768 px plus a
   white margin), in grey, not turned into printer dots. Hindi uses the same font path as the print.
   A draft carries the "DRAFT, not saved" mark; a reprint carries COPY.
-- **Caption** with the picture: title, bill number, total and the due when there is one.
+- **Caption** with the picture: one neutral line in the app language, the same for a sale and a
+  purchase (no bill title, D-120): `Bill #123 · ₹4,500 · Due ₹1,000` (`बिल #123 · ₹4,500 · बकाया ₹1,000`).
+  No `#N` without a bill number; a draft reads `Bill (draft) · ₹4,500`, a reprint `Bill #123 (COPY) · …`;
+  the due only when some is owed. The text-only message is unchanged.
 - **Android app:** the PNG goes to the app's cache (`@capacitor/filesystem`, `bill-share/`), then
   `AppShell.shareToWhatsApp` (`AppShellPlugin.java`) sends it with `ACTION_SEND` to WhatsApp, or
   WhatsApp Business (Android asks which when both are installed). With the customer's number

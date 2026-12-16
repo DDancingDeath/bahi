@@ -2279,6 +2279,7 @@ export default {
     'ui.deadstock.failed_load': "Failed to load",
     'ui.bill.copy_mark': "COPY",
     'ui.bill.draft_mark': "DRAFT, not saved",
+    'ui.bill.draft_short': "draft",
     'ui.bill.title_purchase': "Purchase bill",
     'ui.bill.title_retail': "Sale bill",
     'ui.bill.title_wholesale': "Wholesale bill",

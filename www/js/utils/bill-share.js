@@ -186,21 +186,22 @@ export function billPhone(bill) {
 }
 
 /**
- * Short caption sent with the bill picture, in the app language: title (COPY / DRAFT mark),
- * bill number, total and the due when there is one.
+ * Caption sent with the bill picture (D-120): one neutral line in the app language, the same for
+ * sale and purchase (no bill title): "Bill #123 · ₹4,500 · Due ₹1,000". The number only when the
+ * bill has one, a short (draft) / (COPY) mark, the due only when some is owed.
  * @param {Rec} bill a print payload (buildReprintPayload, or a draft with `isDraft`)
- * @param {string} [type]
+ * @param {string} [_type] unused: the caption no longer names the bill kind
  * @returns {string}
  */
-export function buildBillShareCaption(bill, type) {
-    const kind = reprintType(bill, type);
-    const mark = bill?.isDraft ? ` (${t('ui.bill.draft_mark')})` : bill?.isCopy ? ` (${copyMark()})` : '';
-    const lines = [`*${t(TITLES[kind])}*${mark}`];
-    if (bill?.billNumber) lines.push(`${t('ui.bill.bill_no')}: #${bill.billNumber}`);
-    lines.push(`${t('ui.bill.total')}: ${formatRupees(billTotal(bill))}`);
+export function buildBillShareCaption(bill, _type) {
+    let head = t('ui.bill.bill_no');
+    if (bill?.billNumber) head += ` #${bill.billNumber}`;
+    if (bill?.isDraft) head += ` (${t('ui.bill.draft_short')})`;
+    else if (bill?.isCopy) head += ` (${copyMark()})`;
+    const parts = [head, formatRupees(billTotal(bill))];
     const due = outstandingDue(bill);
-    if (due > 0) lines.push(`${t('ui.bill.due')}: ${formatRupees(due)}`);
-    return lines.join('\n');
+    if (due > 0) parts.push(`${t('ui.bill.due')} ${formatRupees(due)}`);
+    return parts.join(' · ');
 }
 
 /**
