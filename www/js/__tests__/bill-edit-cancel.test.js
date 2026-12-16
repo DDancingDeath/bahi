@@ -12,6 +12,7 @@ import { RetailSaleManager } from '../modules/retail-sale.js';
 import * as BillDrafts from '../firebase/repos/bill-drafts.js';
 import { UIManager } from '../ui/ui-manager.js';
 import { AppState } from '../utils/state.js';
+import { Helpers } from '../utils/helpers.js';
 import { setLang } from '../i18n/index.js';
 import { WeightPhotoDrafts } from '../ui/photo-weights.js';
 import { WeightPhotos } from '../services/weight-photos.js';
@@ -152,6 +153,17 @@ describe('Cancel edit on the notice', () => {
         expect($('manualLaborCharges').value).toBe('50');
         expect($('manualLaborCharges').dataset.manuallySet).toBe('true');
         expect($('autoLaborCharge').checked).toBe(true);
+    });
+
+    test('Cancel edit does nothing while the edit is being saved', async () => {
+        openEdit(PURCHASE, 'purchase');
+        let finish;
+        const saving = Helpers.runExclusive('purchase', '#saveBillBtn', () => new Promise(r => { finish = r; }));
+        BillingManager.cancelEdit();
+        expect(BillingManager.editingBillId).toBe('p1');
+        expect(PurchaseManager.getBillItems()).toHaveLength(1);
+        finish();
+        await saving;
     });
 
     test('Undo does nothing once a new bill is in the form', () => {

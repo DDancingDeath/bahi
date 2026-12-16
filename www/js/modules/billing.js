@@ -967,6 +967,8 @@ const BillingManager = {
     cancelEdit(message = t('msg.billing.edit_cancelled')) {
         const edit = this.editContext();
         if (!edit) return;
+        // The edit is being saved: it ends with the save
+        if (Helpers.isBusy(edit.mode === 'purchase' ? 'purchase' : 'retail')) return;
         if (this.currentMode !== edit.mode) this.switchMode(edit.mode);
         const snapshot = { ...this.formSnapshot(), fields: readEditFields(edit.mode) };
         this.clearBill();
