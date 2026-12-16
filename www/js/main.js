@@ -517,7 +517,8 @@ function checkVersionOnResume() {
 if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersionOnResume(); });
     try {
-        window.Capacitor?.Plugins?.App?.addListener?.('resume', checkVersionOnResume);
+        Promise.resolve(window.Capacitor?.Plugins?.App?.addListener?.('resume', checkVersionOnResume))
+            .catch(e => console.warn('Resume listener failed:', e?.message || e));
     } catch (e) {
         console.warn('Resume listener failed:', e?.message || e);
     }

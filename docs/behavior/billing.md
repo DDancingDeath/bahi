@@ -16,9 +16,9 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `#650`, `docs/role-permissions.md` (start page table), `www/js/utils/page-registry.js`.
 
 ### B-BILL-002 Purchase | Retail sale switch
-- **Behavior:** The top of Billing has a two-button switch, **Purchase** and **Retail sale** (खुदरा बिक्री), each with a small coloured dot (Purchase blue, Retail green). The pressed button shows which form is open. Opening Billing from the menu or bottom bar always starts on Purchase, unless a saved bill is open for editing (then its own form stays). Switching forms keeps what was typed in each form (each form has its own lines, weights and boxes) and auto-saves the form being left. A bill open for editing belongs to its own form: while it is open, **Save** and **Save & print** on the other form save nothing and say "Purchase bill #N is open for editing. Save it or tap Cancel edit there first." (or "Sale #N …"); the edit stays as it was (D-116).
+- **Behavior:** The top of Billing has a two-button switch, **Purchase** and **Retail sale** (खुदरा बिक्री), each with a small coloured dot (Purchase blue, Retail green). The pressed button shows which form is open. Opening Billing from the menu or bottom bar always starts on Purchase, unless a saved bill is open for editing (then its own form stays). Switching forms keeps what was typed in each form (each form has its own lines, weights and boxes) and auto-saves the form being left. A bill open for editing belongs to its own form: while it is open, **Save** and **Save & print** on the other form save nothing and say "Purchase bill #N is open for editing. Save it or tap Cancel edit there first." (or "Sale #N …"); the edit stays as it was (D-117).
 - **Who:** everyone with Billing.
-- **Status:** `Decided` (D-077 for the dot colours; D-116 an edit belongs to its form); the rest `As built`.
+- **Status:** `Decided` (D-077 for the dot colours; D-117 an edit belongs to its form); the rest `As built`.
 - **Source:** `#640`, `www/templates/billing.html`, `www/js/modules/billing.js` (startFromNav, switchMode, editOpenInOtherForm).
 
 ### B-BILL-003 Floating field labels

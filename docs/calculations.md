@@ -481,7 +481,7 @@ if they are older than the mark and writes each month it can mark (the last two 
 previous month, ≤ 23 reads) in such a transaction: a mark this device has not handled, e.g. one set
 by another phone after the snapshots were loaded, is kept and shown "not known" until the next build.
 
-**Snapshots from an app that doesn't know added dues (D-115).** An app with clientVersion below 6 (the
+**Snapshots from an app that doesn't know added dues (D-116).** An app with clientVersion below 6 (the
 rc27–rc30 APKs) reads a due added on Dues (DUE-ADD) as a sale or a purchase. firestore.rules accept a
 month snapshot only from clientVersion 6 or later, and a snapshot stored with clientVersion below 6 since
 added dues exist (written or built from 14 Dec 2026, 11:00 UTC) counts as built by an older version

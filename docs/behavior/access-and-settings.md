@@ -16,7 +16,7 @@ screen never says "staff"). "Aadhat" (आढ़त) is the shop business; "Renta
 ### B-ACC-002 Outdated app is blocked
 - **Behavior:** When the app is below the shop's minimum, it hides its pages, stops syncing, saves nothing and shows only "Please update Bahi to continue" (आगे चलाने के लिए Bahi अपडेट करें) with "This version can't be used any more. Install the new version: your data stays safe in the shop's account." and **Get the update** (opens the download page). The minimum is `settings/app.minClientVersion` (the app's data version, CLIENT_VERSION) and, in the Android app, `settings/app.minAppVersion` (the installed APK's version, e.g. `1.0.0-rc30`; the web app and dev APKs are checked by minClientVersion only). It is checked at start (the first screen waits at most 1.5 s; a later "outdated" blocks then) and again each time the app comes back to the front (at most once in 15 minutes, one read). A minimum that can't be read never blocks. APKs up to rc30 have only the older form of this check (minClientVersion, a dialog and the sign-in card notice).
 - **Who:** everyone signed in.
-- **Status:** `Decided` (D-115)
+- **Status:** `Decided` (D-116)
 - **Source:** `www/js/main.js` (blockOutdatedApp, versionSupported, checkVersionOnResume, VERSION_CHECK_WAIT_MS), `FirebaseService.isClientVersionSupported`, `www/js/utils/release-info.js` (updateRequired), `www/js/auth/authentication.js` (showUpdateRequired), `www/templates/auth.html` (#updateCard), `Helpers.blockWrites`.
 
 ## Sign-in card
