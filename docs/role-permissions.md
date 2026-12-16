@@ -94,7 +94,7 @@ setting is missing or invalid.
 - `historyDays`: whole days, 0–3650; 0 = all bills.
 - `shopSettings`: managers only (members never see Settings › Aadhat; the client forces it off for
   them). When on, a manager may update only the Aadhat fields of `settings/app`: `laborRate`,
-  `heavyWeightThreshold`, `labourPackageKg`, `checkThresholds`, `businessName`, `businessDetails`, `receipt` and their
+  `heavyWeightThreshold`, `labourPackageKg`, `checkThresholds`, `dueGroups` (D-114), `businessName`, `businessDetails`, `receipt` and their
   `…UpdatedAt` / `…UpdatedBy` stamps (`managerShopSettingsOk`). Never `roleAccess`,
   `minClientVersion`, `enforceClientVersion` or TIP settings, and never create or delete the doc.
   For everyone, the owner included, each section stamp a write sets (`labour`, `checks`, `business`,

@@ -45,7 +45,7 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   for 60 days, the bills do not change). The owner also sees
   **Ask** (ASK-9, owner): Allow Ask on all phones (on at first; off stops Ask on every phone at once). Ask has no switch per phone any more: it works whenever the phone is online; see [Ask](ask.md).
 - **Settings › Aadhat** (owner and managers; a manager changes them only when Roles & access allows): business name
-  and details, UPI ID (name@handle, checked by the app and the rules), labour rate and package weight, bill checks, bill numbers and this phone's code, opening stock.
+  and details, UPI ID (name@handle, checked by the app and the rules), labour rate and package weight, bill checks, **Dues by age** (owner decision, 16 Dec 2026: "Recent up to (days)" 30, "Long pending after (days)" 90 and "Small due under (₹)" 500 by default, whole numbers: Recent 1–365, Long pending more than Recent up to 730, Small 0–1,00,000 with 0 = no Small; anything else is refused and the saved values come back; the groups and colours on Dues, O7), bill numbers and this phone's code, opening stock.
   Each change saves for everyone when you leave the box ("Saved for everyone at …" under the title); the UPI ID in
   WhatsApp payment reminders is the shop's, the same on every phone (a UPI ID typed on one phone before is moved there
   once). Only "Enable automatic labour charges by default" stays on each phone.

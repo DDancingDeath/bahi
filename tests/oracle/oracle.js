@@ -847,6 +847,37 @@ export function overdue(bills, nowMs, days = 30) {
     return { parties: parties.size, total: r2(total), oldestDays: oldest };
 }
 
+/**
+ * O7 / O8 (DUE-GROUP, D-114): the parties of one Dues list by the age of their oldest open due
+ * (local days by the stock time; a bill with no date makes the party Long pending): Recent up to
+ * `recentDays`, 1–3 months up to `longDays`, Long pending after; Small = the party's whole due under
+ * `smallBelow`. Counts parties and totals their dues per chip.
+ */
+export function dueGroups(bills, nowMs, { recentDays = 30, longDays = 90, smallBelow = 500 } = {}) {
+    const today = dayRange(nowMs)[0];
+    const byParty = new Map();
+    (bills || []).forEach(b => {
+        const due = openDue(b);
+        if (!(due > 0.005)) return;
+        const t = eventTimeOf(b);
+        const age = Number.isFinite(t) ? Math.max(0, Math.round((today - dayRange(t)[0]) / 86400000)) : null;
+        const p = byParty.get(partyKey(b.customerName)) || { total: 0, ages: [] };
+        p.total += due;
+        p.ages.push(age);
+        byParty.set(partyKey(b.customerName), p);
+    });
+    const counts = { all: 0, long: 0, months: 0, recent: 0, small: 0 };
+    const totals = { all: 0, long: 0, months: 0, recent: 0, small: 0 };
+    byParty.forEach(p => {
+        const oldest = p.ages.includes(null) ? null : Math.max(...p.ages);
+        const group = oldest === null || oldest > longDays ? 'long' : oldest > recentDays ? 'months' : 'recent';
+        const total = r2(p.total);
+        ['all', group, ...(total < smallBelow ? ['small'] : [])].forEach(k => { counts[k] += 1; totals[k] += total; });
+    });
+    Object.keys(totals).forEach(k => { totals[k] = r2(totals[k]); });
+    return { counts, totals };
+}
+
 /** O3/O4 totals and bill counts over all bills (receivables include wholesale). */
 export function dueTotals(data) {
     const allSales = [...(data.wholesaleSales || []), ...(data.retailSales || [])];

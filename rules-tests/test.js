@@ -905,6 +905,25 @@ function defineSuite(prefix) {
         await assertSucceeds(app().set({ businessName: 'Ram Traders' }, { merge: true }));
     });
 
+    t('settings/app.dueGroups (D-114): whole days 1–365 and up to 730 after them, Small ₹0–1,00,000; a manager with shop settings may save it', async () => {
+        const app = (uid) => as(uid).collection(`${prefix}settings`).doc('app');
+        await env.withSecurityRulesDisabled((ctx) => ctx.firestore().collection(`${prefix}settings`).doc('app')
+            .set({ minClientVersion: 3, roleAccess: { manager: { shopSettings: true }, staff: {} } }));
+        const ok = { recentDays: 30, longDays: 90, smallBelow: 500 };
+        const stamp = (uid) => ({ dueGroupsUpdatedAt: 1, dueGroupsUpdatedBy: uid });
+        await assertSucceeds(app('legacyOwner').set({ dueGroups: ok, ...stamp('legacyOwner') }, { merge: true }));
+        await assertSucceeds(app('manager1').set({ dueGroups: { recentDays: 1, longDays: 730, smallBelow: 0 }, ...stamp('manager1') }, { merge: true }));
+        await assertSucceeds(app('legacyOwner').set({ dueGroups: { recentDays: 365, longDays: 366, smallBelow: 100000 } }, { merge: true }));
+        for (const bad of [
+            { ...ok, recentDays: 0 }, { ...ok, recentDays: 366 }, { ...ok, recentDays: 30.5 }, { ...ok, recentDays: '30' },
+            { ...ok, longDays: 30 }, { ...ok, longDays: 731 }, { ...ok, smallBelow: -1 }, { ...ok, smallBelow: 100001 },
+            { ...ok, extra: 1 }
+        ]) await assertFails(app('legacyOwner').set({ dueGroups: bad }, { merge: true }));
+        await assertFails(app('legacyOwner').set({ dueGroups: 'x' }, { merge: true }));
+        await assertFails(app('legacyOwner').set({ dueGroups: ok, dueGroupsUpdatedAt: 'now' }, { merge: true }));
+        await assertFails(app('staff1').set({ dueGroups: ok, ...stamp('staff1') }, { merge: true }));
+    });
+
     // ---- Printed bill shared by every phone (#107): settings/app.receipt ----
 
     t('settings/app section stamps: <x>UpdatedAt an int, <x>UpdatedBy a string of at most 128; the shapes every app writes pass', async () => {

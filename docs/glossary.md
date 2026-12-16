@@ -15,6 +15,7 @@ the simple shop Hindi workers speak: short words, English loan words where shops
 | Due older than 30 days | **overdue** | **समय निकला** (बकाया) | Same word on Dues, Today, Insights and Recurring bills. Not "पुराना बकाया" (पुराना = from the old app) or "देर हो गई". |
 | Dues from before the app | **old dues** | **पुराना बकाया** | |
 | Lists by age | **To receive, by age** / **To pay, by age** | **लेना बाकी, कितना पुराना** / **देना बाकी, कितना पुराना** | Not "receivables" / "payables". |
+| Dues groups by the oldest due (D-114) | **Recent** / **1–3 months** / **Long pending**; **Small** (under the Small amount); the setting **Dues by age** | **हाल का** / **1–3 महीने** / **लंबे समय से बाकी**; **छोटा**; **बकाया, कितना पुराना** | Long pending is not "overdue" (OVERDUE stays "more than 30 days" everywhere). |
 | Written off | **written off** (bad debt) | **डूबा उधार** | |
 
 ## People

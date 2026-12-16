@@ -4,7 +4,7 @@
     "firestore": 0,
     "moneyMath": 9,
     "domNumber": 2,
-    "appStateWrite": 71,
+    "appStateWrite": 70,
     "dateMath": 3
   },
   "files": {
@@ -58,7 +58,7 @@
       "appStateWrite": 2
     },
     "www/js/modules/settings.js": {
-      "appStateWrite": 15
+      "appStateWrite": 14
     },
     "www/js/modules/stock.js": {
       "appStateWrite": 5

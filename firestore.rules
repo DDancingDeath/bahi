@@ -678,6 +678,7 @@ service cloud.firestore {
       let d = request.resource.data;
       let keys = resource == null ? d.keys() : changedKeys();
       let u = d.get('upiId', '');
+      let g = d.get('dueGroups', null);
       return docId != 'app'
         || ((!('upiId' in keys) || (u is string && u.size() <= 60 && u.matches('^([A-Za-z0-9._-]{2,}@[A-Za-z]{2,})?$')))
             && stampAtOk(d, keys, 'labourUpdatedAt') && stampByOk(d, keys, 'labourUpdatedBy')
@@ -685,7 +686,12 @@ service cloud.firestore {
             && stampAtOk(d, keys, 'businessUpdatedAt') && stampByOk(d, keys, 'businessUpdatedBy')
             && stampAtOk(d, keys, 'receiptUpdatedAt') && stampByOk(d, keys, 'receiptUpdatedBy')
             && stampAtOk(d, keys, 'tipUpdatedAt') && stampByOk(d, keys, 'tipUpdatedBy')
-            && stampAtOk(d, keys, 'roleAccessUpdatedAt') && stampByOk(d, keys, 'roleAccessUpdatedBy'));
+            && stampAtOk(d, keys, 'roleAccessUpdatedAt') && stampByOk(d, keys, 'roleAccessUpdatedBy')
+            && stampAtOk(d, keys, 'dueGroupsUpdatedAt') && stampByOk(d, keys, 'dueGroupsUpdatedBy')
+            && (!('dueGroups' in keys) || (g is map && g.keys().hasOnly(['recentDays', 'longDays', 'smallBelow'])
+                && g.recentDays is int && g.recentDays >= 1 && g.recentDays <= 365
+                && g.longDays is int && g.longDays > g.recentDays && g.longDays <= 730
+                && g.smallBelow is int && g.smallBelow >= 0 && g.smallBelow <= 100000)));
     }
 
     function managerShopSettingsOk(collection, docId) {
@@ -698,7 +704,7 @@ service cloud.firestore {
              'laborRate', 'heavyWeightThreshold', 'labourPackageKg', 'labourUpdatedAt', 'labourUpdatedBy',
              'checkThresholds', 'checksUpdatedAt', 'checksUpdatedBy',
              'businessName', 'businessDetails', 'upiId', 'businessUpdatedAt', 'businessUpdatedBy',
-             'receipt', 'receiptUpdatedAt', 'receiptUpdatedBy']);
+             'receipt', 'receiptUpdatedAt', 'receiptUpdatedBy', 'dueGroups', 'dueGroupsUpdatedAt', 'dueGroupsUpdatedBy']);
     }
 
     function writesCurrentClient(collection) {
