@@ -471,8 +471,8 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   adds the total). Two views of one card are a `.seg` switch beside its title (Out | In); a figure the owner reads on its own
   gets its own card instead (Profit by month, Sales & purchases, D-065). A chart whose bars change with the zoom names
   them in its title (`titleId` / `titleKeys`: "by month", "by day", "by week"), and month bars get month ticks (D-096). A stack with many parts (Spending by
-  month) shows the top 5 + Other as chips; a series that is not part of the total (`apart`, Withdrawals) is drawn outlined
-  (`outline`) and listed after the tooltip's Total. A series may carry its own `label` (a category name) instead of a `labelKey`.
+  month) shows the top 5 + Other as chips; a series that is not part of the total (`apart`, Withdrawals) is listed after the tooltip's Total; Withdrawals are drawn
+  outlined (`outline`, only the look) on every chart, also on What changed it where they are in the total. A series may carry its own `label` (a category name) instead of a `labelKey`. A part keeps one colour on every Money chart, from tokens no theme re-colours: profit `sign` (green above ₹0, red below), Personal `--chart-personal` (fuchsia), Withdrawals `--chart-withdrawal` (slate, outlined), and on What changed it (D-121) Other money `--chart-crew` (blue) and Other changes `--chart-other` (grey); the themes' `c1`–`c5` are only for Spending's categories. A `dashed` line series is an estimate (open dots, a dashed legend swatch).
 - **Tones** for text written by scripts: `.tone-pos`, `.tone-neg`, `.tone-warn`, `.tone-info`,
   `.tone-muted`, instead of inline colours.
 

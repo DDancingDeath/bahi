@@ -47,12 +47,17 @@ export const WORTH_SERIES = Object.freeze({
     worth: Object.freeze({ id: 'worth', labelKey: 'ui.money.series_worth', color: 'accent' }),
     est: Object.freeze({ id: 'est', labelKey: 'ui.money.series_worth_est', color: 'accent', dashed: true })
 });
-/** What changed it (M15-WHY): a month's parts, stacked (personal expenses and withdrawals below ₹0). */
+/**
+ * What changed it (M15-WHY): a month's parts, stacked (personal expenses and withdrawals below ₹0), in the colours the
+ * other Money charts give them: profit green above ₹0 / red below (Profit by month), Personal and Withdrawals (outlined)
+ * as on Spending by month; Other money and Other changes in the fixed crew blue and grey. All five are tokens no theme
+ * re-colours (unlike `c1`–`c5`), so they stay apart in every theme, light and dark.
+ */
 export const WORTH_WHY_SERIES = Object.freeze([
     { id: 'profit', labelKey: 'ui.money.series_profit', color: 'sign' },
     { id: 'personal', labelKey: 'ui.money.series_personal', color: 'personal' },
-    { id: 'withdrawals', labelKey: 'ui.money.withdrawals', color: 'c2' },
-    { id: 'flows', labelKey: 'ui.money.series_flows', color: 'c3' },
+    { id: 'withdrawals', labelKey: 'ui.money.withdrawals', color: 'withdrawal', outline: true },
+    { id: 'flows', labelKey: 'ui.money.series_flows', color: 'crew' },
     { id: 'other', labelKey: 'ui.money.series_other_changes', color: 'other' }
 ]);
 

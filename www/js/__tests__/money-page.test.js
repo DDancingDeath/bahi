@@ -2216,7 +2216,21 @@ describe('Money › Worth bank book (BANK-1…BANK-4) and net worth since last m
             // Bars of What changed it: stacked parts in the shared colours, a month each, Open › on each
             const why = charts.worthWhy;
             expect(why.spec.kind).toBe('stack');
-            expect(why.spec.series.map(s => s.color)).toEqual(['sign', 'personal', 'c2', 'c3', 'other']);
+            expect(why.spec.series.map(s => s.color)).toEqual(['sign', 'personal', 'withdrawal', 'crew', 'other']);
+            // The same colour for the same part as the other Money charts: profit as Profit by month; personal and withdrawals as Spending
+            expect(why.spec.series[0].color).toBe(charts.profit.spec.series.find(s => s.id === 'profit').color);
+            MoneyManager.setSection('spending');
+            const spend = MoneyManager.chart('spend').spec.series;
+            const spendOf = (id) => spend.find(s => s.id === id);
+            expect(spendOf('personal')).toBeDefined();
+            expect(why.spec.series[1].color).toBe(spendOf('personal').color);
+            expect(spendOf('withdrawn')).toBeDefined();
+            expect(why.spec.series[2]).toMatchObject({ color: spendOf('withdrawn').color, outline: true });
+            // No theme re-colours them (themes only set c1–c5, bought, sold), so all five stay apart in every theme
+            const themeCss = require('fs').readdirSync(require('path').join(ROOT, 'www/css/themes')).map(f => require('fs').readFileSync(require('path').join(ROOT, 'www/css/themes', f), 'utf8')).join('\n');
+            ['personal', 'withdrawal', 'crew', 'other'].forEach(c => expect(themeCss).not.toMatch(new RegExp(`--chart-${c}\\s*:`)));
+            // Month ticks drawn as on Profit by month (one shared axis: the year on the first tick and on each January)
+            expect(why.barGran(why.points())).toBe('month');
             const bar = why.data.points[why.data.points.length - 1];
             expect(bar.gran).toBe('month');
             const tip = why.tipModel(bar);
