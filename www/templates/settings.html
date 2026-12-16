@@ -419,8 +419,12 @@
             <p class="setting-description" data-i18n="ui.settings.photo_weights_short">Purchase billing reads bag weights from a photo of the weight sheet. Saved for everyone.</p>
             <p class="setting-description" id="photoWeightsOwnerOnly" hidden data-i18n="ui.settings.photo_weights_owner_only">Only the owner can change this.</p>
             <p class="setting-description tone-warn" id="photoWeightsNeedsSetup" hidden data-i18n="ui.settings.photo_weights_needs_setup">Not working in this app yet: the app's security check (App Check) must be set up first. Until then the button stays hidden.</p>
+            <div class="set-kept" id="weightPhotosKept" hidden>
+                <span class="setting-description grow" data-kept-text></span>
+                <button type="button" class="btn btn-ghost btn-sm" data-kept-delete hidden data-onclick="photoWeights.deleteAllPhotos()" data-i18n="ui.settings.weight_photos_delete_all">Delete all</button>
+            </div>
             <details class="page-help"><summary class="btn btn-ghost btn-sm"><span data-i18n="ui.common.about">About</span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></summary>
-                <p class="setting-description" data-i18n="ui.settings.photo_weights_hint">On unless the owner switches it off. Everyone sees “Photo of weights” on Purchase billing: take a photo of the weight sheet, check the weights and add them to the bag weights. Nothing is saved until the bill is saved. The photo is sent to Google’s Gemini to be read and is not kept. Photograph only the weights, not names or phone numbers. Saved for everyone.</p>
+                <p class="setting-description" data-i18n="ui.settings.photo_weights_hint">On unless the owner switches it off. Everyone sees “Photo of weights” on Purchase billing: take a photo of the weight sheet, check the weights and add them to the bag weights. Nothing is saved until the bill is saved. The photo is sent to Google’s Gemini to be read. A small copy is kept only on the phone that took it, for 60 days, so the reading can be checked on the bill in History; it is never uploaded. Photograph only the weights, not names or phone numbers. Saved for everyone.</p>
             </details>
         </div>
 

@@ -735,10 +735,16 @@ See B-INS-041.
 - **Source:** `#638`, #663, `docs/photo-weights.md`, `www/js/ui/photo-weights.js` (photoWeightsOn), `photo-weights.test.js`.
 
 ### B-BILL-116 Checking and adding photo weights
-- **Behavior:** "Check the weights" lists the weights first with the photo as a small thumbnail ("Photo ›" opens it with numbered boxes). Unclear ones are yellow; crossed-out ones are listed apart ("Add back"). Each can be changed or removed, more added; "N bags · X kg" shown and checked against a total or count written on the sheet (a mismatch warns only). A bag over 100 kg is asked as when typed. **Add N weights** only adds the chips ("N weights added. Pick the item and rate, then tap Add to bill."); it never adds a line or saves. The photo is never kept. Limit used up: "Photo reading limit reached for today — please type the weights."
+- **Behavior:** "Check the weights" lists the weights first with the photo as a small thumbnail ("Photo ›" opens it with numbered boxes). Unclear ones are yellow; crossed-out ones are listed apart ("Add back"). Each can be changed or removed, more added; "N bags · X kg" shown and checked against a total or count written on the sheet (a mismatch warns only). A bag over 100 kg is asked as when typed. **Add N weights** only adds the chips ("N weights added. Pick the item and rate, then tap Add to bill."); it never adds a line or saves. A small copy of the photo is kept on this phone only (B-BILL-121). Limit used up: "Photo reading limit reached for today — please type the weights."
 - **Who:** everyone when on.
-- **Status:** `Decided` (D-070).
+- **Status:** `Decided` (D-070; the copy kept on the phone: D-113).
 - **Source:** `docs/photo-weights.md`, `www/js/modules/photo-weights.js`, `purchase.js` (addWeights).
+
+### B-BILL-121 Weights photo kept on the phone that took it
+- **Behavior:** At **Add N weights** a small copy of the checked photo (at most 1280 px, about 200 KB) is kept on this phone only, with the weights added from it and the weights as read. It waits with the bill being entered and is linked to the bill when it is saved (also an edited bill); **Clear** drops it once Undo has passed (Undo keeps it), **Keep as draft** keeps it. History › that Purchase bill shows **Weights photo** ("Only on this phone · N bags · X kg"; "Weights photos (N)" when several), which opens the photo full screen (pinch or double-tap to zoom, ‹ › between photos) with the weights beside it, and the reading when it was changed before adding. Other phones show nothing. Never uploaded; deleted after 60 days (at app start).
+- **Who:** everyone, on their own phone.
+- **Status:** `Decided` (D-113).
+- **Source:** `docs/photo-weights.md`, `www/js/services/weight-photos.js`, `www/js/ui/weight-photo-view.js`, `www/js/ui/photo-weights.js` (WeightPhotoDrafts), `weight-photos.test.js`.
 
 ## Doubtful rates notice
 

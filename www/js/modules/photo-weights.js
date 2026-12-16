@@ -3,8 +3,9 @@
  * firebase/photo-weights-ai.js and shown in a check sheet: the photo with a numbered box over each
  * weight, and the weights to edit, remove or add, unclear ones highlighted, crossed-out ones left
  * out. "Add N weights" only puts them in the line's bag chips (PurchaseManager.addWeights): the user
- * still picks the item and rate, adds the line and saves. Nothing is saved here and the photo is
- * kept only in memory while the sheet is open.
+ * still picks the item and rate, adds the line and saves. Nothing is saved to the bill here; a small copy
+ * of the checked photo is kept on this phone only, linked to the bill when it is saved (D-113,
+ * services/weight-photos.js), and the full photo is kept only in memory while the sheet is open.
  * @module modules/photo-weights
  */
 
@@ -16,8 +17,9 @@ import { icon } from '../ui/icons.js';
 import { track } from '../services/usage.js';
 import { showFieldError, clearFieldError } from '../ui/bill-highlight.js';
 import { confirmBagWeights } from '../ui/rate-check.js';
-import { PhotoWeights, PHOTO_FORMS } from '../ui/photo-weights.js';
+import { PhotoWeights, PHOTO_FORMS, WeightPhotoDrafts } from '../ui/photo-weights.js';
 import { readWeightsPhoto } from '../firebase/photo-weights-ai.js';
+import { keepWeightsPhoto } from '../services/weight-photos.js';
 import { PurchaseManager } from './purchase.js';
 import {
     CROP_SOURCE_MAX_SIDE, FULL_CROP, PHOTO_JPEG_QUALITY, READ_TIMEOUT_MS, clampCropBox, cropRegion, croppedSize, dragCropBox,
@@ -525,6 +527,20 @@ export const PhotoWeightsFlow = {
     },
 
     /**
+     * D-113: a small copy of the checked photo is kept on this phone, held against the bill being entered
+     * (linked to it when it is saved, dropped when it is cleared). In the background: adding the weights
+     * never waits for it or fails because of it.
+     * @returns {?Promise<?string>}
+     */
+    keepPhoto(state, target, weights, read, keep = keepWeightsPhoto) {
+        const canvas = state.canvas;
+        const billId = target.manager.photoDraftId?.();
+        if (!canvas || !billId || !weights.length) return null;
+        WeightPhotoDrafts.hold(billId);
+        return keep(canvas, { billId, form: state.mode, weights, read });
+    },
+
+    /**
      * "Add N weights": every kept weight must be a number; a bag over 100 kg is asked like a typed
      * one (BF-BAGCHECK). Then the weights go into the line's chips; nothing else changes.
      */
@@ -559,6 +575,7 @@ export const PhotoWeightsFlow = {
         const edited = state.removed || state.rows.some(r => r.edited || r.added || r.restored) || original.length !== list.length;
         if (edited) track('photo_weights.edited');
         track('photo_weights.added');
+        this.keepPhoto(state, target, list, original);
         this.close(state, true);
         UIManager.showToast(tn('msg.photo_weights.added', n, { add: t('ui.common.add_bill') }), 4000);
         return true;

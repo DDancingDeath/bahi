@@ -740,6 +740,12 @@ See B-APP-002 to B-APP-004.
 - **Status:** `Decided` (D-088 / #663 on unless the owner switches it off; it replaced D-015's off until switched on)
 - **Source:** #663, `settings.js` (savePhotoWeights), `www/js/ui/photo-weights.js` (photoWeightsOn, photoWeightsSettings), `photo-weights.test.js`.
 
+### B-ACC-132 Weights photos kept on this phone
+- **Behavior:** Under the Photo of weights switch: "Weights photos kept on this phone: N (X MB)" (0 (0 MB) on a phone that kept none). With photos, **Delete all** asks "Delete the N weights photos kept on this phone? Bills are not changed." and then deletes them from this phone only.
+- **Who:** everyone, for their own phone.
+- **Status:** `Decided` (D-113).
+- **Source:** `www/templates/settings.html` (#weightPhotosKept), `www/js/ui/weight-photo-view.js` (renderKeptLine, deleteAllKept), `weight-photos.test.js`.
+
 ### B-ACC-116 Allow Ask on all phones
 - **Behavior:** Owners (where Ask can work) see **Ask**: "Allow Ask on all phones", on at first; off stops Ask on every phone at once. Saved for everyone.
 - **Who:** owners.

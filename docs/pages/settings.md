@@ -40,7 +40,9 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
 - **Settings › Billing tools** (everyone): **Ignore differences under ₹[5]** (BF-IGNORE; on by default; whole
   rupees 1–100; the owner, or a manager allowed in Roles & access, changes it for everyone; off = Cash + Online + Due must
   match the bill), Voice billing (per device; on by default where the device can listen; the microphone is asked at the first use) and Beep after listening (per device), and **Photo of weights**
-  (on or off for everyone, on by default; only the owner switches it; the camera opens only from a tap). The owner also sees
+  (on or off for everyone, on by default; only the owner switches it; the camera opens only from a tap), with the line
+  "Weights photos kept on this phone", their number and size, and **Delete all** (asks first; each phone keeps its own photos
+  for 60 days, the bills do not change). The owner also sees
   **Ask** (ASK-9, owner): Allow Ask on all phones (on at first; off stops Ask on every phone at once). Ask has no switch per phone any more: it works whenever the phone is online; see [Ask](ask.md).
 - **Settings › Aadhat** (owner and managers; a manager changes them only when Roles & access allows): business name
   and details, UPI ID (name@handle, checked by the app and the rules), labour rate and package weight, bill checks, bill numbers and this phone's code, opening stock.

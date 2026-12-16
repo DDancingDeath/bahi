@@ -7,7 +7,7 @@ import { BottomNav } from './ui/bottom-nav.js';
 import { NavBarManager } from './ui/nav-bar.js';
 import { VoiceMic } from './ui/voice-mic.js';
 import { rememberPrintNote } from './utils/print-note.js';
-import { PhotoWeights } from './ui/photo-weights.js';
+import { PhotoWeights, cleanupWeightPhotos, deleteAllWeightPhotos } from './ui/photo-weights.js';
 import { AskShortcut } from './ui/ask-shortcut.js';
 import { PrinterShortcut } from './ui/printer-shortcut.js';
 import { CrashReports } from './services/crash-reports.js';
@@ -81,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261216a-print-payment-lines';
+const BUILD_ID = '20261216b-weights-photo';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -835,6 +835,8 @@ async function initializeUserData() {
             loadAllCatalogues().catch(e => console.warn('Language catalogue not loaded:', e?.message || e));
             loadReceiptDrawing().catch(e => console.warn('Receipt drawing not loaded:', e?.message || e));
             [loadStock, loadWholesale, loadExpenses].forEach(load => load().catch(e => console.warn('Page code not loaded:', e?.message || e)));
+            // D-113: weights photos older than 60 days go (only on a phone that keeps any)
+            cleanupWeightPhotos();
             if (!aadhatOn() || (AppState.userRole !== 'owner' && AppState.userRole !== 'manager')) return;
             // ...over server-confirmed data only (#59): a bill missing from the cache is no anomaly
             Promise.all([loadAnomalies(), FirebaseService.whenServerConfirmed()])
@@ -1201,7 +1203,9 @@ window.app = {
     photoWeights: {
         pick: (mode) => PhotoWeights.pick(mode),
         picked: (input) => PhotoWeights.picked(input),
-        setOn: (on) => SettingsManager.savePhotoWeights(on)
+        setOn: (on) => SettingsManager.savePhotoWeights(on),
+        // D-113: Settings › Delete all weights photos on this phone
+        deleteAllPhotos: () => deleteAllWeightPhotos()
     },
     // #558 PR 2: the owner's per-phone AI cash check switch (dev builds only)
     askAi: {

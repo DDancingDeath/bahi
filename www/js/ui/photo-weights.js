@@ -52,6 +52,148 @@ export function photoWeightsSettings(raw) {
 
 const focusWeight = (mode) => document.getElementById(PHOTO_FORMS[mode]?.weightInput)?.focus();
 
+// ---- Weights photos kept on this phone (D-113). The photos are in IndexedDB (services/weight-photos.js,
+// imported only when needed); these few localStorage marks let start-up, billing and History skip it on
+// a phone that keeps none.
+
+/** '1' once this phone has kept a weights photo (cleared by Delete all). */
+const KEPT_KEY = 'happa.weightPhotos.kept';
+/** Ids of bills being entered that hold a photo waiting for the save. */
+const DRAFTS_KEY = 'happa.weightPhotos.drafts';
+/** A cleared bill's photo goes after the Undo has passed (Undo puts the bill, and so its photo, back). */
+const DISCARD_AFTER_MS = 8000;
+
+const loadWeightPhotos = () => import('../services/weight-photos.js');
+const readList = (key) => {
+    try {
+        const v = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(v) ? v.map(String) : [];
+    } catch {
+        return [];
+    }
+};
+const writeList = (key, list) => {
+    try {
+        if (list.length) localStorage.setItem(key, JSON.stringify(list.slice(-50)));
+        else localStorage.removeItem(key);
+    } catch (e) {
+        console.warn('Weights photo mark not saved:', e?.name || e);
+    }
+};
+
+/** Does this phone keep any weights photo? */
+export function weightPhotosKept() {
+    try {
+        return localStorage.getItem(KEPT_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+export function markWeightPhotosKept(on) {
+    try {
+        if (on) localStorage.setItem(KEPT_KEY, '1');
+        else {
+            localStorage.removeItem(KEPT_KEY);
+            localStorage.removeItem(DRAFTS_KEY);
+        }
+    } catch (e) {
+        console.warn('Weights photo mark not saved:', e?.name || e);
+    }
+}
+
+const discardTimers = new Map();
+
+/**
+ * The photos of the bill being entered (held by its id until it is saved, D-113). Called by the bill
+ * forms; every call is cheap when the bill holds no photo.
+ */
+export const WeightPhotoDrafts = {
+    /** A photo is kept for the bill being entered under `billId`. */
+    hold(billId) {
+        if (!billId) return;
+        const id = String(billId);
+        this.keep(id);
+        const list = readList(DRAFTS_KEY).filter(x => x !== id);
+        writeList(DRAFTS_KEY, [...list, id]);
+    },
+
+    has(billId) {
+        return !!billId && readList(DRAFTS_KEY).includes(String(billId));
+    },
+
+    /** The bill was saved: its photos are linked to it (shown in History on this phone). */
+    saved(bill) {
+        const id = bill?.id != null ? String(bill.id) : '';
+        if (!this.has(id)) return Promise.resolve(0);
+        this.keep(id);
+        writeList(DRAFTS_KEY, readList(DRAFTS_KEY).filter(x => x !== id));
+        return loadWeightPhotos()
+            .then(m => m.WeightPhotos.attach(id, bill.billNumber || null))
+            .catch(e => { console.warn('Weights photo not linked:', e?.name || e?.message || e); return 0; });
+    },
+
+    /** The bill was cleared without saving: its photos go once Undo has passed. */
+    cleared(billId) {
+        if (!this.has(billId)) return;
+        const id = String(billId);
+        clearTimeout(discardTimers.get(id));
+        discardTimers.set(id, setTimeout(() => {
+            discardTimers.delete(id);
+            if (!this.has(id)) return;
+            writeList(DRAFTS_KEY, readList(DRAFTS_KEY).filter(x => x !== id));
+            loadWeightPhotos()
+                .then(m => m.WeightPhotos.discard(id))
+                .catch(e => console.warn('Weights photo not removed:', e?.name || e?.message || e));
+        }, DISCARD_AFTER_MS));
+    },
+
+    /** The bill is back in the form (Undo, a draft or auto-save restored): its photos stay. */
+    keep(billId) {
+        if (!billId) return;
+        const id = String(billId);
+        clearTimeout(discardTimers.get(id));
+        discardTimers.delete(id);
+    }
+};
+
+/** At app start, on a phone that keeps photos: those older than 60 days are deleted. */
+export function cleanupWeightPhotos() {
+    if (!weightPhotosKept()) return Promise.resolve(0);
+    return loadWeightPhotos()
+        .then(m => m.WeightPhotos.cleanup())
+        .catch(e => { console.warn('Weights photos not cleaned up:', e?.name || e?.message || e); return 0; });
+}
+
+/**
+ * History › a Purchase bill: "Weights photo" when this phone keeps one for it (other phones show nothing).
+ * @param {Object} bill
+ * @param {HTMLElement|null} host - an empty, hidden element in the bill details
+ * @returns {Promise<number>} how many photos are shown
+ */
+export function showBillWeightPhotos(bill, host) {
+    if (!host || bill?.id == null || !weightPhotosKept()) return Promise.resolve(0);
+    return import('./weight-photo-view.js')
+        .then(m => m.renderBillPhotos(bill, host))
+        .catch(e => { console.warn('Weights photo not shown:', e?.name || e?.message || e); return 0; });
+}
+
+/** Settings › Billing tools › Photo of weights: "Weights photos kept on this phone: N (X MB)". */
+function renderKeptLine() {
+    const line = document.getElementById('weightPhotosKept');
+    if (!line) return;
+    // A phone that never kept one shows 0 without opening IndexedDB
+    const known = weightPhotosKept() ? undefined : { count: 0, bytes: 0 };
+    import('./weight-photo-view.js').then(m => m.renderKeptLine(line, known))
+        .catch(e => console.warn('Weights photos line not shown:', e?.name || e?.message || e));
+}
+
+/** Settings › Delete all (asks first). */
+export function deleteAllWeightPhotos() {
+    return import('./weight-photo-view.js').then(m => m.deleteAllKept())
+        .catch(e => { console.warn('Weights photos not deleted:', e?.name || e?.message || e); return false; });
+}
+
 /** A file input without `capture`, made on first use next to the form's camera input. */
 function galleryInput(mode) {
     const id = `${PHOTO_FORMS[mode].input}Gallery`;
@@ -93,6 +235,7 @@ export const PhotoWeights = {
         if (ownerOnly) ownerOnly.hidden = AppState.userRole === 'owner';
         const needsSetup = document.getElementById('photoWeightsNeedsSetup');
         if (needsSetup) needsSetup.hidden = ready;
+        renderKeptLine();
     },
 
     /**

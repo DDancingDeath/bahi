@@ -160,6 +160,9 @@ While a bill is being typed:
   are shown, and checked against a total or bag count written on the sheet. A bag over
   100 kg is asked as when typed (BF-BAGCHECK). **Add N weights** only puts them into the
   bag weights of the line: pick the item and rate, tap Add to bill and save as usual.
-  Nothing is saved by the photo and the photo is not kept. Offline, or when the day's
+  The photo never saves anything to the bill. A small copy of it is kept only on the phone that
+  took it, held with the bill until it is saved (a cleared bill drops it), so the reading can be checked
+  later: History › the bill › **Weights photo**. It is never uploaded and is deleted after 60 days.
+  Offline, or when the day's
   free photo reading is used up, the app says so: type the weights. See
   [photo-weights.md](../photo-weights.md).

@@ -43,6 +43,7 @@ import { icon } from '../ui/icons.js';
 import { syncFilterCount, toggleFilterPanel } from '../ui/filter-panel.js';
 import { lineItemIdentity } from '../utils/item-catalog.js';
 import { billingSeesRates } from '../ui/rate-access.js';
+import { showBillWeightPhotos } from '../ui/photo-weights.js';
 import { billLabour, billLineTotal, billTotal, hasBillAmount, isActiveBill, isAddedDue, isOpeningRecord, readPayment, UNKNOWN_AMOUNT, formatRupees, formatAmount, formatKg, formatWeight, toMoney } from '../utils/money.js';
 
 const L = (key, params) => Helpers.escapeHtml(t(key, params));
@@ -766,6 +767,7 @@ export class HistoryManager {
                     ${weightBreakdownHTML}
                     </section>
                 ` : ''}
+                ${isPurchase ? '<div id="billWeightsPhoto" hidden></div>' : ''}
                 
                 <section class="bill-view-sec">
                 <h3 class="bill-view-title">${L(isPurchase ? 'ui.common.bill_items' : 'ui.history.sale_items')}</h3>
@@ -858,6 +860,8 @@ export class HistoryManager {
         if (!showRates) ['billReprintBtn', 'billShareBtn'].forEach(id => { const b = document.getElementById(id); if (b) { b.hidden = true; b.style.display = 'none'; } });
         
         UIManager.openSheet(document.getElementById('billDetailsOverlay'));
+        // D-113: the weights photo, only on the phone that took it
+        if (isPurchase) showBillWeightPhotos(bill, document.getElementById('billWeightsPhoto'));
     }
 
     /** Copies the open bill's trace id (#119): kind letter + document id, no name or amount. */
