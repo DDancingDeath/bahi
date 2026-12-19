@@ -35,6 +35,8 @@ let placed;
 let rects;
 let images;
 let pixel;
+let paint;
+let smoothing;
 let getContext;
 
 function fakeContext(canvas) {
@@ -46,11 +48,11 @@ function fakeContext(canvas) {
         scale: () => {},
         fillRect: (x, y, w, h) => rects.push([x, y, w, h]),
         fillText: (s, x, y) => { drawn.push(String(s)); placed.push([String(s), x, y]); },
-        drawImage: (img) => images.push(img),
+        drawImage(img) { images.push(img); smoothing.push(this.imageSmoothingEnabled); },
         measureText: (s) => ({ width: String(s).length * 9 }),
         createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
         putImageData: () => {},
-        getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(pixel) })
+        getImageData: (x, y, w, h) => ({ data: (paint && paint(w, h)) || new Uint8ClampedArray(w * h * 4).fill(pixel) })
     };
 }
 
@@ -68,7 +70,9 @@ beforeEach(() => {
     placed = [];
     rects = [];
     images = [];
+    smoothing = [];
     pixel = 255;
+    paint = null;
     localStorage.clear();
     PrinterService.setSharedReceipt(null);
     setLang('en');
@@ -358,6 +362,146 @@ describe('the printed bill', () => {
     });
 });
 
+describe('section dividers and the title underline (D-122, option C)', () => {
+    const SHOP = { shopName: 'Sharma Traders', businessDetails: 'Main Bazar, Kota' };
+    let savedSettings;
+    beforeEach(() => {
+        savedSettings = AppState.settings;
+        AppState.settings = { ...SHOP };
+    });
+    afterEach(() => { AppState.settings = savedSettings; });
+
+    /** Full-width rules [y, thickness], top to bottom (text starts at 2, so do the rules). */
+    const rules = () => rects.filter(([x, , w]) => x === 2 && w === 380).map(([, y, , h]) => [y, h]).sort((a, b) => a[0] - b[0]);
+    const at = (s) => placed.find(([t]) => t === s);
+    const draw = (b, receipt = {}) => {
+        drawn = [];
+        placed = [];
+        rects = [];
+        images = [];
+        return PrinterService.manager._renderBillCanvas(b, 384, receipt);
+    };
+    const KINDS = {
+        'purchase with labour and payments': { ...bill, customerName: 'Ram', billTotal: 200, laborCharges: 18, laborCalc: '6 × 3', grandTotal: 182, payment: { cash: 100, online: 50, due: 32 } },
+        'sale paid in cash': { ...bill, isPurchase: false, type: 'retail', customerName: 'Sita', payment: { cash: 200, online: 0, due: 0 } },
+        'wholesale, nothing paid yet (no payment lines)': { ...bill, isPurchase: false, type: 'wholesale', payment: { cash: 0, online: 0, due: 0 }, cleared: true },
+        'draft': { ...bill, isDraft: true, billNumber: '' },
+        'copy (reprint) with a note': { ...bill, isCopy: true, printComments: true, comments: 'Paid by evening', payment: { cash: 0, online: 0, due: 200 } },
+        'no items': { ...bill, items: [], billTotal: 0, grandTotal: 0 },
+        'Test Print sample bill': PrinterService.sampleBill(),
+        'purchase with packet weights on two lines': {
+            ...bill,
+            items: [
+                { itemId: 'i1', name: 'Rice', qty: 300, rate: 20, total: 6000, weights: Array(12).fill(25) },
+                { itemId: 'i1', name: 'Rice', qty: 140, rate: 20, total: 2800, weights: Array(7).fill(20) }
+            ]
+        }
+    };
+
+    test('packet weights at the top: a 1-dot rule between two lines\' blocks, a 2-dot rule after the last, none above the first', () => {
+        const b = KINDS['purchase with packet weights on two lines'];
+        draw(b);
+        const names = placed.filter(([s]) => /packets/.test(s));
+        expect(names.map(([s]) => s)).toEqual(['Rice (12 packets, 300.0 kg)', 'Rice (7 packets, 140.0 kg)']);
+        const got = rules();
+        const weightRows = placed.filter(([s, , y]) => /^\d+\.\d$/.test(s) && y < at('Sharma Traders')[2]);
+        const lastOfFirst = Math.max(...weightRows.filter(([, , y]) => y < names[1][2]).map(([, , y]) => y));
+        const lastOfAll = Math.max(...weightRows.map(([, , y]) => y));
+        expect(got[0][0]).toBeGreaterThan(names[0][2]);
+        expect(got[0]).toEqual([expect.any(Number), 1]);
+        expect(got[0][0]).toBeGreaterThan(lastOfFirst);
+        expect(got[0][0]).toBeLessThan(names[1][2] - 12);
+        expect(got[1][1]).toBe(2);
+        expect(got[1][0]).toBeGreaterThan(lastOfAll);
+        expect(got[1][0]).toBeLessThan(at('Sharma Traders')[2] - 14);
+        // a single line with weights: just the 2-dot rule after it
+        draw({ ...bill, items: [b.items[1]] });
+        expect(rules()[0][1]).toBe(2);
+        expect(rules()[0][0]).toBeLessThan(at('Sharma Traders')[2]);
+        // no logo, name or details: the taller title (ascent 20, 25 in Hindi) still clears the rule by 7 rows
+        AppState.settings = {};
+        for (const [lang, title, rise] of [['en', 'Receipt', 20], ['hi', 'रसीद', 25]]) {
+            draw({ ...bill, items: [b.items[1]] }, { lang });
+            const [ry, h] = rules()[0];
+            expect(at(title)[2] - rise).toBeGreaterThanOrEqual(ry + h + 7);
+        }
+    });
+
+    test('a 2-dot rule under the header, after the bill and customer lines, after the items, after the Total and after the payments; a 1-dot one under the heading', () => {
+        draw({ ...bill, customerName: 'Ram', payment: { cash: 100, online: 50, due: 50 } }, { footer: 'Thank you' });
+        const got = rules();
+        expect(got.map(([, h]) => h)).toEqual([2, 2, 1, 2, 2, 2]);
+        // on even rows, so on 80 mm paper (× 1.5) each starts on a whole printer row
+        got.forEach(([ry]) => expect(ry % 2).toBe(0));
+        const y = (s) => at(s)[2];
+        const between = ([ry], above, below) => {
+            expect(ry).toBeGreaterThan(y(above));
+            expect(ry).toBeLessThan(y(below) - 10);
+        };
+        between(got[0], 'Main Bazar, Kota', 'Receipt');
+        between(got[1], 'Customer: Ram', 'Item');
+        between(got[2], 'Item', 'Rice');
+        between(got[3], 'Rice', 'Total:');
+        between(got[4], 'Total:', 'Cash:');
+        between(got[5], 'Due:', 'Thank you');
+        // none between item rows or between payment lines
+        expect(got.filter(([ry]) => ry > y('Cash:') && ry < y('Due:'))).toEqual([]);
+    });
+
+    test.each(Object.entries(KINDS))('%s: never two rules back to back, the underline clear of every rule, in en / hi / mixed', (_, b) => {
+        for (const lang of ['en', 'hi', 'mixed']) {
+            draw(b, { lang });
+            const got = rules();
+            expect(got.length).toBeGreaterThanOrEqual(3);
+            for (let i = 1; i < got.length; i++) {
+                const [top, h] = got[i - 1];
+                const textBetween = placed.some(([, , ty]) => ty > top + h && ty < got[i][0] + 12);
+                expect(textBetween).toBe(true);
+                expect(got[i][0] - (top + h)).toBeGreaterThanOrEqual(14);
+            }
+            const underline = rects.filter(([x, , w, h]) => h === 2 && w < 380 && x > 2);
+            expect(underline).toHaveLength(1);
+            got.forEach(([ry, h]) => {
+                const [, uy] = underline[0];
+                expect(Math.abs(ry - uy)).toBeGreaterThan(h + 10);
+            });
+        }
+    });
+
+    test('the title is underlined as wide as the word, centred, just under it; COPY / DRAFT marks are not', () => {
+        for (const [lang, title] of [['en', 'Receipt'], ['hi', 'रसीद']]) {
+            draw({ ...bill, isCopy: true }, { lang });
+            const [, , ty] = at(title);
+            const lines = rects.filter(([x, , w, h]) => h === 2 && w < 380 && x > 2);
+            expect(lines).toEqual([[Math.round((384 - title.length * 9) / 2), ty + 7, title.length * 9, 2]]);
+            // the next line (COPY) starts below the underline
+            const next = placed.find(([, , y]) => y > ty);
+            expect(next[2] - 15).toBeGreaterThan(ty + 9);
+        }
+    });
+
+    test('no shop name, details or logo: no rule above the title', () => {
+        AppState.settings = {};
+        draw(bill);
+        expect(rules()[0][0]).toBeGreaterThan(at('Receipt')[2]);
+    });
+
+    test('a long business name wraps on the paper and the header grows; the rule goes under its last line', () => {
+        AppState.settings = { shopName: 'Shri Ganesh Agro Traders and Commission Agents Krishi Upaj Mandi Samiti', businessDetails: 'Shop 12, Grain Market, Station Road, Kota, Rajasthan · 90000 00000' };
+        draw(bill);
+        const head = placed.filter(([, , y]) => y < at('Receipt')[2]);
+        expect(head.length).toBeGreaterThanOrEqual(4);
+        head.forEach(([s, x]) => {
+            expect(x).toBeGreaterThanOrEqual(0);
+            expect(x + s.length * 9).toBeLessThanOrEqual(384);
+        });
+        expect(head.map(([s]) => s).join(' ')).toContain('Shri Ganesh Agro Traders');
+        const lastHead = Math.max(...head.map(([, , y]) => y));
+        expect(rules()[0][0]).toBeGreaterThan(lastHead);
+        expect(rules()[0][0]).toBeLessThan(at('Receipt')[2]);
+    });
+});
+
 describe('logo', () => {
     test('a picture is fitted, made black and white and drawn at the top', () => {
         pixel = 0;
@@ -367,8 +511,72 @@ describe('logo', () => {
         expect(PrinterService.makeLogo({ naturalWidth: 5000, naturalHeight: 5000 }).bits.length).toBeLessThanOrEqual(LOGO_BITS_MAX);
 
         images = [];
+        smoothing = [];
         PrinterService.manager._renderBillCanvas(bill, 384, { logo });
         expect(images[0]).toMatchObject({ width: 240, height: 120 });
+        // drawn dot for dot (nearest neighbour), so 80 mm and the shared picture stay crisp
+        expect(smoothing[0]).toBe(false);
+    });
+
+    test('the logo is centred on top with a little space before the shop name, then a rule, then the title', () => {
+        const saved = AppState.settings;
+        AppState.settings = { shopName: 'Sharma Traders' };
+        const logo = { width: 120, height: 120, bits: btoa('\xFF'.repeat(15 * 120)) };
+        const drawImage = jest.fn();
+        HTMLCanvasElement.prototype.getContext = function () { return { ...fakeContext(this), drawImage }; };
+        PrinterService.manager._renderBillCanvas(bill, 384, { logo });
+        AppState.settings = saved;
+        // the first baseline is y = 32: the logo's top is 16 above it, centred
+        expect(drawImage.mock.calls[0].slice(1)).toEqual([132, 16, 120, 120]);
+        const name = placed.find(([t]) => t === 'Sharma Traders');
+        const title = placed.find(([t]) => t === 'Receipt');
+        // the name's letters (ascent 15) start at least 12 dots below the logo's bottom (136)
+        expect(name[2] - 15).toBeGreaterThanOrEqual(136 + 12);
+        const rule = rects.find(([x, , w]) => x === 2 && w === 380);
+        expect(rule[1]).toBeGreaterThan(name[2]);
+        expect(rule[1]).toBeLessThan(title[2] - 20);
+    });
+
+    test('a picture is trimmed of its white margins before it is fitted', () => {
+        // an 800 × 200 picture, black only in its middle 200 × 200: the logo is that square, not 384 × 96
+        paint = (w, h) => {
+            if (w !== 800) return null;
+            const d = new Uint8ClampedArray(w * h * 4).fill(255);
+            for (let y = 0; y < h; y++) for (let x = 300; x < 500; x++) d.fill(0, (y * w + x) * 4, (y * w + x) * 4 + 3);
+            return d;
+        };
+        pixel = 0;
+        const logo = PrinterService.makeLogo({ naturalWidth: 800, naturalHeight: 200 });
+        expect(logo).toMatchObject({ width: 120, height: 120 });
+        expect(atob(logo.bits).charCodeAt(0)).toBe(0xFF);
+        // a blank picture is no logo (the "could not use the picture" message shows)
+        paint = null;
+        pixel = 255;
+        expect(PrinterService.makeLogo({ naturalWidth: 800, naturalHeight: 200 })).toBeNull();
+    });
+
+    test('a flat colour logo is thresholded solid; a photo-like one is dithered', () => {
+        // a red (grey ~76) square on white: one of its few colours, so solid black, not speckled
+        paint = (w, h) => {
+            const d = new Uint8ClampedArray(w * h * 4).fill(255);
+            for (let i = 0; i < w * h; i++) d.set([200, 30, 30], i * 4);
+            return d;
+        };
+        const flat = PrinterService.makeLogo({ naturalWidth: 400, naturalHeight: 400 });
+        expect(new Set(atob(flat.bits))).toEqual(new Set(['\xFF']));
+        // a left-to-right grey ramp at every size: dithered, so both black and white dots
+        paint = (w, h) => {
+            const d = new Uint8ClampedArray(w * h * 4).fill(255);
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d.fill(Math.round(30 + 200 * x / w), (y * w + x) * 4, (y * w + x) * 4 + 3);
+            return d;
+        };
+        const photo = PrinterService.makeLogo({ naturalWidth: 400, naturalHeight: 400 });
+        const bin = atob(photo.bits);
+        const row = [...bin.slice(0, 15)].map((c) => c.charCodeAt(0));
+        expect(row.some((b) => b !== 0 && b !== 0xFF)).toBe(true);
+        // darker on the left than on the right
+        const ones = (b) => b.toString(2).split('1').length - 1;
+        expect(ones(row[0])).toBeGreaterThan(ones(row[14]));
     });
 
     test('a damaged or too big logo is ignored', () => {

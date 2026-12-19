@@ -49,7 +49,7 @@ describe('receipt date', () => {
     test('printer header draws the bill date and the COPY mark on reprints only', () => {
         const manager = new BluetoothPrinterManager();
         const drawn = [];
-        const ctx = { fillText: (t) => drawn.push(t), measureText: () => ({ width: 50 }), font: '' };
+        const ctx = { fillText: (t) => drawn.push(t), fillRect: () => {}, measureText: () => ({ width: 50 }), font: '' };
         const utils = { drawCenter: (t, y) => { drawn.push(t); return y + 20; } };
         const config = { width: 384, padding: { side: 0 }, spacing: { line: 24, section: 12 }, fonts: { title: {}, header: {}, subtext: {} } };
 
@@ -150,7 +150,7 @@ describe('History detail actions', () => {
 describe('receipt totals come from the shared money functions (BILL-TOTAL, BILL-PAY, BILL-DUE)', () => {
     function totals(bill, lang) {
         const drawn = [];
-        const ctx = { fillText: (txt) => drawn.push(txt), measureText: () => ({ width: 50 }), font: '', fillStyle: '', textAlign: '' };
+        const ctx = { fillText: (txt) => drawn.push(txt), fillRect: () => {}, measureText: () => ({ width: 50 }), font: '', fillStyle: '', textAlign: '' };
         const config = { width: 384, padding: { left: 10 }, spacing: { line: 24 }, fonts: { body: { size: 20 }, total: { size: 24 } } };
         const manager = new BluetoothPrinterManager();
         manager._receipt = lang ? { lang } : null;
@@ -198,7 +198,7 @@ describe('payment lines on the slip, the picture and the WhatsApp text (D-112)',
     const sale = (payment) => ({ ...SALE, payment });
     function slip(bill, lang) {
         const drawn = [];
-        const ctx = { fillText: (txt) => drawn.push(txt), measureText: () => ({ width: 50 }), font: '', fillStyle: '', textAlign: '' };
+        const ctx = { fillText: (txt) => drawn.push(txt), fillRect: () => {}, measureText: () => ({ width: 50 }), font: '', fillStyle: '', textAlign: '' };
         const config = { width: 384, padding: { left: 10 }, spacing: { line: 24 }, fonts: { body: { size: 20 }, total: { size: 24 } } };
         const manager = new BluetoothPrinterManager();
         manager._receipt = { lang };

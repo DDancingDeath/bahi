@@ -3,7 +3,7 @@
  * Provides offline functionality and caching
  */
 
-const CACHE_NAME = 'happa-v910';
+const CACHE_NAME = 'happa-v911';
 // Generated/verified by scripts/check-sw-assets.js (npm run check:sw).
 // Every entry must exist: a 404 here used to make the whole precache fail.
 const STATIC_ASSETS = [
@@ -250,6 +250,8 @@ const STATIC_ASSETS = [
     '/js/utils/manual-reminders.js',
     '/js/utils/saved-ranges.js',
     '/js/utils/printer-settings.js',
+    '/js/utils/logo-image.js',
+    '/js/utils/receipt-layout.js',
     '/js/utils/qr-code.js',
     '/js/utils/labour.js',
     '/js/utils/launch-shortcut.js',

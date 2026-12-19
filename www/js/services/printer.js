@@ -19,6 +19,9 @@ import {
     paperDots, rasterThreshold, receiptLang, receiptTextLang, usePrinter
 } from '../utils/printer-settings.js';
 import { safeSetItem } from '../utils/storage-full.js';
+import {
+    blockDownscale, ditherFloydSteinberg, greyLevels, isPhotoLike, otsuThreshold, packBits, supersample, thresholdBits, trimBox
+} from '../utils/logo-image.js';
 import { shellMethod } from '../utils/native-shell.js';
 
 /** Dots darker than this (average of R,G,B) print black */
@@ -31,6 +34,8 @@ const UNCERTAIN_KEY = 'printerMayHavePrinted';
 const UNCERTAIN_TTL_MS = 24 * 60 * 60 * 1000;
 const STOPPED_KEY = 'printerDisconnected';
 const LOGO_KEY = 'receiptLogo';
+/** Longest side of the working copy a picture is read at when made into a logo. */
+const LOGO_WORK_MAX = 1200;
 const SHARED_RECEIPT_KEY = 'receiptShared';
 /** Ids for the preview dialogs' titles */
 let previewSeq = 0;
@@ -189,6 +194,19 @@ export function canvasToEscPos(canvas, height = canvas.height, dots = canvas.wid
     const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
     const raster = packMonochromeRaster(data, width, height, threshold || RASTER_THRESHOLD);
     return buildRasterPrintCommand(raster, (width + 7) >> 3, height);
+}
+
+/** A white canvas with high-quality smoothing, for scaling a picture into a logo. */
+function whiteCanvas(width, height) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    return { canvas, ctx };
 }
 
 class BluetoothPrinterManager {
@@ -431,20 +449,45 @@ const PrinterService = {
     },
 
     /**
-     * Turns a picture into a receipt logo: fitted into 384 × 120 dots and made black and white.
+     * Turns a picture into a receipt logo: the white margins trimmed, fitted into 384 × 120 dots
+     * with smooth scaling, then made black and white: a flat logo by Otsu's threshold (worked
+     * out up to 4× larger and block-downscaled, so thin lines stay), a photo-like one dithered.
      * @param {HTMLImageElement|HTMLCanvasElement} image
      * @returns {{width: number, height: number, bits: string}|null}
      */
     makeLogo(image) {
-        const { width, height } = logoSize(image.naturalWidth || image.width, image.naturalHeight || image.height);
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(image, 0, 0, width, height);
-        const raster = packMonochromeRaster(ctx.getImageData(0, 0, width, height).data, width, height);
+        const srcW = image.naturalWidth || image.width;
+        const srcH = image.naturalHeight || image.height;
+        if (!srcW || !srcH) return null;
+        // a working copy at most LOGO_WORK_MAX on its longer side: enough to find the margins
+        const k0 = Math.min(1, LOGO_WORK_MAX / Math.max(srcW, srcH));
+        const work = whiteCanvas(Math.max(1, Math.round(srcW * k0)), Math.max(1, Math.round(srcH * k0)));
+        work.ctx.drawImage(image, 0, 0, work.canvas.width, work.canvas.height);
+        const workGrey = greyLevels(work.ctx.getImageData(0, 0, work.canvas.width, work.canvas.height).data, work.canvas.width * work.canvas.height);
+        const box = trimBox(workGrey, work.canvas.width, work.canvas.height);
+        if (!box) return null;
+        const sx = box.x / k0;
+        const sy = box.y / k0;
+        const sw = Math.min(box.w / k0, srcW - sx);
+        const sh = Math.min(box.h / k0, srcH - sy);
+        const { width, height } = logoSize(sw, sh);
+        // drawn again from the picture itself (not the smaller working copy), so a small logo in a big picture keeps its detail
+        const greyAt = (w, h) => {
+            const c = whiteCanvas(w, h);
+            c.ctx.drawImage(image, sx, sy, sw, sh, 0, 0, w, h);
+            return greyLevels(c.ctx.getImageData(0, 0, w, h).data, w * h);
+        };
+        // flat or photo is judged on the larger copy, where fine lines are still solid
+        const k = supersample(sw, sh, width, height);
+        const big = greyAt(width * k, height * k);
+        let bits;
+        if (isPhotoLike(big)) {
+            bits = ditherFloydSteinberg(k > 1 ? greyAt(width, height) : big, width, height);
+        } else {
+            bits = thresholdBits(big, otsuThreshold(big));
+            if (k > 1) bits = blockDownscale(bits, width * k, height * k, width, height);
+        }
+        const raster = packBits(bits, width, height);
         let bin = '';
         raster.forEach((b) => { bin += String.fromCharCode(b); });
         return normalizeLogo({ width, height, bits: btoa(bin) });
