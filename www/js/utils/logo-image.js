@@ -57,17 +57,26 @@ export function trimBox(grey, width, height) {
     return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
 
+/** Grey levels per histogram bin when finding a flat logo's few colours. */
+const BIN = 8;
+/** A flat logo's colours: at most this many bins hold most of it (paper, ink, a fill or two). */
+const FLAT_COLOURS = 4;
+
 /**
- * Share of pixels in the mid-tones (40–215): a flat logo has few, a photo many.
+ * Share of pixels in the mid-tones (40–215) that are not one of the picture's few main
+ * colours: a flat logo has few (a red or blue fill is one of its colours, edges are few), a photo many.
  * @param {ArrayLike<number>} grey
  * @returns {number} 0…1
  */
 export function midToneShare(grey) {
     if (!grey.length) return 0;
+    const bins = new Array(Math.ceil(256 / BIN)).fill(0);
+    for (let i = 0; i < grey.length; i++) bins[Math.max(0, Math.min(255, Math.round(grey[i]))) >> 3]++;
+    const main = new Set(bins.map((n, b) => [n, b]).sort((a, b) => b[0] - a[0]).slice(0, FLAT_COLOURS).filter(([n]) => n > 0).map(([, b]) => b));
     let mid = 0;
     for (let i = 0; i < grey.length; i++) {
-        const v = Math.round(grey[i]);
-        if (v >= MID_LOW && v < MID_HIGH) mid++;
+        const v = Math.max(0, Math.min(255, Math.round(grey[i])));
+        if (v >= MID_LOW && v < MID_HIGH && !main.has(v >> 3)) mid++;
     }
     return mid / grey.length;
 }

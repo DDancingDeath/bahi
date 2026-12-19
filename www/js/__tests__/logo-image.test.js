@@ -50,11 +50,15 @@ describe('logo image maths', () => {
         expect([...thresholdBits(light, 128)].filter(Boolean)).toHaveLength(0);
     });
 
-    test('flat or photo: more than 25% mid-tones is a photo', () => {
-        const flat = Float32Array.from([...Array(80).fill(0), ...Array(20).fill(128)]);
-        expect(midToneShare(flat)).toBeCloseTo(0.2);
+    test('flat or photo: a photo has more than 25% mid-tones outside its few main colours', () => {
+        // a flat logo: paper, black and a red fill (grey ~76) are its colours, whatever their share
+        const flat = Float32Array.from([...Array(40).fill(255), ...Array(30).fill(0), ...Array(30).fill(76)]);
+        expect(midToneShare(flat)).toBe(0);
         expect(isPhotoLike(flat)).toBe(false);
-        expect(isPhotoLike(Float32Array.from([...Array(70).fill(0), ...Array(30).fill(128)]))).toBe(true);
+        // a gradient spreads over many grey levels
+        const photo = Float32Array.from({ length: 200 }, (_, i) => 30 + i);
+        expect(midToneShare(photo)).toBeGreaterThan(0.25);
+        expect(isPhotoLike(photo)).toBe(true);
     });
 
     test('Floyd–Steinberg keeps the average darkness of a grey and never changes its input', () => {
@@ -125,5 +129,7 @@ describe('receipt layout maths', () => {
         expect(u.x + u.w / 2).toBe(384 / 2);
         expect(descent(26)).toBe(6);
         expect(ascent(26)).toBe(20);
+        // Hindi vowel signs rise higher: more room under a rule
+        expect(ascent(26, true)).toBe(25);
     });
 });

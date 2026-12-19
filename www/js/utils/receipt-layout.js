@@ -6,12 +6,14 @@
  */
 
 /**
- * Dots from a text baseline up to the top of its tallest letters (Arial, Devanagari's top line).
+ * Dots from a text baseline up to the top of its tallest letters: Arial capitals, or with `tall`
+ * the Hindi vowel signs above the top line.
  * @param {number} size font size
+ * @param {boolean} [tall=false]
  * @returns {number}
  */
-export function ascent(size) {
-    return Math.ceil(size * 0.75);
+export function ascent(size, tall = false) {
+    return Math.ceil(size * (tall ? 0.95 : 0.75));
 }
 
 /**

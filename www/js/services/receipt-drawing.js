@@ -216,10 +216,16 @@ class ReceiptDrawing {
      * @returns {number} the baseline for a line of `nextSize` px text `gap` rows below the rule
      */
     _drawDivider(ctx, config, inkBottom, thickness, nextSize, gap = DIVIDER_GAP) {
-        const at = Math.round(inkBottom + gap);
+        // on an even row, so on 80 mm paper (× 1.5) the rule starts on a whole printer row
+        const at = 2 * Math.round((inkBottom + gap) / 2);
         ctx.fillStyle = '#000000';
         ctx.fillRect(DIVIDER_SIDE, at, config.width - DIVIDER_SIDE * 2, thickness);
-        return at + thickness + gap + ascent(nextSize);
+        return at + thickness + gap + ascent(nextSize, this._hasHindi());
+    }
+
+    /** Some of the slip is in Hindi, whose vowel signs rise higher above the line than Latin letters. */
+    _hasHindi() {
+        return ['head', 'body'].some((part) => (receiptTextLang(this._receipt?.lang, part) || getLang()) === 'hi');
     }
 
     _drawReceiptHeader(ctx, billData, config, utils, y) {

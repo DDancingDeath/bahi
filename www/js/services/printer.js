@@ -464,20 +464,26 @@ const PrinterService = {
         const work = whiteCanvas(Math.max(1, Math.round(srcW * k0)), Math.max(1, Math.round(srcH * k0)));
         work.ctx.drawImage(image, 0, 0, work.canvas.width, work.canvas.height);
         const workGrey = greyLevels(work.ctx.getImageData(0, 0, work.canvas.width, work.canvas.height).data, work.canvas.width * work.canvas.height);
-        const box = trimBox(workGrey, work.canvas.width, work.canvas.height) || { x: 0, y: 0, w: work.canvas.width, h: work.canvas.height };
-        const { width, height } = logoSize(box.w / k0, box.h / k0);
+        const box = trimBox(workGrey, work.canvas.width, work.canvas.height);
+        if (!box) return null;
+        const sx = box.x / k0;
+        const sy = box.y / k0;
+        const sw = Math.min(box.w / k0, srcW - sx);
+        const sh = Math.min(box.h / k0, srcH - sy);
+        const { width, height } = logoSize(sw, sh);
+        // drawn again from the picture itself (not the smaller working copy), so a small logo in a big picture keeps its detail
         const greyAt = (w, h) => {
             const c = whiteCanvas(w, h);
-            c.ctx.drawImage(work.canvas, box.x, box.y, box.w, box.h, 0, 0, w, h);
+            c.ctx.drawImage(image, sx, sy, sw, sh, 0, 0, w, h);
             return greyLevels(c.ctx.getImageData(0, 0, w, h).data, w * h);
         };
-        const grey = greyAt(width, height);
+        // flat or photo is judged on the larger copy, where fine lines are still solid
+        const k = supersample(sw, sh, width, height);
+        const big = greyAt(width * k, height * k);
         let bits;
-        if (isPhotoLike(grey)) {
-            bits = ditherFloydSteinberg(grey, width, height);
+        if (isPhotoLike(big)) {
+            bits = ditherFloydSteinberg(k > 1 ? greyAt(width, height) : big, width, height);
         } else {
-            const k = supersample(box.w, box.h, width, height);
-            const big = k > 1 ? greyAt(width * k, height * k) : grey;
             bits = thresholdBits(big, otsuThreshold(big));
             if (k > 1) bits = blockDownscale(bits, width * k, height * k, width, height);
         }

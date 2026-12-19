@@ -395,6 +395,8 @@ describe('section dividers and the title underline (D-122, option C)', () => {
         draw({ ...bill, customerName: 'Ram', payment: { cash: 100, online: 50, due: 50 } }, { footer: 'Thank you' });
         const got = rules();
         expect(got.map(([, h]) => h)).toEqual([2, 2, 1, 2, 2, 2]);
+        // on even rows, so on 80 mm paper (× 1.5) each starts on a whole printer row
+        got.forEach(([ry]) => expect(ry % 2).toBe(0));
         const y = (s) => at(s)[2];
         const between = ([ry], above, below) => {
             expect(ry).toBeGreaterThan(y(above));
@@ -511,12 +513,34 @@ describe('logo', () => {
         const logo = PrinterService.makeLogo({ naturalWidth: 800, naturalHeight: 200 });
         expect(logo).toMatchObject({ width: 120, height: 120 });
         expect(atob(logo.bits).charCodeAt(0)).toBe(0xFF);
-        // a blank picture keeps its whole size (white)
+        // a blank picture is no logo (the "could not use the picture" message shows)
         paint = null;
         pixel = 255;
-        const blank = PrinterService.makeLogo({ naturalWidth: 800, naturalHeight: 200 });
-        expect(blank).toMatchObject({ width: 384, height: 96 });
-        expect(atob(blank.bits).charCodeAt(0)).toBe(0);
+        expect(PrinterService.makeLogo({ naturalWidth: 800, naturalHeight: 200 })).toBeNull();
+    });
+
+    test('a flat colour logo is thresholded solid; a photo-like one is dithered', () => {
+        // a red (grey ~76) square on white: one of its few colours, so solid black, not speckled
+        paint = (w, h) => {
+            const d = new Uint8ClampedArray(w * h * 4).fill(255);
+            for (let i = 0; i < w * h; i++) d.set([200, 30, 30], i * 4);
+            return d;
+        };
+        const flat = PrinterService.makeLogo({ naturalWidth: 400, naturalHeight: 400 });
+        expect(new Set(atob(flat.bits))).toEqual(new Set(['\xFF']));
+        // a left-to-right grey ramp at every size: dithered, so both black and white dots
+        paint = (w, h) => {
+            const d = new Uint8ClampedArray(w * h * 4).fill(255);
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d.fill(Math.round(30 + 200 * x / w), (y * w + x) * 4, (y * w + x) * 4 + 3);
+            return d;
+        };
+        const photo = PrinterService.makeLogo({ naturalWidth: 400, naturalHeight: 400 });
+        const bin = atob(photo.bits);
+        const row = [...bin.slice(0, 15)].map((c) => c.charCodeAt(0));
+        expect(row.some((b) => b !== 0 && b !== 0xFF)).toBe(true);
+        // darker on the left than on the right
+        const ones = (b) => b.toString(2).split('1').length - 1;
+        expect(ones(row[0])).toBeGreaterThan(ones(row[14]));
     });
 
     test('a damaged or too big logo is ignored', () => {

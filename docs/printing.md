@@ -159,13 +159,16 @@ Share, the "Last saved" strip) sends the **receipt picture**, not text
   `wrapWords`, `titleUnderline`).
 - **Logo clean-up (D-122):** `PrinterService.makeLogo()` reads the picture (at most 1,200 px on its longer
   side), cuts the near-white margins (a pixel darker than 235 is ink), scales it into 384 × 120 dots with
-  high-quality smoothing, then makes it black and white: a flat logo (at most 25% mid-grey pixels) by Otsu's
+  high-quality smoothing (from the picture itself), then makes it black and white: a flat logo (at most 25%
+  mid-grey pixels outside its four main grey levels, so a plain colour fill counts as flat) by Otsu's
   threshold, worked out up to 4× larger and brought down with a block downscale (a dot is black when at least
-  40% of its block is), so thin lines stay; a photo-like logo by Floyd–Steinberg dithering. The image maths is
+  40% of its block is), so thin lines stay; a photo-like logo by Floyd–Steinberg dithering. A blank picture
+  is refused ("could not use the picture"). The image maths is
   pure, in `utils/logo-image.js` (`__tests__/logo-image.test.js`). The stored logo keeps its form
   (`{ width, height, bits }`, at most 384 × 120, `LOGO_BITS_MAX`), so the rules did not change; a logo saved
   before keeps printing as it was until it is picked again. The slip draws the logo dot for dot (no
-  smoothing), so it stays crisp on 80 mm paper and in the shared picture.
+  smoothing), so it stays crisp on 80 mm paper and in the shared picture; the rules start on even rows, so on
+  80 mm (× 1.5) they start on whole printer rows. Below a rule the gap allows for Hindi vowel signs.
 
 ### Cordova or Capacitor for Bluetooth? (decision, #135)
 
