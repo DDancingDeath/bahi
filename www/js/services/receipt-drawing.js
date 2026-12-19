@@ -95,9 +95,10 @@ class ReceiptDrawing {
     /**
      * Each line with more than one bag: its name with "N packets, X kg" and its weights in a grid, at the top of
      * the slip; a 1-dot rule between two lines' blocks and a 2-dot rule after the last (D-122).
+     * @param {number} [nextSize] font size of the first line below the list
      * @returns {?number} the baseline for the header below, or null when no line has weights to list
      */
-    _drawWeightsBreakdown(ctx, billData, utils, y, config) {
+    _drawWeightsBreakdown(ctx, billData, utils, y, config, nextSize = config.fonts.header.size) {
         ctx.font = `${DEFAULT_SETTINGS.fontSize || 18}px Arial`;
         const nameFont = { size: 18, weight: 'bold' };
         const font = { size: 16, weight: 'normal' };
@@ -122,7 +123,7 @@ class ReceiptDrawing {
                 ctx.textAlign = 'left';
             }
         });
-        return inkBottom === null ? null : this._drawDivider(ctx, config, inkBottom, 2, config.fonts.header.size);
+        return inkBottom === null ? null : this._drawDivider(ctx, config, inkBottom, 2, nextSize);
     }
     /** Receipt text in the receipt language (#107; undefined = the app language); `part` picks the half of a Mixed slip (D-064). */
     _t(key, params, part = 'body') {
@@ -549,7 +550,10 @@ class ReceiptDrawing {
         const utils = this._createDrawingUtils(ctx, config);
         let y = 20;
         // the weights list (if any) ends with its own rule; without it the header starts where it always did
-        y = this._drawWeightsBreakdown(ctx, billData, utils, y, config) ?? y + config.spacing.section;
+        // the weights list (if any) ends with its own rule, spaced for what comes next: the shop's header, else the taller title;
+        // without it the header starts where it always did
+        const shopHead = this._receipt?.logo || String(AppState.settings?.shopName || '').trim() || String(AppState.settings?.businessDetails || '').trim();
+        y = this._drawWeightsBreakdown(ctx, billData, utils, y, config, shopHead ? config.fonts.header.size : config.fonts.title.size) ?? y + config.spacing.section;
         y = this._drawReceiptHeader(ctx, billData, config, utils, y);
         y = this._drawCustomerInfo(billData, utils, y, config.spacing.section);
         // a 2-dot rule under the bill number, date and customer, before the items (D-122)

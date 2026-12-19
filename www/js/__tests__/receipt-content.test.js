@@ -418,6 +418,13 @@ describe('section dividers and the title underline (D-122, option C)', () => {
         draw({ ...bill, items: [b.items[1]] });
         expect(rules()[0][1]).toBe(2);
         expect(rules()[0][0]).toBeLessThan(at('Sharma Traders')[2]);
+        // no logo, name or details: the taller title (ascent 20, 25 in Hindi) still clears the rule by 7 rows
+        AppState.settings = {};
+        for (const [lang, title, rise] of [['en', 'Receipt', 20], ['hi', 'रसीद', 25]]) {
+            draw({ ...bill, items: [b.items[1]] }, { lang });
+            const [ry, h] = rules()[0];
+            expect(at(title)[2] - rise).toBeGreaterThanOrEqual(ry + h + 7);
+        }
     });
 
     test('a 2-dot rule under the header, after the bill and customer lines, after the items, after the Total and after the payments; a 1-dot one under the heading', () => {
