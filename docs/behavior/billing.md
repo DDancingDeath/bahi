@@ -494,10 +494,10 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `docs/printing.md`, `receipt-drawing.js` (_renderBillCanvas).
 
 ### B-BILL-078 Slip order
-- **Behavior:** Top to bottom: for each line with more than one bag, its name with "N packets, X kg" and its weights in a grid (this block comes first, above the header); the logo (if set); shop name and one line of details (Settings › Aadhat, if set); "Receipt" (रसीद); "COPY" on a reprint or "DRAFT, not saved" on a draft share; "Bill: P20261210-004" left and the bill's own date/time ("10/12/2026 10:42 am") right; "Customer: name" (only with a name); the item table; totals; the note (if Print in bill); the footer line and bill QR (if set); "by happa".
+- **Behavior:** Top to bottom: for each line with more than one bag, its name with "N packets, X kg" and its weights in a grid (this block comes first, above the header); the logo (if set, centred, a little space under it); shop name and one line of details (Settings › Aadhat, if set; centred, wrapping onto more lines when too long); "Receipt" (रसीद), underlined as wide as the word; "COPY" on a reprint or "DRAFT, not saved" on a draft share; "Bill: P20261210-004" left and the bill's own date/time ("10/12/2026 10:42 am") right; "Customer: name" (only with a name); the item table; totals; the note (if Print in bill); the footer line and bill QR (if set); "by happa". Lines between sections only (D-122, option C): 2 dots under the header block (when it has a logo, name or details), after the bill / customer lines, after the last item, after the bold Total when payment lines follow, and after the payment lines (or the Total); 1 dot under the item heading row; none between item rows or payment rows, never two together.
 - **Who:** everyone.
-- **Status:** `As built`; "by happa" `Decided` (D-083, #109).
-- **Source:** `receipt-drawing.js` (_drawBill, _drawReceiptHeader, _drawWeightsBreakdown).
+- **Status:** `As built`; "by happa" `Decided` (D-083, #109); the section lines, the title underline and the logo on top `Decided` (D-122).
+- **Source:** `receipt-drawing.js` (_drawBill, _drawReceiptHeader, _drawTitle, _drawDivider, _drawWeightsBreakdown), `utils/receipt-layout.js`.
 
 ### B-BILL-079 Item table columns (old slip)
 - **Behavior:** Columns Item · Rate · Qty · Total start where the old app's did on 58 mm paper (2 / 100 / 190 / 320 of 384 dots), figures left-aligned under their headers; a column moves left only as far as its widest cell needs to stay on the paper and 10 dots clear of the next. Headers: वस्तु · दर(₹) · मात्रा(kg) · कुल(₹) (English Item · Rate(₹) · Qty(kg) · Total(₹)). Rate as stored, kg, amount in whole rupees. A long item name wraps to more lines; it is never cut.
@@ -524,10 +524,10 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `#643`, `www/js/utils/printer-settings.js` (normalizeReceiptOptions, receiptTextLang).
 
 ### B-BILL-083 Receipt options
-- **Behavior:** Printed bill options shared by all phones: a footer line (up to 80 characters, wrapped and centred), a bill QR (bill number, date/time and the payable as printed; only for a bill with a number), a logo (at most 384 × 120 dots), print darkness (light / normal / dark) and the language. There is no UPI payment QR on bills.
+- **Behavior:** Printed bill options shared by all phones: a footer line (up to 80 characters, wrapped and centred), a bill QR (bill number, date/time and the payable as printed; only for a bill with a number), a logo (at most 384 × 120 dots; when picked, its white margins are cut and it is made black and white by Otsu's threshold, or dithered when photo-like, D-122), print darkness (light / normal / dark) and the language. There is no UPI payment QR on bills.
 - **Who:** set by the owner or a manager with Aadhat settings.
-- **Status:** `As built` (#107).
-- **Source:** `printer-settings.js`, `receipt-drawing.js` (_drawReceiptFooter), `www/js/utils/bill-share.js` (billQrText).
+- **Status:** `As built` (#107); the logo clean-up `Decided` (D-122).
+- **Source:** `printer-settings.js`, `receipt-drawing.js` (_drawReceiptFooter), `www/js/utils/bill-share.js` (billQrText), `printer.js` (makeLogo), `utils/logo-image.js`.
 
 ## WhatsApp sharing
 

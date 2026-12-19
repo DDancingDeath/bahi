@@ -145,6 +145,28 @@ Share, the "Last saved" strip) sends the **receipt picture**, not text
   print the same lines (the text in the app language: Cash / Online / Due). A difference ignored at
   the save prints nothing (BF-IGNORE).
 
+- **Header, section lines and logo (D-122):** the logo (if set) prints centred on its own line at the top,
+  with 12 dots of paper before the business name; the name (bold) and the details line are centred below it
+  and wrap onto more lines when too long (they never run off the paper). Then the slip has lines **between
+  sections only** (option C): a 2-dot line under the header block (logo, name, details; none when the shop has
+  none of them), a 2-dot line after the Bill / date / Customer block, a 1-dot line under the item heading row,
+  a 2-dot line after the last item, a 2-dot line after the bold Total when payment lines follow, and a 2-dot
+  line after the payment lines (or the Total), before the note and the footer. No lines between item rows or
+  between payment rows, and never two lines together. The title "Receipt" / "रसीद" is underlined (2 dots, as
+  wide as the word, centred just under it; COPY and DRAFT marks are not). Every bill drawn by
+  `receipt-drawing.js` has them: sales, wholesale, purchases, drafts, copies, reprints, Test Print, the Settings
+  preview and the WhatsApp picture. Positions come from `utils/receipt-layout.js` (pure: text heights,
+  `wrapWords`, `titleUnderline`).
+- **Logo clean-up (D-122):** `PrinterService.makeLogo()` reads the picture (at most 1,200 px on its longer
+  side), cuts the near-white margins (a pixel darker than 235 is ink), scales it into 384 × 120 dots with
+  high-quality smoothing, then makes it black and white: a flat logo (at most 25% mid-grey pixels) by Otsu's
+  threshold, worked out up to 4× larger and brought down with a block downscale (a dot is black when at least
+  40% of its block is), so thin lines stay; a photo-like logo by Floyd–Steinberg dithering. The image maths is
+  pure, in `utils/logo-image.js` (`__tests__/logo-image.test.js`). The stored logo keeps its form
+  (`{ width, height, bits }`, at most 384 × 120, `LOGO_BITS_MAX`), so the rules did not change; a logo saved
+  before keeps printing as it was until it is picked again. The slip draws the logo dot for dot (no
+  smoothing), so it stays crisp on 80 mm paper and in the shared picture.
+
 ### Cordova or Capacitor for Bluetooth? (decision, #135)
 
 **Stay on the Cordova plugin for now.**
