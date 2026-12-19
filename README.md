@@ -311,7 +311,7 @@ npm run test:rules                       # starts the emulator (demo-aadhat proj
 | Job | Commands |
 |-----|----------|
 | Lint, Jest, release checks | `npm run lint` (ESLint, real-error rules only — `eslint.config.js`), `npm run check:sw`, `npm run check:release`, `npx jest` |
-| Firestore rules tests | Java 21 + `cd rules-tests && npm ci` + `npm run test:rules` |
+| Firestore rules tests | Java 25 and Node 22 (firebase-tools 16) + `cd rules-tests && npm ci` + `npm run test:rules` |
 | Playwright E2E (nightly, manual dispatch, or PRs labelled `e2e`) | `npm run test:e2e` — phone + desktop projects against the Firebase emulators |
 | Production smoke (nightly, manual dispatch) | `npm run test:smoke` — live site, no login, non-GET Firebase requests blocked |
 
@@ -319,7 +319,7 @@ The hosting workflows (`firebase-hosting-*.yml`) run Jest and deploy Hosting. On
 
 ### End-to-end tests (Playwright)
 
-`tests/e2e/` holds Playwright specs: login gate, bill → History → due payment → cash close, edit a bill, open every page without errors. `npm run test:e2e` (needs Java 21; first time `npx playwright install chromium`) starts the auth/Firestore emulators (ports 9099/8181, as `www/firebaseConfig.js` expects with `?emulator=1`) and a static server on `E2E_PORT` (default 8099), then `tests/e2e/global-setup.js` wipes and seeds the emulator (owner/staff/pending users, items, bills). Run one spec with `npx playwright test tests/e2e/bill-flow.spec.js --project=phone`. Failure screenshots and traces land in `test-results/`. CI (`.github/workflows/e2e.yml`) runs the suite in 6 shards (balanced by run time, `tools/ci/e2e-shard.js`) on every PR that changes the app (required check `Playwright E2E (emulators)`); the every-page smoke also fails on English left on a Hindi screen and on pages reading more Firestore documents than their baseline in `tests/e2e/read-baselines.json` (see AGENTS.md, "CI").
+`tests/e2e/` holds Playwright specs: login gate, bill → History → due payment → cash close, edit a bill, open every page without errors. `npm run test:e2e` (needs Java 25 and Node 22; first time `npx playwright install chromium`) starts the auth/Firestore emulators (ports 9099/8181, as `www/firebaseConfig.js` expects with `?emulator=1`) and a static server on `E2E_PORT` (default 8099), then `tests/e2e/global-setup.js` wipes and seeds the emulator (owner/staff/pending users, items, bills). Run one spec with `npx playwright test tests/e2e/bill-flow.spec.js --project=phone`. Failure screenshots and traces land in `test-results/`. CI (`.github/workflows/e2e.yml`) runs the suite in 6 shards (balanced by run time, `tools/ci/e2e-shard.js`) on every PR that changes the app (required check `Playwright E2E (emulators)`); the every-page smoke also fails on English left on a Hindi screen and on pages reading more Firestore documents than their baseline in `tests/e2e/read-baselines.json` (see AGENTS.md, "CI").
 
 ## Validation
 
