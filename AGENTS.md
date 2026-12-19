@@ -611,7 +611,7 @@ behavior, each `Decided` (an owner decision, with its D-number or PR) or `As bui
   `E2E_RECORD_READS=1 npx playwright test tests/e2e/tabs-smoke.spec.js` (raises
   baselines, never lowers them; delete an entry first to lower it), check the
   diff and say why in the PR.
-- Run locally: Java 21 on `PATH`, `npm run test:e2e` (or a part:
+- Run locally: Java 25 and Node 22 on `PATH` (firebase-tools 16 needs both), `npm run test:e2e` (or a part:
   `npx playwright test --shard=1/6`). The emulators run the demo project
   `demo-happa-e2e` on ports 9099 (auth) and 8181 (firestore). If another emulator
   holds a port, set `E2E_AUTH_PORT` / `E2E_FIRESTORE_PORT` (and `E2E_PORT` for the

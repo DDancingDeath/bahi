@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.head.outputs.current == 'true'
         with:
-          node-version: '20'
+          node-version: '22'
       - name: Install dependencies
         if: steps.head.outputs.current == 'true'
         run: npm ci
