@@ -151,7 +151,9 @@ Share, the "Last saved" strip) sends the **receipt picture**, not text
   sections only** (option C): a 2-dot line under the header block (logo, name, details; none when the shop has
   none of them), a 2-dot line after the Bill / date / Customer block, a 1-dot line under the item heading row,
   a 2-dot line after the last item, a 2-dot line after the bold Total when payment lines follow, and a 2-dot
-  line after the payment lines (or the Total), before the note and the footer. No lines between item rows or
+  line after the payment lines (or the Total), before the note and the footer. The packet weights list, which
+  stays first on the slip, gets a 1-dot line between two items' blocks and a 2-dot line after the last block,
+  before the logo / header (none above the first block). No lines between item rows or
   between payment rows, and never two lines together. The title "Receipt" / "रसीद" is underlined (2 dots, as
   wide as the word, centred just under it; COPY and DRAFT marks are not). Every bill drawn by
   `receipt-drawing.js` has them: sales, wholesale, purchases, drafts, copies, reprints, Test Print, the Settings

@@ -388,8 +388,37 @@ describe('section dividers and the title underline (D-122, option C)', () => {
         'draft': { ...bill, isDraft: true, billNumber: '' },
         'copy (reprint) with a note': { ...bill, isCopy: true, printComments: true, comments: 'Paid by evening', payment: { cash: 0, online: 0, due: 200 } },
         'no items': { ...bill, items: [], billTotal: 0, grandTotal: 0 },
-        'Test Print sample bill': PrinterService.sampleBill()
+        'Test Print sample bill': PrinterService.sampleBill(),
+        'purchase with packet weights on two lines': {
+            ...bill,
+            items: [
+                { itemId: 'i1', name: 'Rice', qty: 300, rate: 20, total: 6000, weights: Array(12).fill(25) },
+                { itemId: 'i1', name: 'Rice', qty: 140, rate: 20, total: 2800, weights: Array(7).fill(20) }
+            ]
+        }
     };
+
+    test('packet weights at the top: a 1-dot rule between two lines\' blocks, a 2-dot rule after the last, none above the first', () => {
+        const b = KINDS['purchase with packet weights on two lines'];
+        draw(b);
+        const names = placed.filter(([s]) => /packets/.test(s));
+        expect(names.map(([s]) => s)).toEqual(['Rice (12 packets, 300.0 kg)', 'Rice (7 packets, 140.0 kg)']);
+        const got = rules();
+        const weightRows = placed.filter(([s, , y]) => /^\d+\.\d$/.test(s) && y < at('Sharma Traders')[2]);
+        const lastOfFirst = Math.max(...weightRows.filter(([, , y]) => y < names[1][2]).map(([, , y]) => y));
+        const lastOfAll = Math.max(...weightRows.map(([, , y]) => y));
+        expect(got[0][0]).toBeGreaterThan(names[0][2]);
+        expect(got[0]).toEqual([expect.any(Number), 1]);
+        expect(got[0][0]).toBeGreaterThan(lastOfFirst);
+        expect(got[0][0]).toBeLessThan(names[1][2] - 12);
+        expect(got[1][1]).toBe(2);
+        expect(got[1][0]).toBeGreaterThan(lastOfAll);
+        expect(got[1][0]).toBeLessThan(at('Sharma Traders')[2] - 14);
+        // a single line with weights: just the 2-dot rule after it
+        draw({ ...bill, items: [b.items[1]] });
+        expect(rules()[0][1]).toBe(2);
+        expect(rules()[0][0]).toBeLessThan(at('Sharma Traders')[2]);
+    });
 
     test('a 2-dot rule under the header, after the bill and customer lines, after the items, after the Total and after the payments; a 1-dot one under the heading', () => {
         draw({ ...bill, customerName: 'Ram', payment: { cash: 100, online: 50, due: 50 } }, { footer: 'Thank you' });

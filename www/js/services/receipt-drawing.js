@@ -92,32 +92,38 @@ class ReceiptDrawing {
         };
     }
 
-    _drawWeightsBreakdown(ctx, billData, utils, y) {
+    /**
+     * Each line with more than one bag: its name with "N packets, X kg" and its weights in a grid, at the top of
+     * the slip; a 1-dot rule between two lines' blocks and a 2-dot rule after the last (D-122).
+     * @returns {?number} the baseline for the header below, or null when no line has weights to list
+     */
+    _drawWeightsBreakdown(ctx, billData, utils, y, config) {
         ctx.font = `${DEFAULT_SETTINGS.fontSize || 18}px Arial`;
-        
+        const nameFont = { size: 18, weight: 'bold' };
+        const font = { size: 16, weight: 'normal' };
+        // the lowest ink of the blocks drawn so far
+        let inkBottom = null;
         billData.items.forEach(item => {
             if (item.weights && item.weights.length > 1) {
+                if (inkBottom !== null) y = this._drawDivider(ctx, config, inkBottom, 1, nameFont.size, 6);
                 const displayName = this._itemName(item);
-                
-                y = utils.drawLeft(`${displayName} (${this._tn('ui.print.packets_kg', item.weights.length, { kg: formatWeight(item.qty) })})`, y, { size: 18, weight: 'bold' });
+                inkBottom = y + descent(nameFont.size);
+                y = utils.drawLeft(`${displayName} (${this._tn('ui.print.packets_kg', item.weights.length, { kg: formatWeight(item.qty) })})`, y, nameFont);
 
-                const font = { size: 16, weight: 'normal' };
                 ctx.font = `${font.weight} ${font.size}px Arial`;
                 const grid = weightGrid(item.weights, (s) => ctx.measureText(s).width, LAYOUT_DOTS - 4);
                 ctx.fillStyle = '#000000';
                 ctx.textAlign = 'right';
                 grid.rows.forEach((row) => {
                     row.forEach((text, i) => ctx.fillText(text, 2 + grid.right(i), y));
+                    inkBottom = y + descent(font.size);
                     y += font.size + 6;
                 });
                 ctx.textAlign = 'left';
-                y += 10;
             }
         });
-        
-        return y;
+        return inkBottom === null ? null : this._drawDivider(ctx, config, inkBottom, 2, config.fonts.header.size);
     }
-
     /** Receipt text in the receipt language (#107; undefined = the app language); `part` picks the half of a Mixed slip (D-064). */
     _t(key, params, part = 'body') {
         return t(key, params, receiptTextLang(this._receipt?.lang, part));
@@ -542,8 +548,8 @@ class ReceiptDrawing {
     _drawBill(ctx, billData, config) {
         const utils = this._createDrawingUtils(ctx, config);
         let y = 20;
-        y = this._drawWeightsBreakdown(ctx, billData, utils, y);
-        y += config.spacing.section;
+        // the weights list (if any) ends with its own rule; without it the header starts where it always did
+        y = this._drawWeightsBreakdown(ctx, billData, utils, y, config) ?? y + config.spacing.section;
         y = this._drawReceiptHeader(ctx, billData, config, utils, y);
         y = this._drawCustomerInfo(billData, utils, y, config.spacing.section);
         // a 2-dot rule under the bill number, date and customer, before the items (D-122)
