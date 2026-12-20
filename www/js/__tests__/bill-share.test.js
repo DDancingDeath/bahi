@@ -50,7 +50,7 @@ describe('receipt date', () => {
         const manager = new BluetoothPrinterManager();
         const drawn = [];
         const ctx = { fillText: (t) => drawn.push(t), fillRect: () => {}, measureText: () => ({ width: 50 }), font: '' };
-        const utils = { drawCenter: (t, y) => { drawn.push(t); return y + 20; } };
+        const utils = { drawCenter: (t, y) => { drawn.push(t); return y + 20; }, drawLeft: (t, y) => { drawn.push(t); return y + 20; } };
         const config = { width: 384, padding: { side: 0 }, spacing: { line: 24, section: 12 }, fonts: { title: {}, header: {}, subtext: {} } };
 
         manager._drawReceiptHeader(ctx, buildReprintPayload(WHOLESALE, 'wholesale'), config, utils, 0);
@@ -60,6 +60,9 @@ describe('receipt date', () => {
         manager._drawReceiptHeader(ctx, PURCHASE, config, utils, 0);
         expect(drawn).not.toContain(copyMark());
         expect(drawn).toContain('03/10/2026 02:45 pm');
+        // D-122 (amended): the packet weights come in the header, before the title
+        expect(drawn.indexOf('Wheat (2 packets, 40.0 kg)')).toBeGreaterThan(-1);
+        expect(drawn.indexOf('Wheat (2 packets, 40.0 kg)')).toBeLessThan(drawn.indexOf('Receipt'));
     });
 });
 

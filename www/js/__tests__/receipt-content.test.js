@@ -14,6 +14,7 @@ import { AppState } from '../utils/state.js';
 import { setLang } from '../i18n/index.js';
 import { encodeQr, QR_MAX_BYTES } from '../utils/qr-code.js';
 import { billQrText, receiptPayable } from '../utils/bill-share.js';
+import { dottedRuleDots } from '../utils/receipt-layout.js';
 import { billTotal } from '../utils/money.js';
 import {
     effectiveReceipt, hasOwnReceipt, LOGO_BITS_MAX, logoSize, normalizeLogo, normalizeReceiptOptions, normalizeSharedReceipt,
@@ -398,39 +399,83 @@ describe('section dividers and the title underline (D-122, option C)', () => {
         }
     };
 
-    test('packet weights at the top: a 1-dot rule between two lines\' blocks, a 2-dot rule after the last, none above the first', () => {
+    /** The dotted rules (1 dot on, 3 off) as their rows: [y, dot count]. */
+    const dotted = () => {
+        const dots = rects.filter(([, , w, h]) => w === 1 && h === 1);
+        return [...new Set(dots.map(([, y]) => y))].sort((a, b) => a - b).map((y) => [y, dots.filter(([, dy]) => dy === y).length]);
+    };
+
+    test('packet weights go under the shop header and before the title: a rule above, a dotted line between two lines\' blocks, a rule after', () => {
         const b = KINDS['purchase with packet weights on two lines'];
         draw(b);
         const names = placed.filter(([s]) => /packets/.test(s));
         expect(names.map(([s]) => s)).toEqual(['Rice (12 packets, 300.0 kg)', 'Rice (7 packets, 140.0 kg)']);
+        const y = (s) => at(s)[2];
+        const weightRows = placed.filter(([s, , wy]) => /^\d+\.\d$/.test(s) && wy < y('Receipt'));
+        const lastOfFirst = Math.max(...weightRows.filter(([, , wy]) => wy < names[1][2]).map(([, , wy]) => wy));
+        const lastOfAll = Math.max(...weightRows.map(([, , wy]) => wy));
         const got = rules();
-        const weightRows = placed.filter(([s, , y]) => /^\d+\.\d$/.test(s) && y < at('Sharma Traders')[2]);
-        const lastOfFirst = Math.max(...weightRows.filter(([, , y]) => y < names[1][2]).map(([, , y]) => y));
-        const lastOfAll = Math.max(...weightRows.map(([, , y]) => y));
-        expect(got[0][0]).toBeGreaterThan(names[0][2]);
-        expect(got[0]).toEqual([expect.any(Number), 1]);
-        expect(got[0][0]).toBeGreaterThan(lastOfFirst);
-        expect(got[0][0]).toBeLessThan(names[1][2] - 12);
-        expect(got[1][1]).toBe(2);
+        // order: shop block, rule, weights, dotted line, weights, rule, title
+        expect(got[0][0]).toBeGreaterThan(y('Main Bazar, Kota'));
+        expect(got[0][0]).toBeLessThan(names[0][2] - 14);
+        const [between] = dotted();
+        expect(between[0]).toBeGreaterThan(lastOfFirst);
+        expect(between[0]).toBeLessThan(names[1][2] - 12);
+        expect(between[1]).toBe(dottedRuleDots(2, 382).length);
+        expect(rects.filter(([, ry, w, h]) => w === 1 && h === 1 && ry === between[0]).every(([x]) => (x - 2) % 4 === 0)).toBe(true);
         expect(got[1][0]).toBeGreaterThan(lastOfAll);
-        expect(got[1][0]).toBeLessThan(at('Sharma Traders')[2] - 14);
-        // a single line with weights: just the 2-dot rule after it
+        expect(got[1][0]).toBeLessThan(y('Receipt') - 20);
+        expect(dotted()).toHaveLength(1);
+        // a single line with weights: the rules above and after it, no dotted line
         draw({ ...bill, items: [b.items[1]] });
-        expect(rules()[0][1]).toBe(2);
-        expect(rules()[0][0]).toBeLessThan(at('Sharma Traders')[2]);
-        // no logo, name or details: the taller title (ascent 20, 25 in Hindi) still clears the rule by 7 rows
+        expect(dotted()).toEqual([]);
+        const name = placed.find(([s]) => /packets/.test(s));
+        expect(rules()[0][0]).toBeLessThan(name[2]);
+        expect(rules()[1][0]).toBeGreaterThan(name[2]);
+        expect(rules()[1][0]).toBeLessThan(y('Receipt'));
+    });
+
+    test('no logo, name or details: the weights start the slip with no rule above; the title clears the rule after them', () => {
         AppState.settings = {};
+        const one = { ...bill, items: [KINDS['purchase with packet weights on two lines'].items[1]] };
         for (const [lang, title, rise] of [['en', 'Receipt', 20], ['hi', 'रसीद', 25]]) {
-            draw({ ...bill, items: [b.items[1]] }, { lang });
+            draw(one, { lang });
+            const name = placed.find(([s]) => /packets|पैकेट/.test(s));
+            // as first as the old slip put them
+            expect(name[2]).toBe(20);
+            expect(placed[0]).toBe(name);
             const [ry, h] = rules()[0];
+            expect(ry).toBeGreaterThan(name[2]);
             expect(at(title)[2] - rise).toBeGreaterThanOrEqual(ry + h + 7);
         }
     });
 
-    test('a 2-dot rule under the header, after the bill and customer lines, after the items, after the Total and after the payments; a 1-dot one under the heading', () => {
+    test('lines and dots are snapped to whole pixels of the scaled canvas (80 mm, shared picture): pure black, at least 1 pixel', () => {
+        const got = [];
+        const fake = (k) => ({
+            getTransform: () => ({ a: k, d: k, e: 0, f: 0 }), setTransform() {}, save() {}, restore() {}, fillStyle: '',
+            fillRect: (...r) => got.push([...r])
+        });
+        PrinterService.manager._fillDots(fake(1.5), 2, 4, 1, 1);
+        PrinterService.manager._fillDots(fake(1.5), 2, 4, 380, 1);
+        PrinterService.manager._fillDots(fake(2), 6, 10, 1, 1);
+        PrinterService.manager._fillDots(fake(1), 3, 7, 1, 2);
+        expect(got).toEqual([[3, 6, 2, 2], [3, 6, 570, 2], [12, 20, 2, 2], [3, 7, 1, 2]]);
+        got.flat().forEach((v) => expect(Number.isInteger(v)).toBe(true));
+    });
+
+    test('no weights: the slip has no weights block and the same rules as before (now 1 dot)', () => {
+        draw({ ...bill, customerName: 'Ram' });
+        expect(drawn.some((s) => /packets/.test(s))).toBe(false);
+        expect(dotted()).toEqual([]);
+        // the shop block starts where it always did
+        expect(at('Sharma Traders')[2]).toBe(32);
+        expect(rules().length).toBe(5);
+    });
+    test('a 1-dot rule under the header, after the bill and customer lines, under the heading, after the items, after the Total and after the payments', () => {
         draw({ ...bill, customerName: 'Ram', payment: { cash: 100, online: 50, due: 50 } }, { footer: 'Thank you' });
         const got = rules();
-        expect(got.map(([, h]) => h)).toEqual([2, 2, 1, 2, 2, 2]);
+        expect(got.map(([, h]) => h)).toEqual([1, 1, 1, 1, 1, 1]);
         // on even rows, so on 80 mm paper (× 1.5) each starts on a whole printer row
         got.forEach(([ry]) => expect(ry % 2).toBe(0));
         const y = (s) => at(s)[2];

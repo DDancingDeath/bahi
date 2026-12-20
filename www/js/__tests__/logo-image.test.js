@@ -6,7 +6,7 @@ import {
     blockDownscale, ditherFloydSteinberg, greyLevels, isPhotoLike, midToneShare, otsuThreshold, packBits,
     supersample, thresholdBits, trimBox, unpackBits
 } from '../utils/logo-image.js';
-import { ascent, descent, titleUnderline, wrapWords } from '../utils/receipt-layout.js';
+import { ascent, descent, dottedRuleDots, titleUnderline, wrapWords } from '../utils/receipt-layout.js';
 
 /** A grey picture from rows of characters: '#' black, '.' white, digits 0–9 a grey step each. */
 const picture = (rows) => {
@@ -121,6 +121,12 @@ describe('receipt layout maths', () => {
         expect(lines.length).toBe(2);
         lines.forEach((l) => expect(measure(l)).toBeLessThanOrEqual(376));
         expect(lines.join(' ')).toBe(name);
+    });
+
+    test('a dotted rule is 1 dot on, 3 off, inside its ends', () => {
+        expect(dottedRuleDots(2, 18)).toEqual([2, 6, 10, 14]);
+        expect(dottedRuleDots(2, 382)).toHaveLength(95);
+        expect(dottedRuleDots(5, 5)).toEqual([]);
     });
 
     test('the title underline is centred, as wide as the word and just under its descenders', () => {
