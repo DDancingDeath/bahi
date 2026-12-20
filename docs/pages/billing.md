@@ -78,7 +78,7 @@ While a bill is being typed:
   says "No items in bill"); it sends the bill on the form without saving it, as its receipt picture
   (the printed layout) marked "DRAFT, not saved", to the customer's WhatsApp chat when the Phone box
   (or an old "Name - Number" name) holds a number. Its caption is the bill line, then "Pay online: ₹X"
-  when part is paid online, "Customer: name" and the number or UPI ID alone on the last line.
+  (purchase) or "Paid online: ₹X" (sale) when part is paid online, "Customer: name" and the number or UPI ID alone on the last line.
   Press and hold it to send the text instead (it ends with the same lines). Save first to
   record it. Both say "Customer". See [printing.md](../printing.md) › WhatsApp.
 - **Print** (the filled, right-most button, with the printer icon: it saves the bill, then prints it; its name for screen readers and its tooltip say "Save and print"; the most used; **Save** beside it is outlined, both the same

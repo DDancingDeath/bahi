@@ -317,6 +317,30 @@ describe('caption, number and text', () => {
             .toBe('बिल #P20261125-001 · ₹1,100 · बकाया ₹500\nऑनलाइन भुगतान: ₹600\nग्राहक: अनिल भैया\n9876543210');
     });
 
+    test('a sale says Paid online (received already), a purchase Pay online; caption and text, en and hi (D-123)', () => {
+        const pay = { cash: 0, online: 600, due: 500 };
+        const purchase = { ...BILL, customerName: 'Anil', customerPhone: '9876543210', payment: pay };
+        const retail = { ...purchase, id: 'r1', billNumber: 'R1', type: 'retail', isPurchase: false, total: 1100 };
+        const wholesale = { ...retail, id: 'w1', billNumber: 'W1', type: 'wholesale', saleTotal: 1100 };
+        const second = (bill, kind) => buildBillShareCaption(buildReprintPayload(bill, kind), kind).split('\n')[1];
+        const textTail = (bill, kind) => buildBillShareText(bill, kind, { copy: false }).split('\n').slice(-3);
+        expect(second(purchase, 'purchase')).toBe('Pay online: ₹600');
+        expect(second(retail, 'retail')).toBe('Paid online: ₹600');
+        expect(second(wholesale, 'wholesale')).toBe('Paid online: ₹600');
+        expect(textTail(purchase, 'purchase')).toEqual(['Pay online: ₹600', 'Customer: Anil', '9876543210']);
+        expect(textTail(retail, 'retail')).toEqual(['Paid online: ₹600', 'Customer: Anil', '9876543210']);
+        expect(textTail(wholesale, 'wholesale')).toEqual(['Paid online: ₹600', 'Customer: Anil', '9876543210']);
+        const draft = (kind) => buildDraftShareText({ kind, customer: 'Anil', items: BILL.items, total: 1100, payment: pay, contact: '9876543210' }).split('\n').slice(-3)[0];
+        expect([draft('purchase'), draft('retail'), draft('wholesale')]).toEqual(['Pay online: ₹600', 'Paid online: ₹600', 'Paid online: ₹600']);
+        setLang('hi');
+        expect(second(purchase, 'purchase')).toBe('ऑनलाइन भुगतान: ₹600');
+        expect(second(retail, 'retail')).toBe('ऑनलाइन मिला: ₹600');
+        expect(second(wholesale, 'wholesale')).toBe('ऑनलाइन मिला: ₹600');
+        expect(textTail(retail, 'retail')[0]).toBe('ऑनलाइन मिला: ₹600');
+        expect(textTail(purchase, 'purchase')[0]).toBe('ऑनलाइन भुगतान: ₹600');
+        expect([draft('purchase'), draft('retail'), draft('wholesale')]).toEqual(['ऑनलाइन भुगतान: ₹600', 'ऑनलाइन मिला: ₹600', 'ऑनलाइन मिला: ₹600']);
+    });
+
     test('the customer\'s number from the bill: the Phone field first, never a UPI ID (D-123)', () => {
         expect(billPhone(BILL)).toBe('919876543210');
         expect(billPhone({ customerName: '9876543210' })).toBe('919876543210');

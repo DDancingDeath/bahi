@@ -2299,6 +2299,7 @@ export default {
     'ui.bill.received': "Received",
     'ui.bill.due': "Due",
     'ui.bill.pay_online': "Pay online: {amount}",
+    'ui.bill.paid_online': "Paid online: {amount}",
     'ui.print.packets_kg': "{n} packets, {kg} kg",
     'ui.print.th_item': "Item",
     'ui.print.th_rate': "Rate(₹)",
