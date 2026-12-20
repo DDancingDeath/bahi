@@ -33,7 +33,7 @@ import { emit, BILL_CLEARED } from '../utils/events.js';
 import { saveFailedText, SAVED_ON_PHONE_KEY, SAVE_UNCONFIRMED_KEY } from '../utils/storage-full.js';
 import { buildDraftShareText } from '../utils/bill-share.js';
 import { contactFields } from '../utils/party-contact.js';
-import { setPartyPhone } from '../ui/party-phone.js';
+import { partyPhoneText, setPartyPhone } from '../ui/party-phone.js';
 import { shareBill } from '../services/bill-image-share.js';
 import { lineItemIdentity, isArchivedItem } from '../utils/item-catalog.js';
 import { billTimeFor, validateBillDay } from '../utils/bill-date.js';
@@ -764,7 +764,7 @@ const PurchaseManager = {
         const split = this.readPaymentSplit();
         const { online: onlinePayment, cash: cashPayment } = split;
         const customerName = Helpers.getInputText('customerName');
-        const contact = contactFields(Helpers.getInputText('customerPhone'));
+        const contact = contactFields(partyPhoneText('customerName'));
         const comments = Helpers.getInputText('billComments');
         const printComments = document.getElementById('billPrintComments')?.checked || false;
         
@@ -1034,7 +1034,7 @@ const PurchaseManager = {
         const total = draftLineSum(billItems);
         const totals = this.computeTotals();
         const customer = Helpers.getInputText('customerName');
-        const contact = Helpers.getInputText('customerPhone');
+        const contact = partyPhoneText('customerName');
         const payment = this.readPaymentSplit();
         const message = buildDraftShareText({
             kind: 'purchase', customer, items: billItems, total, labour: totals.laborCharges, catalogue: AppState.items, payment, contact

@@ -276,7 +276,8 @@ service cloud.firestore {
                 || (resource.data.get('userId', null) != null && resource.data.get('userId', null) == request.auth.uid))
                && withinBillWindowFor(usersCol, role)
                && d.get('createdAt', null) == resource.data.get('createdAt', null))
-           || (role == 'manager' && changed.hasOnly(['customerName', 'editCount', 'clientVersion']) && d.customerName is string && d.customerName.size() > 0))
+           || (role == 'manager' && changed.hasOnly(['customerName', 'customerPhone', 'editCount', 'clientVersion']) && d.customerName is string && d.customerName.size() > 0
+               && (!changed.hasAny(['customerPhone']) || d.customerPhone.matches('[6-9][0-9]{9}'))))
           && (!changed.hasAny(editLoggedFields()) || changed.hasAny(['editCount']))
           ? (role == 'owner' ? !changed.hasAny(['openingBalance', 'amountPaid', 'due']) && dueMirrorOk(changed) : changedMoneyOk(changed))
             && clearFieldsOk(changed, d) && (!changed.hasAny(['addedDue']) || addedDueOk(d, resource.data))

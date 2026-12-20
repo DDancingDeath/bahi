@@ -44,6 +44,8 @@ function shopData({ inject = false } = {}) {
     f.retailSales[0].customerName = 'Maahi - 8298681024';
     f.retailSales[0].notes = 'call ९८७६५४३२१० or maahi@gmail.com, UPI maahi@okaxis. Sales 76543';
     f.retailSales[0].customerPhone = '9876543210';
+    f.retailSales[0].customerUpi = 'maahi@ybl';
+    f.retailSales[1].customerContact = 'call 98765 43210';
     f.retailSales[0].address = 'Main road';
     f.retailSales[1].billNumber = '9876543210';
     if (inject) {
@@ -216,7 +218,7 @@ describe('outbound payloads (what Gemini gets)', () => {
             asModel(c, 'partyLedger', { party: 'Sharma Stores', period: 'this-month' }).out
         ]);
         expect(out.replace(/\{[FDPR]\d+\}/g, '')).not.toMatch(/\d/);
-        expect(out).not.toMatch(/notes|remarks|76543|userId|createdBy|token|customerPhone|address|uid/i);
+        expect(out).not.toMatch(/notes|remarks|76543|userId|createdBy|token|customerPhone|customerUpi|customerContact|maahi@|address|uid/i);
         expect(out).not.toMatch(EMAIL);
         expect(out).not.toMatch(UPI);
         expect(out).toContain('Sharma Stores');

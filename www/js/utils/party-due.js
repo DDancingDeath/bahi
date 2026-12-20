@@ -31,11 +31,12 @@ export function billsForKind(state, kind) {
 /**
  * Existing due of one party (exact normalized name match). A name filled from a contact
  * ("Ramesh - 9876543210") with nothing owed under it falls back to the plain name ("Ramesh"),
- * marked `matchedName` so the line says whose bills those are (never merged).
+ * and a plain name to its older "Name - Number" bills (numberedPartyDue, D-123), marked
+ * `matchedName` so the line says whose bills those are (never merged).
  * @param {Array<?Bill>} bills
  * @param {string} name Name typed on the bill
- * @param {{excludeId?: *, today?: Date, noFallback?: boolean}} [opts] excludeId: the bill being edited / retried;
- *   noFallback: the exact name only (a keyboard is still composing it)
+ * @param {{excludeId?: *, today?: Date, noFallback?: boolean, phone?: string}} [opts] excludeId: the bill being edited / retried;
+ *   noFallback: the exact name only (a keyboard is still composing it); phone: the form's Phone field (D-123)
  * @returns {?{key: string, total: number, count: number, oldestDays: ?number, bucket: number, matchedName?: string}}
  *   null when the name is blank or nothing is owed
  */
@@ -43,9 +44,38 @@ export function partyDue(bills, name, opts = {}) {
     const due = exactPartyDue(bills, name, opts);
     if (due || opts.noFallback) return due;
     const plain = nameWithoutPhone(name);
-    if (partyNameKey(plain) === partyNameKey(name)) return null;
+    if (partyNameKey(plain) === partyNameKey(name)) return numberedPartyDue(bills, name, opts);
     const under = exactPartyDue(bills, plain, opts);
     return under ? { ...under, matchedName: plain } : null;
+}
+
+/**
+ * A plain name ("Ramesh", a contact picked since D-123) with nothing owed under it: the older bills saved
+ * as "Ramesh - 9876543210" (a picked contact before D-123), marked `matchedName`. When several numbers
+ * owe, only the one with the number in the Phone field (`opts.phone`); none when that does not settle it.
+ * @param {Array<?Bill>} bills
+ * @param {string} name
+ * @param {{excludeId?: *, today?: Date, phone?: string}} opts
+ * @returns {?{key: string, total: number, count: number, oldestDays: ?number, bucket: number, matchedName?: string}}
+ */
+function numberedPartyDue(bills, name, opts) {
+    const key = partyNameKey(name);
+    if (!key) return null;
+    /** @type {Map<string, string>} */
+    const names = new Map();
+    (bills || []).forEach(b => {
+        const own = String(b?.customerName ?? '').trim();
+        const k = partyNameKey(own);
+        if (k && k !== key && partyNameKey(nameWithoutPhone(own)) === key && !names.has(k)) names.set(k, own);
+    });
+    const owing = [];
+    for (const n of names.values()) {
+        const due = exactPartyDue(bills, n, opts);
+        if (due) owing.push({ n, due });
+    }
+    const phone = String(opts.phone || '').replace(/\D/g, '').slice(-10);
+    const pick = owing.length === 1 ? owing[0] : (phone.length === 10 ? owing.find(x => x.n.replace(/\D/g, '').endsWith(phone)) : null);
+    return pick ? { ...pick.due, matchedName: pick.n } : null;
 }
 
 /** @param {Array<?Bill>} bills @param {string} name @param {{excludeId?: *, today?: Date}} [opts] */

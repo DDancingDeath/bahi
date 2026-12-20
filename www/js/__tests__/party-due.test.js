@@ -70,6 +70,19 @@ describe('#166 partyDue lookup', () => {
         expect(partyDue(bills, 'Ram - 12', { today: TODAY })).toBeNull();
     });
 
+    test('a plain name (a contact picked since D-123) with nothing under it → its older "Name - Number" bills, marked', () => {
+        const old = [bill('s1', 'Shyam - 9876543210', 60), bill('s2', 'shyam  - 9876543210', 40), bill('t1', 'Tara - 9111111111', 0)];
+        expect(partyDue(old, 'Shyam', { today: TODAY })).toMatchObject({ total: 100, count: 2, matchedName: 'Shyam - 9876543210' });
+        expect(partyDue(old, 'Shyam', { today: TODAY, noFallback: true })).toBeNull();
+        expect(partyDue(old, 'Tara', { today: TODAY })).toBeNull();
+        // Two numbers owe: only the one in the Phone field, else none
+        const two = [...old, bill('s3', 'Shyam - 9222222222', 30)];
+        expect(partyDue(two, 'Shyam', { today: TODAY })).toBeNull();
+        expect(partyDue(two, 'Shyam', { today: TODAY, phone: '9222222222' })).toMatchObject({ total: 30, matchedName: 'Shyam - 9222222222' });
+        // Something owed under the plain name itself wins
+        expect(partyDue([...old, bill('s4', 'Shyam', 5)], 'Shyam', { today: TODAY })).toEqual(expect.objectContaining({ total: 5 }));
+    });
+
     test('equals the Outstanding party total for the same bills', () => {
         const party = buildAging(bills, { today: TODAY }).parties.find(p => p.key === 'ram lal');
         expect(partyDue(bills, 'Ram Lal', { today: TODAY }).total).toBe(party.total);

@@ -243,13 +243,13 @@ describe('a bill form: the name alone in the name field, the number in its Phone
         expect(seen).toEqual([['phone', '9876543210'], ['name', '9876543210']]);
     });
 
-    test('a contact with no number leaves the Phone field; one with no name leaves the name', async () => {
+    test('a contact with no number empties the Phone field (the person before\'s); one with no name leaves the name', async () => {
         const select = jest.fn().mockResolvedValueOnce([{ name: ['Asha'], tel: [] }]).mockResolvedValueOnce([{ name: [], tel: ['+91 90000-00001'] }]);
         installWeb(select);
         const { name, phone } = form();
         phone.value = '9111111111';
         await Helpers.pickContact('customerName');
-        expect([name.value, phone.value]).toEqual(['Asha', '9111111111']);
+        expect([name.value, phone.value]).toEqual(['Asha', '']);
         await Helpers.pickContact('customerName');
         expect([name.value, phone.value]).toEqual(['Asha', '9000000001']);
     });

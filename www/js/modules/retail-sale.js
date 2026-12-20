@@ -30,7 +30,7 @@ import { emit, BILL_CLEARED } from '../utils/events.js';
 import { saveFailedText, SAVED_ON_PHONE_KEY, SAVE_UNCONFIRMED_KEY } from '../utils/storage-full.js';
 import { buildDraftShareText } from '../utils/bill-share.js';
 import { contactFields } from '../utils/party-contact.js';
-import { setPartyPhone } from '../ui/party-phone.js';
+import { partyPhoneText, setPartyPhone } from '../ui/party-phone.js';
 import { shareBill } from '../services/bill-image-share.js';
 import { lineItemIdentity, isArchivedItem } from '../utils/item-catalog.js';
 import { billTimeFor, validateBillDay } from '../utils/bill-date.js';
@@ -571,7 +571,7 @@ const RetailSaleManager = {
         const split = this.readPaymentSplit();
         const { online: saleOnline, cash: saleCash } = split;
         const saleCustomer = Helpers.getInputText('saleCustomerName');
-        const saleContact = contactFields(Helpers.getInputText('saleCustomerPhone'));
+        const saleContact = contactFields(partyPhoneText('saleCustomerName'));
         const saleComments = Helpers.getInputText('saleComments');
         const printComments = document.getElementById('salePrintComments')?.checked || false;
         
@@ -821,7 +821,7 @@ const RetailSaleManager = {
         
         const salesTotal = computeRetailTotals(saleItems).screenTotal;
         const customer = document.getElementById('saleCustomerName')?.value;
-        const contact = Helpers.getInputText('saleCustomerPhone');
+        const contact = partyPhoneText('saleCustomerName');
         const payment = this.readPaymentSplit();
         const message = buildDraftShareText({
             kind: 'retail', customer, items: saleItems, total: salesTotal, catalogue: AppState.items, payment, contact

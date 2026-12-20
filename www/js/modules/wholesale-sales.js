@@ -33,7 +33,7 @@ import { friendlyError } from '../utils/friendly-error.js';
 import { saveFailedText, SAVED_ON_PHONE_KEY, SAVE_UNCONFIRMED_KEY } from '../utils/storage-full.js';
 import { buildDraftShareText } from '../utils/bill-share.js';
 import { billContactText, contactFields, withBillContact } from '../utils/party-contact.js';
-import { setPartyPhone } from '../ui/party-phone.js';
+import { partyPhoneText, setPartyPhone } from '../ui/party-phone.js';
 import { shareBill } from '../services/bill-image-share.js';
 import { lineItemIdentity, isArchivedItem } from '../utils/item-catalog.js';
 import { billTimeFor, validateBillDay } from '../utils/bill-date.js';
@@ -497,7 +497,7 @@ export class WholesaleSalesManager {
             const split = this.readPaymentSplit();
             const expenses = typedAmount(Helpers.getInputNumber('salesExpensesAmount'));
             const customerName = Helpers.getInputText('wholesaleCustomerName');
-            const contact = Helpers.getInputText('wholesaleCustomerPhone');
+            const contact = partyPhoneText('wholesaleCustomerName');
             const comments = Helpers.getInputText('salesComments');
             this.updatePaymentTotal();
             const checks = await BillChecksUI.confirmSave('wholesale', editCheckContext(bill), { deferWarnings: true });
@@ -707,7 +707,7 @@ export class WholesaleSalesManager {
         if (editing) return this._saveEdit(options);
 
         const customerName = Helpers.getInputText('wholesaleCustomerName');
-        const contact = contactFields(Helpers.getInputText('wholesaleCustomerPhone'));
+        const contact = contactFields(partyPhoneText('wholesaleCustomerName'));
         const comments = Helpers.getInputText('salesComments');
         const expenses = typedAmount(Helpers.getInputNumber('salesExpensesAmount'));
         
@@ -942,7 +942,7 @@ export class WholesaleSalesManager {
         const profit = shownProfit;
         const comments = Helpers.getInputText('salesComments');
         
-        const contact = Helpers.getInputText('wholesaleCustomerPhone');
+        const contact = partyPhoneText('wholesaleCustomerName');
         const payment = this.readPaymentSplit();
         const message = buildDraftShareText({
             kind: 'wholesale', customer: customerName, note: comments, items: wholesaleSaleItems, total, expenses, profit, catalogue: AppState.items, payment, contact

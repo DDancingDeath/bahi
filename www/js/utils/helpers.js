@@ -277,9 +277,10 @@ export class Helpers {
                 el.dispatchEvent(new Event('input', { bubbles: true }));
                 el.dispatchEvent(new Event('change', { bubbles: true }));
             };
-            // The number first: the name's change then finds the Phone field filled (no auto-fill over it)
-            if (phoneInput && res.phone) {
-                phoneInput.value = res.phone;
+            // The number first: the name's change then finds the Phone field filled (no auto-fill over it).
+            // A contact with no number empties it: the number there was the person before's
+            if (phoneInput && (res.phone || res.name)) {
+                phoneInput.value = res.phone || '';
                 fire(phoneInput);
             }
             const name = phoneInput ? res.name : (res.name || res.phone);

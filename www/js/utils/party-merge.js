@@ -10,6 +10,7 @@
 import { partyNameKey, partyNameSpelling } from './parties.js';
 import { isActiveBill } from './money.js';
 import { billEditChanges, nextEditNumber } from './bill-edits.js';
+import { nameNumber } from './party-contact.js';
 
 /**
  * Bills renamed per transaction. Each bill is two writes (the bill, its edit record) and the rules of each read the
@@ -63,16 +64,20 @@ export function mergeStep(fresh, fromKey) {
 
 /**
  * The bill fields a merge writes (the name, the edit number, the app version) and the changes its edit record keeps
- * (customerName before → after, nothing else).
+ * (customerName before → after, nothing else). A picked contact's old name "Ramesh - 9876543210" merged into a name
+ * without that number keeps the number as the bill's `customerPhone` (D-123), when the bill has none, so its WhatsApp
+ * chat and the Phone auto-fill still find it.
  * @param {Rec} fresh the bill as stored
  * @param {string} toName the other party's exact name
  * @param {number} clientVersion
- * @returns {{fields: {customerName: string, editCount: number, clientVersion: number}, changes: ReturnType<typeof billEditChanges>}}
+ * @returns {{fields: {customerName: string, editCount: number, clientVersion: number, customerPhone?: string}, changes: ReturnType<typeof billEditChanges>}}
  */
 export function mergeUpdate(fresh, toName, clientVersion) {
     const n = nextEditNumber(fresh);
+    const number = nameNumber(fresh.customerName);
+    const keep = number && !fresh.customerPhone && nameNumber(toName) !== number ? { customerPhone: number } : {};
     return {
-        fields: { customerName: toName, editCount: n, clientVersion },
+        fields: { customerName: toName, editCount: n, clientVersion, ...keep },
         changes: billEditChanges(fresh, { ...fresh, customerName: toName })
     };
 }

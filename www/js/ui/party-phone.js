@@ -68,6 +68,31 @@ export function autoFillPartyPhone(nameId) {
 
 let bound = false;
 
+/**
+ * The Phone field's text as a save or share reads it. A number the auto-fill put there is worked out
+ * again for the name on the form first: a name changed without a change event (Ctrl+S while still in
+ * the box, a draft or voice Undo putting a name back) never keeps the previous party's number.
+ * @param {string} nameId the form's name field
+ * @returns {string}
+ */
+export function partyPhoneText(nameId) {
+    const input = byId(PHONE_FIELD_OF[nameId] || '');
+    if (!input) return '';
+    if (input.dataset.auto === '1') autoFillPartyPhone(nameId);
+    return input.value.trim();
+}
+
+/**
+ * A saved bill, draft or auto-save put back on a form: its Phone text, or (none kept) the auto-fill for
+ * its name, so the number never stays from the name that was there before.
+ * @param {string} nameId
+ * @param {*} value
+ */
+export function restorePartyPhone(nameId, value) {
+    setPartyPhone(PHONE_FIELD_OF[nameId] || '', value);
+    if (!String(value ?? '').trim()) autoFillPartyPhone(nameId);
+}
+
 /** Once: the hint and the auto-fill on every form. */
 export function bindPartyPhone() {
     if (bound || typeof document === 'undefined') return;
