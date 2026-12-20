@@ -95,7 +95,8 @@ Share, the "Last saved" strip) sends the **receipt picture**, not text
   and a purchase (no bill title, D-120, D-123). First `Bill #123 · ₹25,496 · Due ₹5,496`
   (`बिल #123 · ₹25,496 · बकाया ₹5,496`): no `#N` without a bill number; a draft reads
   `Bill (draft) · ₹4,500`, a reprint `Bill #123 (COPY) · …`; the due only when some is owed. Then, each
-  only with its data (`paymentContactLines`): `Pay online: ₹20,000` (`ऑनलाइन भुगतान: ₹20,000`) when the
+  only with its data (`paymentContactLines`): on a purchase `Pay online: ₹20,000` (`ऑनलाइन भुगतान: ₹20,000`), on a
+  retail or wholesale sale `Paid online: ₹20,000` (`ऑनलाइन मिला: ₹20,000`, received already), when the
   bill has an online part (D-112's Online); the party, `Customer: Anil bhaiya` (`ग्राहक: …`), when
   there is a number, an online part or a due; the number (10 digits, no spaces) or UPI ID alone on
   the last line, so a long-press copies exactly it. No online part but a due: no second amount line

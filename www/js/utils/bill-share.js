@@ -191,7 +191,8 @@ export function billPhone(bill) {
 
 /**
  * The payment lines under the caption's first line and at the end of the WhatsApp text (D-123), each
- * only with its data: `Pay online: ₹X` when the bill has an online part (BILL-PAY), the party's name
+ * only with its data: the bill's online part (BILL-PAY) as `Pay online: ₹X` on a purchase and `Paid online: ₹X`
+ * on a sale (received already), the party's name
  * (a picked contact's old "Name - Number" without the number) when there is a number, an online part
  * or a due, and the phone (10 digits) or UPI ID alone on its own line, so a long-press copies exactly it.
  * @param {Rec} bill
@@ -206,7 +207,7 @@ export function paymentContactLines(bill, kind) {
     const nameIsContact = !!contact && name.replace(/[\s+-]/g, '').replace(/^(91|0)(?=\d{10}$)/, '') === contact;
     /** @type {string[]} */
     const lines = [];
-    if (online > 0) lines.push(t('ui.bill.pay_online', { amount: formatRupees(online) }));
+    if (online > 0) lines.push(t(kind === 'purchase' ? 'ui.bill.pay_online' : 'ui.bill.paid_online', { amount: formatRupees(online) }));
     if (name && !nameIsContact && (contact || online > 0 || due > 0)) lines.push(`${partyLabel(kind)}: ${name}`);
     if (contact) lines.push(contact);
     return lines;

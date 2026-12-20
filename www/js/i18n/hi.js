@@ -2299,6 +2299,7 @@ export default {
     'ui.bill.received': "प्राप्त",
     'ui.bill.due': "बकाया",
     'ui.bill.pay_online': "ऑनलाइन भुगतान: {amount}",
+    'ui.bill.paid_online': "ऑनलाइन मिला: {amount}",
     'ui.print.packets_kg': "{n} पैकेट, {kg} kg",
     'ui.print.th_item': "वस्तु",
     'ui.print.th_rate': "दर(₹)",
