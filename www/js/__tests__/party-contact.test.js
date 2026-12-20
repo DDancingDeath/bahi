@@ -3,7 +3,7 @@
  * how it is stored on the bill, the auto-fill from the party's last bill, and that Ask never gets it.
  */
 import { billContact, billContactText, contactFields, lastPartyContact, nameNumber, readContact, withBillContact } from '../utils/party-contact.js';
-import { autoFillPartyPhone, bindPartyPhone, partyPhoneText, restorePartyPhone, setPartyPhone } from '../ui/party-phone.js';
+import { autoFillPartyPhone, bindPartyPhone, partyPhoneText, partyPhoneTyped, restorePartyPhone, setPartyPhone } from '../ui/party-phone.js';
 import { scrubPayload } from '../utils/contact-scrub.js';
 import { AppState } from '../utils/state.js';
 
@@ -163,6 +163,17 @@ describe('auto-fill from the party\'s last loaded bill', () => {
             name().value = 'Someone New';
             restorePartyPhone('saleCustomerName', undefined);
             expect(phone().value).toBe('');
+        });
+
+        test('a draft keeps only a typed number; put back, an auto-filled one is worked out again for its name', () => {
+            choose('Sunil');
+            expect(partyPhoneTyped('saleCustomerName')).toBe('');
+            restorePartyPhone('saleCustomerName', partyPhoneTyped('saleCustomerName'));
+            expect(phone().value).toBe('9444444444');
+            name().value = 'Asha';
+            expect(partyPhoneText('saleCustomerName')).toBe('9222222222');
+            setPartyPhone('saleCustomerPhone', '9777777777');
+            expect(partyPhoneTyped('saleCustomerName')).toBe('9777777777');
         });
 
         test('the hint shows when the field is left with something that is not a number or UPI ID; never blocks', () => {

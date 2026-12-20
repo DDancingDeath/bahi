@@ -83,6 +83,17 @@ export function partyPhoneText(nameId) {
 }
 
 /**
+ * The Phone field's text as a draft or auto-save keeps it: only what the user typed or picked. A number
+ * the auto-fill put there is left out, so putting the draft back works it out again for its name.
+ * @param {string} nameId the form's name field
+ * @returns {string}
+ */
+export function partyPhoneTyped(nameId) {
+    const input = byId(PHONE_FIELD_OF[nameId] || '');
+    return !input || input.dataset.auto === '1' ? '' : input.value.trim();
+}
+
+/**
  * A saved bill, draft or auto-save put back on a form: its Phone text, or (none kept) the auto-fill for
  * its name, so the number never stays from the name that was there before.
  * @param {string} nameId
