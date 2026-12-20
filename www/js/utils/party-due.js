@@ -11,6 +11,7 @@
 
 import { buildAging } from './aging.js';
 import { nameWithoutPhone, partyNameKey } from './parties.js';
+import { nameNumber, readContact } from './party-contact.js';
 import { getLang, t } from '../i18n/index.js';
 import { formatRupees } from './money.js';
 
@@ -52,7 +53,7 @@ export function partyDue(bills, name, opts = {}) {
 /**
  * A plain name ("Ramesh", a contact picked since D-123) with nothing owed under it: the older bills saved
  * as "Ramesh - 9876543210" (a picked contact before D-123), marked `matchedName`. When several numbers
- * owe, only the one with the number in the Phone field (`opts.phone`); none when that does not settle it.
+ * owe, or a number is in the Phone field (`opts.phone`), only that number's bills; none when that does not settle it.
  * @param {Array<?Bill>} bills
  * @param {string} name
  * @param {{excludeId?: *, today?: Date, phone?: string}} opts
@@ -73,8 +74,10 @@ function numberedPartyDue(bills, name, opts) {
         const due = exactPartyDue(bills, n, opts);
         if (due) owing.push({ n, due });
     }
-    const phone = String(opts.phone || '').replace(/\D/g, '').slice(-10);
-    const pick = owing.length === 1 ? owing[0] : (phone.length === 10 ? owing.find(x => x.n.replace(/\D/g, '').endsWith(phone)) : null);
+    const typed = readContact(opts.phone);
+    const phone = typed.kind === 'phone' ? typed.value : '';
+    // A number in the Phone field picks its own older bills; with none typed, only a single owing number is sure
+    const pick = phone ? owing.find(x => nameNumber(x.n) === phone) : (owing.length === 1 ? owing[0] : null);
     return pick ? { ...pick.due, matchedName: pick.n } : null;
 }
 

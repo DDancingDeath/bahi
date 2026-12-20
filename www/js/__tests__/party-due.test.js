@@ -79,6 +79,9 @@ describe('#166 partyDue lookup', () => {
         const two = [...old, bill('s3', 'Shyam - 9222222222', 30)];
         expect(partyDue(two, 'Shyam', { today: TODAY })).toBeNull();
         expect(partyDue(two, 'Shyam', { today: TODAY, phone: '9222222222' })).toMatchObject({ total: 30, matchedName: 'Shyam - 9222222222' });
+        // A different number in the Phone field: not that older Shyam's bills
+        expect(partyDue(old, 'Shyam', { today: TODAY, phone: '9333333333' })).toBeNull();
+        expect(partyDue(old, 'Shyam', { today: TODAY, phone: '९८७६५४३२१०' })).toMatchObject({ total: 100 });
         // Something owed under the plain name itself wins
         expect(partyDue([...old, bill('s4', 'Shyam', 5)], 'Shyam', { today: TODAY })).toEqual(expect.objectContaining({ total: 5 }));
     });
