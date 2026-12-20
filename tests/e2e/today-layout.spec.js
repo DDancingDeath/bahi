@@ -6,10 +6,11 @@
 const { test, expect, login, showTab, openDisclosure } = require('./support/app');
 const { commit, deleteDocs } = require('./support/emulator');
 const { seed } = require('./support/seed');
+const { SHOP_TZ, shopNow, pinShopClock } = require('./support/clock');
 
 const line = (itemId, name, qty, rate) => ({ itemId, name, qty, rate, total: qty * rate, weights: [qty] });
-const bill = (id, billNumber, minutesAgo, customerName, lines, extra = {}) => {
-    const t = Date.now() - minutesAgo * 60000;
+const bill = (now, id, billNumber, minutesAgo, customerName, lines, extra = {}) => {
+    const t = now - minutesAgo * 60000;
     const total = lines.reduce((a, l) => a + l.total, 0);
     return {
         id, billNumber, timestamp: t, date: new Date(t).toISOString(), items: lines, customerName,
@@ -17,20 +18,23 @@ const bill = (id, billNumber, minutesAgo, customerName, lines, extra = {}) => {
         payment: { cash: total, online: 0, due: 0, total }, userName: 'Owner', clientVersion: 3, openDue: false, ...extra
     };
 };
-const docs = (p) => ({
-    purchases: [bill(`tl_p1_${p}`, `PTL1-${p}`, 30, 'Layout Farmer', [line('itm_wheat', 'Wheat', 70, 22), line('itm_rice', 'Rice', 40, 30)],
+const docs = (p, now) => ({
+    purchases: [bill(now, `tl_p1_${p}`, `PTL1-${p}`, 30, 'Layout Farmer', [line('itm_wheat', 'Wheat', 70, 22), line('itm_rice', 'Rice', 40, 30)],
         { type: 'purchase', isPurchase: true, laborCharges: 12, totalPackets: 2 })],
-    retail: [bill(`tl_r1_${p}`, `RTL1-${p}`, 20, 'Layout Ramesh', [line('itm_wheat', 'Wheat', 10, 26)]),
-        bill(`tl_r2_${p}`, `RTL2-${p}`, 10, 'Layout Suresh', [line('itm_wheat', 'Wheat', 5, 26), line('itm_rice', 'A very long item name for one line', 2, 40)])],
-    wholesale: [bill(`tl_w1_${p}`, `WTL1-${p}`, 15, 'Layout Traders', [line('itm_rice', 'Rice', 100, 33)])]
+    retail: [bill(now, `tl_r1_${p}`, `RTL1-${p}`, 20, 'Layout Ramesh', [line('itm_wheat', 'Wheat', 10, 26)]),
+        bill(now, `tl_r2_${p}`, `RTL2-${p}`, 10, 'Layout Suresh', [line('itm_wheat', 'Wheat', 5, 26), line('itm_rice', 'A very long item name for one line', 2, 40)])],
+    wholesale: [bill(now, `tl_w1_${p}`, `WTL1-${p}`, 15, 'Layout Traders', [line('itm_rice', 'Rice', 100, 33)])]
 });
 
 test.describe('Today layout', () => {
-    let d;
+    // The bills are seeded minutes before now: the page's today must be the seed's, also at midnight (support/clock.js)
+    test.use({ timezoneId: SHOP_TZ });
+    let d, now;
     test.beforeEach(async () => {
         // A spec run before this one in the shard may leave a cash session open, which changes the drawer row
         await seed();
-        d = docs(test.info().project.name);
+        now = shopNow();
+        d = docs(test.info().project.name, now);
         await commit([...d.purchases.map(b => ['dev_purchases', b.id, b]), ...d.retail.map(b => ['dev_retailSales', b.id, b]),
             ...d.wholesale.map(b => ['dev_wholesaleSales', b.id, b])]);
     });
@@ -43,6 +47,7 @@ test.describe('Today layout', () => {
     test('phone at 360 px: the groups in order, one-line 52 px rows closed by default, items tables one line per item', async ({ page, problems }, testInfo) => {
         test.skip(testInfo.project.name !== 'phone', 'phone layout');
         await page.setViewportSize({ width: 360, height: 780 });
+        await pinShopClock(page, now);
         await login(page, 'owner');
         await showTab(page, 'day');
         await expect(page.locator('#todayBillsCount')).toHaveText('4', { timeout: 30000 });
@@ -112,6 +117,7 @@ test.describe('Today layout', () => {
 
     test('desktop ≥ 1280 px: left tiles in one row, Items open, bills; right drawer, Needs attention, Labour and Dues open, Cash and online', async ({ page, problems }, testInfo) => {
         test.skip(testInfo.project.name !== 'desktop', 'desktop layout');
+        await pinShopClock(page, now);
         await login(page, 'owner');
         await showTab(page, 'day');
         await expect(page.locator('#todayBillsCount')).toHaveText('4', { timeout: 30000 });

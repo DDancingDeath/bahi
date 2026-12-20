@@ -583,6 +583,12 @@ behavior, each `Decided` (an owner decision, with its D-number or PR) or `As bui
   fix real leftovers with `t()` keys in `en.js` + `hi.js`. Mark deliberate
   other-language text with `lang="en"` (e.g. an app name like **Files**) and
   codes with `lang="zxx" translate="no"` (device ids).
+- **"Today" in a spec**: the nightly run starts around 00:00 UTC (05:30 IST) and the
+  app counts today on the device's day, so a bill seeded "10 minutes ago" can land on
+  yesterday. A spec that seeds today's data uses `tests/e2e/support/clock.js`:
+  `test.use({ timezoneId: SHOP_TZ })`, one `shopNow()` for the seed and
+  `pinShopClock(page, now)` before `login`. Replay another time of day with
+  `E2E_NOW=2026-12-20T00:10:00Z` (or `…T18:40:00Z`, just after IST midnight).
 - **Multi-year load benchmark (#59)**: `npm run bench` (`playwright.bench.config.js`, its own
   emulators: demo-happa-bench on 9299 / 8381, static server 8199) seeds a synthetic 3-year shop
   (`tests/bench/dataset.js`, from `tests/fixtures/generator.js`) and measures, with a 4× slower CPU,
