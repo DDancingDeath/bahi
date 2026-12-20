@@ -73,19 +73,6 @@ export function firstMobile(phones) {
     return (pool.find((p) => isIndianMobile(p.number)) || pool[0])?.number || '';
 }
 
-/**
- * What a picked contact puts in the name field: "Name - Number", the name alone without a
- * number, the number alone without a name.
- * @param {string} name
- * @param {string} phone
- * @returns {string}
- */
-export function contactLabel(name, phone) {
-    const n = String(name || '').trim();
-    const p = String(phone || '').trim();
-    return n && p ? `${n} - ${p}` : n || p;
-}
-
 /** @param {any} err */
 const isCancel = (err) => /cancel/i.test(String(err?.message || err || ''));
 /** @param {any} err */

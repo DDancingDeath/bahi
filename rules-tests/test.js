@@ -2379,6 +2379,11 @@ function defineSuite(prefix) {
             await assertFails(as('manager1').collection(coll).doc('x').update({ customerName: to, clientVersion: 5 }));
             await assertFails(logged('manager1', coll, 'x', 1, { customerName: to }, { ...merged, rec: { fields: { customerName: { before: 'Someone', after: to } } } }));
             await assertSucceeds(logged('legacyOwner', coll, 'o', 1, { customerName: to }, merged));
+            // D-123: an old "Name - Number" bill keeps its number as customerPhone (a 10-digit mobile only)
+            for (const id of ['p', 'q']) await seedBill(coll, id, { ...old, customerName: 'Anil bhaiya - 9876543210' });
+            await assertSucceeds(logged('manager1', coll, 'p', 1, { customerName: to, customerPhone: '9876543210' }, merged));
+            await assertFails(logged('manager1', coll, 'q', 1, { customerName: to, customerPhone: 'call me' }, merged));
+            await assertFails(logged('manager1', coll, 'q', 1, { customerName: to, customerPhone: '98765' }, merged));
             // A deleted bill never changes, also by a merge
             await seedBill(coll, 'v', { ...old, voided: true, openDue: false });
             await assertFails(logged('legacyOwner', coll, 'v', 1, { customerName: to }, merged));

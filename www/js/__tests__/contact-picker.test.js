@@ -6,7 +6,7 @@ jest.mock('../ui/ui-manager.js', () => ({ UIManager: { showToast: jest.fn() } })
 
 import { UIManager } from '../ui/ui-manager.js';
 import { Helpers } from '../utils/helpers.js';
-import { contactLabel, contactPickerKind, firstMobile, normalisePhone, resetContactPickerState } from '../utils/contact-picker.js';
+import { contactPickerKind, firstMobile, normalisePhone, resetContactPickerState } from '../utils/contact-picker.js';
 import { setLang } from '../i18n/index.js';
 import en from '../i18n/en.js';
 import hi from '../i18n/hi.js';
@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe('Android app (native plugin)', () => {
-    test('asks for the permission on first use, then fills "Name - Number" with the first mobile, normalised', async () => {
+    test('asks for the permission on first use, then fills the name and keeps the first mobile, normalised (D-123)', async () => {
         const plugin = nativePlugin();
         installNative(plugin);
         installWeb(jest.fn());
@@ -56,7 +56,8 @@ describe('Android app (native plugin)', () => {
         expect(plugin.requestPermissions).toHaveBeenCalledTimes(1);
         expect(plugin.pickContact).toHaveBeenCalledWith({ projection: { name: true, phones: true } });
         expect(navigator.contacts.select).not.toHaveBeenCalled();
-        expect(input().value).toBe('Ram Lal - 9876543210');
+        expect(input().value).toBe('Ram Lal');
+        expect(input().dataset.pickedPhone).toBe('9876543210');
         expect(seen).toHaveBeenCalled();
         expect(res).toEqual({ name: 'Ram Lal', phone: '9876543210' });
         expect(UIManager.showToast).not.toHaveBeenCalled();
@@ -95,7 +96,7 @@ describe('Android app (native plugin)', () => {
 
         plugin.checkPermissions.mockResolvedValue({ contacts: 'granted' });
         await Helpers.pickContact('n');
-        expect(input().value).toBe('Ram Lal - 9876543210');
+        expect(input().value).toBe('Ram Lal');
     });
 
     test('cancel is silent (rejected with a cancel message, or no contact)', async () => {
@@ -127,14 +128,15 @@ describe('Android app (native plugin)', () => {
 });
 
 describe('browser (Contact Picker API)', () => {
-    test('fills "Name - Number" with the first mobile number', async () => {
+    test('fills the name; the first mobile number is kept with it (D-123)', async () => {
         installWeb(jest.fn().mockResolvedValue([{ name: ['Asha'], tel: ['022 2345 6789', '+91 90000-00001', '9000000002'] }]));
         expect(contactPickerKind(window)).toBe('web');
         const changed = jest.fn();
         input().addEventListener('change', changed);
         expect(await Helpers.pickContact('n')).toEqual({ name: 'Asha', phone: '9000000001' });
         expect(navigator.contacts.select).toHaveBeenCalledWith(['name', 'tel'], { multiple: false });
-        expect(input().value).toBe('Asha - 9000000001');
+        expect(input().value).toBe('Asha');
+        expect(input().dataset).toMatchObject({ pickedName: 'Asha', pickedPhone: '9000000001' });
         expect(changed).toHaveBeenCalled();
     });
 
@@ -194,7 +196,7 @@ test('every message exists in English and Hindi', () => {
     }
 });
 
-describe('"Name - Number" (owner, v730)', () => {
+describe('phone numbers of a picked contact', () => {
     test('Indian numbers become 10 digits; other numbers keep their digits', () => {
         expect(normalisePhone('+91 98765-43210')).toBe('9876543210');
         expect(normalisePhone('91 98765 43210')).toBe('9876543210');
@@ -220,10 +222,35 @@ describe('"Name - Number" (owner, v730)', () => {
         await Helpers.pickContact('n');
         expect(input().value).toBe('9876543210');
     });
+});
 
-    test('the separator is a plain " - "', () => {
-        expect(contactLabel('Ramesh', '9876543210')).toBe('Ramesh - 9876543210');
-        expect(contactLabel('Ramesh', '')).toBe('Ramesh');
-        expect(contactLabel('', '9876543210')).toBe('9876543210');
+describe('a bill form: the name alone in the name field, the number in its Phone field (D-123)', () => {
+    const form = () => {
+        document.body.innerHTML = '<input id="customerName"><input id="customerPhone">';
+        return { name: document.getElementById('customerName'), phone: document.getElementById('customerPhone') };
+    };
+
+    test('"Ram Lal" and 9876543210, never "Ram Lal - 9876543210"; the phone is filled before the name changes', async () => {
+        installNative(nativePlugin({ checkPermissions: jest.fn().mockResolvedValue({ contacts: 'granted' }) }));
+        const { name, phone } = form();
+        const seen = [];
+        name.addEventListener('change', () => seen.push(['name', phone.value]));
+        phone.addEventListener('input', () => seen.push(['phone', phone.value]));
+        expect(await Helpers.pickContact('customerName')).toEqual({ name: 'Ram Lal', phone: '9876543210' });
+        expect(name.value).toBe('Ram Lal');
+        expect(phone.value).toBe('9876543210');
+        expect(name.dataset.pickedPhone).toBeUndefined();
+        expect(seen).toEqual([['phone', '9876543210'], ['name', '9876543210']]);
+    });
+
+    test('a contact with no number empties the Phone field (the person before\'s); one with no name leaves the name', async () => {
+        const select = jest.fn().mockResolvedValueOnce([{ name: ['Asha'], tel: [] }]).mockResolvedValueOnce([{ name: [], tel: ['+91 90000-00001'] }]);
+        installWeb(select);
+        const { name, phone } = form();
+        phone.value = '9111111111';
+        await Helpers.pickContact('customerName');
+        expect([name.value, phone.value]).toEqual(['Asha', '']);
+        await Helpers.pickContact('customerName');
+        expect([name.value, phone.value]).toEqual(['Asha', '9000000001']);
     });
 });

@@ -31,6 +31,7 @@
         ],
         "pendingBill": null,
         "customerName": "Ram",
+        "customerContact": "",
         "laborCharges": 12,
         "comments": "note",
         "printComments": false,
@@ -335,6 +336,7 @@
           "selectedItem": "Rice",
           "rate": "25",
           "customerName": "Ram",
+          "customerContact": "",
           "laborCharges": 12,
           "comments": "note",
           "printComments": false,
@@ -348,6 +350,7 @@
           "selectedItem": "",
           "rate": "",
           "customerName": "",
+          "customerContact": "",
           "comments": "",
           "printComments": false,
           "saleTotal": 0

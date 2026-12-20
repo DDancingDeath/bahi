@@ -13,7 +13,8 @@ import { formatAmount } from './money.js';
 import { groupIndianText, normalizeNumberText, parseNumberText } from './number-text.js';
 import { formatDay, formatDayTime, formatTimeOfDay } from './dates.js';
 import { dayCounter } from '../firebase/repos/counters.js';
-import { contactLabel, pickPhoneContact } from './contact-picker.js';
+import { pickPhoneContact } from './contact-picker.js';
+import { PHONE_FIELD_OF } from './party-contact.js';
 
 export class Helpers {
     // -------------------- FORMATTING --------------------
@@ -257,10 +258,11 @@ export class Helpers {
     // -------------------- DEVICE HELPERS --------------------
 
     /**
-     * Pick a contact from the phone (Android app: native picker; Chrome on Android: Contact Picker API)
-     * and put "Name - Number" in the input (owner, v730): the first mobile number, normalised; the name
-     * alone without a number, the number alone without a name. The due line and suggestions still find
-     * older bills saved under the plain name (utils/parties.js nameWithoutPhone).
+     * Pick a contact from the phone (Android app: native picker; Chrome on Android: Contact Picker API).
+     * The name alone goes in the name field and the number (the first mobile, normalised) in that form's
+     * Phone field (D-123), so the party stays one on Dues; a contact without a name leaves the name as it
+     * is. A field with no Phone field beside it (Dues' Add due) gets the name, or the number when there is
+     * no name, and keeps the picked number in `data-picked-phone` for as long as the name is unchanged.
      * @param {string} inputElementId - ID of input element to populate
      * @returns {Promise<{ name: string, phone: string } | null>}
      */
@@ -268,14 +270,29 @@ export class Helpers {
         // Roles & access › Phone contacts (Q52 of #111): sign-in adds this class when the owner turned it off for the role
         if (typeof document !== 'undefined' && document.body?.classList.contains('no-perm-contacts')) return null;
         const nameInput = /** @type {HTMLInputElement|null} */ (document.getElementById(inputElementId));
+        const phoneInput = /** @type {HTMLInputElement|null} */ (document.getElementById(PHONE_FIELD_OF[inputElementId] || ''));
         const res = await pickPhoneContact(window);
         if (res.status === 'picked') {
-            const label = contactLabel(res.name, res.phone);
-            if (nameInput && label) {
-                nameInput.value = label;
-                // Let live listeners (bill checks, existing-due line #166) see the new name
-                nameInput.dispatchEvent(new Event('input', { bubbles: true }));
-                nameInput.dispatchEvent(new Event('change', { bubbles: true }));
+            const fire = (/** @type {HTMLInputElement} */ el) => {
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+            };
+            // The number first: the name's change then finds the Phone field filled (no auto-fill over it).
+            // A contact with no number empties it: the number there was the person before's
+            if (phoneInput && (res.phone || res.name)) {
+                phoneInput.value = res.phone || '';
+                fire(phoneInput);
+            }
+            const name = phoneInput ? res.name : (res.name || res.phone);
+            if (nameInput && name) {
+                nameInput.value = name;
+                if (!phoneInput) {
+                    delete nameInput.dataset.pickedPhone;
+                    delete nameInput.dataset.pickedName;
+                    if (res.phone) Object.assign(nameInput.dataset, { pickedPhone: res.phone, pickedName: name });
+                }
+                // Let live listeners (bill checks, existing-due line #166, the Phone auto-fill) see the new name
+                fire(nameInput);
             }
             return { name: res.name, phone: res.phone };
         }

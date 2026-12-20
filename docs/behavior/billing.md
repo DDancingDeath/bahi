@@ -65,6 +65,12 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Status:** `As built`.
 - **Source:** `#425` (#139), `www/js/ui/party-suggest.js` (showSuggestions).
 
+### B-BILL-123 Phone under the name
+- **Behavior:** Purchase, Retail sale and Wholesale have an optional **Phone** box (फ़ोन) right under the name (after the name's own lines: the existing due, "Did you mean"): a 10-digit mobile number or a UPI ID ("Mobile number or UPI ID"). Spaces, dashes and +91 / 0 are taken out ("+91 98765-43210" → 9876543210). Anything else shows "Not a 10-digit mobile number or a UPI ID (name@bank). It is saved as typed." when the box is left; it never stops the save. A number is saved on the bill as `customerPhone`, a UPI ID as `customerUpi`, anything else as typed in `customerContact` (used by nothing but the edit); the printed bill never shows any of them. When a name is chosen or typed and the box is empty, the latest loaded bill of that party (the same party, or an old "Name - Number" bill under that name) with a phone or UPI ID fills it, unless that party's bills carry two different ones; it never replaces what was typed or picked, a filled number goes again when the name changes to a party with none, and Save, Print and Share work it out again for the name on the form (Ctrl+S in the name box, a draft put back). Nothing is read from the internet for it. Editing a bill shows its phone; drafts and the auto-save keep it. Old bills are never rewritten.
+- **Who:** everyone.
+- **Status:** `Decided` (D-123).
+- **Source:** `www/templates/billing.html`, `www/templates/wholesale-sales.html`, `www/js/utils/party-contact.js`, `www/js/ui/party-phone.js`.
+
 ### B-BILL-010 "Did you mean …?"
 - **Behavior:** After leaving the name box, a new name that no loaded bill uses but that is close to a known party shows "Did you mean Sita Devi?" (with the due when there is one: "Did you mean Sita Devi (owes ₹500)?"). **Use** puts the known name in; **Yes, it's right** hides it for that name for the rest of the session. It never stops the save. A line appearing under a finger still pressing (e.g. Save) waits until the press ends. The bill being edited is left out of the comparison.
 - **Who:** everyone.
@@ -72,7 +78,7 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `#425`, `party-suggest.js` (renderNameHint).
 
 ### B-BILL-011 "Already owes" line
-- **Behavior:** Under the name, a tappable line shows the party's open dues on the loaded bills of that kind: "📥 Already owes ₹X on N bills (oldest …)" on sales, "📤 We owe ₹X on N bills (…)" on purchases; amber once the oldest bill is past 30 days. A tap opens Dues filtered to that party ("Open in Dues"). A "Name - Number" with no bills under it falls back to the plain name's bills and says "“Ramesh” (older bills): …". The bill being edited is left out. It is information only, never blocks. While data comes only from the phone's cache it adds "· updating".
+- **Behavior:** Under the name, a tappable line shows the party's open dues on the loaded bills of that kind: "📥 Already owes ₹X on N bills (oldest …)" on sales, "📤 We owe ₹X on N bills (…)" on purchases; amber once the oldest bill is past 30 days. A tap opens Dues filtered to that party ("Open in Dues"). A "Name - Number" with no bills under it falls back to the plain name's bills and says "“Ramesh” (older bills): …"; a plain name with nothing owed under it shows its older "Ramesh - 9876543210" bills the same way (when one number owes, or the one in the Phone box, D-123). The bill being edited is left out. It is information only, never blocks. While data comes only from the phone's cache it adds "· updating".
 - **Who:** everyone.
 - **Status:** `As built`.
 - **Source:** `#166`, `www/js/ui/party-due-line.js`.
@@ -538,21 +544,21 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `#567`, `purchase.js` (shareWhatsApp), `www/js/services/bill-image-share.js`.
 
 ### B-BILL-085 Where the picture goes
-- **Behavior:** Android app: the picture goes straight to WhatsApp (or WhatsApp Business; Android asks which when both are installed), to the customer's chat when the name holds a number ("Name - Number" or a stored phone); otherwise WhatsApp asks whom. WhatsApp missing: Android's share sheet. Browser: the system share with the file; without it, the picture downloads and WhatsApp opens with the text. A caption goes with it, one neutral line with no Sale / Purchase title: "Bill #123 · ₹4,500 · Due ₹1,000" (Hindi "बिल #123 · ₹4,500 · बकाया ₹1,000"); no "#N" without a bill number, "Bill (draft)" on a draft and "(COPY)" on a reprint, the due only when some is owed.
+- **Behavior:** Android app: the picture goes straight to WhatsApp (or WhatsApp Business; Android asks which when both are installed), to the customer's chat when the bill has a number: the Phone box's (`customerPhone`, never a UPI ID), else an old stored phone, else the one in an old "Name - Number" name; otherwise WhatsApp asks whom. WhatsApp missing: Android's share sheet. Browser: the system share with the file; without it, the picture downloads and WhatsApp opens with the text. A caption goes with it, at most four short lines with no Sale / Purchase title: first "Bill #123 · ₹25,496 · Due ₹5,496" (Hindi "बिल #123 · ₹25,496 · बकाया ₹5,496"); no "#N" without a bill number, "Bill (draft)" on a draft and "(COPY)" on a reprint, the due only when some is owed. Then, each only with its data: "Pay online: ₹20,000" (ऑनलाइन भुगतान) when the bill has an online part; "Customer: Anil bhaiya" when there is a number, an online part or a due (an old "Name - Number" without the number); the number (10 digits, no spaces) or UPI ID alone on the last line, so a long-press copies exactly it. A bill with no online part but a due gets no second amount line.
 - **Who:** everyone.
-- **Status:** `Decided` (D-120, the caption); `As built` otherwise.
-- **Source:** `#567`, D-120, `bill-image-share.js`, `bill-share.js` (billPhone, buildBillShareCaption).
+- **Status:** `Decided` (D-120, the first line; D-123, the payment lines); `As built` otherwise.
+- **Source:** `#567`, D-120, D-123, `bill-image-share.js`, `bill-share.js` (billPhone, buildBillShareCaption, paymentContactLines).
 
 ### B-BILL-086 Press and hold for text
-- **Behavior:** Pressing and holding (right-click on a computer) any WhatsApp button sends the bill as text instead. If the picture can't be made or shared, the text goes by itself with "The bill picture could not be shared, so the bill went as text." Closing the share sheet sends nothing. Text: title (with COPY / DRAFT mark), "Bill: #…", "Date: 25 Nov 2026, 12:14 am", "Customer: …", the note when Print in bill is on, items as "  ₹55.00 × 20 kg = ₹1,100", "Total", labour and "Payable" on a purchase with labour, "Paid" / "Received", "Due" or the advance. Saved-bill text never includes expenses, profit or who made it.
+- **Behavior:** Pressing and holding (right-click on a computer) any WhatsApp button sends the bill as text instead. If the picture can't be made or shared, the text goes by itself with "The bill picture could not be shared, so the bill went as text." Closing the share sheet sends nothing. Text: title (with COPY / DRAFT mark), "Bill: #…", "Date: 25 Nov 2026, 12:14 am", "Customer: …", the note when Print in bill is on, items as "  ₹55.00 × 20 kg = ₹1,100", "Total", labour and "Payable" on a purchase with labour, "Paid" / "Received", "Due" or the advance, then (after a blank line) the caption's Pay online, party and number / UPI ID lines (B-BILL-085, D-123). Saved-bill text never includes expenses, profit or who made it.
 - **Who:** everyone.
-- **Status:** `As built`.
+- **Status:** `As built`; the last lines `Decided` (D-123).
 - **Source:** `bill-share.js` (buildBillShareText, buildDraftShareText), `www/js/ui/actions.js` (onHold).
 
 ## Drafts and auto-save
 
 ### B-BILL-087 Auto-save every 2 seconds
-- **Behavior:** About 2 s after any change (a weight, a line, removing one) both forms are saved for the signed-in user (lines, chips, the typed weight, item, rate, name, labour, note, "Print in bill"); switching forms saves too. Clearing or saving the bill deletes it. With nothing typed, the auto-save is removed.
+- **Behavior:** About 2 s after any change (a weight, a line, removing one) both forms are saved for the signed-in user (lines, chips, the typed weight, item, rate, name, phone, labour, note, "Print in bill"); switching forms saves too. Clearing or saving the bill deletes it. With nothing typed, the auto-save is removed.
 - **Who:** everyone signed in.
 - **Status:** `As built`.
 - **Source:** `billing.js` (triggerAutoSave, autoSaveToCloud), `www/js/utils/constants.js` (AUTO_SAVE_DELAY = 2000).
@@ -576,7 +582,7 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `billing.js` (editToRestore).
 
 ### B-BILL-091 Save draft
-- **Behavior:** ⋯ › **Save draft** keeps the open form as a draft (a weight still typed is added as a chip first), empties the form and says "✓ Draft saved to cloud!" (offline "Saved on this phone, will sync"). With no lines and no weights: "No items or weights to save as draft". A draft keeps lines, weights, name, note, "Print in bill" and (purchase) labour; it does not keep the Cash / Online / Due amounts. A draft of an edit loads back as that edit, never as a second bill; saving it ends the edit on the form (B-BILL-122).
+- **Behavior:** ⋯ › **Save draft** keeps the open form as a draft (a weight still typed is added as a chip first), empties the form and says "✓ Draft saved to cloud!" (offline "Saved on this phone, will sync"). With no lines and no weights: "No items or weights to save as draft". A draft keeps lines, weights, name, phone (D-123), note, "Print in bill" and (purchase) labour; it does not keep the Cash / Online / Due amounts. A draft of an edit loads back as that edit, never as a second bill; saving it ends the edit on the form (B-BILL-122).
 - **Who:** everyone signed in.
 - **Status:** `As built`.
 - **Source:** `billing.js` (_saveDraft).
@@ -610,7 +616,7 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `www/js/utils/role-access.js` (canEditBillWith), `www/js/ui/bill-status.js` (setBillActions), `billing.js` (editBill).
 
 ### B-BILL-096 Edit opens the latest copy on the form
-- **Behavior:** Edit reads the bill's server copy first; if it changed on another phone: "Changed on another phone": "… Load the latest copy and edit that?" (**Reload**). Offline it edits the phone's copy ("Couldn't check for changes from other phones — editing this phone's copy."). The bill opens in its Billing form with its lines, name, note, labour (switch on when it had labour) and Cash / Online / Due ticked where not 0. A notice above says "Editing #P20261210-004. Save to update this bill." with **Cancel edit** (B-BILL-122). The date shows the bill's own day, locked. Wholesale bills open on the Wholesale page.
+- **Behavior:** Edit reads the bill's server copy first; if it changed on another phone: "Changed on another phone": "… Load the latest copy and edit that?" (**Reload**). Offline it edits the phone's copy ("Couldn't check for changes from other phones — editing this phone's copy."). The bill opens in its Billing form with its lines, name, phone (B-BILL-123), note, labour (switch on when it had labour) and Cash / Online / Due ticked where not 0. A notice above says "Editing #P20261210-004. Save to update this bill." with **Cancel edit** (B-BILL-122). The date shows the bill's own day, locked. Wholesale bills open on the Wholesale page.
 - **Who:** those allowed (B-BILL-095).
 - **Status:** `As built` (#127).
 - **Source:** `billing.js` (latestCopyForEdit, openEditor, renderEditNotice).

@@ -21,6 +21,7 @@ const BILLING_E2E_IDS = [
     'voiceMicPurchase', 'voiceMicSale', 'voiceTranscriptPurchase', 'voiceTranscriptSale', 'voiceUndoPurchase', 'voiceUndoSale',
     'totalWeights', 'weightsDisplay',
     'billEditNotice', 'billEditNoticeText', 'billCancelEditBtn', 'clearBillBtn', 'purchaseBillNo', 'saleBillNo', 'saleDate', 'saleTable',
+    'customerPhone', 'customerPhoneHint', 'onlinePayment', 'purchaseLastSaved',
 ];
 
 function walk(dir, out = []) {

@@ -88,7 +88,8 @@ setting is missing or invalid.
   **"Merge into…"** and the **"Same person?"** card on Dues (D-119) are for the **owner and managers** (app and
   rules). A merge renames each of the party's bills as a bill edit with its edit record (`customerName` before → after,
   reason "Merged into B"); the rules let a manager make that name-only change on any bill, also past the edit days
-  (only `customerName`, `editCount` and `clientVersion` change, the name is not empty, and the edit record must match),
+  (only `customerName`, `editCount` and `clientVersion` change, plus `customerPhone` as a 10-digit mobile when an old
+  "Name - Number" name's number is kept, D-123; the name is not empty, and the edit record must match),
   while a member's renames stay limited to their own bills inside the window, as any edit. Amounts, payments and dates
   can't change in it. A deleted bill never changes. **Not the same** adds the pair to `settings/app.notSameParties`
   (a list of at most 100; the owner, or a manager changing only that list).

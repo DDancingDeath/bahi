@@ -32,6 +32,8 @@ import { infoTipHtml } from '../ui/info-tip.js';
 import { emit, BILL_CLEARED } from '../utils/events.js';
 import { saveFailedText, SAVED_ON_PHONE_KEY, SAVE_UNCONFIRMED_KEY } from '../utils/storage-full.js';
 import { buildDraftShareText } from '../utils/bill-share.js';
+import { contactFields } from '../utils/party-contact.js';
+import { partyPhoneText, setPartyPhone } from '../ui/party-phone.js';
 import { shareBill } from '../services/bill-image-share.js';
 import { lineItemIdentity, isArchivedItem } from '../utils/item-catalog.js';
 import { billTimeFor, validateBillDay } from '../utils/bill-date.js';
@@ -762,6 +764,7 @@ const PurchaseManager = {
         const split = this.readPaymentSplit();
         const { online: onlinePayment, cash: cashPayment } = split;
         const customerName = Helpers.getInputText('customerName');
+        const contact = contactFields(partyPhoneText('customerName'));
         const comments = Helpers.getInputText('billComments');
         const printComments = document.getElementById('billPrintComments')?.checked || false;
         
@@ -816,6 +819,7 @@ const PurchaseManager = {
                 onlinePayment,
                 cashPayment,
                 customerName,
+                ...contact,
                 comments,
                 printComments,
                 type: 'purchase',
@@ -985,6 +989,7 @@ const PurchaseManager = {
         });
         const printNote = document.getElementById('billPrintComments');
         if (printNote) printNote.checked = printNoteDefault();
+        setPartyPhone('customerPhone');
         
         resetBillDate('billDate');
         clearFieldError('billRate');
@@ -1029,14 +1034,16 @@ const PurchaseManager = {
         const total = draftLineSum(billItems);
         const totals = this.computeTotals();
         const customer = Helpers.getInputText('customerName');
+        const contact = partyPhoneText('customerName');
+        const payment = this.readPaymentSplit();
         const message = buildDraftShareText({
-            kind: 'purchase', customer, items: billItems, total, labour: totals.laborCharges, catalogue: AppState.items
+            kind: 'purchase', customer, items: billItems, total, labour: totals.laborCharges, catalogue: AppState.items, payment, contact
         });
         const working = document.getElementById('laborCalculation')?.dataset.working || null;
         const draft = {
-            type: 'purchase', isPurchase: true, isDraft: true, customerName: customer, items: billItems,
+            type: 'purchase', isPurchase: true, isDraft: true, customerName: customer, ...contactFields(contact), items: billItems,
             billTotal: totals.billTotal, laborCharges: totals.laborCharges, laborCalc: working,
-            grandTotal: totals.grandTotal, amountPayable: totals.grandTotal, payment: this.readPaymentSplit(),
+            grandTotal: totals.grandTotal, amountPayable: totals.grandTotal, payment,
             comments: Helpers.getInputText('billComments'), printComments: !!document.getElementById('billPrintComments')?.checked,
             date: new Date().toISOString()
         };

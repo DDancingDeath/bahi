@@ -81,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261220a-receipt-weights-lines';
+const BUILD_ID = '20261220b-party-phone';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -438,8 +438,8 @@ function setupEventListeners() {
     
     // Auto-save triggers for text field changes
     const autoSaveFields = [
-        'customerName', 'billComments', 'manualLaborCharges',
-        'saleCustomerName', 'saleComments'
+        'customerName', 'customerPhone', 'billComments', 'manualLaborCharges',
+        'saleCustomerName', 'saleCustomerPhone', 'saleComments'
     ];
     
     autoSaveFields.forEach(fieldId => {

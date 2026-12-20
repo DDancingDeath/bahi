@@ -12,6 +12,8 @@ import { getLang, t } from '../i18n/index.js';
 import { formatDay, formatTimeOfDay } from './dates.js';
 import { normalizePhone } from './due-reminder.js';
 import { lineItemIdentity } from './item-catalog.js';
+import { billContact, contactFields } from './party-contact.js';
+import { nameWithoutPhone, partyNameSpelling } from './parties.js';
 
 /**
  * "COPY" mark on a reprinted slip / shared text, in the app language (or `lang`).
@@ -178,7 +180,9 @@ const shareLine = (/** @type {{rate: number, qty: number, total: number}} */ ite
  * @returns {string}
  */
 export function billPhone(bill) {
-    const stored = normalizePhone(bill?.customerPhone || bill?.phone || bill?.mobile || '');
+    // The Phone field's number first (D-123); a UPI ID is kept apart (`customerUpi`) and never opens a chat
+    const raw = [bill?.customerPhone, bill?.phone, bill?.mobile].find(v => v && !String(v).includes('@')) || '';
+    const stored = normalizePhone(raw);
     if (stored) return stored;
     const name = String(bill?.customerName || '').trim();
     const m = /(?:^|\s-\s*)(\+?[\d\s-]{10,})$/.exec(name);
@@ -186,14 +190,38 @@ export function billPhone(bill) {
 }
 
 /**
- * Caption sent with the bill picture (D-120): one neutral line in the app language, the same for
- * sale and purchase (no bill title): "Bill #123 · ₹4,500 · Due ₹1,000". The number only when the
- * bill has one, a short (draft) / (COPY) mark, the due only when some is owed.
+ * The payment lines under the caption's first line and at the end of the WhatsApp text (D-123), each
+ * only with its data: `Pay online: ₹X` when the bill has an online part (BILL-PAY), the party's name
+ * (a picked contact's old "Name - Number" without the number) when there is a number, an online part
+ * or a due, and the phone (10 digits) or UPI ID alone on its own line, so a long-press copies exactly it.
+ * @param {Rec} bill
+ * @param {string} kind
+ * @returns {string[]}
+ */
+export function paymentContactLines(bill, kind) {
+    const online = readPayment(bill).online;
+    const due = outstandingDue(bill);
+    const contact = billContact(bill);
+    const name = nameWithoutPhone(partyNameSpelling(bill?.customerName));
+    const nameIsContact = !!contact && name.replace(/[\s+-]/g, '').replace(/^(91|0)(?=\d{10}$)/, '') === contact;
+    /** @type {string[]} */
+    const lines = [];
+    if (online > 0) lines.push(t('ui.bill.pay_online', { amount: formatRupees(online) }));
+    if (name && !nameIsContact && (contact || online > 0 || due > 0)) lines.push(`${partyLabel(kind)}: ${name}`);
+    if (contact) lines.push(contact);
+    return lines;
+}
+
+/**
+ * Caption sent with the bill picture (D-120, D-123): at most four short lines in the app language, the
+ * same for sale and purchase (no bill title). First "Bill #123 · ₹4,500 · Due ₹1,000": the number only
+ * when the bill has one, a short (draft) / (COPY) mark, the due only when some is owed. Then the payment
+ * lines (paymentContactLines): Pay online, the party's name, the phone or UPI ID.
  * @param {Rec} bill a print payload (buildReprintPayload, or a draft with `isDraft`)
- * @param {string} [_type] unused: the caption no longer names the bill kind
+ * @param {string} [type] the bill kind (else the payload's own)
  * @returns {string}
  */
-export function buildBillShareCaption(bill, _type) {
+export function buildBillShareCaption(bill, type) {
     let head = t('ui.bill.bill_no');
     if (bill?.billNumber) head += ` #${bill.billNumber}`;
     if (bill?.isDraft) head += ` (${t('ui.bill.draft_short')})`;
@@ -201,7 +229,7 @@ export function buildBillShareCaption(bill, _type) {
     const parts = [head, formatRupees(billTotal(bill))];
     const due = outstandingDue(bill);
     if (due > 0) parts.push(`${t('ui.bill.due')} ${formatRupees(due)}`);
-    return parts.join(' · ');
+    return [parts.join(' · '), ...paymentContactLines(bill, reprintType(bill, type))].join('\n');
 }
 
 /**
@@ -244,6 +272,9 @@ export function buildBillShareText(bill, type, { copy = true, catalogue = null }
     receiptPaymentLines(p, kind === 'purchase').forEach(({ key, amount }) => lines.push(`${t(key)}: ${formatRupees(amount)}`));
     // Paid beyond the bill: kept as the party's advance (D-072)
     if (p.payment.due < 0) lines.push(t('ui.statements.advance', { amount: formatRupees(-p.payment.due) }));
+    // The caption's payment lines at the end (D-123): Pay online, the party, the phone or UPI ID
+    const block = paymentContactLines(p, kind);
+    if (block.length) lines.push('', ...block);
     return lines.join('\n');
 }
 
@@ -261,9 +292,11 @@ export function buildBillShareText(bill, type, { copy = true, catalogue = null }
  * @param {number} [draft.expenses] - wholesale only
  * @param {number} [draft.profit] - wholesale only
  * @param {?Array<{id: string, name?: string, hindiName?: string}>} [draft.catalogue] the item catalogue (item names in the app language)
+ * @param {{cash?: number, online?: number, due?: number}} [draft.payment] the form's payment split (Pay online, D-123)
+ * @param {string} [draft.contact] the Phone field as typed (D-123)
  * @returns {string}
  */
-export function buildDraftShareText({ kind, customer, date = new Date(), note, items = [], total, labour = 0, expenses = 0, profit = 0, catalogue = null }) {
+export function buildDraftShareText({ kind, customer, date = new Date(), note, items = [], total, labour = 0, expenses = 0, profit = 0, catalogue = null, payment = undefined, contact = '' }) {
     // Not saved yet: says so, so nobody takes it for a recorded bill (S-10)
     const lines = [`*${t(TITLES[kind] || TITLES.retail)}* (${t('ui.bill.draft_mark')})`, ''];
     lines.push(`${partyLabel(kind)}: ${customer || partyLabel(kind)}`);
@@ -281,5 +314,8 @@ export function buildDraftShareText({ kind, customer, date = new Date(), note, i
     }
     if (kind === 'wholesale' && expenses > 0) lines.push(`${t('ui.bill.expenses')}: ${formatRupees(expenses)}`);
     if (kind === 'wholesale' && Number.isFinite(profit) && profit !== 0) lines.push(`${t('ui.bill.profit')}: ${formatRupees(profit)}`);
+    // The caption's payment lines at the end (D-123)
+    const block = paymentContactLines({ isDraft: true, customerName: customer, payment: payment || {}, ...contactFields(contact) }, kind);
+    if (block.length) lines.push('', ...block);
     return lines.join('\n');
 }

@@ -51,7 +51,7 @@ export async function findPartyBills(spellings) {
  * first; the first that fails stops the rest). Each bill is read again inside its transaction and renamed only while
  * it is still under the old name and not deleted (utils/party-merge.mergeStep), so trying again after a failure
  * renames only the rest and never writes an edit twice. Each rename writes `customerName`, `editCount` and
- * `clientVersion` and its edit record (`edits/{n}`: customerName before → after, the reason); each transaction also
+ * `clientVersion` (and an old "Name - Number" name's number as `customerPhone`, D-123) and its edit record (`edits/{n}`: customerName before → after, the reason); each transaction also
  * writes one audit entry (`audit` with `details.bills` = the bills it renamed). Needs a connection. When any bill was
  * renamed, the owners get one "Dues changes" notification (D-115; `notice`: the name merged away, its due and list).
  * @param {Array<{collKey: string, id: string}>} items

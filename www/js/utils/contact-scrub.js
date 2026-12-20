@@ -5,13 +5,13 @@
  * payload (tool results, the question): phone numbers in any form (+91, spaces, dashes, dots,
  * brackets, Devanagari digits, any run of 7+ digits), e-mail addresses, UPI IDs (name@bank), contact
  * links (tel:, mailto:, wa.me, …) go; fields that are contact or account data (address, phone,
- * mobile, email, contact*, whatsapp*, upi*, tokens, uids, device ids) are dropped whole.
+ * mobile, email, contact*, whatsapp*, upi*, a bill's customerPhone / customerUpi (D-123), tokens, uids, device ids) are dropped whole.
  * Pure. Tested in __tests__/ask-ai.test.js.
  * @module utils/contact-scrub
  */
 
 /** Field names never sent, whatever they hold. */
-export const CONTACT_FIELD = /^(address\w*|addr|phone\w*|mobile\w*|mob|email\w*|e_?mail|contact\w*|whatsapp\w*|wa|upi\w*|vpa|gstin?|pan|aadhaar\w*|uid|userid|user_id|createdby|editedby|voidedby|recordedbyid|deviceid|device\w*|\w*token\w*|appcheck\w*|push\w*|fcm\w*|password|pin)$/i;
+export const CONTACT_FIELD = /^(address\w*|addr|phone\w*|mobile\w*|mob|email\w*|e_?mail|contact\w*|whatsapp\w*|wa|upi\w*|vpa|customer(?:phone|upi|mobile|contact)\w*|gstin?|pan|aadhaar\w*|uid|userid|user_id|createdby|editedby|voidedby|recordedbyid|deviceid|device\w*|\w*token\w*|appcheck\w*|push\w*|fcm\w*|password|pin)$/i;
 
 const DEVANAGARI = /[\u0966-\u096F]/g;
 // The app's bill numbers (P20261124-085: a prefix, the date, a counter) are not phone numbers

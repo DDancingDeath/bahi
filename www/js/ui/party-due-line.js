@@ -9,6 +9,7 @@
 
 import { AppState } from '../utils/state.js';
 import { billsForKind, partyDue, partyDueText } from '../utils/party-due.js';
+import { PHONE_FIELD_OF } from '../utils/party-contact.js';
 import { t } from '../i18n/index.js';
 
 const lineId = (kind) => `partyDue-${kind}`;
@@ -27,7 +28,10 @@ export function renderPartyDue(kind, inputId, draft) {
     const name = draft?.partyName ?? input?.value ?? '';
     const excludeId = draft?.editingBill?.id ?? draft?.id ?? null;
     // Mid-composition the name is still being typed: no "Name - Number" fallback to the plain name yet
-    const due = input ? partyDue(billsForKind(AppState, kind), name, { excludeId, noFallback: input.dataset.composing === '1' }) : null;
+    const due = input ? partyDue(billsForKind(AppState, kind), name, {
+        excludeId, noFallback: input.dataset.composing === '1',
+        phone: /** @type {?HTMLInputElement} */ (document.getElementById(PHONE_FIELD_OF[inputId] || ''))?.value || ''
+    }) : null;
 
     if (!due) {
         if (el) {

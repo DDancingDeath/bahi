@@ -240,8 +240,11 @@ export const AddedDueSheet = {
             if (dayProblem) return this.refuse(dayProblem.key);
             // Cash on an earlier day: as on a bill (#147), that day's drawer may already be counted
             if (!(await allowBackdatedCash(f.day, this.mode === 'cash' ? check.amount : 0))) return false;
+            const partyBox = /** @type {HTMLInputElement|null} */ (this.overlay?.querySelector('#addDueParty'));
+            // A picked contact's number (Helpers.pickContact), while the name is still the picked one (D-123)
+            const phone = partyBox?.dataset.pickedName && partyBox.dataset.pickedName.trim() === f.party ? partyBox.dataset.pickedPhone || '' : '';
             const record = addedDueRecord({
-                id: Helpers.generateId(), party: f.party, dir: this.dir, amount: check.amount, mode: /** @type {string} */ (this.mode), note: f.note,
+                id: Helpers.generateId(), party: f.party, phone, dir: this.dir, amount: check.amount, mode: /** @type {string} */ (this.mode), note: f.note,
                 at: billTimeFor(f.day, now),
                 userId: AppState.currentUser?.uid || 'unknown', userName: AppState.userName || AppState.currentUser?.email || 'User'
             });

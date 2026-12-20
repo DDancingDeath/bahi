@@ -12,7 +12,7 @@ import { PartyMergeSheet } from '../ui/party-merge-sheet.js';
 import { AppState } from '../utils/state.js';
 import { partyNameKey } from '../utils/parties.js';
 import { likelyDuplicatePair, partyPairKey, partySimilarity, rankMergeTargets } from '../utils/party-match.js';
-import { MERGE_CHUNK, mergeSpellings, mergeStep } from '../utils/party-merge.js';
+import { MERGE_CHUNK, mergeSpellings, mergeStep, mergeUpdate } from '../utils/party-merge.js';
 import { addedDueRecord } from '../utils/added-dues.js';
 import { createFakeFirestore } from './__mocks__/fake-firestore.js';
 import * as Notes from '../firebase/repos/notifications.js';
@@ -104,6 +104,15 @@ describe('the rename batch (D-119)', () => {
         expect(mergeStep({ customerName: ANIL }, key)).toBe('rename');
         expect(mergeStep({ customerName: ANIL, voided: true }, key)).toBe('skip');
         expect(mergeStep({ customerName: ANIL_A }, key)).toBe('skip');
+    });
+
+    test('mergeUpdate: an old "Name - Number" bill keeps its number as customerPhone when it has none (D-123)', () => {
+        const old = { customerName: 'Anil - 9876543210', editCount: 1 };
+        expect(mergeUpdate(old, ANIL, 5).fields).toEqual({ customerName: ANIL, editCount: 2, clientVersion: 5, customerPhone: '9876543210' });
+        expect(mergeUpdate({ ...old, customerPhone: '9111111111' }, ANIL, 5).fields).not.toHaveProperty('customerPhone');
+        expect(mergeUpdate(old, 'Anil Bhai - 9876543210', 5).fields).not.toHaveProperty('customerPhone');
+        expect(mergeUpdate({ customerName: ANIL_A }, ANIL, 5).fields).toEqual({ customerName: ANIL, editCount: 1, clientVersion: 5 });
+        expect(Object.keys(mergeUpdate(old, ANIL, 5).changes.fields || mergeUpdate(old, ANIL, 5).changes)).not.toContain('customerPhone');
     });
 
     test('every bill of the party, open and settled, sales and purchases, an added due and an adjusted one, gets the exact name; amounts and payments stay; one edit record each; 5 bills a transaction', async () => {
