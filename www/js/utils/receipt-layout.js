@@ -29,6 +29,18 @@ export function descent(size) {
 export const DIVIDER_GAP = 7;
 
 /**
+ * The left edges of a dotted rule's dots from `from` up to (not including) `to`: 1 dot on, 3 off.
+ * @param {number} from
+ * @param {number} to
+ * @returns {number[]}
+ */
+export function dottedRuleDots(from, to) {
+    const dots = [];
+    for (let x = from; x < to; x += 4) dots.push(x);
+    return dots;
+}
+
+/**
  * Where the underline of a centred title goes: just under its descenders, as wide as the word.
  * @param {number} baseline
  * @param {number} size font size

@@ -18,7 +18,7 @@ import { encodeQr } from '../utils/qr-code.js';
 import { canvasToEscPos } from './printer.js';
 import { weightGrid } from '../utils/weight-grid.js';
 import { lineItemIdentity } from '../utils/item-catalog.js';
-import { ascent, descent, DIVIDER_GAP, titleUnderline, wrapWords } from '../utils/receipt-layout.js';
+import { ascent, descent, DIVIDER_GAP, dottedRuleDots, titleUnderline, wrapWords } from '../utils/receipt-layout.js';
 
 /** Receipts are laid out for 58 mm paper; wider paper scales them up. */
 const LAYOUT_DOTS = PAPER_DOTS[58];
@@ -32,6 +32,8 @@ const LOGO_GAP = 12;
 const DIVIDER_SIDE = 2;
 /** Extra room under the title for its underline. */
 const TITLE_UNDERLINE_ROOM = 4;
+/** Font size of an item's name over its packet weights. */
+const WEIGHTS_NAME_SIZE = 18;
 
 /** Logo bits (packMonochromeRaster layout, base64) as a black-on-white canvas. */
 function logoCanvas(logo) {
@@ -93,20 +95,20 @@ class ReceiptDrawing {
     }
 
     /**
-     * Each line with more than one bag: its name with "N packets, X kg" and its weights in a grid, at the top of
-     * the slip; a 1-dot rule between two lines' blocks and a 2-dot rule after the last (D-122).
+     * Each line with more than one bag: its name with "N packets, X kg" and its weights in a grid, under the shop's
+     * header (or first on the slip without one); a 1-dot rule between two lines' blocks and a 2-dot rule after the last (D-122).
      * @param {number} [nextSize] font size of the first line below the list
-     * @returns {?number} the baseline for the header below, or null when no line has weights to list
+     * @returns {?number} the baseline for the title below, or null when no line has weights to list
      */
-    _drawWeightsBreakdown(ctx, billData, utils, y, config, nextSize = config.fonts.header.size) {
+    _drawWeightsBreakdown(ctx, billData, utils, y, config, nextSize = config.fonts.title.size) {
         ctx.font = `${DEFAULT_SETTINGS.fontSize || 18}px Arial`;
-        const nameFont = { size: 18, weight: 'bold' };
+        const nameFont = { size: WEIGHTS_NAME_SIZE, weight: 'bold' };
         const font = { size: 16, weight: 'normal' };
         // the lowest ink of the blocks drawn so far
         let inkBottom = null;
         billData.items.forEach(item => {
             if (item.weights && item.weights.length > 1) {
-                if (inkBottom !== null) y = this._drawDivider(ctx, config, inkBottom, 1, nameFont.size, 6);
+                if (inkBottom !== null) y = this._drawDivider(ctx, config, inkBottom, 1, nameFont.size, 6, true);
                 const displayName = this._itemName(item);
                 inkBottom = y + descent(nameFont.size);
                 y = utils.drawLeft(`${displayName} (${this._tn('ui.print.packets_kg', item.weights.length, { kg: formatWeight(item.qty) })})`, y, nameFont);
@@ -123,7 +125,7 @@ class ReceiptDrawing {
                 ctx.textAlign = 'left';
             }
         });
-        return inkBottom === null ? null : this._drawDivider(ctx, config, inkBottom, 2, nextSize);
+        return inkBottom === null ? null : this._drawDivider(ctx, config, inkBottom, 1, nextSize);
     }
     /** Receipt text in the receipt language (#107; undefined = the app language); `part` picks the half of a Mixed slip (D-064). */
     _t(key, params, part = 'body') {
@@ -213,23 +215,46 @@ class ReceiptDrawing {
         const next = utils.drawCenter(title, y, font, true);
         const u = titleUnderline(y, font.size, width, config.width);
         ctx.fillStyle = '#000000';
-        ctx.fillRect(u.x, u.y, u.w, u.h);
+        this._fillDots(ctx, u.x, u.y, u.w, u.h);
         return next + TITLE_UNDERLINE_ROOM;
     }
 
     /**
      * A section divider (option C, D-122): a rule `thickness` dots thick across the slip, `gap` rows
-     * below `inkBottom` (the lowest ink above it).
+     * below `inkBottom` (the lowest ink above it); `dotted` draws 1 dot on, 3 off (lighter, still pure black).
      * @returns {number} the baseline for a line of `nextSize` px text `gap` rows below the rule
      */
-    _drawDivider(ctx, config, inkBottom, thickness, nextSize, gap = DIVIDER_GAP) {
+    _drawDivider(ctx, config, inkBottom, thickness, nextSize, gap = DIVIDER_GAP, dotted = false) {
         // on an even row, so on 80 mm paper (× 1.5) the rule starts on a whole printer row
         const at = 2 * Math.round((inkBottom + gap) / 2);
         ctx.fillStyle = '#000000';
-        ctx.fillRect(DIVIDER_SIDE, at, config.width - DIVIDER_SIDE * 2, thickness);
+        if (dotted) {
+            for (const x of dottedRuleDots(DIVIDER_SIDE, config.width - DIVIDER_SIDE)) this._fillDots(ctx, x, at, 1, thickness);
+        } else {
+            this._fillDots(ctx, DIVIDER_SIDE, at, config.width - DIVIDER_SIDE * 2, thickness);
+        }
         return at + thickness + gap + ascent(nextSize, this._hasHindi());
     }
 
+    /**
+     * A black rectangle snapped to whole pixels of the canvas as drawn (58 mm × 1, 80 mm × 1.5, the shared
+     * picture × 2), at least 1 pixel each way: no grey edges, so a 1-dot rule or dot prints at every darkness
+     * and the picture shows what the printer prints.
+     */
+    _fillDots(ctx, x, y, w, h) {
+        const m = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
+        if (!m || typeof ctx.setTransform !== 'function') {
+            ctx.fillRect(x, y, w, h);
+            return;
+        }
+        const left = Math.round(m.a * x + m.e);
+        const top = Math.round(m.d * y + m.f);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(left, top, Math.max(1, Math.round(m.a * (x + w) + m.e) - left), Math.max(1, Math.round(m.d * (y + h) + m.f) - top));
+        ctx.restore();
+    }
     /** Some of the slip is in Hindi, whose vowel signs rise higher above the line than Latin letters. */
     _hasHindi() {
         return ['head', 'body'].some((part) => (receiptTextLang(this._receipt?.lang, part) || getLang()) === 'hi');
@@ -264,7 +289,12 @@ class ReceiptDrawing {
                 y = utils.drawCenter(line, y, config.fonts.small);
             });
         }
-        if (blockBottom !== null) y = this._drawDivider(ctx, config, blockBottom, 2, config.fonts.title.size);
+        // the packet weights (D-122, amended 20 Dec) come under the shop's block, before the title: the 2-dot rule
+        // under the block, the weights, then their own 2-dot rule; with no shop block they start the slip, no rule above
+        const hasWeights = (billData.items || []).some((item) => item.weights && item.weights.length > 1);
+        if (blockBottom !== null) y = this._drawDivider(ctx, config, blockBottom, 1, hasWeights ? WEIGHTS_NAME_SIZE : config.fonts.title.size);
+        else if (hasWeights) y -= config.spacing.section;
+        if (hasWeights) y = this._drawWeightsBreakdown(ctx, billData, utils, y, config, config.fonts.title.size) ?? y;
         y = this._drawTitle(ctx, this._t('ui.print.receipt', undefined, 'head'), y, config, utils);
         if (billData.isCopy) {
             y = utils.drawCenter(copyMark(this._lang), y, config.fonts.header, true);
@@ -348,7 +378,7 @@ class ReceiptDrawing {
         });
         
         // a 2-dot rule after the last item, before the totals (D-122); y is the next line's baseline
-        return this._drawDivider(ctx, config, y - config.spacing.line + descent(config.fonts.body.size), 2, config.fonts.body.size);
+        return this._drawDivider(ctx, config, y - config.spacing.line + descent(config.fonts.body.size), 1, config.fonts.body.size);
     }
 
     _drawTotalsSection(ctx, billData, config, utils, y) {
@@ -401,7 +431,7 @@ class ReceiptDrawing {
         // Cash, Online, Total paid / received (both only), From advance, Due: non-zero lines only (D-112),
         // between a 2-dot rule under the Total and one after them (D-122)
         const payments = receiptPaymentLines(billData, !!billData.isPurchase);
-        if (payments.length) y = this._drawDivider(ctx, config, y - config.spacing.line + descent(config.fonts.total.size), 2, config.fonts.body.size);
+        if (payments.length) y = this._drawDivider(ctx, config, y - config.spacing.line + descent(config.fonts.total.size), 1, config.fonts.body.size);
         payments.forEach(({ key, amount, bold }, i) => {
             y += bold && i > 0 ? 4 : 0;
             ctx.font = `${bold ? 'bold ' : ''}${config.fonts.body.size}px Arial`;
@@ -411,7 +441,7 @@ class ReceiptDrawing {
             y += config.spacing.line;
         });
         // the rule closing the money block, before the note and the footer (only one, so never two rules together)
-        y = this._drawDivider(ctx, config, y - config.spacing.line + descent(payments.length ? config.fonts.body.size : config.fonts.total.size), 2, config.fonts.body.size);
+        y = this._drawDivider(ctx, config, y - config.spacing.line + descent(payments.length ? config.fonts.body.size : config.fonts.total.size), 1, config.fonts.body.size);
         
         // Comments - Only print if printComments flag is true and comments exist
         if (billData.printComments && billData.comments && billData.comments.trim()) {
@@ -548,16 +578,11 @@ class ReceiptDrawing {
 
     _drawBill(ctx, billData, config) {
         const utils = this._createDrawingUtils(ctx, config);
-        let y = 20;
-        // the weights list (if any) ends with its own rule; without it the header starts where it always did
-        // the weights list (if any) ends with its own rule, spaced for what comes next: the shop's header, else the taller title;
-        // without it the header starts where it always did
-        const shopHead = this._receipt?.logo || String(AppState.settings?.shopName || '').trim() || String(AppState.settings?.businessDetails || '').trim();
-        y = this._drawWeightsBreakdown(ctx, billData, utils, y, config, shopHead ? config.fonts.header.size : config.fonts.title.size) ?? y + config.spacing.section;
-        y = this._drawReceiptHeader(ctx, billData, config, utils, y);
+        // the header starts here (a logo's top 16 rows above); the weights list goes in it, under the shop's block (D-122)
+        let y = this._drawReceiptHeader(ctx, billData, config, utils, 20 + config.spacing.section);
         y = this._drawCustomerInfo(billData, utils, y, config.spacing.section);
         // a 2-dot rule under the bill number, date and customer, before the items (D-122)
-        y = this._drawDivider(ctx, config, y - config.spacing.line + descent(config.fonts.subtext.size), 2, config.fonts.header.size);
+        y = this._drawDivider(ctx, config, y - config.spacing.line + descent(config.fonts.subtext.size), 1, config.fonts.header.size);
         y = this._drawItemsTable(ctx, billData, config, utils, y);
         y = this._drawTotalsSection(ctx, billData, config, utils, y);
         y = this._drawReceiptFooter(ctx, billData, config, utils, y);

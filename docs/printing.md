@@ -147,18 +147,22 @@ Share, the "Last saved" strip) sends the **receipt picture**, not text
 
 - **Header, section lines and logo (D-122):** the logo (if set) prints centred on its own line at the top,
   with 12 dots of paper before the business name; the name (bold) and the details line are centred below it
-  and wrap onto more lines when too long (they never run off the paper). Then the slip has lines **between
-  sections only** (option C): a 2-dot line under the header block (logo, name, details; none when the shop has
-  none of them), a 2-dot line after the Bill / date / Customer block, a 1-dot line under the item heading row,
-  a 2-dot line after the last item, a 2-dot line after the bold Total when payment lines follow, and a 2-dot
-  line after the payment lines (or the Total), before the note and the footer. The packet weights list, which
-  stays first on the slip, gets a 1-dot line between two items' blocks and a 2-dot line after the last block,
-  before the logo / header (none above the first block). No lines between item rows or
-  between payment rows, and never two lines together. The title "Receipt" / "रसीद" is underlined (2 dots, as
-  wide as the word, centred just under it; COPY and DRAFT marks are not). Every bill drawn by
-  `receipt-drawing.js` has them: sales, wholesale, purchases, drafts, copies, reprints, Test Print, the Settings
-  preview and the WhatsApp picture. Positions come from `utils/receipt-layout.js` (pure: text heights,
-  `wrapWords`, `titleUnderline`).
+  and wrap onto more lines when too long (they never run off the paper). The packet weights list (each line
+  with more than one bag) comes next, under the shop's block and before the title (amended 20 Dec); with no
+  logo, name or details it starts the slip. Then the slip has lines **between sections only** (option C), every
+  one 1 dot thick (the owner wanted them lighter; a thermal printer has no grey): under the shop's block (none
+  when the shop has none of it), after the weights list, after the Bill / date / Customer block, under the item
+  heading row, after the last item, after the bold Total when payment lines follow, and after the payment lines
+  (or the Total), before the note and the footer. Between two items' weight blocks the line is dotted (1 dot
+  on, 3 off), so it reads lighter than a section line. No line above the first block, none between item rows or
+  between payment rows, and never two lines together; with no weights the slip is as before. The title
+  "Receipt" / "रसीद" is underlined (2 dots, so it stands out; as wide as the word, centred just under it; COPY
+  and DRAFT marks are not). Lines and the underline are pure black, snapped to whole pixels of the canvas as
+  drawn (58 mm × 1, 80 mm × 1.5 so a 1-dot line is 2 printer rows there, the shared picture × 2): no grey edge, so a 1-dot line prints at every
+  darkness (light, normal and dark were checked on 58 and 80 mm) and the WhatsApp picture shows what the printer
+  prints. Every bill drawn by `receipt-drawing.js` has them: sales, wholesale, purchases, drafts, copies,
+  reprints, Test Print, the Settings preview and the WhatsApp picture. Positions come from
+  `utils/receipt-layout.js` (pure: text heights, `wrapWords`, `titleUnderline`, `dottedRuleDots`).
 - **Logo clean-up (D-122):** `PrinterService.makeLogo()` reads the picture (at most 1,200 px on its longer
   side), cuts the near-white margins (a pixel darker than 235 is ink), scales it into 384 × 120 dots with
   high-quality smoothing (from the picture itself), then makes it black and white: a flat logo (at most 25%
