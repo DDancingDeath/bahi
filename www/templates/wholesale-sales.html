@@ -23,6 +23,11 @@
                 </div>
                 <datalist id="wholesaleCustomerOptions"></datalist>
             </div>
+            <div class="field-float bill-phone">
+                <label for="wholesaleCustomerPhone" data-i18n="ui.billing.phone_label">Phone</label>
+                <input type="text" class="input" id="wholesaleCustomerPhone" enterkeyhint="next" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Mobile number or UPI ID" data-i18n-placeholder="ui.billing.phone_placeholder" aria-describedby="wholesaleCustomerPhoneHint"/>
+                <p class="bill-phone-hint" id="wholesaleCustomerPhoneHint" data-i18n="ui.billing.phone_invalid" hidden>Not a 10-digit mobile number or a UPI ID (name@bank). It is saved as typed.</p>
+            </div>
 
             <div class="panel panel-pad bill-line-form" role="group" aria-label="New line" data-i18n-aria-label="ui.billing.new_line">
                 <div class="bill-entry-row">

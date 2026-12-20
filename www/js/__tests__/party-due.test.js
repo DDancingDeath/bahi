@@ -199,10 +199,11 @@ describe('#166 due line under the name', () => {
             navigator.contacts = { select: jest.fn(async () => [{ name: ['Ram'], tel: ['+91 98765-43210'] }]) };
             await Helpers.pickContact('saleCustomerName');
             jest.advanceTimersByTime(CHECK_DEBOUNCE_MS);
-            expect(document.getElementById('saleCustomerName').value).toBe('Ram - 9876543210');
+            // The name alone (D-123): the same party as the older bills, no "Name - Number"
+            expect(document.getElementById('saleCustomerName').value).toBe('Ram');
             expect(line().hidden).toBe(false);
             expect(line().dataset.party).toBe('Ram');
-            expect(line().textContent).toContain('“Ram” (older bills)');
+            expect(line().textContent).not.toContain('older bills');
             expect(line().textContent).toContain('₹60 on 1 bill');
         } finally {
             delete navigator.contacts;

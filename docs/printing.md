@@ -91,14 +91,28 @@ Share, the "Last saved" strip) sends the **receipt picture**, not text
   lines at the same places for the same bill. It is the 58 mm layout drawn at 2× (768 px plus a
   white margin), in grey, not turned into printer dots. Hindi uses the same font path as the print.
   A draft carries the "DRAFT, not saved" mark; a reprint carries COPY.
-- **Caption** with the picture: one neutral line in the app language, the same for a sale and a
-  purchase (no bill title, D-120): `Bill #123 · ₹4,500 · Due ₹1,000` (`बिल #123 · ₹4,500 · बकाया ₹1,000`).
-  No `#N` without a bill number; a draft reads `Bill (draft) · ₹4,500`, a reprint `Bill #123 (COPY) · …`;
-  the due only when some is owed. The text-only message is unchanged.
+- **Caption** with the picture: at most four short lines in the app language, the same for a sale
+  and a purchase (no bill title, D-120, D-123). First `Bill #123 · ₹25,496 · Due ₹5,496`
+  (`बिल #123 · ₹25,496 · बकाया ₹5,496`): no `#N` without a bill number; a draft reads
+  `Bill (draft) · ₹4,500`, a reprint `Bill #123 (COPY) · …`; the due only when some is owed. Then, each
+  only with its data (`paymentContactLines`): `Pay online: ₹20,000` (`ऑनलाइन भुगतान: ₹20,000`) when the
+  bill has an online part (D-112's Online); the party, `Customer: Anil bhaiya` (`ग्राहक: …`), when
+  there is a number, an online part or a due; the number (10 digits, no spaces) or UPI ID alone on
+  the last line, so a long-press copies exactly it. No online part but a due: no second amount line
+  (the first line says Due). A bill paid in cash with no number keeps the one line. The text-only
+  message ends with the same lines. The printed bill never shows the phone or UPI ID.
+
+  ```
+  Bill #P20261220-004 · ₹25,496 · Due ₹5,496
+  Pay online: ₹20,000
+  Customer: Anil bhaiya
+  9876543210
+  ```
 - **Android app:** the PNG goes to the app's cache (`@capacitor/filesystem`, `bill-share/`), then
   `AppShell.shareToWhatsApp` (`AppShellPlugin.java`) sends it with `ACTION_SEND` to WhatsApp, or
   WhatsApp Business (Android asks which when both are installed). With the customer's number
-  (a picked contact's "Name - Number", or a stored phone) it adds `jid` = `<91…>@s.whatsapp.net`,
+  (`billPhone`: the bill's Phone box, `customerPhone`, first; never a UPI ID; else an old stored phone
+  or an old picked contact's "Name - Number") it adds `jid` = `<91…>@s.whatsapp.net`,
   so WhatsApp opens that chat with the picture attached; without a number WhatsApp asks whom to
   send it to. `jid` is not a documented WhatsApp API: when WhatsApp ignores it, it still asks whom.
   WhatsApp not installed, or an APK before rc22: Android's share sheet (`@capacitor/share`).

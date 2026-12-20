@@ -230,7 +230,7 @@ describe('share path', () => {
         const web = { navigator: { canShare: () => true, share }, open: jest.fn() };
         expect(await shareBillImage(payload(), { type: 'purchase', text, win: web })).toBe('web');
         expect(share.mock.calls[0][0].files[0].name).toBe('purchase_bill_P20261125-001_copy.png');
-        expect(share.mock.calls[0][0].text).toBe('Bill #P20261125-001 (COPY) · ₹1,100 · Due ₹500');
+        expect(share.mock.calls[0][0].text).toBe('Bill #P20261125-001 (COPY) · ₹1,100 · Due ₹500\nCustomer: Hitesh\n9876543210');
 
         const plain = { navigator: {}, open: jest.fn(() => ({})) };
         expect(await shareBillImage(payload(), { type: 'purchase', text, win: plain })).toBe('download');
@@ -265,49 +265,88 @@ describe('share path', () => {
 });
 
 describe('caption, number and text', () => {
-    test('caption: one neutral line, bill number, total, due only when owed (D-120)', () => {
+    test('caption: the first line as D-120, then Pay online, the party and the number, each only with data (D-123)', () => {
         const paid = { cash: 1100, online: 0, due: 0 };
         const SALE = { ...BILL, id: 's1', billNumber: 'R20261125-004', type: 'retail', isPurchase: false };
-        // Purchase and sale read the same: no bill title in the caption
-        expect(buildBillShareCaption(BILL, 'purchase')).toBe('Bill #P20261125-001 · ₹1,100 · Due ₹500');
-        expect(buildBillShareCaption(SALE, 'retail')).toBe('Bill #R20261125-004 · ₹1,100 · Due ₹500');
-        expect(buildBillShareCaption({ ...SALE, type: 'wholesale', payment: paid }, 'wholesale')).toBe('Bill #R20261125-004 · ₹1,100');
-        expect(buildBillShareCaption({ ...BILL, payment: paid })).toBe('Bill #P20261125-001 · ₹1,100');
+        // An old "Name - Number" bill with a due: the name without the number, then the number alone
+        expect(buildBillShareCaption(BILL, 'purchase')).toBe('Bill #P20261125-001 · ₹1,100 · Due ₹500\nCustomer: Hitesh\n9876543210');
+        expect(buildBillShareCaption(SALE, 'retail')).toBe('Bill #R20261125-004 · ₹1,100 · Due ₹500\nCustomer: Hitesh\n9876543210');
+        // Paid in cash with no number: one line as before
+        const plain = { ...BILL, customerName: 'Hitesh', payment: paid };
+        expect(buildBillShareCaption(plain)).toBe('Bill #P20261125-001 · ₹1,100');
+        expect(buildBillShareCaption({ ...SALE, customerName: 'Hitesh', type: 'wholesale', payment: paid }, 'wholesale')).toBe('Bill #R20261125-004 · ₹1,100');
         // A copy keeps its mark; a draft has a short mark and no number
-        expect(buildBillShareCaption(buildReprintPayload(BILL, 'purchase'))).toBe('Bill #P20261125-001 (COPY) · ₹1,100 · Due ₹500');
+        expect(buildBillShareCaption(buildReprintPayload(BILL, 'purchase')).split('\n')[0]).toBe('Bill #P20261125-001 (COPY) · ₹1,100 · Due ₹500');
         expect(buildBillShareCaption({ type: 'retail', isDraft: true, total: 4500, items: [] })).toBe('Bill (draft) · ₹4,500');
         expect(buildBillShareCaption({ type: 'retail', isDraft: true, total: 4500, items: [], payment: { cash: 3500, online: 0, due: 1000 } }))
             .toBe('Bill (draft) · ₹4,500 · Due ₹1,000');
         // An advance (negative due) is not a due
-        expect(buildBillShareCaption({ ...BILL, payment: { cash: 1500, online: 0, due: -400 } })).toBe('Bill #P20261125-001 · ₹1,100');
-        expect(buildBillShareCaption(BILL)).not.toContain('\n');
+        expect(buildBillShareCaption({ ...plain, payment: { cash: 1500, online: 0, due: -400 } })).toBe('Bill #P20261125-001 · ₹1,100');
     });
 
-    test('caption in Hindi (D-120)', () => {
+    test('caption with an online part: Pay online, the party, the number alone; at most four lines (D-123)', () => {
+        const bill = { ...BILL, billNumber: '123', customerName: 'Anil bhaiya', customerPhone: '9876543210', items: [], billTotal: 25496, grandTotal: 25496,
+            amountPayable: 25496, payment: { cash: 0, online: 20000, due: 5496 } };
+        const caption = buildBillShareCaption(buildReprintPayload(bill, 'purchase'), 'purchase');
+        expect(caption).toBe('Bill #123 (COPY) · ₹25,496 · Due ₹5,496\nPay online: ₹20,000\nCustomer: Anil bhaiya\n9876543210');
+        expect(caption.split('\n')).toHaveLength(4);
+        // A UPI ID instead of a number; no number at all keeps the name with an online part
+        expect(buildBillShareCaption({ ...bill, customerPhone: undefined, customerUpi: 'anil@okaxis' }).split('\n').slice(1))
+            .toEqual(['Pay online: ₹20,000', 'Customer: Anil bhaiya', 'anil@okaxis']);
+        expect(buildBillShareCaption({ ...bill, customerPhone: undefined, payment: { cash: 5496, online: 20000, due: 0 } }).split('\n'))
+            .toEqual(['Bill #123 · ₹25,496', 'Pay online: ₹20,000', 'Customer: Anil bhaiya']);
+        // No online part but a due: no second amount line
+        expect(buildBillShareCaption({ ...bill, payment: { cash: 20000, online: 0, due: 5496 } }).split('\n'))
+            .toEqual(['Bill #123 · ₹25,496 · Due ₹5,496', 'Customer: Anil bhaiya', '9876543210']);
+        // A number with no online part and no due still shows (whom the bill is for, how to reach them)
+        expect(buildBillShareCaption({ ...bill, payment: { cash: 25496, online: 0, due: 0 } }).split('\n'))
+            .toEqual(['Bill #123 · ₹25,496', 'Customer: Anil bhaiya', '9876543210']);
+        // A typed number that is not a mobile number is not shown; a name that is the number is not said twice
+        expect(buildBillShareCaption({ ...bill, customerPhone: '12345', payment: { cash: 25496, online: 0, due: 0 } })).toBe('Bill #123 · ₹25,496');
+        expect(buildBillShareCaption({ ...bill, customerName: '98765 43210', payment: { cash: 25496, online: 0, due: 0 } }).split('\n'))
+            .toEqual(['Bill #123 · ₹25,496', '9876543210']);
+    });
+
+    test('caption in Hindi (D-120, D-123)', () => {
         setLang('hi');
-        expect(buildBillShareCaption(BILL, 'purchase')).toBe('बिल #P20261125-001 · ₹1,100 · बकाया ₹500');
-        expect(buildBillShareCaption(buildReprintPayload(BILL, 'purchase'))).toBe('बिल #P20261125-001 (प्रति) · ₹1,100 · बकाया ₹500');
+        expect(buildBillShareCaption(BILL, 'purchase')).toBe('बिल #P20261125-001 · ₹1,100 · बकाया ₹500\nग्राहक: Hitesh\n9876543210');
+        expect(buildBillShareCaption(buildReprintPayload(BILL, 'purchase')).split('\n')[0]).toBe('बिल #P20261125-001 (प्रति) · ₹1,100 · बकाया ₹500');
         expect(buildBillShareCaption({ type: 'retail', isDraft: true, total: 4500, items: [] })).toBe('बिल (ड्राफ़्ट) · ₹4,500');
-        expect(buildBillShareCaption({ ...BILL, type: 'retail', payment: { cash: 1100, online: 0, due: 0 } })).toBe('बिल #P20261125-001 · ₹1,100');
+        expect(buildBillShareCaption({ ...BILL, customerName: 'Hitesh', type: 'retail', payment: { cash: 1100, online: 0, due: 0 } })).toBe('बिल #P20261125-001 · ₹1,100');
+        expect(buildBillShareCaption({ ...BILL, customerName: 'अनिल भैया', customerPhone: '9876543210', payment: { cash: 0, online: 600, due: 500 } }))
+            .toBe('बिल #P20261125-001 · ₹1,100 · बकाया ₹500\nऑनलाइन भुगतान: ₹600\nग्राहक: अनिल भैया\n9876543210');
     });
 
-    test('the customer\'s number from the bill', () => {
+    test('the customer\'s number from the bill: the Phone field first, never a UPI ID (D-123)', () => {
         expect(billPhone(BILL)).toBe('919876543210');
         expect(billPhone({ customerName: '9876543210' })).toBe('919876543210');
         expect(billPhone({ customerName: 'Ram', customerPhone: '09876543210' })).toBe('919876543210');
+        expect(billPhone({ customerName: 'Ram - 9111111111', customerPhone: '9876543210' })).toBe('919876543210');
+        expect(billPhone({ customerName: 'Ram', customerPhone: '9876543210', phone: '9111111111' })).toBe('919876543210');
+        expect(billPhone({ customerName: 'Ram', customerUpi: '9876543210@ybl' })).toBe('');
+        expect(billPhone({ customerName: 'Ram - 9111111111', customerUpi: 'ram@okaxis' })).toBe('919111111111');
         expect(billPhone({ customerName: 'Ram Traders' })).toBe('');
         expect(billPhone({ customerName: 'Shop 12345' })).toBe('');
     });
-
     test('text: the app\'s date style, "20 kg", one money style', () => {
         const text = buildBillShareText(BILL, 'purchase', { copy: false });
         expect(text).toBe([
             '*Purchase bill*', '', 'Bill: #P20261125-001', 'Date: 25 Nov 2026, 12:14 am', 'Customer: Hitesh - 9876543210',
-            '', '*Items:*', 'Mahua', '  ₹55.00 × 20 kg = ₹1,100', '', '*Total: ₹1,100*', 'Cash: ₹600', 'Due: ₹500'
+            '', '*Items:*', 'Mahua', '  ₹55.00 × 20 kg = ₹1,100', '', '*Total: ₹1,100*', 'Cash: ₹600', 'Due: ₹500',
+            '', 'Customer: Hitesh', '9876543210'
         ].join('\n'));
         const draft = buildDraftShareText({ kind: 'purchase', customer: 'Hitesh', date: new Date(2026, 10, 25, 0, 14), items: BILL.items, total: 1100 });
         expect(draft).toContain('Date: 25 Nov 2026, 12:14 am');
         expect(draft).toContain('\n  ₹55.00 × 20 kg = ₹1,100\n');
+        // The same Pay online / party / number lines as the caption, at the end (D-123)
+        const withPay = buildDraftShareText({
+            kind: 'purchase', customer: 'Hitesh', items: BILL.items, total: 1100, payment: { cash: 0, online: 600, due: 500 }, contact: ' hitesh@ybl '
+        });
+        expect(withPay.split('\n').slice(-4)).toEqual(['', 'Pay online: ₹600', 'Customer: Hitesh', 'hitesh@ybl']);
+        expect(buildDraftShareText({ kind: 'retail', items: BILL.items, total: 1100, contact: '+91 98765-43210' }).split('\n').slice(-2))
+            .toEqual(['', '9876543210']);
+        expect(buildDraftShareText({ kind: 'retail', customer: 'Gita', items: BILL.items, total: 1100, payment: { cash: 1100, online: 0, due: 0 } }).split('\n').at(-1))
+            .toBe('*Total: ₹1,100*');
     });
 
     test('text: item names by itemId in the app language with the catalogue (2026-12-04)', () => {

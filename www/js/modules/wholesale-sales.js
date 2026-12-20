@@ -32,6 +32,8 @@ import { getLang, t, tn } from '../i18n/index.js';
 import { friendlyError } from '../utils/friendly-error.js';
 import { saveFailedText, SAVED_ON_PHONE_KEY, SAVE_UNCONFIRMED_KEY } from '../utils/storage-full.js';
 import { buildDraftShareText } from '../utils/bill-share.js';
+import { billContactText, contactFields, withBillContact } from '../utils/party-contact.js';
+import { setPartyPhone } from '../ui/party-phone.js';
 import { shareBill } from '../services/bill-image-share.js';
 import { lineItemIdentity, isArchivedItem } from '../utils/item-catalog.js';
 import { billTimeFor, validateBillDay } from '../utils/bill-date.js';
@@ -412,6 +414,7 @@ export class WholesaleSalesManager {
         });
         const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
         set('wholesaleCustomerName', bill.customerName || '');
+        setPartyPhone('wholesaleCustomerPhone', billContactText(bill));
         set('salesComments', bill.comments || '');
         set('salesExpensesAmount', String(Number(bill.expenses) || 0));
         set('sellQuantity', '');
@@ -454,6 +457,7 @@ export class WholesaleSalesManager {
         wholesaleSaleItems = [];
         const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
         set('wholesaleCustomerName', '');
+        setPartyPhone('wholesaleCustomerPhone');
         set('sellQuantity', '');
         set('sellRate', '');
         clearFieldError('sellRate');
@@ -493,6 +497,7 @@ export class WholesaleSalesManager {
             const split = this.readPaymentSplit();
             const expenses = typedAmount(Helpers.getInputNumber('salesExpensesAmount'));
             const customerName = Helpers.getInputText('wholesaleCustomerName');
+            const contact = Helpers.getInputText('wholesaleCustomerPhone');
             const comments = Helpers.getInputText('salesComments');
             this.updatePaymentTotal();
             const checks = await BillChecksUI.confirmSave('wholesale', editCheckContext(bill), { deferWarnings: true });
@@ -520,7 +525,7 @@ export class WholesaleSalesManager {
             };
             // "Cleared" follows the new due (D-072)
             const updated = withClearedFromDue({
-                ...bill,
+                ...withBillContact(bill, contact),
                 ...money,
                 customerName,
                 comments,
@@ -702,6 +707,7 @@ export class WholesaleSalesManager {
         if (editing) return this._saveEdit(options);
 
         const customerName = Helpers.getInputText('wholesaleCustomerName');
+        const contact = contactFields(Helpers.getInputText('wholesaleCustomerPhone'));
         const comments = Helpers.getInputText('salesComments');
         const expenses = typedAmount(Helpers.getInputNumber('salesExpensesAmount'));
         
@@ -744,6 +750,7 @@ export class WholesaleSalesManager {
                 id: pending.id,
                 billNumber: pending.billNumber,
                 customerName,
+                ...contact,
                 items: wholesaleSaleItems.map((item, i) => ({
                     itemId: item.itemId,
                     name: item.name,
@@ -804,6 +811,7 @@ export class WholesaleSalesManager {
             pendingBill = null;
             wholesaleSaleItems = [];
             document.getElementById('wholesaleCustomerName').value = '';
+            setPartyPhone('wholesaleCustomerPhone');
             document.getElementById('sellQuantity').value = '';
             document.getElementById('sellRate').value = '';
             clearFieldError('sellRate');
@@ -934,12 +942,14 @@ export class WholesaleSalesManager {
         const profit = shownProfit;
         const comments = Helpers.getInputText('salesComments');
         
+        const contact = Helpers.getInputText('wholesaleCustomerPhone');
+        const payment = this.readPaymentSplit();
         const message = buildDraftShareText({
-            kind: 'wholesale', customer: customerName, note: comments, items: wholesaleSaleItems, total, expenses, profit, catalogue: AppState.items
+            kind: 'wholesale', customer: customerName, note: comments, items: wholesaleSaleItems, total, expenses, profit, catalogue: AppState.items, payment, contact
         });
         const draft = {
-            type: 'wholesale', isPurchase: false, isDraft: true, customerName, items: wholesaleSaleItems,
-            total, saleTotal: total, grandTotal: total, amountPayable: total, payment: this.readPaymentSplit(),
+            type: 'wholesale', isPurchase: false, isDraft: true, customerName, ...contactFields(contact), items: wholesaleSaleItems,
+            total, saleTotal: total, grandTotal: total, amountPayable: total, payment,
             date: new Date().toISOString()
         };
         return shareBill(draft, { type: 'wholesale', text: message, asText });

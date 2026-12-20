@@ -211,7 +211,8 @@ describe('payment lines on the slip, the picture and the WhatsApp text (D-112)',
     const text = (bill, lang) => {
         setLang(lang);
         try {
-            return buildBillShareText(bill, 'retail', { copy: false }).split('\n*')[2].split('\n').slice(1);
+            // The payment lines only (the D-123 Pay online / party / number lines follow after a blank line)
+            return buildBillShareText(bill, 'retail', { copy: false }).split('\n*')[2].split('\n\n')[0].split('\n').slice(1);
         } finally {
             setLang('en');
         }

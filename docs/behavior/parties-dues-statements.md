@@ -111,10 +111,10 @@ Roles: **owner**, **manager**, **member** (stored as `staff`). "Sees Dues" = the
 - **Source:** `#495`, `www/templates/billing.html`, `www/templates/wholesale-sales.html`, `www/js/utils/helpers.js` (pickContact).
 
 ### B-DUE-017 What a picked contact fills
-- **Behavior:** The name field gets "Name - Number" (a plain " - "), the name alone when the contact has no number, the number alone when it has no name. The number is the first one marked mobile, else the first Indian mobile, else the first number; an Indian number is cut to 10 digits ("+91 98765-43210" → 9876543210); others keep their digits and a leading +. The phone's contacts are never saved anywhere else; the number lives only inside the typed name.
+- **Behavior:** The name alone goes in the name field and the number in that form's **Phone** box (B-BILL-123), so a person picked from contacts is the same party on Dues as one typed by hand (D-123); a contact with no number leaves the Phone box as it is, one with no name leaves the name. Dues' **Add due** (no Phone box) gets the name (the number when there is no name) and saves the picked number as the due's phone while the name is unchanged. The number is the first one marked mobile, else the first Indian mobile, else the first number; an Indian number is cut to 10 digits ("+91 98765-43210" → 9876543210); others keep their digits and a leading +. The phone's contacts are never saved anywhere else. Bills saved before keep their "Name - Number" names (never rewritten); Dues' "Same person?" suggests joining them with the plain name (D-119).
 - **Who:** as B-DUE-016.
-- **Status:** `Decided` (owner, v730).
-- **Source:** commit cd302ce9, `www/js/utils/contact-picker.js` (contactLabel, firstMobile, normalisePhone).
+- **Status:** `Decided` (D-123; was "Name - Number", owner, v730).
+- **Source:** `www/js/utils/helpers.js` (pickContact), `www/js/utils/contact-picker.js` (firstMobile, normalisePhone).
 
 ### B-DUE-018 Permission and unsupported devices
 - **Behavior:** In the Android app the first tap asks for the Contacts permission. Refused: "Contacts permission is off. To pick a contact, allow it in the phone's Settings › Apps › this app › Permissions › Contacts. Or type the name." and the app does not ask again while it stays open (nor after Android's "don't ask again"). Chrome on Android uses the browser's contact picker. Elsewhere (desktop, iOS, Firefox, an old APK without the plugin) the tap shows "Picking contacts isn't available on this device. Type the name instead." and puts the cursor in the name field. Closing the picker is silent; any other failure says "Couldn't open your contacts. Try again, or type the name."
@@ -259,7 +259,7 @@ Roles: **owner**, **manager**, **member** (stored as `staff`). "Sees Dues" = the
 - **Source:** `#512`, `www/js/modules/outstanding.js` (renderAging).
 
 ### B-DUE-040 The party's phone
-- **Behavior:** The phone used by Call and Remind is the one stored on the party's newest open bill that has one (`customerPhone`, `phone` or `mobile`; in practice old-app opening records). A number inside a "Name - Number" name is not used here. Call opens the dialler with +91 and the number; without a phone it says "No phone number on this party's bills".
+- **Behavior:** The phone used by Call and Remind is the one stored on the party's newest open bill that has one (`customerPhone`, `phone` or `mobile`: the Phone box of new bills, D-123, and old-app opening records; a UPI ID is never used). A number inside a "Name - Number" name is not used here. Call opens the dialler with +91 and the number; without a phone it says "No phone number on this party's bills".
 - **Who:** everyone who sees Dues.
 - **Status:** `As built`.
 - **Source:** `www/js/utils/aging.js` (billPhone), `www/js/modules/outstanding.js` (callParty).

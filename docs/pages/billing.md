@@ -18,13 +18,18 @@ While a bill is being typed:
   app the phone asks once for the Contacts permission on the first tap; if it was refused, the
   app says where to allow it (phone Settings › Apps › this app › Permissions › Contacts). In
   Chrome on Android it opens Chrome's contact list. Elsewhere (computer, iPhone, other browsers)
-  the tap says picking contacts isn't available and puts you in the name field. The field is filled
-  as **Name - Number** (e.g. "Ramesh - 9876543210": the first mobile number, an Indian number as 10
-  digits; the name alone when there is no number, the number alone when there is no name), and that
-  is the name saved on the bill. Older bills under the plain name still show: the "Already owes" line
-  falls back to them, marked "(older bills)", and the suggestions and "Did you mean" offer the plain
-  name; nothing is merged by itself. Hidden for roles with
-  Phone contacts off (Settings › Roles & access).
+  the tap says picking contacts isn't available and puts you in the name field. The name alone goes
+  in the name field and the number (the first mobile number, an Indian number as 10 digits) in the
+  **Phone** box, so the person is one party on Dues. Bills saved before as "Ramesh - 9876543210"
+  stay as they are: the "Already owes" line falls back to the plain name's bills, marked "(older
+  bills)", and Dues' "Same person?" suggests joining the two names; nothing is merged by itself.
+  Hidden for roles with Phone contacts off (Settings › Roles & access).
+- **Phone** (under the name, on Purchase, Retail sale and Wholesale; optional): a 10-digit mobile
+  number or a UPI ID. Spaces, dashes and +91 are taken out. Anything else shows "Not a 10-digit mobile
+  number or a UPI ID (name@bank). It is saved as typed." and never stops the save. When you choose or
+  type a known name and the box is empty, the number (or UPI ID) of that party's latest bill on this
+  phone fills it; what you typed or picked is never replaced. Saved on the bill (not printed); the
+  WhatsApp chat and the caption use it. Editing a bill, drafts and the auto-save keep it.
 - **Line amount** (BF-LINE) = kg × rate, rounded to the rupee.
 - **Bill total** (BF-TOTAL) = the sum of the lines.
 - **Labour** (BF-LAB) = labour rate × heavy packets (above 30 kg by default),
@@ -71,9 +76,11 @@ While a bill is being typed:
   the box; on a bill line it changes that line). The bill's rate column says "Rate ₹/kg".
 - **Share draft (not saved)**: the WhatsApp icon is always in the bottom row (with no lines yet it
   says "No items in bill"); it sends the bill on the form without saving it, as its receipt picture
-  (the printed layout) marked "DRAFT, not saved", to the customer's WhatsApp chat when the name
-  holds a number. Press and hold it to send the text instead. Save first to record it. Both say
-  "Customer". See [printing.md](../printing.md) › WhatsApp.
+  (the printed layout) marked "DRAFT, not saved", to the customer's WhatsApp chat when the Phone box
+  (or an old "Name - Number" name) holds a number. Its caption is the bill line, then "Pay online: ₹X"
+  when part is paid online, "Customer: name" and the number or UPI ID alone on the last line.
+  Press and hold it to send the text instead (it ends with the same lines). Save first to
+  record it. Both say "Customer". See [printing.md](../printing.md) › WhatsApp.
 - **Print** (the filled, right-most button, with the printer icon: it saves the bill, then prints it; its name for screen readers and its tooltip say "Save and print"; the most used; **Save** beside it is outlined, both the same
   width; the desktop shortcuts stay on their buttons; the Enter key never saves or prints: in the Weight box it adds the weight, elsewhere
   the phone keyboard's key goes to the next box) saves the bill, then prints it straight away: on the printer in

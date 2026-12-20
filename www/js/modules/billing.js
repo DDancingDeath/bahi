@@ -23,6 +23,8 @@ import { hasAdjustment } from '../utils/added-dues.js';
 import { buildPaymentSplit, computeRetailTotals, editIgnoreUnder, editKeepsMoney, ignoreDiffUnder, labourWorkingParts, withClearedFromDue } from '../utils/calc/billing.js';
 import { BillChecksUI, clearFieldError, warningsNoticeHtml } from '../ui/bill-highlight.js';
 import { bindPartySuggest } from '../ui/party-suggest.js';
+import { bindPartyPhone, setPartyPhone } from '../ui/party-phone.js';
+import { billContactText, withBillContact } from '../utils/party-contact.js';
 import { findBillIndex } from '../utils/history-window.js';
 import { TIME_MS, AUTO_SAVE_DELAY } from '../utils/constants.js';
 import { PurchaseManager } from './purchase.js';
@@ -848,6 +850,7 @@ const BillingManager = {
             draft.weights = [...weights];
             draft.pendingBill = PurchaseManager.getPendingBill();
             draft.customerName = Helpers.getInputText('customerName');
+            draft.customerContact = Helpers.getInputText('customerPhone');
             draft.laborCharges = Helpers.getInputNumber('manualLaborCharges');
             draft.comments = Helpers.getInputText('billComments');
             draft.printComments = readPrintComments('billPrintComments');
@@ -874,6 +877,7 @@ const BillingManager = {
             draft.weights = [...saleWeights];
             draft.pendingBill = RetailSaleManager.getPendingBill();
             draft.customerName = Helpers.getInputText('saleCustomerName');
+            draft.customerContact = Helpers.getInputText('saleCustomerPhone');
             draft.comments = Helpers.getInputText('saleComments');
             draft.printComments = readPrintComments('salePrintComments');
             draft.saleTotal = sumMoney(saleItems, item => item.total);
@@ -1057,6 +1061,7 @@ const BillingManager = {
             weights: [...(purchase ? PurchaseManager.getWeights() : RetailSaleManager.getSaleWeights())],
             pendingBill: purchase ? PurchaseManager.getPendingBill() : RetailSaleManager.getPendingBill(),
             customerName: Helpers.getInputText(purchase ? 'customerName' : 'saleCustomerName'),
+            customerContact: Helpers.getInputText(purchase ? 'customerPhone' : 'saleCustomerPhone'),
             comments: Helpers.getInputText(purchase ? 'billComments' : 'saleComments'),
             printComments: readPrintComments(purchase ? 'billPrintComments' : 'salePrintComments'),
             ...(purchase ? { laborCharges: Helpers.getInputNumber('manualLaborCharges') } : {})
@@ -1166,6 +1171,7 @@ const BillingManager = {
             PurchaseManager.renderBill();
             PurchaseManager.renderWeights();
             put('customerName', draft.customerName);
+            if (exact || draft.customerContact) setPartyPhone('customerPhone', draft.customerContact);
             put('manualLaborCharges', draft.laborCharges, '0');
             put('billComments', draft.comments);
             setPrintComments('billPrintComments', draft.printComments);
@@ -1176,6 +1182,7 @@ const BillingManager = {
             RetailSaleManager.renderSalesBill();
             RetailSaleManager.renderSaleWeights();
             put('saleCustomerName', draft.customerName);
+            if (exact || draft.customerContact) setPartyPhone('saleCustomerPhone', draft.customerContact);
             put('saleComments', draft.comments);
             setPrintComments('salePrintComments', draft.printComments);
         }
@@ -1368,6 +1375,7 @@ const BillingManager = {
                 selectedItem: Helpers.getInputText('billItem'),
                 rate: Helpers.getInputText('billRate'),
                 customerName: Helpers.getInputText('customerName'),
+                customerContact: Helpers.getInputText('customerPhone'),
                 laborCharges: Helpers.getInputNumber('manualLaborCharges'),
                 comments: Helpers.getInputText('billComments'),
                 printComments: readPrintComments('billPrintComments'),
@@ -1382,6 +1390,7 @@ const BillingManager = {
                 selectedItem: Helpers.getInputText('saleItem'),
                 rate: Helpers.getInputText('saleRate'),
                 customerName: Helpers.getInputText('saleCustomerName'),
+                customerContact: Helpers.getInputText('saleCustomerPhone'),
                 comments: Helpers.getInputText('saleComments'),
                 printComments: readPrintComments('salePrintComments'),
                 saleTotal: sumMoney(saleItems, item => item.total)
@@ -1539,6 +1548,7 @@ const BillingManager = {
                 weights: form.weights || [],
                 pendingBill: form.pendingBill || null,
                 customerName: form.customerName || '',
+                customerContact: form.customerContact || '',
                 comments: form.comments || '',
                 printComments: !!form.printComments
             };
@@ -1869,6 +1879,7 @@ const BillingManager = {
                 }
                 
                 put('purchase', 'customerName', purchaseData.customerName);
+                if (exactMode === 'purchase' || purchaseData.customerContact) setPartyPhone('customerPhone', purchaseData.customerContact);
                 put('purchase', 'manualLaborCharges', purchaseData.laborCharges, '0');
                 put('purchase', 'billComments', purchaseData.comments);
                 setPrintComments('billPrintComments', purchaseData.printComments);
@@ -1906,6 +1917,7 @@ const BillingManager = {
                 }
                 
                 put('sale', 'saleCustomerName', saleData.customerName);
+                if (exactMode === 'sale' || saleData.customerContact) setPartyPhone('saleCustomerPhone', saleData.customerContact);
                 put('sale', 'saleComments', saleData.comments);
                 setPrintComments('salePrintComments', saleData.printComments);
                 
@@ -2077,6 +2089,7 @@ const BillingManager = {
             PurchaseManager.setWeights([]);
             
             if (bill.customerName) document.getElementById('customerName').value = bill.customerName;
+            setPartyPhone('customerPhone', billContactText(bill));
             if (bill.comments) document.getElementById('billComments').value = bill.comments;
             setPrintComments('billPrintComments', bill.printComments);
             // Labour and payment as BILL-PAY reads them (every stored shape), so an edit that
@@ -2120,6 +2133,7 @@ const BillingManager = {
             RetailSaleManager.setSaleWeights([]);
             
             if (bill.customerName) document.getElementById('saleCustomerName').value = bill.customerName;
+            setPartyPhone('saleCustomerPhone', billContactText(bill));
             if (bill.comments) document.getElementById('saleComments').value = bill.comments;
             setPrintComments('salePrintComments', bill.printComments);
             
@@ -2219,6 +2233,7 @@ const BillingManager = {
                 const keepMoney = editKeepsMoney({ bill, items: billItems, labour: PurchaseManager.typedLabour(), typed: PurchaseManager.readTypedSplit() });
                 const split = PurchaseManager.readPaymentSplit();
                 const customerName = Helpers.getInputText('customerName');
+                const contact = Helpers.getInputText('customerPhone');
                 const comments = Helpers.getInputText('billComments');
                 const printComments = readPrintComments('billPrintComments');
                 
@@ -2244,7 +2259,7 @@ const BillingManager = {
                 };
                 // "Cleared" follows the new due (D-072)
                 const updatedBill = withClearedFromDue({
-                    ...bill,
+                    ...withBillContact(bill, contact),
                     ...money,
                     customerName,
                     comments,
@@ -2287,6 +2302,7 @@ const BillingManager = {
                 const keepMoney = editKeepsMoney({ bill, items: saleItems, typed: RetailSaleManager.readTypedSplit() });
                 const saleSplit = RetailSaleManager.readPaymentSplit();
                 const saleCustomer = Helpers.getInputText('saleCustomerName');
+                const saleContact = Helpers.getInputText('saleCustomerPhone');
                 const saleComments = Helpers.getInputText('saleComments');
                 const printComments = readPrintComments('salePrintComments');
 
@@ -2303,7 +2319,7 @@ const BillingManager = {
                     payment: buildPaymentSplit(saleSplit, salesTotal, editIgnoreUnder(bill, saleSplit, salesTotal, ignoreDiffUnder(AppState.settings?.checkThresholds)))
                 };
                 const updatedSale = withClearedFromDue({
-                    ...bill,
+                    ...withBillContact(bill, saleContact),
                     ...saleMoney,
                     customerName: saleCustomer,
                     comments: saleComments,
@@ -2458,6 +2474,8 @@ if (typeof window !== 'undefined') {
     });
     // Name suggestions on the customer / supplier fields (#139 phase 1)
     bindPartySuggest();
+    // The Phone field's hint and auto-fill on every bill form (D-123)
+    bindPartyPhone();
 }
 
 onUnsavedBillCheck(() => !BillingManager.editorEmpty('purchase') || !BillingManager.editorEmpty('sale'));

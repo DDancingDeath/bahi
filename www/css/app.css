@@ -5923,6 +5923,24 @@ label {
   order: 1;
 }
 
+/* Phone (D-123): its own line under the name, after the name's own lines (due, "Did you mean"); its hint under it */
+.bill-head > .bill-phone {
+  flex: 1 0 100%;
+  order: 2;
+  margin-top: var(--sp-1);
+}
+
+/* Wholesale: no head row, the Phone field follows the name */
+.bill-main > .bill-phone {
+  margin-top: var(--sp-3);
+}
+
+.bill-phone-hint {
+  margin: var(--sp-1) 0 0;
+  color: var(--warning);
+  font-size: var(--fs-sm);
+}
+
 /* Item | Rate and Weight | 📷 | Add; a hidden tool button leaves its room to the fields */
 .bill-entry-row {
   display: flex;
