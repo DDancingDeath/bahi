@@ -93,6 +93,9 @@ setting is missing or invalid.
   while a member's renames stay limited to their own bills inside the window, as any edit. Amounts, payments and dates
   can't change in it. A deleted bill never changes. **Not the same** adds the pair to `settings/app.notSameParties`
   (a list of at most 100; the owner, or a manager changing only that list).
+  A person's **History** and **Activity** on Dues (D-125) are for everyone who may open Dues: they only read what the
+  phone already holds (and, on **Show bill edits**, the bills' edit records, which every approved person may read);
+  nothing new is written and no rule changed.
   The same days limit how far back a new expense may be dated (#118): 2 = today, yesterday
   and the day before; 0 = today only (`utils/expense-entry.js`; the rules check it with 3
   more days for a phone that saved offline, `expenseDayInWindow`, on every non-owner expense
