@@ -26,6 +26,8 @@
         </select>
         <!-- Filters (Type, Age) behind one button, as on History and Expenses (owner, 16 Dec 2026) -->
         <button type="button" class="btn btn-icon history-filters-open" id="dueFilterBtn" aria-label="Filters" aria-expanded="false" aria-controls="dueFilters" data-i18n-aria-label="ui.history.filters" data-onclick="outstanding.toggleFilters()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg><span class="history-filter-count" id="dueFilterCount" aria-hidden="true" hidden></span></button>
+        <!-- D-125: Dues activity (every due change on the list, by period), the same button style as Filters -->
+        <button type="button" class="btn btn-icon history-filters-open" id="dueActivityBtn" aria-label="Activity" title="Activity" aria-pressed="false" data-i18n-aria-label="ui.dues_hist.activity" data-i18n-title="ui.dues_hist.activity" data-onclick="outstanding.toggleActivity()"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-history"/></svg></button>
         <!-- D-107: add a due (an advance, money owed) by hand -->
         <button type="button" class="btn btn-tonal btn-icon" id="dueAddBtn" data-onclick="outstanding.addDue()" aria-label="Add due" title="Add due" data-i18n-aria-label="ui.dues_add.title" data-i18n-title="ui.dues_add.title"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
         </div>

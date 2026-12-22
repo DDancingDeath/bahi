@@ -81,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261223a-default-logo';
+const BUILD_ID = '20261223b-dues-history';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1621,6 +1621,27 @@ window.app = {
         mergeParty: (partyKey) => OutstandingManager.mergeParty(partyKey),
         mergeSuggested: (keyA, keyB) => OutstandingManager.mergeSuggested(keyA, keyB),
         notSameParty: (keyA, keyB) => OutstandingManager.notSameParty(keyA, keyB),
+        // Dues › a person's History and Dues › Activity (D-125)
+        setPartyView: (view) => OutstandingManager.setPartyView(view),
+        toggleActivity: () => OutstandingManager.toggleActivity(),
+        closeActivity: () => OutstandingManager.closeActivity(),
+        setActivityRange: (range) => OutstandingManager.setActivityRange(range),
+        setActivityFilter: (filter) => OutstandingManager.setActivityFilter(filter),
+        openPersonFromActivity: (list, name) => OutstandingManager.openPersonFromActivity(list, name),
+        loadHistoryOlder: () => OutstandingManager.loadHistoryOlder(),
+        loadHistoryEdits: () => OutstandingManager.loadHistoryEdits(),
+        // Today › Dues today rows (D-125): Activity on a list, period and filter
+        openActivity: (list, range, filter) => {
+            const tab = 'due';
+            const open = () => {
+                NavigationManager.setActiveNavLink(tab);
+                OutstandingManager.openActivity({ list, range, filter });
+            };
+            // A page loaded on first visit (#66) is put in first
+            const shown = NavigationManager.showTab(tab);
+            if (shown && typeof shown.then === 'function') return shown.then(ok => { if (ok) open(); });
+            if (shown !== false) open();
+        },
         // Tap on a bill's "Already owes" line (#166)
         showParty: (kind, name) => {
             const tab = 'due';
@@ -1755,6 +1776,7 @@ window.app = {
         hideFirstRun: () => DayManager.hideFirstRun(),
         loadTodayData: () => DayManager.loadTodayData(),
         openDues: (kind) => DayManager.openDues(kind),
+        sessionsOn: (date) => DayManager.sessionsOn(date),
         openBackupCheck: () => DayManager.openBackupCheck(),
         filterTransactions: () => DayManager.filterTransactions(),
         showLabourBreakdown: () => DayManager.showLabourBreakdown(),

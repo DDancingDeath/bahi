@@ -674,3 +674,110 @@
 .party-merge-none {
     padding: var(--sp-3) var(--sp-4);
 }
+/* Dues history (D-125, DUE-HIST): a person's Bills | History tabs, Activity's head and the history lines.
+   The lines are .row (surfaces.css) with the bill-opening part as one button; tokens only. */
+.due-party-view {
+    margin: var(--sp-3) 0;
+}
+
+.dues-hist-line {
+    padding: 0;
+    gap: 0;
+}
+
+.dues-hist-open {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--sp-3);
+    min-width: 0;
+    min-height: var(--row-h);
+    padding: var(--sp-3) var(--sp-4);
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+}
+
+button.dues-hist-open {
+    cursor: pointer;
+}
+
+button.dues-hist-open:active {
+    background: var(--surface-2);
+}
+
+.dues-hist-open > .i {
+    flex: none;
+    color: var(--ink-3);
+}
+
+.dues-hist-text {
+    font-weight: var(--w-regular);
+}
+
+.dues-hist-dot {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-3);
+}
+
+.dues-hist-dot.tone-pos { color: var(--positive); }
+.dues-hist-dot.tone-out { color: var(--info); }
+.dues-hist-dot.tone-neg { color: var(--negative); }
+.dues-hist-dot.tone-warn { color: var(--warning); }
+
+.dues-hist-person {
+    flex: none;
+    margin-right: var(--sp-2);
+}
+
+.dues-hist-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2);
+    margin-top: var(--sp-3);
+}
+
+.dues-hist-since {
+    flex-basis: 100%;
+}
+
+.dues-activity-head {
+    margin-bottom: var(--sp-3);
+}
+
+.dues-activity-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-2);
+}
+
+.dues-activity-title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin: 0;
+    font-size: var(--fs-lead);
+}
+
+.dues-activity-ranges {
+    margin-bottom: var(--sp-2);
+}
+
+.dues-activity-total {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: var(--fs-sm);
+}
+
+.due-tools .history-filters-open[aria-pressed="true"] {
+    background: var(--accent-soft);
+    color: var(--accent);
+}

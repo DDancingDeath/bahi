@@ -143,10 +143,10 @@ See B-INS-072 to B-INS-077.
 - **Source:** #551, #617, `www/js/modules/money.js` (labourBack).
 
 ### B-CASH-023 Dues today line
-- **Behavior:** Closed line: **Dues today** "Get ₹4,320 · Pay ₹34,436" (both amber): new dues made today by today's sales (T15) and purchases (T16), not the all-time totals. Opened: **Collected** (green ↙, T13: due payments received today), **Paid off** (indigo ↗, T14: due payments made today), **New to collect** and **New to pay** (amber), then **Open dues ›**.
-- **Who:** everyone; **Open dues ›** only for roles that may open Dues.
-- **Status:** `As built`.
-- **Source:** #554, `www/js/modules/day.js` (renderSettle), `docs/calculations.md` T13–T16.
+- **Behavior:** Closed line: **Dues today** "Get ₹4,320 · Pay ₹34,436" (both amber): new dues made today by today's sales (T15) and purchases (T16), not the all-time totals. Opened: **Collected** (green ↙, T13: due payments received today), **Paid off** (indigo ↗, T14: due payments made today), **New to collect** and **New to pay** (amber), then **Open dues ›**. Each of the four is a row with a **›** (D-125): Collected opens Dues › Activity on Today with Received (Sales), Paid off with Paid (Purchases), New to collect / New to pay with New due (today's bills still owing, Sales / Purchases), whose lines add up to the figure; at ₹0 it opens to "Nothing today".
+- **Who:** everyone; **Open dues ›** and the rows' links only for roles that may open Dues (others see plain rows).
+- **Status:** `As built`; the rows' links `Decided` (D-125).
+- **Source:** #554, `www/js/modules/day.js` (renderSettle), `docs/calculations.md` T13–T16, DUE-HIST, `www/js/__tests__/dues-history-page.test.js`.
 
 ## Today: details
 

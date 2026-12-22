@@ -693,6 +693,14 @@ export const DayManager = {
                 ? `<button type="button" class="btn btn-ghost btn-sm" id="todayLabourHistory" data-onclick="nav.showTab('money-labour')">${e(t('ui.today.labour_history'))}${icon('chevR', 'i-sm')}</button>` : '')
             + `<button type="button" class="btn btn-ghost btn-sm" data-onclick="day.showLabourBreakdown()">${e(t('ui.today.labour_details'))}${icon('chevR', 'i-sm')}</button></div>`;
         const canDue = !role || canOpenPage('due', role, AppState.settings?.roleAccess);
+        // D-125: each Dues today figure opens Dues › Activity on Today with the lines that add up to it (also at ₹0:
+        // "Nothing today"); a role that may not open Dues keeps plain rows
+        const dueRow = (key, id, amount, open, opts = {}) => {
+            if (!canDue) return row(key, id, amount, opts);
+            const [list, filter] = open;
+            return `<button type="button" class="row today-due-link" data-today-due="${e(`${filter}-${list}`)}" data-onclick="${e(`outstanding.openActivity('${list}', 'today', '${filter}')`)}"><span class="row-main">${opts.lead || ''}${e(t(key))}</span>`
+                + `<span class="row-trail"><strong class="row-amt${opts.tone ? ` ${opts.tone}` : ''}" id="${id}">${e(moneyText(amount))}</strong>${icon('chevR', 'i-sm')}</span></button>`;
+        };
         // T20 (D-107): each due added on Dues today, under the four bill figures (which stay bills only)
         const added = canDue ? (s.addedDues || []) : [];
         const addedHtml = added.length ? `<div class="today-added-dues" id="todayAddedDues"><p class="row-meta today-added-title">${e(t('ui.today.added_today'))}</p>${added.map(a => {
@@ -703,10 +711,10 @@ export const DayManager = {
                 + `<span class="row-trail"><strong class="row-amt ${they ? 'tone-warn' : 'tone-out'}">${e(moneyText(a.amount))}</strong>${icon('chevR', 'i-sm')}</span></button>`;
         }).join('')}</div>` : '';
         const duesBody = [
-            row('ui.today.dues_collected', 'todayDueReceived', s.dueReceived, { tone: 'tone-pos', lead: icon('arrIn', 'i-sm tone-pos') }),
-            row('ui.today.dues_paid_off', 'todayDuePaid', s.duePaid, { tone: 'tone-out', lead: icon('arrOut', 'i-sm tone-out') }),
-            row('ui.today.dues_new_collect', 'todayDueToReceive', s.dueToReceive, { tone: 'tone-warn' }),
-            row('ui.today.dues_new_pay', 'todayDueToPay', s.dueToPay, { tone: 'tone-warn' })
+            dueRow('ui.today.dues_collected', 'todayDueReceived', s.dueReceived, ['sale', 'received'], { tone: 'tone-pos', lead: icon('arrIn', 'i-sm tone-pos') }),
+            dueRow('ui.today.dues_paid_off', 'todayDuePaid', s.duePaid, ['purchase', 'paid'], { tone: 'tone-out', lead: icon('arrOut', 'i-sm tone-out') }),
+            dueRow('ui.today.dues_new_collect', 'todayDueToReceive', s.dueToReceive, ['sale', 'new'], { tone: 'tone-warn' }),
+            dueRow('ui.today.dues_new_pay', 'todayDueToPay', s.dueToPay, ['purchase', 'new'], { tone: 'tone-warn' })
         ].join('') + addedHtml + (canDue ? `<div class="today-links"><button type="button" class="btn btn-ghost btn-sm" data-onclick="nav.showTab('due', event)">${e(t('ui.today.reminder_open_dues'))}${icon('chevR', 'i-sm')}</button></div>` : '');
         const num = (v) => `<strong>${e(moneyText(v))}</strong>`;
         if (wide) {

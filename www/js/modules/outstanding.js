@@ -24,7 +24,7 @@ import { allocateOldestFirst, checkAllocation, hasPaise, validateDuePayment } fr
 import { CashManagementManager } from './cash-management.js';
 import { PrinterService } from '../services/printer.js';
 import { openExternal } from '../utils/open-external.js';
-import { billDateOf } from '../utils/history-filters.js';
+import { billDateOf, resolveHistoryRange } from '../utils/history-filters.js';
 import { getLang, t, tn } from '../i18n/index.js';
 import { byNameHtml } from '../ui/bill-row.js';
 import { tip } from '../tip/index.js';
@@ -55,6 +55,13 @@ import {
     buildReminderText, buildStatement, normalizePhone, whatsAppReminderUrl
 } from '../utils/due-reminder.js';
 import { quickAmount, splitCash, onlineRest, splitCashOldestFirst, paymentParts } from '../utils/due-split.js';
+import {
+    DUES_HISTORY_FILTERS, DUES_HISTORY_RANGES, duesHistory, duesHistoryTotal, editsToLoad, matchesDuesFilter, oldestOpenDue
+} from '../utils/dues-history.js';
+import { activityHeadHtml, duesHistoryRowsHtml, historyFootHtml, partyTabsHtml } from '../ui/dues-history-view.js';
+import {
+    ensureHistoryFrom, formatWindowDate, historyLoadedFrom, isFullHistoryLoaded, loadOlderHistory, needsHistoryFrom
+} from '../utils/history-window.js';
 
 const PAYMENT_TOLERANCE = 0.01;
 /** Most bills one party payment is spread over (oldest first), as Complete all due. */
@@ -117,7 +124,9 @@ export class OutstandingManager {
             row.style.display = match ? '' : 'none';
             if (match) partiesShown++;
         });
-        // Totals for all parties would contradict a search: hidden while searching (U-72)
+        // Totals for all parties would contradict a search: hidden while searching (U-72); Activity's too (D-125)
+        const activityTotal = document.getElementById('duesActivityTotal');
+        if (activityTotal) activityTotal.hidden = !!searchTerm;
         document.querySelectorAll('#dueAging .aging-hero, #dueAging .aging-chase').forEach(el => { el.hidden = !!searchTerm; });
         
         const items = container.querySelectorAll('[data-history-item]');
@@ -181,11 +190,19 @@ export class OutstandingManager {
         AppState.currentDueFilter = DUE_FILTERS.includes(filter) ? filter : 'sale';
         if (opts?.once !== true) this.homeFilter = AppState.currentDueFilter;
         this.dueGroup = 'all';
+        // Activity follows the list: Received on Sales, Paid on Purchases (D-125)
+        if (this.activity) {
+            const pay = AppState.currentDueFilter === 'purchase';
+            if (this.activity.filter === 'received' && pay) this.activity.filter = 'paid';
+            else if (this.activity.filter === 'paid' && !pay) this.activity.filter = 'received';
+        }
         const searchInput = document.getElementById("outstandingSearchInput");
         if (opts?.keep !== true) {
             this.agingBucket = null;
             this.partyFilter = null;
             if (searchInput) searchInput.value = '';
+            const clear = document.getElementById('outstandingSearchClear');
+            if (clear) clear.hidden = true;
         }
         
         this.renderDue();
@@ -198,6 +215,9 @@ export class OutstandingManager {
      * @param {?string} [section]
      */
     static open(section) {
+        // A plain visit leaves Activity and a person's History (D-125)
+        this.activity = null;
+        this.partyView = 'bills';
         if (section === 'wholesale') this.filterDue('wholesale', { once: true });
         else this.filterDue(this.homeFilter, { once: true });
     }
@@ -262,6 +282,12 @@ export class OutstandingManager {
         const container = document.getElementById("dueList");
         this.syncFilterButtons(currentDueFilter);
         this.renderSegTotals(currentDueFilter);
+        this.syncActivityButton();
+        // Dues › Activity (D-125): the list's due changes in a period, in place of the parties and bills
+        if (this.activity) {
+            this.renderActivity(container, currentDueFilter);
+            return;
+        }
         // BILL-DUE of each open bill (voided and cleared bills owe nothing, #75)
         const dueTransactions = dueRows({
             purchases: AppState.purchaseHistory, retailSales: AppState.retailSalesHistory, wholesaleSales: AppState.salesHistory
@@ -279,6 +305,14 @@ export class OutstandingManager {
         const groupBills = dueGroupBills(partyBills, grouped.parties, this.dueGroup);
         this.renderAging(groupBills, currentDueFilter === 'purchase' ? 'payable' : 'receivable', groupCfg);
         this.renderPartyFilterNote();
+        // A person's Bills | History (D-125)
+        if (this.partyFilter) {
+            document.getElementById('dueAging')?.insertAdjacentHTML('beforeend', partyTabsHtml(this.partyView, partyBills.length));
+            if (this.partyView === 'history') {
+                this.renderPersonHistory(container, currentDueFilter);
+                return;
+            }
+        }
         const shownTransactions = filterBillsByBucket(groupBills, this.agingBucket);
 
         // Sort by date (newest first) - use timestamp if available, otherwise parse date
@@ -358,7 +392,8 @@ export class OutstandingManager {
 
     static billsShown() {
         const search = document.getElementById('outstandingSearchInput')?.value.trim();
-        return this.billsOpen || !!this.partyFilter || !!this.agingBucket || !!search;
+        // Activity's lines are always shown (D-125)
+        return this.billsOpen || !!this.activity || !!this.partyFilter || !!this.agingBucket || !!search;
     }
 
     static toggleBills() {
@@ -374,6 +409,7 @@ export class OutstandingManager {
     static openParty(partyKey) {
         const { party } = this.findParty(partyKey);
         if (!party) return;
+        if (this.partyFilter?.key !== party.key) this.partyView = 'bills';
         this.partyFilter = { key: party.key, name: party.name || t('ui.outstanding.no_name') };
         this.renderDue();
         document.getElementById('dueList')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
@@ -735,17 +771,218 @@ export class OutstandingManager {
      * @param {'purchase'|'sale'|'retail'|'wholesale'} filter
      * @param {string} name Party name as typed on the bill
      */
-    static showParty(filter, name) {
+    static showParty(filter, name, { view = 'bills' } = {}) {
         const key = partyNameKey(name);
+        this.activity = null;
         this.filterDue(DUE_FILTERS.includes(filter) ? filter : 'sale', { once: true });
         if (!key) return;
+        this.partyView = view === 'history' ? 'history' : 'bills';
         this.partyFilter = { key, name: String(name).trim() };
         this.renderDue();
     }
 
     static clearPartyFilter() {
         this.partyFilter = null;
+        this.partyView = 'bills';
         this.renderDue();
+    }
+
+    /** A person's Bills | History (D-125): 'bills' (their open bills) or 'history' (DUE-HIST lines). */
+    static partyView = 'bills';
+    /** Dues › Activity (D-125): {range, filter} while shown, else null. */
+    static activity = null;
+    /** Edit records loaded on a "Show bill edits" tap, by utils/dues-history.editKey() (one read per record). */
+    static historyEdits = new Map();
+    /** 'edits' | 'older' while that tap is loading. */
+    static historyBusy = '';
+
+    static setPartyView(view) {
+        this.partyView = view === 'history' ? 'history' : 'bills';
+        this.renderDue();
+    }
+
+    /** What the history lines are built from: the bills and deleted bills on the phone, and the edits loaded. */
+    static historySource() {
+        const voided = (collKey) => (typeof FirebaseService.voidedBills === 'function' ? FirebaseService.voidedBills(collKey) : []) || [];
+        return {
+            bills: { purchase: AppState.purchaseHistory || [], retail: AppState.retailSalesHistory || [], wholesale: AppState.salesHistory || [] },
+            voided: { purchase: voided('purchases'), retail: voided('retailSales'), wholesale: voided('wholesaleSales') },
+            edits: this.historyEdits,
+            wholesale: this.seesWholesale()
+        };
+    }
+
+    /** "Showing from {date}" while older bills are not loaded ('' with all history). */
+    static historySince() {
+        return isFullHistoryLoaded() ? '' : formatWindowDate(historyLoadedFrom());
+    }
+
+    /**
+     * A person's History (DUE-HIST): every change to their dues on the list, newest first, from the bills already on
+     * the phone. Load older shows while the loaded bills don't reach back to their oldest open due (or, with nothing
+     * open and nothing found, while older bills exist); Show bill edits reads their edited bills' edit records.
+     */
+    static renderPersonHistory(container, filter) {
+        const src = this.historySource();
+        const key = this.partyFilter.key;
+        const events = duesHistory({ ...src, list: filter, party: key }).filter(e => matchesDuesFilter(e, 'all'));
+        const oldest = oldestOpenDue(src.bills, filter, key, src.wholesale);
+        const older = oldest !== null ? needsHistoryFrom(oldest) : (!events.length && !isFullHistoryLoaded());
+        const edits = editsToLoad({ ...src, list: filter, party: key }).items.length;
+        container.hidden = false;
+        const toggle = document.getElementById('dueBillsToggle');
+        if (toggle) toggle.setAttribute('aria-expanded', 'true');
+        const body = events.length
+            ? `<div class="panel dues-hist" role="tabpanel" aria-labelledby="duePartyTab-history">${duesHistoryRowsHtml(events)}</div>`
+            : emptyState({ icon: 'history', title: t('ui.dues_hist.empty') });
+        container.innerHTML = body + historyFootHtml({ older, since: this.historySince(), edits, busy: this.historyBusy });
+    }
+
+    /** The Activity button's state (pressed while Activity is shown). */
+    static syncActivityButton() {
+        const btn = document.getElementById('dueActivityBtn');
+        if (btn) btn.setAttribute('aria-pressed', String(!!this.activity));
+        const sort = document.getElementById('dueSort');
+        if (sort) sort.hidden = !!this.activity;
+    }
+
+    /** The Activity button: shows Activity (Today, All) or goes back to the dues. */
+    static toggleActivity() {
+        if (this.activity) return this.closeActivity();
+        return this.openActivity({});
+    }
+
+    /**
+     * Opens Dues › Activity (D-125) on a list, a period and a filter: Today's Dues today rows open it on Today with
+     * Received (Collected, Sales), Paid (Paid off, Purchases) or New due (New to collect / New to pay).
+     * @param {{list?: string, range?: string, filter?: string}} opts
+     */
+    static openActivity({ list = null, range = 'today', filter = 'all' } = {}) {
+        this.partyFilter = null;
+        this.partyView = 'bills';
+        this.activity = {
+            range: DUES_HISTORY_RANGES.includes(range) ? range : 'today',
+            filter: DUES_HISTORY_FILTERS.includes(filter) ? filter : 'all'
+        };
+        this.filterDue(list && DUE_FILTERS.includes(list) ? list : this.dueFilter(), { once: true });
+        return true;
+    }
+
+    static closeActivity() {
+        this.activity = null;
+        this.renderDue();
+        return true;
+    }
+
+    static setActivityRange(range) {
+        if (!this.activity) return;
+        this.activity.range = DUES_HISTORY_RANGES.includes(range) ? range : 'today';
+        this.renderDue();
+    }
+
+    static setActivityFilter(filter) {
+        if (!this.activity) return;
+        this.activity.filter = DUES_HISTORY_FILTERS.includes(filter) ? filter : 'all';
+        this.renderDue();
+    }
+
+    /** The lines Activity shows on the list: the period's, of its filter, and what they add up to. */
+    static activityLines(filter = this.dueFilter(), now = new Date()) {
+        const a = this.activity || { range: 'today', filter: 'all' };
+        const range = resolveHistoryRange(a.range, now);
+        const src = this.historySource();
+        // Today's cash-session legs of bills not loaded count as Today's T13 / T14 do
+        const sessions = a.range === 'today' && typeof window !== 'undefined' && typeof window.app?.day?.sessionsOn === 'function'
+            ? window.app.day.sessionsOn(todayLocalISO()) || [] : [];
+        const all = duesHistory({ ...src, sessions, list: filter, from: range.from, to: range.to, hiddenWholesale: true });
+        const lines = all.filter(e => matchesDuesFilter(e, a.filter));
+        return { range, lines, total: duesHistoryTotal(lines, a.filter), src };
+    }
+
+    /** Dues › Activity: the head (period, filter, total) in place of the dues hero, the lines in place of the bills. */
+    static renderActivity(container, filter) {
+        const aging = document.getElementById('dueAging');
+        const a = this.activity;
+        const { range, lines, total, src } = this.activityLines(filter);
+        if (aging) aging.innerHTML = activityHeadHtml({ range: a.range, filter: a.filter, list: filter, count: lines.length, total });
+        const older = range.from !== null && needsHistoryFrom(range.from);
+        const edits = a.filter === 'all' || a.filter === 'edited'
+            ? editsToLoad({ ...src, list: filter, from: range.from ?? -Infinity }).items.length : 0;
+        container.hidden = false;
+        const body = lines.length
+            ? `<div class="panel dues-hist dues-activity-list">${duesHistoryRowsHtml(lines, { activity: true })}</div>`
+            : emptyState({ icon: 'history', title: t(a.range === 'today' ? 'ui.dues_hist.nothing_today' : 'ui.dues_hist.nothing_period') });
+        container.innerHTML = body + historyFootHtml({ older, since: older ? this.historySince() : '', edits, busy: this.historyBusy });
+        const search = document.getElementById('outstandingSearchInput');
+        if (lines.length && search?.value.trim()) this.searchOutstanding();
+    }
+
+    /** An Activity line's person button: Dues on that person, their History. */
+    static openPersonFromActivity(list, name) {
+        this.showParty(list === 'purchase' ? 'purchase' : this.dueFilter() === 'purchase' ? 'sale' : this.dueFilter(), name, { view: 'history' });
+        document.getElementById('dueAging')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    }
+
+    /** Load older: the person's oldest open due (or a few months more), or Activity's period, by the existing history loading. */
+    static async loadHistoryOlder() {
+        if (this.historyBusy) return false;
+        let target = null;
+        if (this.activity) {
+            target = resolveHistoryRange(this.activity.range, new Date()).from;
+        } else if (this.partyFilter) {
+            const src = this.historySource();
+            target = oldestOpenDue(src.bills, this.dueFilter(), this.partyFilter.key, src.wholesale);
+        }
+        this.historyBusy = 'older';
+        this.renderDue();
+        let ok = true;
+        try {
+            if (target !== null) ok = await ensureHistoryFrom(target);
+            else await loadOlderHistory(3);
+        } catch (err) {
+            console.warn('Dues history: older bills not loaded:', err?.message || err);
+            ok = false;
+        }
+        this.historyBusy = '';
+        this.renderDue();
+        if (!ok) UIManager.showToast(t('msg.dues_hist.older_failed'));
+        return ok;
+    }
+
+    /**
+     * Show bill edits: reads the edit records of the edited bills the History (or Activity's period) shows, once each
+     * (FirebaseService.loadBillEdits, the bill details' own loader); their due changes and merges become lines.
+     */
+    static async loadHistoryEdits() {
+        if (this.historyBusy) return false;
+        const src = this.historySource();
+        const filter = this.dueFilter();
+        const opts = this.activity
+            ? { from: resolveHistoryRange(this.activity.range, new Date()).from ?? -Infinity }
+            : { party: this.partyFilter?.key ?? null };
+        const { items } = editsToLoad({ ...src, list: filter, ...opts });
+        if (!items.length) return true;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            UIManager.showToast(t('msg.dues_hist.edits_failed'));
+            return false;
+        }
+        this.historyBusy = 'edits';
+        this.renderDue();
+        let ok = true;
+        for (const item of items) {
+            try {
+                const records = await FirebaseService.loadBillEdits(COLLECTION_BY_TYPE[item.billType], item.bill);
+                this.historyEdits.set(item.key, records || []);
+            } catch (err) {
+                console.warn('Dues history: bill edits not loaded:', err?.message || err);
+                ok = false;
+                break;
+            }
+        }
+        this.historyBusy = '';
+        this.renderDue();
+        if (!ok) UIManager.showToast(t('msg.dues_hist.edits_failed'));
+        return ok;
     }
 
     static renderPartyFilterNote() {
