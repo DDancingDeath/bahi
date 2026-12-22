@@ -1171,7 +1171,7 @@ const BillingManager = {
             PurchaseManager.renderBill();
             PurchaseManager.renderWeights();
             put('customerName', draft.customerName);
-            if (exact || draft.customerName || draft.customerContact) restorePartyPhone('customerName', draft.customerContact);
+            if (exact || draft.customerName || draft.customerContact) restorePartyPhone('customerName', draft.customerContact, { editing: exact });
             put('manualLaborCharges', draft.laborCharges, '0');
             put('billComments', draft.comments);
             setPrintComments('billPrintComments', draft.printComments);
@@ -1182,7 +1182,7 @@ const BillingManager = {
             RetailSaleManager.renderSalesBill();
             RetailSaleManager.renderSaleWeights();
             put('saleCustomerName', draft.customerName);
-            if (exact || draft.customerName || draft.customerContact) restorePartyPhone('saleCustomerName', draft.customerContact);
+            if (exact || draft.customerName || draft.customerContact) restorePartyPhone('saleCustomerName', draft.customerContact, { editing: exact });
             put('saleComments', draft.comments);
             setPrintComments('salePrintComments', draft.printComments);
         }
@@ -1879,7 +1879,7 @@ const BillingManager = {
                 }
                 
                 put('purchase', 'customerName', purchaseData.customerName);
-                if (exactMode === 'purchase' || purchaseData.customerName || purchaseData.customerContact) restorePartyPhone('customerName', purchaseData.customerContact);
+                if (exactMode === 'purchase' || purchaseData.customerName || purchaseData.customerContact) restorePartyPhone('customerName', purchaseData.customerContact, { editing: exactMode === 'purchase' });
                 put('purchase', 'manualLaborCharges', purchaseData.laborCharges, '0');
                 put('purchase', 'billComments', purchaseData.comments);
                 setPrintComments('billPrintComments', purchaseData.printComments);
@@ -1917,7 +1917,7 @@ const BillingManager = {
                 }
                 
                 put('sale', 'saleCustomerName', saleData.customerName);
-                if (exactMode === 'sale' || saleData.customerName || saleData.customerContact) restorePartyPhone('saleCustomerName', saleData.customerContact);
+                if (exactMode === 'sale' || saleData.customerName || saleData.customerContact) restorePartyPhone('saleCustomerName', saleData.customerContact, { editing: exactMode === 'sale' });
                 put('sale', 'saleComments', saleData.comments);
                 setPrintComments('salePrintComments', saleData.printComments);
                 
@@ -2089,7 +2089,7 @@ const BillingManager = {
             PurchaseManager.setWeights([]);
             
             if (bill.customerName) document.getElementById('customerName').value = bill.customerName;
-            setPartyPhone('customerPhone', billContactText(bill));
+            setPartyPhone('customerPhone', billContactText(bill), { editing: true });
             if (bill.comments) document.getElementById('billComments').value = bill.comments;
             setPrintComments('billPrintComments', bill.printComments);
             // Labour and payment as BILL-PAY reads them (every stored shape), so an edit that
@@ -2133,7 +2133,7 @@ const BillingManager = {
             RetailSaleManager.setSaleWeights([]);
             
             if (bill.customerName) document.getElementById('saleCustomerName').value = bill.customerName;
-            setPartyPhone('saleCustomerPhone', billContactText(bill));
+            setPartyPhone('saleCustomerPhone', billContactText(bill), { editing: true });
             if (bill.comments) document.getElementById('saleComments').value = bill.comments;
             setPrintComments('salePrintComments', bill.printComments);
             

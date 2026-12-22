@@ -30,6 +30,20 @@ While a bill is being typed:
   type a known name and the box is empty, the number (or UPI ID) of that party's latest bill on this
   phone fills it; what you typed or picked is never replaced. Saved on the bill (not printed); the
   WhatsApp chat and the caption use it. Editing a bill, drafts and the auto-save keep it.
+- **Send on WhatsApp** and **Save to contacts**: two ticks on one line under the Phone box.
+  **Send on WhatsApp** shows only while the box holds a 10-digit mobile number (never a UPI ID); a new
+  bill starts with the last choice made on this phone (off the first time); a bill opened to edit starts
+  with it off. Ticked, after **Save** or
+  **Save and print** (once the printing is done or skipped) the saved bill's picture and caption open in
+  that number's WhatsApp chat. You still tap **Send** in WhatsApp: no app can send a WhatsApp message by
+  itself. Without WhatsApp, the phone's share sheet opens as for the WhatsApp button. In a browser, a share must follow a tap closely: after a slow save or
+  print the app says to tap WhatsApp on the saved bill instead. Never for a draft
+  or a save that failed; a bill saved on this phone only (offline) is sent too. **Save to contacts**
+  (Android app only, for roles with Phone contacts on) shows for a mobile number that isn't in the phone's
+  contacts; without the Contacts permission the app can't look, so it shows, and the phone asks for the
+  permission only when you save with it ticked. It starts off on every bill. Ticked, the save adds the
+  bill's name and the number to the phone's contacts (skipped if the number is there by then); if that
+  fails or the permission is refused, a short message says so and the bill stays saved.
 - **Line amount** (BF-LINE) = kg × rate, rounded to the rupee.
 - **Bill total** (BF-TOTAL) = the sum of the lines.
 - **Labour** (BF-LAB) = labour rate × heavy packets (above 30 kg by default),

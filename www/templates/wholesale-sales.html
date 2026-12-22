@@ -27,6 +27,16 @@
                 <label for="wholesaleCustomerPhone" data-i18n="ui.billing.phone_label">Phone</label>
                 <input type="text" class="input" id="wholesaleCustomerPhone" enterkeyhint="next" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Mobile number or UPI ID" data-i18n-placeholder="ui.billing.phone_placeholder" aria-describedby="wholesaleCustomerPhoneHint"/>
                 <p class="bill-phone-hint" id="wholesaleCustomerPhoneHint" data-i18n="ui.billing.phone_invalid" hidden>Not a 10-digit mobile number or a UPI ID (name@bank). It is saved as typed.</p>
+                <div class="bill-send-ticks" id="wholesaleCustomerPhoneSendTicks" hidden>
+                    <label class="checkbox-label" hidden title="Opens this number's WhatsApp chat with the bill after saving; you tap Send there" data-i18n-title="ui.billing.send_whatsapp_title">
+                        <input type="checkbox" id="wholesaleCustomerPhoneSendWa" data-send-wa />
+                        <span data-i18n="ui.billing.send_whatsapp">Send on WhatsApp</span>
+                    </label>
+                    <label class="checkbox-label" data-perm="contacts" hidden title="Saves the name and number in this phone's contacts" data-i18n-title="ui.billing.save_contact_title">
+                        <input type="checkbox" id="wholesaleCustomerPhoneSaveContact" data-save-contact />
+                        <span data-i18n="ui.billing.save_contact">Save to contacts</span>
+                    </label>
+                </div>
             </div>
 
             <div class="panel panel-pad bill-line-form" role="group" aria-label="New line" data-i18n-aria-label="ui.billing.new_line">

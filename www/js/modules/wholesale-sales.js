@@ -35,6 +35,7 @@ import { buildDraftShareText } from '../utils/bill-share.js';
 import { billContactText, contactFields, withBillContact } from '../utils/party-contact.js';
 import { partyPhoneText, setPartyPhone } from '../ui/party-phone.js';
 import { shareBill } from '../services/bill-image-share.js';
+import { afterBillSaved, sendChoices } from '../ui/bill-send-ticks.js';
 import { lineItemIdentity, isArchivedItem } from '../utils/item-catalog.js';
 import { billTimeFor, validateBillDay } from '../utils/bill-date.js';
 import { allowBackdatedCash, billDateWho, lockBillDate, pickedBillDay, prepareBillDate, resetBillDate } from '../ui/bill-date-input.js';
@@ -414,7 +415,7 @@ export class WholesaleSalesManager {
         });
         const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
         set('wholesaleCustomerName', bill.customerName || '');
-        setPartyPhone('wholesaleCustomerPhone', billContactText(bill));
+        setPartyPhone('wholesaleCustomerPhone', billContactText(bill), { editing: true });
         set('salesComments', bill.comments || '');
         set('salesExpensesAmount', String(Number(bill.expenses) || 0));
         set('sellQuantity', '');
@@ -693,7 +694,10 @@ export class WholesaleSalesManager {
     }
 
     static async completeSale(options = {}) {
-        return Helpers.runExclusive('wholesale', WHOLESALE_BUTTONS, () => this._completeSale(options));
+        const send = sendChoices('wholesaleCustomerName');
+        const sale = await Helpers.runExclusive('wholesale', WHOLESALE_BUTTONS, () => this._completeSale(options));
+        afterBillSaved(send, sale, 'wholesale').catch(e => console.warn('After-save send failed:', e?.name));
+        return sale;
     }
 
     // Unguarded save; callers must hold the 'wholesale' lock.
@@ -859,6 +863,7 @@ export class WholesaleSalesManager {
         
         let printPromise = null;
         const report = {};
+        const send = sendChoices('wholesaleCustomerName');
         try {
             // Print the exact sale being saved, as soon as its write is issued
             const savedSale = await Helpers.runExclusive('wholesale', WHOLESALE_BUTTONS, () => this._completeSale({
@@ -872,6 +877,8 @@ export class WholesaleSalesManager {
                 printed, report, savedText: this.savedText(savedSale),
                 printedText: FirebaseService.savedOnPhoneOnly(savedSale) ? t(SAVED_ON_PHONE_KEY) : t('msg.common.sale_saved_printed')
             });
+            // D-126: after the printing, the ticked WhatsApp send / Save to contacts
+            afterBillSaved(send, savedSale, 'wholesale').catch(e => console.warn('After-save send failed:', e?.name));
         } catch (error) {
             console.error('Print error:', error);
             UIManager.showToast(t('msg.common.error_2', { value: friendlyError(error) }));

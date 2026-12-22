@@ -54,7 +54,7 @@ setting is missing or invalid.
 | `retailRates` | Rates they can see › Retail (D-079) | खुदरा | on | on | client |
 | `wholesaleRates` | Rates they can see › Wholesale (D-079) | थोक | on | **off** | client |
 | `purchaseRatesChosen`, `retailRatesChosen`, `wholesaleRatesChosen` | (not switches) set when the owner changes that kind's switch for the role; until then Billing and bills show that kind's rates, as before | – | false | false | client |
-| `contacts` | Pick names from phone contacts (Q52 of #111) | फ़ोन के संपर्कों से नाम चुनें | on | on | client (the three 👤 pick-contact buttons on Billing and Wholesale; the phone's contacts never reach the database; the Android app asks for the Contacts permission on the first tap, #495) |
+| `contacts` | Pick names from phone contacts (Q52 of #111) | फ़ोन के संपर्कों से नाम चुनें | on | on | client (the three 👤 pick-contact buttons on Billing and Wholesale and the "Save to contacts" tick under the Phone field, D-126; the phone's contacts never reach the database; the Android app asks for the Contacts permission on the first tap, #495) |
 | `shopSettings` | Change Aadhat settings (labour, bill checks, business name, printed bill) | आढ़त की सेटिंग बदलें | off | – (managers only) | **client + rules** |
 | `historyDays` | History: days back (0 = all) | इतिहास: कितने दिन पीछे तक (0 = सभी) | 0 | 0 | client only (see "Server-side read rules") |
 | `editDays` | Edit/void bills for (days) | बिल बदलने/हटाने के दिन | 2 | 2 | **client + rules** |

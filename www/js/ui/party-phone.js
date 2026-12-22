@@ -11,6 +11,7 @@
 
 import { AppState } from '../utils/state.js';
 import { PHONE_FIELD_OF, lastPartyContact, readContact } from '../utils/party-contact.js';
+import { bindSendTicks, resetSendTicks, syncSendTicks } from './bill-send-ticks.js';
 
 /** Phone field → its name field. */
 const NAME_OF = Object.freeze(Object.fromEntries(Object.entries(PHONE_FIELD_OF).map(([name, phone]) => [phone, name])));
@@ -28,6 +29,7 @@ export function syncPhoneHint(input) {
     if (hint) hint.hidden = !bad;
     if (bad) input.setAttribute('aria-invalid', 'true');
     else input.removeAttribute('aria-invalid');
+    syncSendTicks(input).catch(() => {});
 }
 
 /**
@@ -35,13 +37,16 @@ export function syncPhoneHint(input) {
  * value from then on, never replaced by the auto-fill.
  * @param {string} phoneId
  * @param {*} [value]
+ * @param {{editing?: boolean}} [opts] editing: a saved bill opened to edit (D-126: Send on WhatsApp starts off)
  */
-export function setPartyPhone(phoneId, value = '') {
+export function setPartyPhone(phoneId, value = '', opts = {}) {
     const input = byId(phoneId);
     if (!input) return;
     input.value = String(value ?? '');
     delete input.dataset.auto;
     syncPhoneHint(input);
+    // A new or reopened bill: the D-126 ticks start again
+    resetSendTicks(phoneId, opts).catch(() => {});
 }
 
 /**
@@ -98,9 +103,10 @@ export function partyPhoneTyped(nameId) {
  * its name, so the number never stays from the name that was there before.
  * @param {string} nameId
  * @param {*} value
+ * @param {{editing?: boolean}} [opts] an unsaved edit put back over its bill
  */
-export function restorePartyPhone(nameId, value) {
-    setPartyPhone(PHONE_FIELD_OF[nameId] || '', value);
+export function restorePartyPhone(nameId, value, opts = {}) {
+    setPartyPhone(PHONE_FIELD_OF[nameId] || '', value, opts);
     if (!String(value ?? '').trim()) autoFillPartyPhone(nameId);
 }
 
@@ -108,6 +114,7 @@ export function restorePartyPhone(nameId, value) {
 export function bindPartyPhone() {
     if (bound || typeof document === 'undefined') return;
     bound = true;
+    bindSendTicks();
     document.addEventListener('change', (e) => {
         const el = /** @type {HTMLInputElement} */ (e.target);
         if (!el?.id) return;
@@ -121,5 +128,6 @@ export function bindPartyPhone() {
         delete el.dataset.auto;
         // While typing the hint only goes away; it comes when the field is left (change)
         if (readContact(el.value).valid) syncPhoneHint(el);
+        else syncSendTicks(el).catch(() => {});
     });
 }
