@@ -161,7 +161,7 @@ async function pastMerges(db, plans) {
     reads += Math.max(1, snap.size);
     const keys = new Set(plans.flatMap(p => [p.sa.key, p.sb.key]));
     const ours = snap.docs.map(d => d.data() || {}).filter(e => keys.has(partyNameKey(e.details?.from)) && keys.has(partyNameKey(e.details?.to)));
-    log(`Earlier merges (PARTY_MERGE audit entries): ${snap.size} in all, ${ours.length} between these names`);
+    log(`Earlier merges (PARTY_MERGE audit entries): ${snap.size === 200 ? 'at least 200 (list may be incomplete)' : `${snap.size} in all`}, ${ours.length} between these names`);
     ours.sort((x, y) => (Number(x.timestamp) || 0) - (Number(y.timestamp) || 0)).forEach(e => {
         log(`  ${e.date || '-'}: "${maskName(e.details.from)}" → "${maskName(e.details.to)}", ${Number(e.details.bills) || 0} bills, by ${e.userRole || '?'}`);
     });
