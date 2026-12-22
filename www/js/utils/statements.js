@@ -17,6 +17,7 @@ import { parseAnyBillDate, toLocalISODate } from './dates.js';
 import { periodRange, customRangePreset, expenseCategoryKey } from './business-metrics.js';
 import { billPhone } from './bill-share.js';
 import { isLabourExpense } from './labour.js';
+import { partyDisplayMap } from './dues-history.js';
 
 /**
  * @typedef {{t: ?number, kind: string, billNo: string, party: string, amount: number, cash: number, online: number, due: number, note: string,
@@ -316,6 +317,8 @@ export function partyLedger(src, partyKey, kind, { from = -Infinity, to = Infini
         if (!name && partyOf(b)) name = partyOf(b);
         entries.push(...billEntries(b).map(e => ({ ...e, debit: e.credit, credit: e.debit })));
     });
+    // The name Dues shows for them (their row's spelling, D-125), whichever bill comes first
+    name = partyDisplayMap([...bills, ...crossed]).get(partyKey) || name;
     const rank = (/** @type {string} */ k) => ({ opening: 0, bill: 0, paidAtBill: 1, difference: 2 })[k] ?? 3;
     entries.sort((a, b) => a.t - b.t || rank(a.kind) - rank(b.kind));
     let running = 0;
