@@ -196,9 +196,10 @@ Share, the "Last saved" strip) sends the **receipt picture**, not text
   the biggest plain PNG in its `manifest.webmanifest` (`appIconSrc()` in `utils/app-logo.js`; today
   `icons/icon-512.png`), so another brand built from `config/targets` prints its own icon, never Bahi's. It is
   converted on the phone by the same `makeLogo()` as an uploaded logo (trim, Otsu, block downscale, D-122), once:
-  kept in memory and in localStorage `receiptAppLogo` under the app's package and a conversion version
-  (`appLogoCacheKey()`; bump `APP_LOGO_VERSION` when the icon or `makeLogo()` changes). Nothing is written to
-  Firestore. `PrinterService.ensureAppLogo()` runs when the phone is idle after the first screen and before a
+  kept in memory and in localStorage `receiptAppLogo` under the app's package, a conversion version, the icon's
+  path and a hash of its bytes (`appLogoCacheKey()`): once a session the icon file is read again (a local, cached
+  file) and a changed icon is converted again; bump `APP_LOGO_VERSION` only when `makeLogo()` changes. Nothing is
+  written to Firestore. `PrinterService.ensureAppLogo()` runs when the phone is idle after the first screen and before a
   print, a preview or the WhatsApp picture (waiting at most 2.5 s the first time); `receiptOptions()` then gives
   the drawing the shop's logo, else the app's (`printLogo()`). An uploaded shop logo always wins. Settings ›
   Printed bill › **Print app logo when no shop logo** (दुकान का लोगो न हो तो ऐप का लोगो छापें), on by default,

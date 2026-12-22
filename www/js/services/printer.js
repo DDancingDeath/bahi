@@ -23,7 +23,7 @@ import {
     blockDownscale, ditherFloydSteinberg, greyLevels, isPhotoLike, otsuThreshold, packBits, supersample, thresholdBits, trimBox
 } from '../utils/logo-image.js';
 import { shellMethod } from '../utils/native-shell.js';
-import { appIconSrc, appLogoCacheKey, FALLBACK_APP_ICON, printLogo } from '../utils/app-logo.js';
+import { appIconSrc, appLogoCacheKey, appLogoKeyPrefix, FALLBACK_APP_ICON, printLogo } from '../utils/app-logo.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 
 /** Dots darker than this (average of R,G,B) print black */
@@ -109,14 +109,18 @@ const sharedReceiptNow = () => {
     return sharedReceipt;
 };
 
-/** The app's converted logo (undefined = not read yet, null = none) and the conversion running now. */
+/**
+ * The app's converted logo (undefined = not read yet, null = none), whether it was checked against
+ * the build's icon in this session, and the check / conversion running now.
+ */
 let appLogo;
+let appLogoChecked = false;
 let appLogoBuilding = null;
 
 /**
- * The running build's own icon (its manifest's biggest plain PNG, so each brand prints its own),
- * read as a bitmap; null where the browser cannot (no fetch / createImageBitmap).
- * @returns {Promise<?ImageBitmap>}
+ * The running build's own icon file (its manifest's biggest plain PNG, so each brand prints its
+ * own; from the service worker's cache offline); null where the browser cannot read it as a picture.
+ * @returns {Promise<?{src: string, bytes: Uint8Array, decode: () => Promise<ImageBitmap>}>}
  */
 async function loadAppIcon() {
     if (typeof fetch !== 'function' || typeof createImageBitmap !== 'function') return null;
@@ -132,9 +136,11 @@ async function loadAppIcon() {
             src = null;
         }
     }
-    const res = await fetch(src || new URL(FALLBACK_APP_ICON, document.baseURI).href);
+    src = src || new URL(FALLBACK_APP_ICON, document.baseURI).href;
+    const res = await fetch(src);
     if (!res.ok) return null;
-    return createImageBitmap(await res.blob());
+    const blob = await res.blob();
+    return { src, bytes: new Uint8Array(await blob.arrayBuffer()), decode: () => createImageBitmap(blob) };
 }
 
 /** The status details' last print and Nearby devices rows. */
@@ -455,38 +461,49 @@ const PrinterService = {
         return this.settings().appLogo;
     },
 
-    /** The app's logo as converted earlier on this phone (memory, else localStorage), or null. */
+    /** The app's logo kept on this phone (memory, else localStorage; this app's only), or null. */
     appLogoNow() {
-        if (appLogo === undefined) {
-            try {
-                const kept = JSON.parse(localStorage.getItem(APP_LOGO_KEY));
-                appLogo = kept?.key === appLogoCacheKey(APP_IDENTITY) ? normalizeLogo(kept.logo) : null;
-            } catch {
-                appLogo = null;
-            }
-        }
+        if (appLogo === undefined) appLogo = this._keptAppLogo()?.logo || null;
         return appLogo;
     },
 
+    /** @returns {?{key: string, logo: {width: number, height: number, bits: string}}} */
+    _keptAppLogo() {
+        try {
+            const kept = JSON.parse(localStorage.getItem(APP_LOGO_KEY));
+            const logo = normalizeLogo(kept?.logo);
+            return logo && String(kept.key).startsWith(appLogoKeyPrefix(APP_IDENTITY)) ? { key: kept.key, logo } : null;
+        } catch {
+            return null;
+        }
+    },
+
     /**
-     * Converts the build's own icon into a slip logo once (makeLogo: trim, Otsu, block downscale)
-     * and keeps it in memory and on this phone; nothing is written to Firestore. Waits at most
-     * APP_LOGO_WAIT_MS; a slow first conversion is used by the next slip.
+     * Makes the build's own icon a slip logo (makeLogo: trim, Otsu, block downscale) and keeps it in
+     * memory and on this phone; nothing is written to Firestore. Once a session the icon file is read
+     * (a local, cached file) and compared with the kept copy's key; it is converted again only when
+     * the icon changed. Waits at most APP_LOGO_WAIT_MS; a slow first conversion serves the next slip.
      * @param {{loadIcon?: () => Promise<*>, wait?: number}} [options] loadIcon: tests
      * @returns {Promise<?{width: number, height: number, bits: string}>}
      */
     async ensureAppLogo({ loadIcon = loadAppIcon, wait = APP_LOGO_WAIT_MS } = {}) {
         if (!this.appLogoOn() || this.receipt().logo) return null;
-        const kept = this.appLogoNow();
-        if (kept) return kept;
+        if (appLogoChecked && this.appLogoNow()) return this.appLogoNow();
         if (!appLogoBuilding) {
             appLogoBuilding = Promise.resolve()
                 .then(() => loadIcon())
-                .then((image) => {
-                    const logo = image ? this.makeLogo(image) : null;
+                .then(async (icon) => {
+                    if (!icon) return null;
+                    const key = appLogoCacheKey(APP_IDENTITY, icon.src, icon.bytes);
+                    const kept = this._keptAppLogo();
+                    let logo = kept?.key === key ? kept.logo : null;
+                    if (!logo) {
+                        logo = this.makeLogo(await icon.decode());
+                        if (logo) safeSetItem(APP_LOGO_KEY, JSON.stringify({ key, logo }));
+                    }
                     if (logo) {
                         appLogo = logo;
-                        safeSetItem(APP_LOGO_KEY, JSON.stringify({ key: appLogoCacheKey(APP_IDENTITY), logo }));
+                        appLogoChecked = true;
                     }
                     return logo;
                 })
@@ -508,6 +525,7 @@ const PrinterService = {
     /** Tests: forget the app's converted logo in memory. */
     _resetAppLogo() {
         appLogo = undefined;
+        appLogoChecked = false;
         appLogoBuilding = null;
     },
 

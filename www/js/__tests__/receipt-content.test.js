@@ -16,7 +16,7 @@ import { encodeQr, QR_MAX_BYTES } from '../utils/qr-code.js';
 import { billQrText, receiptPayable } from '../utils/bill-share.js';
 import { dottedRuleDots } from '../utils/receipt-layout.js';
 import { billTotal } from '../utils/money.js';
-import { appIconSrc, appLogoCacheKey, printLogo } from '../utils/app-logo.js';
+import { appIconSrc, appLogoCacheKey, bytesHash, printLogo } from '../utils/app-logo.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import {
     effectiveReceipt, hasOwnReceipt, LOGO_BITS_MAX, logoSize, normalizeLogo, normalizeReceiptOptions, normalizeSharedReceipt,
@@ -638,7 +638,8 @@ describe('logo', () => {
 
 describe('app logo when the shop has none (D-124)', () => {
     const shopLogo = { width: 8, height: 1, bits: btoa('\xFF') };
-    const icon = { naturalWidth: 512, naturalHeight: 512 };
+    const image = { naturalWidth: 512, naturalHeight: 512 };
+    const iconFile = (bytes = [1, 2, 3]) => ({ src: '/icons/icon-512.png', bytes: new Uint8Array(bytes), decode: jest.fn(async () => image) });
 
     beforeEach(() => {
         PrinterService._resetAppLogo();
@@ -647,7 +648,7 @@ describe('app logo when the shop has none (D-124)', () => {
     afterEach(() => PrinterService._resetAppLogo());
 
     test('no shop logo: the app icon, converted by makeLogo, prints in the uploaded logo\'s place', async () => {
-        const loadIcon = jest.fn(async () => icon);
+        const loadIcon = jest.fn(async () => iconFile());
         expect(PrinterService.receiptOptions().logo).toBeNull();
         const logo = await PrinterService.ensureAppLogo({ loadIcon });
         expect(logo).toMatchObject({ width: 120, height: 120 });
@@ -660,8 +661,9 @@ describe('app logo when the shop has none (D-124)', () => {
         expect(drawImage.mock.calls[0].slice(1)).toEqual([132, 16, 120, 120]);
     });
 
-    test('the conversion is done once: kept in memory and on this phone, never in Firestore', async () => {
-        const loadIcon = jest.fn(async () => icon);
+    test('the conversion is done once: kept in memory and on this phone, never in Firestore; a new icon is converted again', async () => {
+        const file = iconFile();
+        const loadIcon = jest.fn(async () => file);
         const make = jest.spyOn(PrinterService, 'makeLogo');
         const save = jest.spyOn(FirebaseService, 'saveReceiptSettings');
         const [a, b] = await Promise.all([PrinterService.ensureAppLogo({ loadIcon }), PrinterService.ensureAppLogo({ loadIcon })]);
@@ -669,13 +671,22 @@ describe('app logo when the shop has none (D-124)', () => {
         await PrinterService.ensureAppLogo({ loadIcon });
         expect(loadIcon).toHaveBeenCalledTimes(1);
         expect(make).toHaveBeenCalledTimes(1);
-        // after a restart it is read back from this phone, not converted again
+        expect(JSON.parse(localStorage.getItem('receiptAppLogo')).key).toBe(appLogoCacheKey(APP_IDENTITY, '/icons/icon-512.png', [1, 2, 3]));
+        // after a restart it is on the phone at once; the icon file is read to check it, not converted again
         PrinterService._resetAppLogo();
+        expect(PrinterService.appLogoNow()).toEqual(a);
         expect(await PrinterService.ensureAppLogo({ loadIcon })).toEqual(a);
-        expect(loadIcon).toHaveBeenCalledTimes(1);
-        expect(JSON.parse(localStorage.getItem('receiptAppLogo')).key).toBe(appLogoCacheKey(APP_IDENTITY));
+        expect(file.decode).toHaveBeenCalledTimes(1);
+        expect(make).toHaveBeenCalledTimes(1);
+        // a release with a new icon under the same name: converted again
+        PrinterService._resetAppLogo();
+        const changed = iconFile([1, 2, 4]);
+        await PrinterService.ensureAppLogo({ loadIcon: async () => changed });
+        expect(changed.decode).toHaveBeenCalledTimes(1);
+        expect(make).toHaveBeenCalledTimes(2);
+        expect(bytesHash([1, 2, 3])).not.toBe(bytesHash([1, 2, 4]));
         // another brand's (or an older conversion's) copy is not used
-        localStorage.setItem('receiptAppLogo', JSON.stringify({ key: 'com.other|v1', logo: a }));
+        localStorage.setItem('receiptAppLogo', JSON.stringify({ key: 'com.other|v1|/icons/icon-512.png|00000000', logo: a }));
         PrinterService._resetAppLogo();
         expect(PrinterService.appLogoNow()).toBeNull();
         expect(save).not.toHaveBeenCalled();
@@ -683,7 +694,7 @@ describe('app logo when the shop has none (D-124)', () => {
     });
 
     test('not used when the switch is off on this phone, or when the shop has a logo', async () => {
-        const loadIcon = jest.fn(async () => icon);
+        const loadIcon = jest.fn(async () => iconFile());
         AppState.printerSettings = { enabled: false, appLogo: false };
         expect(await PrinterService.ensureAppLogo({ loadIcon })).toBeNull();
         expect(PrinterService.receiptOptions().logo).toBeNull();
@@ -721,7 +732,7 @@ describe('app logo when the shop has none (D-124)', () => {
         ] };
         expect(appIconSrc(other)).toBe('brand/big.png');
         expect(appIconSrc({})).toBeNull();
-        expect(appLogoCacheKey({ androidPackage: 'com.happa' })).not.toBe(appLogoCacheKey({ androidPackage: 'com.other' }));
+        expect(appLogoCacheKey({ androidPackage: 'com.happa' }, 'a.png', [1])).not.toBe(appLogoCacheKey({ androidPackage: 'com.other' }, 'a.png', [1]));
 
         // the default loader reads the page's manifest, then that icon (no Firestore)
         document.head.innerHTML = '<link rel="manifest" href="/other/manifest.webmanifest">';
@@ -730,7 +741,7 @@ describe('app logo when the shop has none (D-124)', () => {
             urls.push(new URL(url).pathname);
             return url.endsWith('.webmanifest')
                 ? { ok: true, json: async () => other }
-                : { ok: true, blob: async () => new Blob(['png']) };
+                : { ok: true, blob: async () => ({ arrayBuffer: async () => new Uint8Array([9, 9]).buffer }) };
         });
         global.createImageBitmap = jest.fn(async () => ({ width: 512, height: 512 }));
         try {

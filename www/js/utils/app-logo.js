@@ -7,9 +7,7 @@
  * @module utils/app-logo
  */
 
-/**
- * Bump when makeLogo() or the bundled icons change, so phones convert the icon again.
- */
+/** Bump when makeLogo() changes, so phones convert the icon again (a changed icon is noticed by itself). */
 export const APP_LOGO_VERSION = 1;
 
 /** The icon used when the manifest cannot be read: the build's own 512 px icon. */
@@ -42,13 +40,38 @@ export function appIconSrc(manifest) {
 }
 
 /**
- * Key of the converted logo kept on this phone: the app (its Android package, one per brand) and
- * the conversion version, so a phone never shows another brand's or an old conversion.
+ * FNV-1a hash of the icon file's bytes: a new icon under the same name gets a new key.
+ * @param {ArrayLike<number>} bytes
+ * @returns {string} 8 hex digits
+ */
+export function bytesHash(bytes) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < bytes.length; i++) {
+        h ^= bytes[i];
+        h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * Start of every key this app keeps its converted logo under: the app (its Android package, one
+ * per brand) and the conversion version, so a phone never shows another brand's or an old conversion.
  * @param {{androidPackage?: string, projectId?: string}} identity APP_IDENTITY
  * @returns {string}
  */
-export function appLogoCacheKey(identity) {
-    return `${identity?.androidPackage || identity?.projectId || 'app'}|v${APP_LOGO_VERSION}`;
+export function appLogoKeyPrefix(identity) {
+    return `${identity?.androidPackage || identity?.projectId || 'app'}|v${APP_LOGO_VERSION}|`;
+}
+
+/**
+ * Key of the converted logo kept on this phone: the prefix, the icon's path and its bytes' hash.
+ * @param {{androidPackage?: string, projectId?: string}} identity
+ * @param {string} src the icon's URL
+ * @param {ArrayLike<number>} bytes the icon file
+ * @returns {string}
+ */
+export function appLogoCacheKey(identity, src, bytes) {
+    return `${appLogoKeyPrefix(identity)}${src}|${bytesHash(bytes)}`;
 }
 
 /**
