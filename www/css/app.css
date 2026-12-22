@@ -5941,6 +5941,25 @@ label {
   font-size: var(--fs-sm);
 }
 
+/* D-126: Send on WhatsApp | Save to contacts, one line under the Phone field (wraps only when narrow) */
+.bill-send-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  margin-top: var(--sp-1);
+}
+
+.bill-send-ticks[hidden],
+.bill-send-ticks > .checkbox-label[hidden] {
+  display: none;
+}
+
+.bill-send-ticks > .checkbox-label {
+  margin: 0;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+
 /* Item | Rate and Weight | 📷 | Add; a hidden tool button leaves its room to the fields */
 .bill-entry-row {
   display: flex;

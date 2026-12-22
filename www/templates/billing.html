@@ -52,6 +52,16 @@
                 <label for="customerPhone" data-i18n="ui.billing.phone_label">Phone</label>
                 <input type="text" class="input" id="customerPhone" enterkeyhint="next" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Mobile number or UPI ID" data-i18n-placeholder="ui.billing.phone_placeholder" aria-describedby="customerPhoneHint"/>
                 <p class="bill-phone-hint" id="customerPhoneHint" data-i18n="ui.billing.phone_invalid" hidden>Not a 10-digit mobile number or a UPI ID (name@bank). It is saved as typed.</p>
+                <div class="bill-send-ticks" id="customerPhoneSendTicks" hidden>
+                    <label class="checkbox-label" hidden title="Opens this number's WhatsApp chat with the bill after saving; you tap Send there" data-i18n-title="ui.billing.send_whatsapp_title">
+                        <input type="checkbox" id="customerPhoneSendWa" data-send-wa />
+                        <span data-i18n="ui.billing.send_whatsapp">Send on WhatsApp</span>
+                    </label>
+                    <label class="checkbox-label" data-perm="contacts" hidden title="Saves the name and number in this phone's contacts" data-i18n-title="ui.billing.save_contact_title">
+                        <input type="checkbox" id="customerPhoneSaveContact" data-save-contact />
+                        <span data-i18n="ui.billing.save_contact">Save to contacts</span>
+                    </label>
+                </div>
             </div>
         </div>
         <div class="voice-strip" hidden>
@@ -259,6 +269,16 @@
                 <label for="saleCustomerPhone" data-i18n="ui.billing.phone_label">Phone</label>
                 <input type="text" class="input" id="saleCustomerPhone" enterkeyhint="next" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Mobile number or UPI ID" data-i18n-placeholder="ui.billing.phone_placeholder" aria-describedby="saleCustomerPhoneHint"/>
                 <p class="bill-phone-hint" id="saleCustomerPhoneHint" data-i18n="ui.billing.phone_invalid" hidden>Not a 10-digit mobile number or a UPI ID (name@bank). It is saved as typed.</p>
+                <div class="bill-send-ticks" id="saleCustomerPhoneSendTicks" hidden>
+                    <label class="checkbox-label" hidden title="Opens this number's WhatsApp chat with the bill after saving; you tap Send there" data-i18n-title="ui.billing.send_whatsapp_title">
+                        <input type="checkbox" id="saleCustomerPhoneSendWa" data-send-wa />
+                        <span data-i18n="ui.billing.send_whatsapp">Send on WhatsApp</span>
+                    </label>
+                    <label class="checkbox-label" data-perm="contacts" hidden title="Saves the name and number in this phone's contacts" data-i18n-title="ui.billing.save_contact_title">
+                        <input type="checkbox" id="saleCustomerPhoneSaveContact" data-save-contact />
+                        <span data-i18n="ui.billing.save_contact">Save to contacts</span>
+                    </label>
+                </div>
             </div>
         </div>
         <div class="voice-strip" hidden>

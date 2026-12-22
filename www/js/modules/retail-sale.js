@@ -32,6 +32,7 @@ import { buildDraftShareText } from '../utils/bill-share.js';
 import { contactFields } from '../utils/party-contact.js';
 import { partyPhoneText, setPartyPhone } from '../ui/party-phone.js';
 import { shareBill } from '../services/bill-image-share.js';
+import { afterBillSaved, sendChoices } from '../ui/bill-send-ticks.js';
 import { lineItemIdentity, isArchivedItem } from '../utils/item-catalog.js';
 import { billTimeFor, validateBillDay } from '../utils/bill-date.js';
 import { allowBackdatedCash, billDateWho, lockBillDate, pickedBillDay, resetBillDate } from '../ui/bill-date-input.js';
@@ -530,7 +531,10 @@ const RetailSaleManager = {
      * @returns {Promise<Object|undefined>} The saved sale
      */
     async completeSale(options = {}) {
-        return Helpers.runExclusive('retail', RETAIL_BUTTONS, () => this._completeSale(options));
+        const send = sendChoices('saleCustomerName');
+        const sale = await Helpers.runExclusive('retail', RETAIL_BUTTONS, () => this._completeSale(options));
+        afterBillSaved(send, sale, 'retail').catch(e => console.warn('After-save send failed:', e?.name));
+        return sale;
     },
 
     /**
@@ -856,6 +860,7 @@ const RetailSaleManager = {
         let printPromise = null;
         const report = {};
         const editing = this.billingManager?.editingBillIndex !== undefined;
+        const send = sendChoices('saleCustomerName');
         try {
             const savedSale = await Helpers.runExclusive('retail', RETAIL_BUTTONS, () => this._completeSale({
                 onWriteIssued: (sale) => { printPromise = PrinterService.printBill(sale, report); }
@@ -871,6 +876,8 @@ const RetailSaleManager = {
                 printed, report, savedText: editing ? t('msg.billing.sale_updated_successfully') : this.savedText(savedSale),
                 printedText: FirebaseService.savedOnPhoneOnly(savedSale) ? t(SAVED_ON_PHONE_KEY) : t('msg.common.sale_saved_printed')
             });
+            // D-126: after the printing, the ticked WhatsApp send / Save to contacts
+            afterBillSaved(send, savedSale, 'retail').catch(e => console.warn('After-save send failed:', e?.name));
         } catch (error) {
             console.error('Print sale error:', error);
             UIManager.showToast(saveFailedText(error, t('msg.common.error_2', { value: friendlyError(error) })), 'error');

@@ -3,7 +3,7 @@
  * Provides offline functionality and caching
  */
 
-const CACHE_NAME = 'happa-v916';
+const CACHE_NAME = 'happa-v917';
 // Generated/verified by scripts/check-sw-assets.js (npm run check:sw).
 // Every entry must exist: a 404 here used to make the whole precache fail.
 const STATIC_ASSETS = [
@@ -117,6 +117,7 @@ const STATIC_ASSETS = [
     '/js/rentals/rentals.js',
     '/js/services/audit.js',
     '/js/services/bill-image-share.js',
+    '/js/services/phone-contacts.js',
     '/js/services/statement-share.js',
     '/js/services/app-check.js',
     '/js/services/payment-intents.js',
@@ -143,6 +144,7 @@ const STATIC_ASSETS = [
     '/js/ui/dues-history-view.js',
     '/js/ui/party-suggest.js',
     '/js/ui/party-phone.js',
+    '/js/ui/bill-send-ticks.js',
     '/js/ui/pending-line.js',
     '/js/ui/rate-check.js',
     '/js/ui/rate-access.js',
@@ -221,6 +223,7 @@ const STATIC_ASSETS = [
     '/js/utils/clock-skew.js',
     '/js/utils/constants.js',
     '/js/utils/contact-picker.js',
+    '/js/utils/bill-send.js',
     '/js/utils/data-export.js',
     '/js/utils/backup-verify.js',
     '/js/utils/data-freshness.js',
