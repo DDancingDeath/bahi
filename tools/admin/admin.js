@@ -166,27 +166,34 @@ async function renameAll(db, { items, fromKey, toName, reason, merge }) {
         const chunk = items.slice(start, start + MERGE_CHUNK);
         const refs = chunk.map(x => db.collection(x.collKey).doc(String(x.id)));
         const auditRef = db.collection('auditLogs').doc();
-        const done = await db.runTransaction(async tx => {
-            const snaps = await Promise.all(refs.map(r => tx.get(r)));
-            const out = [];
-            snaps.forEach((snap, i) => {
-                const fresh = snap.exists ? snap.data() || {} : null;
-                const w = renameWrites(fresh, { fromKey, toName, reason, clientVersion: CLIENT_VERSION, at: FieldValue.serverTimestamp() });
-                if (!w) return;
-                tx.update(refs[i], w.fields);
-                tx.set(refs[i].collection('edits').doc(w.editId), w.edit);
-                out.push({ collKey: chunk[i].collKey, id: String(chunk[i].id), before: fresh });
+        let done;
+        try {
+            done = await db.runTransaction(async tx => {
+                const snaps = await Promise.all(refs.map(r => tx.get(r)));
+                const out = [];
+                snaps.forEach((snap, i) => {
+                    const fresh = snap.exists ? snap.data() || {} : null;
+                    const w = renameWrites(fresh, { fromKey, toName, reason, clientVersion: CLIENT_VERSION, at: FieldValue.serverTimestamp() });
+                    if (!w) return;
+                    tx.update(refs[i], w.fields);
+                    tx.set(refs[i].collection('edits').doc(w.editId), w.edit);
+                    out.push({ collKey: chunk[i].collKey, id: String(chunk[i].id), before: fresh });
+                });
+                if (out.length) {
+                    tx.set(auditRef, { ...auditEntry(merge, out.map(x => x.id), Date.now()), serverTime: FieldValue.serverTimestamp() });
+                }
+                return out;
             });
-            if (out.length) {
-                tx.set(auditRef, { ...auditEntry(merge, out.map(x => x.id), Date.now()), serverTime: FieldValue.serverTimestamp() });
-            }
-            return out;
-        });
+        } catch (error) {
+            // As the app: the first chunk that fails stops the rest; what was renamed still gets its marks and notice
+            log(`  chunk ${start / MERGE_CHUNK + 1}: FAILED (${error?.code || error?.message || error})`);
+            return { renamed, error };
+        }
         reads += chunk.length;
         renamed.push(...done);
         log(`  chunk ${start / MERGE_CHUNK + 1}: renamed ${done.length}/${chunk.length}`);
     }
-    return renamed;
+    return { renamed, error: null };
 }
 
 /** markMonthsStale (www/js/firebase/core/history-window.js) for the renamed bills: their month snapshots name parties. */
@@ -250,13 +257,14 @@ async function mergeParties(db, project, dry) {
         log(`Merging "${maskName(p.from.name)}" into "${maskName(p.to.name)}" (${p.items.length} bills)…`);
         const notice = noticeList(p.from);
         const merge = { from: p.from.name, to: p.to.name, total: p.items.length, due: notice.due };
-        const renamed = await renameAll(db, { items: p.items, fromKey: p.from.key, toName: p.to.name, reason: `Merged into ${p.to.name}`, merge });
+        const { renamed, error } = await renameAll(db, { items: p.items, fromKey: p.from.key, toName: p.to.name, reason: `Merged into ${p.to.name}`, merge });
         const months = await markStale(db, renamed);
         log(`  renamed ${renamed.length}; month snapshots marked stale: ${months.join(', ') || 'none'}`);
         if (renamed.length) {
             const n = await notify(db, project, recipients, { renamed, toName: p.to.name, fromName: p.from.name, notice });
             log(`  notification docs written: ${n} (list ${notice.kind}, ₹${notice.due})`);
         }
+        if (error) fail(`Merge stopped after ${renamed.length} of ${p.items.length} bills; run again to rename the rest.`);
     }
     log('Verify (read again):');
     const { plans: after } = await plan(db);
