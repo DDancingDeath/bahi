@@ -74,7 +74,7 @@ describe('a person: Bills | History', () => {
         OutstandingManager.setPartyView('history');
         expect(document.querySelector('[data-due-party-view="history"]').getAttribute('aria-selected')).toBe('true');
         expect(lineTexts()).toEqual([
-            "Cleared ramesh's due ₹900 (cash)",
+            "Cleared Ramesh's due ₹900 (cash)",
             'Received ₹1,000 from Ramesh (online) · ₹2,000 still due'
         ]);
         expect(lineMeta()).toEqual(['Today, 11:00 am · #R-13 · By Gita', 'Today, 10:00 am · #R-12 · By Ravi']);
@@ -106,11 +106,40 @@ describe('a person: Bills | History', () => {
         await OutstandingManager.loadHistoryEdits();
         expect(load).toHaveBeenCalledTimes(1);
         expect(load.mock.calls[0][0]).toBe('retailSales');
-        expect(lineTexts()[0]).toBe("Edited ramesh's bill R-13: due ₹1,200 → ₹900");
+        expect(lineTexts()[0]).toBe("Edited Ramesh's bill R-13: due ₹1,200 → ₹900");
         expect(lineMeta()[0]).toContain('Reason: Wrong rate');
         expect(document.getElementById('duesHistEdits')).toBeNull();
         await OutstandingManager.loadHistoryEdits();
         expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    test('a person shows just the Bills | History tabs (no second "Bills (N)" header); without a person the header stays', () => {
+        OutstandingManager.renderDue();
+        expect(document.getElementById('dueBillsToggle')).not.toBeNull();
+        OutstandingManager.showParty('sale', 'Ramesh');
+        expect(document.getElementById('dueBillsToggle')).toBeNull();
+        expect(document.querySelectorAll('.due-party-view [role="tab"]')).toHaveLength(2);
+        expect(document.getElementById('dueList').hidden).toBe(false);
+        OutstandingManager.clearPartyFilter();
+        expect(document.getElementById('dueBillsToggle')).not.toBeNull();
+    });
+
+    test('lines name the person as their row does, whatever spelling a bill has', () => {
+        // Two spellings on the bills: the row (pickPartyName) and every line read "whaid Miya jamel"
+        AppState.retailSalesHistory = [
+            { id: 'w1', billNumber: 'S-5', customerName: 'whaid miya jamel', timestamp: at(9, 0, -9), total: 500, payment: { cash: 0, online: 0, due: 499 },
+                payments: [{ id: 'q1', amount: 1, cash: 1, at: at(10), recordedBy: 'Ravi' }] },
+            { id: 'w2', billNumber: 'S-6', customerName: 'whaid Miya jamel', timestamp: at(9, 0, -5), total: 900, payment: { cash: 0, online: 0, due: 900 } },
+            { id: 'w3', billNumber: 'S-7', customerName: 'whaid Miya jamel', timestamp: at(9, 0, -4), total: 100, payment: { cash: 0, online: 0, due: 100 } }
+        ];
+        OutstandingManager.renderDue();
+        const row = [...document.querySelectorAll('#dueAgingParties .aging-party-name')].map(el => el.textContent.trim());
+        expect(row).toContain('whaid Miya jamel');
+        OutstandingManager.showParty('sale', 'whaid miya jamel', { view: 'history' });
+        expect(lineTexts()).toEqual(['Received ₹1 from whaid Miya jamel (cash) · ₹499 still due']);
+        OutstandingManager.openActivity({ list: 'sale', range: 'today', filter: 'all' });
+        expect(lineTexts()).toEqual(['Received ₹1 from whaid Miya jamel (cash) · ₹499 still due']);
+        expect(document.querySelector('.dues-hist-person').getAttribute('aria-label')).toBe("Show whaid Miya jamel's dues");
     });
 
     test('Hindi: the tab and the sentence in Hindi', () => {
@@ -132,10 +161,10 @@ describe('Dues › Activity', () => {
         expect([...document.querySelectorAll('[data-dues-filter]')].map(b => b.textContent))
             .toEqual(['All', 'Received', 'Cleared', 'Written off', 'Added', 'Edited', 'New due']);
         expect(document.querySelector('[data-dues-range="today"]').getAttribute('aria-pressed')).toBe('true');
-        expect(lineTexts()).toEqual(["Cleared ramesh's due ₹900 (cash)", 'Received ₹1,000 from Ramesh (online) · ₹2,000 still due']);
+        expect(lineTexts()).toEqual(["Cleared Ramesh's due ₹900 (cash)", 'Received ₹1,000 from Ramesh (online) · ₹2,000 still due']);
         // Each line has a second button: that person on Dues (their History)
         const person = document.querySelector('.dues-hist-person');
-        expect(person.getAttribute('aria-label')).toBe("Show ramesh's dues");
+        expect(person.getAttribute('aria-label')).toBe("Show Ramesh's dues");
         OutstandingManager.setActivityFilter('received');
         expect(document.getElementById('duesActivityTotal').textContent).toBe('2 entries · ₹1,900');
         OutstandingManager.setActivityFilter('new');

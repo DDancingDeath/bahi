@@ -15,7 +15,7 @@ import { billTotal, countsInFigures, formatRupees, isActiveBill, isSampleRecord,
 import { billEntryParts, entryTime } from './due-payments.js';
 import { addedDueDirection, addedDueMode, addedDueNote } from './added-dues.js';
 import { billDayTime, parseAnyBillDate, toJsDate } from './dates.js';
-import { partyNameKey } from './parties.js';
+import { partyNameKey, partyNameSpelling, pickPartyName } from './parties.js';
 import { dueMoved } from './due-change.js';
 import { t } from '../i18n/index.js';
 
@@ -280,6 +280,57 @@ export function listTypes(list, wholesale = true) {
 }
 
 /**
+ * Each person's display name on a list (PARTY): the spelling on most of their bills still owing (all their bills when none
+ * owes), then the one with more capitals,
+ * then the newest — the rule of the party rows on Dues (buildAging, pickPartyName) — so a line reads "whaid Miya
+ * jamel" as the row does, whichever spelling its own bill has.
+ * @param {Array<?Rec|undefined>} bills the list's bills (deleted ones too)
+ * @returns {Map<string, string>} partyNameKey → display name
+ */
+export function partyDisplayMap(bills) {
+    // The row counts the bills still owing; a person with none is named from all their bills
+    const open = spellingMap((bills || []).filter(b => isActiveBill(b) && outstandingDue(b) > 0.005));
+    const all = spellingMap(bills || []);
+    all.forEach((name, key) => { if (!open.has(key)) open.set(key, name); });
+    return open;
+}
+
+/** partyNameKey → pickPartyName over these bills' spellings. */
+function spellingMap(/** @type {Array<?Rec|undefined>} */ bills) {
+    /** @type {Map<string, Map<string, {count: number, last: number}>>} */
+    const byKey = new Map();
+    bills.forEach(b => {
+        const name = partyNameSpelling(b?.customerName || b?.supplierName || '');
+        const key = partyNameKey(name);
+        if (!key) return;
+        if (!byKey.has(key)) byKey.set(key, new Map());
+        const spellings = /** @type {Map<string, {count: number, last: number}>} */ (byKey.get(key));
+        const t = billDayTime(b);
+        const seen = spellings.get(name) || { count: 0, last: -Infinity };
+        spellings.set(name, { count: seen.count + 1, last: Math.max(seen.last, Number.isFinite(t) ? t : -Infinity) });
+    });
+    /** @type {Map<string, string>} */
+    const out = new Map();
+    byKey.forEach((spellings, key) => out.set(key, pickPartyName(spellings)));
+    return out;
+}
+
+/**
+ * The display name of a person on a list (partyDisplayMap), or the name as given when no loaded bill has it.
+ * @param {{purchase?: Rec[], retail?: Rec[], wholesale?: Rec[]}} bills
+ * @param {string} list purchase | sale | retail | wholesale
+ * @param {*} name
+ * @returns {string}
+ */
+export function partyDisplayName(bills, list, name) {
+    const raw = partyNameSpelling(name);
+    const key = partyNameKey(raw);
+    if (!key) return raw;
+    const own = listTypes(list).flatMap(type => (bills?.[type] || []).filter(b => partyNameKey(b?.customerName || b?.supplierName || '') === key));
+    return partyDisplayMap(own).get(key) || raw;
+}
+
+/**
  * DUE-HIST: every line of the list, newest first.
  * @param {Object} src
  * @param {{purchase?: Rec[], retail?: Rec[], wholesale?: Rec[]}} src.bills the loaded bills (AppState)
@@ -291,11 +342,12 @@ export function listTypes(list, wholesale = true) {
  * @param {?string} [src.party] partyNameKey(): one person only
  * @param {number} [src.from] inclusive (ms)
  * @param {number} [src.to] exclusive (ms)
+ * @param {string} [src.partyName] one person's name as Dues shows it (their row): every line says it
  * @param {boolean} [src.hiddenWholesale] Activity on Sales for a role without Wholesale: the wholesale money in and new dues
  *   as one line each, with no names or bills (Today's T13 / T15 count wholesale for every role)
  * @returns {DuesEvent[]}
  */
-export function duesHistory({ bills = {}, voided = {}, edits = {}, sessions = [], list = 'sale', wholesale = true, party = null, from = -Infinity, to = Infinity, hiddenWholesale = false }) {
+export function duesHistory({ bills = {}, voided = {}, edits = {}, sessions = [], list = 'sale', wholesale = true, party = null, from = -Infinity, to = Infinity, partyName = '', hiddenWholesale = false }) {
     const types = listTypes(list, wholesale);
     const editsOf = (/** @type {string} */ key) => (edits instanceof Map ? edits.get(key) : /** @type {Rec} */ (edits)?.[key]) || null;
     /** @type {Map<string, string>} */
@@ -345,6 +397,13 @@ export function duesHistory({ bills = {}, voided = {}, edits = {}, sessions = []
                 by: nameOf(leg.recordedBy), open: false
             });
         });
+    });
+    // Each person by the name Dues shows (their row), not the spelling on one bill
+    const shown = partyName && party ? null
+        : partyDisplayMap(types.flatMap(type => [...(bills[type] || []), ...(voided[type] || [])]));
+    events.forEach(e => {
+        if (!e.party) return;
+        e.party = shown ? (shown.get(partyNameKey(e.party)) || partyNameSpelling(e.party)) : partyNameSpelling(partyName);
     });
     events = mergeMerges(events);
     if (hiddenWholesale && list === 'sale' && !wholesale && (party === null || party === undefined)) {

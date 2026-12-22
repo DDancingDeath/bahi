@@ -56,7 +56,7 @@ import {
 } from '../utils/due-reminder.js';
 import { quickAmount, splitCash, onlineRest, splitCashOldestFirst, paymentParts } from '../utils/due-split.js';
 import {
-    DUES_HISTORY_FILTERS, DUES_HISTORY_RANGES, duesHistory, duesHistoryTotal, editsToLoad, matchesDuesFilter, oldestOpenDue
+    DUES_HISTORY_FILTERS, DUES_HISTORY_RANGES, duesHistory, duesHistoryTotal, editsToLoad, matchesDuesFilter, oldestOpenDue, partyDisplayName
 } from '../utils/dues-history.js';
 import { activityHeadHtml, duesHistoryRowsHtml, historyFootHtml, partyTabsHtml } from '../ui/dues-history-view.js';
 import {
@@ -695,7 +695,7 @@ export class OutstandingManager {
                     <summary class="aging-subtitle">${tt('ui.outstanding.by_party', { count: parties.length })}</summary>
                     <div id="dueAgingParties" class="panel">${rows}</div>
                 </details>
-                <h3 class="aging-subtitle aging-bills-title"><button type="button" class="aging-bills-toggle" id="dueBillsToggle" aria-controls="dueList" aria-expanded="${this.billsShown() ? 'true' : 'false'}" data-onclick="outstanding.toggleBills()">${tt('ui.outstanding.bills_count', { count: bills.length })} ${icon('chevD', 'i-sm')}</button></h3>
+                ${this.partyFilter ? '' : `<h3 class="aging-subtitle aging-bills-title"><button type="button" class="aging-bills-toggle" id="dueBillsToggle" aria-controls="dueList" aria-expanded="${this.billsShown() ? 'true' : 'false'}" data-onclick="outstanding.toggleBills()">${tt('ui.outstanding.bills_count', { count: bills.length })} ${icon('chevD', 'i-sm')}</button></h3>`}
             </div>`;
     }
 
@@ -777,7 +777,9 @@ export class OutstandingManager {
         this.filterDue(DUE_FILTERS.includes(filter) ? filter : 'sale', { once: true });
         if (!key) return;
         this.partyView = view === 'history' ? 'history' : 'bills';
-        this.partyFilter = { key, name: String(name).trim() };
+        // The name as the person's row shows it, whichever spelling the link had (D-125)
+        const bills = { purchase: AppState.purchaseHistory || [], retail: AppState.retailSalesHistory || [], wholesale: AppState.salesHistory || [] };
+        this.partyFilter = { key, name: partyDisplayName(bills, this.dueFilter(), name) };
         this.renderDue();
     }
 
@@ -825,7 +827,7 @@ export class OutstandingManager {
     static renderPersonHistory(container, filter) {
         const src = this.historySource();
         const key = this.partyFilter.key;
-        const events = duesHistory({ ...src, list: filter, party: key }).filter(e => matchesDuesFilter(e, 'all'));
+        const events = duesHistory({ ...src, list: filter, party: key, partyName: this.partyFilter.name }).filter(e => matchesDuesFilter(e, 'all'));
         const oldest = oldestOpenDue(src.bills, filter, key, src.wholesale);
         const older = oldest !== null ? needsHistoryFrom(oldest) : (!events.length && !isFullHistoryLoaded());
         const edits = editsToLoad({ ...src, list: filter, party: key }).items.length;

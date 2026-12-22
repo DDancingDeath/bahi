@@ -15,7 +15,8 @@ import { triggerPush } from '../push-trigger.js';
 import { readBigBillSetting } from './settings.js';
 import { BIG_BILL_KINDS, bigBillDocs, bigBillSettings, crossesBigBill, mayBeBigBill } from '../../utils/big-bill.js';
 import { billTotal } from '../../utils/money.js';
-import { dueChangeDocs, dueChangeRecipients } from '../../utils/due-change.js';
+import { DUE_CHANGE_LISTS, dueChangeDocs, dueChangeRecipients } from '../../utils/due-change.js';
+import { partyDisplayName } from '../../utils/dues-history.js';
 import { todayLocalISO } from '../../utils/dates.js';
 
 /**
@@ -85,7 +86,10 @@ export async function notifyDueChange(change) {
         const uid = AppState.currentUser?.uid || '';
         if (!uid || !change) return 0;
         const recipientIds = dueChangeRecipients(await getUsersForNotifications(), uid);
-        const docs = dueChangeDocs({ ...change, date: todayLocalISO() }, recipientIds, { uid, name: AppState.userName || '' },
+        // The person as Dues shows them (their row's spelling, D-125), as Dues › History says it; a merge names its own two
+        const bills = { purchase: AppState.purchaseHistory || [], retail: AppState.retailSalesHistory || [], wholesale: AppState.salesHistory || [] };
+        const party = change.action === 'merged' ? change.party : partyDisplayName(bills, DUE_CHANGE_LISTS[change.kind] || 'sale', change.party);
+        const docs = dueChangeDocs({ ...change, party, date: todayLocalISO() }, recipientIds, { uid, name: AppState.userName || '' },
             { read: false, timestamp: firebase.firestore.FieldValue.serverTimestamp() });
         if (!docs.length) return 0;
         const written = await writeEach(docs);
