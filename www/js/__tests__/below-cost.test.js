@@ -72,7 +72,17 @@ describe('I8-DOUBT: no precise loss when the cost is doubtful', () => {
     test('a doubtful purchase rate: no ₹ lost, the item and its bill are listed as uncertain', () => {
         const r = run({ purchases: [typo], retailSales: [sale('s1', 2, 2), sale('s4', 3, 5)] });
         expect(r.sure).toEqual([]);
-        expect(r.uncertain).toEqual([{ itemKey: 'dal', item: 'Moong dal', itemHi: 'मूंग दाल', times: 2, qty: 7, reason: 'doubtful-rate', billId: 'p1', billNo: 'P20261114-001' }]);
+        expect(r.uncertain).toEqual([{ itemKey: 'dal', item: 'Moong dal', itemHi: 'मूंग दाल', times: 2, qty: 7, reason: 'doubtful-rate', billId: 'p1', billNo: 'P20261114-001', at: at(3) }]);
+    });
+
+    test('D-127: an item with kg sold beyond stock in the period claims no loss, even on a line its stock covered', () => {
+        // 5 kg bought at ₹100; 2 kg sold at ₹96 (below cost, covered), then 4 kg sold with 3 kg on hand
+        const p = { id: 'p5', timestamp: at(1), items: [dal(5, 100, 500)] };
+        const r = run({ purchases: [p], retailSales: [sale('s1', 2, 2), sale('s2', 3, 4)] });
+        expect(r.sure).toEqual([]);
+        expect(r.uncertain.map(u => [u.reason, u.times])).toEqual([['short', 1]]);
+        // Without the oversell the covered line is a sure loss
+        expect(run({ purchases: [p], retailSales: [sale('s1', 2, 2)] }).sure.map(s => s.lost)).toEqual([8]);
     });
 
     test('the doubt ends when that stock is sold out or set as Opening stock with a rate; a real loss is then counted', () => {

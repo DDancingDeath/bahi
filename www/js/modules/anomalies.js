@@ -20,8 +20,9 @@ import {
     ANOMALY_DEFAULTS, ANOMALY_TYPES, DETECTION_FIELDS, SEVERITIES, SEVERITY_LABELS, STATUS_LABELS,
     addDaysToKey, anomalyAmountPreset, anomalyPatterns, anomalyText, billTime, buildDayReportText, detectAnomalies, filterAnomalies,
     istDayKey, istDayStartMs, mergeAnomalies, planAnomalyWrites, presetRange, sortAnomalies, summarizeAnomalies, summaryLine, typeLabel,
-    voidedByOthers, withoutStoredVoidTwins, withoutUnstockedOversell, withoutVoidedBillChecks
+    voidedByOthers, withoutStoredVoidTwins, withoutUnownedBelowCost, withoutUnstockedOversell, withoutVoidedBillChecks
 } from '../utils/anomalies.js';
+import { emit, ANOMALIES_CHANGED } from '../utils/events.js';
 import { firstStockTimes } from '../utils/stock-check.js';
 import { auditScanCap } from '../utils/security-flags.js';
 import { numberCheckFlags } from '../utils/number-check-flags.js';
@@ -41,7 +42,7 @@ function mergeVisible(detected, stored) {
     const stockFrom = firstStockTimes({ purchases: AppState.purchaseHistory, stockAdjustments: AppState.stockAdjustments }, AppState.items);
     const shown = withoutUnstockedOversell(mergeAnomalies(withoutStoredVoidTwins(detected, stored), stored), { stockFrom, catalogue: AppState.items || [], stock: AppState.stock || {} });
     // Rates they can see (D-079): a bill check names the bill's rates, so none for a kind the role doesn't see
-    return withoutVoidedBillChecks(shown, loadedVoided()).filter(a => !a.billType || seesRates(a.billType));
+    return withoutUnownedBelowCost(withoutVoidedBillChecks(shown, loadedVoided()), AnomaliesManager.belowCostOwned).filter(a => !a.billType || seesRates(a.billType));
 }
 const STORED_TTL_MS = 2 * 60 * 1000;
 /** Today card: server read at most every 30 min per user/device (persisted across reopens). */
@@ -342,16 +343,22 @@ export const AnomaliesManager = {
         localStorage.setItem(REPORT_KEY, JSON.stringify({ uid: AppState.currentUser?.uid || null, key, at: Date.now() }));
     },
 
-    /** Data problems Today found (D-052: costs in doubt), shown with the live detections; stored only when reviewed. */
+    /** Data problems Today found (D-052: costs in doubt; D-127: today's sales below cost), shown with the live detections; stored only when reviewed. */
     dataProblems: [],
+    /** The IST days whose open "Sold below cost" records come only from Today's replay, and their ids (D-127); null until Today worked them out. */
+    belowCostOwned: null,
 
     /**
-     * Today › Needs attention hands over this month's data problems (costDoubtAnomalies): they show in the Day
-     * report and the Anomalies list, never as an action line.
+     * Today › Needs attention hands over today's data problems (costDoubtAnomalies) and sales below cost
+     * (belowCostAnomalies): they show in the Day report and the Anomalies list; the below-cost ones also on Today.
      * @param {Array<Object>} list
+     * @param {{belowCostDays?: Array<string>}} [opts] the IST days Today's replay covered for below cost (its records replace any other open one of those days)
      */
-    setDataProblems(list) {
+    setDataProblems(list, { belowCostDays } = {}) {
         this.dataProblems = Array.isArray(list) ? list : [];
+        this.belowCostOwned = belowCostDays?.length
+            ? { days: new Set(belowCostDays), ids: new Set(this.dataProblems.filter(a => a.type === 'below-cost').map(a => a.id)) }
+            : null;
         const { yesterday, today } = this.reportKeys();
         const key = `${yesterday}|${today}`;
         this.reportList = mergeVisible(this.detectLive(), this.stored && this.stored.key === key ? this.stored.docs : []);
@@ -502,6 +509,17 @@ export const AnomaliesManager = {
             </div>`
         });
         refocusDisclosure('dayReport', hadFocus);
+        emit(ANOMALIES_CHANGED);
+    },
+
+    /**
+     * A record's review status as the Day report lists it ('open', 'ok', 'fixed'), null when it isn't listed; for Today's rows (D-127).
+     * @param {string} id
+     * @returns {?string}
+     */
+    statusOf(id) {
+        const a = this.reportList.find(x => x.id === id);
+        return a ? a.status || 'open' : null;
     },
 
     /** One line for the cash-close screen (owner/manager only). */
@@ -724,6 +742,7 @@ export const AnomaliesManager = {
         }
         this.page.docs = this.page.docs.map(apply);
         this.drawDayReport();
+        emit(ANOMALIES_CHANGED);
         if (document.getElementById('anomalyList')) this.renderPage();
         UIManager.showToast(status === 'open' ? t('msg.anomalies.reopened') : t('msg.anomalies.saved'));
         return true;

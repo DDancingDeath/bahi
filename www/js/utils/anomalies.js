@@ -474,7 +474,7 @@ function recheckBill(bill, kind, ts, earlier, base) {
  * stock added without a rate, sold beyond stock) are data problems, listed with the Anomalies as "Sold with cost
  * not known", one per doubtful purchase bill (else per item, opening Stock). Worked out on the phone from the
  * bills it has; marking one OK or Fixed stores it like any other.
- * @param {?Array<{itemKey: string, item: string, itemHi: string, times: number, qty: number, billId: ?string, billNo: string}>|undefined} list belowCostCheck().uncertain
+ * @param {?Array<{itemKey: string, item: string, itemHi: string, times: number, qty: number, billId: ?string, billNo: string, at?: ?number}>|undefined} list belowCostCheck().uncertain
  * @param {number} now ms
  * @returns {Array<Rec>}
  */
@@ -483,12 +483,63 @@ export function costDoubtAnomalies(list, now) {
         const ref = u.billId
             ? { refKind: 'bill', refId: u.billId, billType: 'purchase', billNumber: u.billNo || null }
             : { refKind: 'stock', refId: u.itemKey };
+        // Dated by the sale it was found on (D-127), so a review stays with that day and the day's report
+        const at = Number.isFinite(Number(u.at)) && Number(u.at) > 0 ? Number(u.at) : now;
         return makeAnomaly('cost-unknown', ref, {
-            at: now, item: u.item || '', severity: 'medium', rule: 'cost-doubt',
+            at, item: u.item || '', severity: 'medium', rule: 'cost-doubt',
             en: `Cost uncertain for ${u.item || u.itemKey}: sold below a cost that comes from a doubtful rate or unknown stock (${formatKg(u.qty)} kg)`,
             hi: `${u.itemHi || u.item || u.itemKey} की लागत पक्की नहीं: शक वाले रेट या अनजान स्टॉक की लागत से कम में बिका (${formatKg(u.qty)} kg)`
         });
     });
+}
+
+/** The `rule` of a "Sold below cost" record from Today's replay (D-127); an older record without it came from a save-time flag. */
+export const BELOW_COST_RULE = 'i8';
+
+/**
+ * Today's sales below a known cost (I8, D-127): one "Sold below cost" record per sale bill, with the same id as the
+ * bill's save-time below-cost flag (one record, one review), dated by the bill, the ₹ lost as its amount and a tap that
+ * opens the bill. Lines whose cost is not exact (I8-DOUBT, an item sold beyond stock) are not here: they are
+ * costDoubtAnomalies'. Shown by Today › Needs attention (today's) and the Day report alike (yesterday's too); stored only when reviewed.
+ * @param {?Array<{billType: string, billId: ?string, billNo: string, party?: string, t: ?number, itemKey: string, item: string,
+ *   itemHi: string, lost: number, doubt?: *}>|undefined} lines belowCostLines()
+ * @param {number} now ms, for a line without a time
+ * @returns {Array<Rec>}
+ */
+export function belowCostAnomalies(lines, now) {
+    /** @type {Map<string, Rec>} */
+    const byBill = new Map();
+    (lines || []).filter(l => l && !l.doubt && l.billId).forEach(l => {
+        const k = `${l.billType}|${l.billId}`;
+        const x = byBill.get(k) || { ...l, names: [], namesHi: [], lost: 0 };
+        x.names.push(l.item || l.itemKey);
+        x.namesHi.push(l.itemHi || l.item || l.itemKey);
+        x.lost = round2(x.lost + l.lost);
+        byBill.set(k, x);
+    });
+    return [...byBill.values()].map(x => {
+        const amount = formatRupees(x.lost, { trueMinus: true });
+        const at = Number.isFinite(Number(x.t)) && Number(x.t) > 0 ? Number(x.t) : now;
+        return makeAnomaly('below-cost', { refKind: 'bill', refId: x.billId, billType: x.billType, billNumber: x.billNo || null, party: x.party || '' }, {
+            at, item: x.names.join(', '), amount: x.lost, rule: BELOW_COST_RULE,
+            en: `${x.names.join(', ')}: sold below cost, −${amount}`,
+            hi: `${x.namesHi.join(', ')}: लागत से कम में बिका, −${amount}`
+        });
+    });
+}
+
+/**
+ * "Sold below cost" records come only from Today's replay (D-127). Left out while open: one from a bill's save-time
+ * flag (no `rule` 'i8', written by an older app: its average may be one an oversold item can't back), and one of
+ * the `owned.days` that the replay did not find (its cost is not known after all, or the bill changed). So the Day
+ * report and Today › Needs attention list the same ones. Reviewed records stay.
+ * @param {Array<Rec>} list
+ * @param {?{days: Set<string>, ids: Set<string>}|undefined} owned
+ * @returns {Array<Rec>}
+ */
+export function withoutUnownedBelowCost(list, owned) {
+    return (list || []).filter(a => !(a && a.type === 'below-cost' && (a.status || 'open') === 'open'
+        && (a.rule !== BELOW_COST_RULE || (!!owned && owned.days.has(a.dayKey) && !owned.ids.has(a.id)))));
 }
 
 /**
@@ -601,7 +652,8 @@ export function detectAnomalies({ bills = {}, sessions = [], adjustments = [], a
             };
             if (inRange(ts)) {
                 (Array.isArray(bill.flags) ? bill.flags : []).forEach(f => {
-                    if (!f || !f.rule) return;
+                    // Below cost is Today's replay's (belowCostAnomalies, D-127): the save-time flag's average may not be the cost
+                    if (!f || !f.rule || f.rule === 'below-cost') return;
                     add(makeAnomaly(f.rule, ref, { at: ts, en: f.en, hi: f.hi }));
                 });
                 const overrides = (Array.isArray(bill.overrides) ? bill.overrides : []).filter(o => o && o.rule);

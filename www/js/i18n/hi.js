@@ -3910,7 +3910,6 @@ export default {
     'ui.insights.chip_dead': "नहीं बिक रहे",
     'ui.insights.kind_customers': "बिक्री",
     'ui.insights.kind_suppliers': "ख़रीद",
-    'ui.today.na_below': "{item}: लागत से कम में बिका, −{amount}",
     'ui.today.na_loss': "{item}: घाटे में बिका (₹100 पर ₹{value})",
     'ui.today.na_low': "{item}: ₹100 पर सिर्फ़ ₹{value} मुनाफ़ा",
     'ui.today.na_stock_up': "{item} का मौसम {weeks} हफ़्ते में: स्टॉक भरें",

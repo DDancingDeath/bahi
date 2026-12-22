@@ -38,6 +38,9 @@ export const PRINTER_CHANGED = 'printer:changed';
 
 export const REMINDERS_CHANGED = 'reminders:changed';
 
+/** The Day report's list or a review changed (modules/anomalies.js): Today › Needs attention hides what was reviewed (D-127). */
+export const ANOMALIES_CHANGED = 'anomalies:changed';
+
 /** Items & rates redrew its table after this phone changed an item (saved, archived, imported): the item page redraws its rates. */
 export const ITEMS_EDITED = 'items:edited';
 

@@ -11453,6 +11453,12 @@ body.no-perm-contacts [data-perm~="contacts"] {
 /* Needs attention's item lines (D-052): one tappable line each, the top 3 then "+N more" */
 .today-na-tap { width: 100%; min-height: var(--tap-min); padding-block: var(--sp-2); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .today-na-tap[hidden] { display: none; }
+/* A sale below cost (D-127): the line opens its bill; Looks right at the right */
+.today-na-sale { padding-block: 0; }
+.today-na-sale[hidden] { display: none; }
+.today-na-sale > .today-na-tap { display: flex; flex: 1; align-items: center; gap: var(--sp-3); min-width: 0; padding-inline: 0; }
+.today-na-sale .row-title { display: block; overflow: visible; }
+.today-na-amt { white-space: nowrap; }
 .today-na-more { margin: 0 var(--sp-2) var(--sp-2); }
 .today-stack .disclosure-body .row, .today-side .panel-float > .row { min-height: var(--tap-min); padding-block: var(--sp-2); }
 .today-side .panel-float { padding-top: var(--sp-3); }

@@ -435,9 +435,9 @@ See B-BILL-110.
 ## Today › Needs attention
 
 ### B-INS-072 What it lists
-- **Behavior:** On Today › Summary, in Needs attention above the Day report, one line each with ›, worked out from this month's bills on the phone, in order: sold below cost ("{item}: sold below cost, −₹…"), low profit ("{item}: only ₹{x} profit per ₹100", sales ≥ ₹5,000 and under ₹3 per ₹100) or a loss ("{item}: sold at a loss (₹{x} per ₹100)"), stock up before the season ("{item} season in {n} weeks: stock up") and "{n} items not selling for 30 days". It is hidden when there is nothing.
-- **Who:** roles that may open Insights; ₹ lines only with `profit`; stock-up only for roles that may see Rate trends.
-- **Status:** `Decided` (D-052, I7, I8, I9).
+- **Behavior:** On Today › Summary, in Needs attention above the Day report, one line each with ›, worked out from the bills on the phone, in order: today's sales below cost, one per bill of today sold below a known cost ("{item}: sold below cost, −₹…", the ₹ lost on that bill, with **Looks right**; B-INS-132), then from this month's bills low profit ("{item}: only ₹{x} profit per ₹100", sales ≥ ₹5,000 and under ₹3 per ₹100) or a loss ("{item}: sold at a loss (₹{x} per ₹100)"), stock up before the season ("{item} season in {n} weeks: stock up") and "{n} items not selling for 30 days". It is hidden when there is nothing.
+- **Who:** roles that may open Insights; ₹ lines only with `profit`; below-cost lines only for the owner and managers (they review the Day report); stock-up only for roles that may see Rate trends.
+- **Status:** `Decided` (D-052, D-127, I7, I8, I9).
 - **Source:** `www/js/modules/needs-attention.js` (`compute`), `www/js/modules/day.js` (`scheduleAttention`).
 
 ### B-INS-073 Top 3 and "+N more"
@@ -447,7 +447,7 @@ See B-BILL-110.
 - **Source:** `needs-attention.js` (`ATTENTION_TOP`), `day.js` (`renderAttention`, `toggleAttention`).
 
 ### B-INS-074 A line's ›
-- **Behavior:** A line with an item opens that item's page in Insights; "not selling" opens Insights › Items with Not selling on; without the item page it opens Items with Losing.
+- **Behavior:** A sale below cost opens that bill (History's bill sheet, as the Day report's Open; D-127). A line with an item opens that item's page in Insights; "not selling" opens Insights › Items with Not selling on; without the item page it opens Items with Losing.
 - **Who:** as B-INS-072.
 - **Status:** `Decided` (D-052).
 - **Source:** `day.js` (`openAttention`).
@@ -459,10 +459,16 @@ See B-BILL-110.
 - **Source:** `needs-attention.js` (`stockUpRows`, `loadSeasons`, `weeklySoldKg`).
 
 ### B-INS-076 Cost in doubt goes to Anomalies
-- **Behavior:** A sale that only looks below cost because its cost is not exact is not a line here; it is listed with the Anomalies as "Sold with cost not known".
+- **Behavior:** A sale that only looks below cost because its cost is not exact is not a line here; it is listed with the Anomalies as "Sold with cost not known", dated by the sale. Not exact includes an item with any kg sold beyond its stock this month, as Insights' "Cost not known" (D-127: no loss is claimed from a cost the stock record can't back).
 - **Who:** owner and manager see the anomaly.
-- **Status:** `Decided` (D-052, I8-DOUBT).
+- **Status:** `Decided` (D-052, D-127, I8-DOUBT).
 - **Source:** `needs-attention.js` (`compute` → `costDoubtAnomalies`), `day.js` (`renderAttention`).
+
+### B-INS-132 A sale below cost is today's, reviewed once
+- **Behavior:** Only today's bills give a below-cost line: a sale of an earlier day never shows (no undated or carried-over line). Each line is the Day report's own "Sold below cost" record for that bill (same item, amount, day, text and tap). **Looks right** at its right is the Day report's review (optional note; stored, so on every phone; it reads the stored reviews from the server first, so one already marked on another phone is not marked again); once marked Looks right or I corrected it, here or in the Day report, the line goes (from another phone: after a pull to refresh, or within 30 minutes). "Today" is the bill's date, as Today's tiles.
+- **Who:** owner, manager (with `profit`).
+- **Status:** `Decided` (D-127, owner report 23 Dec).
+- **Source:** `needs-attention.js` (`compute`), `utils/anomalies.js` (`belowCostAnomalies`), `day.js` (`drawAttention`, `reviewAttention`), `modules/anomalies.js` (`setDataProblems`, `statusOf`).
 
 ### B-INS-077 Worked out when idle
 - **Behavior:** The lines are worked out after Today has drawn, when the phone is idle, and drawn again once the season data arrives.
