@@ -147,9 +147,23 @@ function printPlan(plans, all) {
         const withNumber = all.filter(x => isActiveBill(x.bill) && ![sa.key, sb.key].includes(partyNameKey(x.bill.customerName))
             && [sa.key, sb.key].includes(partyNameKey(nameWithoutPhone(x.bill.customerName)))).length;
         if (withNumber) log(`  Not merged: ${withNumber} bills under a "name - number" spelling of these names (another party in the app)`);
+        const deleted = (key) => all.filter(x => !isActiveBill(x.bill) && partyNameKey(x.bill.customerName) === key).length;
+        log(`  Deleted (voided) bills, never renamed: "${sa.name}" ${deleted(sa.key)}, "${sb.name}" ${deleted(sb.key)}`);
         log(`  Direction: merge "${maskName(from.name)}" INTO "${maskName(to.name)}" (${choice.why})`);
         const ids = BILL_COLLECTIONS.map(c => `${c}: [${items.filter(x => x.collKey === c).map(x => x.id).join(', ')}]`).join('; ');
         log(`  Bills to rename: ${items.length} — ${ids}`);
+    });
+}
+
+/** Merges already made (Dues › Merge into…, PARTY_MERGE audit entries) between the names of these pairs. */
+async function pastMerges(db, plans) {
+    const snap = await db.collection('auditLogs').where('action', '==', 'PARTY_MERGE').limit(200).get();
+    reads += Math.max(1, snap.size);
+    const keys = new Set(plans.flatMap(p => [p.sa.key, p.sb.key]));
+    const ours = snap.docs.map(d => d.data() || {}).filter(e => keys.has(partyNameKey(e.details?.from)) && keys.has(partyNameKey(e.details?.to)));
+    log(`Earlier merges (PARTY_MERGE audit entries): ${snap.size === 200 ? 'at least 200 (list may be incomplete)' : `${snap.size} in all`}, ${ours.length} between these names`);
+    ours.sort((x, y) => (Number(x.timestamp) || 0) - (Number(y.timestamp) || 0)).forEach(e => {
+        log(`  ${e.date || '-'}: "${maskName(e.details.from)}" → "${maskName(e.details.to)}", ${Number(e.details.bills) || 0} bills, by ${e.userRole || '?'}`);
     });
 }
 
@@ -236,6 +250,7 @@ async function notify(db, project, recipients, { renamed, toName, fromName, noti
 async function mergeParties(db, project, dry) {
     const { plans, all } = await plan(db);
     printPlan(plans, all);
+    await pastMerges(db, plans);
     const recipients = await ownerRecipients(db);
     log(`"Dues changes" notification: ${recipients.length} owner(s) per merge that renames a bill.`);
     if (dry) {
