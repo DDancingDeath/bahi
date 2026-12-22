@@ -766,6 +766,16 @@ fails unless the baseline's `exceptions` records it
 - [ ] Changed a behavior → updated its `B-*` entries in `docs/behavior/` in the same PR
       (`Decided` only with the owner's recorded choice, else `As built`).
 
+### Agent skills and reviewers
+
+In `.claude/` so Copilot CLI and Claude Code both load them (the older `prd` and `decision-record`
+skills are in `.github/skills/`, Copilot only). Meant to be invoked on request; none edits, merges or deploys.
+
+- [change-check](.claude/skills/change-check/SKILL.md): what a change still owes (the checklist above, the cache bump, APK-trigger paths) and which suites to run.
+- [regression-case](.claude/skills/regression-case/SKILL.md): a bug report → one failing test first, in the right layer.
+- [money-offline-reviewer](.claude/agents/money-offline-reviewer.md): read-only review of money, dues, cash, stock, offline / retry and rules changes.
+- [ui-i18n-reviewer](.claude/agents/ui-i18n-reviewer.md): read-only review of UI, CSS and Hindi / English changes.
+
 ---
 
 ## 6. The staging clone (archived)
