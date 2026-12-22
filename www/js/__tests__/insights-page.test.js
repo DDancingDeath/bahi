@@ -15,6 +15,9 @@ import { DayManager } from '../modules/day.js';
 import { AppState } from '../utils/state.js';
 import { getInsightsContext, setInsightsContext, resetInsightsContextForTests } from '../utils/insights-context.js';
 import { costDoubtAnomalies } from '../utils/anomalies.js';
+import { AnomaliesManager } from '../modules/anomalies.js';
+import { FirebaseService } from '../firebase/firestore-service.js';
+import { UIManager } from '../ui/ui-manager.js';
 
 const ROOT = path.resolve(__dirname, '../../..');
 const FIX = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/calculations/shop-month.json'), 'utf8'));
@@ -314,7 +317,7 @@ describe('Today › Needs attention (the old To do, D-052)', () => {
         DayManager.attentionOpen = false;
     });
 
-    test('lines for below cost, low profit and not selling, the top 3 then "+N more"; a line opens the item page', async () => {
+    test('below cost is today\'s bills only (D-127): an older sale this month leaves no row; low profit and not selling stay; an item line opens the item page', async () => {
         belowCost();
         AppState.items.push({ id: 'itm_idle', name: 'Idle dal', hindiName: '', rates: [50] });
         AppState.stock = { itm_idle: { quantity: 40, rate: 50 } };
@@ -322,22 +325,124 @@ describe('Today › Needs attention (the old To do, D-052)', () => {
         AppState.items.push({ id: 'itm_thin', name: 'Thin margin', hindiName: '', rates: [99] });
         AppState.purchaseHistory.push({ id: 'pt', date: '2026-10-04', timestamp: new Date(2026, 9, 4).getTime(), grandTotal: 5940, items: [{ itemId: 'itm_thin', name: 'Thin margin', qty: 60, rate: 99, total: 5940 }] });
         AppState.salesHistory.push({ id: 'wt', date: '2026-10-05', timestamp: new Date(2026, 9, 5).getTime(), total: 6000, payment: { cash: 6000 }, items: [{ itemId: 'itm_thin', name: 'Thin margin', quantity: 60, rate: 100, total: 6000 }] });
-        const { rows: lines } = NeedsAttention.compute(new Date(NOW));
-        expect(lines.map(r => r.kind)).toEqual(expect.arrayContaining(['below', 'low', 'dead']));
-        expect(lines.find(r => r.kind === 'below').text).toMatch(new RegExp(`^${rice.name}: sold below cost, −₹`));
+        const res = NeedsAttention.compute(new Date(NOW));
+        const lines = res.rows;
+        expect(lines.map(r => r.kind)).toEqual(['low', 'dead']);
+        expect(res.problems).toEqual([]);
         expect(lines.find(r => r.kind === 'low').text).toBe('Thin margin: only ₹1 profit per ₹100');
         expect(lines.find(r => r.kind === 'dead').text).toBe('1 item not selling for 30 days');
 
         DayManager.renderAttention(NeedsAttention);
         const host = document.getElementById('todayInsightAttention');
         expect(host.hidden).toBe(false);
-        const shown = [...host.querySelectorAll('.today-na-tap')].filter(b => !b.hidden);
-        expect(shown.length).toBe(Math.min(3, lines.length));
-        if (lines.length > 3) expect(document.getElementById('todayNaMore').textContent).toBe(`+${lines.length - 3} more`);
+        expect(host.textContent).not.toMatch(/below cost/);
         window.app = { insights: { openItem: jest.fn() }, nav: { showTab: jest.fn() } };
         await DayManager.openAttention(0);
-        expect(window.app.insights.openItem).toHaveBeenCalledWith(lines[0].itemKey, 'items');
+        expect(window.app.insights.openItem).toHaveBeenCalledWith('itm_thin', 'items');
         delete window.app;
+    });
+
+    describe('today\'s sale below cost (D-127)', () => {
+        const ID = 'below-cost~bill~rt';
+        const todaySale = (over = {}) => ({ id: 'rt', billNumber: 'R-T', date: '2026-10-21', timestamp: NOW - 3600000, total: 20, payment: { cash: 20 }, items: [{ itemId: rice.id, name: rice.name, qty: 1, rate: 20, total: 20 }], ...over });
+        const belowRows = () => [...document.querySelectorAll('#todayNaBelow .today-na-sale')].filter(r => !r.hidden);
+        beforeEach(() => {
+            AppState.currentUser = { uid: 'own1' };
+            Object.assign(AnomaliesManager, { stored: null, reportList: [], dataProblems: [], belowCostOwned: null, refreshing: null, scanQueue: null });
+            jest.spyOn(FirebaseService, 'loadAnomalies').mockResolvedValue({ docs: [], last: null, more: false });
+            jest.spyOn(FirebaseService, 'loadCashSessionsBetween').mockResolvedValue([]);
+            jest.spyOn(FirebaseService, 'saveAnomalies').mockResolvedValue();
+        });
+
+        test('one row per bill with Looks right, the Day report\'s own record (same item, amount, date); a tap opens the bill', async () => {
+            belowCost();
+            AppState.retailSalesHistory.push(todaySale());
+            const res = NeedsAttention.compute(new Date(NOW));
+            const below = res.rows.filter(r => r.kind === 'below');
+            expect(below).toHaveLength(1);
+            expect(below[0].text).toMatch(/^Rice: sold below cost, −₹\d/);
+            expect(res.problems).toEqual([expect.objectContaining({ id: ID, type: 'below-cost', refKind: 'bill', refId: 'rt', billType: 'retail', billNumber: 'R-T', dayKey: '2026-10-21' })]);
+            expect(res.belowCostDays).toEqual(['2026-10-20', '2026-10-21']);
+
+            DayManager.renderAttention(NeedsAttention);
+            await flush();
+            expect(belowRows()).toHaveLength(1);
+            expect(belowRows()[0].querySelector('.today-na-tap').textContent).toBe(below[0].text);
+            expect(belowRows()[0].querySelector('.today-na-ok').textContent.trim()).toBe('Looks right');
+            // The Day report lists the same record: same text, amount and day
+            AnomaliesManager.renderDayReport({}, null);
+            await AnomaliesManager.refreshing;
+            const rec = AnomaliesManager.reportList.find(a => a.id === ID);
+            expect(rec).toMatchObject({ type: 'below-cost', amount: res.problems[0].amount, dayKey: '2026-10-21', status: 'open' });
+            expect(document.querySelector('#dayReportCard .anom-why').textContent).toBe(below[0].text);
+            // Like the cost doubts, stored only when reviewed: yesterday's unreviewed one stays in "Review N" from the replay
+            expect(FirebaseService.saveAnomalies.mock.calls.flatMap(c => c[0]).some(w => w.id === ID)).toBe(false);
+
+            window.app = { history: { viewBill: jest.fn() } };
+            await DayManager.openAttention(0);
+            expect(window.app.history.viewBill).toHaveBeenCalledWith('id:rt', 'retail');
+            delete window.app;
+        });
+
+        test('Looks right stores the review (every phone) and the row goes; reviewed on another phone, it never shows', async () => {
+            AppState.retailSalesHistory.push(todaySale());
+            DayManager.renderAttention(NeedsAttention);
+            await flush();
+            expect(belowRows()).toHaveLength(1);
+            jest.spyOn(UIManager, 'showModalWithHtml').mockResolvedValue(true);
+            await DayManager.reviewAttention(0);
+            expect(FirebaseService.saveAnomalies).toHaveBeenCalledWith([{ id: ID, data: expect.objectContaining({ status: 'ok', reviewedBy: 'own1' }) }]);
+            expect(belowRows()).toHaveLength(0);
+
+            // Another phone marked it: the stored record comes back reviewed
+            Object.assign(AnomaliesManager, { stored: null, reportList: [] });
+            FirebaseService.loadAnomalies.mockResolvedValue({ docs: [{ ...AnomaliesManager.dataProblems[0], status: 'ok' }], last: null, more: false });
+            DayManager.renderAttention(NeedsAttention);
+            await flush();
+            AnomaliesManager.renderDayReport({}, null);
+            await AnomaliesManager.refreshing;
+            expect(belowRows()).toHaveLength(0);
+            expect(document.getElementById('todayInsightAttention').hidden).toBe(true);
+        });
+
+        test('yesterday\'s unreviewed sale is not a Today line but stays in the Day report\'s "Review N" (from the replay)', () => {
+            AppState.retailSalesHistory.push(todaySale({ id: 'ry', billNumber: 'R-Y', date: '2026-10-20', timestamp: new Date(2026, 9, 20, 18).getTime() }));
+            const res = NeedsAttention.compute(new Date(NOW));
+            expect(res.rows.some(r => r.kind === 'below')).toBe(false);
+            expect(res.problems).toEqual([expect.objectContaining({ id: 'below-cost~bill~ry', dayKey: '2026-10-20', rule: 'i8' })]);
+            // On the 1st yesterday is last month's: still worked out for the Day report
+            AppState.retailSalesHistory.push(todaySale({ id: 'r31', billNumber: 'R-31', date: '2026-10-31', timestamp: new Date(2026, 9, 31, 18).getTime() }));
+            const first = NeedsAttention.compute(new Date(2026, 10, 1, 12));
+            expect(first.rows.some(r => r.kind === 'below')).toBe(false);
+            expect(first.problems.map(a => [a.id, a.dayKey])).toEqual([['below-cost~bill~r31', '2026-10-31']]);
+            expect(first.belowCostDays).toEqual(['2026-10-31', '2026-11-01']);
+        });
+
+        test('an item sold beyond its stock earlier this month claims no loss today either (Insights shows it "Cost not known")', () => {
+            AppState.items.push({ id: 'itm_short', name: 'Mahua Naya', hindiName: '', rates: [50] });
+            const line = (qty, rate) => ({ itemId: 'itm_short', name: 'Mahua Naya', qty, rate, total: qty * rate });
+            const day = (d) => new Date(2026, 9, d, 10).getTime();
+            // 5 kg bought, 8 kg sold on 5 Oct (3 kg beyond stock), 10 kg bought at ₹50 on 10 Oct; today 2 kg at ₹40
+            AppState.purchaseHistory.push({ id: 'ps1', date: '2026-10-02', timestamp: day(2), grandTotal: 250, items: [line(5, 50)] });
+            AppState.retailSalesHistory.push({ id: 'ms1', date: '2026-10-05', timestamp: day(5), total: 480, payment: { cash: 480 }, items: [line(8, 60)] });
+            AppState.purchaseHistory.push({ id: 'ps2', date: '2026-10-10', timestamp: day(10), grandTotal: 500, items: [line(10, 50)] });
+            AppState.retailSalesHistory.push(todaySale({ id: 'm1', billNumber: 'R-M1', total: 80, payment: { cash: 80 }, items: [line(2, 40)] }));
+            const res = NeedsAttention.compute(new Date(NOW));
+            expect(res.rows.some(r => r.kind === 'below')).toBe(false);
+            expect(res.problems.map(a => [a.type, a.refId])).toEqual([['cost-unknown', 'itm_short']]);
+        });
+
+        test('an item sold beyond its stock today claims no loss: "Sold with cost not known" in the Day report, no Today row', async () => {
+            AppState.items.push({ id: 'itm_short', name: 'Mahua Naya', hindiName: '', rates: [50] });
+            AppState.purchaseHistory.push({ id: 'ps', date: '2026-10-02', timestamp: new Date(2026, 9, 2).getTime(), grandTotal: 500, items: [{ itemId: 'itm_short', name: 'Mahua Naya', qty: 10, rate: 50, total: 500 }] });
+            const line = (qty, rate) => ({ itemId: 'itm_short', name: 'Mahua Naya', qty, rate, total: qty * rate });
+            // 2 kg at ₹40 (covered, below the ₹50 cost), then 12 kg with 8 kg on hand
+            AppState.retailSalesHistory.push(todaySale({ id: 'm1', billNumber: 'R-M1', total: 80, payment: { cash: 80 }, items: [line(2, 40)] }));
+            AppState.retailSalesHistory.push(todaySale({ id: 'm2', billNumber: 'R-M2', timestamp: NOW - 1800000, total: 720, payment: { cash: 720 }, items: [line(12, 60)] }));
+            const res = NeedsAttention.compute(new Date(NOW));
+            expect(res.rows.some(r => r.kind === 'below')).toBe(false);
+            expect(res.problems).toEqual([expect.objectContaining({ type: 'cost-unknown', refKind: 'stock', refId: 'itm_short', item: 'Mahua Naya', dayKey: '2026-10-21' })]);
+        });
     });
 
     test('stock up before the season: "Mahua season in N weeks: stock up"', () => {
@@ -351,12 +456,14 @@ describe('Today › Needs attention (the old To do, D-052)', () => {
         expect(line.text).toMatch(/^Mahua season in \d+ weeks: stock up$/);
     });
 
-    test('a cost in doubt is not a line: it goes to the Anomalies list as "Sold with cost not known"', () => {
+    test('a cost in doubt is not a line: today\'s goes to the Anomalies list as "Sold with cost not known", dated by the sale', () => {
         AppState.items = AppState.items.map(i => (i.id === rice.id ? { ...i, rates: [40] } : i));
         AppState.purchaseHistory.push({ id: 'pbad', billNumber: 'P-BAD', date: '2026-10-02', timestamp: new Date(2026, 9, 2).getTime(), grandTotal: 4000000, items: [{ itemId: rice.id, name: rice.name, qty: 1000, rate: 4000, total: 4000000 }] });
+        // Today's sale at ₹30 against a cost from the ₹4,000 typo
+        AppState.retailSalesHistory.push({ id: 'rd', date: '2026-10-21', timestamp: NOW - 3600000, total: 30, payment: { cash: 30 }, items: [{ itemId: rice.id, name: rice.name, qty: 1, rate: 30, total: 30 }] });
         const res = NeedsAttention.compute(new Date(NOW));
-        expect(res.rows.some(r => r.kind === 'below' && r.itemKey === rice.id)).toBe(false);
-        expect(res.problems).toEqual([expect.objectContaining({ type: 'cost-unknown', refKind: 'bill', refId: 'pbad', billType: 'purchase', billNumber: 'P-BAD', item: rice.name })]);
+        expect(res.rows.some(r => r.kind === 'below')).toBe(false);
+        expect(res.problems).toEqual([expect.objectContaining({ type: 'cost-unknown', refKind: 'bill', refId: 'pbad', billType: 'purchase', billNumber: 'P-BAD', item: rice.name, at: NOW - 3600000 })]);
         expect(costDoubtAnomalies([{ itemKey: 'k', item: 'X', itemHi: '', qty: 2, billId: null, billNo: '' }], NOW)[0]).toMatchObject({ refKind: 'stock', refId: 'k' });
     });
 

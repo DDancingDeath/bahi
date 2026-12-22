@@ -622,9 +622,9 @@ See B-INS-052.
 - **Source:** `www/js/utils/anomalies.js` (`ANOMALY_TYPES`)
 
 ### B-STK-099 Stock and rate rules in the scan
-- **Behavior:** A scan re-checks saved bills with the save-time rules (rates against the usual rate of the last 30 days, zero rate / weight, payment split, due without name, duplicates, dates) and adds: rate / bag confirms stored on lines; "Round-number line" (a line total of ₹1,000 or more, a multiple of ₹100, with a rate that is not a quarter-rupee); a "Night-time entry" between 22:00 and 05:00 IST; an edit more than 1 day after entry; an edit after a due payment; due write-offs; cash closes; stock adjustments over 20 kg or without a reason. Oversell and below-cost come only from the flags saved with the bill (today's stock says nothing about the past). "Sold more than stock" is dropped for an item whose stock was never set before that sale.
+- **Behavior:** A scan re-checks saved bills with the save-time rules (rates against the usual rate of the last 30 days, zero rate / weight, payment split, due without name, duplicates, dates) and adds: rate / bag confirms stored on lines; "Round-number line" (a line total of ₹1,000 or more, a multiple of ₹100, with a rate that is not a quarter-rupee); a "Night-time entry" between 22:00 and 05:00 IST; an edit more than 1 day after entry; an edit after a due payment; due write-offs; cash closes; stock adjustments over 20 kg or without a reason. Oversell comes only from the flag saved with the bill (today's stock says nothing about the past). Below cost is not taken from the saved flag (its average may be one an oversold item can't back): it comes from Today's replay (B-STK-109, D-127); an open one stored from a saved flag (an older app) is not shown. "Sold more than stock" is dropped for an item whose stock was never set before that sale.
 - **Who:** owner, manager.
-- **Status:** `As built` (#187, F15)
+- **Status:** `As built` (#187, F15); below cost `Decided` (D-127)
 - **Source:** `anomalies.js` (`detectAnomalies`, `recheckBill`, `roundLines`, `ANOMALY_DEFAULTS`, `withoutUnstockedOversell`)
 
 ### B-STK-100 Deletes and back-dating by people other than owners
@@ -682,10 +682,10 @@ See B-INS-052.
 - **Source:** `utils/anomalies.js` (`anomalyPatterns`), `modules/anomalies.js` (`renderPatterns`, `drawTrend`)
 
 ### B-STK-109 Data problems from Today
-- **Behavior:** Items that look sold below cost while their cost is in doubt (a doubtful purchase rate, stock added without a rate, sold beyond stock) show as "Sold with cost not known" ("Cost uncertain for Rice: …"), one per doubtful purchase bill (else per item, opening Stock), in the Day report and the list; stored only once reviewed.
+- **Behavior:** Today hands over today's data problems: each bill of today (and yesterday, for the Day report only) sold below a known cost as "Sold below cost" ("Mahua Naya: sold below cost, −₹18", amount = ₹ lost, opens the bill; the same record as Today's Needs attention line, D-127), and items that look sold below cost while their cost is in doubt (a doubtful purchase rate, stock added without a rate, sold beyond stock, or the item sold beyond stock this month) as "Sold with cost not known" ("Cost uncertain for Rice: …"), one per doubtful purchase bill (else per item, opening Stock), dated by the sale; in the Day report and the list. Both are stored only once reviewed; yesterday's "Sold below cost" (worked out again) still counts in "Review N". An open "Sold below cost" record of yesterday or today that the replay no longer finds is left out.
 - **Who:** owner, manager.
-- **Status:** `Decided` (D-052, I8-DOUBT)
-- **Source:** `utils/anomalies.js` (`costDoubtAnomalies`), `modules/anomalies.js` (`setDataProblems`)
+- **Status:** `Decided` (D-052, D-127, I8-DOUBT)
+- **Source:** `utils/anomalies.js` (`costDoubtAnomalies`, `belowCostAnomalies`, `withoutUnownedBelowCost`), `modules/anomalies.js` (`setDataProblems`, `mergeVisible`)
 
 ## Number checks
 

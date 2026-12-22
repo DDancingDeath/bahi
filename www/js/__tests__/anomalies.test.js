@@ -5,7 +5,8 @@
 import {
     detectAnomalies, anomalyId, planAnomalyWrites, mergeAnomalies, summarizeAnomalies, buildDayReportText,
     filterAnomalies, presetRange, anomalyPatterns, istDayKey, istHour, addDaysToKey, istDayStartMs, summaryLine,
-    voidedByOthers, withoutStoredVoidTwins, anomalyText, anomalyAmountPreset, withoutVoidedBillChecks
+    voidedByOthers, withoutStoredVoidTwins, anomalyText, anomalyAmountPreset, withoutVoidedBillChecks,
+    belowCostAnomalies, costDoubtAnomalies, withoutUnownedBelowCost
 } from '../utils/anomalies.js';
 
 const T = (h, m = 0, d = 22) => new Date(2026, 9, d, h, m, 0).getTime(); // Oct 2026, IST
@@ -54,6 +55,30 @@ describe('bill rules', () => {
         expect(ov.en).toContain('truck unloading');
         expect(ov).toEqual(expect.objectContaining({ refKind: 'bill', refId: 'b1', billType: 'retail', party: 'Ramesh', dayKey: '2026-10-22', hour: 11 }));
         expect(list.find(a => a.type === 'oversell').en).toBe('Rice: selling 10 kg, only 2 kg');
+    });
+
+    test('D-127: below cost is Today\'s replay\'s: a save-time flag is not scanned; one record per bill, dated by it', () => {
+        const flagged = bill({ flags: [{ rule: 'below-cost', en: 'Selling below average cost ₹80.00', hi: 'h', by: 'u1', at: T(11) }] });
+        expect(run({ bills: { retail: [flagged] } })).toEqual([]);
+        const line = (over) => ({ billType: 'retail', billId: 'b1', billNo: 'R1', party: 'Ramesh', t: T(11), itemKey: 'rice', item: 'Rice', itemHi: 'चावल', lost: 12, doubt: null, ...over });
+        const list = belowCostAnomalies([line(), line({ itemKey: 'dal', item: 'Dal', itemHi: 'दाल', lost: 6 }), line({ billId: 'b2', doubt: { reason: 'short' } })], T(15));
+        expect(list).toHaveLength(1);
+        expect(list[0]).toMatchObject({ id: anomalyId('below-cost', 'bill', 'b1'), type: 'below-cost', refId: 'b1', billType: 'retail', billNumber: 'R1', item: 'Rice, Dal', amount: 18, dayKey: '2026-10-22', at: T(11) });
+        expect([list[0].en, list[0].hi]).toEqual(['Rice, Dal: sold below cost, −₹18', 'चावल, दाल: लागत से कम में बिका, −₹18']);
+        // An open record of that day the replay no longer finds is left out; a reviewed one stays
+        const stale = { id: anomalyId('below-cost', 'bill', 'b9'), type: 'below-cost', rule: 'i8', dayKey: '2026-10-22' };
+        const owned = { days: new Set(['2026-10-22']), ids: new Set([list[0].id]) };
+        expect(withoutUnownedBelowCost([list[0], stale, { ...stale, status: 'ok' }, { ...stale, dayKey: '2026-10-21' }], owned).map(a => [a.id, a.status, a.dayKey]))
+            .toEqual([[list[0].id, undefined, '2026-10-22'], [stale.id, 'ok', '2026-10-22'], [stale.id, undefined, '2026-10-21']]);
+        // A save-time flag stored by an older app (no rule 'i8') is left out while open, whatever the day
+        const legacy = { ...stale, rule: undefined, dayKey: '2026-10-19' };
+        expect(withoutUnownedBelowCost([legacy, { ...legacy, status: 'ok' }], null).map(a => a.status)).toEqual(['ok']);
+    });
+
+    test('D-127: a cost doubt is dated by its sale, not by the day it was worked out', () => {
+        const [a] = costDoubtAnomalies([{ itemKey: 'rice', item: 'Rice', itemHi: '', times: 1, qty: 2, billId: null, billNo: '', at: T(9, 0, 20) }], T(15));
+        expect(a.dayKey).toBe('2026-10-20');
+        expect(costDoubtAnomalies([{ itemKey: 'rice', item: 'Rice', itemHi: '', times: 1, qty: 2, billId: null, billNo: '' }], T(15))[0].dayKey).toBe('2026-10-22');
     });
 
     test('F15: "sold more than stock" is left out until stock of the item was first set', () => {

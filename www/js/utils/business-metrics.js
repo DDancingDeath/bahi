@@ -600,25 +600,27 @@ export function itemSummary(summary, { type = 'both' } = {}) {
 }
 
 /**
- * I8: sale lines sold below their cost (cost of goods sold of the same bill and
- * item more than ₹0.50 above the sale value: money.soldBelowCost), per item.
- * I8-DOUBT: a line whose cost is not exact (a cost row with `costDoubt`: a
- * doubtful purchase rate, stock added without a rate, sold beyond stock, or a
- * cost per kg ≥ 5× the item's purchase rate) is left out of `sure` and listed in
- * `uncertain` instead, so no ₹ loss is claimed from a cost that may be mistyped.
+ * I8 per sale line (bill × item: an item's lines on one bill count together): the lines sold below their cost
+ * (money.soldBelowCost), each with its bill and `doubt` when its cost is not exact (I8-DOUBT). An item with kg
+ * sold beyond its stock in the period has no known cost (I1 "Cost not known", UNCOSTED-MATERIAL, D-127): its
+ * lines carry the doubt `short` too, so no ₹ loss is claimed from a cost basis the stock record can't back.
  * @param {Rec} summary moneySummary(..., {detail: true})
- * @returns {{sure: Array<{itemKey: string, item: string, itemHi: string, times: number, qty: number, lost: number}>,
- *   uncertain: Array<{itemKey: string, item: string, itemHi: string, times: number, qty: number, reason: string, billId: ?string, billNo: string}>}}
+ * @returns {Array<{billType: string, billId: ?string, billNo: string, party: string, t: ?number, itemKey: string, item: string,
+ *   itemHi: string, qty: number, sales: number, cogs: number, lost: number, doubt: ?{reason: string, billId?: ?string, billNo?: string}}>}
  */
-export function belowCostCheck(summary) {
+export function belowCostLines(summary) {
     const d = summary.detail;
-    if (!d || !d.stock) return { sure: [], uncertain: [] };
+    if (!d || !d.stock) return [];
+    const uncostedKeys = new Set((summary.finance?.stock?.uncosted?.items || []).map((/** @type {Rec} */ x) => x.itemKey));
     /** @type {Map<string, Rec>} */
     const byLine = new Map();
     const key = (/** @type {Rec} */ r) => `${r.billType}|${r.billId}|${r.itemKey}`;
     (d.sales || []).forEach((/** @type {Rec} */ r) => {
         if (!r.itemKey) return;
-        const x = byLine.get(key(r)) || { itemKey: r.itemKey, item: r.item, itemHi: r.itemHi, sales: 0, cogs: 0, qty: 0, doubt: null };
+        const x = byLine.get(key(r)) || {
+            billType: r.billType, billId: r.billId ?? null, billNo: r.billNo || '', party: r.party || '', t: r.t ?? null,
+            itemKey: r.itemKey, item: r.item, itemHi: r.itemHi, sales: 0, cogs: 0, qty: 0, doubt: null
+        };
         x.sales += num(r.amount);
         x.qty += num(r.qty);
         byLine.set(key(r), x);
@@ -630,16 +632,41 @@ export function belowCostCheck(summary) {
         // A doubtful purchase bill is the most useful one to show (it can be opened and fixed).
         if (r.costDoubt && (!x.doubt || (r.costDoubt.reason === 'doubtful-rate' && x.doubt.reason !== 'doubtful-rate'))) x.doubt = r.costDoubt;
     });
+    /** @type {ReturnType<typeof belowCostLines>} */
+    const out = [];
+    byLine.forEach(x => {
+        if (!soldBelowCost(x.sales, x.cogs)) return;
+        const doubt = x.doubt || (uncostedKeys.has(x.itemKey) ? { reason: 'short' } : null);
+        out.push(/** @type {ReturnType<typeof belowCostLines>[number]} */ ({ ...x, qty: round2(x.qty), lost: round2(x.cogs - x.sales), doubt }));
+    });
+    return out;
+}
+
+/**
+ * I8: sale lines sold below their cost (cost of goods sold of the same bill and
+ * item more than ₹0.50 above the sale value: money.soldBelowCost), per item.
+ * I8-DOUBT: a line whose cost is not exact (a cost row with `costDoubt`: a
+ * doubtful purchase rate, stock added without a rate, sold beyond stock, or a
+ * cost per kg ≥ 5× the item's purchase rate; or any kg of the item sold beyond
+ * stock in the period, D-127) is left out of `sure` and listed in
+ * `uncertain` instead, so no ₹ loss is claimed from a cost that may be mistyped.
+ * @param {Rec} summary moneySummary(..., {detail: true})
+ * @param {{from?: number, to?: number}} [within] only the sale lines in [from, to) (Today's, D-127); the doubts are still the period's
+ * @returns {{sure: Array<{itemKey: string, item: string, itemHi: string, times: number, qty: number, lost: number}>,
+ *   uncertain: Array<{itemKey: string, item: string, itemHi: string, times: number, qty: number, reason: string, billId: ?string, billNo: string, at: ?number}>}}
+ */
+export function belowCostCheck(summary, { from = -Infinity, to = Infinity } = {}) {
     /** @type {Map<string, Rec>} */
     const sure = new Map();
     /** @type {Map<string, Rec>} */
     const uncertain = new Map();
-    byLine.forEach(x => {
-        if (!soldBelowCost(x.sales, x.cogs)) return;
+    const inside = (/** @type {?number} */ t) => (from === -Infinity && to === Infinity) || (t !== null && t >= from && t < to);
+    belowCostLines(summary).filter(x => inside(x.t)).forEach(x => {
         if (x.doubt) {
-            const u = uncertain.get(x.itemKey) || { itemKey: x.itemKey, item: x.item, itemHi: x.itemHi, times: 0, qty: 0, reason: x.doubt.reason, billId: null, billNo: '' };
+            const u = uncertain.get(x.itemKey) || { itemKey: x.itemKey, item: x.item, itemHi: x.itemHi, times: 0, qty: 0, reason: x.doubt.reason, billId: null, billNo: '', at: null };
             u.times++;
             u.qty = round2(u.qty + x.qty);
+            if (x.t !== null && (u.at === null || x.t > u.at)) u.at = x.t;
             if (x.doubt.reason === 'doubtful-rate' && !u.billId) Object.assign(u, { reason: x.doubt.reason, billId: x.doubt.billId || null, billNo: x.doubt.billNo || '' });
             uncertain.set(x.itemKey, u);
             return;

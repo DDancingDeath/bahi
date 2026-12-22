@@ -1,9 +1,10 @@
 /**
- * @fileoverview Today › Needs attention, its item lines (D-052; Insights' old To do): items sold below cost (I8),
- * low-profit items (I7), "Mahua season in 3 weeks: stock up" (I9) and items not selling for 30 days, one line each
- * with ›, the top three and "+N more". A sale whose cost is in doubt (I8-DOUBT) is a data problem, not an action:
- * it goes to the Anomalies list. Worked out for this month from the bills already on the phone; the season
- * calendar (rateStats year docs) is read through Rate trends' kept copies, at most once a month on a phone.
+ * @fileoverview Today › Needs attention, its lines (D-052; Insights' old To do): today's sales below cost (I8, D-127:
+ * one per bill, the Day report's own "Sold below cost" record, hidden once reviewed, a tap opens the bill), then
+ * this month's low-profit items (I7), "Mahua season in 3 weeks: stock up" (I9) and items not selling for 30 days, one
+ * line each with ›, the top three and "+N more". A sale whose cost is in doubt (I8-DOUBT, also an item sold beyond
+ * stock) is a data problem, not an action: it goes to the Anomalies list. Worked out from the bills already on the
+ * phone; the season calendar (rateStats year docs) is read through Rate trends' kept copies, at most once a month on a phone.
  * Imported by Today when the phone is idle; renders nothing itself (Today draws the lines).
  * @module modules/needs-attention
  */
@@ -11,17 +12,18 @@
 import { AppState } from '../utils/state.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { t, tn, getLang } from '../i18n/index.js';
-import { moneyText, formatAmount, screenMinus } from '../utils/money.js';
+import { pickLang } from '../i18n/localize.js';
+import { formatAmount, screenMinus } from '../utils/money.js';
 import { pickReplayBase } from '../utils/finance-calc.js';
 import { historyLoadedFrom, isFullHistoryLoaded } from '../utils/history-window.js';
 import { findDeadStock } from '../utils/dead-stock.js';
 import { can, canOpenSection } from '../utils/role-access.js';
 import {
-    moneySummary, periodRange, itemSummary, belowCostCheck, lowProfitItems, seasonIndex, seasonWindow, stockUpItems,
+    moneySummary, periodRange, itemSummary, belowCostCheck, belowCostLines, lowProfitItems, seasonIndex, seasonWindow, stockUpItems,
     soldKgByMonth, seasonKgTotal, weeklyKgWindow, weeklyKgByItem, roundTo
 } from '../utils/business-metrics.js';
 import { insightsSettings } from '../utils/insights-config.js';
-import { costDoubtAnomalies } from '../utils/anomalies.js';
+import { addDaysToKey, anomalyText, belowCostAnomalies, costDoubtAnomalies, istDayKey, istDayStartMs } from '../utils/anomalies.js';
 
 /** Lines shown before "+N more". */
 export const ATTENTION_TOP = 3;
@@ -38,6 +40,8 @@ export const NeedsAttention = {
 
     cfg() { return insightsSettings(AppState.settings?.insights); },
     may(permission) { return can(AppState.userRole, permission, AppState.settings?.roleAccess); },
+    /** Who reviews the Day report's records (Looks right): owners and managers. */
+    mayReview() { return AppState.userRole === 'owner' || AppState.userRole === 'manager'; },
     maySeasons() { return canOpenSection('insights', 'item', AppState.userRole, AppState.settings?.roleAccess); },
 
     input(from) {
@@ -136,23 +140,47 @@ export const NeedsAttention = {
     },
 
     /**
-     * This month's lines, in order (below cost, low profit, stock up, not selling), and the data problems for Anomalies.
+     * The lines, in order (today's sales below cost, then this month's low profit, stock up, not selling), and the
+     * data problems for the Day report and Anomalies. Below cost (D-127) is today's bills only: one record per bill
+     * (belowCostAnomalies, the Day report's own record and tap), never a month's old sale; a line whose cost is not
+     * known (I8-DOUBT, or an item sold beyond stock this month: Insights' "Cost not known") is a "Sold with cost not
+     * known" data problem instead. One replay of this month serves both (today's lines are its lines of today).
      * @param {Date} [now]
-     * @returns {{rows: Array<{kind: 'below'|'low'|'stock'|'dead', text: string, itemKey?: string}>, problems: Array<Object>}}
+     * @returns {{rows: Array<{kind: 'below'|'low'|'stock'|'dead', text: string, itemKey?: string, anomaly?: Object}>,
+     *   problems: Array<Object>, belowCostDays: ?Array<string>}} belowCostDays: the IST days (yesterday, today) whose below-cost records the replay covered (null when not worked out)
      */
     compute(now = new Date()) {
         const cfg = this.cfg();
         const r = periodRange('this-month', now, cfg);
-        /** @type {Array<{kind: 'below'|'low'|'stock'|'dead', text: string, itemKey?: string}>} */
+        const day = periodRange('today', now, cfg);
+        /** @type {Array<{kind: 'below'|'low'|'stock'|'dead', text: string, itemKey?: string, anomaly?: Object}>} */
         const rows = [];
         let problems = [];
-        if (this.covered(r.from)) {
-            const m = moneySummary(this.input(r.from), r, { detail: true });
-            // ₹ lost and ₹ per ₹100 are profit figures: not for roles without 'profit'
-            if (this.may('profit')) {
-                const check = belowCostCheck(m);
-                check.sure.forEach(b => rows.push({ kind: 'below', itemKey: b.itemKey, text: screenMinus(t('ui.today.na_below', { item: nameOf(b), amount: moneyText(b.lost) })) }));
-                problems = costDoubtAnomalies(check.uncertain, now.getTime());
+        /** @type {?Array<string>} */
+        let belowCostDays = null;
+        // ₹ lost and ₹ per ₹100 are profit figures: not for roles without 'profit'
+        if (this.may('profit')) {
+            // The month (as Insights' "this month") when its bills are on the phone, else today alone
+            const span = this.covered(r.from) ? r : this.covered(day.from) ? day : null;
+            const m = span ? moneySummary(this.input(span.from), span, { detail: true }) : null;
+            // Records with a review (the Day report's): owners and managers only
+            const todayKey = istDayKey(now.getTime());
+            const yStart = istDayStartMs(addDaysToKey(todayKey, -1));
+            // On the 1st (or with only today's bills in the month replay) yesterday comes before it: replay from yesterday for the records
+            const early = !!m && !!span && this.mayReview() && yStart < span.from && this.covered(yStart);
+            const bm = early ? moneySummary(this.input(yStart), { from: yStart, to: day.to }, { detail: true }) : m;
+            const bFrom = early ? yStart : span?.from ?? Infinity;
+            if (bm?.detail?.stock && this.mayReview()) {
+                // Yesterday's records too (the Day report's other day) follow the replay; Today's lines are today's alone
+                const days = [addDaysToKey(todayKey, -1), todayKey].filter(k => istDayStartMs(k) >= bFrom);
+                const end = istDayStartMs(addDaysToKey(todayKey, 1));
+                const lines = days.length ? belowCostLines(bm).filter(l => l.t !== null && l.t >= istDayStartMs(days[0]) && l.t < end) : [];
+                const below = belowCostAnomalies(lines, now.getTime());
+                below.filter(a => a.dayKey === todayKey).forEach(a => rows.push({ kind: 'below', anomaly: a, text: pickLang(anomalyText(a)) }));
+                problems = [...below, ...costDoubtAnomalies(belowCostCheck(bm, { from: istDayStartMs(todayKey), to: end }).uncertain, now.getTime())];
+                belowCostDays = days.length ? days : null;
+            }
+            if (m && span === r) {
                 lowProfitItems(itemSummary(m), cfg).forEach(x => rows.push({
                     kind: 'low', itemKey: x.itemKey,
                     text: screenMinus(t(x.per100 < 0 ? 'ui.today.na_loss' : 'ui.today.na_low', { item: nameOf(x), value: formatAmount(roundTo(x.per100, 1), 'per100') }))
@@ -164,6 +192,6 @@ export const NeedsAttention = {
         }
         const dead = this.deadCount(now);
         if (dead > 0) rows.push({ kind: 'dead', text: tn('ui.today.na_dead', dead, { n: dead }) });
-        return { rows, problems };
+        return { rows, problems, belowCostDays };
     }
 };

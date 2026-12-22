@@ -3910,7 +3910,6 @@ export default {
     'ui.insights.chip_dead': "Not selling",
     'ui.insights.kind_customers': "Sales",
     'ui.insights.kind_suppliers': "Purchases",
-    'ui.today.na_below': "{item}: sold below cost, −{amount}",
     'ui.today.na_loss': "{item}: sold at a loss (₹{value} per ₹100)",
     'ui.today.na_low': "{item}: only ₹{value} profit per ₹100",
     'ui.today.na_stock_up': "{item} season in {weeks} weeks: stock up",

@@ -14,7 +14,7 @@ import { closedCount, drawerStatus } from '../utils/calc/cash.js';
 import { t, tn, getLang, loadAllCatalogues } from '../i18n/index.js';
 import { canOpenPage, canOpenSection, RATE_KIND_PERMISSIONS } from '../utils/role-access.js';
 import { canAddPersonalExpenses } from '../utils/personal-expenses.js';
-import { on, REFRESH, REMINDERS_CHANGED } from '../utils/events.js';
+import { on, REFRESH, REMINDERS_CHANGED, ANOMALIES_CHANGED } from '../utils/events.js';
 import { overdueReminder } from '../utils/reminders.js';
 import { drillReminder } from '../utils/backup-verify.js';
 import { billsForKind } from '../utils/party-due.js';
@@ -502,6 +502,8 @@ export const DayManager = {
     /** The item lines of Needs attention (D-052), worked out when the phone is idle; one run at a time. */
     attentionTimer: null,
     attentionRows: [],
+    /** The last worked-out lines ({res, top}), redrawn when a below-cost record is reviewed. */
+    attentionRes: null,
     attentionOpen: false,
 
     scheduleAttention() {
@@ -536,24 +538,45 @@ export const DayManager = {
             console.warn('Needs attention not worked out:', e);
             return;
         }
+        this.attentionRes = { res, top: NA.ATTENTION_TOP };
         if (AppState.userRole === 'owner' || AppState.userRole === 'manager') {
-            loadAnomalies().then(m => m.setDataProblems(res.problems)).catch(e => console.warn('Data problems not listed:', e?.message || e));
+            loadAnomalies().then(m => {
+                m.setDataProblems(res.problems, { belowCostDays: res.belowCostDays || undefined });
+                if (this.attentionRes?.res === res) this.drawAttention();
+            }).catch(e => console.warn('Data problems not listed:', e?.message || e));
         }
-        const rows = res.rows;
+        this.drawAttention();
+    },
+
+    /**
+     * Draws the last worked-out lines. A sale below cost (D-127) shows only while its Day report record is open
+     * (the anomalies module loaded and not marked Looks right / Fixed, on any phone), with its own Looks right.
+     */
+    drawAttention() {
+        const host = document.getElementById('todayInsightAttention');
+        if (!host || !this.attentionRes) return;
+        const { res, top: TOP } = this.attentionRes;
+        const A = loadedAnomalies();
+        const rows = res.rows.filter(r => r.kind !== 'below' || (A && A.statusOf(r.anomaly.id) === 'open'));
         this.attentionRows = rows;
         host.hidden = !rows.length;
         const e = Helpers.escapeHtml;
-        const top = this.attentionOpen ? rows.length : NA.ATTENTION_TOP;
+        const top = this.attentionOpen ? rows.length : TOP;
         const ids = { below: 'todayNaBelow', low: 'todayNaLow', stock: 'todayNaStock', dead: 'todayNaDead' };
         const parts = { below: '', low: '', stock: '', dead: '' };
         rows.forEach((r, i) => {
-            parts[r.kind] += `<button type="button" class="row today-na-tap" data-onclick="day.openAttention(${i})"${i >= top ? ' hidden' : ''}>`
-                + `<span class="lead-icon">${NA_ICONS[r.kind]}</span><span class="row-main row-title">${e(r.text)}</span>${icon('chevR', 'i-sm')}</button>`;
+            const hide = i >= top ? ' hidden' : '';
+            const text = r.kind === 'below' ? e(r.text).replace(/−₹[\d,.]+/, m => `<span class="today-na-amt">${m}</span>`) : e(r.text);
+            const tap = `<span class="lead-icon">${NA_ICONS[r.kind]}</span><span class="row-main row-title">${text}</span>${icon('chevR', 'i-sm')}`;
+            parts[r.kind] += r.kind === 'below'
+                ? `<div class="row today-na-sale" data-anomaly="${e(r.anomaly.id)}"${hide}><button type="button" class="today-na-tap" data-onclick="day.openAttention(${i})">${tap}</button>`
+                    + `<button type="button" class="btn btn-sm btn-tonal today-na-ok" data-onclick="day.reviewAttention(${i})">${icon('check', 'i-sm')} ${e(t('ui.anom.btn_ok'))}</button></div>`
+                : `<button type="button" class="row today-na-tap" data-onclick="day.openAttention(${i})"${hide}>${tap}</button>`;
         });
         Object.entries(ids).forEach(([k, id]) => { const el = document.getElementById(id); if (el) el.innerHTML = parts[k]; });
         const more = document.getElementById('todayNaMore');
         if (more) {
-            const extra = rows.length - NA.ATTENTION_TOP;
+            const extra = rows.length - TOP;
             more.innerHTML = extra > 0
                 ? `<button type="button" class="btn btn-ghost btn-sm today-na-more" aria-expanded="${this.attentionOpen}" data-onclick="day.toggleAttention()">${e(this.attentionOpen ? t('ui.today.na_less') : t('ui.today.na_more', { n: extra }))}</button>`
                 : '';
@@ -565,13 +588,35 @@ export const DayManager = {
         return loadNeedsAttention().then(NA => this.renderAttention(NA));
     },
 
-    /** A line's ›: the item's page in Insights; "not selling" opens Insights › Items on Not selling. */
+    /**
+     * A line's ›: a sale below cost opens its bill, as its Day report row does (D-127); an item line the item's page in
+     * Insights; "not selling" opens Insights › Items on Not selling.
+     */
     async openAttention(i) {
         const row = this.attentionRows[i];
         if (!row) return undefined;
+        if (row.kind === 'below') return loadAnomalies().then(m => m.openRef(row.anomaly.id));
         if (row.itemKey && canOpenSection('insights', 'item', AppState.userRole, AppState.settings?.roleAccess)) return window.app?.insights?.openItem(row.itemKey, 'items');
         await window.app?.nav?.showTab('insights-items');
         return window.app?.insights?.setChip(row.kind === 'dead' ? 'dead' : 'losing', true);
+    },
+
+    /**
+     * A sale below cost's Looks right: the Day report's review of the same record (stored, so every phone hides it).
+     * The stored reviews are read from the server first, so one marked on another phone is not marked over again.
+     */
+    reviewAttention(i) {
+        const row = this.attentionRows[i];
+        if (!row || row.kind !== 'below') return Promise.resolve(false);
+        const id = row.anomaly.id;
+        return loadAnomalies().then(async m => {
+            await m.refreshNow();
+            if (m.statusOf(id) !== 'open') {
+                this.drawAttention();
+                return false;
+            }
+            return m.review(id, 'ok');
+        });
     },
 
     /**
@@ -932,3 +977,5 @@ on(REFRESH.today, () => { if (DayManager.currentSubTab === 'today') DayManager.l
 on(REMINDERS_CHANGED, () => {
     if (DayManager.currentSubTab === 'today' && document.getElementById('day')?.classList.contains('active')) DayManager.renderReminders();
 });
+// A record reviewed (here, in the Day report or on another phone): its below-cost line goes (D-127)
+on(ANOMALIES_CHANGED, () => DayManager.drawAttention());

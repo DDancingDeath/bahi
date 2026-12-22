@@ -81,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261223c-wa-send';
+const BUILD_ID = '20261223d-needs-attention';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1784,6 +1784,7 @@ window.app = {
         showInOut: () => DayManager.showInOut(),
         openPersonal: () => DayManager.openPersonal(),
         openAttention: (i) => DayManager.openAttention(i),
+        reviewAttention: (i) => DayManager.reviewAttention(i),
         toggleAttention: () => DayManager.toggleAttention(),
         refresh: () => DayManager.refresh(),
         returnCashBody: () => DayManager.returnCashBody(),
