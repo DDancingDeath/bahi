@@ -769,7 +769,7 @@ fails unless the baseline's `exceptions` records it
 ### Agent skills and reviewers
 
 In `.claude/` so Copilot CLI and Claude Code both load them (the older `prd` and `decision-record`
-skills are in `.github/skills/`, Copilot only). Invoked on request, never automatically; none edits, merges or deploys.
+skills are in `.github/skills/`, Copilot only). Meant to be invoked on request; none edits, merges or deploys.
 
 - [change-check](.claude/skills/change-check/SKILL.md): what a change still owes (the checklist above, the cache bump, APK-trigger paths) and which suites to run.
 - [regression-case](.claude/skills/regression-case/SKILL.md): a bug report → one failing test first, in the right layer.

@@ -23,7 +23,7 @@ tag, deploy or raise a baseline from this skill.
 | a new `www/` file | listed in `STATIC_ASSETS` or `LAZY_ASSETS` (`npm run check:sw`) |
 | `www/css/**` | `npm run build:css` and commit `www/css/app.css`; tokens only (`docs/design-system.md`) |
 | user-facing text | keys in both `www/js/i18n/en.js` and `hi.js`, words from `docs/glossary.md`. Hindi weight unit is "kg" (`hindi-kg-unit.test.js`); "member" / सदस्य, never staff (`no-staff-wording.test.js`, `i18n-catalogue.test.js`); one language per string (`single-language-guard.test.js`) |
-| what a page shows or does | `docs/pages/<page>.md` **and** `<page>.hi.md` (same spec IDs, `tests/ci/owner-guide.test.js`; page docs cite no D-numbers), plus the matching `B-*` entries in `docs/behavior/` |
+| what a page shows or does | `docs/pages/<page>.md` **and** `<page>.hi.md` (same spec IDs; `tests/ci/owner-guide.test.js` treats every capitalised ID in brackets as a `docs/calculations.md` ID, so a D-number there fails), plus the matching `B-*` entries in `docs/behavior/` |
 | any `docs/**/*.md` | `node scripts/build-help-index.js`, commit `www/js/data/help-index.json` (`tests/ci/help-index.test.js`); relative links must exist (`tests/ci/docs-links.test.js`) |
 | a decision the owner made | an entry and Index row in `docs/project/DECISIONS.md` with the next free `D-NNN` (re-check `main` before merging: parallel PRs take numbers); skill `.github/skills/decision-record` |
 | a number on screen or its maths | its ID in `docs/calculations.md` (MONEY-ROUND, MONEY-TEXT, BF-*, C*, M*, S*, T*…), its oracle in `tests/oracle/`, `www/js/utils/metric-registry.js` |
@@ -45,6 +45,6 @@ build an APK, so they belong in a release PR only.
 - App changed (`www/**`, `firestore.rules`, `firebase.json`, `tests/e2e/**`; full list in AGENTS.md "CI"):
   `npm run test:e2e`, or the specs of the touched pages; `tests/e2e/tabs-smoke.spec.js` for read budgets
   and language leftovers; `themes.spec.js` and `a11y-contrast.spec.js` for CSS.
-- `tools/migrate/**`: `npm run test:migration-e2e`.
+- `www/**`, rules, `tools/migrate/**` and the other paths in `.github/workflows/migration-e2e.yml`: `npm run test:migration-e2e`.
 
 Report a checklist: done, missing (with the file to change), not applicable.
