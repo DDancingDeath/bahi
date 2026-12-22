@@ -8,7 +8,7 @@
 /**
  * @typedef {{deviceId: string, deviceName: ?string, widthMm: number}} SavedPrinter
  * @typedef {{footer: string, qr: boolean, lang: string, density: string}} ReceiptOptions
- * @typedef {{enabled: boolean, deviceId: ?string, deviceName: ?string, printers: SavedPrinter[], receipt: ReceiptOptions}} PrinterSettings
+ * @typedef {{enabled: boolean, deviceId: ?string, deviceName: ?string, printers: SavedPrinter[], receipt: ReceiptOptions, appLogo: boolean}} PrinterSettings
  */
 
 /** Printable dots per line at 203 dpi. */
@@ -66,7 +66,9 @@ export function normalizePrinterSettings(raw) {
         deviceId,
         deviceName: current ? current.deviceName : null,
         printers: printers.slice(0, MAX_SAVED_PRINTERS),
-        receipt: normalizeReceiptOptions(s.receipt)
+        receipt: normalizeReceiptOptions(s.receipt),
+        // D-124: print the app's logo when the shop has none; on unless switched off on this phone
+        appLogo: typeof s.appLogo === 'boolean' ? s.appLogo : true
     };
 }
 

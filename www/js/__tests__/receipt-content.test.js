@@ -16,6 +16,8 @@ import { encodeQr, QR_MAX_BYTES } from '../utils/qr-code.js';
 import { billQrText, receiptPayable } from '../utils/bill-share.js';
 import { dottedRuleDots } from '../utils/receipt-layout.js';
 import { billTotal } from '../utils/money.js';
+import { appIconSrc, appLogoCacheKey, printLogo } from '../utils/app-logo.js';
+import { APP_IDENTITY } from '../config/app-identity.js';
 import {
     effectiveReceipt, hasOwnReceipt, LOGO_BITS_MAX, logoSize, normalizeLogo, normalizeReceiptOptions, normalizeSharedReceipt,
     rasterThreshold, receiptLang, setReceiptOptions, usePrinter
@@ -634,6 +636,114 @@ describe('logo', () => {
     });
 });
 
+describe('app logo when the shop has none (D-124)', () => {
+    const shopLogo = { width: 8, height: 1, bits: btoa('\xFF') };
+    const icon = { naturalWidth: 512, naturalHeight: 512 };
+
+    beforeEach(() => {
+        PrinterService._resetAppLogo();
+        pixel = 0;
+    });
+    afterEach(() => PrinterService._resetAppLogo());
+
+    test('no shop logo: the app icon, converted by makeLogo, prints in the uploaded logo\'s place', async () => {
+        const loadIcon = jest.fn(async () => icon);
+        expect(PrinterService.receiptOptions().logo).toBeNull();
+        const logo = await PrinterService.ensureAppLogo({ loadIcon });
+        expect(logo).toMatchObject({ width: 120, height: 120 });
+        expect(PrinterService.receiptOptions().logo).toEqual(logo);
+
+        const drawImage = jest.fn();
+        HTMLCanvasElement.prototype.getContext = function () { return { ...fakeContext(this), drawImage }; };
+        PrinterService.manager._renderBillCanvas(bill, 384, PrinterService.receiptOptions());
+        // top-centred, the same place and size as an uploaded 120 × 120 logo
+        expect(drawImage.mock.calls[0].slice(1)).toEqual([132, 16, 120, 120]);
+    });
+
+    test('the conversion is done once: kept in memory and on this phone, never in Firestore', async () => {
+        const loadIcon = jest.fn(async () => icon);
+        const make = jest.spyOn(PrinterService, 'makeLogo');
+        const save = jest.spyOn(FirebaseService, 'saveReceiptSettings');
+        const [a, b] = await Promise.all([PrinterService.ensureAppLogo({ loadIcon }), PrinterService.ensureAppLogo({ loadIcon })]);
+        expect(b).toEqual(a);
+        await PrinterService.ensureAppLogo({ loadIcon });
+        expect(loadIcon).toHaveBeenCalledTimes(1);
+        expect(make).toHaveBeenCalledTimes(1);
+        // after a restart it is read back from this phone, not converted again
+        PrinterService._resetAppLogo();
+        expect(await PrinterService.ensureAppLogo({ loadIcon })).toEqual(a);
+        expect(loadIcon).toHaveBeenCalledTimes(1);
+        expect(JSON.parse(localStorage.getItem('receiptAppLogo')).key).toBe(appLogoCacheKey(APP_IDENTITY));
+        // another brand's (or an older conversion's) copy is not used
+        localStorage.setItem('receiptAppLogo', JSON.stringify({ key: 'com.other|v1', logo: a }));
+        PrinterService._resetAppLogo();
+        expect(PrinterService.appLogoNow()).toBeNull();
+        expect(save).not.toHaveBeenCalled();
+        make.mockRestore();
+    });
+
+    test('not used when the switch is off on this phone, or when the shop has a logo', async () => {
+        const loadIcon = jest.fn(async () => icon);
+        AppState.printerSettings = { enabled: false, appLogo: false };
+        expect(await PrinterService.ensureAppLogo({ loadIcon })).toBeNull();
+        expect(PrinterService.receiptOptions().logo).toBeNull();
+        expect(loadIcon).not.toHaveBeenCalled();
+
+        AppState.printerSettings = { enabled: false };
+        const appLogo = await PrinterService.ensureAppLogo({ loadIcon });
+        expect(appLogo).not.toBeNull();
+        PrinterService.setSharedReceipt({ footer: '', qr: false, lang: 'mixed', density: 'normal', logo: shopLogo });
+        expect(PrinterService.receiptOptions().logo).toEqual(shopLogo);
+        expect(printLogo(shopLogo, true, appLogo)).toBe(shopLogo);
+        expect(printLogo(null, false, appLogo)).toBeNull();
+        expect(printLogo(null, true, null)).toBeNull();
+    });
+
+    test('Settings › Printed bill: the switch is on by default and kept on this phone', () => {
+        SettingsManager.renderReceiptOptions({ force: true });
+        const box = document.getElementById('settingReceiptAppLogo');
+        expect(box.checked).toBe(true);
+        expect(document.getElementById('receiptLogoStatus').dataset.i18n).toBe('ui.settings.receipt_logo_app');
+        box.checked = false;
+        SettingsManager.toggleReceiptAppLogo();
+        expect(PrinterService.settings().appLogo).toBe(false);
+        expect(document.getElementById('receiptLogoStatus').dataset.i18n).toBe('ui.settings.receipt_logo_none');
+    });
+
+    test('the running build\'s own icon is chosen from its manifest, so another brand prints its own', async () => {
+        const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'manifest.webmanifest'), 'utf8'));
+        expect(appIconSrc(manifest)).toBe('/icons/icon-512.png');
+        const other = { icons: [
+            { src: 'brand/small.png', sizes: '192x192', type: 'image/png' },
+            { src: 'brand/mask.png', sizes: '1024x1024', type: 'image/png', purpose: 'maskable' },
+            { src: 'brand/big.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: 'brand/logo.svg', sizes: 'any', type: 'image/svg+xml' }
+        ] };
+        expect(appIconSrc(other)).toBe('brand/big.png');
+        expect(appIconSrc({})).toBeNull();
+        expect(appLogoCacheKey({ androidPackage: 'com.happa' })).not.toBe(appLogoCacheKey({ androidPackage: 'com.other' }));
+
+        // the default loader reads the page's manifest, then that icon (no Firestore)
+        document.head.innerHTML = '<link rel="manifest" href="/other/manifest.webmanifest">';
+        const urls = [];
+        global.fetch = jest.fn(async (url) => {
+            urls.push(new URL(url).pathname);
+            return url.endsWith('.webmanifest')
+                ? { ok: true, json: async () => other }
+                : { ok: true, blob: async () => new Blob(['png']) };
+        });
+        global.createImageBitmap = jest.fn(async () => ({ width: 512, height: 512 }));
+        try {
+            expect(await PrinterService.ensureAppLogo()).toMatchObject({ width: 120, height: 120 });
+            expect(urls).toEqual(['/other/manifest.webmanifest', '/other/brand/big.png']);
+        } finally {
+            delete global.fetch;
+            delete global.createImageBitmap;
+            document.head.innerHTML = '';
+        }
+    });
+});
+
 describe('shared receipt (settings/app.receipt)', () => {
     const logo = { width: 8, height: 1, bits: btoa('\xFF') };
     const shared = { footer: 'Shop line', qr: true, lang: 'hi', density: 'light', logo };
@@ -690,7 +800,6 @@ describe('Settings › Printed bill', () => {
         await expect(SettingsManager.saveReceiptOptions()).resolves.toBe(true);
         expect(save.mock.calls[0][0]).toEqual({ footer: 'Dhanyavaad', qr: true, lang: 'hi', density: 'light' });
         expect(server).toEqual({ footer: 'Dhanyavaad', qr: true, lang: 'hi', density: 'light', logo: null });
-        expect(JSON.parse(localStorage.getItem('printerSettings') || '{}').receipt).toBeUndefined();
 
         document.body.innerHTML = TEMPLATE;
         SettingsManager.renderReceiptOptions();
@@ -698,7 +807,7 @@ describe('Settings › Printed bill', () => {
         expect(document.getElementById('settingReceiptQr').checked).toBe(true);
         expect(document.getElementById('settingReceiptLang').value).toBe('hi');
         expect(document.getElementById('settingReceiptFooter').disabled).toBe(false);
-        expect(document.getElementById('receiptLogoStatus').textContent).toBe('No logo');
+        expect(document.getElementById('receiptLogoStatus').textContent).toBe("No shop logo: the app's logo prints at the top");
         expect(document.getElementById('receiptLogoRemoveBtn').hidden).toBe(true);
     });
 

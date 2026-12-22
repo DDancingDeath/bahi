@@ -23,6 +23,8 @@ import {
     blockDownscale, ditherFloydSteinberg, greyLevels, isPhotoLike, otsuThreshold, packBits, supersample, thresholdBits, trimBox
 } from '../utils/logo-image.js';
 import { shellMethod } from '../utils/native-shell.js';
+import { appIconSrc, appLogoCacheKey, FALLBACK_APP_ICON, printLogo } from '../utils/app-logo.js';
+import { APP_IDENTITY } from '../config/app-identity.js';
 
 /** Dots darker than this (average of R,G,B) print black */
 const RASTER_THRESHOLD = 128;
@@ -37,6 +39,10 @@ const LOGO_KEY = 'receiptLogo';
 /** Longest side of the working copy a picture is read at when made into a logo. */
 const LOGO_WORK_MAX = 1200;
 const SHARED_RECEIPT_KEY = 'receiptShared';
+/** The app's own logo, converted once on this phone (D-124): { key, logo }. */
+const APP_LOGO_KEY = 'receiptAppLogo';
+/** A print or preview waits at most this long for the app's logo the first time. */
+const APP_LOGO_WAIT_MS = 2500;
 /** Ids for the preview dialogs' titles */
 let previewSeq = 0;
 
@@ -102,6 +108,34 @@ const sharedReceiptNow = () => {
     }
     return sharedReceipt;
 };
+
+/** The app's converted logo (undefined = not read yet, null = none) and the conversion running now. */
+let appLogo;
+let appLogoBuilding = null;
+
+/**
+ * The running build's own icon (its manifest's biggest plain PNG, so each brand prints its own),
+ * read as a bitmap; null where the browser cannot (no fetch / createImageBitmap).
+ * @returns {Promise<?ImageBitmap>}
+ */
+async function loadAppIcon() {
+    if (typeof fetch !== 'function' || typeof createImageBitmap !== 'function') return null;
+    const manifestHref = document.querySelector('link[rel="manifest"]')?.getAttribute('href');
+    let src = null;
+    if (manifestHref) {
+        try {
+            const manifestUrl = new URL(manifestHref, document.baseURI);
+            const res = await fetch(manifestUrl.href);
+            const icon = res.ok ? appIconSrc(await res.json()) : null;
+            if (icon) src = new URL(icon, manifestUrl).href;
+        } catch {
+            src = null;
+        }
+    }
+    const res = await fetch(src || new URL(FALLBACK_APP_ICON, document.baseURI).href);
+    if (!res.ok) return null;
+    return createImageBitmap(await res.blob());
+}
 
 /** The status details' last print and Nearby devices rows. */
 const JOB_KEYS = { printed: 'ui.settings.printer_job_printed', cancelled: 'ui.settings.printer_job_cancelled', failed: 'ui.settings.printer_job_failed' };
@@ -409,10 +443,72 @@ const PrinterService = {
         return effectiveReceipt(this.settings(), sharedReceiptNow(), this.localLogo());
     },
 
-    /** Footer, QR, language, darkness and logo for a print job. */
+    /** Footer, QR, language, darkness and logo for a print job (the app's logo when the shop has none, D-124). */
     receiptOptions() {
         const r = this.receipt();
-        return { footer: r.footer, qr: r.qr, lang: receiptLang(r), threshold: rasterThreshold(r), logo: r.logo };
+        const logo = printLogo(r.logo, this.appLogoOn(), r.logo ? null : this.appLogoNow());
+        return { footer: r.footer, qr: r.qr, lang: receiptLang(r), threshold: rasterThreshold(r), logo };
+    },
+
+    /** "Print app logo when no shop logo" (D-124): on unless switched off on this phone. */
+    appLogoOn() {
+        return this.settings().appLogo;
+    },
+
+    /** The app's logo as converted earlier on this phone (memory, else localStorage), or null. */
+    appLogoNow() {
+        if (appLogo === undefined) {
+            try {
+                const kept = JSON.parse(localStorage.getItem(APP_LOGO_KEY));
+                appLogo = kept?.key === appLogoCacheKey(APP_IDENTITY) ? normalizeLogo(kept.logo) : null;
+            } catch {
+                appLogo = null;
+            }
+        }
+        return appLogo;
+    },
+
+    /**
+     * Converts the build's own icon into a slip logo once (makeLogo: trim, Otsu, block downscale)
+     * and keeps it in memory and on this phone; nothing is written to Firestore. Waits at most
+     * APP_LOGO_WAIT_MS; a slow first conversion is used by the next slip.
+     * @param {{loadIcon?: () => Promise<*>, wait?: number}} [options] loadIcon: tests
+     * @returns {Promise<?{width: number, height: number, bits: string}>}
+     */
+    async ensureAppLogo({ loadIcon = loadAppIcon, wait = APP_LOGO_WAIT_MS } = {}) {
+        if (!this.appLogoOn() || this.receipt().logo) return null;
+        const kept = this.appLogoNow();
+        if (kept) return kept;
+        if (!appLogoBuilding) {
+            appLogoBuilding = Promise.resolve()
+                .then(() => loadIcon())
+                .then((image) => {
+                    const logo = image ? this.makeLogo(image) : null;
+                    if (logo) {
+                        appLogo = logo;
+                        safeSetItem(APP_LOGO_KEY, JSON.stringify({ key: appLogoCacheKey(APP_IDENTITY), logo }));
+                    }
+                    return logo;
+                })
+                .catch((error) => {
+                    console.warn('App logo not made:', error?.message || error);
+                    return null;
+                })
+                .finally(() => { appLogoBuilding = null; });
+        }
+        let timer;
+        const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), wait); });
+        try {
+            return await Promise.race([appLogoBuilding, late]);
+        } finally {
+            clearTimeout(timer);
+        }
+    },
+
+    /** Tests: forget the app's converted logo in memory. */
+    _resetAppLogo() {
+        appLogo = undefined;
+        appLogoBuilding = null;
     },
 
     /** The receipt saved for every phone (settings/app.receipt), or null when none is yet. */
@@ -592,6 +688,7 @@ const PrinterService = {
             return again;
         };
         try {
+            await this.ensureAppLogo();
             const result = await send({
                 target: this.target(),
                 dots: this.paperDots(),
@@ -1037,6 +1134,7 @@ const PrinterService = {
     async showBillPreview(billData, options = {}) {
         try {
             await loadReceiptDrawing();
+            await this.ensureAppLogo();
             // Generate canvas using the same method as Bluetooth printing
             const canvas = await this.manager.generateBillCanvas(billData, this.receiptOptions());
             const billType = billData.isPurchase ? 'purchase' : 'sale';

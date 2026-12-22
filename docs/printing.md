@@ -190,6 +190,21 @@ Share, the "Last saved" strip) sends the **receipt picture**, not text
   before keeps printing as it was until it is picked again. The slip draws the logo dot for dot (no
   smoothing), so it stays crisp on 80 mm paper and in the shared picture; the rules start on even rows, so on
   80 mm (× 1.5) they start on whole printer rows. Below a rule the gap allows for Hindi vowel signs.
+- **The app's logo when the shop has none (D-124):** with no shop logo (`receipt().logo` is null) the slip prints
+  the app's own icon in the same place and size as an uploaded logo (centred at the top, at most 384 × 120 dots;
+  the Bahi icon prints as a 120 × 120 dark rounded square with a white "B"). The icon is the running build's own:
+  the biggest plain PNG in its `manifest.webmanifest` (`appIconSrc()` in `utils/app-logo.js`; today
+  `icons/icon-512.png`), so another brand built from `config/targets` prints its own icon, never Bahi's. It is
+  converted on the phone by the same `makeLogo()` as an uploaded logo (trim, Otsu, block downscale, D-122), once:
+  kept in memory and in localStorage `receiptAppLogo` under the app's package and a conversion version
+  (`appLogoCacheKey()`; bump `APP_LOGO_VERSION` when the icon or `makeLogo()` changes). Nothing is written to
+  Firestore. `PrinterService.ensureAppLogo()` runs when the phone is idle after the first screen and before a
+  print, a preview or the WhatsApp picture (waiting at most 2.5 s the first time); `receiptOptions()` then gives
+  the drawing the shop's logo, else the app's (`printLogo()`). An uploaded shop logo always wins. Settings ›
+  Printed bill › **Print app logo when no shop logo** (दुकान का लोगो न हो तो ऐप का लोगो छापें), on by default,
+  is kept **on each phone** (`printerSettings.appLogo`): `settings/app.receipt` only accepts its five keys
+  (`settingsReceiptOk()` in `firestore.rules`), so sharing it would need a rules change. It applies to every bill
+  slip, Test Print, the Settings preview and the WhatsApp picture.
 
 ### Cordova or Capacitor for Bluetooth? (decision, #135)
 

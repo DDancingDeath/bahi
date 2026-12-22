@@ -375,6 +375,11 @@
                 </select>
             </div>
             <p class="setting-description" id="receiptLogoStatus" data-i18n="ui.settings.receipt_logo_none">No logo</p>
+            <label class="set-toggle">
+                <span data-i18n="ui.settings.receipt_app_logo">Print app logo when no shop logo</span>
+                <input type="checkbox" class="switch" id="settingReceiptAppLogo" checked data-onchange="settings.toggleReceiptAppLogo()">
+            </label>
+            <p class="setting-description" data-i18n="ui.settings.receipt_app_logo_hint">Set on each phone. A shop logo always prints instead.</p>
             <input type="file" id="settingReceiptLogo" accept="image/*" hidden data-onchange="settings.chooseReceiptLogo(this)">
             <div class="set-actions">
                 <button class="btn" type="button" data-receipt-edit data-onclick="settings.pickReceiptLogo()" data-i18n="ui.settings.receipt_logo_choose">Choose logo</button>
