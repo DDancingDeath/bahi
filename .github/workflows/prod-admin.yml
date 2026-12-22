@@ -1,0 +1,62 @@
+name: Prod admin
+
+# One-off shop data fixes, run by hand (Actions › Prod admin › Run workflow) with the project's Firebase Admin
+# service account. Always run with dry_run first (prints counts and ids, writes nothing), then again with
+# dry_run off. Tasks and their rules: tools/admin/README.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'min-app-version (settings/app.minAppVersion), merge-parties (Dues › Merge into… for the listed pairs), logo-check (read-only)'
+        type: choice
+        options: [min-app-version, merge-parties, logo-check]
+      project:
+        description: 'Firebase project'
+        type: choice
+        options: [bahi-happa-dev, bahi-happa]
+        default: bahi-happa-dev
+      dry_run:
+        description: 'Dry run: print what would change, write nothing'
+        type: boolean
+        default: true
+      merge_into:
+        description: 'merge-parties, real run only: the names that stay, comma-separated in pair order, as the dry run chose them'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prod-admin
+  cancel-in-progress: false
+
+jobs:
+  admin:
+    if: github.repository == 'DDancingDeath/bahi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tools/admin/package-lock.json
+
+      - name: Install admin tool dependencies (job only)
+        working-directory: tools/admin
+        run: npm ci --no-audit --no-fund
+
+      - name: Run ${{ inputs.task }} on ${{ inputs.project }}
+        env:
+          SA_JSON: ${{ inputs.project == 'bahi-happa' && secrets.FIREBASE_SERVICE_ACCOUNT_BAHI_HAPPA || secrets.FIREBASE_SERVICE_ACCOUNT_BAHI_HAPPA_DEV }}
+          TASK: ${{ inputs.task }}
+          PROJECT: ${{ inputs.project }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+          MERGE_INTO: ${{ inputs.merge_into }}
+          TZ: Asia/Kolkata
+        run: node tools/admin/admin.js

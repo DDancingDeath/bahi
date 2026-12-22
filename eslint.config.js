@@ -120,8 +120,8 @@ module.exports = [
         rules: { ...realErrors, 'no-unused-vars': 'off', 'no-redeclare': 'off' }
     },
     {
-        // tools/migrate is an ES module package (it imports the app's www/js utils).
-        files: ['tools/migrate/**/*.js'],
+        // tools/migrate and tools/admin are ES module packages (they import the app's www/js utils).
+        files: ['tools/migrate/**/*.js', 'tools/admin/**/*.js'],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'module',

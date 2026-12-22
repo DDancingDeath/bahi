@@ -46,6 +46,8 @@ and is wrapped in **Capacitor** for Android distribution.
     → IAM), or a deploy by hand: `firebase deploy --only firestore:indexes`.
   - `firestore-backup.yml` and `tip-autobugs.yml` read `bahi-happa`
     (`FIREBASE_BACKUP_SERVICE_ACCOUNT_HAPPA` if set, else `FIREBASE_SERVICE_ACCOUNT_BAHI_HAPPA`).
+  - `prod-admin.yml` (run by hand only, dry run first) runs the owner-asked data fixes in `tools/admin/`
+    (minimum app version, merging duplicate party names, a read-only logo check) with the same secrets.
   - **Retired: `happa-bfc07`** (`myhappa.web.app`, `happaapp.web.app`,
     `happa-bfc07.web.app`). Its data was copied to bahi-happa; its sites only 301 every path
     to the same path on `bahi-happa.web.app` (deployed once from the ops branch, not from

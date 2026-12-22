@@ -18,6 +18,8 @@ module.exports = {
         '**/tests/property/**/*.test.js',
         // Firestore backup tooling (tools/backup)
         '**/tests/backup/**/*.test.js',
+        // Shop admin tasks (tools/admin, prod-admin.yml)
+        '**/tests/admin/**/*.test.js',
         // CI helper scripts (tools/ci)
         '**/tests/ci/**/*.test.js',
         // Push sender core (push-sender/Core.js, Apps Script)
