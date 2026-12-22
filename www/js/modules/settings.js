@@ -1115,6 +1115,7 @@ export class SettingsManager {
         set('settingReceiptQr', 'checked', receipt.qr);
         set('settingReceiptLang', 'value', receipt.lang);
         set('settingReceiptDensity', 'value', receipt.density);
+        set('settingReceiptAppLogo', 'checked', PrinterService.appLogoOn());
         document.querySelectorAll('#receiptSettingsCard [data-receipt-edit]').forEach(el => { el.disabled = !editable; });
         const viewOnly = document.getElementById('receiptViewOnly');
         if (viewOnly) viewOnly.hidden = editable;
@@ -1123,7 +1124,8 @@ export class SettingsManager {
         const hasLogo = !!receipt.logo;
         const status = document.getElementById('receiptLogoStatus');
         if (status) {
-            status.dataset.i18n = hasLogo ? 'ui.settings.receipt_logo_set' : 'ui.settings.receipt_logo_none';
+            status.dataset.i18n = hasLogo ? 'ui.settings.receipt_logo_set'
+                : (PrinterService.appLogoOn() ? 'ui.settings.receipt_logo_app' : 'ui.settings.receipt_logo_none');
             status.textContent = t(status.dataset.i18n);
         }
         const remove = document.getElementById('receiptLogoRemoveBtn');
@@ -1232,6 +1234,15 @@ export class SettingsManager {
         } finally {
             URL.revokeObjectURL(url);
         }
+    }
+
+    /** Printed bill › Print app logo when no shop logo (D-124): this phone only, so no rules change. */
+    static toggleReceiptAppLogo() {
+        const on = !!document.getElementById('settingReceiptAppLogo')?.checked;
+        this._setPrinterSettings({ ...PrinterService.settings(), appLogo: on });
+        this.renderReceiptOptions({ force: true });
+        if (on) PrinterService.ensureAppLogo().catch(() => {});
+        return on;
     }
 
     static removeReceiptLogo() {

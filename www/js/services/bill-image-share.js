@@ -29,6 +29,7 @@ const isCancel = (e) => e?.name === 'AbortError' || /cancel/i.test(String(e?.mes
  */
 export async function renderBillImage(billData) {
     await loadReceiptDrawing();
+    await PrinterService.ensureAppLogo();
     const slip = await PrinterService.manager.generateBillCanvas(billData, PrinterService.receiptOptions(), SHARE_DOTS);
     const canvas = document.createElement('canvas');
     const size = sharePictureSize(slip.width, slip.height);

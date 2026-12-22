@@ -81,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261220c-paid-online';
+const BUILD_ID = '20261223a-default-logo';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -868,7 +868,7 @@ async function initializeUserData() {
         whenIdle(() => {
             startAppCheck();
             loadAllCatalogues().catch(e => console.warn('Language catalogue not loaded:', e?.message || e));
-            loadReceiptDrawing().catch(e => console.warn('Receipt drawing not loaded:', e?.message || e));
+            loadReceiptDrawing().then(() => PrinterService.ensureAppLogo()).catch(e => console.warn('Receipt drawing not loaded:', e?.message || e));
             [loadStock, loadWholesale, loadExpenses].forEach(load => load().catch(e => console.warn('Page code not loaded:', e?.message || e)));
             // D-113: weights photos older than 60 days go (only on a phone that keeps any)
             cleanupWeightPhotos();
@@ -1824,6 +1824,7 @@ window.app = {
         pickReceiptLogo: () => SettingsManager.pickReceiptLogo(),
         chooseReceiptLogo: (input) => SettingsManager.chooseReceiptLogo(input),
         removeReceiptLogo: () => SettingsManager.removeReceiptLogo(),
+        toggleReceiptAppLogo: () => SettingsManager.toggleReceiptAppLogo(),
         shareOwnReceipt: () => SettingsManager.shareOwnReceipt(),
         previewReceipt: () => SettingsManager.previewReceipt(),
         scanBluetoothDevices: () => SettingsManager.scanBluetoothDevices(),
