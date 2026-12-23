@@ -6,6 +6,13 @@
       "androidVersionCode": 1,
       "notes": {
         "en": [
+          "Money › Worth: the net worth line has a point each week, dashed estimates for older months, and What changed it: profit, personal expenses, withdrawals and other money for each month, each in its own colour. Compare adds up the months From–To.",
+          "Printed bill: thin lines between sections, a sharper logo, an underlined Receipt, and the packet weights just under the shop's name.",
+          "Printed bill: with no shop logo, the Bahi logo prints at the top. Turn it off in Settings › Printed bill › Print app logo when no shop logo.",
+          "Bills: a Phone box under the name, for a mobile number or UPI ID. A picked contact fills both. The WhatsApp message adds Pay online (purchases) or Paid online (sales), the name and the number.",
+          "Bills: tick Send on WhatsApp and, after Save, that number's WhatsApp chat opens with the bill; tap Send. Save to contacts (phone app) adds a new number to the phone's contacts.",
+          "Dues: open a person for Bills | History: every payment, clear, write-off, added due and bill edit. Dues › Activity shows the same for everyone, for today, this week or this month. Tap a row in Today › Dues today to open it.",
+          "Today › Needs attention: only today's bills sold below cost. Tap one to open the bill, or Looks right to mark it checked. No below-cost line when the cost isn't known.",
           "Printed bill: Cash, Online and Due each on their own line. Total received shows when both cash and online were paid, and From advance when an advance was used, also after Save & print.",
           "Photo of weights: the photo stays on this phone for 60 days, so you can check the reading. Open it from History › the purchase bill › Weights photo. Settings › Billing tools › Photo of weights shows how many are kept, with Delete all.",
           "Dues: each person is grouped by how old their dues are, with colours: Recent (green), 1–3 months (amber), Long pending (red), and Small for small amounts. Set the days and the amount in Settings › Aadhat settings › Dues by age.",
@@ -101,6 +108,13 @@
           "Many smaller fixes across the app."
         ],
         "hi": [
+          "हिसाब › कुल पूंजी: कुल पूंजी की लाइन में हर हफ़्ते का बिंदु, पुराने महीनों का अनुमान (टूटी लाइन), और \"किससे बदली\": हर महीने का मुनाफ़ा, निजी खर्च, निकासी और दूसरी रकम, हर एक अपने रंग में। \"तुलना\" में से–तक महीनों का जोड़ देखें।",
+          "छपा बिल: हिस्सों के बीच पतली लाइनें, साफ़ लोगो, \"रसीद\" के नीचे लाइन, और पैकेट के वज़न दुकान के नाम के ठीक नीचे।",
+          "छपा बिल: दुकान का लोगो न हो तो ऊपर Bahi का लोगो छपता है। बंद करने के लिए सेटिंग › छपा हुआ बिल › दुकान का लोगो न हो तो ऐप का लोगो छापें।",
+          "बिल: नाम के नीचे \"फ़ोन\" का खाना, मोबाइल नंबर या यूपीआई आईडी के लिए। संपर्क चुनने पर नाम और नंबर दोनों भर जाते हैं। WhatsApp संदेश में ऑनलाइन भुगतान (ख़रीद) या ऑनलाइन मिला (बिक्री), नाम और नंबर भी।",
+          "बिल: \"WhatsApp पर भेजें\" पर निशान लगाएँ, तो सेव के बाद उस नंबर की WhatsApp चैट बिल के साथ खुलती है; वहाँ भेजें दबाएँ। \"फ़ोन के संपर्क में सेव करें\" (फ़ोन ऐप) नया नंबर फ़ोन के संपर्कों में जोड़ता है।",
+          "बकाया: किसी व्यक्ति को खोलें, तो बिल | इतिहास: हर भुगतान, चुकता, माफ़, जोड़ा गया बकाया और बिल का बदलाव। बकाया › गतिविधि में सबका यही, आज, इस हफ़्ते या इस महीने का। आज › आज का बकाया की कोई लाइन दबाकर इसे खोलें।",
+          "आज › ध्यान दें: सिर्फ़ आज के वे बिल जो लागत से कम में बिके। दबाने पर बिल खुलता है, या \"सही है\" दबाकर जाँचा हुआ मानें। लागत पता न हो तो लागत से कम की लाइन नहीं आती।",
           "छपा बिल: नकद, ऑनलाइन और बकाया अलग-अलग लाइन में। नकद और ऑनलाइन दोनों मिले हों तो कुल प्राप्त, और एडवांस काटा हो तो \"एडवांस से\", सेव करके प्रिंट में भी।",
           "वज़न की फ़ोटो: फ़ोटो इसी फ़ोन पर 60 दिन रहती है, ताकि आप पढ़ा गया वज़न जाँच सकें। इतिहास › ख़रीद बिल › वज़न की फ़ोटो से खोलें। सेटिंग › बिलिंग के साधन › वज़न की फ़ोटो में दिखता है कितनी रखी हैं, साथ में \"सब हटाएँ\"।",
           "बकाया: हर व्यक्ति उसके बकाये की उम्र के हिसाब से रंग के साथ समूह में: हाल का (हरा), 1–3 महीने (पीला), लंबे समय से बाकी (लाल), और छोटी रकम के लिए छोटा। दिन और रकम सेटिंग › आढ़त की सेटिंग › बकाया, कितना पुराना में बदलें।",
