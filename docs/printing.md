@@ -176,7 +176,11 @@ WhatsApp.
   the save prints nothing (BF-IGNORE).
 
 - **Header, section lines and logo (D-122):** the logo (if set) prints centred on its own line at the top,
-  with 12 dots of paper before the business name; the name (bold) and the details line are centred below it
+  at most 72 dots tall (about 9 mm) and 240 wide on 58 mm paper, aspect kept, never enlarged (`LOGO_PRINT_MAX` /
+  `LOGO_PRINT_MAX_H` in `utils/printer-settings.js`, one place to change it; D-124 amended 24 Dec, the owner wanted it
+  smaller), scaled with the slip on 80 mm (× 1.5) and in the WhatsApp picture (× 2). A stored logo bigger than that is
+  brought down with the 1-bit block downscale (a dot is black when at least 40% of its block is, so thin strokes stay;
+  kept for the next slip), then drawn dot for dot. 8 dots of paper are left before the business name; the name (bold) and the details line are centred below it
   and wrap onto more lines when too long (they never run off the paper). The packet weights list (each line
   with more than one bag) comes next, under the shop's block and before the title (amended 20 Dec); with no
   logo, name or details it starts the slip. Then the slip has lines **between sections only** (option C), every
@@ -206,8 +210,9 @@ WhatsApp.
   smoothing), so it stays crisp on 80 mm paper and in the shared picture; the rules start on even rows, so on
   80 mm (× 1.5) they start on whole printer rows. Below a rule the gap allows for Hindi vowel signs.
 - **The app's logo when the shop has none (D-124):** with no shop logo (`receipt().logo` is null) the slip prints
-  the app's own icon in the same place and size as an uploaded logo (centred at the top, at most 384 × 120 dots;
-  the Bahi icon prints as a 120 × 120 dark rounded square with a white "B"). The icon is the running build's own:
+  the app's own icon in the same place and size as an uploaded logo (centred at the top, at most 72 dots tall;
+  the Bahi icon prints as a 72 × 72 dark rounded square with a white "B", converted straight at that size from the icon
+  for crispness, not downscaled from a bigger copy; `APP_LOGO_VERSION` 2 makes phones convert it again). The icon is the running build's own:
   the biggest plain PNG in its `manifest.webmanifest` (`appIconSrc()` in `utils/app-logo.js`; today
   `icons/icon-512.png`), so another brand built from `config/targets` prints its own icon, never Bahi's. It is
   converted on the phone by the same `makeLogo()` as an uploaded logo (trim, Otsu, block downscale, D-122), once:

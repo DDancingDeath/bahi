@@ -19,7 +19,7 @@ import { billTotal } from '../utils/money.js';
 import { appIconSrc, appLogoCacheKey, bytesHash, printLogo } from '../utils/app-logo.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import {
-    effectiveReceipt, hasOwnReceipt, LOGO_BITS_MAX, logoSize, normalizeLogo, normalizeReceiptOptions, normalizeSharedReceipt,
+    effectiveReceipt, hasOwnReceipt, LOGO_BITS_MAX, LOGO_PRINT_MAX, LOGO_PRINT_MAX_H, logoSize, normalizeLogo, normalizeReceiptOptions, normalizeSharedReceipt,
     rasterThreshold, receiptLang, setReceiptOptions, usePrinter
 } from '../utils/printer-settings.js';
 
@@ -608,7 +608,8 @@ describe('logo', () => {
         images = [];
         smoothing = [];
         PrinterService.manager._renderBillCanvas(bill, 384, { logo });
-        expect(images[0]).toMatchObject({ width: 240, height: 120 });
+        // stored 240 × 120, printed at most 72 dots tall (LOGO_PRINT_MAX, D-124 amended): 144 × 72
+        expect(images[0]).toMatchObject({ width: 144, height: 72 });
         // drawn dot for dot (nearest neighbour), so 80 mm and the shared picture stay crisp
         expect(smoothing[0]).toBe(false);
     });
@@ -621,12 +622,12 @@ describe('logo', () => {
         HTMLCanvasElement.prototype.getContext = function () { return { ...fakeContext(this), drawImage }; };
         PrinterService.manager._renderBillCanvas(bill, 384, { logo });
         AppState.settings = saved;
-        // the first baseline is y = 32: the logo's top is 16 above it, centred
-        expect(drawImage.mock.calls[0].slice(1)).toEqual([132, 16, 120, 120]);
+        // the first baseline is y = 32: the logo's top is 16 above it, centred, printed 72 × 72 (stored 120 × 120)
+        expect(drawImage.mock.calls[0].slice(1)).toEqual([156, 16, 72, 72]);
         const name = placed.find(([t]) => t === 'Sharma Traders');
         const title = placed.find(([t]) => t === 'Receipt');
-        // the name's letters (ascent 15) start at least 12 dots below the logo's bottom (136)
-        expect(name[2] - 15).toBeGreaterThanOrEqual(136 + 12);
+        // the name's letters (ascent 15) start 8 dots below the logo's bottom (88)
+        expect(name[2] - 15).toBe(88 + 8);
         const rule = rects.find(([x, , w]) => x === 2 && w === 380);
         expect(rule[1]).toBeGreaterThan(name[2]);
         expect(rule[1]).toBeLessThan(title[2] - 20);
@@ -674,6 +675,41 @@ describe('logo', () => {
         expect(ones(row[0])).toBeGreaterThan(ones(row[14]));
     });
 
+    test('printed size: at most 72 dots tall and 240 wide, aspect kept, never enlarged; stored logos keep 384 × 120 (D-124 amended)', () => {
+        expect(LOGO_PRINT_MAX).toEqual({ width: 240, height: LOGO_PRINT_MAX_H });
+        expect(LOGO_PRINT_MAX_H).toBe(72);
+        expect(logoSize(120, 120, LOGO_PRINT_MAX)).toEqual({ width: 72, height: 72 });
+        expect(logoSize(384, 120, LOGO_PRINT_MAX)).toEqual({ width: 230, height: 72 });
+        expect(logoSize(384, 40, LOGO_PRINT_MAX)).toEqual({ width: 240, height: 25 });
+        expect(logoSize(60, 30, LOGO_PRINT_MAX)).toEqual({ width: 60, height: 30 });
+        expect(logoSize(1000, 500)).toEqual({ width: 240, height: 120 });
+    });
+
+    test('a bigger stored logo is block-downscaled for the slip: a 1-dot line survives, on 58 and 80 mm, with no smoothing', () => {
+        // a 240 × 120 stored logo, white with one 2-dot vertical line at x = 120 (a pattern no other test uses): printed 144 × 72
+        const w = 240;
+        const h = 120;
+        const bytes = new Uint8Array((w / 8) * h);
+        for (let y = 0; y < h; y++) bytes[y * (w / 8) + 15] = 0xC0;
+        const logo = { width: w, height: h, bits: btoa(String.fromCharCode(...bytes)) };
+        let data;
+        const drawImage = jest.fn();
+        HTMLCanvasElement.prototype.getContext = function () {
+            return { ...fakeContext(this), drawImage, putImageData: (img) => { if (img.width === 144) data = img.data; } };
+        };
+        for (const dots of [384, 576]) {
+            drawImage.mockClear();
+            PrinterService.manager._renderBillCanvas(bill, dots, { logo });
+            // the same layout place and size on 80 mm (the canvas scale makes it 1.5× there)
+            expect(drawImage.mock.calls[0].slice(1)).toEqual([120, 16, 144, 72]);
+        }
+        // the first render made the 144 × 72 dots (later ones reuse them)
+        expect(data).toBeTruthy();
+        const blackInRow = [];
+        for (let x = 0; x < 144; x++) if (data[x * 4] === 0) blackInRow.push(x);
+        expect(blackInRow.length).toBeGreaterThanOrEqual(1);
+        expect(blackInRow.every((x) => x >= 70 && x <= 74)).toBe(true);
+    });
     test('a damaged or too big logo is ignored', () => {
         localStorage.setItem('receiptLogo', JSON.stringify({ width: 8, height: 2, bits: btoa('x') }));
         expect(PrinterService.localLogo()).toBeNull();
@@ -699,14 +735,15 @@ describe('app logo when the shop has none (D-124)', () => {
         const loadIcon = jest.fn(async () => iconFile());
         expect(PrinterService.receiptOptions().logo).toBeNull();
         const logo = await PrinterService.ensureAppLogo({ loadIcon });
-        expect(logo).toMatchObject({ width: 120, height: 120 });
+        // converted straight at the printed size (D-124 amended)
+        expect(logo).toMatchObject({ width: 72, height: 72 });
         expect(PrinterService.receiptOptions().logo).toEqual(logo);
 
         const drawImage = jest.fn();
         HTMLCanvasElement.prototype.getContext = function () { return { ...fakeContext(this), drawImage }; };
         PrinterService.manager._renderBillCanvas(bill, 384, PrinterService.receiptOptions());
-        // top-centred, the same place and size as an uploaded 120 × 120 logo
-        expect(drawImage.mock.calls[0].slice(1)).toEqual([132, 16, 120, 120]);
+        // top-centred, the same place and size as an uploaded square logo: 72 × 72
+        expect(drawImage.mock.calls[0].slice(1)).toEqual([156, 16, 72, 72]);
     });
 
     test('the conversion is done once: kept in memory and on this phone, never in Firestore; a new icon is converted again', async () => {
@@ -793,7 +830,7 @@ describe('app logo when the shop has none (D-124)', () => {
         });
         global.createImageBitmap = jest.fn(async () => ({ width: 512, height: 512 }));
         try {
-            expect(await PrinterService.ensureAppLogo()).toMatchObject({ width: 120, height: 120 });
+            expect(await PrinterService.ensureAppLogo()).toMatchObject({ width: 72, height: 72 });
             expect(urls).toEqual(['/other/manifest.webmanifest', '/other/brand/big.png']);
         } finally {
             delete global.fetch;

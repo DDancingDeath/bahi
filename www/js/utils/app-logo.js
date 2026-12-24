@@ -8,7 +8,7 @@
  */
 
 /** Bump when makeLogo() changes, so phones convert the icon again (a changed icon is noticed by itself). */
-export const APP_LOGO_VERSION = 1;
+export const APP_LOGO_VERSION = 2;
 
 /** The icon used when the manifest cannot be read: the build's own 512 px icon. */
 export const FALLBACK_APP_ICON = 'icons/icon-512.png';

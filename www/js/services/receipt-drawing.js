@@ -13,7 +13,8 @@ import { billLabour, billLineTotal, formatKg, formatWeight, formatRupees } from 
 import { labourWorkingParts } from '../utils/calc/billing.js';
 import { parseAnyBillDate } from '../utils/dates.js';
 import { getLang, t, tn } from '../i18n/index.js';
-import { PAPER_DOTS, receiptTextLang } from '../utils/printer-settings.js';
+import { LOGO_PRINT_MAX, logoSize, PAPER_DOTS, receiptTextLang } from '../utils/printer-settings.js';
+import { blockDownscale, unpackBits } from '../utils/logo-image.js';
 import { encodeQr } from '../utils/qr-code.js';
 import { canvasToEscPos } from './printer.js';
 import { weightGrid } from '../utils/weight-grid.js';
@@ -26,8 +27,8 @@ const LAYOUT_DOTS = PAPER_DOTS[58];
 const SLIP_ROWS = 2600;
 /** Browsers refuse canvases taller than this. */
 const MAX_CANVAS_ROWS = 32767;
-/** Space between the logo and the business name under it. */
-const LOGO_GAP = 12;
+/** Clear rows between the logo and the business name under it (D-124 amended: proportionate to the smaller logo). */
+const LOGO_GAP = 8;
 /** Dots of paper left at each side of a section divider (the text starts at 2). */
 const DIVIDER_SIDE = 2;
 /** Extra room under the title for its underline. */
@@ -35,24 +36,36 @@ const TITLE_UNDERLINE_ROOM = 4;
 /** Font size of an item's name over its packet weights. */
 const WEIGHTS_NAME_SIZE = 18;
 
-/** Logo bits (packMonochromeRaster layout, base64) as a black-on-white canvas. */
-function logoCanvas(logo) {
-    const bin = atob(logo.bits);
-    const bytesPerLine = (logo.width + 7) >> 3;
+/** The last few logos made ready for the slip, by bits and size (a slip is drawn again for a long bill, and every print). */
+const logoCanvases = new Map();
+
+/**
+ * A logo as a black-on-white canvas `width` × `height` (its printed size, at most its stored size): a
+ * smaller size is made with the 1-bit block downscale (a dot is black when ≥ 40% of its block is), so
+ * thin strokes stay; the stored size is copied dot for dot.
+ * @param {{width: number, height: number, bits: string}} logo bits in packMonochromeRaster layout, base64
+ * @param {number} [width]
+ * @param {number} [height]
+ */
+function logoCanvas(logo, width = logo.width, height = logo.height) {
+    const key = `${width}x${height}|${logo.width}x${logo.height}|${logo.bits}`;
+    const kept = logoCanvases.get(key);
+    if (kept) return kept;
+    let bits = unpackBits(atob(logo.bits), logo.width, logo.height);
+    if (width !== logo.width || height !== logo.height) bits = blockDownscale(bits, logo.width, logo.height, width, height);
     const canvas = document.createElement('canvas');
-    canvas.width = logo.width;
-    canvas.height = logo.height;
+    canvas.width = width;
+    canvas.height = height;
     const ctx = canvas.getContext('2d');
-    const img = ctx.createImageData(logo.width, logo.height);
-    for (let y = 0; y < logo.height; y++) {
-        for (let x = 0; x < logo.width; x++) {
-            const black = (bin.charCodeAt(y * bytesPerLine + (x >> 3)) & (0x80 >> (x & 7))) !== 0;
-            const p = (y * logo.width + x) * 4;
-            img.data[p] = img.data[p + 1] = img.data[p + 2] = black ? 0 : 255;
-            img.data[p + 3] = 255;
-        }
+    const img = ctx.createImageData(width, height);
+    for (let i = 0; i < width * height; i++) {
+        const p = i * 4;
+        img.data[p] = img.data[p + 1] = img.data[p + 2] = bits[i] ? 0 : 255;
+        img.data[p + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
+    if (logoCanvases.size >= 4) logoCanvases.delete(logoCanvases.keys().next().value);
+    logoCanvases.set(key, canvas);
     return canvas;
 }
 
@@ -265,14 +278,17 @@ class ReceiptDrawing {
         // the bottom row of the header block's ink (logo, name, details), for the divider under it
         let blockBottom = null;
         if (logo) {
+            // printed at most LOGO_PRINT_MAX (72 dots tall, 240 wide) on the 58 mm layout; the stored logo may be bigger
+            const size = logoSize(logo.width, logo.height, LOGO_PRINT_MAX);
             const top = y - 16;
             // nearest-neighbour: the 1-bit logo stays crisp when the slip is drawn larger (80 mm, the shared picture)
             const smooth = ctx.imageSmoothingEnabled;
             ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(logoCanvas(logo), Math.round((config.width - logo.width) / 2), top, logo.width, logo.height);
+            ctx.drawImage(logoCanvas(logo, size.width, size.height), Math.round((config.width - size.width) / 2), top, size.width, size.height);
             ctx.imageSmoothingEnabled = smooth;
-            blockBottom = top + logo.height;
-            y += logo.height + LOGO_GAP;
+            blockBottom = top + size.height;
+            // the name's letters start LOGO_GAP rows under the logo
+            y = blockBottom + LOGO_GAP + ascent(config.fonts.header.size);
         }
         // Settings › Aadhat: business name and one line of details, when set
         const name = String(AppState.settings?.shopName || '').trim();
