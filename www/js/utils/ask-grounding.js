@@ -19,7 +19,7 @@ import { scrubText, hasContact } from './contact-scrub.js';
 /** @typedef {'inr'|'kg'|'pct'|'count'|'days'|'number'} Unit */
 /** @typedef {{kind: 'F', value: number, unit: Unit, metric: string, entity: string, period: string, family?: string}|{kind: 'D', value: string}|{kind: 'P', value: string}|{kind: 'R', value: string, label: string}} Ref */
 
-const MONEY = /^(sales|retailSales|wholesaleSales|purchases|businessExpenses|grossProfit|profit|moneyIn|moneyOut|net|total|totalInPeriod|amount|due|dueNow|cash|online|overdueTotal|opening|cashIn|cashOut|expected|counted|difference|effect|after|rate|avgRate|a|b|toReceive|toPay|theyOwe|weOwe)$/;
+const MONEY = /^(sales|retailSales|wholesaleSales|purchases|businessExpenses|grossProfit|labourCollected|profit|moneyIn|moneyOut|net|total|totalInPeriod|amount|due|dueNow|cash|online|overdueTotal|opening|cashIn|cashOut|expected|counted|difference|effect|after|rate|avgRate|a|b|toReceive|toPay|theyOwe|weOwe)$/;
 const KG = /^(kg|kgSold|kgBought|quantity|stockKgNow)$/;
 const PCT = /^(changePct|profitPer100Sales|pct)$/;
 const COUNT = /^(bills|salesBills|purchaseBills|count|parties|overdueBills|billsInPeriod|itemsInStock|found|more|.+More|.+Parties|.+Bills)$/;

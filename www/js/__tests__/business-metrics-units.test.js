@@ -301,9 +301,9 @@ describe('Items: I1, I2, I7, I8', () => {
             { id: 'w2', timestamp: at(3, 12), items: [line('rice', 'Rice', 1, 100)], total: 100 }
         ]
     };
-    const rice = { itemKey: 'rice', item: 'Rice', itemHi: 'चावल', adjustment: false, costUnknown: false };
-    const dal = { itemKey: 'dal', item: 'Dal', itemHi: 'Dal', adjustment: false, costUnknown: false };
-    const rest = { itemKey: '', item: '', itemHi: '', sales: -10, qty: 0, cogs: 0, profit: -10, per100: expect.any(Number), retail: -10, wholesale: 0, adjustment: true, costUnknown: false };
+    const rice = { itemKey: 'rice', item: 'Rice', itemHi: 'चावल', labour: 0, adjustment: false, costUnknown: false };
+    const dal = { itemKey: 'dal', item: 'Dal', itemHi: 'Dal', labour: 0, adjustment: false, costUnknown: false };
+    const rest = { itemKey: '', item: '', itemHi: '', sales: -10, labour: 0, qty: 0, cogs: 0, profit: -10, per100: expect.any(Number), retail: -10, wholesale: 0, adjustment: true, costUnknown: false };
 
     test('I1 / I2: sales, cost and profit per item, retail and wholesale apart, best profit first', () => {
         const m = moneySummary(data, ALL, { detail: true });

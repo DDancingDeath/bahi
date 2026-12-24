@@ -443,6 +443,7 @@ export function moneySummary(input, { from, to }, { detail = false } = {}) {
         M6: { total: s.profit, per100: per100(s.profit) },
         M7: s.labourCut,
         M27: s.ignoredDiffs,
+        M28: s.labourCollected,
         M8: { total: s.expenses.personal, count: s.expenses.personalCount },
         M9: s.withdrawn,
         M10: s.afterWithdrawals,
@@ -554,12 +555,13 @@ export function outstandingTotals(src) {
 /**
  * I1/I2: sales, cost of goods sold and profit per item for the period, from a
  * detailed moneySummary. Rows add up to M1 (a bill whose total differs from its
- * lines adds a "bill adjustments" row, itemKey '') and to M2.
+ * lines adds a "bill adjustments" row, itemKey '') and to M2. Labour collected on retail sales (M28, D-131) is in that
+ * no-item row's sales (`labour`) but never in its profit, so the rows' profit adds up to M3 (profit on goods).
  * @param {Rec} summary moneySummary(..., {detail: true})
  * @param {{type?: 'retail'|'wholesale'|'both'}} [opts]
  *   An item with any kg sold beyond its stock has `costUnknown` and no profit (nor per ₹100): its cost of
  *   goods counts those kg at ₹0. Per item this needs no threshold (UNCOSTED-MATERIAL is for the period's profit only).
- * @returns {Array<{itemKey: string, item: string, itemHi: string, sales: number, qty: number, cogs: ?number, profit: ?number,
+ * @returns {Array<{itemKey: string, item: string, itemHi: string, sales: number, labour: number, qty: number, cogs: ?number, profit: ?number,
  *   per100: ?number, retail: number, wholesale: number, adjustment: boolean, costUnknown: boolean}>}
  */
 export function itemSummary(summary, { type = 'both' } = {}) {
@@ -570,7 +572,7 @@ export function itemSummary(summary, { type = 'both' } = {}) {
     const rows = new Map();
     const row = (/** @type {Rec} */ r) => {
         const k = r.itemKey || '';
-        if (!rows.has(k)) rows.set(k, { itemKey: k, item: r.item || '', itemHi: r.itemHi || '', sales: 0, qty: 0, cogs: 0, retail: 0, wholesale: 0, adjustment: !k });
+        if (!rows.has(k)) rows.set(k, { itemKey: k, item: r.item || '', itemHi: r.itemHi || '', sales: 0, qty: 0, cogs: 0, labour: 0, retail: 0, wholesale: 0, adjustment: !k });
         return /** @type {Rec} */ (rows.get(k));
     };
     const want = (/** @type {string} */ bt) => type === 'both' || bt === type;
@@ -579,6 +581,7 @@ export function itemSummary(summary, { type = 'both' } = {}) {
         const x = row(r);
         x.sales += num(r.amount);
         x.qty += num(r.qty);
+        if (r.saleLabour) x.labour += num(r.amount);
         if (r.billType === 'retail') x.retail += num(r.amount); else x.wholesale += num(r.amount);
     });
     (d.stock?.cogs || []).forEach((/** @type {Rec} */ r) => {
@@ -590,9 +593,10 @@ export function itemSummary(summary, { type = 'both' } = {}) {
         const sales = round2(x.sales);
         const cogs = known ? round2(x.cogs) : null;
         const costUnknown = cogs !== null && uncostedKeys.has(x.itemKey);
-        const profit = cogs === null || costUnknown ? null : round2(sales - cogs);
+        const labour = round2(x.labour);
+        const profit = cogs === null || costUnknown ? null : round2(sales - labour - cogs);
         return {
-            ...x, sales, qty: round2(x.qty), cogs, profit, costUnknown,
+            ...x, sales, labour, qty: round2(x.qty), cogs, profit, costUnknown,
             retail: round2(x.retail), wholesale: round2(x.wholesale),
             per100: profit === null || !sales ? null : round2((profit / sales) * 100)
         };
@@ -1176,6 +1180,8 @@ export function partyProfit(summary) {
         out.set(key, (out.get(key) || 0) + sign * num(r.amount));
     });
     add(d.sales, 1);
+    // Labour collected on retail sales (M28) is not profit on goods
+    add(d.labourCollected, -1);
     add(d.stock.cogs, -1);
     out.forEach((v, k) => out.set(k, round2(v)));
     return out;

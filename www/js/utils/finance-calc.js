@@ -406,13 +406,14 @@ export function stockMovement({ base, sources, items, from = -Infinity, to = Inf
  * + labour cut from purchase bills. Goods are costed at the line rate (before labour) and the labour paid
  * is a business expense, so the labour cut from the bills is added back: labour counts once, as paid − cut (T-LAB-5).
  * Payment differences ignored at the save (M27, D-048) count too: a purchase paid less costs less, a sale
- * paid less brought in less.
- * @param {{grossProfit: ?number, business: number, badDebts: number, labourCut: number, ignoredDiffs?: number}} terms
+ * paid less brought in less. Labour collected on retail sales (M28, D-131) is profit too, but not profit on
+ * goods (M3 is goods only), so it is added here as its own term.
+ * @param {{grossProfit: ?number, business: number, badDebts: number, labourCut: number, labourCollected?: number, ignoredDiffs?: number}} terms
  * @returns {?number} null while the profit on goods is not known
  */
-export function profitOf({ grossProfit, business, badDebts, labourCut, ignoredDiffs = 0 }) {
+export function profitOf({ grossProfit, business, badDebts, labourCut, labourCollected = 0, ignoredDiffs = 0 }) {
     if (grossProfit === null || grossProfit === undefined) return null;
-    return round2(grossProfit - num(business) - num(badDebts) + num(labourCut) + num(ignoredDiffs));
+    return round2(grossProfit - num(business) - num(badDebts) + num(labourCut) + num(labourCollected) + num(ignoredDiffs));
 }
 
 /**
@@ -479,7 +480,7 @@ function saleRows(bill, billType, getKey, namer) {
  *   sales: {total: number, count: number, due: number},
  *   purchases: {total: number, count: number, labour: number},
  *   expenses: {business: number, businessCount: number, personal: number, personalCount: number, uncategorised: number, online: number},
- *   withdrawn: number, cogs: ?number, grossProfit: ?number, badDebts: number, labourCut: number, ignoredDiffs: number, profit: ?number, afterPersonal: ?number,
+ *   withdrawn: number, cogs: ?number, grossProfit: ?number, badDebts: number, labourCut: number, labourCollected: number, ignoredDiffs: number, profit: ?number, afterPersonal: ?number,
  *   afterWithdrawals: ?number, stock: ?StockMovement, stockMismatch: boolean, mismatchFromEarlierSales: boolean,
  *   uncostedWarning: boolean, duesApproximate: boolean,
  *   cash: {receivedAtSale: number, dueReceived: number, dueAddedIn: number, moneyIn: number, paidAtPurchase: number, duePaid: number, dueAddedOut: number, moneyOut: number, net: number},
@@ -513,6 +514,8 @@ export function computeFinanceSummary({
     const purchases = billsInRange(sources.purchases, from, to);
 
     const salesTotal = round2(sales.reduce((a, b) => a + billTotal(b), 0));
+    // M28 (D-131): labour collected on the period's retail sales (SALE-LAB): in M1, not in profit on goods (M3)
+    const labourCollected = round2(retail.reduce((a, b) => a + saleLabour(b), 0));
     const salesDue = round2(sales.reduce((a, b) => a + outstandingDue(b), 0));
     const purchasesTotal = round2(purchases.reduce((a, b) => a + billTotal(b), 0));
     // Labour cut from purchase bills: not part of the goods' cost (owner question on #215), added back in profit (D-038).
@@ -606,8 +609,8 @@ export function computeFinanceSummary({
 
     const stock = stockMovement({ base, sources, items, from, to, detail });
     const cogs = stock ? stock.cogs : null;
-    const grossProfit = stock ? round2(salesTotal - /** @type {number} */ (cogs)) : null;
-    const profit = profitOf({ grossProfit, business: businessExp, badDebts, labourCut, ignoredDiffs });
+    const grossProfit = stock ? round2(salesTotal - labourCollected - /** @type {number} */ (cogs)) : null;
+    const profit = profitOf({ grossProfit, business: businessExp, badDebts, labourCut, labourCollected, ignoredDiffs });
     const afterPersonal = stock ? round2(/** @type {number} */ (profit) - personalExp) : null;
 
     /** @type {FinanceSummary} */
@@ -620,6 +623,7 @@ export function computeFinanceSummary({
         grossProfit,
         badDebts,
         labourCut,
+        labourCollected,
         ignoredDiffs,
         profit,
         afterPersonal,
@@ -668,6 +672,8 @@ export function computeFinanceSummary({
             ...addedDueDetail(addedBills, from, to),
             badDebts: events.filter(e => e.direction === 'received' && e.writeOff !== 0)
                 .map(e => ({ ...dueRow(e), key: `wo:${e.id}`, cash: undefined, online: undefined, writeOff: true, amount: e.writeOff })),
+            labourCollected: retail.filter(b => saleLabour(b) > 0)
+                .map(b => ({ key: `slab:${b.id}`, ...billFields(b, 'retail'), saleLabour: true, amount: saleLabour(b) })),
             labour: labourBills.filter(b => labourOf(b) !== 0)
                 .map(b => { const t = billDayTime(b); return { key: `lab:${b.id}`, ...billFields(b, 'purchase'), ...(Number.isFinite(t) ? { t } : {}), labour: true, amount: labourOf(b) }; }),
             ignoredDiffs: [...purchases.map(b => ({ b, type: 'purchase' })), ...wholesale.map(b => ({ b, type: 'wholesale' })), ...retail.map(b => ({ b, type: 'retail' }))]

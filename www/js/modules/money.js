@@ -807,6 +807,13 @@ export const MoneyManager = {
         this.html('moneyGross', m.M3.total === null ? '—' : `${moneyHtml(m.M3.total, TM)}${m.M3.per100 !== null ? esc(` · ${screenMinus(t('ui.money.per100', { value: formatAmount(roundTo(m.M3.per100, 1), 'per100') }))}`) : ''}`);
         this.html('moneyBusinessTerm', moneyHtml(m.M4.total, TM));
         this.html('moneyLabourCut', moneyHtml(m.M7, TM));
+        // M28 (D-131): labour collected on retail sales is in Sales but not profit on goods; both rows only when there is some
+        this.html('moneyLabourInSales', moneyHtml(m.M28 || 0, TM));
+        this.html('moneyLabourCollected', moneyHtml(m.M28 || 0, TM));
+        ['moneyLabourInSalesRow', 'moneyLabourCollectedRow'].forEach(id => {
+            const row = document.getElementById(id);
+            if (row) row.hidden = !m.M28;
+        });
         this.html('moneyDiffs', moneyHtml(m.M27 || 0, TM));
         const diffsRow = document.getElementById('moneyDiffsRow');
         if (diffsRow) diffsRow.hidden = !m.M27;

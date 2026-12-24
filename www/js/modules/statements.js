@@ -475,8 +475,8 @@ export const StatementsManager = {
         const estimate = m.caveats.some(c => c.key === 'uncosted');
         // [label, value, spec ID, permission needed]
         const lines = [
-            ['ui.money.sales', m.M1.total, 'M1'], ['ui.money.cogs_minus', m.M2, 'M2', 'profit'], ['ui.money.gross_eq', m.M3.total, 'M3', 'profit'],
-            ['ui.money.business_minus', m.M4.total, 'M4'], ['ui.money.labour_cut_plus', m.M7, 'M7'], ['ui.money.bad_debts_minus', m.M5, 'M5'], ...(m.M27 ? [['ui.money.diffs_plus', m.M27, 'M27']] : []), [estimate ? 'ui.money.profit_eq_estimate' : 'ui.money.profit_eq', m.M6.total, 'M6', 'profit'],
+            ['ui.money.sales', m.M1.total, 'M1'], ['ui.money.cogs_minus', m.M2, 'M2', 'profit'], ...(m.M28 ? [['ui.money.labour_in_sales_minus', m.M28, 'M28']] : []), ['ui.money.gross_eq', m.M3.total, 'M3', 'profit'],
+            ['ui.money.business_minus', m.M4.total, 'M4'], ['ui.money.labour_cut_plus', m.M7, 'M7'], ...(m.M28 ? [['ui.money.labour_collected_plus', m.M28, 'M28']] : []), ['ui.money.bad_debts_minus', m.M5, 'M5'], ...(m.M27 ? [['ui.money.diffs_plus', m.M27, 'M27']] : []), [estimate ? 'ui.money.profit_eq_estimate' : 'ui.money.profit_eq', m.M6.total, 'M6', 'profit'],
             ['ui.money.personal_expenses', m.M8.total, 'M8', 'personalExpenses'], ['ui.money.withdrawals', m.M9, 'M9'],
             ['ui.money.kept', m.M10, 'M10', 'profit'], ['ui.money.money_in', m.M12.total, 'M12'], ['ui.money.money_out', m.M13.total, 'M13'],
             ['ui.money.net_money', m.M14, 'M14'], ['ui.money.bought', m.M16.total, 'M16'],
@@ -555,11 +555,15 @@ export const StatementsManager = {
                 ...(m.M17.adjustments ? [[L('ui.money.corrections'), m.M17.adjustments, null, 'stockValue']] : []),
                 ...(Math.abs(m.M17.gap) >= 0.005 ? [[L('ui.statements.f_stock_gap'), -m.M17.gap, null, 'stockValue']] : []),
                 [L('ui.statements.f_less_closing'), m.M17.closing, null, 'stockValue'],
-                [L('ui.statements.f_cogs_eq'), y.cogs, 'M2', 'profit'], [L('ui.money.gross_eq'), y.gross, 'M3', 'profit', 'ins-total']
+                [L('ui.statements.f_cogs_eq'), y.cogs, 'M2', 'profit'],
+                ...(y.labour.collected ? [[L('ui.money.labour_in_sales_minus'), y.labour.collected, 'M28', 'profit']] : []),
+                [L('ui.money.gross_eq'), y.gross, 'M3', 'profit', 'ins-total']
             ]
             : [
                 [L('ui.money.sales'), y.sales, 'M1'], [L('ui.statements.f_purchases'), y.purchases, 'M16'],
-                [L('ui.money.cogs_minus'), y.cogs, 'M2', 'profit'], [L('ui.money.gross_eq'), y.gross, 'M3', 'profit', 'ins-total']
+                [L('ui.money.cogs_minus'), y.cogs, 'M2', 'profit'],
+                ...(y.labour.collected ? [[L('ui.money.labour_in_sales_minus'), y.labour.collected, 'M28', 'profit']] : []),
+                [L('ui.money.gross_eq'), y.gross, 'M3', 'profit', 'ins-total']
             ];
         const groups = [
             ['ui.statements.s_trading', trading],
@@ -567,6 +571,7 @@ export const StatementsManager = {
                 ...y.categories.map(c => [(l) => this.categoryName(c.category, l), c.total]),
                 [L('ui.statements.f_labour'), y.labour.net, 'M21'],
                 ...(y.labour.cut ? [[L('ui.money.labour_paid'), y.labour.paid, 'M20', null, 'ins-sub'], [L('ui.money.labour_deducted'), y.labour.cut, 'M7', null, 'ins-sub']] : []),
+                ...(y.labour.collected ? [[L('ui.finance.labour_collected'), -y.labour.collected, 'M28']] : []),
                 ...(y.badDebts ? [[L('ui.statements.f_bad_debts'), y.badDebts, 'M5']] : []),
                 ...(y.ignoredDiffs ? [[L('ui.statements.f_diffs'), -y.ignoredDiffs, 'M27']] : []),
                 [L('ui.statements.f_total_expenses'), y.expenses, null, null, 'ins-total'],

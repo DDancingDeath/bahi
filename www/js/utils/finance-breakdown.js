@@ -36,7 +36,9 @@ const stockValue = (/** @type {string} */ name) => (/** @type {Rec} */ s) => (s.
 export const CARDS = {
     sales: { label: 'ui.finance.sales', rows: d => d.sales, value: s => s.sales.total },
     cogs: { label: 'ui.finance.cogs', rows: stockRows('cogs'), value: s => s.cogs, notes: ['uncosted', 'labour'] },
-    gross: { label: 'ui.finance.gross_profit', terms: [['sales', 1], ['cogs', -1]], value: s => s.grossProfit },
+    // Profit on goods (M3): the labour collected on retail sales is in Sales but not goods (M28, D-131)
+    gross: { label: 'ui.finance.gross_profit', terms: [['sales', 1], ['cogs', -1], ['labourCollected', -1, 'optional']], value: s => s.grossProfit },
+    labourCollected: { label: 'ui.finance.labour_collected', rows: d => d.labourCollected, value: s => s.labourCollected || 0 },
     business: { label: 'ui.finance.business_expenses', rows: d => d.business, value: s => s.expenses.business },
     badDebts: { label: 'ui.finance.bad_debts', rows: d => d.badDebts, value: s => s.badDebts },
     profit: {

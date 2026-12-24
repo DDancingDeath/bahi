@@ -145,7 +145,7 @@ const day = (/** @type {number} */ ms) => (Number.isFinite(ms) ? toLocalISODate(
 const partyOf = (/** @type {Rec} */ b) => String(b?.customerName || b?.supplierName || '').trim();
 
 /**
- * The money figures of a period (moneySummary: M1, M16, M4, M3, M6, M12, M13, M14).
+ * The money figures of a period (moneySummary: M1, M16, M4, M3, M28, M6, M12, M13, M14).
  * @param {Rec} ctx
  * @param {{from: number, to: number}} r
  */
@@ -155,7 +155,7 @@ function summary(ctx, r, detail = false) {
 const figures = (/** @type {Rec} */ m) => ({
     sales: m.M1.total, salesBills: m.M1.count, retailSales: m.M1.retail.total, wholesaleSales: m.M1.wholesale.total,
     purchases: m.M16.total, purchaseBills: m.M16.count, businessExpenses: m.M4.total,
-    grossProfit: m.M3.total, profit: m.M6.total, profitPer100Sales: m.M6.per100,
+    grossProfit: m.M3.total, labourCollected: m.M28 || 0, profit: m.M6.total, profitPer100Sales: m.M6.per100,
     moneyIn: m.M12.total, moneyOut: m.M13.total, net: m.M14,
     caveats: (m.caveats || []).map((/** @type {Rec} */ c) => c.key)
 });

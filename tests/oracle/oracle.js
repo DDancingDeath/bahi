@@ -575,12 +575,15 @@ export function metrics(data, range = [-Infinity, Infinity]) {
         return out;
     };
     const salesTotal = sum(sales, billValue);
+    // M28 (D-131): labour added on a retail sale (laborCharges), counted only while the bill's total holds it (SALE-LAB)
+    const collected = sum(retail, (b) => { const l = Number(b.laborCharges ?? b.labour) || 0; if (!(l > 0)) return 0; return billValue(b) - sum(b.items || [], lineTotal) - l >= -0.5 ? l : 0; });
     return {
         M1_sales: r2(salesTotal), M1_saleCount: sales.length,
         M1_retail: r2(sum(retail, billValue)), M1_retailCount: retail.length,
         M1_wholesale: r2(sum(wholesale, billValue)), M1_wholesaleCount: wholesale.length,
         M2_cogs: stock.cogs,
-        M3_gross: r2(salesTotal - stock.cogs),
+        M3_gross: r2(salesTotal - collected - stock.cogs),
+        M28_labourCollected: r2(collected),
         M4_businessExpenses: f.F3_businessExpenses,
         M5_badDebts: f.F4_badDebts,
         M6_profit: f.F4_profit,
