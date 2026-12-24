@@ -685,7 +685,7 @@ See B-APP-071.
 ## Ask: voice
 
 ### B-INS-111 Speak a question
-- **Behavior:** The mic (shown only when Ask can answer and the device has a mic) records one short clip: it stops after a pause (1.6 s of quiet after speech), after 6 s with nothing heard, or at 15 s; a tap while listening ends it, a tap while starting or writing cancels. Lines: "Starting the mic…", "Listening… speak your question, then tap the mic.", "Writing down your question…". The clip goes to Gemini once to be written down in Hindi, English or mixed, then is dropped. The text is scrubbed of phones, e-mails, UPI ids and addresses before it is shown, asked or read aloud, then asked at once. Under the box: "Don't say phone numbers or addresses."
+- **Behavior:** The mic (shown only when Ask can answer and the device has a mic) records one short clip: it stops after a pause (1.6 s of quiet after speech), after 6 s with nothing heard, or at 15 s; a tap while listening ends it, a tap while starting or writing cancels. Lines: "Starting the mic…", "Listening… speak your question, then tap send." (the mic is a Send button while it listens, D-129), "Writing down your question…". The clip goes to Gemini once to be written down in Hindi, English or mixed, then is dropped. The text is scrubbed of phones, e-mails, UPI ids and addresses before it is shown, asked or read aloud, then asked at once. Under the box: "Don't say phone numbers or addresses."
 - **Who:** Ask users.
 - **Status:** `Decided` (D-067).
 - **Source:** `modules/ask.js` (`mic`, `setMic`), `services/ask-voice.js` (`MIC_LIMITS`, `record`), `utils/ask-ai.js` (`cleanTranscript`).

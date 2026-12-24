@@ -15,10 +15,10 @@ jest.mock('../services/bill-image-share.js', () => ({
 }));
 
 import { shareBillImage } from '../services/bill-image-share.js';
-import { contactNameMap, contactNumbers, contactTickShown, newContactInput, rememberSaveContact, rememberSendWhatsApp, saveContactDefault, sendMobile, sendWhatsAppDefault, whatsAppTickShown } from '../utils/bill-send.js';
+import { contactNameMap, contactNumbers, contactTickShown, newContactInput, rememberSaveContact, rememberSendWhatsApp, saveContactDefault, sendMobile, sendWhatsAppDefault, rememberSendGroup, saveWaGroupName, sendGroupDefault, waGroupName } from '../utils/bill-send.js';
 import { contactFields, findUpiId, partyForPhone } from '../utils/party-contact.js';
 import { lookUpNumber, resetPhoneContacts, saveToContacts } from '../services/phone-contacts.js';
-import { afterBillSaved, resetSendTicks, sendChoices, syncSendTicks } from '../ui/bill-send-ticks.js';
+import { LEAVE_WAIT_MS, OPEN_WAIT_MS, afterBillSaved, renderGroupName, resetSendTicks, sendChoices, syncSendTicks } from '../ui/bill-send-ticks.js';
 import { bindPartyPhone, restorePartyPhone, setPartyPhone } from '../ui/party-phone.js';
 import { bindPartySuggest } from '../ui/party-suggest.js';
 import { billPhone, buildBillShareCaption, buildBillShareText, buildReprintPayload, receiptPartyLines } from '../utils/bill-share.js';
@@ -88,14 +88,22 @@ afterEach(() => {
 });
 
 describe('rules', () => {
-    test('the WhatsApp tick needs a 10-digit mobile number, never a UPI ID', () => {
-        expect(whatsAppTickShown('98765 43210')).toBe(true);
-        expect(whatsAppTickShown('+91 98765-43210')).toBe(true);
-        expect(sendMobile('०९८७६५४३२१०')).toBe(MOBILE);
-        expect(whatsAppTickShown('ramesh@okaxis')).toBe(false);
-        expect(whatsAppTickShown('9876543210@ybl')).toBe(false);
-        expect(whatsAppTickShown('12345')).toBe(false);
-        expect(whatsAppTickShown('')).toBe(false);
+    test('the customer send needs a 10-digit mobile number, never a UPI ID', () => {
+        expect(sendMobile('98765 43210')).toBe(MOBILE);
+        expect(sendMobile('+91 98765-43210')).toBe(MOBILE);
+        ['ramesh@okaxis', '9876543210@ybl', '12345', ''].forEach(v => expect(sendMobile(v)).toBe(''));
+    });
+
+    test('the group: off the first time, then the last choice; its name is one short line on this phone', () => {
+        expect(sendGroupDefault()).toBe(false);
+        rememberSendGroup(true);
+        expect(sendGroupDefault()).toBe(true);
+        expect(waGroupName()).toBe('');
+        expect(saveWaGroupName('  Ghar \n ka   group ')).toBe('Ghar ka group');
+        expect(waGroupName()).toBe('Ghar ka group');
+        expect(saveWaGroupName('x'.repeat(80))).toHaveLength(30);
+        saveWaGroupName('');
+        expect(waGroupName()).toBe('');
     });
 
     test('the contacts tick: a mobile in the app; unknown without permission shows; known only when not there', () => {
@@ -149,17 +157,52 @@ describe('rules', () => {
 });
 
 describe('the ticks on the form', () => {
-    test('web: the WhatsApp tick follows the phone; the contacts tick never shows', async () => {
+    test('the customer tick is always there beside Phone, dim until a mobile number is in; the contacts tick never shows on the web', async () => {
         const row = document.getElementById('saleCustomerPhoneSendTicks');
-        expect(row.hidden).toBe(true);
+        const tick = tickLabel('saleCustomerPhoneSendWa');
+        expect(tick.hidden).toBe(false);
+        expect(tick.previousElementSibling.id).toBe('voiceMicSale');
+        await typePhone('saleCustomerPhone', '98765');
+        expect(tick.classList.contains('is-idle')).toBe(true);
+        expect(document.getElementById(document.getElementById('saleCustomerPhoneSendWa').getAttribute('aria-describedby')).textContent).toBe('Needs a mobile number');
         await typePhone('saleCustomerPhone', MOBILE);
-        expect(row.hidden).toBe(false);
-        expect(tickLabel('saleCustomerPhoneSendWa').hidden).toBe(false);
+        expect(tick.classList.contains('is-idle')).toBe(false);
+        expect(row.hidden).toBe(true);
         expect(tickLabel('saleCustomerPhoneSaveContact').hidden).toBe(true);
         await typePhone('saleCustomerPhone', 'ramesh@okaxis');
-        expect(row.hidden).toBe(true);
-        await typePhone('saleCustomerPhone', '98765');
-        expect(row.hidden).toBe(true);
+        expect(tick.classList.contains('is-idle')).toBe(true);
+    });
+
+    test('ticked before the number is typed: it counts once the number is in', async () => {
+        await typePhone('customerPhone', '');
+        document.getElementById('customerPhoneSendWa').checked = true;
+        expect(sendChoices('customerName').wa).toBe(false);
+        await typePhone('customerPhone', MOBILE);
+        expect(sendChoices('customerName')).toMatchObject({ mobile: MOBILE, wa: true });
+    });
+
+    test('the first bill after the app opens starts with the last choices', () => {
+        rememberSendWhatsApp(true);
+        rememberSendGroup(true);
+        document.getElementById('customerPhone').value = MOBILE;
+        expect(sendChoices('customerName')).toMatchObject({ wa: true, group: true });
+    });
+
+    test('the group tick beside Save shows the name from Settings, else "Group", also after a language change', async () => {
+        const name = document.querySelector('#purchaseSection .bill-actions [data-wa-group-name]');
+        renderGroupName();
+        expect(name.textContent).toBe('Group');
+        saveWaGroupName('<b>Ghar</b>');
+        renderGroupName();
+        expect(name.textContent).toBe('<b>Ghar</b>');
+        expect(name.children).toHaveLength(0);
+        await setLang('hi');
+        expect(name.textContent).toBe('<b>Ghar</b>');
+        await setLang('en');
+        const box = document.getElementById('customerPhoneSendGroup');
+        box.checked = true;
+        box.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(sendGroupDefault()).toBe(true);
     });
 
     test('app, permission not granted: the contacts tick shows and the contacts are never read or asked for', async () => {
@@ -176,7 +219,6 @@ describe('the ticks on the form', () => {
         expect(tickLabel('customerPhoneSaveContact').hidden).toBe(false);
         await typePhone('customerPhone', '9999911111');
         expect(tickLabel('customerPhoneSaveContact').hidden).toBe(true);
-        expect(tickLabel('customerPhoneSendWa').hidden).toBe(false);
     });
 
     test('a role without the contacts permission never gets the contacts tick', async () => {
@@ -193,7 +235,7 @@ describe('the ticks on the form', () => {
         const contact = document.getElementById('customerPhoneSaveContact');
         expect(wa.checked).toBe(false);
         expect(contact.checked).toBe(true);
-        expect(sendChoices('customerName')).toEqual({ mobile: MOBILE, wa: false, contact: true });
+        expect(sendChoices('customerName')).toEqual({ mobile: MOBILE, wa: false, group: false, contact: true });
         wa.checked = true;
         wa.dispatchEvent(new Event('change', { bubbles: true }));
         contact.checked = false;
@@ -211,11 +253,11 @@ describe('the ticks on the form', () => {
         expect(saveContactDefault()).toBe(true);
     });
 
-    test('a hidden tick is never acted on', async () => {
+    test('without a mobile number nothing goes to the customer', async () => {
         await typePhone('customerPhone', MOBILE);
         document.getElementById('customerPhoneSendWa').checked = true;
         await typePhone('customerPhone', 'ramesh@okaxis');
-        expect(sendChoices('customerName')).toEqual({ mobile: '', wa: false, contact: false });
+        expect(sendChoices('customerName')).toEqual({ mobile: '', wa: false, group: false, contact: false });
     });
 
     test('a number changed while the lookup runs keeps the newer answer', async () => {
@@ -232,16 +274,18 @@ describe('the ticks on the form', () => {
 });
 
 describe('after the save', () => {
-    const choices = (o = {}) => ({ mobile: MOBILE, wa: true, contact: false, ...o });
+    const choices = (o = {}) => ({ mobile: MOBILE, wa: true, group: false, contact: false, ...o });
 
-    test('a bill opened to edit starts with both ticks off, whatever the last choices', async () => {
+    test('a bill opened to edit starts with every tick off, whatever the last choices', async () => {
         contactsMock({ permission: 'prompt' });
         rememberSendWhatsApp(true);
+        rememberSendGroup(true);
+        const group = document.getElementById('customerPhoneSendGroup');
         const wa = document.getElementById('customerPhoneSendWa');
         const contact = document.getElementById('customerPhoneSaveContact');
         setPartyPhone('customerPhone', MOBILE, { editing: true });
         await flush();
-        expect([wa.checked, contact.checked]).toEqual([false, false]);
+        expect([wa.checked, group.checked, contact.checked]).toEqual([false, false, false]);
         // Another number typed on the edit: the contacts tick stays off too
         await typePhone('customerPhone', '9999911111');
         expect(contact.checked).toBe(false);
@@ -301,8 +345,121 @@ describe('after the save', () => {
         expect(billPhone(payload)).toBe(`91${MOBILE}`);
         expect(payload.isCopy).toBe(false);
         expect(payload.isDraft).toBeFalsy();
-        expect(opts.type).toBe('retail');
-        expect(opts.text).toContain(MOBILE);
+        expect(opts).toMatchObject({ type: 'retail', pictureOnly: true });
+        expect(opts.pickChat).toBeFalsy();
+    });
+
+    describe('to the group', () => {
+        const hide = (v) => {
+            Object.defineProperty(document, 'hidden', { configurable: true, get: () => v });
+            document.dispatchEvent(new Event('visibilitychange'));
+        };
+        afterEach(() => { delete document.hidden; jest.useRealTimers(); });
+
+        test('the saved bill, not a draft or copy: WhatsApp asks whom, a note names the group; no number needed', async () => {
+            saveWaGroupName('Ghar');
+            await afterBillSaved(choices({ mobile: '', wa: false, group: true }), { ...BILL, customerPhone: undefined }, 'retail');
+            expect(shareBillImage).toHaveBeenCalledTimes(1);
+            const [payload, opts] = shareBillImage.mock.calls[0];
+            expect([payload.isCopy, !!payload.isDraft]).toEqual([false, false]);
+            expect(opts).toMatchObject({ pickChat: true });
+            expect(opts.pictureOnly).toBeFalsy();
+            expect(UIManager.showToast).toHaveBeenCalledWith('In WhatsApp, pick Ghar and tap Send.', 'info');
+        });
+
+        test('another number than the ticked one stops only the customer, not the group', async () => {
+            await afterBillSaved(choices({ group: true }), { ...BILL, customerPhone: '9999911111' }, 'retail');
+            expect(shareBillImage).toHaveBeenCalledTimes(1);
+            expect(shareBillImage.mock.calls[0][1].pickChat).toBe(true);
+        });
+
+        test('app, both ticked: the group waits until the person is back from the customer\'s chat', async () => {
+            window.Capacitor = { isNativePlatform: () => true, Plugins: {} };
+            const done = afterBillSaved(choices({ group: true }), BILL, 'retail');
+            await flush();
+            expect(shareBillImage).toHaveBeenCalledTimes(1);
+            expect(shareBillImage.mock.calls[0][1].pictureOnly).toBe(true);
+            hide(true);
+            await flush();
+            expect(shareBillImage).toHaveBeenCalledTimes(1);
+            hide(false);
+            await done;
+            expect(shareBillImage).toHaveBeenCalledTimes(2);
+            expect(shareBillImage.mock.calls[1][1].pickChat).toBe(true);
+        });
+
+        test('app: the customer\'s send did not open WhatsApp, so the group follows after a short wait', async () => {
+            jest.useFakeTimers();
+            window.Capacitor = { isNativePlatform: () => true, Plugins: {} };
+            shareBillImage.mockResolvedValueOnce('failed');
+            const done = afterBillSaved(choices({ group: true }), BILL, 'retail');
+            await jest.advanceTimersByTimeAsync(LEAVE_WAIT_MS + 1);
+            await done;
+            expect(shareBillImage).toHaveBeenCalledTimes(2);
+        });
+
+        test('app: Android asks which WhatsApp over the app (blurred, not hidden): the group waits for the answer', async () => {
+            jest.useFakeTimers();
+            window.Capacitor = { isNativePlatform: () => true, Plugins: {} };
+            shareBillImage.mockImplementationOnce(async () => { window.dispatchEvent(new Event('blur')); return 'whatsapp'; });
+            const done = afterBillSaved(choices({ group: true }), BILL, 'retail');
+            await jest.advanceTimersByTimeAsync(LEAVE_WAIT_MS * 5);
+            expect(shareBillImage).toHaveBeenCalledTimes(1);
+            hide(true);
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(shareBillImage).toHaveBeenCalledTimes(1);
+            hide(false);
+            await done;
+            expect(shareBillImage).toHaveBeenCalledTimes(2);
+        });
+
+        test('app: something over the app before WhatsApp opened does not count as back from WhatsApp', async () => {
+            jest.useFakeTimers();
+            window.Capacitor = { isNativePlatform: () => true, Plugins: {} };
+            shareBillImage.mockImplementationOnce(async () => {
+                window.dispatchEvent(new Event('blur'));
+                window.dispatchEvent(new Event('focus'));
+                return 'whatsapp';
+            });
+            const done = afterBillSaved(choices({ group: true }), BILL, 'retail');
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(shareBillImage).toHaveBeenCalledTimes(1);
+            hide(true);
+            hide(false);
+            await done;
+            expect(shareBillImage).toHaveBeenCalledTimes(2);
+        });
+
+        test('app: WhatsApp said it opened but was never seen: nothing is opened over it, a message says how', async () => {
+            jest.useFakeTimers();
+            window.Capacitor = { isNativePlatform: () => true, Plugins: {} };
+            shareBillImage.mockResolvedValueOnce('whatsapp');
+            const done = afterBillSaved(choices({ group: true }), BILL, 'retail');
+            await jest.advanceTimersByTimeAsync(OPEN_WAIT_MS + 1);
+            await done;
+            expect(shareBillImage).toHaveBeenCalledTimes(1);
+            expect(UIManager.showToast).toHaveBeenLastCalledWith(t('msg.bill_send.group_later'), 'info');
+        });
+
+        test('app: away for long, the old bill is not opened again; back in the app, a message says how to send it', async () => {
+            jest.useFakeTimers();
+            window.Capacitor = { isNativePlatform: () => true, Plugins: {} };
+            const done = afterBillSaved(choices({ group: true }), BILL, 'retail');
+            await jest.advanceTimersByTimeAsync(0);
+            hide(true);
+            await jest.advanceTimersByTimeAsync(11 * 60 * 1000);
+            await done;
+            expect(shareBillImage).toHaveBeenCalledTimes(1);
+            expect(UIManager.showToast).not.toHaveBeenCalledWith(t('msg.bill_send.group_later'), 'info');
+            hide(false);
+            expect(UIManager.showToast).toHaveBeenLastCalledWith(t('msg.bill_send.group_later'), 'info');
+        });
+
+        test('never for a draft or a save that failed', async () => {
+            await afterBillSaved(choices({ wa: false, group: true }), { ...BILL, isDraft: true }, 'retail');
+            await afterBillSaved(choices({ wa: false, group: true }), undefined, 'retail');
+            expect(shareBillImage).not.toHaveBeenCalled();
+        });
     });
 
     test('never for a draft, a failed save, an unticked box or a number other than the ticked one', async () => {

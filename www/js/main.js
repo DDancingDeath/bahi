@@ -81,7 +81,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261224g-smaller-logo';
+const BUILD_ID = '20261225a-wa-group-mic-send';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -1400,6 +1400,7 @@ window.app = {
         
         // WhatsApp share
         shareWhatsApp: (asText) => BillingManager.shareWhatsApp(asText),
+        shareDraft: (asText) => BillingManager.shareDraft(asText),
         shareSaleWhatsApp: (asText) => BillingManager.shareSaleWhatsApp(asText),
         
         // Sale methods
@@ -1833,6 +1834,7 @@ window.app = {
         saveUpi: () => SettingsManager.saveUpi(),
         saveCheckThresholds: () => SettingsManager.saveCheckThresholds(),
         saveIgnoreDiff: () => SettingsManager.saveIgnoreDiff(),
+        saveWaGroup: () => SettingsManager.saveWaGroup(),
         saveDueGroups: () => SettingsManager.saveDueGroups(),
         saveRentals: () => SettingsManager.saveRentals(),
         openOpeningStock: () => SettingsManager.openOpeningStock(),

@@ -403,6 +403,12 @@
             </div>
         </div>
 
+        <div class="panel panel-pad set-panel" id="waGroupCard">
+            <h3 class="set-title"><label for="settingWaGroup" data-i18n="ui.settings.wa_group">WhatsApp group</label></h3>
+            <input type="text" class="input" id="settingWaGroup" maxlength="30" autocomplete="off" placeholder="Family" data-i18n-placeholder="ui.settings.wa_group_placeholder" data-onchange="settings.saveWaGroup()" />
+            <p class="setting-description" data-i18n="ui.settings.wa_group_hint">Your group's name, shown on the WhatsApp tick beside Save. Tick it to send each saved bill's picture: WhatsApp opens and you pick the group, as apps can't pick a group themselves. Tip: pin the group in WhatsApp so it is on top. Saved on this device.</p>
+        </div>
+
         <div class="panel panel-pad set-panel" id="voiceBillingCard">
             <h3 class="set-title" data-i18n="ui.settings.voice_billing">Voice billing</h3>
             <label class="set-toggle">
@@ -417,7 +423,7 @@
             </label>
             <p class="setting-description" data-i18n="ui.settings.voice_beep_hint">A high beep when the line was understood, a low one when not. Saved on this device.</p>
             <details class="page-help"><summary class="btn btn-ghost btn-sm"><span data-i18n="ui.common.about">About</span><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-chevD"/></svg></summary>
-                <p class="setting-description" data-i18n="ui.settings.voice_billing_hint">On unless you switch it off (where the device can listen). Tap "Speak the line" on Billing and say the item, weight and rate, e.g. "10 kg rice 30 rupees"; join several lines with "and", and say "customer" before a name. You see what was understood (and hear it, unless muted) before anything is filled: one line fills the form, several are added to the bill only after OK. Voice never saves. The phone's or browser's speech service turns speech into text (usually Google's; it may need the internet); the app keeps no recording or text. Saved on this device.</p>
+                <p class="setting-description" data-i18n="ui.settings.voice_billing_hint">On unless you switch it off (where the device can listen). Tap the mic on Billing, say the item, weight and rate, e.g. "10 kg rice 30 rupees", then tap send; join several lines with "and", and say "customer" before a name. You see what was understood (and hear it, unless muted) before anything is filled: one line fills the form, several are added to the bill only after OK. Voice never saves. The phone's or browser's speech service turns speech into text (usually Google's; it may need the internet); the app keeps no recording or text. Saved on this device.</p>
             </details>
         </div>
 

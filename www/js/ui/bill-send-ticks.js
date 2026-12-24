@@ -1,9 +1,11 @@
 // @ts-check
 /**
- * @fileoverview "Send on WhatsApp" and "Save to contacts" under the Phone field of the Purchase, Retail
- * sale and Wholesale forms (D-126). Send on WhatsApp shows for a 10-digit mobile number and starts
- * with this phone's last choice; after a save (and its printing) the saved bill's picture goes to that
- * number's WhatsApp chat (the person still taps Send there). Save to contacts shows in the Android app
+ * @fileoverview The after-save ticks of the Purchase, Retail sale and Wholesale forms (D-126, D-129).
+ * Beside Phone, always there and dim until the field holds a 10-digit mobile number: after a save (and
+ * its printing) the saved bill's picture, with no text, goes to that number's WhatsApp chat. Beside
+ * Save: the same picture for the WhatsApp group (WhatsApp asks whom: no app can open a group). Both
+ * start with this phone's last choice and the person still taps Send there; with both ticked the group
+ * waits until the person is back from the customer's chat. Save to contacts shows in the Android app
  * for a number not in the phone's contacts (looked up only when the permission is already granted),
  * starts with this phone's last choice (first time on), and puts the party's name and number in the
  * contacts after the save. Neither ever runs for a draft or a save that failed, and neither stops a save.
@@ -18,14 +20,19 @@ import { t } from '../i18n/index.js';
 import { UIManager } from './ui-manager.js';
 import { PHONE_FIELD_OF, partyForPhone } from '../utils/party-contact.js';
 import { nameWithoutPhone, sameParty } from '../utils/parties.js';
-import { contactTickShown, rememberSaveContact, rememberSendWhatsApp, saveContactDefault, sendMobile, sendWhatsAppDefault } from '../utils/bill-send.js';
+import { contactTickShown, rememberSaveContact, rememberSendGroup, rememberSendWhatsApp, saveContactDefault, sendGroupDefault, sendMobile, sendWhatsAppDefault, waGroupName } from '../utils/bill-send.js';
 import { buildBillShareText, buildReprintPayload, reprintType } from '../utils/bill-share.js';
 import { contactsPlugin, lookUpNumber, saveToContacts } from '../services/phone-contacts.js';
 import { shareBillImage } from '../services/bill-image-share.js';
 import { partyPhoneText } from './party-phone.js';
 import { fillPartyName } from './party-suggest.js';
 
-/** @typedef {{mobile: string, wa: boolean, contact: boolean}} SendChoices */
+/** @typedef {{mobile: string, wa: boolean, group: boolean, contact: boolean}} SendChoices */
+
+/** With both sends ticked: how long to watch for another app when WhatsApp did not say it opened, how long it may take to appear when it did, and how long the group waits for the person to be back. */
+export const LEAVE_WAIT_MS = 3000;
+export const OPEN_WAIT_MS = 60 * 1000;
+export const BACK_WAIT_MS = 10 * 60 * 1000;
 
 const PHONE_IDS = new Set(Object.values(PHONE_FIELD_OF));
 /** Phone field → its name field. */
@@ -37,6 +44,7 @@ const noContactsPerm = () => !!document.body?.classList.contains('no-perm-contac
 const parts = (phoneId) => ({
     row: document.getElementById(`${phoneId}SendTicks`),
     wa: byId(`${phoneId}SendWa`),
+    group: byId(`${phoneId}SendGroup`),
     contact: byId(`${phoneId}SaveContact`)
 });
 
@@ -46,14 +54,46 @@ function showTick(box, shown) {
     if (label) label.hidden = !shown;
 }
 
+/** The customer's tick without a mobile number: dim, and a screen reader hears what is missing. @param {HTMLInputElement|null} wa @param {boolean} idle */
+function showIdle(wa, idle) {
+    wa?.closest('label')?.classList.toggle('is-idle', idle);
+    if (idle) wa?.setAttribute('aria-describedby', `${wa.id}Hint`);
+    else wa?.removeAttribute('aria-describedby');
+}
+
 /** @param {HTMLElement|null} row */
 function syncRow(row) {
     if (!row) return;
     row.hidden = ![...row.querySelectorAll('label')].some(l => !(/** @type {HTMLElement} */ (l)).hidden);
 }
 
+/** The group's name on this phone under each group tick ("Group" when none is set in Settings › Billing tools). */
+export function renderGroupName() {
+    const name = waGroupName();
+    document.querySelectorAll('[data-wa-group-name]').forEach(el => {
+        // The catalogue key only while the word is ours, so a language change never overwrites the group's own name
+        if (name) el.removeAttribute('data-i18n');
+        else el.setAttribute('data-i18n', 'ui.billing.group_short');
+        el.textContent = name || t('ui.billing.group_short');
+    });
+}
+
+/** Forms whose ticks have not been set yet (the first bill after the app opened) get this phone's last choices. */
+function readyTicks() {
+    for (const phoneId of PHONE_IDS) {
+        const { row, wa, group } = parts(phoneId);
+        if (!row || row.dataset.ready === '1') continue;
+        row.dataset.ready = '1';
+        if (wa) wa.checked = sendWhatsAppDefault();
+        if (group) group.checked = sendGroupDefault();
+        showIdle(wa, !sendMobile(byId(phoneId)?.value));
+        renderGroupName();
+    }
+}
+
 /**
- * Shows or hides the two ticks for what the Phone field holds now. The contacts lookup is async; its
+ * The customer tick is dim without a mobile number; Save to contacts shows or hides for what the Phone
+ * field holds now. The contacts lookup is async; its
  * answer is used only while the field still holds that number.
  * @param {HTMLInputElement|null} input a Phone field
  * @returns {Promise<void>}
@@ -64,7 +104,8 @@ export async function syncSendTicks(input) {
     if (!row) return;
     const mobile = sendMobile(input.value);
     const changed = row.dataset.mobile !== mobile;
-    showTick(wa, !!mobile);
+    readyTicks();
+    showIdle(wa, !mobile);
     if (contact && changed) {
         // Another number: the contacts tick starts from this phone's last choice (off on an edit), hidden until known
         contact.checked = row.dataset.editing !== '1' && saveContactDefault();
@@ -187,7 +228,7 @@ export function renderNameMatch(input, mobile, contactName, changed) {
 }
 
 /**
- * A new or reopened bill on the form: Send on WhatsApp back to this phone's last choice (off for a saved
+ * A new or reopened bill on the form: both WhatsApp ticks back to this phone's last choices (off for a saved
  * bill opened to edit: fixing a bill doesn't send it again unless ticked), Save to contacts the same way
  * (first time on), both shown for the field's value.
  * @param {string} phoneId
@@ -195,10 +236,12 @@ export function renderNameMatch(input, mobile, contactName, changed) {
  * @returns {Promise<void>}
  */
 export function resetSendTicks(phoneId, { editing = false } = {}) {
-    const { row, wa, contact } = parts(phoneId);
+    const { row, wa, group, contact } = parts(phoneId);
     if (wa) wa.checked = !editing && sendWhatsAppDefault();
+    if (group) group.checked = !editing && sendGroupDefault();
     if (contact) contact.checked = !editing && saveContactDefault();
     if (row) {
+        row.dataset.ready = '1';
         delete row.dataset.mobile;
         delete row.dataset.matchKept;
         row.dataset.editing = editing ? '1' : '';
@@ -208,20 +251,24 @@ export function resetSendTicks(phoneId, { editing = false } = {}) {
 }
 
 /**
- * What the ticks ask for, read before the save clears the form: only ticks that are shown and ticked.
+ * What the ticks ask for, read before the save clears the form: only ticks that are shown and ticked, the
+ * customer's only with a mobile number in the Phone field.
  * @param {string} nameId the form's name field
  * @returns {SendChoices}
  */
 export function sendChoices(nameId) {
     const phoneId = PHONE_FIELD_OF[nameId] || '';
-    const { wa, contact } = parts(phoneId);
+    readyTicks();
+    const { wa, group, contact } = parts(phoneId);
     // The number as the save will read it: an auto-filled one is worked out again for the name first
     const before = byId(phoneId)?.value;
     if (partyPhoneText(nameId) !== String(before ?? '').trim()) syncSendTicks(byId(phoneId)).catch(() => {});
     const on = (/** @type {HTMLInputElement|null} */ box) => !!box?.checked && !box.closest('label')?.hidden && !box.closest('[hidden]');
+    const mobile = sendMobile(byId(phoneId)?.value);
     return {
-        mobile: sendMobile(byId(phoneId)?.value),
-        wa: on(wa),
+        mobile,
+        wa: !!mobile && on(wa),
+        group: on(group),
         contact: on(contact) && !noContactsPerm() && !!contactsPlugin(window)
     };
 }
@@ -235,15 +282,15 @@ const CONTACT_TOAST = Object.freeze({
 
 /**
  * After a bill is saved (and printed, or its printing skipped): Save to contacts, then the picture to
- * the number's WhatsApp chat. Nothing for no bill (a save that failed or was not confirmed), a draft,
- * or a bill whose saved number is not the one the ticks were shown for.
+ * the number's WhatsApp chat, then to the group. Nothing for no bill (a save that failed or was not
+ * confirmed) or a draft; nothing for the customer when the saved number is not the one ticked for.
  * @param {SendChoices|null|undefined} choices from sendChoices before the save
  * @param {any} bill the saved bill, as the save returned it
  * @param {string} kind 'purchase' | 'retail' | 'wholesale'
  * @returns {Promise<void>}
  */
 export function afterBillSaved(choices, bill, kind) {
-    if (!choices || !bill || bill.isDraft || (!choices.wa && !choices.contact)) return Promise.resolve();
+    if (!choices || !bill || bill.isDraft || (!choices.wa && !choices.group && !choices.contact)) return Promise.resolve();
     // One after another: a second save's share must not replace the first's picture while WhatsApp reads it
     queue = queue.then(() => sendAfterSave(choices, bill, kind));
     return queue;
@@ -262,9 +309,9 @@ function webShareAllowed() {
 /** @param {SendChoices} choices @param {any} bill @param {string} kind @returns {Promise<void>} */
 async function sendAfterSave(choices, bill, kind) {
     const mobile = sendMobile(bill.customerPhone);
-    if (!mobile || mobile !== choices.mobile) return;
+    const sameNumber = !!mobile && mobile === choices.mobile;
     try {
-        if (choices.contact) {
+        if (choices.contact && sameNumber) {
             const name = nameWithoutPhone(String(bill.customerName || '')).trim();
             const result = name ? await saveToContacts({ name, mobile }, window) : 'error';
             const toast = CONTACT_TOAST[/** @type {keyof typeof CONTACT_TOAST} */ (result)];
@@ -276,28 +323,130 @@ async function sendAfterSave(choices, bill, kind) {
             if (!name) UIManager.showToast(t('msg.bill_send.contact_no_name'), 'warning');
             else if (toast) UIManager.showToast(t(toast[0]), toast[1]);
         }
-        if (choices.wa && !webShareAllowed()) {
-            UIManager.showToast(t('msg.bill_send.tap_whatsapp'), 'info');
-        } else if (choices.wa) {
-            const type = reprintType(bill, kind);
-            await shareBillImage({ ...buildReprintPayload(bill, type), isCopy: false }, {
-                type, text: buildBillShareText(bill, type, { copy: false, catalogue: /** @type {any} */ (AppState).items })
-            });
+        const toCustomer = choices.wa && sameNumber;
+        const cover = toCustomer && choices.group && /** @type {any} */ (window).Capacitor?.isNativePlatform?.() ? watchCover() : null;
+        let back = true;
+        try {
+            const how = toCustomer ? await sendPicture(bill, kind, { pictureOnly: true }) : undefined;
+            if (cover) back = await backFromWhatsApp(cover, how);
+        } finally {
+            cover?.stop();
+        }
+        if (choices.group) {
+            if (!back) {
+                tellWhenBack(t('msg.bill_send.group_later'));
+                return;
+            }
+            const name = waGroupName();
+            await sendPicture(bill, kind, { pickChat: true }, name ? t('msg.bill_send.pick_group', { name }) : t('msg.bill_send.pick_group_any'));
         }
     } catch (err) {
         console.warn('After-save send failed:', /** @type {any} */ (err)?.name || 'error');
     }
 }
 
+/**
+ * The saved bill's picture to WhatsApp; a browser that would refuse it now gets a message instead.
+ * @param {any} bill @param {string} kind
+ * @param {{pictureOnly?: boolean, pickChat?: boolean}} to
+ * @param {string} [note] shown just before WhatsApp opens
+ * @returns {Promise<string|undefined>} how it went (shareBillImage); undefined: not tried
+ */
+async function sendPicture(bill, kind, to, note = '') {
+    if (!webShareAllowed()) {
+        UIManager.showToast(t('msg.bill_send.tap_whatsapp'), 'info');
+        return undefined;
+    }
+    if (note) UIManager.showToast(note, 'info');
+    const type = reprintType(bill, kind);
+    return shareBillImage({ ...buildReprintPayload(bill, type), isCopy: false }, {
+        type, text: buildBillShareText(bill, type, { copy: false, catalogue: /** @type {any} */ (AppState).items }), ...to
+    });
+}
+
+/**
+ * Follows whether another app (WhatsApp, or Android asking which WhatsApp) is over Bahi, from before it is
+ * opened: Android's question covers the app without hiding it, so the window's focus counts too.
+ */
+function watchCover() {
+    let covered = document.hidden;
+    let wasCovered = covered;
+    let changed = () => {};
+    const set = (/** @type {boolean} */ on) => {
+        covered = on;
+        wasCovered = wasCovered || on;
+        changed();
+    };
+    const onBlur = () => set(true);
+    const onFocus = () => set(document.hidden);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    /** @param {() => boolean} test @param {number} ms @returns {Promise<boolean>} false: not within `ms` */
+    const until = (test, ms) => new Promise(resolve => {
+        const end = (/** @type {boolean} */ ok) => {
+            clearTimeout(timer);
+            changed = () => {};
+            resolve(ok);
+        };
+        const timer = setTimeout(() => end(false), ms);
+        changed = () => { if (test()) end(true); };
+        changed();
+    });
+    return {
+        /** Only what covers the app from now on counts (a notification pulled down while the picture was drawn doesn't). */
+        restart: () => { wasCovered = covered; },
+        left: (/** @type {number} */ ms) => until(() => wasCovered, ms),
+        back: (/** @type {number} */ ms) => until(() => !covered, ms),
+        stop() {
+            window.removeEventListener('blur', onBlur);
+            window.removeEventListener('focus', onFocus);
+            document.removeEventListener('visibilitychange', onFocus);
+        }
+    };
+}
+
+/**
+ * In the Android app, opening WhatsApp answers at once: the group's send waits until WhatsApp has covered
+ * the app and the person is back, or it would open over the customer's chat before Send was tapped.
+ * @param {ReturnType<typeof watchCover>} cover @param {string|undefined} how the customer's send, as shareBillImage answered
+ * @returns {Promise<boolean>} false: the group is left to the saved bill's WhatsApp button
+ */
+async function backFromWhatsApp(cover, how) {
+    const opened = how === 'whatsapp';
+    cover.restart();
+    // Never covered: fine when WhatsApp did not open; when it did (a slow phone), opening another now could cover it
+    if (!await cover.left(opened ? OPEN_WAIT_MS : LEAVE_WAIT_MS)) return !opened;
+    const left = Date.now();
+    return await cover.back(BACK_WAIT_MS) && Date.now() - left <= BACK_WAIT_MS;
+}
+
+/** A message the person sees: once they are back, when another app is over this one. @param {string} text */
+function tellWhenBack(text) {
+    if (!document.hidden) {
+        UIManager.showToast(text, 'info');
+        return;
+    }
+    const show = () => {
+        if (document.hidden) return;
+        document.removeEventListener('visibilitychange', show);
+        UIManager.showToast(text, 'info');
+    };
+    document.addEventListener('visibilitychange', show);
+}
+
 let bound = false;
 
-/** Once: both ticks' choices are remembered on this phone. */
+/** Once: the ticks' choices are remembered on this phone, and each form starts with them. */
 export function bindSendTicks() {
     if (bound || typeof document === 'undefined') return;
     bound = true;
+    readyTicks();
+    window.addEventListener('aadhat:tabshown', readyTicks);
     document.addEventListener('change', (e) => {
         const el = /** @type {HTMLInputElement} */ (e.target);
         if (el?.matches?.('[data-send-wa]')) rememberSendWhatsApp(el.checked);
+        else if (el?.matches?.('[data-send-group]')) rememberSendGroup(el.checked);
         else if (el?.matches?.('[data-save-contact]')) rememberSaveContact(el.checked);
         else if (el?.id && PHONE_FIELD_OF[el.id]) {
             // Another name typed: the "Use this name?" line follows it

@@ -256,6 +256,37 @@ describe('share path', () => {
         expect(web.navigator.share).not.toHaveBeenCalled();
     });
 
+    test('to the customer (D-129): the picture alone on every path, and never the text when it fails', async () => {
+        const only = { type: 'purchase', text, pictureOnly: true };
+        const AppShell = { shareToWhatsApp: jest.fn().mockResolvedValue({ opened: true }) };
+        expect(await shareBillImage(payload(), { ...only, win: native({ Filesystem: fs(), AppShell, Share: {} }) })).toBe('whatsapp');
+        expect(AppShell.shareToWhatsApp).toHaveBeenCalledWith({ uri: 'file:///cache/bill-share/x.png', phone: '919876543210', text: '' });
+
+        const Share = { share: jest.fn().mockResolvedValue({}) };
+        await shareBillImage(payload(), { ...only, win: native({ Filesystem: fs(), AppShell: {}, Share }) });
+        expect(Share.share.mock.calls[0][0]).not.toHaveProperty('text');
+
+        const share = jest.fn().mockResolvedValue();
+        await shareBillImage(payload(), { ...only, win: { navigator: { canShare: () => true, share }, open: jest.fn() } });
+        expect(share.mock.calls[0][0]).not.toHaveProperty('text');
+
+        const plain = { navigator: {}, open: jest.fn(() => ({})) };
+        expect(await shareBillImage(payload(), { ...only, win: plain })).toBe('download');
+        expect(plain.open.mock.calls[0][0]).toBe('https://wa.me/919876543210?text=');
+
+        UIManager.showToast.mockClear();
+        const failing = native({ Filesystem: fs(), AppShell: {}, Share: { share: jest.fn().mockRejectedValue(new Error('boom')) } });
+        expect(await shareBillImage(payload(), { ...only, win: failing })).toBe('failed');
+        expect(failing.open).not.toHaveBeenCalled();
+        expect(UIManager.showToast).toHaveBeenCalledWith('The bill picture could not be sent. The bill is saved.', 'error');
+    });
+
+    test('to the group (D-129): no number, so WhatsApp asks whom; the caption stays', async () => {
+        const AppShell = { shareToWhatsApp: jest.fn().mockResolvedValue({ opened: true }) };
+        await shareBillImage(payload(), { type: 'purchase', text, pickChat: true, win: native({ Filesystem: fs(), AppShell, Share: {} }) });
+        expect(AppShell.shareToWhatsApp).toHaveBeenCalledWith({ uri: 'file:///cache/bill-share/x.png', phone: '', text: buildBillShareCaption(payload(), 'purchase') });
+    });
+
     test('share as text (held) skips the picture', async () => {
         const web = { navigator: { canShare: () => true, share: jest.fn() }, open: jest.fn(() => ({})) };
         expect(await shareBill(payload(), { type: 'purchase', text, asText: true, win: web })).toBe('text');

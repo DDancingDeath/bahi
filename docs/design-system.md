@@ -142,8 +142,8 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   save sets `aria-busy` (the `runExclusive` lock). Every button, `-sm` too, and the payment actions
   (`[data-record-payment]`, `[data-mark-cleared]`), fields, segments and tabs are at least `--tap-min` tall (48 px on phones). A chip draws 40 px with a 48 px tap area (`::after`); a switch draws 36 × 22 inside a clear 48 px border; a check box is 24 px and a `label` holding one is a 48 px row; a bill-number link (`.due-bill-link`) has an invisible 48 px tap area. No page has a button class with its own
   look (C2): Billing and Wholesale use Print `-primary` (`.bill-print`, with its printer icon; it saves, then prints, so its `aria-label` / `title` are "Save and print"), Save (`.bill-save`)
-  and Share (`-icon`) the default (the bill's action row is Share, Save, Print: Print, the most used, is the row's
-  one primary and right-most, in DOM and tab order too; Share is a 48 px icon and Save and Print share the rest of the
+  the default (the bill's action row is the WhatsApp group tick, Save, Print: Print, the most used, is the row's
+  one primary and right-most, in DOM and tab order too; the tick (`.wa-tick.bill-group-tick`, 56 px, the group's name under it) comes first and Save and Print share the rest of the
   row in equal widths; Ctrl S / Ctrl P stay on their buttons, and Enter in a field never saves or prints; a bill with a red
   problem turns Save into "Fix 2" in the danger colour), Add to bill and
   Rest → due `-tonal`, the bill menu (⋯ `.bill-menu`, a `<details>` like `.rent-menu` whose `.panel` list floats; `ui/menus.js` closes it on a pick, a tap elsewhere, Esc or Tab out, moves through it with Up / Down and keeps it in the window, also for the Anomalies rows' ⋯; at the end of the Purchase / Retail sale
@@ -198,7 +198,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   </div>
   ```
 - **Billing line entry (option C)**: `.bill-head`: Customer | 🎙 `[data-voice-mic]` (the one whole-page voice
-  mic, hold-to-talk, only with Voice billing on; nothing else is a mic, the name field has only its contact button and
+  mic: a tap starts, it turns into a filled Send button, the next tap sends; holding works too; only with Voice billing on; under it the customer's WhatsApp tick, `.wa-tick.bill-wa-tick`, a 48 px square, `.is-idle` without a mobile number; nothing else is a mic, the name field has only its contact button and
   takes the keyboard's own voice typing). No "New line" heading (the card is `role="group"` named by `ui.billing.new_line`);
   `.bill-entry-row`s: Item (wider, flex 1.6) | Rate (flex 1, ₹ in the field), then Weight (kg) | 📷 `[data-photo-weights]`
   (Purchase, only with Photo of weights on) | Add. The 🎙 and 📷 are 48 px `-tonal -icon` squares (`.bill-entry-tool`) with

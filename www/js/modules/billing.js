@@ -370,6 +370,9 @@ const BillingManager = {
             this.autoSaveToCloud().catch(e => console.warn('Auto-save failed:', e));
         }
         
+        // An open mic of the form now hidden is switched off (ui/voice-mic.js)
+        if (this.currentMode !== mode) window.dispatchEvent(new CustomEvent('aadhat:billmode', { detail: { mode } }));
+
         // The buttons follow the mode shown, whoever switched it (a draft passes no event)
         const onBtn = mode === 'sale' ? saleBtn : purchaseBtn;
         [purchaseBtn, saleBtn].forEach(btn => {
@@ -2427,6 +2430,11 @@ const BillingManager = {
     saveBillToHistory: (options) => PurchaseManager.saveBillToHistory(options),
     printBill: () => PurchaseManager.printBill(),
     shareWhatsApp: (asText) => PurchaseManager.shareWhatsApp(asText),
+    /** ⋯ › Share draft (D-129): the form that is open. */
+    shareDraft(asText = false) {
+        document.getElementById('billMenu')?.removeAttribute('open');
+        return this.currentMode === 'sale' ? RetailSaleManager.shareSaleWhatsApp(asText) : PurchaseManager.shareWhatsApp(asText);
+    },
     pickContact: () => Helpers.pickContact('customerName'),
     getBillItems: () => PurchaseManager.getBillItems(),
     getWeights: () => PurchaseManager.getWeights(),

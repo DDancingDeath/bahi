@@ -115,8 +115,9 @@ describe('line entry rows', () => {
         expect(section.querySelectorAll('[data-voice-hold]')).toHaveLength(1);
         const top = $(name).closest('.bill-head');
         expect($(mic).parentElement).toBe(top);
-        // In the DOM after Phone (tab order Name → Phone → 🎙); CSS puts it beside Customer on a phone, after Phone from 600 px
+        // Tab order Name → Phone → 🎙 → WhatsApp tick; the 🎙 is beside Customer on a phone, after Phone from 600 px, the tick under it on both
         expect($(mic).previousElementSibling).toBe($(name.replace('Name', 'Phone')).closest('.field-float'));
+        expect($(mic).nextElementSibling.matches('.bill-wa-tick')).toBe(true);
         expect($(mic).closest('.field-float')).toBeNull();
         expect($(mic).classList.contains('btn-tonal')).toBe(true);
         expect(rowOf(rate)).toBe(rowOf(item));
@@ -304,7 +305,7 @@ describe('one field style, and Billing\'s look on Wholesale (NEW-04, NEW-10)', (
         expect(row.lastElementChild).toBe($(print));
         expect($(print).querySelector('use').getAttribute('href')).toBe('#i-printer');
         expect([$(save).dataset.kbd, $(print).dataset.kbd]).toEqual(['Ctrl S', 'Ctrl P']);
-        expect(row.querySelector('.bill-share').classList.contains('btn-icon')).toBe(true);
+        expect(row.querySelector('.bill-group-tick input[type="checkbox"][data-send-group]')).not.toBeNull();
         // The label is just "Print" (it still saves first); its name and tooltip say so
         expect($(print).querySelector('.bill-print-label').getAttribute('data-i18n')).toBe('ui.billing.print_btn');
         expect([$(print).getAttribute('data-i18n-aria-label'), $(print).getAttribute('data-i18n-title')]).toEqual(['ui.billing.save_print', 'ui.billing.save_print']);

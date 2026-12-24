@@ -12,7 +12,7 @@ import { t } from '../i18n/index.js';
 export const VOICE_KEY = 'aadhat.voiceBilling';
 /** A short tone after each listen (#131); off unless switched on, per device. */
 export const BEEP_KEY = 'aadhat.voiceBeep';
-/** A press shorter than this is a tap: listen once, to the first pause. */
+/** A press shorter than this is a tap: it keeps listening until the next tap (send). */
 export const HOLD_MS = 350;
 /** Released this far (px) outside the mic, a hold is cancelled ("slide away to cancel"). */
 export const SLIDE_CANCEL_PX = 48;
@@ -23,16 +23,23 @@ function noEngine() {
     return false;
 }
 
-/** @type {?{btn: HTMLElement, mode: string, pointerId: number, t0: number, released: boolean, cancel: boolean, quick: boolean, session: any}} */
+/** @typedef {{btn: HTMLElement, mode: 'purchase'|'sale', pointerId?: number, t0: number, released: boolean, cancel: boolean, left: boolean, session: any, onHeard?: () => void}} Listen */
+
+/** @type {?Listen} the press being made */
 let hold = null;
+/** @type {?Listen} a listen started by a tap: the mic shows send, and the next tap ends it */
+let live = null;
+/** @type {?Listen} sent, its last words still coming */
+let ending = null;
 let lastPointerAt = 0;
 let bound = false;
 
 /**
- * Hold-to-talk on every `[data-voice-hold]` mic (#498), with pointer events (touch, pen, mouse;
- * the Android WebView and Chrome): press and hold to listen, release to use it; a quick tap
- * listens once; released off the button or a cancelled press drops it. A key or TalkBack
- * (a click with no press) listens once. No text selection or long-press menu on the mic.
+ * Every `[data-voice-hold]` mic (#498, D-129), with pointer events (touch, pen, mouse; the Android
+ * WebView and Chrome): a tap starts listening and the mic turns into a send button, the next tap uses
+ * what was said. Press and hold still works: release to use it; released off the button or a cancelled
+ * press drops it. A key or TalkBack (a click with no press) taps. Leaving the page, the other bill
+ * type or the app in the background switches the mic off. No text selection or long-press menu on it.
  */
 export function bindHold(doc = typeof document === 'undefined' ? null : document) {
     if (bound || !doc) return;
@@ -44,6 +51,55 @@ export function bindHold(doc = typeof document === 'undefined' ? null : document
     doc.addEventListener('contextmenu', (e) => {
         if (/** @type {HTMLElement} */ (e.target)?.closest?.('[data-voice-hold]')) e.preventDefault();
     }, true);
+    doc.addEventListener('visibilitychange', () => { if (doc.hidden) dropLive(); });
+    window.addEventListener('aadhat:tabshown', dropLive);
+    // The other bill type hides this form and its mic (a tap, a draft or an edit put back)
+    window.addEventListener('aadhat:billmode', dropLive);
+}
+
+/** @param {HTMLElement} btn @returns {'purchase'|'sale'} */
+const modeOf = (btn) => (btn.dataset.voiceHold === 'sale' ? 'sale' : 'purchase');
+
+/** @param {Listen} h @param {'native'|'web'} engine */
+function begin(h, engine) {
+    // The words are in: from here the check sheet has them, and the next tap is a new listen
+    h.onHeard = () => forget(h);
+    import('../modules/voice-billing.js')
+        .then(m => m.VoiceBilling.beginHold(h.mode, engine, h))
+        .catch(() => {})
+        .finally(() => forget(h));
+}
+
+/** @param {Listen} h */
+function forget(h) {
+    if (hold === h) hold = null;
+    if (live === h) live = null;
+    if (ending === h) ending = null;
+}
+
+/** @param {Listen} h */
+function end(h) {
+    h.released = true;
+    if (h.session) import('../modules/voice-billing.js').then(m => m.VoiceBilling.endHold(h));
+}
+
+/** The send tap: what was said so far is used. */
+function sendLive() {
+    const h = live;
+    live = null;
+    ending = h;
+    if (h) end(h);
+}
+
+/** The mic must not stay open behind another page: what was said is dropped, quietly. */
+function dropLive() {
+    const h = live || ending;
+    if (!h) return;
+    h.cancel = true;
+    h.left = true;
+    live = null;
+    ending = null;
+    end(h);
 }
 
 function onDown(e) {
@@ -51,6 +107,10 @@ function onDown(e) {
     if (!btn || btn.hidden || btn.disabled || (e.button !== undefined && e.button > 0)) return;
     e.preventDefault();
     lastPointerAt = Date.now();
+    if (live) {
+        sendLive();
+        return;
+    }
     if (hold || !VoiceMic.isOn()) return;
     const engine = voiceEngine();
     if (!engine) {
@@ -58,13 +118,8 @@ function onDown(e) {
         return;
     }
     try { btn.setPointerCapture?.(e.pointerId); } catch { /* not capturable */ }
-    const mode = btn.dataset.voiceHold === 'sale' ? 'sale' : 'purchase';
-    const h = { btn, mode, pointerId: e.pointerId, t0: Date.now(), released: false, cancel: false, quick: false, session: null };
-    hold = h;
-    import('../modules/voice-billing.js')
-        .then(m => m.VoiceBilling.beginHold(mode, engine, h))
-        .catch(() => {})
-        .finally(() => { if (hold === h) hold = null; });
+    hold = { btn, mode: modeOf(btn), pointerId: e.pointerId, t0: Date.now(), released: false, cancel: false, left: false, session: null };
+    begin(hold, engine);
 }
 
 function release(e, cancel) {
@@ -72,17 +127,20 @@ function release(e, cancel) {
     if (!h || (e.pointerId !== undefined && h.pointerId !== undefined && e.pointerId !== h.pointerId)) return;
     lastPointerAt = Date.now();
     hold = null;
-    h.released = true;
+    try { h.btn.releasePointerCapture?.(h.pointerId); } catch { /* already released */ }
     if (cancel) h.cancel = true;
     else {
         const r = h.btn.getBoundingClientRect?.();
         const off = r && (r.width || r.height) && (e.clientX < r.left - SLIDE_CANCEL_PX || e.clientX > r.right + SLIDE_CANCEL_PX
             || e.clientY < r.top - SLIDE_CANCEL_PX || e.clientY > r.bottom + SLIDE_CANCEL_PX);
         h.cancel = !!off;
-        h.quick = Date.now() - h.t0 < HOLD_MS;
+        if (!off && Date.now() - h.t0 < HOLD_MS) {
+            live = h;
+            return;
+        }
     }
-    try { h.btn.releasePointerCapture?.(h.pointerId); } catch { /* already released */ }
-    if (h.session) import('../modules/voice-billing.js').then(m => m.VoiceBilling.endHold(h));
+    ending = h;
+    end(h);
 }
 
 function onUp(e) {
@@ -100,7 +158,18 @@ function onClick(e) {
     e.stopPropagation();
     // The click after a press was handled by the press
     if (Date.now() - lastPointerAt < 1000) return;
-    VoiceMic.start(btn.dataset.voiceHold === 'sale' ? 'sale' : 'purchase');
+    if (live) {
+        sendLive();
+        return;
+    }
+    if (hold || btn.hidden || !VoiceMic.isOn()) return;
+    const engine = voiceEngine();
+    if (!engine) {
+        noEngine();
+        return;
+    }
+    live = { btn, mode: modeOf(btn), t0: Date.now(), released: false, cancel: false, left: false, session: null };
+    begin(live, engine);
 }
 
 /** For tests: the hold being made. */
@@ -168,7 +237,7 @@ export const VoiceMic = {
     },
 
     /**
-     * A tap or a key on the mic: listen once.
+     * Listen once, to the first pause (no mic button uses it: they listen until the send tap).
      * @param {'purchase'|'sale'} mode
      * @returns {Promise<boolean>} true when something was put on the page
      */

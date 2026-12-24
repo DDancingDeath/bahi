@@ -2,22 +2,24 @@
 
 Status: in the app, **on by default where the device can listen** (D-088; an explicit off on the device is kept; no speech engine: off and no mic, quietly): the whole bill by voice (#498: party, lines, bag
 weights, rate, payment, labour, note, day) through one check sheet, from one mic beside the
-Customer field (Purchase and Retail sale), hold-to-talk, and a spoken readback (#81 A1–A3). The web header
+Customer field (Purchase and Retail sale), tap to start and tap to send (or hold to talk), and a spoken readback (#81 A1–A3). The web header
 (#266) and the Android recogniser (#267) are in, so it runs in Chrome and in the Android
 app; #498 fixed the Android microphone flow (see "Android app").
 
 ## Whole bill by voice (#498)
 
-**Hold to talk.** Press and hold the 🎤 to the right of Customer (a 48 px square, the page's only
-mic; with voice off the field takes the whole row), speak, let go. While held the mic is
+**Tap to start, tap to send (D-129).** Tap the 🎤 to the right of Customer (a 48 px square, the page's only
+mic; with voice off the field takes the whole row) and speak: it turns into a filled Send button and listens,
+through pauses, until the next tap (a minute at most). Press and hold, speak and let go works too. While it listens the mic is
 marked and the words heard so far show under it ("Hearing: …"; the Android recogniser and
 Chrome both give partial words). Let go off the mic (more than 48 px away) or have the press
-cancelled by the system, and nothing is used ("Let go off the mic: nothing used"). A quick tap
-(under 350 ms) listens once, to the first pause, as before; so does a key or TalkBack (a click
-with no press). The press uses pointer events (`www/js/ui/voice-mic.js`, `bindHold`): no text
+cancelled by the system, and nothing is used ("Let go off the mic: nothing used"). A press
+under 350 ms is a tap; a key or TalkBack (a click with no press) taps too. An open mic is switched off, and what
+was said dropped, when another page opens, Purchase / Retail sale is switched, the check sheet it was adding to closes or the
+app goes to the background. The press uses pointer events (`www/js/ui/voice-mic.js`, `bindHold`): no text
 selection, long-press menu or scrolling starts from the mic (`touch-action: none`). Android's
-recogniser ends at a pause by itself; while the mic is still held it is started again and the
-parts are joined, so a long bill with pauses is one hold.
+recogniser ends at a pause by itself; until the send tap or the release it is started again and the
+parts are joined, so a long bill with pauses is one listen.
 
 **Say it in any order**, in one hold or several (`www/js/utils/voice-bill-parse.js`). Hindi
 or English, in either script:
@@ -48,7 +50,7 @@ amount), the rate for the line, labour, the payment legs, rest / whole bill, the
 day, and "Lines heard: ₹…". Every part can be unticked or changed (Correct for a line, a box
 for each amount, the note text, a pick list for the party). Unclear parts are marked (a line
 missing its weight or rate, words that fit nowhere: "Not understood: …", more than one
-party fitting, a day that can't be used). **Hold to add more** in the sheet listens again and
+party fitting, a day that can't be used). **Speak to add more** in the sheet listens again and
 adds to it; a later party, payment leg, labour or day replaces the earlier one, lines are
 added, notes joined. Readback (if on) reads each hold's summary. Only **Fill bill** puts it on
 the page, in order: party (with input/change events, so the due line and suggestions follow),

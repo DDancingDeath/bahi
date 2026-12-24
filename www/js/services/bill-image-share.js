@@ -3,7 +3,8 @@
  * receipt drawing (receipt-drawing.js `_renderBillCanvas` → `_drawBill`, the one layout) at
  * 2× on white, not reduced to black and white, with a short caption. Android app: the
  * customer's chat in WhatsApp (AppShell.shareToWhatsApp), else the share sheet; browser: Web
- * Share with the file, else a download plus the text. A failure sends the bill as text.
+ * Share with the file, else a download plus the text. A failure sends the bill as text, except a
+ * picture-only send (D-129, the customer tick), which never sends any text.
  * @module services/bill-image-share
  */
 
@@ -94,13 +95,16 @@ export function shareBillText(text, phone, win = window) {
 /**
  * Shares the bill's receipt picture with a caption; falls back to the text, with a toast.
  * @param {Object} billData a print payload (buildReprintPayload, or a draft with `isDraft: true`)
- * @param {{type?: string, text: string, win?: any}} opts text: the bill's WhatsApp text (the fallback)
- * @returns {Promise<'whatsapp'|'sheet'|'web'|'download'|'text'|'cancelled'>} how it went
+ * @param {{type?: string, text: string, pictureOnly?: boolean, pickChat?: boolean, win?: any}} opts
+ *   text: the bill's WhatsApp text (the fallback); pictureOnly: no caption and never the text;
+ *   pickChat: WhatsApp asks whom (a group), not the bill's number
+ * @returns {Promise<'whatsapp'|'sheet'|'web'|'download'|'text'|'cancelled'|'failed'>} how it went
  */
-export async function shareBillImage(billData, { type, text, win = window }) {
+export async function shareBillImage(billData, { type, text, pictureOnly = false, pickChat = false, win = window }) {
     const kind = reprintType(billData, type);
-    const phone = billPhone(billData);
-    const caption = buildBillShareCaption(billData, kind);
+    const phone = pickChat ? '' : billPhone(billData);
+    const caption = pictureOnly ? '' : buildBillShareCaption(billData, kind);
+    const words = caption ? { text: caption } : {};
     const filename = `${kind}_bill_${billData.billNumber || 'draft'}${billData.isCopy ? '_copy' : ''}.png`;
     try {
         const blob = await pngBlob(await renderBillImage(billData));
@@ -113,20 +117,25 @@ export async function shareBillImage(billData, { type, text, win = window }) {
             }
             const Share = win.Capacitor.Plugins?.Share;
             if (!Share?.share) throw new Error('no share plugin');
-            await Share.share({ files: [uri], text: caption, dialogTitle: t(`ui.bill.title_${kind}`) });
+            await Share.share({ files: [uri], ...words, dialogTitle: t(`ui.bill.title_${kind}`) });
             return done('sheet');
         }
         const file = new File([blob], filename, { type: 'image/png' });
         if (win.navigator?.canShare?.({ files: [file] })) {
-            await win.navigator.share({ files: [file], text: caption });
+            await win.navigator.share({ files: [file], ...words });
             return done('web');
         }
         download(blob, filename);
-        shareBillText(text, phone, win);
+        shareBillText(pictureOnly ? '' : text, phone, win);
+        if (pictureOnly) UIManager.showToast(t('msg.bill_send.attach_picture'), 'info');
         return 'download';
     } catch (error) {
         if (isCancel(error)) return 'cancelled';
         console.warn('Bill picture share failed:', error?.message || error);
+        if (pictureOnly) {
+            UIManager.showToast(t('msg.bill_send.picture_failed'), 'error');
+            return 'failed';
+        }
         UIManager.showToast(t('msg.share.image_failed_text'), 'warning');
         return shareBillText(text, phone, win);
     }

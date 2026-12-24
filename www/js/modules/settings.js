@@ -32,6 +32,8 @@ import { BusinessSwitcher } from '../ui/business-switcher.js';
 import { PhotoWeights } from '../ui/photo-weights.js';
 import { AskAiSetting } from '../ui/ask-ai-setting.js';
 import { NavBarManager } from '../ui/nav-bar.js';
+import { renderGroupName } from '../ui/bill-send-ticks.js';
+import { saveWaGroupName, waGroupName } from '../utils/bill-send.js';
 import { APP_IDENTITY } from '../config/app-identity.js';
 import { forgetPrinter, normalizePrinterSettings, normalizeReceiptOptions, PAPER_WIDTHS, setPaperWidth, usePrinter } from '../utils/printer-settings.js';
 import { AuthManager, authErrorMessage } from '../auth/authentication.js';
@@ -632,6 +634,7 @@ export class SettingsManager {
         if (this.group === 'updates') window.app?.updates?.renderSettings?.();
         if (this.group === 'billing') {
             this.renderIgnoreDiff(this.canEditShop());
+            this.renderWaGroup();
             PhotoWeights.apply();
             AskAiSetting.apply();
         }
@@ -909,6 +912,19 @@ export class SettingsManager {
         storeLocalSettings();
         CHECK_THRESHOLD_FIELDS.forEach(([key]) => setField(`settingCheck_${key}`, 'value', thresholds[key]));
         this.renderIgnoreDiff();
+    }
+
+    /** Settings › Billing tools › WhatsApp group (D-129): this phone's name for it. */
+    static renderWaGroup() {
+        const input = /** @type {?HTMLInputElement} */ (document.getElementById('settingWaGroup'));
+        if (input) input.value = waGroupName();
+    }
+
+    static saveWaGroup() {
+        const input = /** @type {?HTMLInputElement} */ (document.getElementById('settingWaGroup'));
+        saveWaGroupName(input?.value);
+        this.renderWaGroup();
+        renderGroupName();
     }
 
     /**
@@ -1450,4 +1466,4 @@ PrinterService.storeSettings = (next) => {
     SettingsManager.syncPrinterPanel();
     SettingsManager.renderSavedPrinters();
 };
-
+

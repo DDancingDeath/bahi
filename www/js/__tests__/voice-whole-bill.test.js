@@ -356,12 +356,12 @@ describe('Android app: the phone recogniser and the microphone permission', () =
         expect(voiceEngine()).toBe('native');
     });
 
-    test('first press asks for the microphone and does not listen; granted, the next hold listens until let go', async () => {
+    test('first tap asks for the microphone and does not listen; granted, the next one listens until send', async () => {
         const plugin = fakePlugin({ perm: 'prompt', asked: 'granted' });
         await expect(VoiceBilling.beginHold('purchase', 'native', {})).resolves.toBe(false);
         expect(plugin.requestPermissions).toHaveBeenCalledTimes(1);
         expect(plugin.start).not.toHaveBeenCalled();
-        expect(UIManager.showToast).toHaveBeenLastCalledWith('Microphone allowed. Now hold the mic and speak.', 5000);
+        expect(UIManager.showToast).toHaveBeenLastCalledWith('Microphone allowed. Now tap the mic and speak.', 5000);
 
         plugin.checkPermissions.mockResolvedValue({ speechRecognition: 'granted' });
         const modal = sheet(false);
@@ -396,7 +396,7 @@ describe('Android app: the phone recogniser and the microphone permission', () =
         expect(UIManager.showToast).toHaveBeenLastCalledWith(expect.stringMatching(/no speech recogniser turned on/), 5000);
     });
 
-    test('Android ends at a pause while the mic is still held: it listens again and keeps both parts', async () => {
+    test('Android ends at a pause before the send tap: it listens again and keeps both parts', async () => {
         jest.useFakeTimers();
         const plugin = fakePlugin();
         const session = openSession('native', 'en-IN', { win: window });
@@ -462,6 +462,133 @@ describe('hold-to-talk on the mic (pointer events)', () => {
         await flush(20);
         expect(modal).toHaveBeenCalledTimes(1);
         expect([val('billItem'), val('billRate'), val('newWeight')]).toEqual(['1', '24', '10']);
+    });
+
+    /** A quick tap on the mic (with the click a browser sends after it). */
+    const tap = (mic) => {
+        pointer('pointerdown', mic);
+        now += 100;
+        pointer('pointerup', mic);
+        mic.click();
+    };
+    const settle = async () => {
+        await new Promise(r => setTimeout(r, 20));
+        await flush(20);
+    };
+
+    test('one tap starts and the mic turns into send, through pauses; the next tap uses what was said (D-129)', async () => {
+        const rec = holdRecogniser();
+        const modal = sheet(true);
+        const mic = $('voiceMicPurchase');
+        mic.innerHTML = '<svg><use href="#i-mic"/></svg>';
+        mic.setAttribute('aria-label', 'Speak the bill');
+        tap(mic);
+        await flush(20);
+        expect(mic.classList.contains('voice-listening')).toBe(true);
+        expect(mic.querySelector('use').getAttribute('href')).toBe('#i-send');
+        expect(mic.getAttribute('aria-label')).toBe('Send');
+        // A send button is not busy: it takes the next tap
+        expect(mic.hasAttribute('aria-busy')).toBe(false);
+        rec.say('wheat 10 kg');
+        rec.made[0].onend();
+        await settle();
+        expect(modal).not.toHaveBeenCalled();
+        expect(rec.made).toHaveLength(2);
+        rec.say('rate 24');
+        now += 3000;
+        tap(mic);
+        await settle();
+        expect(modal).toHaveBeenCalledTimes(1);
+        expect(mic.querySelector('use').getAttribute('href')).toBe('#i-mic');
+        expect(mic.getAttribute('aria-label')).toBe('Speak the bill');
+        expect(mic.classList.contains('voice-listening')).toBe(false);
+        expect([val('billItem'), val('billRate'), val('newWeight')]).toEqual(['1', '24', '10']);
+    });
+
+    test('a key or TalkBack (a click with no press) starts and sends the same way', async () => {
+        const rec = holdRecogniser();
+        const modal = sheet(true);
+        const mic = $('voiceMicPurchase');
+        now += 5000;
+        mic.click();
+        await flush(20);
+        rec.say('wheat 10 kg 24');
+        mic.click();
+        await settle();
+        expect(modal).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+        ['the other bill type (a tap, a draft)', () => window.dispatchEvent(new CustomEvent('aadhat:billmode', { detail: { mode: 'sale' } }))],
+        ['another page', () => window.dispatchEvent(new CustomEvent('aadhat:tabshown', { detail: {} }))],
+        ['the app in the background', () => {
+            Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+            document.dispatchEvent(new Event('visibilitychange'));
+            delete document.hidden;
+        }]
+    ])('%s switches the open mic off and uses nothing', async (_, leave) => {
+        const rec = holdRecogniser();
+        const modal = sheet(true);
+        const mic = $('voiceMicPurchase');
+        tap(mic);
+        await flush(20);
+        rec.say('wheat 10 kg 24');
+        leave();
+        await settle();
+        expect(rec.made[0].abort).toHaveBeenCalled();
+        expect(mic.classList.contains('voice-listening')).toBe(false);
+        expect(modal).not.toHaveBeenCalled();
+        expect($('voiceTranscriptPurchase').textContent).toBe('');
+    });
+
+    test('another page just after the send tap: the last words are dropped, no check sheet over that page', async () => {
+        const rec = holdRecogniser();
+        const modal = sheet(true);
+        const mic = $('voiceMicPurchase');
+        tap(mic);
+        await flush(20);
+        rec.say('wheat 10 kg 24');
+        tap(mic);
+        window.dispatchEvent(new CustomEvent('aadhat:tabshown', { detail: {} }));
+        await settle();
+        expect(modal).not.toHaveBeenCalled();
+    });
+
+    test('a listen that ended by itself: with its check sheet open, one tap starts the next listen', async () => {
+        jest.spyOn(UIManager, 'showModalWithHtml').mockReturnValue(new Promise(() => {}));
+        const rec = holdRecogniser();
+        const mic = $('voiceMicPurchase');
+        tap(mic);
+        await flush(20);
+        rec.say('wheat 10 kg 24');
+        rec.made[0].onerror({ error: 'network' });
+        rec.made[0].onend();
+        await settle();
+        expect(VoiceBilling.listening).toBe(false);
+        tap(mic);
+        await flush(20);
+        expect(VoiceBilling.listening).toBe(true);
+        VoiceBilling.dropListen();
+        await settle();
+    });
+
+    test('closing the check sheet switches off a mic still listening in it', async () => {
+        let close;
+        jest.spyOn(UIManager, 'showModalWithHtml').mockReturnValue(new Promise(r => { close = r; }));
+        const rec = holdRecogniser();
+        const mic = $('voiceMicPurchase');
+        tap(mic);
+        await flush(20);
+        rec.say('wheat 10 kg 24');
+        tap(mic);
+        await settle();
+        tap(mic);
+        await flush(20);
+        expect(VoiceBilling.listening).toBe(true);
+        close(false);
+        await settle();
+        expect(VoiceBilling.listening).toBe(false);
+        expect(rec.made[rec.made.length - 1].abort).toHaveBeenCalled();
     });
 
     test('a cancelled press, or letting go off the mic, uses nothing', async () => {
