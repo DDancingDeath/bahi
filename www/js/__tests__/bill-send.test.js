@@ -20,6 +20,7 @@ import { partyForPhone } from '../utils/party-contact.js';
 import { lookUpNumber, resetPhoneContacts, saveToContacts } from '../services/phone-contacts.js';
 import { afterBillSaved, resetSendTicks, sendChoices, syncSendTicks } from '../ui/bill-send-ticks.js';
 import { bindPartyPhone, restorePartyPhone, setPartyPhone } from '../ui/party-phone.js';
+import { bindPartySuggest } from '../ui/party-suggest.js';
 import { billPhone } from '../utils/bill-share.js';
 import { PurchaseManager } from '../modules/purchase.js';
 import { RetailSaleManager } from '../modules/retail-sale.js';
@@ -61,7 +62,10 @@ const typePhone = async (id, value) => {
     await flush();
 };
 
-beforeAll(() => bindPartyPhone());
+beforeAll(() => {
+    bindPartyPhone();
+    bindPartySuggest();
+});
 
 beforeEach(() => {
     setLang('en');
@@ -441,6 +445,12 @@ describe('a known number: "Use this name?"', () => {
         box().querySelector('button').click();
         expect(name().value).toBe('Anil Bhaiya Aadhat');
         expect(box().hidden).toBe(true);
+        // Filled as a pick: the name suggestion list stays closed (typing would open it)
+        const openLists = () => [...document.querySelectorAll('.party-suggest')].filter(l => !l.hidden).length;
+        expect(openLists()).toBe(0);
+        name().value = 'Anil Bh';
+        name().dispatchEvent(new Event('input', { bubbles: true }));
+        expect(openLists()).toBe(1);
     });
 
     test('Keep mine: dismissed for this bill and that number', async () => {

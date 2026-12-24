@@ -23,6 +23,7 @@ import { buildBillShareText, buildReprintPayload, reprintType } from '../utils/b
 import { contactsPlugin, lookUpNumber, saveToContacts } from '../services/phone-contacts.js';
 import { shareBillImage } from '../services/bill-image-share.js';
 import { partyPhoneText } from './party-phone.js';
+import { fillPartyName } from './party-suggest.js';
 
 /** @typedef {{mobile: string, wa: boolean, contact: boolean}} SendChoices */
 
@@ -101,8 +102,16 @@ function knownNames(mobile, contactName) {
     return names;
 }
 
+/** Name fields with a suggestion list (party-suggest.js): filled through it, so the list stays closed. */
+const SUGGEST_KIND = Object.freeze(/** @type {Record<string, 'purchase'|'retail'>} */ ({ customerName: 'purchase', saleCustomerName: 'retail' }));
+
 /** @param {HTMLInputElement} nameEl @param {string} name */
 function putName(nameEl, name) {
+    const kind = SUGGEST_KIND[nameEl.id];
+    if (kind) {
+        fillPartyName(kind, name);
+        return;
+    }
     nameEl.value = name;
     nameEl.dispatchEvent(new Event('input', { bubbles: true }));
     nameEl.dispatchEvent(new Event('change', { bubbles: true }));
