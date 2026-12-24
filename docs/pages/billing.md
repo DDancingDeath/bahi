@@ -38,12 +38,13 @@ While a bill is being typed:
   even without Print in bill (only the ID, not the rest of the note; not twice when the note is printed),
   and ends the WhatsApp caption and text on its own line. Bills saved earlier with a UPI ID in the Phone box still print and share it
   ("UPI: name@bank"). Editing a bill, drafts and the auto-save keep the phone.
-- **Send to the customer on WhatsApp**: the square tick under the 🎤 (beside the Phone box on a phone, or when voice is off). It is always there,
-  dim until the box holds a 10-digit mobile number (never a UPI ID); you can tick it before typing the number. Ticked, after
-  **Save** or **Save and print** (once the printing is done or skipped) the saved bill's picture opens in
+- **The tick row**: under Customer and Phone, starting at the fields' left edge, up to three ticks, each
+  shown only when it applies, on one line when they fit, else wrapping; with none of them the row takes no room.
+- **WhatsApp to customer**: shows once the Phone box holds a 10-digit mobile number (never a UPI ID or other text).
+  Ticked, after **Save** or **Save and print** (once the printing is done or skipped) the saved bill's picture opens in
   that number's WhatsApp chat, with no text.
-- **Send to the WhatsApp group**: the tick beside **Save**, with your group's name under it (set the name in Settings ›
-  Billing tools › **WhatsApp group**, on each phone). Ticked, after the save WhatsApp opens with the same picture and you
+- **WhatsApp to group (Family)**: shows only once your group's name is set in Settings › Billing tools › **WhatsApp
+  group** (on each phone; empty hides it). Ticked, after the save WhatsApp opens with the same picture and you
   pick the group: no app can open a WhatsApp group by itself, so pin the group in WhatsApp to have it on top. With both
   ticked, the customer's chat opens first and the group follows when you come back to Bahi.
 - For both, you still tap **Send** in WhatsApp: no app can send a WhatsApp message by itself. A new bill starts with the
@@ -51,7 +52,7 @@ While a bill is being typed:
   or a save that failed; a bill saved on this phone only (offline) is sent too. Without WhatsApp, the phone's share sheet
   opens. In a browser, a share must follow a tap closely: after a slow save or print, or for the second of the two, the app
   says to tap WhatsApp on the saved bill instead.
-- **Save to contacts**: a tick under the Phone box
+- **Save to contacts**: the third tick of the row
   (Android app only, for roles with Phone contacts on) shows for a mobile number that isn't in the phone's
   contacts; without the Contacts permission the app can't look, so it shows, and the phone asks for the
   permission only when you save with it ticked. A new bill starts with the last choice made on this
@@ -75,7 +76,9 @@ While a bill is being typed:
   worked out for you. It is **added** to what the customer pays: **Total receivable** (BF-RECEIVABLE) = the lines + labour, so
   10 kg × ₹30 with ₹20 labour is ₹320. The printed bill, WhatsApp and History show a Labour line only when there is some. It counts
   in your sales, dues, money received and profit, never in an item's rate, sales or stock, and not in Today's Labour card
-  (that is purchases). Paying the workers is still a Labour expense. Wholesale has no Labour box.
+  (that is purchases). Paying the workers is still a Labour expense. Wholesale has no Labour box. Leaving the box shows
+  the amount as it is saved (12.5 → 13). An app version from before labour on retail sales cannot change the total or the
+  labour of a sale that has labour: its save is refused, so the labour is never dropped; payments still work.
 - **Cash / Online / Due** (BF-SPLIT): must add up to the payable (purchase) or
   total (sale) within ₹1, or the bill is not saved. A difference under ₹5 (BF-IGNORE, Settings › Billing tools)
   is let through silently: the bill saves and prints, and the due stays as typed. Ticking a row's box puts what the
@@ -116,7 +119,8 @@ While a bill is being typed:
 - **A per-quintal rate** (BF-UNITSLIP): a rate 50–200× the usual one says "₹2,400/kg looks like a
   per-quintal rate — usually ₹24/kg" and offers **Use ₹24/kg** (at Add to bill it puts the rate in
   the box; on a bill line it changes that line). The bill's rate column says "Rate ₹/kg".
-- **Share draft (not saved)**: in the ⋯ menu (Wholesale: in the links at the top); with no lines yet it
+- **Share draft (not saved)**: the WhatsApp button between the total and **Save** in the action bar (the one place:
+  the ⋯ menu and Wholesale's links have no second copy); with no lines yet it
   says "No items in bill". It sends the bill on the form without saving it, as its receipt picture
   (the printed layout) marked "DRAFT, not saved", to the customer's WhatsApp chat when the Phone box
   (or an old "Name - Number" name) holds a number. Its caption is the bill line, then "Pay online: ₹X"

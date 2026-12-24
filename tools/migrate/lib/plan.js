@@ -20,7 +20,7 @@ import { canonicalDueBill, withCanonicalDue } from '../../../www/js/firebase/rep
 export const BUNDLE_FORMAT = 'aadhat-migration-bundle-v1';
 export const OLD_PROJECT_ID = 'aadhat-management';
 /** Must equal CLIENT_VERSION in www/js/firebase/db.js (a test checks). */
-export const CLIENT_VERSION = 6;
+export const CLIENT_VERSION = 7;
 export const SPARK_DAILY_WRITES = 20000;
 /** Writes kept free for the shop's own first day in the new project. */
 export const SHOP_RESERVE_WRITES = 8000;

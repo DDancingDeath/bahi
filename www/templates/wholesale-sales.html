@@ -5,7 +5,6 @@
         <div class="ws-links">
             <button type="button" class="btn btn-ghost btn-sm" data-onclick="nav.showTab('wholesale-history', event)"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-receipt"/></svg><span data-i18n="ui.wholesale.link_bills">Wholesale bills</span></button>
             <button type="button" class="btn btn-ghost btn-sm" data-onclick="nav.showTab('wholesale-outstanding', event)"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-wallet"/></svg><span data-i18n="ui.wholesale.link_dues">Wholesale dues</span></button>
-            <button type="button" class="btn btn-ghost btn-sm" data-onclick="wholesaleSales.shareViaWhatsApp()" data-onhold="wholesaleSales.shareViaWhatsApp(true)"><svg class="i i-sm" aria-hidden="true" focusable="false"><use href="#i-share"/></svg><span data-i18n="ui.billing.share_draft">Share draft (not saved)</span></button>
         </div>
 
         <div id="salesEntrySection" class="ws-entry">
@@ -29,15 +28,19 @@
                     <label for="wholesaleCustomerPhone" data-i18n="ui.billing.phone_label">Phone</label>
                     <input type="text" class="input" id="wholesaleCustomerPhone" enterkeyhint="next" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Mobile number" data-i18n-placeholder="ui.billing.phone_placeholder" aria-describedby="wholesaleCustomerPhoneHint"/>
                 </div>
-                <label class="wa-tick bill-wa-tick" title="After saving, this number's WhatsApp chat opens with the bill's picture. You tap Send there." data-i18n-title="ui.billing.send_whatsapp_title">
-                    <input type="checkbox" id="wholesaleCustomerPhoneSendWa" data-send-wa />
-                    <span id="wholesaleCustomerPhoneSendWaHint" hidden data-i18n="ui.billing.send_whatsapp_idle">Needs a mobile number</span>
-                    <svg class="i i-fill" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg>
-                    <span class="sr-only" data-i18n="ui.billing.send_whatsapp">Send to the customer on WhatsApp</span>
-                </label>
                 <p class="bill-phone-hint" id="wholesaleCustomerPhoneHint" data-i18n="ui.billing.phone_invalid" hidden>Not a 10-digit mobile number. It is saved as typed.</p>
                 <div class="bill-phone-match" id="wholesaleCustomerPhoneMatch" role="status" aria-live="polite" hidden></div>
                 <div class="bill-send-ticks" id="wholesaleCustomerPhoneSendTicks" hidden>
+                    <label class="checkbox-label" hidden title="After saving, this number's WhatsApp chat opens with the bill's picture, no text. You tap Send there." data-i18n-title="ui.billing.send_whatsapp_title">
+                        <input type="checkbox" id="wholesaleCustomerPhoneSendWa" data-send-wa />
+                        <svg class="i i-sm i-fill bill-tick-wa" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg>
+                        <span data-i18n="ui.billing.send_whatsapp">WhatsApp to customer</span>
+                    </label>
+                    <label class="checkbox-label" hidden title="After saving, WhatsApp opens with the bill's picture. You pick the group and tap Send: an app can't pick a group by itself." data-i18n-title="ui.billing.send_group_title">
+                        <input type="checkbox" id="wholesaleCustomerPhoneSendGroup" data-send-group />
+                        <svg class="i i-sm i-fill bill-tick-wa" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg>
+                        <span><span data-i18n="ui.billing.send_group">WhatsApp to group</span> (<span class="bill-tick-name" data-wa-group-name></span>)</span>
+                    </label>
                     <label class="checkbox-label" data-perm="contacts" hidden title="Saves the name and number in this phone's contacts" data-i18n-title="ui.billing.save_contact_title">
                         <input type="checkbox" id="wholesaleCustomerPhoneSaveContact" data-save-contact />
                         <span data-i18n="ui.billing.save_contact">Save to contacts</span>
@@ -196,11 +199,10 @@
                     <strong class="bill-bar-money money"><span class="cur">₹</span><span id="wholesaleBarTotal">0</span></strong>
                 <span class="bill-backdated" data-backdated-for="wholesaleDate" role="status" hidden></span>
                 </div>
-                <label class="wa-tick bill-group-tick" title="After saving, WhatsApp opens with the bill's picture. You pick the group and tap Send." data-i18n-title="ui.billing.send_group_title">
-                    <span class="wa-tick-icons"><input type="checkbox" id="wholesaleCustomerPhoneSendGroup" data-send-group /><svg class="i i-fill" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg></span>
-                    <span class="sr-only" data-i18n="ui.billing.send_group">Send to the WhatsApp group:</span>
-                    <span class="wa-tick-name" data-wa-group-name data-i18n="ui.billing.group_short">Group</span>
-                </label>
+                <button type="button" data-onclick="wholesaleSales.shareViaWhatsApp()" data-onhold="wholesaleSales.shareViaWhatsApp(true)" class="btn btn-icon bill-share" title="Share draft (not saved)" data-i18n-title="ui.billing.share_draft">
+                    <svg class="i i-fill" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg>
+                    <span class="sr-only" data-i18n="ui.billing.share_draft">Share draft (not saved)</span>
+                </button>
                 <button type="button" class="btn bill-save" id="saveWholesaleBtn" data-onclick="wholesaleSales.completeSale()" data-i18n="ui.common.save" data-kbd="Ctrl S">Save</button>
                 <button type="button" class="btn btn-primary bill-print" id="printWholesaleBtn" data-onclick="wholesaleSales.printWholesaleSale()" data-kbd="Ctrl P" aria-label="Save and print" title="Save and print" data-i18n-aria-label="ui.billing.save_print" data-i18n-title="ui.billing.save_print">
                     <svg class="i" aria-hidden="true" focusable="false"><use href="#i-printer"/></svg>

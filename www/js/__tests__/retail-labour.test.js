@@ -350,9 +350,9 @@ describe('what the customer and History see', () => {
         expect(buildBillShareText(OLD, 'retail')).not.toContain('Labour');
     });
 
-    test('Share draft (the ⋯ menu): the picture and the text hold the labour', async () => {
+    test('Share draft (the WhatsApp button of the action bar): the picture and the text hold the labour', async () => {
         newSale(20, { cash: 200, due: 120 });
-        await BillingManager.shareDraft();
+        await RetailSaleManager.shareSaleWhatsApp();
         const [draft, { text: message }] = shareBill.mock.calls[0];
         expect(draft).toMatchObject({ total: 320, laborCharges: 20 });
         expect(slip(draft).slice(0, 6)).toEqual(['Total:', '₹300', 'Labour:', '₹20', 'Total:', '₹320']);

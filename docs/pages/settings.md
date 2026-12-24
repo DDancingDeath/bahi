@@ -42,8 +42,8 @@ Part of the [owner guide](../owner-guide.md) (one file per page). Hindi: [settin
   match the bill), Voice billing (per device; on by default where the device can listen; the microphone is asked at the first use) and Beep after listening (per device), and **Photo of weights**
   (on or off for everyone, on by default; only the owner switches it; the camera opens only from a tap), with the line
   "Weights photos kept on this phone", their number and size, and **Delete all** (asks first; each phone keeps its own photos
-  for 60 days, the bills do not change). **WhatsApp group** is the name shown on the group tick beside Save (each phone has its own,
-  30 characters at most); it is only a label: WhatsApp asks which group when you send ([billing.md](billing.md)). The owner also sees
+  for 60 days, the bills do not change). **WhatsApp group** is the name in the "WhatsApp to group (name)" tick under Customer | Phone on each bill (each phone has its own,
+  30 characters at most; empty hides the tick); it is only a label: WhatsApp asks which group when you send ([billing.md](billing.md)). The owner also sees
   **Ask** (ASK-9, owner): Allow Ask on all phones (on at first; off stops Ask on every phone at once). Ask has no switch per phone any more: it works whenever the phone is online; see [Ask](ask.md).
 - **Settings › Aadhat** (owner and managers; a manager changes them only when Roles & access allows): business name
   and details, UPI ID (name@handle, checked by the app and the rules), labour rate and package weight, bill checks, **Dues by age** (owner decision, 16 Dec 2026: "Recent up to (days)" 30, "Long pending after (days)" 90 and "Small due under (₹)" 500 by default, whole numbers: Recent 1–365, Long pending more than Recent up to 730, Small 0–1,00,000 with 0 = no Small; anything else is refused and the saved values come back; the groups and colours on Dues, O7), bill numbers and this phone's code, opening stock.

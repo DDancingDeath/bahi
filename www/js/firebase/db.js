@@ -34,8 +34,8 @@ export const col = (name) => {
     return prefix + name;
 };
 
-/** Written on every stock-record write; firestore.rules rejects writes without it (blocks outdated apps). 4: knows voided bills (#75); 5: voided expenses (#99); 6: knows dues added on Dues (D-107: month snapshots need it). */
-export const CLIENT_VERSION = 6;
+/** Written on every stock-record write; firestore.rules rejects writes without it (blocks outdated apps). 4: knows voided bills (#75); 5: voided expenses (#99); 6: knows dues added on Dues (D-107: month snapshots need it); 7: knows labour on a retail sale (D-130: firestore.rules saleLabourKept refuses an older app's change to such a bill's total). */
+export const CLIENT_VERSION = 7;
 
 /**
  * `createdAt` of a new bill as written: the server time (firestore.rules

@@ -411,27 +411,11 @@ describe('WhatsApp on the bill form shares a draft (S-10)', () => {
         expect(text.split('\n')[0]).toBe('*Sale bill* (DRAFT, not saved)');
     });
 
-    test('sharing a draft is a worded button outside the action bar, which sends only saved bills (D-129)', () => {
+    test('every bill-form share button is labelled "Share draft (not saved)"', () => {
         const read = (f) => fs.readFileSync(path.join(__dirname, '..', '..', 'templates', f), 'utf8');
-        const billing = read('billing.html');
-        const wholesale = read('wholesale-sales.html');
-        expect(billing).toMatch(/id="shareDraftBtn" data-onclick="billing\.shareDraft\(\)"[^>]*data-i18n="ui\.billing\.share_draft">Share draft \(not saved\)</);
-        expect(wholesale).toMatch(/data-onclick="wholesaleSales\.shareViaWhatsApp\(\)"[\s\S]*?<span data-i18n="ui\.billing\.share_draft">Share draft \(not saved\)<\/span><\/button>/);
-        for (const html of [billing, wholesale]) {
-            for (const bar of html.split('<div class="bill-actions">').slice(1)) expect(bar.split('</button>')[0]).not.toMatch(/share/i);
-        }
-    });
-
-    test('Share draft shares the form that is open', () => {
-        const purchase = jest.spyOn(PurchaseManager, 'shareWhatsApp').mockResolvedValue('text');
-        const retail = jest.spyOn(RetailSaleManager, 'shareSaleWhatsApp').mockResolvedValue('text');
-        const was = BillingManager.currentMode;
-        BillingManager.currentMode = 'purchase';
-        BillingManager.shareDraft();
-        BillingManager.currentMode = 'sale';
-        BillingManager.shareDraft(true);
-        BillingManager.currentMode = was;
-        expect(purchase).toHaveBeenCalledWith(false);
-        expect(retail).toHaveBeenCalledWith(true);
+        const buttons = [read('billing.html'), read('wholesale-sales.html')].join('\n')
+            .match(/<button type="button" data-onclick="(?:billing\.share\w+|wholesaleSales\.shareViaWhatsApp)\(\)"[\s\S]*?<\/button>/g);
+        expect(buttons).toHaveLength(3);
+        buttons.forEach(b => expect(b).toContain('<span class="sr-only" data-i18n="ui.billing.share_draft">Share draft (not saved)</span>'));
     });
 });

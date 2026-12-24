@@ -142,9 +142,9 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   save sets `aria-busy` (the `runExclusive` lock). Every button, `-sm` too, and the payment actions
   (`[data-record-payment]`, `[data-mark-cleared]`), fields, segments and tabs are at least `--tap-min` tall (48 px on phones). A chip draws 40 px with a 48 px tap area (`::after`); a switch draws 36 × 22 inside a clear 48 px border; a check box is 24 px and a `label` holding one is a 48 px row; a bill-number link (`.due-bill-link`) has an invisible 48 px tap area. No page has a button class with its own
   look (C2): Billing and Wholesale use Print `-primary` (`.bill-print`, with its printer icon; it saves, then prints, so its `aria-label` / `title` are "Save and print"), Save (`.bill-save`)
-  the default (the bill's action row is the WhatsApp group tick, Save, Print: Print, the most used, is the row's
-  one primary and right-most, in DOM and tab order too; the tick (`.wa-tick.bill-group-tick`, 56 px, the group's name under it) comes first and Save and Print share the rest of the
-  row in equal widths; Ctrl S / Ctrl P stay on their buttons, and Enter in a field never saves or prints; a bill with a red
+  the default (the bill's action row is the total, the WhatsApp Share draft icon button (`.bill-share`, 48 px), Save, Print: Print, the most used, is the row's
+  one primary and right-most, in DOM and tab order too; Save and Print share the rest of the
+  row in equal widths; no check box in the action row (D-131); Ctrl S / Ctrl P stay on their buttons, and Enter in a field never saves or prints; a bill with a red
   problem turns Save into "Fix 2" in the danger colour), Add to bill and
   Rest → due `-tonal`, the bill menu (⋯ `.bill-menu`, a `<details>` like `.rent-menu` whose `.panel` list floats; `ui/menus.js` closes it on a pick, a tap elsewhere, Esc or Tab out, moves through it with Up / Down and keeps it in the window, also for the Anomalies rows' ⋯; at the end of the Purchase / Retail sale
   row `.bill-mode-row`: Drafts with its count only when there are some, Save draft, Clear; `.bill-menu-badge` on ⋯ counts the
@@ -198,8 +198,11 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   </div>
   ```
 - **Billing line entry (option C)**: `.bill-head`: Customer | 🎙 `[data-voice-mic]` (the one whole-page voice
-  mic: a tap starts, it turns into a filled Send button, the next tap sends; holding works too; only with Voice billing on; under it the customer's WhatsApp tick, `.wa-tick.bill-wa-tick`, a 48 px square, `.is-idle` without a mobile number; nothing else is a mic, the name field has only its contact button and
-  takes the keyboard's own voice typing). No "New line" heading (the card is `role="group"` named by `ui.billing.new_line`);
+  mic: a tap starts, it turns into a filled Send button, the next tap sends; holding works too; only with Voice billing on; a 48 px square as tall as the fields and centred on their row; nothing else is a mic, the name field has only its contact button and
+  takes the keyboard's own voice typing). Under the fields, after the Phone's hint and known-number line, the after-save
+  tick row `.bill-send-ticks` (D-131): `.checkbox-label` rows of `--tap-min` from the fields' left edge (WhatsApp to customer,
+  WhatsApp to group (name), Save to contacts), each `hidden` unless it applies, the row `hidden` (no room) when none does;
+  never a tick beside the 🎙 or in the action bar. No "New line" heading (the card is `role="group"` named by `ui.billing.new_line`);
   `.bill-entry-row`s: Item (wider, flex 1.6) | Rate (flex 1, ₹ in the field), then Weight (kg) | 📷 `[data-photo-weights]`
   (Purchase, only with Photo of weights on) | Add. The 🎙 and 📷 are 48 px `-tonal -icon` squares (`.bill-entry-tool`) with
   an `aria-label` and a `title`; a hidden one leaves its room to the fields. What voice heard, and Undo voice, show right

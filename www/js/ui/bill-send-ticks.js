@@ -1,14 +1,16 @@
 // @ts-check
 /**
- * @fileoverview The after-save ticks of the Purchase, Retail sale and Wholesale forms (D-126, D-129).
- * Beside Phone, always there and dim until the field holds a 10-digit mobile number: after a save (and
- * its printing) the saved bill's picture, with no text, goes to that number's WhatsApp chat. Beside
- * Save: the same picture for the WhatsApp group (WhatsApp asks whom: no app can open a group). Both
- * start with this phone's last choice and the person still taps Send there; with both ticked the group
- * waits until the person is back from the customer's chat. Save to contacts shows in the Android app
- * for a number not in the phone's contacts (looked up only when the permission is already granted),
- * starts with this phone's last choice (first time on), and puts the party's name and number in the
- * contacts after the save. Neither ever runs for a draft or a save that failed, and neither stops a save.
+ * @fileoverview The after-save ticks of the Purchase, Retail sale and Wholesale forms (D-126, D-129, D-131):
+ * one row under the Customer | Phone row, each tick shown only when it applies, the row gone when none does.
+ * "WhatsApp to customer" shows for a 10-digit mobile number in the Phone field: after a save (and its
+ * printing) the saved bill's picture, with no text, goes to that number's WhatsApp chat. "WhatsApp to group
+ * (name)" shows once a group name is set in Settings › Billing tools: the same picture, and WhatsApp asks
+ * whom (no app can open a group). Both start with this phone's last choice and the person still taps Send
+ * there; with both ticked the group waits until the person is back from the customer's chat. Save to
+ * contacts shows in the Android app for a number not in the phone's contacts (looked up only when the
+ * permission is already granted), starts with this phone's last choice (first time on), and puts the
+ * party's name and number in the contacts after the save. None ever runs for a draft or a save that
+ * failed, and none stops a save.
  * A number already known (a party on the loaded bills, or a phone contact when the permission is
  * granted) under another name offers "Use this name?" under the Phone field; with no name typed yet,
  * that name is filled in.
@@ -54,28 +56,21 @@ function showTick(box, shown) {
     if (label) label.hidden = !shown;
 }
 
-/** The customer's tick without a mobile number: dim, and a screen reader hears what is missing. @param {HTMLInputElement|null} wa @param {boolean} idle */
-function showIdle(wa, idle) {
-    wa?.closest('label')?.classList.toggle('is-idle', idle);
-    if (idle) wa?.setAttribute('aria-describedby', `${wa.id}Hint`);
-    else wa?.removeAttribute('aria-describedby');
-}
-
 /** @param {HTMLElement|null} row */
 function syncRow(row) {
     if (!row) return;
     row.hidden = ![...row.querySelectorAll('label')].some(l => !(/** @type {HTMLElement} */ (l)).hidden);
 }
 
-/** The group's name on this phone under each group tick ("Group" when none is set in Settings › Billing tools). */
+/** Each group tick carries the group's name on this phone and shows only while one is set (Settings › Billing tools). */
 export function renderGroupName() {
     const name = waGroupName();
-    document.querySelectorAll('[data-wa-group-name]').forEach(el => {
-        // The catalogue key only while the word is ours, so a language change never overwrites the group's own name
-        if (name) el.removeAttribute('data-i18n');
-        else el.setAttribute('data-i18n', 'ui.billing.group_short');
-        el.textContent = name || t('ui.billing.group_short');
-    });
+    document.querySelectorAll('[data-wa-group-name]').forEach(el => { el.textContent = name; });
+    for (const phoneId of PHONE_IDS) {
+        const { row, group } = parts(phoneId);
+        showTick(group, !!name);
+        syncRow(row);
+    }
 }
 
 /** Forms whose ticks have not been set yet (the first bill after the app opened) get this phone's last choices. */
@@ -86,15 +81,14 @@ function readyTicks() {
         row.dataset.ready = '1';
         if (wa) wa.checked = sendWhatsAppDefault();
         if (group) group.checked = sendGroupDefault();
-        showIdle(wa, !sendMobile(byId(phoneId)?.value));
-        renderGroupName();
     }
+    renderGroupName();
 }
 
 /**
- * The customer tick is dim without a mobile number; Save to contacts shows or hides for what the Phone
- * field holds now. The contacts lookup is async; its
- * answer is used only while the field still holds that number.
+ * The customer tick and Save to contacts show or hide for what the Phone field holds now (a 10-digit
+ * mobile number only, never a UPI ID). The contacts lookup is async; its answer is used only while the
+ * field still holds that number.
  * @param {HTMLInputElement|null} input a Phone field
  * @returns {Promise<void>}
  */
@@ -105,7 +99,7 @@ export async function syncSendTicks(input) {
     const mobile = sendMobile(input.value);
     const changed = row.dataset.mobile !== mobile;
     readyTicks();
-    showIdle(wa, !mobile);
+    showTick(wa, !!mobile);
     if (contact && changed) {
         // Another number: the contacts tick starts from this phone's last choice (off on an edit), hidden until known
         contact.checked = row.dataset.editing !== '1' && saveContactDefault();
@@ -259,16 +253,19 @@ export function resetSendTicks(phoneId, { editing = false } = {}) {
 export function sendChoices(nameId) {
     const phoneId = PHONE_FIELD_OF[nameId] || '';
     readyTicks();
-    const { wa, group, contact } = parts(phoneId);
+    const { row, wa, group, contact } = parts(phoneId);
     // The number as the save will read it: an auto-filled one is worked out again for the name first
     const before = byId(phoneId)?.value;
     if (partyPhoneText(nameId) !== String(before ?? '').trim()) syncSendTicks(byId(phoneId)).catch(() => {});
-    const on = (/** @type {HTMLInputElement|null} */ box) => !!box?.checked && !box.closest('label')?.hidden && !box.closest('[hidden]');
     const mobile = sendMobile(byId(phoneId)?.value);
+    // The customer's tick follows the number now, also one put in without an input event
+    showTick(wa, !!mobile);
+    syncRow(row);
+    const on = (/** @type {HTMLInputElement|null} */ box) => !!box?.checked && !box.closest('label')?.hidden && !box.closest('[hidden]');
     return {
         mobile,
         wa: !!mobile && on(wa),
-        group: on(group),
+        group: on(group) && !!waGroupName(),
         contact: on(contact) && !noContactsPerm() && !!contactsPlugin(window)
     };
 }

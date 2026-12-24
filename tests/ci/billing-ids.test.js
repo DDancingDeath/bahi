@@ -21,7 +21,7 @@ const BILLING_E2E_IDS = [
     'voiceMicPurchase', 'voiceMicSale', 'voiceTranscriptPurchase', 'voiceTranscriptSale', 'voiceUndoPurchase', 'voiceUndoSale',
     'totalWeights', 'weightsDisplay',
     'billEditNotice', 'billEditNoticeText', 'billCancelEditBtn', 'clearBillBtn', 'purchaseBillNo', 'saleBillNo', 'saleDate', 'saleTable',
-    'customerPhone', 'customerPhoneHint', 'saleCustomerPhone', 'customerPhoneSendTicks', 'customerPhoneSendWa', 'customerPhoneSendGroup', 'shareDraftBtn', 'customerPhoneSaveContact', 'onlinePayment', 'purchaseLastSaved',
+    'customerPhone', 'customerPhoneHint', 'saleCustomerPhone', 'customerPhoneSendTicks', 'customerPhoneSendWa', 'customerPhoneSendGroup', 'customerPhoneSaveContact', 'onlinePayment', 'purchaseLastSaved',
 ];
 
 function walk(dir, out = []) {
@@ -65,14 +65,14 @@ test('every <div> is closed, and Sale is not nested in Purchase', () => {
 });
 
 test.each([
-    ['billing.html', ['customerPhoneSendGroup', 'saveBillBtn', 'printBillBtn']],
-    ['billing.html', ['saleCustomerPhoneSendGroup', 'saveSaleBtn', 'printSaleBtn']],
-    ['wholesale-sales.html', ['wholesaleCustomerPhoneSendGroup', 'saveWholesaleBtn', 'printWholesaleBtn']],
-])('%s action row is the group tick, Save, Print (Print right-most, in DOM order)', (file, [group, save, print]) => {
+    ['billing.html', ['shareWhatsApp', 'saveBillBtn', 'printBillBtn']],
+    ['billing.html', ['shareSaleWhatsApp', 'saveSaleBtn', 'printSaleBtn']],
+    ['wholesale-sales.html', ['shareViaWhatsApp', 'saveWholesaleBtn', 'printWholesaleBtn']],
+])('%s action row is Share, Save, Print (Print right-most, in DOM order)', (file, [share, save, print]) => {
     const html = fs.readFileSync(path.join(ROOT, 'www', 'templates', file), 'utf8');
-    const row = html.slice(html.lastIndexOf('<label', html.indexOf(`id="${group}"`))).split('</div>')[0];
-    const ids = [...row.matchAll(/<(?:button|input)\b[^>]*?id="([\w-]+)"/g)].map((m) => m[1]);
-    expect(ids).toEqual([group, save, print]);
+    const row = html.slice(html.lastIndexOf('<button', html.indexOf(`.${share}()`))).split('</div>')[0];
+    const ids = [...row.matchAll(/<button\b[^>]*?(?:id="([\w-]+)"|data-onclick="[\w.]+?\.(\w+)\(\)")/g)].map((m) => m[1] || m[2]);
+    expect(ids).toEqual([share, save, print]);
 });
 
 test('the E2E code still uses every listed id', () => {
@@ -81,12 +81,12 @@ test('the E2E code still uses every listed id', () => {
 });
 
 test.each([
-    ['billing.html', 'customerPhoneSendGroup', 'barPayable'],
-    ['billing.html', 'saleCustomerPhoneSendGroup', 'barReceivable'],
-    ['wholesale-sales.html', 'wholesaleCustomerPhoneSendGroup', 'wholesaleBarTotal'],
-])('%s action row (%s) starts with the bill total #%s', (file, group, money) => {
+    ['billing.html', 'shareWhatsApp', 'barPayable'],
+    ['billing.html', 'shareSaleWhatsApp', 'barReceivable'],
+    ['wholesale-sales.html', 'shareViaWhatsApp', 'wholesaleBarTotal'],
+])('%s action row (%s) starts with the bill total #%s', (file, share, money) => {
     const html = fs.readFileSync(path.join(ROOT, 'www', 'templates', file), 'utf8');
-    const row = html.slice(html.lastIndexOf('<div class="bill-actions">', html.indexOf(`id="${group}"`)), html.indexOf(`id="${group}"`));
+    const row = html.slice(html.lastIndexOf('<div class="bill-actions">', html.indexOf(`.${share}()`)), html.indexOf(`.${share}()`));
     expect(row).toMatch(new RegExp(`^<div class="bill-actions">\\s*<div class="bill-bar-total">\\s*<span class="bill-bar-label"[^>]*>[^<]+</span>(?:<span class="sr-only"[^>]*>[^<]+</span>)?\\s*<strong class="bill-bar-money money"><span class="cur">₹</span><span id="${money}">`));
 });
 

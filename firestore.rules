@@ -717,6 +717,11 @@ service cloud.firestore {
         || request.resource.data.get('clientVersion', 0) >= 3;
     }
 
+    function saleLabourKept(c) {
+      return !inC(c, 'retailSales') || resource.data.get('laborCharges', 0) == 0
+        || !changedKeys().hasAny(['total', 'laborCharges']) || request.resource.data.get('clientVersion', 0) >= 7;
+    }
+
     function businessCollections() {
       return [
         'purchases', 'retailSales', 'wholesaleSales', 'items', 'expenses',
@@ -1874,7 +1879,7 @@ service cloud.firestore {
         && (!(inC(collection, 'stockAdjustments')) || writesCurrentClient(collection));
       allow update: if businessAccess(collection)
         && (collection in ['purchases', 'retailSales', 'wholesaleSales', 'dev_purchases', 'dev_retailSales', 'dev_wholesaleSales']
-            ? writesCurrentClient(collection)
+            ? writesCurrentClient(collection) && saleLabourKept(collection)
               && billUpdateAs(usersOf(collection), baseName(collection), docId,
                    myRole(usersOf(collection)),
                    changedKeys())
