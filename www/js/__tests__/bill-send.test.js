@@ -583,7 +583,20 @@ describe('a UPI ID goes in the note (owner, 24 Dec)', () => {
         expect(receiptPartyLines(old).upi).toBe('ram@ybl');
         expect(receiptPartyLines({ ...old, comments: 'pay ram@ybl', printComments: true }).upi).toBe('');
         expect(receiptPartyLines({ ...old, comments: 'pay ram@ybl', printComments: false }).upi).toBe('ram@ybl');
-        // A new bill's UPI ID is only in its note: no UPI line of its own
+        // A new bill's UPI ID is in its note: printed with the printed note, not a second time
         expect(receiptPartyLines({ ...BILL, comments: 'pay ram@ybl', printComments: true }).upi).toBe('');
+    });
+
+    test('the note\'s UPI ID prints as its own line on every bill kind, even without Print in bill (only the ID)', async () => {
+        const { PrinterService } = await import('../services/printer.js');
+        // Retail / purchase: the note not printed
+        expect(receiptPartyLines({ ...BILL, comments: 'Pay to Ram.K@okaxis today', printComments: false })).toMatchObject({ phone: '98765 43210', upi: 'Ram.K@okaxis' });
+        expect(receiptPartyLines({ ...BILL, type: 'purchase', isPurchase: true, comments: 'upi ram@ybl' }).upi).toBe('ram@ybl');
+        expect(receiptPartyLines({ ...BILL, comments: 'no id here' }).upi).toBe('');
+        // Wholesale: its print payload carries the note (no Print in bill there), so the line prints
+        const sent = [];
+        jest.spyOn(PrinterService, 'printBill').mockImplementation(async (bill) => { sent.push(bill); return true; });
+        await PrinterService.printWholesaleSale({ ...BILL, type: 'wholesale', comments: 'ram@ybl', items: BILL.items }, {});
+        expect(receiptPartyLines(sent[0])).toMatchObject({ phone: '98765 43210', upi: 'ram@ybl' });
     });
 });

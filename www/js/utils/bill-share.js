@@ -187,10 +187,11 @@ export function groupedPhone(digits) {
  * The party lines of a printed bill (D-123, amended 24 Dec): the name, the phone (grouped 5 + 5) and the
  * UPI ID, each '' when the bill has none. The phone is the stored mobile number (`customerPhone`, or an
  * old bill's `phone` / `mobile`), else the number in an old picked-contact name "Name - Number"; when the
- * phone shown is that number the name is printed without it, so it never prints twice. An old bill's
- * `customerUpi` prints on its own line too (with or without a phone), unless the note printed on the
- * bill already has it (a new bill's UPI ID is in its note, owner 24 Dec). `customerContact` (free text)
- * is not printed.
+ * phone shown is that number the name is printed without it, so it never prints twice. The UPI ID (an
+ * old bill's `customerUpi`, else the first one in the note, `billUpi`; owner 24 Dec) prints on its own
+ * line too, with or without a phone and whether or not the note is printed, on every bill kind (only the
+ * ID, never the rest of the note), unless the note printed on the bill already has it, so it never
+ * prints twice. `customerContact` (free text) is not printed.
  * @param {Rec} bill
  * @returns {{name: string, phone: string, upi: string}}
  */
@@ -199,10 +200,11 @@ export function receiptPartyLines(bill) {
     const stored = [bill?.customerPhone, bill?.phone, bill?.mobile].map(readContact).find((c) => c.kind === 'phone');
     const inName = nameNumber(raw);
     const phone = stored?.value || inName;
-    const upiC = readContact(bill?.customerUpi);
+    const found = billUpi(bill);
     const name = phone && inName === phone ? raw.replace(/(?:^|\s-\s*)(\+?[\d\s-]{10,})$/, '').trim() : raw;
+    // The note prints only with Print in bill (receipt-drawing.js); then it already shows the ID
     const note = bill?.printComments ? String(bill?.comments || '').toLowerCase() : '';
-    const upi = upiC.kind === 'upi' && !note.includes(upiC.value.toLowerCase()) ? upiC.value : '';
+    const upi = found && !note.includes(found.toLowerCase()) ? found : '';
     return { name, phone: groupedPhone(phone), upi };
 }
 
