@@ -1044,7 +1044,8 @@ const PurchaseManager = {
         const contact = partyPhoneText('customerName');
         const payment = this.readPaymentSplit();
         const message = buildDraftShareText({
-            kind: 'purchase', customer, items: billItems, total, labour: totals.laborCharges, catalogue: AppState.items, payment, contact
+            kind: 'purchase', customer, items: billItems, total, labour: totals.laborCharges, catalogue: AppState.items, payment, contact,
+            comments: document.getElementById('billComments')?.value || ''
         });
         const working = document.getElementById('laborCalculation')?.dataset.working || null;
         const draft = {

@@ -16,12 +16,12 @@ jest.mock('../services/bill-image-share.js', () => ({
 
 import { shareBillImage } from '../services/bill-image-share.js';
 import { contactNameMap, contactNumbers, contactTickShown, newContactInput, rememberSaveContact, rememberSendWhatsApp, saveContactDefault, sendMobile, sendWhatsAppDefault, whatsAppTickShown } from '../utils/bill-send.js';
-import { partyForPhone } from '../utils/party-contact.js';
+import { contactFields, findUpiId, partyForPhone } from '../utils/party-contact.js';
 import { lookUpNumber, resetPhoneContacts, saveToContacts } from '../services/phone-contacts.js';
 import { afterBillSaved, resetSendTicks, sendChoices, syncSendTicks } from '../ui/bill-send-ticks.js';
 import { bindPartyPhone, restorePartyPhone, setPartyPhone } from '../ui/party-phone.js';
 import { bindPartySuggest } from '../ui/party-suggest.js';
-import { billPhone } from '../utils/bill-share.js';
+import { billPhone, buildBillShareCaption, buildBillShareText, buildReprintPayload, receiptPartyLines } from '../utils/bill-share.js';
 import { PurchaseManager } from '../modules/purchase.js';
 import { RetailSaleManager } from '../modules/retail-sale.js';
 import { UIManager } from '../ui/ui-manager.js';
@@ -536,5 +536,54 @@ describe('a known number: "Use this name?"', () => {
         await typePhone('customerPhone', MOBILE);
         expect(box().textContent).toContain('यह नंबर 98765 43210, Anil Bhaiya Aadhat नाम से सेव है। यही नाम लें?');
         expect(buttons()).toEqual(['यही लें', 'मेरा रखें']);
+    });
+});
+
+describe('a UPI ID goes in the note (owner, 24 Dec)', () => {
+    test('the Phone field: "Mobile number" only; a UPI ID shows "put it in the note" and is not saved as a phone or customerUpi', async () => {
+        const input = document.getElementById('customerPhone');
+        expect(input.placeholder).toBe('Mobile number');
+        expect(document.querySelector('label[for="customerPhone"]').textContent).toBe('Phone');
+        await typePhone('customerPhone', 'ramesh@okaxis');
+        const hint = document.getElementById('customerPhoneHint');
+        expect(hint.hidden).toBe(false);
+        expect(hint.textContent).toBe('UPI ID? Put it in the note.');
+        expect(contactFields('ramesh@okaxis')).toEqual({ customerContact: 'ramesh@okaxis' });
+        expect(document.getElementById('customerPhoneSendTicks').hidden).toBe(true);
+        await typePhone('customerPhone', '98765');
+        expect(hint.textContent).toBe('Not a 10-digit mobile number. It is saved as typed.');
+        await typePhone('customerPhone', MOBILE);
+        expect(hint.hidden).toBe(true);
+        setLang('hi');
+        await typePhone('saleCustomerPhone', 'ramesh@okaxis');
+        expect(document.getElementById('saleCustomerPhoneHint').textContent).toBe('यूपीआई आईडी? नोट में लिखें।');
+    });
+
+    test('finds a UPI ID in a note', () => {
+        expect(findUpiId('Pay to ramesh.k@okaxis.')).toBe('ramesh.k@okaxis');
+        expect(findUpiId('UPI: 9876543210@ybl, thanks')).toBe('9876543210@ybl');
+        expect(findUpiId('mail ram@gmail.com or call')).toBe('');
+        expect(findUpiId('')).toBe('');
+    });
+
+    test('a note with a UPI ID: the caption and text end with it alone, after the phone; at most five lines', () => {
+        const bill = { ...BILL, customerPhone: MOBILE, comments: 'Pay to ramesh@okaxis please', payment: { cash: 0, online: 100, due: 200 }, total: 300 };
+        const caption = buildBillShareCaption(buildReprintPayload(bill, 'retail'), 'retail').split('\n');
+        expect(caption).toHaveLength(5);
+        expect(caption.slice(-2)).toEqual([MOBILE, 'ramesh@okaxis']);
+        expect(buildBillShareText(bill, 'retail').split('\n').slice(-2)).toEqual([MOBILE, 'ramesh@okaxis']);
+        // No phone: the party line and the UPI ID
+        const noPhone = buildBillShareCaption({ ...bill, customerPhone: undefined, payment: { cash: 300, online: 0, due: 0 } }, 'retail').split('\n');
+        expect(noPhone.slice(1)).toEqual(['Customer: Ramesh', 'ramesh@okaxis']);
+    });
+
+    test('an old bill\'s customerUpi still shows and prints; not printed twice when the printed note has it', () => {
+        const old = { ...BILL, customerPhone: undefined, customerUpi: 'ram@ybl' };
+        expect(buildBillShareCaption(old, 'retail').split('\n').at(-1)).toBe('ram@ybl');
+        expect(receiptPartyLines(old).upi).toBe('ram@ybl');
+        expect(receiptPartyLines({ ...old, comments: 'pay ram@ybl', printComments: true }).upi).toBe('');
+        expect(receiptPartyLines({ ...old, comments: 'pay ram@ybl', printComments: false }).upi).toBe('ram@ybl');
+        // A new bill's UPI ID is only in its note: no UPI line of its own
+        expect(receiptPartyLines({ ...BILL, comments: 'pay ram@ybl', printComments: true }).upi).toBe('');
     });
 });

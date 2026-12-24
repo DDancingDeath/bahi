@@ -957,6 +957,8 @@ export class WholesaleSalesManager {
         const draft = {
             type: 'wholesale', isPurchase: false, isDraft: true, customerName, ...contactFields(contact), items: wholesaleSaleItems,
             total, saleTotal: total, grandTotal: total, amountPayable: total, payment,
+            // The caption's UPI ID comes from the note (owner, 24 Dec); not printed (no Print in bill here)
+            comments,
             date: new Date().toISOString()
         };
         return shareBill(draft, { type: 'wholesale', text: message, asText });

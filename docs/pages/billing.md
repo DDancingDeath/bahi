@@ -24,12 +24,19 @@ While a bill is being typed:
   stay as they are: the "Already owes" line falls back to the plain name's bills, marked "(older
   bills)", and Dues' "Same person?" suggests joining the two names; nothing is merged by itself.
   Hidden for roles with Phone contacts off (Settings › Roles & access).
-- **Phone** (under the name, on Purchase, Retail sale and Wholesale; optional): a 10-digit mobile
-  number or a UPI ID. Spaces, dashes and +91 are taken out. Anything else shows "Not a 10-digit mobile
-  number or a UPI ID (name@bank). It is saved as typed." and never stops the save. When you choose or
-  type a known name and the box is empty, the number (or UPI ID) of that party's latest bill on this
-  phone fills it; what you typed or picked is never replaced. Saved on the bill; the printed bill shows it
-  under the name ("Phone: 98765 43210", a UPI ID as "UPI: name@bank"), and the WhatsApp chat and the caption use it. Editing a bill, drafts and the auto-save keep it.
+- **Customer and Phone** sit in a card like the line card below them, so their edges line up. On a
+  phone, Phone is under the name; from 600 px wide Customer (about 60%) and Phone (about 40%) share one
+  row, with the 🎙 at its end, and the lines under them span the card.
+- **Phone** (under or beside the name, on Purchase, Retail sale and Wholesale; optional): a 10-digit
+  mobile number ("Mobile number"). Spaces, dashes and +91 are taken out. Anything else shows "Not a
+  10-digit mobile number. It is saved as typed." and never stops the save. **A UPI ID goes in the bill's
+  note** (Add note): typed in the Phone box it shows "UPI ID? Put it in the note." and is not saved as
+  the phone. When you choose or type a known name and the box is empty, the number of that party's latest
+  bill on this phone fills it; what you typed or picked is never replaced. Saved on the bill; the printed
+  bill shows it under the name ("Phone: 98765 43210"), and the WhatsApp chat and the caption use it. A
+  UPI ID in the note is printed with the note (when Print in bill is on) and ends the WhatsApp caption
+  and text on its own line. Bills saved earlier with a UPI ID in the Phone box still print and share it
+  ("UPI: name@bank"). Editing a bill, drafts and the auto-save keep the phone.
 - **Send on WhatsApp** and **Save to contacts**: two ticks on one line under the Phone box.
   **Send on WhatsApp** shows only while the box holds a 10-digit mobile number (never a UPI ID); a new
   bill starts with the last choice made on this phone (off the first time); a bill opened to edit starts
@@ -102,7 +109,7 @@ While a bill is being typed:
   says "No items in bill"); it sends the bill on the form without saving it, as its receipt picture
   (the printed layout) marked "DRAFT, not saved", to the customer's WhatsApp chat when the Phone box
   (or an old "Name - Number" name) holds a number. Its caption is the bill line, then "Pay online: ₹X"
-  (purchase) or "Paid online: ₹X" (sale) when part is paid online, "Customer: name" and the number or UPI ID alone on the last line.
+  (purchase) or "Paid online: ₹X" (sale) when part is paid online, "Customer: name", the number alone, then the note's UPI ID alone on the last line.
   Press and hold it to send the text instead (it ends with the same lines). Save first to
   record it. Both say "Customer". See [printing.md](../printing.md) › WhatsApp.
 - **Print** (the filled, right-most button, with the printer icon: it saves the bill, then prints it; its name for screen readers and its tooltip say "Save and print"; the most used; **Save** beside it is outlined, both the same

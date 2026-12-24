@@ -12,7 +12,7 @@ import { getLang, t } from '../i18n/index.js';
 import { formatDay, formatTimeOfDay } from './dates.js';
 import { normalizePhone } from './due-reminder.js';
 import { lineItemIdentity } from './item-catalog.js';
-import { billContact, contactFields, nameNumber, readContact } from './party-contact.js';
+import { billMobile, billUpi, contactFields, nameNumber, readContact } from './party-contact.js';
 import { nameWithoutPhone, partyNameSpelling } from './parties.js';
 
 /**
@@ -187,8 +187,10 @@ export function groupedPhone(digits) {
  * The party lines of a printed bill (D-123, amended 24 Dec): the name, the phone (grouped 5 + 5) and the
  * UPI ID, each '' when the bill has none. The phone is the stored mobile number (`customerPhone`, or an
  * old bill's `phone` / `mobile`), else the number in an old picked-contact name "Name - Number"; when the
- * phone shown is that number the name is printed without it, so it never prints twice. A UPI ID prints
- * on its own line too (with or without a phone). `customerContact` (free text) is not printed.
+ * phone shown is that number the name is printed without it, so it never prints twice. An old bill's
+ * `customerUpi` prints on its own line too (with or without a phone), unless the note printed on the
+ * bill already has it (a new bill's UPI ID is in its note, owner 24 Dec). `customerContact` (free text)
+ * is not printed.
  * @param {Rec} bill
  * @returns {{name: string, phone: string, upi: string}}
  */
@@ -199,7 +201,9 @@ export function receiptPartyLines(bill) {
     const phone = stored?.value || inName;
     const upiC = readContact(bill?.customerUpi);
     const name = phone && inName === phone ? raw.replace(/(?:^|\s-\s*)(\+?[\d\s-]{10,})$/, '').trim() : raw;
-    return { name, phone: groupedPhone(phone), upi: upiC.kind === 'upi' ? upiC.value : '' };
+    const note = bill?.printComments ? String(bill?.comments || '').toLowerCase() : '';
+    const upi = upiC.kind === 'upi' && !note.includes(upiC.value.toLowerCase()) ? upiC.value : '';
+    return { name, phone: groupedPhone(phone), upi };
 }
 
 /**
@@ -222,8 +226,9 @@ export function billPhone(bill) {
  * The payment lines under the caption's first line and at the end of the WhatsApp text (D-123), each
  * only with its data: the bill's online part (BILL-PAY) as `Pay online: ₹X` on a purchase and `Paid online: ₹X`
  * on a sale (received already), the party's name
- * (a picked contact's old "Name - Number" without the number) when there is a number, an online part
- * or a due, and the phone (10 digits) or UPI ID alone on its own line, so a long-press copies exactly it.
+ * (a picked contact's old "Name - Number" without the number) when there is a number, a UPI ID, an online
+ * part or a due, then the phone (10 digits) and the UPI ID (an old bill's `customerUpi`, else the first one
+ * in the note, owner 24 Dec), each alone on its own line, so a long-press copies exactly it.
  * @param {Rec} bill
  * @param {string} kind
  * @returns {string[]}
@@ -231,22 +236,24 @@ export function billPhone(bill) {
 export function paymentContactLines(bill, kind) {
     const online = readPayment(bill).online;
     const due = outstandingDue(bill);
-    const contact = billContact(bill);
+    const phone = billMobile(bill);
+    const upi = billUpi(bill);
     const name = nameWithoutPhone(partyNameSpelling(bill?.customerName));
-    const nameIsContact = !!contact && name.replace(/[\s+-]/g, '').replace(/^(91|0)(?=\d{10}$)/, '') === contact;
+    const nameIsContact = !!phone && name.replace(/[\s+-]/g, '').replace(/^(91|0)(?=\d{10}$)/, '') === phone;
     /** @type {string[]} */
     const lines = [];
     if (online > 0) lines.push(t(kind === 'purchase' ? 'ui.bill.pay_online' : 'ui.bill.paid_online', { amount: formatRupees(online) }));
-    if (name && !nameIsContact && (contact || online > 0 || due > 0)) lines.push(`${partyLabel(kind)}: ${name}`);
-    if (contact) lines.push(contact);
+    if (name && !nameIsContact && (phone || upi || online > 0 || due > 0)) lines.push(`${partyLabel(kind)}: ${name}`);
+    if (phone) lines.push(phone);
+    if (upi) lines.push(upi);
     return lines;
 }
 
 /**
- * Caption sent with the bill picture (D-120, D-123): at most four short lines in the app language, the
+ * Caption sent with the bill picture (D-120, D-123): at most five short lines in the app language, the
  * same for sale and purchase (no bill title). First "Bill #123 · ₹4,500 · Due ₹1,000": the number only
  * when the bill has one, a short (draft) / (COPY) mark, the due only when some is owed. Then the payment
- * lines (paymentContactLines): Pay online, the party's name, the phone or UPI ID.
+ * lines (paymentContactLines): Pay online, the party's name, the phone, the UPI ID.
  * @param {Rec} bill a print payload (buildReprintPayload, or a draft with `isDraft`)
  * @param {string} [type] the bill kind (else the payload's own)
  * @returns {string}
@@ -302,7 +309,7 @@ export function buildBillShareText(bill, type, { copy = true, catalogue = null }
     receiptPaymentLines(p, kind === 'purchase').forEach(({ key, amount }) => lines.push(`${t(key)}: ${formatRupees(amount)}`));
     // Paid beyond the bill: kept as the party's advance (D-072)
     if (p.payment.due < 0) lines.push(t('ui.statements.advance', { amount: formatRupees(-p.payment.due) }));
-    // The caption's payment lines at the end (D-123): Pay online, the party, the phone or UPI ID
+    // The caption's payment lines at the end (D-123): Pay online, the party, the phone, the UPI ID
     const block = paymentContactLines(p, kind);
     if (block.length) lines.push('', ...block);
     return lines.join('\n');
@@ -324,9 +331,10 @@ export function buildBillShareText(bill, type, { copy = true, catalogue = null }
  * @param {?Array<{id: string, name?: string, hindiName?: string}>} [draft.catalogue] the item catalogue (item names in the app language)
  * @param {{cash?: number, online?: number, due?: number}} [draft.payment] the form's payment split (Pay online, D-123)
  * @param {string} [draft.contact] the Phone field as typed (D-123)
+ * @param {string} [draft.comments] the note as typed (its UPI ID ends the text, owner 24 Dec)
  * @returns {string}
  */
-export function buildDraftShareText({ kind, customer, date = new Date(), note, items = [], total, labour = 0, expenses = 0, profit = 0, catalogue = null, payment = undefined, contact = '' }) {
+export function buildDraftShareText({ kind, customer, date = new Date(), note, items = [], total, labour = 0, expenses = 0, profit = 0, catalogue = null, payment = undefined, contact = '', comments = note }) {
     // Not saved yet: says so, so nobody takes it for a recorded bill (S-10)
     const lines = [`*${t(TITLES[kind] || TITLES.retail)}* (${t('ui.bill.draft_mark')})`, ''];
     lines.push(`${partyLabel(kind)}: ${customer || partyLabel(kind)}`);
@@ -345,7 +353,7 @@ export function buildDraftShareText({ kind, customer, date = new Date(), note, i
     if (kind === 'wholesale' && expenses > 0) lines.push(`${t('ui.bill.expenses')}: ${formatRupees(expenses)}`);
     if (kind === 'wholesale' && Number.isFinite(profit) && profit !== 0) lines.push(`${t('ui.bill.profit')}: ${formatRupees(profit)}`);
     // The caption's payment lines at the end (D-123)
-    const block = paymentContactLines({ isDraft: true, customerName: customer, payment: payment || {}, ...contactFields(contact) }, kind);
+    const block = paymentContactLines({ isDraft: true, customerName: customer, payment: payment || {}, ...contactFields(contact), comments }, kind);
     if (block.length) lines.push('', ...block);
     return lines.join('\n');
 }

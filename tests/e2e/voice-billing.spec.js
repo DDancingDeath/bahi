@@ -249,7 +249,11 @@ test('header at 360 px: Customer | 🎙 with voice on, Customer full width with 
     await page.evaluate(() => window.app.voice.setOn(false));
     await page.click('#purchaseModeBtn');
     await expect(page.locator('#voiceMicPurchase')).toBeHidden();
-    const row = await page.locator('#purchaseSection .bill-head').boundingBox();
+    const row = await page.locator('#purchaseSection .bill-head').evaluate((el) => {
+        // The party card's inner width (it is a padded panel like the line card)
+        const cs = getComputedStyle(el);
+        return { width: el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth) };
+    });
     const field = await page.locator('#purchaseSection .bill-customer').boundingBox();
     expect(Math.abs(field.width - row.width)).toBeLessThanOrEqual(1);
     expect(problems.pageErrors).toEqual([]);

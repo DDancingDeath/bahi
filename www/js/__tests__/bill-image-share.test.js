@@ -362,11 +362,14 @@ describe('caption, number and text', () => {
         const draft = buildDraftShareText({ kind: 'purchase', customer: 'Hitesh', date: new Date(2026, 10, 25, 0, 14), items: BILL.items, total: 1100 });
         expect(draft).toContain('Date: 25 Nov 2026, 12:14 am');
         expect(draft).toContain('\n  ₹55.00 × 20 kg = ₹1,100\n');
-        // The same Pay online / party / number lines as the caption, at the end (D-123)
+        // The same Pay online / party / number / UPI lines as the caption, at the end (D-123); a UPI ID comes from the note
         const withPay = buildDraftShareText({
-            kind: 'purchase', customer: 'Hitesh', items: BILL.items, total: 1100, payment: { cash: 0, online: 600, due: 500 }, contact: ' hitesh@ybl '
+            kind: 'purchase', customer: 'Hitesh', items: BILL.items, total: 1100, payment: { cash: 0, online: 600, due: 500 }, contact: '98765 43210',
+            comments: 'Pay to hitesh@ybl.'
         });
-        expect(withPay.split('\n').slice(-4)).toEqual(['', 'Pay online: ₹600', 'Customer: Hitesh', 'hitesh@ybl']);
+        expect(withPay.split('\n').slice(-5)).toEqual(['', 'Pay online: ₹600', 'Customer: Hitesh', '9876543210', 'hitesh@ybl']);
+        // A UPI ID typed in the Phone field is not a contact line (it goes in the note)
+        expect(buildDraftShareText({ kind: 'purchase', customer: 'Hitesh', items: BILL.items, total: 1100, contact: 'hitesh@ybl' })).not.toContain('hitesh@ybl');
         expect(buildDraftShareText({ kind: 'retail', items: BILL.items, total: 1100, contact: '+91 98765-43210' }).split('\n').slice(-2))
             .toEqual(['', '9876543210']);
         expect(buildDraftShareText({ kind: 'retail', customer: 'Gita', items: BILL.items, total: 1100, payment: { cash: 1100, online: 0, due: 0 } }).split('\n').at(-1))

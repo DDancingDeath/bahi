@@ -38,10 +38,11 @@ describe('readContact: a 10-digit mobile number or a UPI ID', () => {
     });
 });
 
-describe('stored on the bill: customerPhone for a number, customerUpi for a UPI ID, customerContact for anything else', () => {
+describe('stored on the bill: customerPhone for a number, customerContact for anything else (a UPI ID too: it goes in the note)', () => {
     test('contactFields', () => {
         expect(contactFields('+91 98765 43210')).toEqual({ customerPhone: '9876543210' });
-        expect(contactFields('anil@okaxis')).toEqual({ customerUpi: 'anil@okaxis' });
+        // A UPI ID goes in the note (owner, 24 Dec): never written as customerUpi now
+        expect(contactFields('anil@okaxis')).toEqual({ customerContact: 'anil@okaxis' });
         // Never a phone or UPI ID that isn't one: Dues' Call / Remind and the chat read only valid ones
         expect(contactFields('0755 234')).toEqual({ customerContact: '0755 234' });
         expect(contactFields('anil@')).toEqual({ customerContact: 'anil@' });
@@ -51,12 +52,14 @@ describe('stored on the bill: customerPhone for a number, customerUpi for a UPI 
 
     test('an edit replaces both, an emptied field removes them, old keys stay', () => {
         const bill = { id: 'b1', customerName: 'Ram', customerPhone: '9111111111', phone: '9222222222' };
-        expect(withBillContact(bill, 'ram@ybl')).toEqual({ id: 'b1', customerName: 'Ram', customerUpi: 'ram@ybl', phone: '9222222222' });
-        expect(withBillContact({ ...bill, customerUpi: 'x@y', customerContact: 'z' }, '')).toEqual({ id: 'b1', customerName: 'Ram', phone: '9222222222' });
+        expect(withBillContact(bill, 'ram@ybl')).toEqual({ id: 'b1', customerName: 'Ram', customerContact: 'ram@ybl', phone: '9222222222' });
+        // An old bill's customerUpi stays on an edit (read and printed as before)
+        expect(withBillContact({ ...bill, customerUpi: 'x@ybl', customerContact: 'z' }, '')).toEqual({ id: 'b1', customerName: 'Ram', customerUpi: 'x@ybl', phone: '9222222222' });
         expect(withBillContact(bill, '12345')).toEqual({ id: 'b1', customerName: 'Ram', customerContact: '12345', phone: '9222222222' });
         expect(bill.customerPhone).toBe('9111111111');
         expect(billContactText({ customerPhone: '9111111111' })).toBe('9111111111');
-        expect(billContactText({ customerUpi: 'ram@ybl', customerPhone: '9111111111' })).toBe('ram@ybl');
+        expect(billContactText({ customerUpi: 'ram@ybl', customerPhone: '9111111111' })).toBe('9111111111');
+        expect(billContactText({ customerUpi: 'ram@ybl' })).toBe('');
         expect(billContactText({ customerContact: '12345' })).toBe('12345');
         expect(billContactText({ phone: '9222222222' })).toBe('9222222222');
         expect(billContactText({ customerName: 'Ram - 9111111111' })).toBe('');
@@ -94,7 +97,9 @@ describe('auto-fill from the party\'s last loaded bill', () => {
         expect(lastPartyContact('Sunil', [purchases, retail])).toBe('9444444444');
         expect(lastPartyContact('Anil', [purchases, retail])).toBe('');
         expect(lastPartyContact('', [purchases])).toBe('');
-        expect(lastPartyContact('Anil Bhaiya', [[...retail.slice(1), { customerName: 'Anil Bhaiya', customerUpi: 'anil@okaxis', timestamp: 900 }]])).toBe('anil@okaxis');
+        // A UPI ID is never filled in (it goes in the note); an old UPI bill doesn't hide the number
+        expect(lastPartyContact('Anil Bhaiya', [[...retail.slice(1), { customerName: 'Anil Bhaiya', customerUpi: 'anil@okaxis', timestamp: 900 }]])).toBe('');
+        expect(lastPartyContact('Anil Bhaiya', [[purchases[0], { customerName: 'Anil Bhaiya', customerUpi: 'anil@okaxis', timestamp: 900 }]])).toBe('9111111111');
     });
 
     describe('on the form', () => {

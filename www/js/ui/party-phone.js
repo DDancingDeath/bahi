@@ -1,15 +1,16 @@
 // @ts-check
 /**
  * @fileoverview The Phone field under the name on the Purchase, Retail sale and Wholesale forms
- * (D-123): its hint while what is typed is not a mobile number or a UPI ID (saving is never
- * stopped), and the auto-fill: when a name is chosen or typed and the field is empty (or holds a
- * number this auto-fill put there), the latest loaded bill of that party with a phone or UPI ID fills
+ * (D-123): its hint while what is typed is not a mobile number (a UPI ID: "put it in the note"; saving
+ * is never stopped), and the auto-fill: when a name is chosen or typed and the field is empty (or holds a
+ * number this auto-fill put there), the latest loaded bill of that party with a mobile number fills
  * it. Never over what the user typed or picked; no reads. Listeners on the document, so the
  * Wholesale form (loaded later) is covered too.
  * @module ui/party-phone
  */
 
 import { AppState } from '../utils/state.js';
+import { t } from '../i18n/index.js';
 import { PHONE_FIELD_OF, lastPartyContact, readContact } from '../utils/party-contact.js';
 import { bindSendTicks, resetSendTicks, syncSendTicks } from './bill-send-ticks.js';
 
@@ -19,14 +20,24 @@ const NAME_OF = Object.freeze(Object.fromEntries(Object.entries(PHONE_FIELD_OF).
 const byId = (/** @type {string} */ id) => /** @type {HTMLInputElement|null} */ (document.getElementById(id));
 
 /**
- * Shows the hint under a Phone field while its value is neither empty, a mobile number nor a UPI ID.
+ * Shows the hint under a Phone field while its value is neither empty nor a mobile number: "UPI ID? Put it
+ * in the note." for a UPI ID (owner, 24 Dec: a UPI ID goes in the bill's note), else "Not a 10-digit
+ * mobile number".
  * @param {HTMLInputElement|null} input
  */
 export function syncPhoneHint(input) {
     if (!input) return;
-    const bad = !readContact(input.value).valid;
+    const c = readContact(input.value);
+    const bad = c.kind === 'upi' || !c.valid;
     const hint = document.getElementById(`${input.id}Hint`);
-    if (hint) hint.hidden = !bad;
+    if (hint) {
+        const key = c.kind === 'upi' ? 'ui.billing.phone_upi' : 'ui.billing.phone_invalid';
+        if (hint.dataset.i18n !== key) {
+            hint.dataset.i18n = key;
+            hint.textContent = t(key);
+        }
+        hint.hidden = !bad;
+    }
     if (bad) input.setAttribute('aria-invalid', 'true');
     else input.removeAttribute('aria-invalid');
     syncSendTicks(input).catch(() => {});
@@ -59,7 +70,9 @@ export function autoFillPartyPhone(nameId) {
     const empty = !input.value.trim();
     if (!empty && input.dataset.auto !== '1') return;
     const state = /** @type {any} */ (AppState);
-    const found = lastPartyContact(byId(nameId)?.value || '', [state.purchaseHistory, state.retailSalesHistory, state.salesHistory]);
+    const contact = lastPartyContact(byId(nameId)?.value || '', [state.purchaseHistory, state.retailSalesHistory, state.salesHistory]);
+    // Only a mobile number (an old bill's UPI ID is not put back in the Phone field)
+    const found = readContact(contact).kind === 'phone' ? contact : '';
     if (found) {
         input.value = found;
         input.dataset.auto = '1';
@@ -126,7 +139,7 @@ export function bindPartyPhone() {
         if (!el?.id || !NAME_OF[el.id]) return;
         // Typed (or picked from contacts): the user's own from now on
         delete el.dataset.auto;
-        // While typing the hint only goes away; it comes when the field is left (change)
+        // While typing the hint only goes away (or turns to the UPI one); it comes when the field is left (change)
         if (readContact(el.value).valid) syncPhoneHint(el);
         else syncSendTicks(el).catch(() => {});
     });

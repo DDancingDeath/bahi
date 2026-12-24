@@ -681,14 +681,17 @@ label {
   min-width: 0;
 }
 
-/* Customer | 🎙 (the whole-bill mic, only with Voice billing on); a hidden mic leaves the row to the field.
-   A line put after the field (due, "Did you mean", an error) takes its own line under both. */
+/* The party card (Purchase, Retail sale, Wholesale): a .panel.panel-pad like the line card below it, so
+   their fields share one left and right edge. Phones: Customer | 🎙 (the whole-bill mic, only with Voice
+   billing on; a hidden mic leaves the row to the field), then the name's lines (due, "Did you mean"),
+   then Phone, then its hint, the known-number line and the ticks, each on its own line. */
 .bill-head {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--sp-2);
   margin-bottom: var(--sp-4);
+  container-type: inline-size;
 }
 
 .bill-head > .bill-entry-tool {
@@ -702,27 +705,62 @@ label {
   order: 1;
 }
 
-/* Phone (D-123): its own line under the name, after the name's own lines (due, "Did you mean"); its hint under it */
+/* Phone (D-123): its own line under the name, after the name's own lines (due, "Did you mean") */
 .bill-head > .bill-phone {
   flex: 1 0 100%;
   order: 2;
   margin-top: var(--sp-1);
 }
 
-/* Wholesale: no head row, the Phone field follows the name */
-.bill-main > .bill-phone {
-  margin-top: var(--sp-3);
+/* Under Phone: its hint, the known-number line and the ticks (D-126), across the card */
+.bill-head > :is(.bill-phone-hint, .bill-phone-match, .bill-send-ticks) {
+  order: 3;
+  margin-top: 0;
+}
+
+/* From 600 px (the width where sheets become dialogs): Customer (about 60%) | Phone (about 40%) | 🎙 on one
+   row; the name's lines, then the Phone's, under it across the card */
+@media (min-width: 600px) {
+  .bill-head > .bill-customer {
+    flex: 3 1 0;
+    order: 0;
+  }
+
+  .bill-head > .bill-phone {
+    flex: 2 1 0;
+    min-width: 0;
+    order: 1;
+    margin-top: 0;
+  }
+
+  .bill-head > .bill-entry-tool {
+    order: 2;
+  }
+
+  .bill-head > :not(.field-float, .bill-entry-tool) {
+    order: 3;
+  }
+
+  .bill-head > :is(.bill-phone-hint, .bill-phone-match, .bill-send-ticks) {
+    order: 4;
+  }
+
+  /* The name suggestions keep the card's whole width, not only the narrower name field */
+  .bill-head .party-suggest {
+    right: auto;
+    width: 100cqw;
+  }
 }
 
 .bill-phone-hint {
-  margin: var(--sp-1) 0 0;
+  margin: 0;
   color: var(--warning);
   font-size: var(--fs-sm);
 }
 
 /* D-126: "{phone} is saved as {name}. Use this name?" under the Phone field: compact, never a modal */
 .bill-phone-match {
-  margin-top: var(--sp-1);
+  margin: 0;
   font-size: var(--fs-sm);
   color: var(--ink-2);
 }
@@ -752,7 +790,6 @@ label {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-1) var(--sp-4);
-  margin-top: var(--sp-1);
 }
 
 .bill-send-ticks[hidden],
