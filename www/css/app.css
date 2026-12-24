@@ -5915,11 +5915,12 @@ label {
   container-type: inline-size;
 }
 
-/* The 🎙: a 48 px square, as tall as the fields beside it and level with them (their top edge; a field's own lines under it don't move it) */
+/* The 🎙: 48 px wide, stretched to the height of the fields on its row (they are as tall as their text, at least --tap-min) */
 .bill-head > .bill-entry-tool {
   flex: none;
+  align-self: stretch;
   width: 48px;
-  min-height: 48px;
+  min-height: var(--tap-min);
 }
 
 .bill-head > :not(.field-float, .bill-entry-tool) {
