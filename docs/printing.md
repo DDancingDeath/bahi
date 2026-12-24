@@ -101,10 +101,11 @@ WhatsApp.
   only with its data (`paymentContactLines`): on a purchase `Pay online: ₹20,000` (`ऑनलाइन भुगतान: ₹20,000`), on a
   retail or wholesale sale `Paid online: ₹20,000` (`ऑनलाइन मिला: ₹20,000`, received already), when the
   bill has an online part (D-112's Online); the party, `Customer: Anil bhaiya` (`ग्राहक: …`), when
-  there is a number, an online part or a due; the number (10 digits, no spaces) or UPI ID alone on
-  the last line, so a long-press copies exactly it. No online part but a due: no second amount line
+  there is a number, a UPI ID, an online part or a due; the number (10 digits, no spaces) alone, then
+  the UPI ID alone (the first one in the bill's note, owner 24 Dec; an old bill's `customerUpi`), each on
+  its own line so a long-press copies exactly it; at most five lines. No online part but a due: no second amount line
   (the first line says Due). A bill paid in cash with no number keeps the one line. The text-only
-  message ends with the same lines. The printed bill never shows the phone or UPI ID.
+  message ends with the same lines. The printed bill shows the phone under the name (Party phone, below).
 
   ```
   Bill #P20261220-004 · ₹25,496 · Due ₹5,496
@@ -148,7 +149,9 @@ WhatsApp.
   (#109), in English in every receipt language.
 - **Party phone (D-123, amended 24 Dec):** under "Customer: <name>", in the same font and the header language,
   the party's mobile number on its own line, grouped 5 + 5 ("Phone: 98765 43210", "फ़ोन: 98765 43210"), and a UPI ID
-  on the next line ("UPI: name@bank", "यूपीआई: …"); either only when the bill has it, so a bill without one prints as before.
+  of an old bill (`customerUpi`) on the next line ("UPI: name@bank", "यूपीआई: …"); either only when the bill has it, so a bill
+  without one prints as before. A new bill's UPI ID is in its note (owner, 24 Dec), printed with the note when Print in bill
+  is on; an old UPI line is left out when that printed note already has it, so it never prints twice.
   The number is `customerPhone` (or an old bill's `phone` / `mobile`), else the number in an old picked-contact name
   "Name - Number": then the name prints without it and the number goes on the Phone line, so it never prints twice
   (a different stored number keeps the name whole, as it tells two people apart). Free text in `customerContact` is not

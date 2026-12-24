@@ -115,7 +115,8 @@ describe('line entry rows', () => {
         expect(section.querySelectorAll('[data-voice-hold]')).toHaveLength(1);
         const top = $(name).closest('.bill-head');
         expect($(mic).parentElement).toBe(top);
-        expect($(mic).previousElementSibling).toBe($(name).closest('.field-float'));
+        // In the DOM after Phone (tab order Name → Phone → 🎙); CSS puts it beside Customer on a phone, after Phone from 600 px
+        expect($(mic).previousElementSibling).toBe($(name.replace('Name', 'Phone')).closest('.field-float'));
         expect($(mic).closest('.field-float')).toBeNull();
         expect($(mic).classList.contains('btn-tonal')).toBe(true);
         expect(rowOf(rate)).toBe(rowOf(item));
@@ -197,9 +198,9 @@ describe('🎙 only with Voice billing on, 📷 only with Photo of weights on', 
         PhotoWeights.apply();
         expect(shown('[data-voice-mic]')).toEqual([true, true]);
         expect(shown('[data-photo-weights]')).toEqual([false]);
-        // One mic per form, beside Customer; none in the name field (the keyboard's own mic types a name)
+        // One mic per form, in the party card after Phone; none in the name field (the keyboard's own mic types a name)
         for (const [name, mic] of [['customerName', 'voiceMicPurchase'], ['saleCustomerName', 'voiceMicSale']]) {
-            expect($(mic).previousElementSibling).toBe($(name).closest('.field-float'));
+            expect($(mic).previousElementSibling).toBe($(name.replace('Name', 'Phone')).closest('.field-float'));
             expect($(name).closest('.field-float').querySelector('[data-voice-mic]')).toBeNull();
         }
     });

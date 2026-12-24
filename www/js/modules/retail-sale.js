@@ -828,7 +828,8 @@ const RetailSaleManager = {
         const contact = partyPhoneText('saleCustomerName');
         const payment = this.readPaymentSplit();
         const message = buildDraftShareText({
-            kind: 'retail', customer, items: saleItems, total: salesTotal, catalogue: AppState.items, payment, contact
+            kind: 'retail', customer, items: saleItems, total: salesTotal, catalogue: AppState.items, payment, contact,
+            comments: document.getElementById('saleComments')?.value || ''
         });
         const draft = {
             type: 'retail', isPurchase: false, isDraft: true, customerName: String(customer || '').trim(), ...contactFields(contact), items: saleItems,
