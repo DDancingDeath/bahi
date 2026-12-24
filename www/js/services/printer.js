@@ -615,6 +615,8 @@ const PrinterService = {
             billNumber: 'TEST-1',
             date: new Date().toISOString(),
             customerName: t('ui.print.test_customer', undefined, receiptTextLang(lang, 'head')),
+            // a made-up number, so Test Print and the preview show the Phone line (D-123 amended)
+            customerPhone: '9876543210',
             items: [
                 { name: t('ui.print.test_item', undefined, receiptTextLang(lang, 'body')), qty: 10, rate: 100, total: 1000, weights: [10] }
             ],
@@ -1393,6 +1395,9 @@ const PrinterService = {
             id: saleData.id || Date.now(),
             billNumber: saleData.billNumber,
             customerName: saleData.customerName || t('ui.print.walk_in_customer', undefined, receiptTextLang(receiptLang(this.receipt()), 'head')),
+            // the party's phone and UPI ID print under the name (D-123 amended)
+            customerPhone: saleData.customerPhone,
+            customerUpi: saleData.customerUpi,
             items: saleData.items.map(item => ({
                 itemId: item.itemId,
                 name: item.name,

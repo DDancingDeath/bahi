@@ -146,6 +146,14 @@ WhatsApp.
   "कुल:" payable, then the payment lines (English: Total, Labour, Total, then Cash, Online, Total paid / Total
   received, From advance, Due). Every slip and shared picture ends with a small centred **"by happa"**
   (#109), in English in every receipt language.
+- **Party phone (D-123, amended 24 Dec):** under "Customer: <name>", in the same font and the header language,
+  the party's mobile number on its own line, grouped 5 + 5 ("Phone: 98765 43210", "फ़ोन: 98765 43210"), and a UPI ID
+  on the next line ("UPI: name@bank", "यूपीआई: …"); either only when the bill has it, so a bill without one prints as before.
+  The number is `customerPhone` (or an old bill's `phone` / `mobile`), else the number in an old picked-contact name
+  "Name - Number": then the name prints without it and the number goes on the Phone line, so it never prints twice
+  (a different stored number keeps the name whole, as it tells two people apart). Free text in `customerContact` is not
+  printed. `receiptPartyLines()` in `utils/bill-share.js` (pure); every bill kind, reprints, copies, drafts, the
+  shared picture and Test Print / the Settings preview (its sample bill carries a made-up 98765 43210).
 - **Payment lines (D-112):** under the bold payable, each line only when its amount is above ₹0,
   label left and amount in the totals' column (58 and 80 mm):
   ```

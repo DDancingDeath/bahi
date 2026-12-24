@@ -340,6 +340,54 @@ describe('the printed bill', () => {
         expect(drawn).toContain('ग्राहक: Ram Kisan');
     });
 
+    test('the phone prints on its own line under the name, grouped 5 + 5, in the header language; UPI too (D-123 amended)', () => {
+        const at = (s) => placed.find(([t]) => t === s);
+        const draw = (b, receipt = {}) => {
+            drawn = [];
+            placed = [];
+            PrinterService.manager._renderBillCanvas({ ...bill, ...b }, 384, receipt);
+        };
+        draw({ customerName: 'Ram Kisan', customerPhone: '9876543210' });
+        const name = at('Customer: Ram Kisan');
+        const phone = at('Phone: 98765 43210');
+        // the same left edge, the next line (the customer line's 18 px font + its 6 px step)
+        expect(phone[1]).toBe(name[1]);
+        expect(phone[2]).toBe(name[2] + 24);
+        // the rule before the items comes after the phone, the item heading below it
+        const rule = rects.filter(([x, , w]) => x === 2 && w === 380).map(([, ry]) => ry).find((ry) => ry > name[2]);
+        expect(rule).toBeGreaterThan(phone[2]);
+        expect(at('Item')[2]).toBeGreaterThan(rule);
+        // a sale, Hindi and Mixed (the header part is English in Mixed)
+        draw({ isPurchase: false, customerName: 'Sita', customerPhone: '9876543210' }, { lang: 'hi' });
+        expect(drawn).toEqual(expect.arrayContaining(['ग्राहक: Sita', 'फ़ोन: 98765 43210']));
+        draw({ customerName: 'Sita', customerPhone: '9876543210' }, { lang: 'mixed' });
+        expect(drawn).toEqual(expect.arrayContaining(['Customer: Sita', 'Phone: 98765 43210']));
+        // only a UPI ID; both
+        draw({ customerName: 'Ram', customerUpi: 'ram@okaxis' });
+        expect(drawn).toContain('UPI: ram@okaxis');
+        expect(drawn.some((s) => s.startsWith('Phone:'))).toBe(false);
+        draw({ customerName: 'Ram', customerPhone: '9876543210', customerUpi: 'ram@okaxis' }, { lang: 'hi' });
+        expect(at('यूपीआई: ram@okaxis')[2]).toBe(at('फ़ोन: 98765 43210')[2] + 24);
+        // an old "Name - Number" name: the number once, on the Phone line
+        draw({ customerName: 'Ram Kisan - 98765 43210' });
+        expect(drawn).toEqual(expect.arrayContaining(['Customer: Ram Kisan', 'Phone: 98765 43210']));
+        expect(drawn.filter((s) => /98765/.test(s))).toHaveLength(1);
+        // no number: the slip is as before
+        draw({ customerName: 'Ram Kisan' });
+        expect(drawn.some((s) => /^(Phone|UPI):/.test(s))).toBe(false);
+        // reprints, copies and drafts use the same lines
+        draw({ customerName: 'Ram', customerPhone: '9876543210', isCopy: true });
+        expect(drawn).toContain('Phone: 98765 43210');
+        draw({ customerName: 'Ram', customerPhone: '9876543210', isDraft: true, billNumber: '' });
+        expect(drawn).toContain('Phone: 98765 43210');
+    });
+
+    test('the Test Print sample bill and the Settings preview show a made-up phone', () => {
+        drawn = [];
+        PrinterService.manager._renderBillCanvas(PrinterService.sampleBill(), 384, {});
+        expect(drawn).toContain('Phone: 98765 43210');
+    });
+
     test('density sets how dark grey edges print', () => {
         pixel = 150;
         const normal = PrinterService.manager.billBytes(bill, 384, { threshold: 128 });
@@ -947,6 +995,9 @@ describe('Settings › Printed bill', () => {
         const print = jest.spyOn(PrinterService, 'printBill').mockResolvedValue(false);
         await PrinterService.printWholesaleSale({ billNumber: 'W-1', items: [], total: 0 });
         expect(print.mock.calls[0][0].customerName).toBe('Walk-in customer');
+        // a wholesale sale's phone and UPI ID reach the slip (D-123 amended)
+        await PrinterService.printWholesaleSale({ billNumber: 'W-2', customerName: 'Shyam', customerPhone: '9876543210', customerUpi: 'shyam@okaxis', items: [], total: 0 });
+        expect(print.mock.calls[1][0]).toMatchObject({ customerPhone: '9876543210', customerUpi: 'shyam@okaxis' });
     });
 });
 

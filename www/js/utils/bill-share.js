@@ -12,7 +12,7 @@ import { getLang, t } from '../i18n/index.js';
 import { formatDay, formatTimeOfDay } from './dates.js';
 import { normalizePhone } from './due-reminder.js';
 import { lineItemIdentity } from './item-catalog.js';
-import { billContact, contactFields } from './party-contact.js';
+import { billContact, contactFields, nameNumber, readContact } from './party-contact.js';
 import { nameWithoutPhone, partyNameSpelling } from './parties.js';
 
 /**
@@ -172,6 +172,35 @@ const shareName = (line, catalogue) => (catalogue ? lineItemIdentity(line, catal
 /** One bill line on shared text: "  ₹55.00 × 20 kg = ₹1,100" (rate with paise, whole-rupee amount, MONEY-TEXT). */
 const shareLine = (/** @type {{rate: number, qty: number, total: number}} */ item) =>
     `  ${formatRupees(item.rate, 'ratePaise')} × ${formatKg(item.qty)} kg = ${formatRupees(item.total)}`;
+
+/**
+ * A 10-digit mobile number grouped 5 + 5 for reading on paper ("98765 43210"); anything else as it is.
+ * @param {string} digits
+ * @returns {string}
+ */
+export function groupedPhone(digits) {
+    const s = String(digits ?? '');
+    return /^\d{10}$/.test(s) ? `${s.slice(0, 5)} ${s.slice(5)}` : s;
+}
+
+/**
+ * The party lines of a printed bill (D-123, amended 24 Dec): the name, the phone (grouped 5 + 5) and the
+ * UPI ID, each '' when the bill has none. The phone is the stored mobile number (`customerPhone`, or an
+ * old bill's `phone` / `mobile`), else the number in an old picked-contact name "Name - Number"; when the
+ * phone shown is that number the name is printed without it, so it never prints twice. A UPI ID prints
+ * on its own line too (with or without a phone). `customerContact` (free text) is not printed.
+ * @param {Rec} bill
+ * @returns {{name: string, phone: string, upi: string}}
+ */
+export function receiptPartyLines(bill) {
+    const raw = String(bill?.customerName || '').trim();
+    const stored = [bill?.customerPhone, bill?.phone, bill?.mobile].map(readContact).find((c) => c.kind === 'phone');
+    const inName = nameNumber(raw);
+    const phone = stored?.value || inName;
+    const upiC = readContact(bill?.customerUpi);
+    const name = phone && inName === phone ? raw.replace(/(?:^|\s-\s*)(\+?[\d\s-]{10,})$/, '').trim() : raw;
+    return { name, phone: groupedPhone(phone), upi: upiC.kind === 'upi' ? upiC.value : '' };
+}
 
 /**
  * The party's WhatsApp number (country code + number) from the bill: a stored phone, else the

@@ -2327,6 +2327,8 @@ export default {
     'ui.print.total_received': "Total received",
     'ui.print.from_advance': "From advance",
     'ui.print.as_on': "As on",
+    'ui.print.phone': "Phone",
+    'ui.print.upi': "UPI",
     'ui.remind.greeting_name': "Namaste {name} ji 🙏",
     'ui.remind.greeting': "Namaste 🙏",
     'ui.remind.gentle': "This is a gentle reminder about your pending payment.",

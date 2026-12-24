@@ -8,7 +8,7 @@
 
 import { AppState } from '../utils/state.js';
 import { DEFAULT_SETTINGS } from '../utils/constants.js';
-import { billQrText, copyMark, receiptDateTime, receiptPayable, receiptPaymentLines } from '../utils/bill-share.js';
+import { billQrText, copyMark, receiptDateTime, receiptPartyLines, receiptPayable, receiptPaymentLines } from '../utils/bill-share.js';
 import { billLabour, billLineTotal, formatKg, formatWeight, formatRupees } from '../utils/money.js';
 import { labourWorkingParts } from '../utils/calc/billing.js';
 import { parseAnyBillDate } from '../utils/dates.js';
@@ -324,11 +324,22 @@ class ReceiptDrawing {
         return y;
     }
 
-    /** "Customer: name": the party's word per bill kind (purchases read Customer too, D-009). */
+    /**
+     * "Customer: name", then the party's phone ("Phone: 98765 43210") and UPI ID ("UPI: name@bank") on
+     * their own lines when the bill has them (D-123 amended), in the slip's header language; the party's
+     * word per bill kind (purchases read Customer too, D-009).
+     */
     _drawCustomerInfo(billData, utils, y, gap = 12) {
-        if (billData.customerName) {
-            y = utils.drawLeft(`${this._t(billData.isPurchase ? 'ui.bill.supplier' : 'ui.bill.customer', undefined, 'head')}: ${billData.customerName}`, y + gap, { size: 18, weight: 'normal' });
-        }
+        const { name, phone, upi } = receiptPartyLines(billData);
+        const font = { size: 18, weight: 'normal' };
+        let first = true;
+        const line = (text) => {
+            y = utils.drawLeft(text, first ? y + gap : y, font);
+            first = false;
+        };
+        if (name) line(`${this._t(billData.isPurchase ? 'ui.bill.supplier' : 'ui.bill.customer', undefined, 'head')}: ${name}`);
+        if (phone) line(`${this._t('ui.print.phone', undefined, 'head')}: ${phone}`);
+        if (upi) line(`${this._t('ui.print.upi', undefined, 'head')}: ${upi}`);
         return y;
     }
 
