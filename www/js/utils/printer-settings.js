@@ -144,14 +144,24 @@ export const LOGO_MAX = Object.freeze({ width: 384, height: 120 });
 /** Longest logo `bits` (base64 of 384 × 120 1-bit dots, 5,760 bytes); firestore.rules allow no more. */
 export const LOGO_BITS_MAX = 7680;
 /**
+ * Largest size the logo prints at on the slip's 58 mm layout (D-122/D-124 amended 24 Dec): at most 72 dots
+ * tall (about 9 mm) and 240 wide, aspect kept, never enlarged; 80 mm paper and the shared picture scale it
+ * with the slip. The stored logo keeps LOGO_MAX. Change it here.
+ */
+export const LOGO_PRINT_MAX_H = 72;
+export const LOGO_PRINT_MAX = Object.freeze({ width: 240, height: LOGO_PRINT_MAX_H });
+
+/**
+ * A size fitted into `max` (LOGO_MAX unless given), aspect kept, never enlarged.
  * @param {*} width
  * @param {*} height
+ * @param {{width: number, height: number}} [max=LOGO_MAX]
  * @returns {{width: number, height: number}}
  */
-export function logoSize(width, height) {
+export function logoSize(width, height, max = LOGO_MAX) {
     const w = Math.max(1, Number(width) || 1);
     const h = Math.max(1, Number(height) || 1);
-    const k = Math.min(1, LOGO_MAX.width / w, LOGO_MAX.height / h);
+    const k = Math.min(1, max.width / w, max.height / h);
     return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
 }
 

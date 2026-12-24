@@ -15,7 +15,7 @@ import { printProps } from '../tip/scenarios/print.js';
 import { recordPrint } from '../utils/print-status.js';
 import { emit, PRINTER_CHANGED } from '../utils/events.js';
 import {
-    currentPrinter, effectiveReceipt, hasOwnReceipt, logoSize, normalizeLogo, normalizePrinterSettings, normalizeSharedReceipt,
+    currentPrinter, effectiveReceipt, hasOwnReceipt, LOGO_MAX, LOGO_PRINT_MAX, logoSize, normalizeLogo, normalizePrinterSettings, normalizeSharedReceipt,
     paperDots, rasterThreshold, receiptLang, receiptTextLang, usePrinter
 } from '../utils/printer-settings.js';
 import { safeSetItem } from '../utils/storage-full.js';
@@ -498,7 +498,8 @@ const PrinterService = {
                     const kept = this._keptAppLogo();
                     let logo = kept?.key === key ? kept.logo : null;
                     if (!logo) {
-                        logo = this.makeLogo(await icon.decode());
+                        // converted straight at the printed size (D-124 amended), so it needs no downscale on the slip
+                        logo = this.makeLogo(await icon.decode(), LOGO_PRINT_MAX);
                         if (logo) safeSetItem(APP_LOGO_KEY, JSON.stringify({ key, logo }));
                     }
                     if (logo) {
@@ -567,9 +568,10 @@ const PrinterService = {
      * with smooth scaling, then made black and white: a flat logo by Otsu's threshold (worked
      * out up to 4× larger and block-downscaled, so thin lines stay), a photo-like one dithered.
      * @param {HTMLImageElement|HTMLCanvasElement} image
+     * @param {{width: number, height: number}} [max=LOGO_MAX] the box it is fitted into (the app's own logo: LOGO_PRINT_MAX)
      * @returns {{width: number, height: number, bits: string}|null}
      */
-    makeLogo(image) {
+    makeLogo(image, max = LOGO_MAX) {
         const srcW = image.naturalWidth || image.width;
         const srcH = image.naturalHeight || image.height;
         if (!srcW || !srcH) return null;
@@ -584,7 +586,7 @@ const PrinterService = {
         const sy = box.y / k0;
         const sw = Math.min(box.w / k0, srcW - sx);
         const sh = Math.min(box.h / k0, srcH - sy);
-        const { width, height } = logoSize(sw, sh);
+        const { width, height } = logoSize(sw, sh, max);
         // drawn again from the picture itself (not the smaller working copy), so a small logo in a big picture keeps its detail
         const greyAt = (w, h) => {
             const c = whiteCanvas(w, h);
