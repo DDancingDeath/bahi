@@ -148,10 +148,11 @@ WhatsApp.
   received, From advance, Due). Every slip and shared picture ends with a small centred **"by happa"**
   (#109), in English in every receipt language.
 - **Party phone (D-123, amended 24 Dec):** under "Customer: <name>", in the same font and the header language,
-  the party's mobile number on its own line, grouped 5 + 5 ("Phone: 98765 43210", "फ़ोन: 98765 43210"), and a UPI ID
-  of an old bill (`customerUpi`) on the next line ("UPI: name@bank", "यूपीआई: …"); either only when the bill has it, so a bill
-  without one prints as before. A new bill's UPI ID is in its note (owner, 24 Dec), printed with the note when Print in bill
-  is on; an old UPI line is left out when that printed note already has it, so it never prints twice.
+  the party's mobile number on its own line, grouped 5 + 5 ("Phone: 98765 43210", "फ़ोन: 98765 43210"), and the UPI ID
+  on the next line ("UPI: name@bank", "यूपीआई: …"); either only when the bill has it, so a bill without one prints as before.
+  The UPI ID is the first one in the bill's note (owner, 24 Dec; an old bill's `customerUpi` first), printed alone on every
+  bill kind, Wholesale included, even without Print in bill (never the rest of the note); it is left out when the printed
+  note (Print in bill) already shows it, so it never prints twice.
   The number is `customerPhone` (or an old bill's `phone` / `mobile`), else the number in an old picked-contact name
   "Name - Number": then the name prints without it and the number goes on the Phone line, so it never prints twice
   (a different stored number keeps the name whole, as it tells two people apart). Free text in `customerContact` is not

@@ -34,8 +34,9 @@ While a bill is being typed:
   the phone. When you choose or type a known name and the box is empty, the number of that party's latest
   bill on this phone fills it; what you typed or picked is never replaced. Saved on the bill; the printed
   bill shows it under the name ("Phone: 98765 43210"), and the WhatsApp chat and the caption use it. A
-  UPI ID in the note is printed with the note (when Print in bill is on) and ends the WhatsApp caption
-  and text on its own line. Bills saved earlier with a UPI ID in the Phone box still print and share it
+  UPI ID in the note prints alone under the phone as "UPI: name@bank" on every bill (Wholesale too),
+  even without Print in bill (only the ID, not the rest of the note; not twice when the note is printed),
+  and ends the WhatsApp caption and text on its own line. Bills saved earlier with a UPI ID in the Phone box still print and share it
   ("UPI: name@bank"). Editing a bill, drafts and the auto-save keep the phone.
 - **Send on WhatsApp** and **Save to contacts**: two ticks on one line under the Phone box.
   **Send on WhatsApp** shows only while the box holds a 10-digit mobile number (never a UPI ID); a new
