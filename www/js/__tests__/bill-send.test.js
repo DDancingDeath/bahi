@@ -15,10 +15,12 @@ jest.mock('../services/bill-image-share.js', () => ({
 }));
 
 import { shareBillImage } from '../services/bill-image-share.js';
-import { contactNumbers, contactTickShown, newContactInput, rememberSendWhatsApp, sendMobile, sendWhatsAppDefault, whatsAppTickShown } from '../utils/bill-send.js';
+import { contactNameMap, contactNumbers, contactTickShown, newContactInput, rememberSaveContact, rememberSendWhatsApp, saveContactDefault, sendMobile, sendWhatsAppDefault, whatsAppTickShown } from '../utils/bill-send.js';
+import { partyForPhone } from '../utils/party-contact.js';
 import { lookUpNumber, resetPhoneContacts, saveToContacts } from '../services/phone-contacts.js';
 import { afterBillSaved, resetSendTicks, sendChoices, syncSendTicks } from '../ui/bill-send-ticks.js';
 import { bindPartyPhone, restorePartyPhone, setPartyPhone } from '../ui/party-phone.js';
+import { bindPartySuggest } from '../ui/party-suggest.js';
 import { billPhone } from '../utils/bill-share.js';
 import { PurchaseManager } from '../modules/purchase.js';
 import { RetailSaleManager } from '../modules/retail-sale.js';
@@ -39,7 +41,10 @@ function contactsMock({ permission = 'granted', asked = 'granted', numbers = [] 
     const plugin = {
         checkPermissions: jest.fn(async () => ({ contacts: permission })),
         requestPermissions: jest.fn(async () => { permission = asked; return { contacts: asked }; }),
-        getContacts: jest.fn(async () => ({ contacts: numbers.map((n, i) => ({ contactId: String(i), phones: [{ type: 'mobile', number: n }] })) })),
+        getContacts: jest.fn(async () => ({
+            contacts: numbers.map((n, i) => (typeof n === 'string' ? { number: n } : n))
+                .map((c, i) => ({ contactId: String(i), name: { display: c.name || null }, phones: [{ type: 'mobile', number: c.number }] }))
+        })),
         createContact: jest.fn(async () => ({ contactId: 'new' }))
     };
     window.Capacitor = { isNativePlatform: () => true, isPluginAvailable: (n) => n === 'Contacts', Plugins: { Contacts: plugin } };
@@ -57,7 +62,10 @@ const typePhone = async (id, value) => {
     await flush();
 };
 
-beforeAll(() => bindPartyPhone());
+beforeAll(() => {
+    bindPartyPhone();
+    bindPartySuggest();
+});
 
 beforeEach(() => {
     setLang('en');
@@ -67,6 +75,9 @@ beforeEach(() => {
     document.body.className = '';
     document.body.innerHTML = `<main><div id="billing" class="tab active">${BILLING}</div></main><div id="toast"></div>`;
     AppState.items = [];
+    AppState.purchaseHistory = [];
+    AppState.retailSalesHistory = [];
+    AppState.salesHistory = [];
     shareBillImage.mockClear();
     jest.spyOn(UIManager, 'showToast').mockImplementation(() => {});
 });
@@ -104,6 +115,28 @@ describe('rules', () => {
         expect(sendWhatsAppDefault()).toBe(true);
         rememberSendWhatsApp(false);
         expect(sendWhatsAppDefault()).toBe(false);
+    });
+
+    test('Save to contacts: on the first time, then the last choice on this phone', () => {
+        expect(saveContactDefault()).toBe(true);
+        rememberSaveContact(false);
+        expect(saveContactDefault()).toBe(false);
+        rememberSaveContact(true);
+        expect(saveContactDefault()).toBe(true);
+    });
+
+    test('a number\'s names: the latest loaded bill\'s party (not voided), the contact\'s name', () => {
+        const lists = [[
+            { customerName: 'Anil', customerPhone: MOBILE, timestamp: 1 },
+            { customerName: 'Anil Bhaiya Aadhat', customerPhone: MOBILE, timestamp: 5 },
+            { customerName: 'Wrong', customerPhone: MOBILE, timestamp: 9, voided: true }
+        ], [{ customerName: 'Old - 9999911111', timestamp: 2 }]];
+        expect(partyForPhone(MOBILE, lists)).toBe('Anil Bhaiya Aadhat');
+        expect(partyForPhone('9999911111', lists)).toBe('Old');
+        expect(partyForPhone('9000000000', lists)).toBe('');
+        expect(partyForPhone('r@okaxis', lists)).toBe('');
+        const map = contactNameMap([{ name: { display: 'Anil Contact' }, phones: [{ number: '+91 98765 43210' }] }, { name: { given: 'X', family: 'Y' }, phones: [{ number: '9999911111' }] }]);
+        expect([...map]).toEqual([[MOBILE, 'Anil Contact'], ['9999911111', 'X Y']]);
     });
 
     test('contact numbers are read as 10 digits; a new contact gets the name and +91 number', () => {
@@ -153,22 +186,29 @@ describe('the ticks on the form', () => {
         expect(tickLabel('customerPhoneSaveContact').hidden).toBe(true);
     });
 
-    test('a new bill starts with the last WhatsApp choice and the contacts tick off; ticking remembers', async () => {
+    test('a new bill starts with each tick\'s last choice on this phone (WhatsApp off, contacts on the first time); ticking remembers', async () => {
         contactsMock({ permission: 'prompt' });
         await typePhone('customerPhone', MOBILE);
         const wa = document.getElementById('customerPhoneSendWa');
         const contact = document.getElementById('customerPhoneSaveContact');
         expect(wa.checked).toBe(false);
+        expect(contact.checked).toBe(true);
+        expect(sendChoices('customerName')).toEqual({ mobile: MOBILE, wa: false, contact: true });
         wa.checked = true;
         wa.dispatchEvent(new Event('change', { bubbles: true }));
-        contact.checked = true;
-        expect(sendChoices('customerName')).toEqual({ mobile: MOBILE, wa: true, contact: true });
+        contact.checked = false;
+        contact.dispatchEvent(new Event('change', { bubbles: true }));
         setPartyPhone('customerPhone');
         await flush();
-        expect(contact.checked).toBe(false);
         await typePhone('customerPhone', MOBILE);
         expect(wa.checked).toBe(true);
+        expect(contact.checked).toBe(false);
         expect(sendWhatsAppDefault()).toBe(true);
+        expect(saveContactDefault()).toBe(false);
+        // Ticked again: remembered on again
+        contact.checked = true;
+        contact.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(saveContactDefault()).toBe(true);
     });
 
     test('a hidden tick is never acted on', async () => {
@@ -194,18 +234,24 @@ describe('the ticks on the form', () => {
 describe('after the save', () => {
     const choices = (o = {}) => ({ mobile: MOBILE, wa: true, contact: false, ...o });
 
-    test('a bill opened to edit starts with Send on WhatsApp off, whatever the last choice', async () => {
+    test('a bill opened to edit starts with both ticks off, whatever the last choices', async () => {
+        contactsMock({ permission: 'prompt' });
         rememberSendWhatsApp(true);
+        const wa = document.getElementById('customerPhoneSendWa');
+        const contact = document.getElementById('customerPhoneSaveContact');
         setPartyPhone('customerPhone', MOBILE, { editing: true });
         await flush();
-        expect(document.getElementById('customerPhoneSendWa').checked).toBe(false);
+        expect([wa.checked, contact.checked]).toEqual([false, false]);
+        // Another number typed on the edit: the contacts tick stays off too
+        await typePhone('customerPhone', '9999911111');
+        expect(contact.checked).toBe(false);
         setPartyPhone('customerPhone', MOBILE);
         await flush();
-        expect(document.getElementById('customerPhoneSendWa').checked).toBe(true);
+        expect([wa.checked, contact.checked]).toEqual([true, true]);
         // An unsaved edit put back (Undo, its draft, the auto-save) stays off too
         restorePartyPhone('customerName', MOBILE, { editing: true });
         await flush();
-        expect(document.getElementById('customerPhoneSendWa').checked).toBe(false);
+        expect([wa.checked, contact.checked]).toEqual([false, false]);
     });
 
     test('browser: a share long after the tap (no user activation) is not tried; a message says how to send', async () => {
@@ -338,15 +384,25 @@ describe('Save to contacts', () => {
         expect(await saveToContacts({ name: 'Ramesh', mobile: MOBILE })).toBe('created');
         expect(plugin.requestPermissions).toHaveBeenCalledTimes(1);
         expect(plugin.createContact).toHaveBeenCalledTimes(1);
-        expect(await lookUpNumber(MOBILE)).toEqual({ permission: 'granted', inContacts: true });
+        expect(await lookUpNumber(MOBILE)).toEqual({ permission: 'granted', inContacts: true, contactName: 'Ramesh' });
     });
 
-    test('refused: nothing created, a small toast, the bill still shared', async () => {
+    test('refused: nothing created, a small toast, the bill still shared; the tick goes off and stays off', async () => {
         const plugin = contactsMock({ permission: 'prompt', asked: 'denied' });
+        await typePhone('saleCustomerPhone', '9999911111');
+        const box = document.getElementById('saleCustomerPhoneSaveContact');
+        expect(box.checked).toBe(true);
         await afterBillSaved({ mobile: MOBILE, wa: true, contact: true }, BILL, 'retail');
+        expect(plugin.requestPermissions).toHaveBeenCalledTimes(1);
         expect(plugin.createContact).not.toHaveBeenCalled();
         expect(UIManager.showToast).toHaveBeenCalledWith(t('msg.bill_send.contact_denied'), 'warning');
         expect(shareBillImage).toHaveBeenCalledTimes(1);
+        expect(box.checked).toBe(false);
+        expect(saveContactDefault()).toBe(false);
+        // The next bill starts unticked, so its save asks nothing
+        setPartyPhone('saleCustomerPhone');
+        await typePhone('saleCustomerPhone', MOBILE);
+        expect(sendChoices('saleCustomerName').contact).toBe(false);
     });
 
     test('already in the contacts: skipped silently', async () => {
@@ -366,6 +422,119 @@ describe('Save to contacts', () => {
 
     test('the web has no contacts: unsupported, nothing asked', async () => {
         expect(await saveToContacts({ name: 'Ramesh', mobile: MOBILE })).toBe('unsupported');
-        expect(await lookUpNumber(MOBILE)).toEqual({ permission: '', inContacts: null });
+        expect(await lookUpNumber(MOBILE)).toEqual({ permission: '', inContacts: null, contactName: '' });
+    });
+});
+
+describe('a known number: "Use this name?"', () => {
+    const box = () => document.getElementById('customerPhoneMatch');
+    const name = () => document.getElementById('customerName');
+    const buttons = () => [...box().querySelectorAll('button')].map(b => b.textContent);
+    const known = () => {
+        AppState.purchaseHistory = [{ id: 'p0', customerName: 'Anil Bhaiya Aadhat', customerPhone: MOBILE, timestamp: 5 }];
+    };
+
+    test('a party on the bills under another name: the prompt, Use puts the bill\'s name', async () => {
+        known();
+        name().value = 'Anil';
+        await typePhone('customerPhone', MOBILE);
+        expect(box().hidden).toBe(false);
+        expect(box().textContent).toContain('98765 43210 is saved as Anil Bhaiya Aadhat. Use this name?');
+        expect(box().querySelector('strong').textContent).toBe('Anil Bhaiya Aadhat');
+        expect(buttons()).toEqual(['Use', 'Keep mine']);
+        box().querySelector('button').click();
+        expect(name().value).toBe('Anil Bhaiya Aadhat');
+        expect(box().hidden).toBe(true);
+        // Filled as a pick: the name suggestion list stays closed (typing would open it)
+        const openLists = () => [...document.querySelectorAll('.party-suggest')].filter(l => !l.hidden).length;
+        expect(openLists()).toBe(0);
+        name().value = 'Anil Bh';
+        name().dispatchEvent(new Event('input', { bubbles: true }));
+        expect(openLists()).toBe(1);
+    });
+
+    test('Keep mine: dismissed for this bill and that number', async () => {
+        known();
+        name().value = 'Anil';
+        await typePhone('customerPhone', MOBILE);
+        box().querySelectorAll('button')[1].click();
+        expect(name().value).toBe('Anil');
+        expect(box().hidden).toBe(true);
+        await typePhone('customerPhone', MOBILE);
+        expect(box().hidden).toBe(true);
+        // A new bill asks again
+        setPartyPhone('customerPhone');
+        await typePhone('customerPhone', MOBILE);
+        expect(box().hidden).toBe(false);
+    });
+
+    test('no name yet: the bill\'s name is filled in without asking; the same party asks nothing', async () => {
+        known();
+        name().value = '';
+        await typePhone('customerPhone', MOBILE);
+        expect(name().value).toBe('Anil Bhaiya Aadhat');
+        expect(box().hidden).toBe(true);
+        name().value = 'anil  bhaiya aadhat';
+        await typePhone('customerPhone', '9999911111');
+        await typePhone('customerPhone', MOBILE);
+        expect(box().hidden).toBe(true);
+    });
+
+    test('never for a UPI ID or an unknown number', async () => {
+        AppState.purchaseHistory = [{ customerName: 'Anil', customerUpi: 'anil@okaxis', timestamp: 1 }];
+        name().value = 'Ram';
+        await typePhone('customerPhone', 'anil@okaxis');
+        expect(box().hidden).toBe(true);
+        await typePhone('customerPhone', '9000000000');
+        expect(box().hidden).toBe(true);
+    });
+
+    test('a saved bill opened to edit: not for its own number, only once the phone is changed', async () => {
+        AppState.purchaseHistory = [{ customerName: 'Anil Bhaiya Aadhat', customerPhone: MOBILE, timestamp: 5 }, { customerName: 'Sita', customerPhone: '9999911111', timestamp: 6 }];
+        name().value = 'Anil';
+        setPartyPhone('customerPhone', MOBILE, { editing: true });
+        await flush();
+        expect(box().hidden).toBe(true);
+        expect(name().value).toBe('Anil');
+        await typePhone('customerPhone', '9999911111');
+        expect(box().hidden).toBe(false);
+        expect(box().textContent).toContain('Sita');
+    });
+
+    test('app with the permission: the contact\'s name; with a bill party too, the party first and the contact second', async () => {
+        contactsMock({ numbers: [{ number: '+91 98765 43210', name: 'Anil Contact' }] });
+        name().value = 'Ram';
+        await typePhone('customerPhone', MOBILE);
+        expect(box().textContent).toContain('saved as Anil Contact');
+        expect(tickLabel('customerPhoneSaveContact').hidden).toBe(true);
+        known();
+        setPartyPhone('customerPhone');
+        await typePhone('customerPhone', MOBILE);
+        const lines = [...box().querySelectorAll('p')].map(p => p.textContent);
+        expect(lines[0]).toContain('saved as Anil Bhaiya Aadhat');
+        expect(lines[1]).toContain("In the phone's contacts: Anil Contact");
+        expect(buttons()).toEqual(['Use', 'Keep mine', 'Use this']);
+        box().querySelectorAll('button')[2].click();
+        expect(name().value).toBe('Anil Contact');
+    });
+
+    test('app without the permission: the contacts are never read or asked for; bills still match', async () => {
+        const plugin = contactsMock({ permission: 'prompt', numbers: [{ number: MOBILE, name: 'Anil Contact' }] });
+        known();
+        name().value = 'Ram';
+        await typePhone('customerPhone', MOBILE);
+        expect(plugin.getContacts).not.toHaveBeenCalled();
+        expect(plugin.requestPermissions).not.toHaveBeenCalled();
+        expect(box().textContent).toContain('Anil Bhaiya Aadhat');
+        expect(box().querySelectorAll('p')).toHaveLength(1);
+    });
+
+    test('Hindi', async () => {
+        setLang('hi');
+        known();
+        name().value = 'Ram';
+        await typePhone('customerPhone', MOBILE);
+        expect(box().textContent).toContain('यह नंबर 98765 43210, Anil Bhaiya Aadhat नाम से सेव है। यही नाम लें?');
+        expect(buttons()).toEqual(['यही लें', 'मेरा रखें']);
     });
 });

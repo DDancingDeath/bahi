@@ -9,12 +9,12 @@
  * @module services/phone-contacts
  */
 
-import { contactNumbers, newContactInput } from '../utils/bill-send.js';
+import { contactNameMap, newContactInput } from '../utils/bill-send.js';
 
 /** How long the list of numbers read from the contacts is reused. */
 const NUMBERS_TTL_MS = 60 * 1000;
 
-/** @type {{at: number, numbers: Promise<Set<string>>}|null} */
+/** @type {{at: number, numbers: Promise<Map<string, string>>}|null} */
 let cache = null;
 
 /** Test hook. */
@@ -43,12 +43,12 @@ export async function contactsPermission(plugin) {
     }
 }
 
-/** @param {any} plugin @returns {Promise<Set<string>>} */
+/** @param {any} plugin @returns {Promise<Map<string, string>>} number → contact name */
 function numbers(plugin) {
     const now = Date.now();
     if (!cache || now - cache.at > NUMBERS_TTL_MS) {
-        const p = Promise.resolve(plugin.getContacts({ projection: { phones: true } }))
-            .then(res => contactNumbers(res?.contacts || []));
+        const p = Promise.resolve(plugin.getContacts({ projection: { name: true, phones: true } }))
+            .then(res => contactNameMap(res?.contacts || []));
         cache = { at: now, numbers: p };
         p.catch(() => { if (cache?.numbers === p) cache = null; });
     }
@@ -60,17 +60,19 @@ function numbers(plugin) {
  * granted; null when it isn't (or the lookup failed), so the tick shows.
  * @param {string} mobile 10 digits
  * @param {any} [win]
- * @returns {Promise<{permission: string, inContacts: boolean|null}>}
+ * @returns {Promise<{permission: string, inContacts: boolean|null, contactName: string}>} contactName: the
+ *   contact's name when the number is there ('' otherwise)
  */
 export async function lookUpNumber(mobile, win = globalThis) {
     const plugin = contactsPlugin(win);
-    if (!plugin) return { permission: '', inContacts: null };
+    if (!plugin) return { permission: '', inContacts: null, contactName: '' };
     const permission = await contactsPermission(plugin);
-    if (permission !== 'granted') return { permission, inContacts: null };
+    if (permission !== 'granted') return { permission, inContacts: null, contactName: '' };
     try {
-        return { permission, inContacts: (await numbers(plugin)).has(mobile) };
+        const known = await numbers(plugin);
+        return { permission, inContacts: known.has(mobile), contactName: known.get(mobile) || '' };
     } catch {
-        return { permission, inContacts: null };
+        return { permission, inContacts: null, contactName: '' };
     }
 }
 
@@ -92,7 +94,7 @@ export async function saveToContacts({ name, mobile }, win = globalThis) {
         if ((await numbers(plugin)).has(mobile)) return 'exists';
         await plugin.createContact(newContactInput(name, mobile));
         const known = await numbers(plugin).catch(() => null);
-        known?.add(mobile);
+        known?.set(mobile, String(name || '').trim());
         return 'created';
     } catch (err) {
         cache = null;

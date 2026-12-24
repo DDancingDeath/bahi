@@ -11,7 +11,7 @@
  */
 
 import { normalisePhone } from './contact-picker.js';
-import { nameWithoutPhone, sameParty } from './parties.js';
+import { nameWithoutPhone, partyNameSpelling, sameParty } from './parties.js';
 import { billDateOf } from './history-filters.js';
 
 /** Each bill form's name field → its Phone field (D-123). */
@@ -147,4 +147,25 @@ export function lastPartyContact(name, lists) {
         if (at > bestAt) { best = contact; bestAt = at; }
     }));
     return seen.size === 1 ? best : '';
+}
+
+/**
+ * The party a mobile number belongs to on the loaded bills (D-126): the name of the latest bill whose
+ * phone (or old "Name - Number" name) is that number, without the number, as the bill spells it; ''
+ * when no loaded bill has it. No reads.
+ * @param {string} mobile 10 digits
+ * @param {Array<Array<*>|null|undefined>} lists bill lists (purchases, retail, wholesale)
+ * @returns {string}
+ */
+export function partyForPhone(mobile, lists) {
+    if (!/^\d{10}$/.test(String(mobile || ''))) return '';
+    let best = '';
+    let bestAt = -Infinity;
+    (lists || []).forEach(list => (Array.isArray(list) ? list : []).forEach(bill => {
+        if (!bill || bill.voided || billContact(bill) !== mobile) return;
+        const name = nameWithoutPhone(partyNameSpelling(bill.customerName)).trim();
+        const at = billDateOf(bill)?.getTime() ?? 0;
+        if (name && at > bestAt) { best = name; bestAt = at; }
+    }));
+    return best;
 }
