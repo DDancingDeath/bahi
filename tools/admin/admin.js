@@ -6,6 +6,7 @@
  *   TASK=min-app-version  settings/app.minAppVersion = MIN_APP_VERSION (merged into the doc; D-116)
  *   TASK=merge-parties    Dues › Merge into… (D-119) for the pairs in lib.MERGE_PAIRS, as the app does it
  *   TASK=logo-check       read-only: the shop logo in settings/app.receipt
+ *   TASK=ai-diagnostics   read-only: why photo of weights / Ask calls to Gemini fail (logs, metrics, limits, App Check)
  *
  * Env: SA_JSON (service-account JSON), PROJECT (must match it), DRY_RUN ('false' to write; anything else is a dry
  * run), MERGE_INTO (merge-parties, real run: the names that must stay, comma-separated, as the dry run chose them).
@@ -30,9 +31,11 @@ import {
     ADMIN_NAME, ADMIN_UID, BILL_COLLECTIONS, MERGE_PAIRS, MIN_APP_VERSION, auditEntry, chooseDirection, gateTable,
     logoReport, maskName, mergeItems, namePrefixes, noticeList, partySummary, renameWrites
 } from './lib.js';
+import { aiDiagnostics } from './ai-diagnostics.js';
 
 const PROJECTS = ['bahi-happa', 'bahi-happa-dev'];
-const TASKS = ['min-app-version', 'merge-parties', 'logo-check'];
+const TASKS = ['min-app-version', 'merge-parties', 'logo-check', 'ai-diagnostics'];
+const READ_ONLY = ['logo-check', 'ai-diagnostics'];
 
 let reads = 0;
 const log = (...a) => console.log(...a);
@@ -305,9 +308,10 @@ async function main() {
     const dry = process.env.DRY_RUN !== 'false';
     if (!TASKS.includes(task)) fail(`TASK must be one of ${TASKS.join(', ')}`);
     const db = connect(project);
-    log(`Task ${task} on ${project} — ${dry && task !== 'logo-check' ? 'DRY RUN' : task === 'logo-check' ? 'read-only' : 'REAL RUN'}`);
+    log(`Task ${task} on ${project} — ${READ_ONLY.includes(task) ? 'read-only' : dry ? 'DRY RUN' : 'REAL RUN'}`);
     if (task === 'min-app-version') await minAppVersion(db, dry);
     else if (task === 'merge-parties') await mergeParties(db, project, dry);
+    else if (task === 'ai-diagnostics') reads += await aiDiagnostics(db, project, { days: Math.min(42, Math.max(1, Math.round(Number(process.env.DAYS) || 7))) });
     else await logoCheck(db);
     log(`Firestore reads: about ${reads}.`);
 }

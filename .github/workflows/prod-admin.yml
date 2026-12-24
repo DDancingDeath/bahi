@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: 'min-app-version (settings/app.minAppVersion), merge-parties (Dues › Merge into… for the listed pairs), logo-check (read-only)'
+        description: 'min-app-version (settings/app.minAppVersion), merge-parties (Dues › Merge into… for the listed pairs), logo-check (read-only), ai-diagnostics (read-only: why photo / Ask calls to Gemini fail)'
         type: choice
-        options: [min-app-version, merge-parties, logo-check]
+        options: [min-app-version, merge-parties, logo-check, ai-diagnostics]
       project:
         description: 'Firebase project'
         type: choice
@@ -25,6 +25,11 @@ on:
         type: string
         required: false
         default: ''
+      days:
+        description: 'ai-diagnostics: how many days back (IST, today included)'
+        type: string
+        required: false
+        default: '7'
 
 permissions:
   contents: read
@@ -58,5 +63,6 @@ jobs:
           PROJECT: ${{ inputs.project }}
           DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
           MERGE_INTO: ${{ inputs.merge_into }}
+          DAYS: ${{ inputs.days }}
           TZ: Asia/Kolkata
         run: node tools/admin/admin.js
