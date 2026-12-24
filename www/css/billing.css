@@ -720,6 +720,33 @@ label {
   font-size: var(--fs-sm);
 }
 
+/* D-126: "{phone} is saved as {name}. Use this name?" under the Phone field: compact, never a modal */
+.bill-phone-match {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.bill-phone-match[hidden] {
+  display: none;
+}
+
+.bill-phone-match p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  margin: 0;
+}
+
+.bill-phone-match p > span {
+  flex: 1 1 100%;
+}
+
+.bill-phone-match strong {
+  color: var(--ink);
+}
+
 /* D-126: Send on WhatsApp | Save to contacts, one line under the Phone field (wraps only when narrow) */
 .bill-send-ticks {
   display: flex;

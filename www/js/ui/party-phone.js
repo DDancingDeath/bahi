@@ -44,9 +44,9 @@ export function setPartyPhone(phoneId, value = '', opts = {}) {
     if (!input) return;
     input.value = String(value ?? '');
     delete input.dataset.auto;
-    syncPhoneHint(input);
-    // A new or reopened bill: the D-126 ticks start again
+    // A new or reopened bill: the D-126 ticks start again (first, so an edit is known as one)
     resetSendTicks(phoneId, opts).catch(() => {});
+    syncPhoneHint(input);
 }
 
 /**

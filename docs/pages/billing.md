@@ -41,9 +41,19 @@ While a bill is being typed:
   or a save that failed; a bill saved on this phone only (offline) is sent too. **Save to contacts**
   (Android app only, for roles with Phone contacts on) shows for a mobile number that isn't in the phone's
   contacts; without the Contacts permission the app can't look, so it shows, and the phone asks for the
-  permission only when you save with it ticked. It starts off on every bill. Ticked, the save adds the
-  bill's name and the number to the phone's contacts (skipped if the number is there by then); if that
-  fails or the permission is refused, a short message says so and the bill stays saved.
+  permission only when you save with it ticked. A new bill starts with the last choice made on this
+  phone (on the first time); a bill opened to edit starts with it off. Ticked, the save adds the bill's
+  name and the number to the phone's contacts (skipped if the number is there by then); if that fails,
+  a short message says so and the bill stays saved. If you refuse the permission, the tick turns off and
+  stays off on this phone, so later saves don't ask again until you tick it.
+- **A number already known**: when the Phone box gets a mobile number (typed or filled in) that a
+  party on this phone's bills, or a phone contact (Android app, only when the Contacts permission is
+  already on), has under another name, a short line under the box asks "98765 43210 is saved as Anil
+  Bhaiya Aadhat. Use this name?" with **Use** and **Keep mine**. **Use** puts that name in the name box
+  (the name on the bills first, so Dues keeps one person; the contact's name, when it is another one,
+  is offered on a second line); **Keep mine** hides it for this bill. With no name typed yet, the
+  known name is filled in without asking. Never for a UPI ID, and not on a bill opened to edit unless
+  its phone is changed. Nothing stops the save.
 - **Line amount** (BF-LINE) = kg × rate, rounded to the rupee.
 - **Bill total** (BF-TOTAL) = the sum of the lines.
 - **Labour** (BF-LAB) = labour rate × heavy packets (above 30 kg by default),

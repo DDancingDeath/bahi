@@ -5,17 +5,20 @@
  * with this phone's last choice; after a save (and its printing) the saved bill's picture goes to that
  * number's WhatsApp chat (the person still taps Send there). Save to contacts shows in the Android app
  * for a number not in the phone's contacts (looked up only when the permission is already granted),
- * starts off, and puts the party's name and number in the contacts after the save. Neither ever runs
- * for a draft or a save that failed, and neither stops a save.
+ * starts with this phone's last choice (first time on), and puts the party's name and number in the
+ * contacts after the save. Neither ever runs for a draft or a save that failed, and neither stops a save.
+ * A number already known (a party on the loaded bills, or a phone contact when the permission is
+ * granted) under another name offers "Use this name?" under the Phone field; with no name typed yet,
+ * that name is filled in.
  * @module ui/bill-send-ticks
  */
 
 import { AppState } from '../utils/state.js';
 import { t } from '../i18n/index.js';
 import { UIManager } from './ui-manager.js';
-import { PHONE_FIELD_OF } from '../utils/party-contact.js';
-import { nameWithoutPhone } from '../utils/parties.js';
-import { contactTickShown, rememberSendWhatsApp, sendMobile, sendWhatsAppDefault } from '../utils/bill-send.js';
+import { PHONE_FIELD_OF, partyForPhone } from '../utils/party-contact.js';
+import { nameWithoutPhone, sameParty } from '../utils/parties.js';
+import { contactTickShown, rememberSaveContact, rememberSendWhatsApp, saveContactDefault, sendMobile, sendWhatsAppDefault } from '../utils/bill-send.js';
 import { buildBillShareText, buildReprintPayload, reprintType } from '../utils/bill-share.js';
 import { contactsPlugin, lookUpNumber, saveToContacts } from '../services/phone-contacts.js';
 import { shareBillImage } from '../services/bill-image-share.js';
@@ -24,6 +27,8 @@ import { partyPhoneText } from './party-phone.js';
 /** @typedef {{mobile: string, wa: boolean, contact: boolean}} SendChoices */
 
 const PHONE_IDS = new Set(Object.values(PHONE_FIELD_OF));
+/** Phone field → its name field. */
+const NAME_OF = Object.freeze(Object.fromEntries(Object.entries(PHONE_FIELD_OF).map(([name, phone]) => [phone, name])));
 const byId = (/** @type {string} */ id) => /** @type {HTMLInputElement|null} */ (document.getElementById(id));
 const noContactsPerm = () => !!document.body?.classList.contains('no-perm-contacts');
 
@@ -57,10 +62,11 @@ export async function syncSendTicks(input) {
     const { row, wa, contact } = parts(input.id);
     if (!row) return;
     const mobile = sendMobile(input.value);
+    const changed = row.dataset.mobile !== mobile;
     showTick(wa, !!mobile);
-    if (contact && row.dataset.mobile !== mobile) {
-        // Another number: the contacts tick starts off again, hidden until known
-        contact.checked = false;
+    if (contact && changed) {
+        // Another number: the contacts tick starts from this phone's last choice (off on an edit), hidden until known
+        contact.checked = row.dataset.editing !== '1' && saveContactDefault();
         showTick(contact, false);
     }
     row.dataset.mobile = mobile;
@@ -70,19 +76,111 @@ export async function syncSendTicks(input) {
     if (!mobile || !native || noContactsPerm()) {
         showTick(contact, false);
         syncRow(row);
+        renderNameMatch(input, mobile, '', changed);
         return;
     }
     const found = await lookUpNumber(mobile, window);
     if (sendMobile(input.value) !== mobile) return;
     showTick(contact, contactTickShown({ mobile, native, ...found }));
-    if (contact.closest('label')?.hidden) contact.checked = false;
     syncRow(row);
+    renderNameMatch(input, mobile, found.contactName || '', changed);
+}
+
+/**
+ * The names a known number goes by, best first: the party on the loaded bills (so Dues stays one
+ * person), then the phone contact's name when it is another one.
+ * @param {string} mobile
+ * @param {string} contactName
+ * @returns {string[]}
+ */
+function knownNames(mobile, contactName) {
+    const state = /** @type {any} */ (AppState);
+    const party = partyForPhone(mobile, [state.purchaseHistory, state.retailSalesHistory, state.salesHistory]);
+    const names = party ? [party] : [];
+    if (contactName && !names.some(n => sameParty(n, contactName))) names.push(contactName);
+    return names;
+}
+
+/** @param {HTMLInputElement} nameEl @param {string} name */
+function putName(nameEl, name) {
+    nameEl.value = name;
+    nameEl.dispatchEvent(new Event('input', { bubbles: true }));
+    nameEl.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/** @param {string} cls @param {string} label @param {() => void} onClick */
+function matchButton(cls, label, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `btn btn-sm ${cls}`;
+    b.textContent = label;
+    b.addEventListener('click', onClick);
+    return b;
+}
+
+/** A sentence with one name in bold: the catalogue text around {name}. @param {string} key @param {Object} params @param {string} name */
+function sentenceWithName(key, params, name) {
+    const mark = '\u0001';
+    const [before, after = ''] = t(key, { ...params, name: mark }).split(mark);
+    const p = document.createElement('span');
+    const b = document.createElement('strong');
+    b.textContent = name;
+    p.append(before, b, after);
+    return p;
+}
+
+/**
+ * "Use this name?" under the Phone field (D-126): the number is a known party or contact under another
+ * name than the one on the form. With no name typed yet and the number just entered, the known name
+ * is filled in without asking. Never for a UPI ID, after "Keep mine" for that number on this bill, or
+ * on a saved bill opened to edit until its phone is changed.
+ * @param {HTMLInputElement} input the Phone field
+ * @param {string} mobile '' when the field holds no mobile number
+ * @param {string} contactName the phone contact's name for the number ('' when unknown)
+ * @param {boolean} changed the number was just entered or changed
+ */
+export function renderNameMatch(input, mobile, contactName, changed) {
+    const box = document.getElementById(`${input.id}Match`);
+    const row = parts(input.id).row;
+    const nameEl = byId(NAME_OF[input.id] || '');
+    if (!box || !row || !nameEl) return;
+    const hide = () => { box.hidden = true; box.replaceChildren(); };
+    if (!mobile || row.dataset.matchKept === mobile) return hide();
+    if (row.dataset.editing === '1' && row.dataset.editMobile === mobile) return hide();
+    const names = knownNames(mobile, contactName);
+    const typed = nameEl.value.trim();
+    if (!names.length || (typed && sameParty(names[0], typed))) return hide();
+    if (!typed) {
+        if (changed) putName(nameEl, names[0]);
+        return hide();
+    }
+    const others = names.filter(n => !sameParty(n, typed));
+    const use = (/** @type {string} */ name) => () => {
+        row.dataset.matchKept = mobile;
+        hide();
+        putName(nameEl, name);
+    };
+    const phoneText = `${mobile.slice(0, 5)} ${mobile.slice(5)}`;
+    const first = document.createElement('p');
+    first.append(sentenceWithName('ui.billing.phone_match', { phone: phoneText }, others[0]),
+        matchButton('btn-tonal', t('ui.billing.phone_match_use'), use(others[0])),
+        matchButton('btn-ghost', t('ui.billing.phone_match_keep'), () => { row.dataset.matchKept = mobile; hide(); }));
+    const lines = [first];
+    if (others[1]) {
+        const second = document.createElement('p');
+        second.append(sentenceWithName('ui.billing.phone_match_contact', {}, others[1]),
+            matchButton('btn-ghost', t('ui.billing.phone_match_use_contact'), use(others[1])));
+        lines.push(second);
+    }
+    box.dataset.mobile = mobile;
+    box.replaceChildren(...lines);
+    box.hidden = false;
 }
 
 /**
  * A new or reopened bill on the form: Send on WhatsApp back to this phone's last choice (off for a saved
- * bill opened to edit: fixing a bill doesn't send it again unless ticked), Save to contacts off, both
- * shown for the field's value.
+ * bill opened to edit: fixing a bill doesn't send it again unless ticked), Save to contacts the same way
+ * (first time on), both shown for the field's value.
  * @param {string} phoneId
  * @param {{editing?: boolean}} [opts]
  * @returns {Promise<void>}
@@ -90,8 +188,13 @@ export async function syncSendTicks(input) {
 export function resetSendTicks(phoneId, { editing = false } = {}) {
     const { row, wa, contact } = parts(phoneId);
     if (wa) wa.checked = !editing && sendWhatsAppDefault();
-    if (contact) contact.checked = false;
-    if (row) delete row.dataset.mobile;
+    if (contact) contact.checked = !editing && saveContactDefault();
+    if (row) {
+        delete row.dataset.mobile;
+        delete row.dataset.matchKept;
+        row.dataset.editing = editing ? '1' : '';
+        row.dataset.editMobile = editing ? sendMobile(byId(phoneId)?.value) : '';
+    }
     return syncSendTicks(byId(phoneId));
 }
 
@@ -156,6 +259,11 @@ async function sendAfterSave(choices, bill, kind) {
             const name = nameWithoutPhone(String(bill.customerName || '')).trim();
             const result = name ? await saveToContacts({ name, mobile }, window) : 'error';
             const toast = CONTACT_TOAST[/** @type {keyof typeof CONTACT_TOAST} */ (result)];
+            if (result === 'denied') {
+                // Refused: off from now on on this phone, so the next saves don't ask again until ticked
+                rememberSaveContact(false);
+                document.querySelectorAll('[data-save-contact]').forEach(b => { /** @type {HTMLInputElement} */ (b).checked = false; });
+            }
             if (!name) UIManager.showToast(t('msg.bill_send.contact_no_name'), 'warning');
             else if (toast) UIManager.showToast(t(toast[0]), toast[1]);
         }
@@ -174,12 +282,18 @@ async function sendAfterSave(choices, bill, kind) {
 
 let bound = false;
 
-/** Once: the WhatsApp tick's choice is remembered on this phone. */
+/** Once: both ticks' choices are remembered on this phone. */
 export function bindSendTicks() {
     if (bound || typeof document === 'undefined') return;
     bound = true;
     document.addEventListener('change', (e) => {
         const el = /** @type {HTMLInputElement} */ (e.target);
         if (el?.matches?.('[data-send-wa]')) rememberSendWhatsApp(el.checked);
+        else if (el?.matches?.('[data-save-contact]')) rememberSaveContact(el.checked);
+        else if (el?.id && PHONE_FIELD_OF[el.id]) {
+            // Another name typed: the "Use this name?" line follows it
+            const phone = byId(PHONE_FIELD_OF[el.id]);
+            if (phone) syncSendTicks(phone).catch(() => {});
+        }
     });
 }

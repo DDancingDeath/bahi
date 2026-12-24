@@ -13,6 +13,8 @@ import { safeSetItem } from './storage-full.js';
 
 /** This phone's last "Send on WhatsApp" choice ('1' / '0'). */
 export const SEND_WA_KEY = 'bahi.sendWhatsApp';
+/** This phone's last "Save to contacts" choice ('1' / '0'); none yet reads as on (owner, 24 Dec). */
+export const SAVE_CONTACT_KEY = 'bahi.saveContact';
 
 /**
  * The mobile number the Phone field holds (10 digits), '' for a UPI ID, an empty field or other text.
@@ -50,6 +52,16 @@ export function rememberSendWhatsApp(on, store) {
     safeSetItem(SEND_WA_KEY, on ? '1' : '0', store);
 }
 
+/** @param {Storage} [store] @returns {boolean} the contacts tick of a new bill: this phone's last choice, first time on */
+export function saveContactDefault(store) {
+    try { return (store || localStorage).getItem(SAVE_CONTACT_KEY) !== '0'; } catch { return true; }
+}
+
+/** @param {boolean} on @param {Storage} [store] */
+export function rememberSaveContact(on, store) {
+    safeSetItem(SAVE_CONTACT_KEY, on ? '1' : '0', store);
+}
+
 /**
  * The 10-digit mobile numbers of the phone's contacts (the plugin's `getContacts` with phones).
  * @param {Array<{phones?: Array<{number?: string|null}>|null}>} contacts
@@ -61,6 +73,25 @@ export function contactNumbers(contacts) {
         for (const p of c?.phones || []) {
             const n = normalisePhone(p?.number);
             if (/^\d{10}$/.test(n)) out.add(n);
+        }
+    }
+    return out;
+}
+
+/**
+ * Each 10-digit mobile number of the phone's contacts with that contact's name (the first contact
+ * found for a number), for "Use this name?" (D-126).
+ * @param {Array<{name?: {display?: string|null, given?: string|null, family?: string|null}|null, phones?: Array<{number?: string|null}>|null}>} contacts
+ * @returns {Map<string, string>}
+ */
+export function contactNameMap(contacts) {
+    const out = new Map();
+    for (const c of contacts || []) {
+        const n = c?.name || {};
+        const name = String(n.display || [n.given, n.family].filter(Boolean).join(' ') || '').trim();
+        for (const p of c?.phones || []) {
+            const num = normalisePhone(p?.number);
+            if (/^\d{10}$/.test(num) && !out.has(num)) out.set(num, name);
         }
     }
     return out;
