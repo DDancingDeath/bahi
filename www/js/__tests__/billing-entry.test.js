@@ -262,8 +262,9 @@ describe('one field style, and Billing\'s look on Wholesale (NEW-04, NEW-10)', (
 
     test('Wholesale reuses Billing\'s payment rows and action bar', () => {
         document.body.innerHTML = `<main>${BILLING}${tpl('wholesale-sales.html')}</main>`;
+        // Retail's Labour row (D-130) is above the payment and not on Wholesale
         const shape = (root) => ({
-            pay: [...root.querySelectorAll('.bill-totals > .pay-line')].map(l => `${l.className}: ${[...l.children].map(c => c.className).join(' | ')}`),
+            pay: [...root.querySelectorAll('.bill-totals > .bill-pay-title ~ .pay-line')].map(l => `${l.className}: ${[...l.children].map(c => c.className).join(' | ')}`),
             bar: [...root.querySelector('.bill-actions').children].map(c => c.className)
         });
         expect(shape($('salesEntrySection'))).toEqual(shape($('saleSection')));

@@ -71,6 +71,11 @@ While a bill is being typed:
 - **Bill total** (BF-TOTAL) = the sum of the lines.
 - **Labour** (BF-LAB) = labour rate × heavy packets (above 30 kg by default),
   unless typed by hand. **Payable** (BF-PAYABLE) = bill total − labour.
+- **Labour on a retail sale** (BF-SALE-LAB): type the amount in **Labour**; it is 0 on every new bill and nothing is
+  worked out for you. It is **added** to what the customer pays: **Total receivable** (BF-RECEIVABLE) = the lines + labour, so
+  10 kg × ₹30 with ₹20 labour is ₹320. The printed bill, WhatsApp and History show a Labour line only when there is some. It counts
+  in your sales, dues, money received and profit, never in an item's rate, sales or stock, and not in Today's Labour card
+  (that is purchases). Paying the workers is still a Labour expense. Wholesale has no Labour box.
 - **Cash / Online / Due** (BF-SPLIT): must add up to the payable (purchase) or
   total (sale) within ₹1, or the bill is not saved. A difference under ₹5 (BF-IGNORE, Settings › Billing tools)
   is let through silently: the bill saves and prints, and the due stays as typed. Ticking a row's box puts what the
@@ -146,7 +151,7 @@ While a bill is being typed:
   one decimal (45.0, 23.5) right-aligned in tabular figures, a small × on each; the total is at one decimal too.
 - **Each line once**: a line's bag / packet weights are one small line under the item ("3 packets:
   52.5 · 48.0 · 50.5"); tap the line to change it. Cash, Online, "Total paid / received" and Due
-  always show, each with a tick box; Retail's "Sale total" (always the same as Total receivable) is not shown.
+  always show, each with a tick box; Retail's "Sale total" (the lines alone) shows only when labour is added.
   Labour reads "7 bags × ₹6 = ₹42" once; tapping it opens the amount box, with the rule ("bags over 30 kg") behind
   an ⓘ (the bill and the slip keep "6 × 7"). Only lines already added to the bill count.
 - **Rate far from usual**: one short amber line "⚠️ ₹25 · usual ₹55"; the full sentence is behind its ⓘ.

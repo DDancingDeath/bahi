@@ -351,6 +351,7 @@
           "rate": "",
           "customerName": "",
           "customerContact": "",
+          "laborCharges": 0,
           "comments": "",
           "printComments": false,
           "saleTotal": 0

@@ -53,7 +53,8 @@ export function toMoney(v) {
 
 /**
  * Labour deducted on a purchase bill (T-LAB-1, M7): `laborCharges`, older bills
- * `labour`; 0 when Labour was unticked. The only reader of a bill's labour.
+ * `labour`; 0 when Labour was unticked. The only reader of the stored labour field;
+ * a sale's labour is read with saleLabour().
  * @param {Bill|null|undefined} bill
  * @returns {number}
  */
@@ -332,18 +333,34 @@ export const UNKNOWN_AMOUNT = '—';
 
 /**
  * BILL-LINES: what a bill's lines come to before labour ("Total" on the slip, the
- * WhatsApp text and a purchase's bill details). Purchases: `billTotal`, else
- * BILL-TOTAL + labour; sales: the first present of `billTotal`, `saleTotal`, `total`,
- * else BILL-TOTAL. A present 0 counts.
+ * WhatsApp text and the bill details). Purchases: `billTotal`, else
+ * BILL-TOTAL + labour; sales: BILL-TOTAL − labour when labour was added (SALE-LAB), else the
+ * first present of `billTotal`, `saleTotal`, `total`, else BILL-TOTAL. A present 0 counts.
  * @param {Bill|null|undefined} bill
  * @param {boolean} isPurchase
  * @returns {number}
  */
 export function billLineTotal(bill, isPurchase) {
     if (!bill) return 0;
+    const added = isPurchase ? 0 : saleLabour(bill);
+    if (added > 0) return round2(billTotal(bill) - added);
     const saved = isPurchase ? firstPresent(bill.billTotal) : firstPresent(bill.billTotal, bill.saleTotal, bill.total);
     if (saved !== null) return round2(saved);
     return isPurchase ? round2(billTotal(bill) + billLabour(bill)) : billTotal(bill);
+}
+
+/**
+ * SALE-LAB (D-130): labour added on a retail sale for the customer: its stored `laborCharges`, part of
+ * BILL-TOTAL (total = lines + labour; a purchase's labour is deducted instead). 0 when the total does not
+ * hold it, i.e. an app version from before D-130 edited the bill and saved the lines' sum as its total.
+ * @param {Bill|null|undefined} bill
+ * @returns {number}
+ */
+export function saleLabour(bill) {
+    const labour = billLabour(bill);
+    if (!bill || !(labour > 0)) return 0;
+    const lines = sumMoney(/** @type {any[]} */ (bill.items), (/** @type {BillLine} */ l) => readLineItem(l).total);
+    return round2(billTotal(bill) - lines - labour) >= -0.5 ? labour : 0;
 }
 
 /**

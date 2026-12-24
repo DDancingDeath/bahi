@@ -340,7 +340,7 @@ describe('sales, parties and months (ASK-6, ASK-5)', () => {
         expect(byItem[1].rows.at(-1)).toEqual(['Total', '', '', 115, 38.35, 4410]);
         const monthly = reportSheets(ask(R('sale', '', 'all', 'month')).report, { lang: 'hi', stamp: [] });
         expect(monthly.map(s => s.name)).toEqual(['सार', formatMonth(new Date(2026, 9, 1), { lang: 'hi' }), formatMonth(new Date(2026, 10, 1), { lang: 'hi' })]);
-        expect(monthly[0].rows[2]).toEqual(['महीना', 'बिल', 'वज़न (kg)', 'औसत भाव (₹/kg)', 'रकम (₹)', 'छूट, राउंडिंग (₹)', 'बिलों का कुल (₹)']);
+        expect(monthly[0].rows[2]).toEqual(['महीना', 'बिल', 'वज़न (kg)', 'औसत भाव (₹/kg)', 'रकम (₹)', 'मज़दूरी, छूट, राउंडिंग (₹)', 'बिलों का कुल (₹)']);
         // 10 + 2 + 5 + 3 + 100 kg for ₹5,180 of lines; R1's ₹5 discount: the bills' own ₹5,175
         expect(monthly[0].rows.at(-1)).toEqual(['सभी महीने', 4, 120, 43.17, 5180, -5, 5175]);
         expect(monthly[2].rows[1]).toEqual(['बिल नं.', 'तारीख', 'बिल का प्रकार', 'माल', 'पार्टी', 'वज़न (kg)', 'भाव (₹/kg)', 'रकम (₹)']);

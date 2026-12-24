@@ -18,7 +18,7 @@ import { pickWholeBill, hasWholeBillValues, mergeWholeBill, voiceLineAmount, voi
 import { createVoiceUndo, planUndo, fieldChanges } from '../utils/voice-undo.js';
 import { entriesFromNames, rankPartyMatches } from '../utils/party-match.js';
 import { partyEntriesFor, fillPartyName, dueText } from '../ui/party-suggest.js';
-import { computeRetailTotals, restInDue } from '../utils/calc/billing.js';
+import { restInDue } from '../utils/calc/billing.js';
 import { billDayRange } from '../utils/bill-date.js';
 import { billDateWho, canChangeBillDate, renderBillDateLine } from '../ui/bill-date-input.js';
 import { addLocalDays, formatDate, toLocalISODate } from '../utils/dates.js';
@@ -75,7 +75,7 @@ const FIELDS = {
         lines: () => RetailSaleManager.getSaleItems() || [],
         removeLine: (i) => RetailSaleManager.removeSaleItem(i),
         lineCount: () => (RetailSaleManager.getSaleItems() || []).length,
-        total: () => computeRetailTotals(RetailSaleManager.getSaleItems() || []).total,
+        total: () => RetailSaleManager.computeTotals().total,
         split: () => RetailSaleManager.readPaymentSplit(),
         payChanged: () => RetailSaleManager.updateSalePaymentTotal(),
         restToDue: () => RetailSaleManager.putRestInDue(),

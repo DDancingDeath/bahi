@@ -224,9 +224,22 @@ describe('check sheet: the whole page, only on Fill bill', () => {
         window.webkitSpeechRecognition = fakeWebSpeech(['Ramesh ko, pura cash, labour 20']);
         const modal = sheet(true);
         await VoiceBilling.listenOnce('sale', 'web');
-        expect(modal.mock.calls[0][0]).toContain('Labour is only on purchase bills');
+        expect(modal.mock.calls[0][0]).toContain('Voice fills labour only on purchase bills');
         expect(val('saleCustomerName')).toBe('Ramesh');
         expect(fillAll).toHaveBeenCalledWith('cash');
+    });
+
+    test.each([
+        ['cash', 'online 100, baaki cash', { saleOnlinePayment: '100', saleCashPayment: '220' }],
+        ['online', 'cash 200, baaki online', { saleCashPayment: '200', saleOnlinePayment: '120' }]
+    ])('Retail sale with ₹20 labour (D-130): "baaki %s" is the rest of ₹320, labour included', async (_leg, said, boxes) => {
+        $('saleSection').insertAdjacentHTML('beforeend', '<input id="saleLabour" value="20">');
+        RetailSaleManager.setSaleItems([{ itemId: 'r', name: 'Rice', qty: 10, rate: 30, total: 300, packets: 1, weights: [10] }]);
+        window.webkitSpeechRecognition = fakeWebSpeech([said]);
+        sheet(true);
+        await VoiceBilling.listenOnce('sale', 'web');
+        expect(Object.fromEntries(Object.keys(boxes).map(id => [id, val(id)]))).toEqual(boxes);
+        RetailSaleManager.setSaleItems([]);
     });
 });
 

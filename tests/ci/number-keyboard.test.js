@@ -20,7 +20,7 @@ const KNOWN = {
     billRate: 'decimal', newWeight: 'decimal', manualLaborCharges: 'decimal',
     onlinePayment: 'decimal', cashPayment: 'decimal', dueAmount: 'decimal',
     saleRate: 'decimal', saleWeight: 'decimal',
-    saleOnlinePayment: 'decimal', saleCashPayment: 'decimal', saleDueAmount: 'decimal',
+    saleOnlinePayment: 'decimal', saleCashPayment: 'decimal', saleDueAmount: 'decimal', saleLabour: 'decimal',
     // Wholesale
     sellRate: 'decimal', sellQuantity: 'decimal', salesExpensesAmount: 'decimal',
     wholesaleOnlinePayment: 'decimal', wholesaleCashPayment: 'decimal', wholesaleDueAmount: 'decimal',

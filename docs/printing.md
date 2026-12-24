@@ -144,7 +144,7 @@ taps Send in WhatsApp.
   58 mm slip (Item 2, Rate 100, Qty 190, Total 320 of 384 dots), figures left-aligned under their
   headers; a column moves left only as far as its widest cell needs to stay on the paper and 10 dots
   clear of the next. The labels are the old slip's: वस्तु · दर(₹) · मात्रा(kg) · कुल(₹), then
-  "कुल:" (the lines before labour), "मजदूरी:" with the working as rate × bags ("6 × 36"), the bold
+  "कुल:" (the lines before labour), "मजदूरी:" (also on a retail sale with labour added, D-130: the amount alone) with the working as rate × bags ("6 × 36"), the bold
   "कुल:" payable, then the payment lines (English: Total, Labour, Total, then Cash, Online, Total paid / Total
   received, From advance, Due). Every slip and shared picture ends with a small centred **"by happa"**
   (#109), in English in every receipt language.
