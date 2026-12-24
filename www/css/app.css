@@ -5593,8 +5593,8 @@ label {
 /* Voice billing (#81): shown only when switched on in Settings; the mic (also the voice check's) while it listens */
 .btn[data-voice-mic].voice-listening,
 .voice-part > .btn.voice-listening {
-  background-color: var(--negative-soft);
-  color: var(--negative);
+  background-color: var(--accent);
+  color: var(--on-accent);
 }
 
 .voice-check th {
@@ -5926,9 +5926,22 @@ label {
   order: 1;
 }
 
+/* Each field leaves room for the square beside it (🎙 by the name, the customer's WhatsApp tick by Phone,
+   one under the other) and takes the whole row when there is none */
+.bill-head > .bill-customer {
+  flex: 1 1 calc(100% - 60px);
+}
+
 /* Phone (D-123): its own line under the name, after the name's own lines (due, "Did you mean") */
 .bill-head > .bill-phone {
-  flex: 1 0 100%;
+  flex: 1 1 calc(100% - 60px);
+  order: 2;
+  min-width: 0;
+  margin-top: var(--sp-1);
+}
+
+.bill-head > .bill-wa-tick {
+  flex: none;
   order: 2;
   margin-top: var(--sp-1);
 }
@@ -5940,30 +5953,38 @@ label {
 }
 
 /* From 600 px (the width where sheets become dialogs): Customer (about 60%) | Phone (about 40%) | 🎙 on one
-   row; the name's lines, then the Phone's, under it across the card */
+   row, the customer's WhatsApp tick under the 🎙 (in its place when voice is off); the name's lines, then the
+   Phone's, under the two fields */
 @media (min-width: 600px) {
+  .bill-head {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 48px;
+  }
+
+  .bill-head > * {
+    grid-column: 1 / 3;
+  }
+
   .bill-head > .bill-customer {
-    flex: 3 1 0;
-    order: 0;
+    grid-area: 1 / 1;
   }
 
   .bill-head > .bill-phone {
-    flex: 2 1 0;
-    min-width: 0;
-    order: 1;
+    grid-area: 1 / 2;
     margin-top: 0;
   }
 
   .bill-head > .bill-entry-tool {
-    order: 2;
+    grid-area: 1 / 3;
   }
 
-  .bill-head > :not(.field-float, .bill-entry-tool) {
-    order: 3;
+  .bill-head > .bill-wa-tick {
+    grid-area: 1 / 3;
+    margin-top: 0;
   }
 
-  .bill-head > :is(.bill-phone-hint, .bill-phone-match, .bill-send-ticks) {
-    order: 4;
+  .bill-head > .bill-entry-tool:not([hidden]) ~ .bill-wa-tick {
+    grid-area: 2 / 3;
   }
 
   /* The name suggestions keep the card's whole width, not only the narrower name field */
@@ -6006,7 +6027,75 @@ label {
   color: var(--ink);
 }
 
-/* D-126: Send on WhatsApp | Save to contacts, one line under the Phone field (wraps only when narrow) */
+/* D-129: a WhatsApp send tick, a 48 px square: beside Phone (the customer) and beside Save (the group, with its name) */
+.wa-tick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  width: 48px;
+  min-height: 48px;
+  margin: 0;
+  border: 1px solid var(--line-control);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--positive);
+  cursor: pointer;
+}
+
+.wa-tick input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.wa-tick .i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.wa-tick:not(.is-idle):has(input:checked) {
+  border-color: var(--positive);
+  background: var(--positive-soft);
+}
+
+.wa-tick:has(input:focus-visible) {
+  box-shadow: var(--focus);
+}
+
+/* No mobile number yet: nothing would be sent */
+.wa-tick.is-idle {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--ink-3);
+}
+
+.bill-group-tick {
+  flex: none;
+  flex-direction: column;
+  gap: 0;
+  width: 56px;
+}
+
+.wa-tick-icons {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.wa-tick-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--fs-caption);
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* D-126: Save to contacts, a line under the Phone field */
 .bill-send-ticks {
   display: flex;
   flex-wrap: wrap;
@@ -7534,7 +7623,7 @@ select.voice-unclear {
   margin-top: var(--sp-5);
 }
 
-/* Total · Share / Save / Print (3.2; Print right-most and the one primary, the most used): the summary footer on desktop, the action bar on the phone.
+/* Total · group tick / Save / Print (3.2; Print right-most and the one primary, the most used): the summary footer on desktop, the action bar on the phone.
    The row starts with the payable (BF-PAYABLE) or receivable figure, on every width, written in purchase.js / retail-sale.js /
    wholesale-sales.js. */
 .bill-actions {
@@ -7584,13 +7673,6 @@ select.voice-unclear {
   padding: 0 var(--sp-2);
 }
 
-/* Share is an icon (its words stay for screen readers and the tooltip) */
-.bill-actions > .bill-share {
-  flex: none;
-  width: 48px;
-  color: var(--positive);
-}
-
 /* "Back-dated: 12 Nov" beside the total when the bill's day is not today (U-78) */
 .bill-backdated:not([hidden]) {
   display: inline-block;
@@ -7610,11 +7692,6 @@ select.voice-unclear {
 }
 
 
-.bill-actions > .bill-share .i {
-  width: 22px;
-  height: 22px;
-}
-
 /* Desktop shortcut hint (Ctrl S / Ctrl P), left out of the button's name. ::after is the busy spinner. */
 .bill-actions > button[data-kbd]::before {
   content: attr(data-kbd) / "";
@@ -7628,7 +7705,7 @@ select.voice-unclear {
   white-space: nowrap;
 }
 
-/* Phone and tablet: the row is compact (payable, Share icon, Save and Print of equal width) */
+/* Phone and tablet: the row is compact (payable, the group tick, Save and Print of equal width) */
 @media (max-width: 1023.98px) {
   :is(#billing, .bill-page) .bill-actions > :is(.bill-save, .bill-print) {
     padding: 0 var(--sp-2);
@@ -11641,7 +11718,7 @@ body.no-perm-contacts [data-perm~="contacts"] {
 /* Ask's mic and speaker (D-067): the mic, its hint and state, the switch and an answer's Listen / Stop */
 .ask-form .ask-mic { flex: none; }
 .ask-mic[hidden], .ask-mic-hint[hidden], .ask-mic-state[hidden], .ask-speaker[hidden] { display: none; }
-.ask-mic.voice-listening { background-color: var(--negative-soft); color: var(--negative); }
+.ask-mic.voice-listening { background-color: var(--accent); color: var(--on-accent); }
 .ask-voice-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
 .ask-mic-hint { margin: var(--sp-2) auto 0 0; color: var(--ink-2); font-size: var(--fs-sm); }
 .ask-mic-state { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }

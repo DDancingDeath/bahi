@@ -1,8 +1,9 @@
 // @ts-check
 /**
- * @fileoverview The two ticks under a bill form's Phone field (D-126): "Send on WhatsApp" (the saved
- * bill's picture to that number's chat) and "Save to contacts" (a new number into the phone's
- * contacts). Pure rules: when each tick shows, the WhatsApp tick's remembered choice and the
+ * @fileoverview The after-save ticks of a bill form (D-126, D-129): "Send to the customer" (the saved
+ * bill's picture to the Phone field's chat), "Send to the group" (the same picture, the person picks the
+ * group in WhatsApp) and "Save to contacts" (a new number into the phone's contacts). Pure rules: the
+ * number, when the contacts tick shows, the remembered choices, the group's name on this phone and the
  * numbers already in the phone's contacts. No DOM, plugin or AppState.
  * @module utils/bill-send
  */
@@ -13,6 +14,11 @@ import { safeSetItem } from './storage-full.js';
 
 /** This phone's last "Send on WhatsApp" choice ('1' / '0'). */
 export const SEND_WA_KEY = 'bahi.sendWhatsApp';
+/** This phone's last "Send to the group" choice ('1' / '0'). */
+export const SEND_GROUP_KEY = 'bahi.sendWaGroup';
+/** The WhatsApp group's name on this phone (Settings › Billing tools): a label, WhatsApp has no way to open a group by it. */
+export const GROUP_NAME_KEY = 'bahi.waGroupName';
+export const GROUP_NAME_MAX = 30;
 /** This phone's last "Save to contacts" choice ('1' / '0'); none yet reads as on (owner, 24 Dec). */
 export const SAVE_CONTACT_KEY = 'bahi.saveContact';
 
@@ -25,9 +31,6 @@ export function sendMobile(raw) {
     const c = readContact(raw);
     return c.kind === 'phone' ? c.value : '';
 }
-
-/** "Send on WhatsApp" shows only for a valid 10-digit mobile number (never a UPI ID). @param {*} raw */
-export const whatsAppTickShown = (raw) => !!sendMobile(raw);
 
 /**
  * "Save to contacts" shows for a mobile number in the Android app (contacts plugin there) that is not
@@ -50,6 +53,31 @@ export function sendWhatsAppDefault(store) {
 /** @param {boolean} on @param {Storage} [store] */
 export function rememberSendWhatsApp(on, store) {
     safeSetItem(SEND_WA_KEY, on ? '1' : '0', store);
+}
+
+/** @param {Storage} [store] @returns {boolean} the group tick of a new bill: this phone's last choice, first time off */
+export function sendGroupDefault(store) {
+    try { return (store || localStorage).getItem(SEND_GROUP_KEY) === '1'; } catch { return false; }
+}
+
+/** @param {boolean} on @param {Storage} [store] */
+export function rememberSendGroup(on, store) {
+    safeSetItem(SEND_GROUP_KEY, on ? '1' : '0', store);
+}
+
+/** @param {*} raw @returns {string} a group name on one line, cut to GROUP_NAME_MAX */
+export const cleanGroupName = (raw) => String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, GROUP_NAME_MAX).trim();
+
+/** @param {Storage} [store] @returns {string} the group's name on this phone, '' when none is set */
+export function waGroupName(store) {
+    try { return cleanGroupName((store || localStorage).getItem(GROUP_NAME_KEY)); } catch { return ''; }
+}
+
+/** @param {*} name @param {Storage} [store] @returns {string} the name as kept */
+export function saveWaGroupName(name, store) {
+    const kept = cleanGroupName(name);
+    safeSetItem(GROUP_NAME_KEY, kept, store);
+    return kept;
 }
 
 /** @param {Storage} [store] @returns {boolean} the contacts tick of a new bill: this phone's last choice, first time on */

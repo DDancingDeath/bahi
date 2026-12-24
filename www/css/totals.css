@@ -462,7 +462,7 @@
   margin-top: var(--sp-5);
 }
 
-/* Total · Share / Save / Print (3.2; Print right-most and the one primary, the most used): the summary footer on desktop, the action bar on the phone.
+/* Total · group tick / Save / Print (3.2; Print right-most and the one primary, the most used): the summary footer on desktop, the action bar on the phone.
    The row starts with the payable (BF-PAYABLE) or receivable figure, on every width, written in purchase.js / retail-sale.js /
    wholesale-sales.js. */
 .bill-actions {
@@ -512,13 +512,6 @@
   padding: 0 var(--sp-2);
 }
 
-/* Share is an icon (its words stay for screen readers and the tooltip) */
-.bill-actions > .bill-share {
-  flex: none;
-  width: 48px;
-  color: var(--positive);
-}
-
 /* "Back-dated: 12 Nov" beside the total when the bill's day is not today (U-78) */
 .bill-backdated:not([hidden]) {
   display: inline-block;
@@ -538,11 +531,6 @@
 }
 
 
-.bill-actions > .bill-share .i {
-  width: 22px;
-  height: 22px;
-}
-
 /* Desktop shortcut hint (Ctrl S / Ctrl P), left out of the button's name. ::after is the busy spinner. */
 .bill-actions > button[data-kbd]::before {
   content: attr(data-kbd) / "";
@@ -556,7 +544,7 @@
   white-space: nowrap;
 }
 
-/* Phone and tablet: the row is compact (payable, Share icon, Save and Print of equal width) */
+/* Phone and tablet: the row is compact (payable, the group tick, Save and Print of equal width) */
 @media (max-width: 1023.98px) {
   :is(#billing, .bill-page) .bill-actions > :is(.bill-save, .bill-print) {
     padding: 0 var(--sp-2);

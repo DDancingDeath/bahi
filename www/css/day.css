@@ -236,7 +236,7 @@
 /* Ask's mic and speaker (D-067): the mic, its hint and state, the switch and an answer's Listen / Stop */
 .ask-form .ask-mic { flex: none; }
 .ask-mic[hidden], .ask-mic-hint[hidden], .ask-mic-state[hidden], .ask-speaker[hidden] { display: none; }
-.ask-mic.voice-listening { background-color: var(--negative-soft); color: var(--negative); }
+.ask-mic.voice-listening { background-color: var(--accent); color: var(--on-accent); }
 .ask-voice-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
 .ask-mic-hint { margin: var(--sp-2) auto 0 0; color: var(--ink-2); font-size: var(--fs-sm); }
 .ask-mic-state { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }

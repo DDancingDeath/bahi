@@ -55,7 +55,7 @@ checks as the points (no figure of its own, no contact details); when nothing in
 answer is on the screen." Leaving Ask, a new question or signing out stops it.
 
 **Speak a question.** Tap the **mic** next to the box and speak (Hindi, English or both); it stops by itself when you
-pause, or tap it again when done (at most 15 seconds). "Writing down your question…" shows while Gemini writes it
+pause, or tap it again when done: while it listens it is a **Send** button (at most 15 seconds). "Writing down your question…" shows while Gemini writes it
 down; then it is asked and its answer is read aloud (whatever the switch). **Don't say phone numbers or addresses:**
 the sound of your question goes to Google to be written down. It is not kept, and the app removes any phone number,
 e-mail, UPI id or address from the written question before it is shown, asked or read aloud. The mic needs the

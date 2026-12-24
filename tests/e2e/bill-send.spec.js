@@ -2,37 +2,53 @@
  * The party card lines up with the line card (owner, 24 Dec): the name field's left and right edges are the
  * Item field's and the line card's inner edges, on every form; from 600 px Customer and Phone share one row.
  *
- * Bills' Send on WhatsApp / Save to contacts ticks (D-126) in the browser: the WhatsApp tick shows only
- * while the Phone field holds a valid 10-digit mobile number (not a UPI ID or other text), and Save to
- * contacts never shows on the web (no contacts API there).
+ * Bills' WhatsApp ticks (D-126, D-129) in the browser: the customer's is always beside Phone, dim until the
+ * field holds a valid 10-digit mobile number (not a UPI ID or other text), on a phone under the 🎙; the
+ * group's is beside Save with the name from Settings. Save to contacts never shows on the web.
  */
 const { test, expect, login, showTab } = require('./support/app');
 
-test('web: the WhatsApp tick follows the Phone field; Save to contacts stays hidden (D-126)', async ({ page, problems }) => {
+test('web: the customer tick waits for a mobile number; the group tick carries its name (D-126, D-129)', async ({ page, problems }) => {
     await login(page, 'owner');
     await showTab(page, 'billing');
     await page.click('#purchaseModeBtn');
-    const row = page.locator('#customerPhoneSendTicks');
     const wa = page.locator('#customerPhoneSendWa');
-    const contact = page.locator('#customerPhoneSaveContact');
-    await expect(row).toBeHidden();
+    const tick = page.locator('#purchaseSection .bill-wa-tick');
+    const group = page.locator('#customerPhoneSendGroup');
+    await expect(tick).toBeVisible();
+    await expect(tick).toHaveClass(/is-idle/);
+    await expect(wa).not.toBeChecked();
+    await expect(group).not.toBeChecked();
+    if (page.viewportSize().width < 600) {
+        const box = (sel) => page.$eval(sel, (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, bottom: r.bottom, width: r.width }; });
+        const [t, phone] = [await box('#purchaseSection .bill-wa-tick'), await box('#customerPhone')];
+        expect(Math.abs(t.top - phone.top), 'beside Phone').toBeLessThanOrEqual(1);
+        const mic = page.locator('#voiceMicPurchase');
+        if (await mic.isVisible()) {
+            const m = await box('#voiceMicPurchase');
+            expect(Math.abs(t.left - m.left), 'under the mic').toBeLessThanOrEqual(1);
+            expect(t.top).toBeGreaterThanOrEqual(m.bottom);
+        }
+    }
 
     await page.fill('#customerPhone', '+91 98765-43210');
-    await expect(wa).toBeVisible();
-    await expect(wa).not.toBeChecked();
-    await expect(contact).toBeHidden();
-
+    await expect(tick).not.toHaveClass(/is-idle/);
+    await expect(page.locator('#customerPhoneSendTicks')).toBeHidden();
+    await expect(page.locator('#customerPhoneSaveContact')).toBeHidden();
     await page.fill('#customerPhone', 'ramesh@okaxis');
-    await expect(row).toBeHidden();
-    await page.fill('#customerPhone', '98765');
-    await page.press('#customerPhone', 'Tab');
-    await expect(row).toBeHidden();
-
-    // Ticked once, it is remembered on this phone for the next bill
+    await expect(tick).toHaveClass(/is-idle/);
     await page.fill('#customerPhone', '9876543210');
+
+    // Ticked once, both are remembered on this phone for the next bill
     await wa.check();
-    expect(await page.evaluate(() => localStorage.getItem('bahi.sendWhatsApp'))).toBe('1');
-    await expect(contact).toBeHidden();
+    await group.check();
+    expect(await page.evaluate(() => [localStorage.getItem('bahi.sendWhatsApp'), localStorage.getItem('bahi.sendWaGroup')])).toEqual(['1', '1']);
+
+    await showTab(page, 'settings-billing');
+    await page.fill('#settingWaGroup', 'Ghar');
+    await page.press('#settingWaGroup', 'Tab');
+    await showTab(page, 'billing');
+    await expect(page.locator('#purchaseSection [data-wa-group-name]')).toHaveText('Ghar');
     expect(problems.pageErrors).toEqual([]);
 });
 

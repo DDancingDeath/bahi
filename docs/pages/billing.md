@@ -38,15 +38,20 @@ While a bill is being typed:
   even without Print in bill (only the ID, not the rest of the note; not twice when the note is printed),
   and ends the WhatsApp caption and text on its own line. Bills saved earlier with a UPI ID in the Phone box still print and share it
   ("UPI: name@bank"). Editing a bill, drafts and the auto-save keep the phone.
-- **Send on WhatsApp** and **Save to contacts**: two ticks on one line under the Phone box.
-  **Send on WhatsApp** shows only while the box holds a 10-digit mobile number (never a UPI ID); a new
-  bill starts with the last choice made on this phone (off the first time); a bill opened to edit starts
-  with it off. Ticked, after **Save** or
-  **Save and print** (once the printing is done or skipped) the saved bill's picture and caption open in
-  that number's WhatsApp chat. You still tap **Send** in WhatsApp: no app can send a WhatsApp message by
-  itself. Without WhatsApp, the phone's share sheet opens as for the WhatsApp button. In a browser, a share must follow a tap closely: after a slow save or
-  print the app says to tap WhatsApp on the saved bill instead. Never for a draft
-  or a save that failed; a bill saved on this phone only (offline) is sent too. **Save to contacts**
+- **Send to the customer on WhatsApp**: the square tick under the 🎤 (beside the Phone box on a phone, or when voice is off). It is always there,
+  dim until the box holds a 10-digit mobile number (never a UPI ID); you can tick it before typing the number. Ticked, after
+  **Save** or **Save and print** (once the printing is done or skipped) the saved bill's picture opens in
+  that number's WhatsApp chat, with no text.
+- **Send to the WhatsApp group**: the tick beside **Save**, with your group's name under it (set the name in Settings ›
+  Billing tools › **WhatsApp group**, on each phone). Ticked, after the save WhatsApp opens with the same picture and you
+  pick the group: no app can open a WhatsApp group by itself, so pin the group in WhatsApp to have it on top. With both
+  ticked, the customer's chat opens first and the group follows when you come back to Bahi.
+- For both, you still tap **Send** in WhatsApp: no app can send a WhatsApp message by itself. A new bill starts with the
+  last choices made on this phone (off the first time); a bill opened to edit starts with both off. Never for a draft
+  or a save that failed; a bill saved on this phone only (offline) is sent too. Without WhatsApp, the phone's share sheet
+  opens. In a browser, a share must follow a tap closely: after a slow save or print, or for the second of the two, the app
+  says to tap WhatsApp on the saved bill instead.
+- **Save to contacts**: a tick under the Phone box
   (Android app only, for roles with Phone contacts on) shows for a mobile number that isn't in the phone's
   contacts; without the Contacts permission the app can't look, so it shows, and the phone asks for the
   permission only when you save with it ticked. A new bill starts with the last choice made on this
@@ -106,8 +111,8 @@ While a bill is being typed:
 - **A per-quintal rate** (BF-UNITSLIP): a rate 50–200× the usual one says "₹2,400/kg looks like a
   per-quintal rate — usually ₹24/kg" and offers **Use ₹24/kg** (at Add to bill it puts the rate in
   the box; on a bill line it changes that line). The bill's rate column says "Rate ₹/kg".
-- **Share draft (not saved)**: the WhatsApp icon is always in the bottom row (with no lines yet it
-  says "No items in bill"); it sends the bill on the form without saving it, as its receipt picture
+- **Share draft (not saved)**: in the ⋯ menu (Wholesale: in the links at the top); with no lines yet it
+  says "No items in bill". It sends the bill on the form without saving it, as its receipt picture
   (the printed layout) marked "DRAFT, not saved", to the customer's WhatsApp chat when the Phone box
   (or an old "Name - Number" name) holds a number. Its caption is the bill line, then "Pay online: ₹X"
   (purchase) or "Paid online: ₹X" (sale) when part is paid online, "Customer: name", the number alone, then the note's UPI ID alone on the last line.
@@ -177,19 +182,20 @@ While a bill is being typed:
   line's match under the plain name of a "Name - Number" waits until the keyboard has put the words in. On a phone the "Next bill no." hint is left out, and Save and Print are the same width. On every
   screen the Save / Print row starts with the bill's total: a short label (Payable / Receivable, 14 px) over the amount in large bold figures.
 - **Voice** (VB-1, #498; off until switched on in Settings › Billing tools › Voice billing): one 🎤 for the whole
-  page, a square button right of the Customer box (the box takes the whole row while voice is off). **Hold** it
-  and speak, let go when done (a quick tap listens to the first pause). Say the bill in any order, in one
-  hold or several: the party ("Ramesh se", "customer Ramesh", "Ramesh ko"), lines ("gehun 10 kilo 25,
+  page, a square button right of the Customer box (the box takes the whole row while voice is off). **Tap** it
+  and speak: it turns into a **Send** button and keeps listening through pauses (a minute at most); tap **Send** when done.
+  Holding it while you speak and letting go works too. Leaving the page switches the mic off. Say the bill in any order, in one
+  go or several: the party ("Ramesh se", "customer Ramesh", "Ramesh ko"), lines ("gehun 10 kilo 25,
   chawal 5 kilo 30"), bag weights ("wheat bags 23, 24.5, 22 at 25"), "rate 26", the payment ("cash 500",
   "online 300", "baaki udhaar", "pura cash"), labour ("labour 60", "labour band"), "note …" and, for the
   owner, the day ("kal"). A **check sheet** shows everything understood, marks what is unclear, lets each
-  part be changed or unticked, and **Hold to add more** adds to it. Only **Fill bill** puts it on the page,
+  part be changed or unticked, and **Speak to add more** adds to it. Only **Fill bill** puts it on the page,
   as typing would; voice never saves. A party is picked only when exactly one known party fits; otherwise
   the sheet asks. Saying only a name ("Ramesh se", or a known party's name alone) lists the closest parties
   (any script: "रमेश" ~ "Ramesh Bhai"), "Use … as said" and "Pick from phone contacts". A heard
   line can be corrected in the sheet (**Correct**: item, kg, rate); what was heard stays in a line under
   🎤; **Undo voice** (or saying "undo") takes back the last voice change; Settings can add a short beep
-  after listening. In the Android app the first press asks for the microphone. See
+  after listening. In the Android app the first tap asks for the microphone. See
   [voice-billing.md](../voice-billing.md).
 - **Photo of weights** (PW-1; Purchase only; hidden until the owner switches it on in
   Settings › Billing tools › Photo of weights): tap the camera button beside the weight box,

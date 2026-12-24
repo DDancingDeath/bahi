@@ -24,14 +24,14 @@ async function fakeSpeech(page) {
         window.__voiceSaid = [];
         window.__spoken = [];
         class FakeRecognition {
-            start() {
-                setTimeout(() => {
-                    this.onresult?.({ resultIndex: 0, results: [window.__voiceSaid.map(transcript => ({ transcript }))] });
-                    this.onend?.();
-                }, 50);
+            // Hears once and stays open, as the browser's does, until it is stopped (the send tap)
+            start() { setTimeout(() => this.hear(), 50); }
+            hear() {
+                if (this.over) return;
+                this.onresult?.({ resultIndex: 0, results: [window.__voiceSaid.map(transcript => ({ transcript }))] });
             }
-            abort() {}
-            stop() {}
+            stop() { this.hear(); this.over = true; setTimeout(() => this.onend?.(), 10); }
+            abort() { this.over = true; setTimeout(() => this.onend?.(), 10); }
         }
         window.SpeechRecognition = FakeRecognition;
         window.webkitSpeechRecognition = FakeRecognition;
@@ -46,6 +46,16 @@ async function fakeSpeech(page) {
 }
 
 const say = (page, text) => page.evaluate((t) => { window.__voiceSaid = [t]; }, text);
+/** One tap starts and the mic turns into Send; the next tap sends (D-129). */
+async function speak(page, mic, send = 'Send') {
+    const btn = page.locator(mic);
+    await btn.click();
+    await expect(btn).toHaveClass(/voice-listening/);
+    await expect(btn).toHaveAccessibleName(send);
+    await expect(btn.locator('use')).toHaveAttribute('href', '#i-send');
+    await btn.click();
+    await expect(btn).not.toHaveClass(/voice-listening/);
+}
 const spoken = (page) => page.evaluate(() => window.__spoken.slice());
 
 test.beforeEach(() => deleteAll('dev_autoSaves'));
@@ -60,7 +70,7 @@ test('one sentence: customer and several lines, read back, a line unticked, the 
 
     // ---- English, purchase ----
     await say(page, 'customer ramesh kumar, wheat 50 kg 22 rupees, mustard 30 kg 55 rupees aur rice 10 kg');
-    await page.click('#voiceMicPurchase');
+    await speak(page, '#voiceMicPurchase');
     await expect(dialog).toBeVisible();
     await expect(page.locator('#toast')).not.toHaveClass(/\bshow\b/);
     await expect(dialog).toContainText('Ramesh Kumar');
@@ -87,7 +97,7 @@ test('one sentence: customer and several lines, read back, a line unticked, the 
     await page.evaluate(() => window.app.i18n.setLang('hi'));
     await page.click('#saleModeBtn');
     await say(page, `ग्राहक रमेश, गेहूँ 5 ${KILO} 26 रुपये, सरसों 3 ${KILO} 62 रुपये`);
-    await page.click('#voiceMicSale');
+    await speak(page, '#voiceMicSale', 'भेजें');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('[data-voice-line]')).toHaveCount(2);
     await expect(dialog.locator('#voiceReadback')).not.toBeChecked();
@@ -121,7 +131,7 @@ test('tier B: correct a line, the transcript, undo by keyboard and by voice, Eng
 
     // ---- English, purchase: the second line's rate was not heard; Correct fills it ----
     await say(page, 'wheat 50 kg 22 rupees, mustard 30 kg');
-    await page.click('#voiceMicPurchase');
+    await speak(page, '#voiceMicPurchase');
     await expect(dialog).toBeVisible();
     // Only what was heard shows under the mic; what came of it is behind the ⓘ
     await expect(strip.locator('.voice-heard-text')).toHaveText('wheat 50 kg 22 rupees, mustard 30 kg');
@@ -156,14 +166,14 @@ test('tier B: correct a line, the transcript, undo by keyboard and by voice, Eng
     await page.click('#saleModeBtn');
     const saleStrip = page.locator('#voiceTranscriptSale');
     await say(page, `गेहूँ 5 ${KILO} 26 रुपये`);
-    await page.click('#voiceMicSale');
+    await speak(page, '#voiceMicSale', 'भेजें');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('.voice-edit-btn')).toHaveText('सुधारें');
     await page.click('#modalConfirm');
     await expect(page.locator('#saleWeight')).toHaveValue('5');
     await expect(page.locator('#voiceUndoSale')).toBeVisible();
     await say(page, 'वापस');
-    await page.click('#voiceMicSale');
+    await speak(page, '#voiceMicSale', 'भेजें');
     await expect(page.locator('#saleWeight')).toHaveValue('');
     await expect(saleStrip.locator('.voice-heard-text')).toHaveText('वापस');
     await expect(saleStrip.locator('.info-pop')).toHaveText('सुना: “वापस”। आवाज़ से किया पिछला बदलाव वापस लिया।');
@@ -192,7 +202,7 @@ test('one whole-page mic beside Customer: a name alone opens the pick list, then
     expect(mic.height).toBeGreaterThanOrEqual(44);
     await expect(page.locator('#customerName').locator('xpath=..').locator('[data-onclick*="ontact"]')).toBeVisible();
     await say(page, 'Zorawar se');
-    await pageMic.click();
+    await speak(page, '#voiceMicPurchase');
     const pickList = page.locator('#modalMessage #voiceNamePick');
     await expect(pickList).toBeVisible();
     await pickList.locator('[data-onclick*="spoken"]').click();
@@ -200,7 +210,7 @@ test('one whole-page mic beside Customer: a name alone opens the pick list, then
 
     // One sentence: line, labour and payment; the sheet fills only on Fill bill
     await say(page, 'wheat 10 kg 24, labour 20, cash 100, baaki udhaar');
-    await page.click('#voiceMicPurchase');
+    await speak(page, '#voiceMicPurchase');
     const sheet = page.locator('#modalMessage #voiceCheck');
     await expect(sheet).toBeVisible();
     await expect(sheet).toContainText('Rest as due');

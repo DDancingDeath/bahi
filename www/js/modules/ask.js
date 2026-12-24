@@ -406,7 +406,7 @@ export const AskManager = {
         if (btn) {
             const busy = state !== 'idle';
             btn.classList.toggle('voice-listening', state === 'listening');
-            btn.setAttribute('aria-pressed', busy ? 'true' : 'false');
+            btn.querySelector('use')?.setAttribute('href', state === 'listening' ? '#i-send' : '#i-mic');
             const label = t(state === 'listening' ? 'ui.ask.mic_stop' : busy ? 'ui.ask.mic_cancel' : 'ui.ask.mic');
             btn.setAttribute('aria-label', label);
             btn.setAttribute('title', label);

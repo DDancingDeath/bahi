@@ -160,10 +160,8 @@ export function beep(kind, win = window) {
 }
 
 const LISTEN_TIMEOUT_MS = 15000;
-/** A hold listens at most this long. */
+/** A listen (tap to send, or a hold) lasts at most this long. */
 const HOLD_MAX_MS = 60000;
-/** After a quick tap, the browser engine stops this long after the last words. */
-const QUIET_MS = 1500;
 /** After release, how long the engine may take to give its last words. */
 const FINAL_WAIT_MS = 2500;
 
@@ -278,13 +276,13 @@ function joinPieces(/** @type {string[][]} */ pieces) {
 }
 
 /**
- * Hold-to-talk (#498): listens until stop(), across the pauses at which an engine ends by itself
- * (it starts again while the mic is held), with the words so far through onPartial.
- * finishOnSilence() turns it into a one-shot listen (a quick tap); abort() drops what was heard.
+ * One listen of the mic (#498, D-129): until stop(), across the pauses at which an engine ends by
+ * itself (it starts again until then), with the words so far through onPartial. abort() drops what
+ * was heard.
  * @param {'native'|'web'} engine
  * @param {string} lang
  * @param {{onPartial?: (text: string) => void, win?: any}} [opts]
- * @returns {{result: Promise<string[]>, stop: () => void, finishOnSilence: () => void, abort: () => void}}
+ * @returns {{result: Promise<string[]>, stop: () => void, abort: () => void}}
  */
 export function openSession(engine, lang, { onPartial = () => {}, win = window } = {}) {
     let held = true;
@@ -320,7 +318,7 @@ export function openSession(engine, lang, { onPartial = () => {}, win = window }
     };
     later(() => api.stop(), HOLD_MAX_MS);
 
-    /** @type {{stop: () => void, abort: () => void, quiet: () => void}} */
+    /** @type {{stop: () => void, abort: () => void}} */
     let engineApi;
     if (engine === 'native') {
         const plugin = win.Capacitor?.Plugins?.SpeechRecognition;
@@ -382,21 +380,13 @@ export function openSession(engine, lang, { onPartial = () => {}, win = window }
             abort: () => {
                 Promise.resolve(plugin.stop?.()).catch(() => {});
                 finish();
-            },
-            quiet: () => { if (ended) later(() => finish(), 400); }
+            }
         };
     } else {
         const Ctor = win.SpeechRecognition || win.webkitSpeechRecognition;
         /** @type {any} */
         let rec = null;
         let lastError = null;
-        let quietTimer = null;
-        const armQuiet = () => {
-            if (held || stopping) return;
-            clearTimeout(quietTimer);
-            timers.delete(quietTimer);
-            quietTimer = later(() => engineApi.stop(), QUIET_MS);
-        };
         const begin = () => {
             rec = new Ctor();
             rec.lang = lang;
@@ -416,7 +406,6 @@ export function openSession(engine, lang, { onPartial = () => {}, win = window }
                 }
                 current = joinPieces([...finals, interim]);
                 tellPartial();
-                armQuiet();
             };
             rec.onerror = (e) => {
                 const code = e?.error || 'failed';
@@ -447,10 +436,6 @@ export function openSession(engine, lang, { onPartial = () => {}, win = window }
             abort: () => {
                 try { rec?.abort(); } catch { /* already stopped */ }
                 finish();
-            },
-            quiet: () => {
-                if (current.length) armQuiet();
-                else later(() => engineApi.stop(), LISTEN_TIMEOUT_MS);
             }
         };
     }
@@ -461,11 +446,6 @@ export function openSession(engine, lang, { onPartial = () => {}, win = window }
             held = false;
             stopping = true;
             engineApi.stop();
-        },
-        finishOnSilence() {
-            if (done) return;
-            held = false;
-            engineApi.quiet();
         },
         abort() {
             if (done) return;
@@ -557,6 +537,8 @@ export const VoiceBilling = {
     busy: false,
     /** A listen (tap or hold) is running. */
     listening: false,
+    /** @type {any} the running listen of a mic button (ui/voice-mic.js) */
+    current: null,
     /** @type {?{text: string, lang: string}} what the open check sheet reads aloud */
     spoken: null,
     /** Voice changes per form, last first (#131). */
@@ -600,12 +582,12 @@ export const VoiceBilling = {
     },
 
     /**
-     * The mic pressed and held (#498): listens until released. Released quickly, it listens once
-     * (to the first pause); released off the button, or the press cancelled, nothing is used.
-     * In the Android app the first press asks for the microphone and does not listen yet.
+     * The mic tapped or held (#498, D-129): listens until the send tap or the release, while the button
+     * shows send; released off the button, the press cancelled or the page left, nothing is used.
+     * In the Android app the first tap asks for the microphone and does not listen yet.
      * @param {'purchase'|'sale'} mode
      * @param {'native'|'web'} engine
-     * @param {{btn?: ?HTMLElement, released?: boolean, cancel?: boolean, quick?: boolean, session?: any}} hold
+     * @param {{btn?: ?HTMLElement, released?: boolean, cancel?: boolean, left?: boolean, session?: any, onHeard?: () => void}} hold
      * @returns {Promise<boolean>}
      */
     async beginHold(mode, engine, hold) {
@@ -614,6 +596,7 @@ export const VoiceBilling = {
         if (this.listening || this.busy) return false;
         this.listening = true;
         this.heardNow = '';
+        this.current = hold;
         const mic = hold.btn || this.micFor(f);
         let heard;
         try {
@@ -632,6 +615,7 @@ export const VoiceBilling = {
             if (hold.released && hold.cancel) return false;
             try { window.speechSynthesis?.getVoices?.(); } catch { /* no speech synthesis */ }
             this.showListening(f, mic, true, t('msg.voice.hold_listening'));
+            this.showSend(mic, true);
             const session = openSession(engine, this.lang(), { onPartial: (text) => this.showLive(f, text) });
             hold.session = session;
             if (hold.released) this.endHold(hold);
@@ -641,23 +625,58 @@ export const VoiceBilling = {
             return false;
         } finally {
             this.listening = false;
+            this.current = null;
+            hold.onHeard?.();
+            this.showSend(mic, false);
             this.showListening(f, mic, false);
         }
         if (hold.cancel) {
             this.showLive(f, '');
+            if (hold.left) {
+                this.setStrip(f, '', '');
+                return false;
+            }
             this.setStrip(f, '', t('ui.voice.strip_hold_cancelled'));
             return false;
         }
         return this.handleHeard(key, heard);
     },
 
-    /** The press ended: stop (held), listen to the first pause (quick tap) or drop it (slid off / cancelled). */
+    /** The send tap or the release: use what was said, or drop it (slid off, cancelled, page left). */
     endHold(hold) {
         const s = hold?.session;
         if (!s) return;
         if (hold.cancel) s.abort();
-        else if (hold.quick) s.finishOnSilence();
         else s.stop();
+    },
+
+    /** A listen still running is dropped (the check sheet it was adding to has closed). */
+    dropListen() {
+        const h = this.current;
+        if (!h) return;
+        h.cancel = true;
+        h.left = true;
+        h.released = true;
+        this.endHold(h);
+    },
+
+    /** While listening the mic is a send button: its icon, words and name; then the mic again. */
+    showSend(mic, on) {
+        if (!mic || on === (mic.dataset.voiceSend === '1')) return;
+        const use = mic.querySelector('use');
+        const words = mic.querySelector('span');
+        if (on) {
+            mic.dataset.voiceSend = '1';
+            mic.dataset.voiceLabel = mic.getAttribute('aria-label') || '';
+            mic.dataset.voiceTitle = mic.title;
+            mic.dataset.voiceWords = words?.textContent || '';
+            // Listening is not "busy": the button takes the next tap
+            mic.removeAttribute('aria-busy');
+        } else delete mic.dataset.voiceSend;
+        use?.setAttribute('href', on ? '#i-send' : '#i-mic');
+        mic.setAttribute('aria-label', on ? t('ui.voice.send') : mic.dataset.voiceLabel);
+        mic.title = on ? t('ui.voice.send') : mic.dataset.voiceTitle;
+        if (words) words.textContent = on ? t('ui.voice.send') : mic.dataset.voiceWords;
     },
 
     lang() {
@@ -803,6 +822,7 @@ export const VoiceBilling = {
         } finally {
             this.spoken = null;
             Readback.stop();
+            this.dropListen();
             this.sheet = null;
         }
         if (!ok) {

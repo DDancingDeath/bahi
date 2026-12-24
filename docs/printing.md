@@ -84,10 +84,11 @@ whenever a plugin is added or removed, so a sync leaves no diff.
 
 Every WhatsApp button on a bill (Billing and Sales "Share draft", Wholesale, History › bill ›
 Share, the "Last saved" strip) sends the **receipt picture**, not text
-(`services/bill-image-share.js`). So does the **Send on WhatsApp** tick under the Phone field
-(D-126): after a successful Save or Save and print, once the printing is done or skipped, the saved
-bill's picture (no COPY mark) goes to that number's chat the same way; the person taps Send in
-WhatsApp.
+(`services/bill-image-share.js`). So do the two WhatsApp ticks of a bill form (D-126, D-129): after a
+successful Save or Save and print, once the printing is done or skipped, the saved bill's picture (no COPY
+mark) goes to the Phone field's chat with no caption or text at all (the tick beside Phone), and to
+WhatsApp's own list with the caption, where the person picks the group (the tick beside Save). The person
+taps Send in WhatsApp.
 - **One layout:** the picture is drawn by the printer's own receipt drawing
   (`receipt-drawing.js` `_renderBillCanvas` → `_drawBill`, with the same `receiptOptions()`: footer,
   QR, receipt language, logo). A change to the slip changes the picture too; a test pins the same
