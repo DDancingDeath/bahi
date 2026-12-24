@@ -22,8 +22,8 @@ import { readWeightsPhoto } from '../firebase/photo-weights-ai.js';
 import { keepWeightsPhoto } from '../services/weight-photos.js';
 import { PurchaseManager } from './purchase.js';
 import {
-    CROP_SOURCE_MAX_SIDE, FULL_CROP, PHOTO_JPEG_QUALITY, READ_TIMEOUT_MS, clampCropBox, cropRegion, croppedSize, dragCropBox,
-    fitWithin, normaliseReading, normaliseRotation, parseWeightText, photoErrorKey, reviewSummary, rotateBox, turnCropBox
+    CROP_SOURCE_MAX_SIDE, FULL_CROP, PHOTO_JPEG_QUALITY, READ_TIMEOUT_MS, TRY_AGAIN_KEYS, clampCropBox, cropRegion, croppedSize, dragCropBox,
+    fitWithin, normaliseReading, normaliseRotation, parseWeightText, photoErrorKey, photoFailureReport, reviewSummary, rotateBox, turnCropBox
 } from '../utils/photo-weights.js';
 import { BAG_WEIGHT_LIMIT_KG, heavyBag } from '../utils/calc/billing.js';
 import { safeSetItem } from '../utils/storage-full.js';
@@ -53,6 +53,15 @@ const button = (cls, text, onClick) => {
 };
 
 const online = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+
+/** A photo that was not read goes to Diagnostics › Errors as a warning, as Ask's do (D-098, D-128). Best effort. */
+function reportPhotoFailure(key, err) {
+    const report = photoFailureReport(key, err);
+    if (!report) return;
+    import('../services/telemetry.js')
+        .then(m => m.TelemetryService?.logWarning?.(report.line, report.context))
+        .catch(() => {});
+}
 
 const makeCanvas = () => document.createElement('canvas');
 
@@ -166,7 +175,6 @@ export const PhotoWeightsFlow = {
             this.showError(state, 'msg.photo_weights.offline');
             return finished;
         }
-        let timer = null;
         try {
             const source = await load(file);
             if (this.open !== state) return finished;
@@ -176,18 +184,41 @@ export const PhotoWeightsFlow = {
             this.showReading(state);
             const { canvas, blob } = await crop(source, chosen.box, chosen.rotation);
             if (this.open !== state) return finished;
-            if (!online()) {
-                this.showError(state, 'msg.photo_weights.offline');
-                return finished;
-            }
-            timer = setTimeout(() => state.abort.abort(), READ_TIMEOUT_MS);
-            const raw = await read(blob, { signal: state.abort.signal, onRetry: () => this.showBusy(state) });
+            await this.readCrop(state, { canvas, blob, read });
+        } catch (err) {
             if (this.open !== state) return finished;
+            console.warn('Photo of weights not read:', err?.code || err?.message || err);
+            const key = photoErrorKey(err, { online: online() });
+            this.showError(state, key, { retake: key === 'msg.photo_weights.failed' });
+        }
+        return finished;
+    },
+
+    /**
+     * Reads the cropped photo and shows the check sheet, or the message for why not. After a per-minute limit or an
+     * App Check failure (D-128) **Try again** sends the same crop again (no new photo). Each failure is reported to
+     * Diagnostics › Errors (photoFailureReport: no photo, no weights).
+     * @param {Object} state
+     * @param {{canvas: HTMLCanvasElement, blob: Blob, read: typeof readWeightsPhoto}} crop
+     */
+    async readCrop(state, { canvas, blob, read }) {
+        if (!online()) {
+            this.showError(state, 'msg.photo_weights.offline');
+            return;
+        }
+        // One controller per try: Cancel / close stops it; the timeout stops only this try
+        const ctrl = new AbortController();
+        const stop = () => ctrl.abort();
+        state.abort.signal.addEventListener('abort', stop, { once: true });
+        const timer = setTimeout(stop, READ_TIMEOUT_MS);
+        try {
+            const raw = await read(blob, { signal: ctrl.signal, onRetry: () => this.showBusy(state) });
+            if (this.open !== state) return;
             track('photo_weights.read');
             const reading = normaliseReading(raw);
             if (!reading.entries.length && !reading.crossedOut.length) {
                 this.showError(state, 'msg.photo_weights.none', { retake: true });
-                return finished;
+                return;
             }
             state.reading = reading;
             state.canvas = uprightCanvas(canvas, reading.rotation);
@@ -195,14 +226,19 @@ export const PhotoWeightsFlow = {
             state.crossed = reading.crossedOut.map(e => ({ value: e.value, text: e.value === null ? '' : String(e.value), unclear: e.unclear, box: e.box && rotateBox(e.box, reading.rotation) }));
             this.showReview(state);
         } catch (err) {
-            if (this.open !== state) return finished;
+            if (this.open !== state) return;
             console.warn('Photo of weights not read:', err?.code || err?.message || err);
             const key = photoErrorKey(err, { online: online() });
-            this.showError(state, key, { retake: key === 'msg.photo_weights.failed' });
+            reportPhotoFailure(key, err);
+            const again = TRY_AGAIN_KEYS.includes(key) ? () => {
+                this.showReading(state);
+                this.readCrop(state, { canvas, blob, read }).catch(e => console.warn('Photo of weights not read:', e?.message || e));
+            } : null;
+            this.showError(state, key, { retake: key === 'msg.photo_weights.failed', again });
         } finally {
             clearTimeout(timer);
+            state.abort.signal.removeEventListener('abort', stop);
         }
-        return finished;
     },
 
     buildSheet(mode) {
@@ -344,8 +380,8 @@ export const PhotoWeightsFlow = {
         state.status.dataset.busy = '';
     },
 
-    /** A clear message and the way back to typing; manual entry always stays open. */
-    showError(state, key, { retake = false } = {}) {
+    /** A clear message and the way back to typing; manual entry always stays open. `again`: Try again (same crop). */
+    showError(state, key, { retake = false, again = null } = {}) {
         const { body, footer, overlay } = state.sheet;
         const note = el('p', 'notice warn', t(key));
         note.setAttribute('role', 'alert');
@@ -353,7 +389,14 @@ export const PhotoWeightsFlow = {
         body.replaceChildren(note);
         const type = button('btn btn-primary', t('ui.photo_weights.type_instead'), () => this.typeInstead(state));
         type.dataset.dismiss = '';
-        footer.replaceChildren(...(retake ? [button('btn btn-tonal', t('ui.photo_weights.retake'), () => this.retake(state))] : []), type);
+        const extra = [];
+        if (again) {
+            const tryAgain = button('btn btn-tonal', t('ui.photo_weights.try_again'), again);
+            tryAgain.dataset.photoAgain = '';
+            extra.push(tryAgain);
+        }
+        if (retake) extra.push(button('btn btn-tonal', t('ui.photo_weights.retake'), () => this.retake(state)));
+        footer.replaceChildren(...extra, type);
         openSheet(overlay, { focus: type });
     },
 

@@ -28,7 +28,7 @@ The mic shows "Don't say phone numbers or addresses." Voice billing keeps its ow
 **Turns:** only `user` and `model` turns are sent; the app's tool results go back as a `user` turn of `functionResponse` parts. The Gemini Developer API refuses a `function` turn (400 "Role 'function' is not supported"), which made every question fail after #646 (D-098).
 
 **Flow.** Every Ask question goes to Gemini through Firebase AI Logic (the photo-of-weights setup:
-vendored `firebase/ai`, a second Firebase app, App Check limited-use tokens). The layers:
+vendored `firebase/ai`, a second Firebase app, App Check with the standard auto-refreshed token and a fresh App Check after a failure, D-128). The layers:
 
 | Layer | File | Does |
 |---|---|---|
@@ -116,9 +116,9 @@ are the next step.
 | Voice calls | **60 a day per person on one phone**: writing down a spoken question and making a spoken answer each count one (a replay is free), so about 30 fully spoken questions | `DAILY_VOICE_CAP` |
 | Requests to Gemini | **15 a minute from one phone, every call together** (a question is 2–4, writing down a spoken question 1, a spoken answer 1); a question waits for a slot within its deadline; a 429 with a retry delay that fits is waited out once | `REQ_PER_MINUTE`, `scheduled` |
 | AI Logic requests per user | Default 100 a minute; **set to 20** (the app keeps to 15) | Firebase console › AI Logic › Settings, both projects |
-| Gemini free tier | Set by Google per model and project, for the text and the TTS model; **TBD: record from AI Studio's rate-limit page** | AI Studio |
+| Gemini free tier | Set by Google per model and project. bahi-happa (Service Usage, 24 Dec 2026): `gemini-3.5-flash-lite` **15 a minute, 500 a day** (Ask and photo of weights together), `gemini-3.8-flash-lite-tts` **3 a minute, 10 a day**. Used 18–24 Dec: at most 8 requests a day | AI Studio, or the Prod admin `ai-diagnostics` task |
 | Photo of weights | No cap of our own; the free tier's limit is the cap | photo-weights.md |
-| App Check | Enforced on AI Logic; limited-use tokens on every call | security.md "App Check" |
+| App Check | Enforced on AI Logic; the standard token (one reCAPTCHA check an hour), and after an App Check failure a fresh App Check and one more try (D-128: the SDK holds an app back for a day after one 403) | security.md "App Check", photo-weights.md |
 
 ## Cost (estimate; measure and replace)
 

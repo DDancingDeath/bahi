@@ -322,6 +322,14 @@ since the #72 cut-over) and in `config/targets/bahi-happa.json` (the APK from rc
 
 **403 "App attestation failed" on bahi-happa-dev (16 Nov 2026).** The token exchange (`content-firebaseappcheck.googleapis.com/.../exchangeRecaptchaEnterpriseToken`) returns 403 for scripted browsers. The set-up is right (key, domains, both APIs on, the key registered for the web app); an assessment of such a token shows it valid for `bahi-happa-dev.web.app` with score 0.1, under the app's `minValidScore` (0.5 then, 0.3 now: below), so it stays refused at 0.3 too. reCAPTCHA scores headless / automated browsers and data-centre IPs low, so review probes and E2E always see it. After a 403 the SDK waits a day before trying again in that browser. Check real phones in App Check › APIs and the key's score metrics before lowering the threshold.
 
+**The day-long hold-back hit real phones (#731, D-128, 24 Dec 2026).** On bahi-happa real phones score
+mostly 0.9 but now and then 0.1 (2 on 21 Dec, 1 on 23 Dec; 3 token exchanges refused with 403 and 372
+accepted in 18–24 Dec). The SDK keeps the 403 per Firebase app for 24 hours, and photo of weights / Ask
+kept their app (and asked for a limited-use token, a new reCAPTCHA check, on every call), so one low score
+stopped photo reading until the app was closed. Since D-128 they use the standard token (one check an hour)
+and, after an App Check failure, a fresh Firebase app with its own App Check and one more try. The minimum
+score stays 0.3; Play Integrity for the APK remains the follow-up if refusals stay common.
+
 **Minimum score 0.3 (16 Nov 2026, owner-approved trade-off).** Both web apps (bahi-happa and
 bahi-happa-dev) accept reCAPTCHA Enterprise scores from **0.3** (`riskAnalysis.minValidScore`; the
 default is 0.5). Real phones, the APK's WebView on `https://localhost` and a fresh install can score
