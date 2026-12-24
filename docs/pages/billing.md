@@ -28,8 +28,8 @@ While a bill is being typed:
   number or a UPI ID. Spaces, dashes and +91 are taken out. Anything else shows "Not a 10-digit mobile
   number or a UPI ID (name@bank). It is saved as typed." and never stops the save. When you choose or
   type a known name and the box is empty, the number (or UPI ID) of that party's latest bill on this
-  phone fills it; what you typed or picked is never replaced. Saved on the bill (not printed); the
-  WhatsApp chat and the caption use it. Editing a bill, drafts and the auto-save keep it.
+  phone fills it; what you typed or picked is never replaced. Saved on the bill; the printed bill shows it
+  under the name ("Phone: 98765 43210", a UPI ID as "UPI: name@bank"), and the WhatsApp chat and the caption use it. Editing a bill, drafts and the auto-save keep it.
 - **Send on WhatsApp** and **Save to contacts**: two ticks on one line under the Phone box.
   **Send on WhatsApp** shows only while the box holds a 10-digit mobile number (never a UPI ID); a new
   bill starts with the last choice made on this phone (off the first time); a bill opened to edit starts

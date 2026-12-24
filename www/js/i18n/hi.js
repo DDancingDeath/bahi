@@ -2327,6 +2327,8 @@ export default {
     'ui.print.total_received': "कुल प्राप्त",
     'ui.print.from_advance': "एडवांस से",
     'ui.print.as_on': "दिनांक",
+    'ui.print.phone': "फ़ोन",
+    'ui.print.upi': "यूपीआई",
     'ui.remind.greeting_name': "नमस्ते {name} जी 🙏",
     'ui.remind.greeting': "नमस्ते 🙏",
     'ui.remind.gentle': "आपका कुछ भुगतान बाकी है, कृपया ध्यान दें।",

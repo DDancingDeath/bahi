@@ -10,7 +10,7 @@ jest.mock('../services/audit.js', () => ({ AuditService: { log: jest.fn(), ACTIO
 jest.mock('../ui/infinite-scroll.js', () => ({ attachOlderHistoryScroll: jest.fn() }));
 
 import {
-    copyMark, buildReprintPayload, buildBillShareText, buildDraftShareText, receiptDateTime, formatReceiptDateTime
+    copyMark, buildReprintPayload, buildBillShareText, buildDraftShareText, receiptDateTime, formatReceiptDateTime, groupedPhone, receiptPartyLines
 } from '../utils/bill-share.js';
 import { BluetoothPrinterManager, PrinterService, loadReceiptDrawing } from '../services/printer.js';
 import { HistoryManager } from '../modules/history.js';
@@ -255,5 +255,33 @@ describe('payment lines on the slip, the picture and the WhatsApp text (D-112)',
         const later = sale({ cash: 700, online: 0, due: 0 });
         later.payments = [{ cash: 200, online: 0 }];
         expect(slip(later, 'en')).toEqual(['Cash:', '₹700']);
+    });
+});
+
+describe('the party lines of a printed bill (D-123 amended)', () => {
+    test('a mobile number: the name as typed, the phone grouped 5 + 5', () => {
+        expect(receiptPartyLines({ customerName: 'Ram Kisan', customerPhone: '9876543210' })).toEqual({ name: 'Ram Kisan', phone: '98765 43210', upi: '' });
+        expect(groupedPhone('9876543210')).toBe('98765 43210');
+        expect(groupedPhone('12345')).toBe('12345');
+    });
+    test('only a UPI ID: no phone, the UPI ID as stored', () => {
+        expect(receiptPartyLines({ customerName: 'Ram', customerUpi: 'ram@okaxis' })).toEqual({ name: 'Ram', phone: '', upi: 'ram@okaxis' });
+    });
+    test('both: the phone and the UPI ID', () => {
+        expect(receiptPartyLines({ customerName: 'Ram', customerPhone: '9876543210', customerUpi: 'ram@okaxis' }))
+            .toEqual({ name: 'Ram', phone: '98765 43210', upi: 'ram@okaxis' });
+    });
+    test('none: nothing but the name; free text in customerContact is not printed', () => {
+        expect(receiptPartyLines({ customerName: 'Ram' })).toEqual({ name: 'Ram', phone: '', upi: '' });
+        expect(receiptPartyLines({ customerName: 'Ram', customerContact: 'call after 6' })).toEqual({ name: 'Ram', phone: '', upi: '' });
+        expect(receiptPartyLines({})).toEqual({ name: '', phone: '', upi: '' });
+    });
+    test('an old "Name - Number" bill: the name without the number, the number once on the Phone line', () => {
+        expect(receiptPartyLines({ customerName: 'Ram Kisan - 98765 43210' })).toEqual({ name: 'Ram Kisan', phone: '98765 43210', upi: '' });
+        expect(receiptPartyLines({ customerName: 'Ram - +91 98765-43210', customerPhone: '9876543210' })).toEqual({ name: 'Ram', phone: '98765 43210', upi: '' });
+        // a different stored number keeps the name as it was (it is how the bill tells two people apart)
+        expect(receiptPartyLines({ customerName: 'Ram - 9876543210', customerPhone: '9123456780' })).toEqual({ name: 'Ram - 9876543210', phone: '91234 56780', upi: '' });
+        // a name that is only a number: the Phone line alone
+        expect(receiptPartyLines({ customerName: '9876543210' })).toEqual({ name: '', phone: '98765 43210', upi: '' });
     });
 });
