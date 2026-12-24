@@ -6,6 +6,9 @@
       "androidVersionCode": 1,
       "notes": {
         "en": [
+          "Bills: Save to contacts is ticked the first time, then remembers your choice. If a number is already saved under another name, the bill offers that name: Use or Keep mine.",
+          "Printed bill: the customer's phone number (and UPI ID) prints under the name, also on the WhatsApp picture.",
+          "Photo of weights: reading no longer stops after one or two photos. Clearer messages when it can't read, with a Try again button.",
           "Money › Worth: the net worth line has a point each week, dashed estimates for older months, and What changed it: profit, personal expenses, withdrawals and other money for each month, each in its own colour. Compare adds up the months From–To.",
           "Printed bill: thin lines between sections, a sharper logo, an underlined Receipt, and the packet weights just under the shop's name.",
           "Printed bill: with no shop logo, the Bahi logo prints at the top. Turn it off in Settings › Printed bill › Print app logo when no shop logo.",
@@ -108,6 +111,9 @@
           "Many smaller fixes across the app."
         ],
         "hi": [
+          "बिल: \"फ़ोन के संपर्क में सेव करें\" पहली बार लगा रहता है, फिर आपकी पसंद याद रहती है। नंबर किसी और नाम से सेव हो तो बिल वह नाम सुझाता है: यही लें या मेरा रखें।",
+          "छपा बिल: ग्राहक का फ़ोन नंबर (और यूपीआई आईडी) नाम के नीचे छपता है, WhatsApp वाली बिल की फ़ोटो में भी।",
+          "वज़न की फ़ोटो: एक-दो फ़ोटो के बाद पढ़ना अब बंद नहीं होता। न पढ़ पाए तो साफ़ संदेश, साथ में \"फिर से कोशिश करें\" बटन।",
           "हिसाब › कुल पूंजी: कुल पूंजी की लाइन में हर हफ़्ते का बिंदु, पुराने महीनों का अनुमान (टूटी लाइन), और \"किससे बदली\": हर महीने का मुनाफ़ा, निजी खर्च, निकासी और दूसरी रकम, हर एक अपने रंग में। \"तुलना\" में से–तक महीनों का जोड़ देखें।",
           "छपा बिल: हिस्सों के बीच पतली लाइनें, साफ़ लोगो, \"रसीद\" के नीचे लाइन, और पैकेट के वज़न दुकान के नाम के ठीक नीचे।",
           "छपा बिल: दुकान का लोगो न हो तो ऊपर Bahi का लोगो छपता है। बंद करने के लिए सेटिंग › छपा हुआ बिल › दुकान का लोगो न हो तो ऐप का लोगो छापें।",
