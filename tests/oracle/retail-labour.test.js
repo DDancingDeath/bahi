@@ -51,12 +51,33 @@ test('Today: sales 320, cash in 200, due 120; the item 10 kg at ₹30; the purch
     expect([t.labour.deducted.amount, t.labour.deducted.bills, t.labour.toPay.amount]).toEqual([0, 0, 0]);
 });
 
-test('Money: sales 320, profit on goods 120 (100 on the rice + 20 labour), money in 200; M7 stays purchase labour', () => {
+test('Money: sales 320, profit on goods 100 (the rice only), + labour collected 20 (M28), profit 120, money in 200; M7 stays purchase labour', () => {
     const m = money(WITH);
     const want = O.metrics(WITH, [range.from, range.to]);
-    expect([m.M1.total, m.M2, m.M3.total, m.M6.total, m.M7, m.M12.total]).toEqual([320, 200, 120, 120, 0, 200]);
-    expect([m.M1.total, m.M2, m.M3.total, m.M6.total, m.M7]).toEqual([want.M1_sales, want.M2_cogs, want.M3_gross, want.M6_profit, want.M7_labour]);
+    expect([m.M1.total, m.M2, m.M3.total, m.M28, m.M6.total, m.M7, m.M12.total]).toEqual([320, 200, 100, 20, 120, 0, 200]);
+    expect([m.M1.total, m.M2, m.M3.total, m.M28, m.M6.total, m.M7]).toEqual([want.M1_sales, want.M2_cogs, want.M3_gross, want.M28_labourCollected, want.M6_profit, want.M7_labour]);
     expect(money(WITHOUT).M6.total).toBe(100);
+});
+
+test('D-131: labour moves out of profit on goods (M3) into its own line (M28); profit (M6) stays the same', () => {
+    const m = money(WITH);
+    const without = money(WITHOUT);
+    // Profit on goods is the goods only: the same as the sale without labour
+    expect(m.M3.total).toBe(without.M3.total);
+    expect(m.M3.total).toBe(m.M1.total - m.M28 - m.M2);
+    // Profit is unchanged in total: goods + labour collected, as before the split
+    expect(m.M6.total).toBe(without.M6.total + 20);
+    expect(m.M6.total).toBe(m.M3.total - m.M4.total + m.M7 + m.M28 - m.M5 + (m.M27 || 0));
+    // Its tap lists the bill; profit's sum and the gross card add up
+    const s = m.finance;
+    expect(s.detail.labourCollected.map(r => r.amount)).toEqual([20]);
+    // The items' profit adds up to profit on goods: the labour is in the no-item row's sales, never its profit
+    const rows = itemSummary(m);
+    expect(rows.reduce((a, r) => a + (r.profit || 0), 0)).toBe(m.M3.total);
+    expect(rows.find(x => !x.itemKey)).toMatchObject({ sales: 20, labour: 20, profit: 0 });
+    // The month statement, the FY statement and the month snapshot agree
+    expect(yearStatement(m)).toMatchObject({ gross: 100, profit: 120 });
+    expect(yearStatement(m).labour.collected).toBe(20);
 });
 
 test('paying the workers is an expense: labour counts once, collected − paid', () => {
@@ -74,7 +95,7 @@ test('Insights: the item is as without labour; the labour is the no-item row, so
     expect(rows.find(x => !x.itemKey)).toMatchObject({ sales: 20, qty: 0, adjustment: true });
     expect(Object.fromEntries(rows.map(r => [r.itemKey, r.sales]))).toEqual(O.metrics(WITH, [range.from, range.to]).I1_itemSales);
     expect(partySummary({ retailSales: WITH.retailSales, wholesaleSales: [], purchases: [] }, 'customers', range)[0].total).toBe(320);
-    expect([...partyProfit(money(WITH)).values()]).toEqual([120]);
+    expect([...partyProfit(money(WITH)).values()]).toEqual([100]);
 });
 
 test('Money › Sales breakdown: the rows add up, the labour named', () => {

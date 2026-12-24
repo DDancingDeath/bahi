@@ -10,8 +10,8 @@
 import { itemSummary, partySummary, profitPerDay } from './business-metrics.js';
 import { toLocalISODate } from './dates.js';
 
-/** 6: an old-app opening's write-off counts in M5 (D-118); 5: SAMPLE records left out (D-049); 4: profit adds back the labour cut from bills (D-038); 3: stock and cost of goods sold at the saved line amounts (#129). Older months are rebuilt once (outdatedOlderMonths). */
-export const SNAPSHOT_VERSION = 6;
+/** 7: profit on goods (M3) without the labour collected on retail sales, kept as M28 (D-131); 6: an old-app opening's write-off counts in M5 (D-118); 5: SAMPLE records left out (D-049); 4: profit adds back the labour cut from bills (D-038); 3: stock and cost of goods sold at the saved line amounts (#129). Older months are rebuilt once (outdatedOlderMonths). */
+export const SNAPSHOT_VERSION = 7;
 /**
  * clientVersion (firebase/db.js) of the first app that knows dues added on Dues (D-107). An older app (rc27–rc30 APKs)
  * counted an added due as a sale or a purchase, so a snapshot it built since added dues exist (ADDED_DUES_SINCE) may
@@ -127,7 +127,7 @@ export function buildSnapshot(month, m, src, now = Date.now()) {
     /** @type {Rec} */
     const items = {};
     itemSummary(m).forEach(r => {
-        items[r.itemKey || '_'] = { s: r.sales, c: r.cogs, q: r.qty, r: r.retail, w: r.wholesale };
+        items[r.itemKey || '_'] = { s: r.sales, c: r.cogs, q: r.qty, r: r.retail, w: r.wholesale, ...(r.labour ? { l: r.labour } : {}) };
     });
     const allCustomers = partySummary(src, 'sales', range);
     const parties = (/** @type {'sales'|'purchases'} */ kind) => (kind === 'sales' ? allCustomers : partySummary(src, kind, range)).slice(0, TOP_PARTIES)
@@ -156,7 +156,7 @@ export function buildSnapshot(month, m, src, now = Date.now()) {
         v: SNAPSHOT_VERSION,
         m: {
             M1: m.M1.total, M1c: m.M1.count, M1r: m.M1.retail.total, M1w: m.M1.wholesale.total,
-            M2: m.M2, M3: m.M3.total, M4: m.M4.total, M5: m.M5, M6: m.M6.total, M7: m.M7,
+            M2: m.M2, M3: m.M3.total, M4: m.M4.total, M5: m.M5, M6: m.M6.total, M7: m.M7, M28: m.M28 || 0,
             M8: m.M8.total, M9: m.M9, M10: m.M10, M12: m.M12.total, M13: m.M13.total, M14: m.M14,
             M16: m.M16.total, M16c: m.M16.count, close: m.M17 ? m.M17.closing : null, Cc: allCustomers.length
         },
@@ -325,9 +325,9 @@ export function figuresFromSnapshot(doc) {
     const m = doc.m;
     return {
         month: doc.month,
-        M1: m.M1, M1count: m.M1c, M2: m.M2, M3: m.M3, M4: m.M4, M5: m.M5, M6: m.M6, M7: m.M7,
+        M1: m.M1, M1count: m.M1c, M2: m.M2, M3: m.M3, M4: m.M4, M5: m.M5, M6: m.M6, M7: m.M7, M28: m.M28 || 0,
         M8: m.M8, M9: m.M9, M10: m.M10, M12: m.M12, M13: m.M13, M14: m.M14, M16: m.M16, closing: m.close,
-        items: Object.entries(doc.items || {}).map(([k, v]) => ({ key: k === '_' ? '' : k, sales: v.s, cogs: v.c, profit: v.c === null ? null : v.s - v.c })),
+        items: Object.entries(doc.items || {}).map(([k, v]) => ({ key: k === '_' ? '' : k, sales: v.s, cogs: v.c, profit: v.c === null ? null : v.s - (v.l || 0) - v.c })),
         customers: (doc.customers || []).map((/** @type {Rec} */ p) => ({ key: p.k, name: p.n, total: p.t, count: p.c })),
         suppliers: (doc.suppliers || []).map((/** @type {Rec} */ p) => ({ key: p.k, name: p.n, total: p.t, count: p.c })),
         categories: Object.entries(doc.categories || {}).map(([key, total]) => ({ key, total }))
@@ -399,7 +399,7 @@ export function rangeFigures(docs, from, to) {
  */
 export function sumFigures(list) {
     if (!list.length || list.some(x => !x)) return null;
-    const keys = ['M1', 'M1count', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M12', 'M13', 'M14', 'M16'];
+    const keys = ['M1', 'M1count', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M28', 'M8', 'M9', 'M10', 'M12', 'M13', 'M14', 'M16'];
     /** @type {Rec} */
     const out = {};
     keys.forEach(k => {

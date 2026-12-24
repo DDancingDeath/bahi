@@ -266,16 +266,18 @@ export function yearStatement(m, { dues = null } = {}) {
     const paid = round2(labourCats.reduce((a, c) => a + num(c.total), 0));
     // Profit's labour cost (M21, D-038): paid to labourers (in M4) − cut from the bills (M7, added back by profitOf).
     const cut = round2(num(m.M7));
-    const labour = { paid, cut, net: round2(paid - cut) };
+    // Labour collected on retail sales (M28, D-131): profit, outside profit on goods, so it lowers the expenses as the cut does
+    const collected = round2(num(m.M28));
+    const labour = { paid, cut, collected, net: round2(paid - cut) };
     // Payment differences ignored at the save (M27, D-048): + lowers the expenses (paid less on purchases)
     const ignoredDiffs = round2(num(m.M27));
-    const expenses = round2(categories.reduce((a, c) => a + num(c.total), 0) + labour.net + num(m.M5) - ignoredDiffs);
+    const expenses = round2(categories.reduce((a, c) => a + num(c.total), 0) + labour.net - collected + num(m.M5) - ignoredDiffs);
     return {
         sales: m.M1.total, purchases: m.M16.total,
         openingStock: m.M17 ? m.M17.opening : null, closingStock: m.M17 ? m.M17.closing : null,
         cogs: m.M2 ?? null, gross: m.M3.total ?? null,
         categories, labour, badDebts: num(m.M5), ignoredDiffs, expenses,
-        profit: profitOf({ grossProfit: m.M3.total, business: m.M4.total, badDebts: m.M5, labourCut: m.M7, ignoredDiffs }), estimate: (m.caveats || []).some((/** @type {Rec} */ c) => c.key === 'uncosted'),
+        profit: profitOf({ grossProfit: m.M3.total, business: m.M4.total, badDebts: m.M5, labourCut: m.M7, labourCollected: collected, ignoredDiffs }), estimate: (m.caveats || []).some((/** @type {Rec} */ c) => c.key === 'uncosted'),
         personal: num(m.M8.total), withdrawals: num(m.M9), dues, empty: periodIsEmpty(m)
     };
 }

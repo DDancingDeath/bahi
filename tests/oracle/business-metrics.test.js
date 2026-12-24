@@ -73,6 +73,25 @@ describe('hand-worked example (docs/calculations.md, Worked example)', () => {
         expect(outstandingTotals({ ...data, purchases: withDiff(data.purchases, 4) })).toEqual(outstandingTotals(data));
     });
 
+    test('M28 (D-131): labour collected on a retail sale is in M1 and M6, never in M3; profit unchanged in total', () => {
+        const inOct = (b) => { const t = O.timeOf(b.timestamp ?? b.date); return t >= OCT.from && t < OCT.to; };
+        let done = false;
+        const retailSales = data.retailSales.map(b => {
+            if (done || !inOct(b)) return b;
+            done = true;
+            return { ...b, laborCharges: 25, total: O.billValue(b) + 25, payment: { ...(b.payment || {}), due: (b.payment?.due || 0) + 25 } };
+        });
+        const base = moneySummary(input, OCT);
+        const m = moneySummary({ ...input, retailSales }, OCT);
+        const want = O.metrics({ ...data, retailSales }, [OCT.from, OCT.to]);
+        expect([base.M28, m.M28]).toEqual([0, 25]);
+        expect(m.M1.total).toBe(base.M1.total + 25);
+        expect(m.M3.total).toBeCloseTo(base.M3.total, 2);
+        expect(m.M6.total).toBeCloseTo(base.M6.total + 25, 2);
+        expect([m.M28, m.M3.total]).toEqual([want.M28_labourCollected, want.M3_gross]);
+        expect(m.M6.total).toBeCloseTo(want.M6_profit, 2);
+    });
+
     test('labour for a period: M7 = T-LAB-1 summed, M18 = each day\'s T-LAB-2 (deducted + ⌈light kg ÷ package⌉ × rate) summed (utils/labour.js)', async () => {
         const { labourSummary, labourToPayByDay } = await import('../../www/js/utils/labour.js');
         const { billsInRange } = await import('../../www/js/utils/finance-calc.js');
