@@ -515,6 +515,19 @@ describe('firebase/ask-ai adapter (fake SDK)', () => {
         expect(generate).toHaveBeenCalledTimes(4);
     });
 
+    test('two calls refused together: one fresh app for both, the first app deleted once', async () => {
+        const refused = () => Object.assign(new Error('AI: [401 ] Firebase App Check token is invalid.'), { customErrorData: { status: 401 } });
+        const wav = { response: { candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: 'UklGRg==' } }] } }] } };
+        const generate = jest.fn().mockRejectedValueOnce(refused()).mockRejectedValueOnce(refused()).mockResolvedValue(wav);
+        const sdk = sdkWith(generate);
+        sdk[0].deleteApp = jest.fn().mockResolvedValue(undefined);
+        const d = deps(sdk);
+        await Promise.all([askAiSpeak({ text: 'a', lang: 'en', deps: d }), askAiSpeak({ text: 'b', lang: 'en', deps: d })]);
+        expect(sdk[0].initializeApp.mock.calls.map(c => c[1])).toEqual(['ask-ai', 'ask-ai-1']);
+        expect(sdk[0].deleteApp).toHaveBeenCalledTimes(1);
+        expect(generate).toHaveBeenCalledTimes(4);
+    });
+
     test('speech: the TTS model with audio out, a voice and the language; the WAV back', async () => {
         const got = {};
         const generate = jest.fn().mockResolvedValue({ response: { candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: 'UklGRg==' } }] } }] } });

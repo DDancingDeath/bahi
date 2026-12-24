@@ -62,8 +62,13 @@ function service(d) {
     return ready;
 }
 
-/** Drops the app (with its App Check, which the SDK holds back for a day after a 403) so the next call starts afresh. */
-function startAfresh() {
+/**
+ * Drops the app (with its App Check, which the SDK holds back for a day after a 403) so the next call starts afresh.
+ * Only when the failed call used the current app: an older call failing late must not drop the new one.
+ * @param {number} gen - the generation the failed call used
+ */
+function startAfresh(gen) {
+    if (gen !== generation) return;
     ready = null;
     generation++;
     const old = built;
@@ -80,11 +85,12 @@ function startAfresh() {
  * @returns {Promise<T>}
  */
 async function withFreshAppCheck(call, signal) {
+    const gen = generation;
     try {
         return await call();
     } catch (err) {
         if (signal?.aborted || !isAppCheckError(err)) throw err;
-        startAfresh();
+        startAfresh(gen);
         return call();
     }
 }

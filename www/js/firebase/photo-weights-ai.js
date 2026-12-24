@@ -74,8 +74,13 @@ function modelFor(deps) {
     return modelPromise;
 }
 
-/** Drops the model and its Firebase app (with its App Check and any day-long hold-back) so the next try starts afresh. */
-function startAfresh() {
+/**
+ * Drops the model and its Firebase app (with its App Check and any day-long hold-back) so the next try starts afresh;
+ * only when the failed try used the current one.
+ * @param {number} gen - the generation the failed try used
+ */
+function startAfresh(gen) {
+    if (gen !== generation) return;
     modelPromise = null;
     generation++;
     const old = built;
@@ -147,6 +152,7 @@ export async function readWeightsPhoto(blob, { signal, deps, onRetry } = {}) {
     stopIfAborted(signal);
     const d = { ...defaults(), ...(deps || {}) };
     let model = await modelFor(d);
+    let gen = generation;
     stopIfAborted(signal);
     const data = await base64Of(blob);
     const delays = d.retryDelays || [];
@@ -160,10 +166,11 @@ export async function readWeightsPhoto(blob, { signal, deps, onRetry } = {}) {
         } catch (err) {
             if (signal?.aborted) throw aborted();
             if (isAppCheckError(err)) {
-                startAfresh();
+                startAfresh(gen);
                 if (fresh) throw err;
                 fresh = true;
                 model = await modelFor(d);
+                gen = generation;
                 continue;
             }
             if (busy >= delays.length || !isOverloadError(err)) throw err;
