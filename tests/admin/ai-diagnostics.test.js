@@ -3,7 +3,7 @@
  * roles named for a refused step are the ones that grant it, and only AI error reports are counted.
  */
 import {
-    errorHours, freeTierLimits, istMidnightAfter, missingRoles, requestTable, roleFor, scoreDays, telemetrySummary
+    dayLine, errorHours, freeTierLimits, istMidnightAfter, missingRoles, quotaTable, requestTable, roleFor, scoreDays, telemetrySummary
 } from '../../tools/admin/ai-diag-lib.js';
 
 const pt = (end, n) => ({ interval: { endTime: end }, value: { int64Value: String(n) } });
@@ -53,9 +53,13 @@ describe('tools/admin ai-diagnostics', () => {
     test('reCAPTCHA scores: checks under the App Check minimum are counted per day', () => {
         const m = { startTime: '2026-12-21T07:00:00Z', scoreMetrics: [
             { overallMetrics: { scoreBuckets: { 10: '2', 30: '1', 70: '5', 90: '74' } } },
-            { overallMetrics: { scoreBuckets: {} } }
+            { overallMetrics: { scoreBuckets: {} } },
+            { overallMetrics: { scoreBuckets: { 0: '1', 90: '3' } } }
         ] };
-        expect(scoreDays(m, 0.3)).toEqual([{ day: '2026-12-21', total: 82, low: 2, buckets: { '0.1': 2, '0.3': 1, '0.7': 5, '0.9': 74 } }]);
+        expect(scoreDays(m, 0.3)).toEqual([
+            { day: '2026-12-21', total: 82, low: 2, buckets: { '0.1': 2, '0.3': 1, '0.7': 5, '0.9': 74 } },
+            { day: '2026-12-23', total: 4, low: 1, buckets: { '0.0': 1, '0.9': 3 } }
+        ]);
     });
 
     test('error reports: AI ones only, by day, feature, reason and status; older ones left out', () => {
@@ -64,14 +68,25 @@ describe('tools/admin ai-diagnostics', () => {
             { message: 'Ask: no answer (quota, 429)', count: 3, lastSeen: Date.parse('2026-12-21T06:00:00Z'), context: '{"reason":"quota","status":429}' },
             { message: 'Photo of weights: not read (app-check)', count: 1, lastSeen: Date.parse('2026-12-22T06:00:00Z'), context: '{"kind":"app-check","status":0}' },
             { message: 'Ask: no answer (busy, 503)', count: 1, lastSeen: Date.parse('2026-12-10T06:00:00Z'), context: '{}' },
-            { message: 'TypeError: x is undefined', count: 9, lastSeen: Date.parse('2026-12-22T06:00:00Z') }
+            { message: 'TypeError: x is undefined', count: 9, lastSeen: Date.parse('2026-12-22T06:00:00Z') },
+            { message: 'App Check not started: reCAPTCHA not ready', count: 2, lastSeen: Date.parse('2026-12-22T06:00:00Z') }
         ];
         expect(telemetrySummary(docs, since)).toEqual({
             rows: [
                 { day: '2026-12-21', feature: 'ask', reason: 'quota', status: '429', n: 3 },
                 { day: '2026-12-22', feature: 'photo', reason: 'app-check', status: '-', n: 1 }
             ],
-            other: 0
+            other: 2
         });
+    });
+
+    test('quota rows: service › quota › limit, per IST day; the text line lists the days', () => {
+        const rows = quotaTable([{
+            resource: { labels: { service: 'generativelanguage.googleapis.com' } },
+            metric: { labels: { quota_metric: 'generativelanguage.googleapis.com/generate_content_free_tier_requests', limit_name: 'PerDay' } },
+            points: [pt('2026-12-22T18:30:00Z', 1), pt('2026-12-21T18:30:00Z', 4)]
+        }]);
+        expect(rows).toEqual([{ quota: 'generativelanguage › generate_content_free_tier_requests › PerDay', total: 5, byDay: { '2026-12-22': 1, '2026-12-21': 4 } }]);
+        expect(dayLine(rows[0].quota, rows[0].total, rows[0].byDay)).toBe('generativelanguage › generate_content_free_tier_requests › PerDay: 5 (12-21=4 12-22=1)');
     });
 });

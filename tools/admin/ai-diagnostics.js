@@ -42,13 +42,18 @@ async function token() {
     return t;
 }
 
-/** One REST call; resolves {ok, status, json}. */
+/** One REST call; resolves {ok, status, json}; a network failure is status 0 (the step says so, the others still run). */
 async function call(tok, url, body) {
-    const res = await fetch(url, {
-        method: body ? 'POST' : 'GET',
-        headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' },
-        body: body ? JSON.stringify(body) : undefined
-    });
+    let res;
+    try {
+        res = await fetch(url, {
+            method: body ? 'POST' : 'GET',
+            headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' },
+            body: body ? JSON.stringify(body) : undefined
+        });
+    } catch (e) {
+        return { ok: false, status: 0, json: { error: { message: `network: ${e?.message || e}` } } };
+    }
     let json = {};
     try { json = await res.json(); } catch { json = {}; }
     return { ok: res.ok, status: res.status, json };
@@ -114,7 +119,7 @@ async function series(tok, project, filter, { since, end, period, groupBy, align
     let out = [];
     let pageToken = '';
     do {
-        const r = await call(tok, `https://monitoring.googleapis.com/v3/projects/${project}/timeSeries?${q}${pageToken ? `&pageToken=${pageToken}` : ''}`);
+        const r = await call(tok, `https://monitoring.googleapis.com/v3/projects/${project}/timeSeries?${q}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`);
         if (!r.ok) return { refused: r };
         out = out.concat(r.json.timeSeries || []);
         pageToken = r.json.nextPageToken;
@@ -165,7 +170,7 @@ async function limits(tok, project) {
     let metrics = [];
     let pageToken = '';
     do {
-        const r = await call(tok, `https://serviceusage.googleapis.com/v1beta1/projects/${project}/services/generativelanguage.googleapis.com/consumerQuotaMetrics?view=FULL&pageSize=100${pageToken ? `&pageToken=${pageToken}` : ''}`);
+        const r = await call(tok, `https://serviceusage.googleapis.com/v1beta1/projects/${project}/services/generativelanguage.googleapis.com/consumerQuotaMetrics?view=FULL&pageSize=100${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`);
         if (!r.ok) return refused('consumerQuotaMetrics', r, 'serviceusage.quotas.get');
         metrics = metrics.concat(r.json.metrics || []);
         pageToken = r.json.nextPageToken;
@@ -235,10 +240,19 @@ export async function aiDiagnostics(db, project, { days = 7, now = Date.now() } 
     const since = new Date(end.getTime() - days * DAY_MS);
     log(`AI diagnostics for ${project}: ${istDay(since)} to ${istDay(now)} IST (${days} days). Read-only.`);
     const tok = await token();
-    await permissions(tok, project);
-    await logging(tok, project, since);
-    await monitoring(tok, project, since, end);
-    await limits(tok, project);
-    await appCheck(tok, project, since);
+    const steps = [
+        ['permissions', () => permissions(tok, project)],
+        ['Cloud Logging', () => logging(tok, project, since)],
+        ['Cloud Monitoring', () => monitoring(tok, project, since, end)],
+        ['free-tier limits', () => limits(tok, project)],
+        ['App Check', () => appCheck(tok, project, since)]
+    ];
+    for (const [name, run] of steps) {
+        try {
+            await run();
+        } catch (e) {
+            log(`  ${name}: NOT READ (${e?.message || e})`);
+        }
+    }
     return reports(db, since.getTime());
 }
