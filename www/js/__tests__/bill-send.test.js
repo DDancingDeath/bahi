@@ -203,13 +203,19 @@ describe('the ticks on the form', () => {
         expect(sendChoices('customerName')).toMatchObject({ mobile: MOBILE, wa: true });
     });
 
-    test('the first bill after the app opens starts with the last choices; the group only with a name set', () => {
+    test('the first bill after the app opens starts with the last choices; the group only with a name set', async () => {
         rememberSendWhatsApp(true);
         rememberSendGroup(true);
-        document.getElementById('customerPhone').value = MOBILE;
+        await typePhone('customerPhone', MOBILE);
         expect(sendChoices('customerName')).toMatchObject({ wa: true, group: false });
         saveWaGroupName('Family');
         expect(sendChoices('customerName')).toMatchObject({ wa: true, group: true });
+    });
+
+    test('a customer tick that was not shown sends nothing, even with a number in the box by then', () => {
+        rememberSendWhatsApp(true);
+        document.getElementById('customerPhone').value = MOBILE;
+        expect(sendChoices('customerName')).toMatchObject({ mobile: MOBILE, wa: false });
     });
 
     test('the group tick reads "WhatsApp to group (name)" with the name from Settings, also after a language change; no name hides it', async () => {

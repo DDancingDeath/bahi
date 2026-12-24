@@ -253,18 +253,17 @@ export function resetSendTicks(phoneId, { editing = false } = {}) {
 export function sendChoices(nameId) {
     const phoneId = PHONE_FIELD_OF[nameId] || '';
     readyTicks();
-    const { row, wa, group, contact } = parts(phoneId);
+    const { wa, group, contact } = parts(phoneId);
+    // Only a customer tick the person could see: a number filled in by the save itself (Ctrl+S in the name box) sends nothing
+    const waShown = !!wa && !wa.closest('label')?.hidden;
     // The number as the save will read it: an auto-filled one is worked out again for the name first
     const before = byId(phoneId)?.value;
     if (partyPhoneText(nameId) !== String(before ?? '').trim()) syncSendTicks(byId(phoneId)).catch(() => {});
     const mobile = sendMobile(byId(phoneId)?.value);
-    // The customer's tick follows the number now, also one put in without an input event
-    showTick(wa, !!mobile);
-    syncRow(row);
     const on = (/** @type {HTMLInputElement|null} */ box) => !!box?.checked && !box.closest('label')?.hidden && !box.closest('[hidden]');
     return {
         mobile,
-        wa: !!mobile && on(wa),
+        wa: waShown && !!mobile && on(wa),
         group: on(group) && !!waGroupName(),
         contact: on(contact) && !noContactsPerm() && !!contactsPlugin(window)
     };

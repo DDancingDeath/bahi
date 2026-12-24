@@ -2739,7 +2739,7 @@ export default {
     'ui.settings.voice_billing_hint': "On unless you switch it off (where the device can listen). Tap the mic on Billing, say the item, weight and rate, e.g. \"10 kg rice 30 rupees\", then tap send; join several lines with \"and\", and say \"customer\" before a name. You see what was understood (and hear it, unless muted) before anything is filled: one line fills the form, several are added to the bill only after OK. Voice never saves. The phone's or browser's speech service turns speech into text (usually Google's; it may need the internet); the app keeps no recording or text. Saved on this device.",
     'ui.settings.wa_group': "WhatsApp group",
     'ui.settings.wa_group_placeholder': "Family",
-    'ui.settings.wa_group_hint': "Your group's name, shown on the WhatsApp tick beside Save. Tick it to send each saved bill's picture: WhatsApp opens and you pick the group, as apps can't pick a group themselves. Tip: pin the group in WhatsApp so it is on top. Saved on this device.",
+    'ui.settings.wa_group_hint': "Your group's name. With a name set, each bill shows a \"WhatsApp to group\" tick under the Phone field: ticked, after the save WhatsApp opens with the bill's picture and you pick the group, as apps can't pick a group themselves. Leave it empty to hide the tick. Tip: pin the group in WhatsApp so it is on top. Saved on this device.",
     'ui.settings.voice_billing_short': "Speak a bill line on Billing; you check it before it is filled. Saved on this device.",
     'ui.settings.voice_billing_toggle': "Fill a bill line by speaking",
     'ui.settings.voice_billing_unavailable': "Not available on this device.",
