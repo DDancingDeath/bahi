@@ -6,7 +6,7 @@
  * @module utils/bill-share
  */
 
-import { billLabour, billLineTotal, billTotal, outstandingDue, readPayment, readLineItem, formatKg, formatRupees, round2, toMoney } from './money.js';
+import { billLabour, billLineTotal, billTotal, outstandingDue, saleLabour, readPayment, readLineItem, formatKg, formatRupees, round2, toMoney } from './money.js';
 import { billDateOf } from './history-filters.js';
 import { getLang, t } from '../i18n/index.js';
 import { formatDay, formatTimeOfDay } from './dates.js';
@@ -295,17 +295,13 @@ export function buildBillShareText(bill, type, { copy = true, catalogue = null }
     });
     lines.push('');
 
-    if (kind === 'purchase') {
-        const subtotal = billLineTotal(p, true);
-        const labor = billLabour(p);
-        const payable = billTotal(p);
-        lines.push(`*${t('ui.bill.total')}: ${formatRupees(subtotal)}*`);
-        if (labor > 0) {
-            lines.push(`${t('ui.bill.labour')}: ${formatRupees(labor)}`);
-            lines.push(`*${t('ui.bill.payable')}: ${formatRupees(payable)}*`);
-        }
-    } else {
-        lines.push(`*${t('ui.bill.total')}: ${formatRupees(billTotal(p))}*`);
+    // The lines, then labour (off a purchase, onto a retail sale: SALE-LAB) and what is payable
+    const purchase = kind === 'purchase';
+    const labor = purchase ? billLabour(p) : saleLabour(p);
+    lines.push(`*${t('ui.bill.total')}: ${formatRupees(purchase || labor > 0 ? billLineTotal(p, purchase) : billTotal(p))}*`);
+    if (labor > 0) {
+        lines.push(`${t('ui.bill.labour')}: ${formatRupees(labor)}`);
+        lines.push(`*${t('ui.bill.payable')}: ${formatRupees(billTotal(p))}*`);
     }
     // The slip's payment lines (D-112)
     receiptPaymentLines(p, kind === 'purchase').forEach(({ key, amount }) => lines.push(`${t(key)}: ${formatRupees(amount)}`));
@@ -326,8 +322,8 @@ export function buildBillShareText(bill, type, { copy = true, catalogue = null }
  * @param {Date} [draft.date]
  * @param {string} [draft.note]
  * @param {Array<{name: string, rate: number, qty: number, total: number}>} draft.items
- * @param {number} draft.total
- * @param {number} [draft.labour] - purchase only
+ * @param {number} draft.total - what the lines come to (before labour)
+ * @param {number} [draft.labour] - taken off a purchase, added on a retail sale
  * @param {number} [draft.expenses] - wholesale only
  * @param {number} [draft.profit] - wholesale only
  * @param {?Array<{id: string, name?: string, hindiName?: string}>} [draft.catalogue] the item catalogue (item names in the app language)
@@ -348,9 +344,9 @@ export function buildDraftShareText({ kind, customer, date = new Date(), note, i
         lines.push(shareLine(item));
     });
     lines.push('', `*${t('ui.bill.total')}: ${formatRupees(total)}*`);
-    if (kind === 'purchase' && labour > 0) {
+    if (kind !== 'wholesale' && labour > 0) {
         lines.push(`${t('ui.bill.labour')}: ${formatRupees(labour)}`);
-        lines.push(`*${t('ui.bill.payable')}: ${formatRupees(total - labour)}*`);
+        lines.push(`*${t('ui.bill.payable')}: ${formatRupees(kind === 'purchase' ? total - labour : total + labour)}*`);
     }
     if (kind === 'wholesale' && expenses > 0) lines.push(`${t('ui.bill.expenses')}: ${formatRupees(expenses)}`);
     if (kind === 'wholesale' && Number.isFinite(profit) && profit !== 0) lines.push(`${t('ui.bill.profit')}: ${formatRupees(profit)}`);

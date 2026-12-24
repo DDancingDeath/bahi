@@ -179,10 +179,13 @@ export function dataQuality(data, exportedAt) {
         const q = num(l.qty ?? l.quantity); const r = num(l.rate); const t = num(l.total ?? l.amount);
         return q !== null && r !== null && t !== null && Math.abs(q * r - t) > 1;
     }).length, lines.length);
-    add('bill-lines-total', 'Bills whose total differs from the sum of their lines (over ₹1; purchases: lines − labour)', all.filter(({ b, kind }) => {
+    add('bill-lines-total', 'Bills whose total differs from the sum of their lines (over ₹1; purchases: lines − labour; retail sales: lines + labour)', all.filter(({ b, kind }) => {
         if (!(b.items || []).length) return false;
         const sumLines = (b.items || []).reduce((a, l) => a + (num(l.total ?? l.amount) ?? 0), 0);
-        const want = kind === 'purchase' ? sumLines - (num(b.laborCharges) || 0) : sumLines;
+        const labour = num(b.laborCharges) || 0;
+        // SALE-LAB: a retail sale's labour counts only while its total holds it (money.js saleLabour)
+        const added = kind === 'retail' && O.billValue(b) - sumLines - labour >= -0.5 ? labour : 0;
+        const want = kind === 'purchase' ? sumLines - labour : sumLines + added;
         return Math.abs(want - O.billValue(b)) > 1;
     }).length, bills);
     add('bill-zero-total', 'Bills with a total of 0 or no total', all.filter(({ b }) => !(O.billValue(b) > 0)).length, bills);

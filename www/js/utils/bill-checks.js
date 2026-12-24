@@ -55,7 +55,10 @@ export const DEFAULT_THRESHOLDS = Object.freeze({
 });
 
 /** Rule ids an owner/manager may never override: saving them would corrupt money/stock. */
-const HARD_RULES = new Set(['payment-none', 'party-required', 'payment-split', 'qty-invalid', 'rate-invalid']);
+const HARD_RULES = new Set(['payment-none', 'party-required', 'payment-split', 'qty-invalid', 'rate-invalid', 'labour-invalid']);
+
+/** Message key for a retail Labour box that is negative or not a number (BF-SALE-LAB). */
+export const LABOUR_INVALID_KEY = 'msg.billing.labour_invalid';
 
 const normalize = (/** @type {*} */ s) => (s == null ? '' : String(s).trim().toLowerCase());
 const fmtKg = (/** @type {number} */ n) => formatKg(n);
@@ -442,7 +445,8 @@ function sameEntryLine(line, entry) {
  * @param {boolean} [draft.isEdit]
  * @param {string|null} [draft.id] - bill id (pending id for a new bill)
  * @param {Array<Rec>} draft.items - bill lines (any stored shape)
- * @param {number} draft.total - bill total (purchase: after labour)
+ * @param {number} draft.total - bill total (purchase: after labour; retail: with the labour added)
+ * @param {boolean} [draft.labourOk] - false: the retail Labour box is negative or not a number
  * @param {{cash?: number, online?: number, due?: number}} draft.payment
  * @param {string} [draft.partyName]
  * @param {number} [draft.ignoredDiff] - a saved bill's stored difference (BILL-IGNORED), when re-checked
@@ -484,6 +488,10 @@ export function evaluateBill(draft, ctx) {
         const dup = duplicateIssue({ ...draft, items }, c);
         if (dup) out.push(dup);
         out.push(...dateIssues(draft, c));
+    }
+    // BF-SALE-LAB: a retail sale's Labour box holds something that is not an amount of 0 or more
+    if (draft.labourOk === false) {
+        out.push(issue('labour-invalid', 'labour', 'block', t(LABOUR_INVALID_KEY, null, 'en'), t(LABOUR_INVALID_KEY, null, 'hi')));
     }
     // An edit is checked even with no lines (the save path always checked payments)
     if (items.length > 0 || draft.isEdit) out.push(...paymentIssues(draft, c.thresholds));

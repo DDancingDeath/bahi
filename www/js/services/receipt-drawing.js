@@ -9,7 +9,7 @@
 import { AppState } from '../utils/state.js';
 import { DEFAULT_SETTINGS } from '../utils/constants.js';
 import { billQrText, copyMark, receiptDateTime, receiptPartyLines, receiptPayable, receiptPaymentLines } from '../utils/bill-share.js';
-import { billLabour, billLineTotal, formatKg, formatWeight, formatRupees } from '../utils/money.js';
+import { billLabour, billLineTotal, formatKg, formatWeight, formatRupees, saleLabour } from '../utils/money.js';
 import { labourWorkingParts } from '../utils/calc/billing.js';
 import { parseAnyBillDate } from '../utils/dates.js';
 import { getLang, t, tn } from '../i18n/index.js';
@@ -413,10 +413,10 @@ class ReceiptDrawing {
         ctx.fillStyle = '#000000';
         ctx.textAlign = 'left';
         
-        // BILL-LINES: the lines before labour (purchases), the sale total (sales)
+        // BILL-LINES: the lines before labour (off a purchase, onto a retail sale: SALE-LAB)
         const subtotal = billLineTotal(billData, !!billData.isPurchase);
         const amountPayable = receiptPayable(billData);
-        const labour = billData.isPurchase ? billLabour(billData) : 0;
+        const labour = billData.isPurchase ? billLabour(billData) : saleLabour(billData);
         
         // printed only when it differs from the payable as printed, or labour comes between them (BILL-LINES)
         const showSubtotal = labour > 0 || formatRupees(subtotal) !== formatRupees(amountPayable);
@@ -429,9 +429,9 @@ class ReceiptDrawing {
             y += config.spacing.line;
         }
         
-        // Labour (purchases): "Labour:  3 bags × ₹6  ₹18" in the receipt language (N-16)
+        // Labour: "Labour:  3 bags × ₹6  ₹18" in the receipt language (N-16)
         if (labour > 0) {
-            const words = this._labourWords(billData, labour);
+            const words = billData.isPurchase ? this._labourWords(billData, labour) : '';
             ctx.fillText(`${this._t('ui.bill.labour')}:`, config.padding.left, y);
             if (words) {
                 const calcWidth = ctx.measureText(words).width;

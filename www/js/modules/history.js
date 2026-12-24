@@ -44,7 +44,7 @@ import { syncFilterCount, toggleFilterPanel } from '../ui/filter-panel.js';
 import { lineItemIdentity } from '../utils/item-catalog.js';
 import { billingSeesRates } from '../ui/rate-access.js';
 import { showBillWeightPhotos } from '../ui/photo-weights.js';
-import { billLabour, billLineTotal, billTotal, hasBillAmount, isActiveBill, isAddedDue, isOpeningRecord, readPayment, UNKNOWN_AMOUNT, formatRupees, formatAmount, formatKg, formatWeight, toMoney } from '../utils/money.js';
+import { billLabour, billLineTotal, billTotal, saleLabour, hasBillAmount, isActiveBill, isAddedDue, isOpeningRecord, readPayment, UNKNOWN_AMOUNT, formatRupees, formatAmount, formatKg, formatWeight, toMoney } from '../utils/money.js';
 
 const L = (key, params) => Helpers.escapeHtml(t(key, params));
 /** A bill line's item name in the language item names are shown in (F58). */
@@ -811,8 +811,19 @@ export class HistoryManager {
                     ` : `
                         <div class="row bill-view-total">
                             <span class="row-main">${L('ui.billing.sale_total')}</span>
-                            <strong class="row-amt">${known ? moneyHtml(billTotal(bill)) : Helpers.escapeHtml(UNKNOWN_AMOUNT)}</strong>
+                            <strong class="row-amt">${known ? moneyHtml(saleLabour(bill) > 0 ? billLineTotal(bill, false) : billTotal(bill)) : Helpers.escapeHtml(UNKNOWN_AMOUNT)}</strong>
                         </div>
+                        ${saleLabour(bill) > 0 ? `
+                            <div class="row bill-view-total">
+                                <span class="row-main">${L('ui.history.labour')}</span>
+                                <strong class="row-amt">${moneyHtml(saleLabour(bill))}</strong>
+                            </div>
+                            
+                            <div class="row bill-view-total bill-view-grand">
+                                <span class="row-main">${L('ui.billing.total_receivable_label')}</span>
+                                <strong class="row-amt">${moneyHtml(billTotal(bill))}</strong>
+                            </div>
+                        ` : ''}
                     `}
                 </section>
                 

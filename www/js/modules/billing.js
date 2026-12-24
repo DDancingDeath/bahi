@@ -17,10 +17,10 @@ import * as BillDrafts from '../firebase/repos/bill-drafts.js';
 import { PrinterService } from '../services/printer.js';
 import { AuditService } from '../services/audit.js';
 import { Helpers } from '../utils/helpers.js';
-import { billLabour, isActiveBill, readPayment, sumMoney, formatRupees } from '../utils/money.js';
+import { billLabour, isActiveBill, readPayment, saleLabour, sumMoney, formatRupees } from '../utils/money.js';
 import { labourTicked } from '../utils/labour.js';
 import { hasAdjustment } from '../utils/added-dues.js';
-import { buildPaymentSplit, computeRetailTotals, editIgnoreUnder, editKeepsMoney, ignoreDiffUnder, labourWorkingParts, withClearedFromDue } from '../utils/calc/billing.js';
+import { buildPaymentSplit, editIgnoreUnder, editKeepsMoney, ignoreDiffUnder, labourWorkingParts, withClearedFromDue } from '../utils/calc/billing.js';
 import { BillChecksUI, clearFieldError, warningsNoticeHtml } from '../ui/bill-highlight.js';
 import { bindPartySuggest } from '../ui/party-suggest.js';
 import { bindPartyPhone, partyPhoneText, partyPhoneTyped, restorePartyPhone, setPartyPhone } from '../ui/party-phone.js';
@@ -239,10 +239,10 @@ function editTargetOf(data) {
     };
 }
 
-/** What an edit's form holds besides a draft's fields: the payment rows and (purchase) the labour switch and amount. */
+/** What an edit's form holds besides a draft's fields: the payment rows, the labour and (purchase) its switch. */
 const EDIT_FIELDS = {
     purchase: { values: ['onlinePayment', 'cashPayment', 'dueAmount', 'manualLaborCharges'], ticks: ['onlineCheckbox', 'cashCheckbox', 'dueCheckbox', 'autoLaborCharge'] },
-    sale: { values: ['saleOnlinePayment', 'saleCashPayment', 'saleDueAmount'], ticks: ['saleOnlineCheckbox', 'saleCashCheckbox', 'saleDueCheckbox'] }
+    sale: { values: ['saleOnlinePayment', 'saleCashPayment', 'saleDueAmount', 'saleLabour'], ticks: ['saleOnlineCheckbox', 'saleCashCheckbox', 'saleDueCheckbox'] }
 };
 
 /** @param {'purchase'|'sale'} mode */
@@ -881,6 +881,7 @@ const BillingManager = {
             draft.pendingBill = RetailSaleManager.getPendingBill();
             draft.customerName = Helpers.getInputText('saleCustomerName');
             draft.customerContact = partyPhoneTyped('saleCustomerName');
+            draft.laborCharges = RetailSaleManager.typedLabour();
             draft.comments = Helpers.getInputText('saleComments');
             draft.printComments = readPrintComments('salePrintComments');
             draft.saleTotal = sumMoney(saleItems, item => item.total);
@@ -1048,7 +1049,7 @@ const BillingManager = {
     clearSummary() {
         const purchase = this.currentMode === 'purchase';
         const lines = purchase ? PurchaseManager.getBillItems() : RetailSaleManager.getSaleItems();
-        const amount = purchase ? PurchaseManager.computeTotals().grandTotal : computeRetailTotals(lines).total;
+        const amount = purchase ? PurchaseManager.computeTotals().grandTotal : RetailSaleManager.computeTotals().total;
         return lines.length
             ? tn('msg.billing.clear_summary', lines.length, { amount: formatRupees(amount) })
             : tn('msg.billing.clear_summary_weights', (purchase ? PurchaseManager.getWeights() : RetailSaleManager.getSaleWeights()).length);
@@ -1067,7 +1068,7 @@ const BillingManager = {
             customerContact: partyPhoneTyped(purchase ? 'customerName' : 'saleCustomerName'),
             comments: Helpers.getInputText(purchase ? 'billComments' : 'saleComments'),
             printComments: readPrintComments(purchase ? 'billPrintComments' : 'salePrintComments'),
-            ...(purchase ? { laborCharges: Helpers.getInputNumber('manualLaborCharges') } : {})
+            laborCharges: purchase ? Helpers.getInputNumber('manualLaborCharges') : RetailSaleManager.typedLabour()
         };
     },
 
@@ -1182,6 +1183,8 @@ const BillingManager = {
             RetailSaleManager.setSaleItems(draft.items || []);
             RetailSaleManager.setSaleWeights(draft.weights || []);
             RetailSaleManager.setPendingBill(draft.pendingBill);
+            // Always the draft's own (0 when it has none), never one left in the box
+            RetailSaleManager.setLabour(draft.laborCharges);
             RetailSaleManager.renderSalesBill();
             RetailSaleManager.renderSaleWeights();
             put('saleCustomerName', draft.customerName);
@@ -1394,6 +1397,7 @@ const BillingManager = {
                 rate: Helpers.getInputText('saleRate'),
                 customerName: Helpers.getInputText('saleCustomerName'),
                 customerContact: partyPhoneTyped('saleCustomerName'),
+                laborCharges: RetailSaleManager.typedLabour(),
                 comments: Helpers.getInputText('saleComments'),
                 printComments: readPrintComments('salePrintComments'),
                 saleTotal: sumMoney(saleItems, item => item.total)
@@ -1555,8 +1559,8 @@ const BillingManager = {
                 comments: form.comments || '',
                 printComments: !!form.printComments
             };
+            draft.laborCharges = form.laborCharges || 0;
             if (mode === 'purchase') {
-                draft.laborCharges = form.laborCharges || 0;
                 draft.billTotal = form.billTotal || 0;
             } else {
                 draft.saleTotal = form.saleTotal || 0;
@@ -1897,6 +1901,7 @@ const BillingManager = {
                 RetailSaleManager.setSaleItems(saleData.items || []);
                 RetailSaleManager.setSaleWeights(saleData.weights || []);
                 RetailSaleManager.setPendingBill(saleData.pendingBill);
+                RetailSaleManager.setLabour(saleData.laborCharges);
                 
                 if (saleData.selectedItem) {
                     const saleItemSelect = document.getElementById('saleItem');
@@ -2134,6 +2139,7 @@ const BillingManager = {
         } else {
             RetailSaleManager.setSaleItems(bill.items.map(item => ({ ...item })));
             RetailSaleManager.setSaleWeights([]);
+            RetailSaleManager.setLabour(saleLabour(bill));
             
             if (bill.customerName) document.getElementById('saleCustomerName').value = bill.customerName;
             setPartyPhone('saleCustomerPhone', billContactText(bill), { editing: true });
@@ -2301,8 +2307,10 @@ const BillingManager = {
                 return updatedBill;
             } else {
                 const saleItems = RetailSaleManager.getSaleItems();
-                const { total: salesTotal, packetsSaved: totalPackets } = computeRetailTotals(saleItems);
-                const keepMoney = editKeepsMoney({ bill, items: saleItems, typed: RetailSaleManager.readTypedSplit() });
+                const labour = RetailSaleManager.typedLabour();
+                const { total: salesTotal, packetsSaved: totalPackets } = RetailSaleManager.computeTotals();
+                const sameLabour = labour === saleLabour(bill);
+                const keepMoney = sameLabour && editKeepsMoney({ bill, items: saleItems, typed: RetailSaleManager.readTypedSplit() });
                 const saleSplit = RetailSaleManager.readPaymentSplit();
                 const saleCustomer = Helpers.getInputText('saleCustomerName');
                 const saleContact = partyPhoneText('saleCustomerName');
@@ -2316,6 +2324,8 @@ const BillingManager = {
                     items: saleItems,
                     total: salesTotal,
                     saleTotal: salesTotal,
+                    // Written only when it changes: an old bill without the field stays without it (SALE-LAB)
+                    ...(sameLabour ? {} : { laborCharges: labour }),
                     totalPackets: totalPackets,
                     onlinePayment: saleSplit.online,
                     cashPayment: saleSplit.cash,

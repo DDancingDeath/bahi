@@ -201,9 +201,9 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `purchase.js` (updateTotals), `calc/billing.js` (computePurchaseTotals, payableOnScreen).
 
 ### B-BILL-029 Retail totals
-- **Behavior:** **Total receivable** = sum of the line amounts; "Sale total" (always the same) is not shown. The action bar shows "Receivable" over the amount.
+- **Behavior:** **Total receivable** = sum of the line amounts + the labour typed (B-BILL-031). "Sale total" (the lines alone) shows above it only while labour is above 0; without labour the two are the same and only Total receivable shows. The action bar shows "Receivable" over the amount.
 - **Who:** everyone.
-- **Status:** `As built` (U-59).
+- **Status:** `Decided` (D-130: labour is added); hiding Sale total `As built` (U-59).
 - **Source:** `retail-sale.js` (updateSaleTotals), `www/templates/billing.html`.
 
 ### B-BILL-030 Labour on a purchase
@@ -212,11 +212,11 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Status:** `As built` (BF-LAB; rounding `Decided` #129).
 - **Source:** `#522` (N-07), `purchase.js` (updateTotals, toggleLabourDetail), `calc/billing.js` (autoLabour).
 
-### B-BILL-031 Retail sale has no labour
-- **Behavior:** The Retail sale form has no Labour row; a voice "labour …" on a retail sale is not used ("Labour is only on purchase bills, so it was not used.").
+### B-BILL-031 Labour on a retail sale
+- **Behavior:** The Retail sale form has a **Labour** row above Total receivable: only an amount box (shown as "+₹"), **0 on every new bill**. Nothing fills it: no rate, no heavy-bag count, no switch, no working. The amount (whole rupees, half-up; blank is 0) is **added** to what the customer owes: Total receivable, the ticks, Rest → due, "₹X left", the small-difference rule, the saved total and the due all use it. A negative amount or text shows "Labour must be 0 or more. Leave it at 0 when there is none." at the box and stops Save, Print and Share draft for everyone. Labour alone is no bill (a line is still needed). Edit, drafts, the auto-save, Clear's Undo and Cancel edit's Undo keep it; Clear and a save put it back to 0. Changing it on a saved bill is in the edit record ("Labour: ₹20 → ₹50"). Older bills have none and read as before. Slip, picture, WhatsApp text and History show Labour only when above 0. It counts in sales, dues, money in and profit, never in an item's sales, rate or profit, stock, or Today's Labour (purchases). A voice "labour …" on a retail sale is not used ("Voice fills labour only on purchase bills, so it was not used."). Wholesale has no Labour row.
 - **Who:** everyone.
-- **Status:** `As built`.
-- **Source:** `www/templates/billing.html`, `docs/voice-billing.md`.
+- **Status:** `Decided` (D-130); the refusal message, "+₹" and the voice line `As built`.
+- **Source:** `retail-sale.js` (typedLabour, setLabour, computeTotals), `calc/billing.js` (readSaleLabour, computeRetailTotals), `utils/money.js` (saleLabour), `www/templates/billing.html`.
 
 ## Payment: Cash, Online, Due
 
@@ -525,7 +525,7 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `receipt-drawing.js` (_itemName), `docs/printing.md`.
 
 ### B-BILL-081 Totals block wording
-- **Behavior:** "कुल:" (Total:) for the lines before labour, printed only when a labour line follows or it differs from the payable; "मजदूरी:" (Labour:) with the working as rate × bags ("6 × 36") in the middle and the amount right (the working only while it still gives the saved labour); bold "कुल:" (Total:) for the payable / sale total; then, each only when above ₹0: "नकद:" (Cash), "ऑनलाइन:" (Online; always its own line when anything was paid online), "कुल भुगतान:" (Total paid, purchase) or "कुल प्राप्त:" (Total received, sale) only when both cash and online are above ₹0, "एडवांस से:" (From advance, D-107), bold "बकाया:" (Due). The shared picture and the WhatsApp text show the same lines.
+- **Behavior:** "कुल:" (Total:) for the lines before labour, printed only when a labour line follows or it differs from the payable; "मजदूरी:" (Labour:, taken off on a purchase, added on a retail sale: B-BILL-031) with the amount right and, on a purchase, the working as rate × bags ("6 × 36") in the middle (only while it still gives the saved labour); bold "कुल:" (Total:) for the payable / sale total; then, each only when above ₹0: "नकद:" (Cash), "ऑनलाइन:" (Online; always its own line when anything was paid online), "कुल भुगतान:" (Total paid, purchase) or "कुल प्राप्त:" (Total received, sale) only when both cash and online are above ₹0, "एडवांस से:" (From advance, D-107), bold "बकाया:" (Due). The shared picture and the WhatsApp text show the same lines.
 - **Who:** everyone.
 - **Status:** `Decided` (D-083, D-112).
 - **Source:** `#655`, `receipt-drawing.js` (_drawTotalsSection, _labourWords), `utils/bill-share.js` (receiptPaymentLines).
@@ -557,7 +557,7 @@ weights and the printer controls. Money definitions (BF-*, WS-*, BILL-*) are in
 - **Source:** `#567`, D-120, D-123, `bill-image-share.js`, `bill-share.js` (billPhone, buildBillShareCaption, paymentContactLines).
 
 ### B-BILL-086 Press and hold for text
-- **Behavior:** Pressing and holding (right-click on a computer) any WhatsApp button sends the bill as text instead. If the picture can't be made or shared, the text goes by itself with "The bill picture could not be shared, so the bill went as text." Closing the share sheet sends nothing. Text: title (with COPY / DRAFT mark), "Bill: #…", "Date: 25 Nov 2026, 12:14 am", "Customer: …", the note when Print in bill is on, items as "  ₹55.00 × 20 kg = ₹1,100", "Total", labour and "Payable" on a purchase with labour, "Paid" / "Received", "Due" or the advance, then (after a blank line) the caption's Pay online, party and number / UPI ID lines (B-BILL-085, D-123). Saved-bill text never includes expenses, profit or who made it.
+- **Behavior:** Pressing and holding (right-click on a computer) any WhatsApp button sends the bill as text instead. If the picture can't be made or shared, the text goes by itself with "The bill picture could not be shared, so the bill went as text." Closing the share sheet sends nothing. Text: title (with COPY / DRAFT mark), "Bill: #…", "Date: 25 Nov 2026, 12:14 am", "Customer: …", the note when Print in bill is on, items as "  ₹55.00 × 20 kg = ₹1,100", "Total", labour and "Payable" on a bill with labour, "Paid" / "Received", "Due" or the advance, then (after a blank line) the caption's Pay online, party and number / UPI ID lines (B-BILL-085, D-123). Saved-bill text never includes expenses, profit or who made it.
 - **Who:** everyone.
 - **Status:** `As built`; the last lines `Decided` (D-123).
 - **Source:** `bill-share.js` (buildBillShareText, buildDraftShareText), `www/js/ui/actions.js` (onHold).

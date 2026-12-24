@@ -357,10 +357,19 @@
 
         <div class="bill-side">
         <div class="bill-totals">
-            <!-- Sale total equals Total receivable on a retail bill (no labour): kept as a hook, not shown (U-59) -->
+            <!-- Sale total (the lines alone) shows only when labour is added; without it, it equals Total receivable (U-59) -->
             <div class="total-line" hidden>
                 <span data-i18n="ui.billing.sale_total_label">Sale total</span>
                 <strong class="money"><span class="cur">₹</span><span id="saleTotal">0</span></strong>
+            </div>
+
+            <!-- Labour added for the customer (D-130): typed only, nothing fills it -->
+            <div class="pay-line">
+                <label for="saleLabour" data-i18n="ui.billing.labour_label">Labour</label>
+                <div class="adorn bill-money">
+                    <span class="adorn-pre" aria-hidden="true">+₹</span>
+                    <input type="text" class="input" inputmode="decimal" data-money autocomplete="off" id="saleLabour" enterkeyhint="next" value="0" data-oninput="retailSale.updateSaleTotals()" placeholder="0" />
+                </div>
             </div>
 
             <div class="total-line grand-total">

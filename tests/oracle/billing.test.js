@@ -7,7 +7,7 @@
 import fc from 'fast-check';
 import * as O from './oracle.js';
 import {
-    autoLabour, autoSaveSummary, computeLine, computePurchaseTotals, computeRetailTotals, nextBillNumberHint,
+    autoLabour, autoSaveSummary, computeLine, computePurchaseTotals, computeRetailTotals, readSaleLabour, nextBillNumberHint,
     bagWeightGuess, extremeRate, heavyBag, payableOnScreen, pendingLine, rateCheckFigures, restoreFigures, todaysRates, wholesaleLiveProfit
 } from '../../www/js/utils/calc/billing.js';
 import { PurchaseManager } from '../../www/js/modules/purchase.js';
@@ -168,11 +168,13 @@ describe('utils/calc/billing.js == oracle on generated bills', () => {
     });
 
     test('retail', () => {
-        fc.assert(fc.property(fc.array(fc.record({ rate, weights }), { maxLength: 6 }), (entries) => {
-            const want = O.billForm('retail', entries);
+        const typed = fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 50000 }).map(x => x / 100));
+        fc.assert(fc.property(fc.array(fc.record({ rate, weights }), { maxLength: 6 }), typed, (entries, labour) => {
+            const want = O.billForm('retail', entries, { labour });
             const lines = entries.map(e => computeLine(e));
             expect(lines.map(l => l.total)).toEqual(want.BF_LINE);
             expect(computeRetailTotals(lines).total).toBe(want.BF_TOTAL);
+            expect(computeRetailTotals(lines, readSaleLabour(labour).amount).total).toBe(want.BF_RECEIVABLE);
         }), { seed: 129, numRuns: RUNS });
     });
 

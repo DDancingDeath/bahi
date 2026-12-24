@@ -3,7 +3,7 @@
  * for the periods where the audit's evidence confirms it, never by spec ID alone.
  */
 import { CAUSES, causeFor } from '../../tools/audit/causes.js';
-import { negativeDips } from '../../tools/audit/audit-lib.js';
+import { dataQuality, negativeDips } from '../../tools/audit/audit-lib.js';
 
 const group = (spec, periods) => ({ scope: 'real', spec, page: 'Money (layer)', rows: periods.map(period => ({ spec, period })) });
 
@@ -36,4 +36,15 @@ test('negativeDips records when each item first went below zero', () => {
     });
     expect(d.items).toEqual(['i1']);
     expect(d.firstDip).toEqual({ i1: Date.parse('2026-09-03T10:00:00Z') });
+});
+
+test('bill-lines-total counts a retail sale\'s labour as SALE-LAB does', () => {
+    const items = [{ name: 'Rice', qty: 10, rate: 30, total: 300 }];
+    const sale = (id, total, laborCharges) => ({ id, date: '2026-12-24T10:00:00', timestamp: 1, items, total, ...(laborCharges ? { laborCharges } : {}), payment: { cash: total, online: 0, due: 0 } });
+    const reported = (...retailSales) => dataQuality({
+        items: [], purchases: [], wholesaleSales: [], retailSales, stockAdjustments: [], expenses: [], withdrawals: [], sessions: []
+    }, Date.parse('2026-12-25T00:00:00')).find(r => r.id === 'bill-lines-total').count;
+    // With its labour; without any; labour left over after an older app version saved the lines alone as the total
+    expect(reported(sale('a', 320, 20), sale('b', 300), sale('c', 300, 20))).toBe(0);
+    expect(reported(sale('d', 320), sale('e', 350, 20))).toBe(2);
 });

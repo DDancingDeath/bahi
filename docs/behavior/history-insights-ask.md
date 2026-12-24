@@ -327,7 +327,7 @@ See B-BILL-110.
 - **Source:** `insights.js` (`headline`), `business-metrics.js` (`change`).
 
 ### B-INS-055 Items table
-- **Behavior:** Columns Item · kg · Sales · Profit · ₹/kg (sales ÷ kg, at most one decimal) · ▲▼ (sales change vs the baseline; the column is left out when the baseline is not on the phone). Bill-level adjustments show as "Bill adjustments". Minus amounts use the true minus (−₹500). Empty period: "No sales in this period."; no match: "Nothing matches."
+- **Behavior:** Columns Item · kg · Sales · Profit · ₹/kg (sales ÷ kg, at most one decimal) · ▲▼ (sales change vs the baseline; the column is left out when the baseline is not on the phone). What a bill's total holds beyond its lines (labour added on a retail sale, D-130; an old discount) shows as one row, "Labour, bill adjustments". Minus amounts use the true minus (−₹500). Empty period: "No sales in this period."; no match: "Nothing matches."
 - **Who:** Insights users; Profit column only with `profit`.
 - **Status:** `Decided` (D-052, I1, I13).
 - **Source:** `insights.js` (`renderItemsTable`).

@@ -68,6 +68,37 @@ test('Save with a typed retail line asks; "Add & save" bills it (S-1)', async ({
     expect(problems.pageErrors).toEqual([]);
 });
 
+test('Retail labour is added to the receivable, the due and the saved bill (D-130)', async ({ page, problems }, testInfo) => {
+    const customer = `Labour ${testInfo.project.name} ${Date.now()}`;
+    await login(page, 'owner');
+    await showTab(page, 'billing');
+    await page.click('#saleModeBtn');
+    await expect(page.locator('#saleLabour')).toHaveValue('0');
+    await page.selectOption('#saleItem', await optionValue(page, '#saleItem', 'Wheat'));
+    await page.fill('#saleRate', '26');
+    await page.fill('#saleWeight', '2');
+    await page.click('#saleSection [data-add-line]');
+    await expect(page.locator('#amountReceivable')).toHaveText('52');
+    await expect(page.locator('#saleTotal')).toBeHidden();
+    await page.fill('#saleLabour', '20');
+    await expect(page.locator('#saleTotal')).toBeVisible();
+    await expect(page.locator('#saleTotal')).toHaveText('52');
+    await expect(page.locator('#amountReceivable')).toHaveText('72');
+    await expect(page.locator('#barReceivable')).toHaveText('72');
+    await page.fill('#saleCustomerName', customer);
+    await page.fill('#saleCashPayment', '30');
+    await clickAfterTyping(page, '#saleSection .pay-rest button');
+    await expect(page.locator('#saleDueAmount')).toHaveValue('42');
+    await clickAfterTyping(page, '#saveSaleBtn');
+    await page.waitForTimeout(300);
+    await confirmModalIfOpen(page); // stock shortfall, when this dataset has no Wheat left
+    await expectToast(page, /Sale completed successfully/);
+    const sale = (await listDocs('dev_retailSales')).find(d => d.customerName === customer);
+    expect(sale).toMatchObject({ total: 72, laborCharges: 20, payment: { cash: 30, online: 0, due: 42, total: 72 } });
+    await expect(page.locator('#saleLabour')).toHaveValue('0');
+    expect(problems.pageErrors).toEqual([]);
+});
+
 test('"Save without it" saves the added lines only; Cancel saves nothing (S-1)', async ({ page, problems }, testInfo) => {
     const customer = `Safety discard ${testInfo.project.name} ${Date.now()}`;
     await login(page, 'owner');

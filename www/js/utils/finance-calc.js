@@ -24,7 +24,7 @@ import {
     eventTime, purchaseLineValue
 } from './stock-replay.js';
 import { stockValue } from './calc/stock.js';
-import { activeExpenses, activityBills, billIgnoredDiff, billLabour, billTotal, isOnlineExpense, isPersonalExpense, outstandingDue, readLineItem, round2 } from './money.js';
+import { activeExpenses, activityBills, billIgnoredDiff, billLabour, billTotal, isOnlineExpense, isPersonalExpense, outstandingDue, readLineItem, round2, saleLabour } from './money.js';
 import { saleTimePayment, dueEvents, sumDueEvents } from './due-payments.js';
 import { addedDueDetail, addedDueMoney } from './added-dues.js';
 import { billDayTime, parseAnyBillDate } from './dates.js';
@@ -443,9 +443,9 @@ export function profitByDay(detail, dayKey) {
 }
 
 /**
- * Sales rows at line level (so they group by item); a bill whose total
- * differs from its lines (discount, rounding, legacy shape) gets one extra row
- * so the rows always add up to billTotal().
+ * Sales rows at line level (so they group by item); labour added on a retail sale
+ * (SALE-LAB) is a row of no item, and a bill whose total still differs from its lines
+ * (discount, rounding, legacy shape) gets one extra row, so the rows always add up to billTotal().
  * @param {Rec} bill
  * @param {string} billType
  * @param {Function} getKey
@@ -463,7 +463,11 @@ function saleRows(bill, billType, getKey, namer) {
         lines += l.total;
         rows.push({ key: `s:${billType}:${base.billId}:${idx}`, ...base, itemKey: key, ...namer.name(key), qty: l.qty, rate: l.rate, amount: l.total });
     });
-    const diff = billTotal(bill) - lines;
+    const labour = saleLabour(bill);
+    if (labour > 0) {
+        rows.push({ key: `s:${billType}:${base.billId}:labour`, ...base, itemKey: '', item: '', itemHi: '', saleLabour: true, amount: labour });
+    }
+    const diff = billTotal(bill) - lines - labour;
     if (Math.abs(diff) >= 0.005) {
         rows.push({ key: `s:${billType}:${base.billId}:rest`, ...base, itemKey: '', item: '', itemHi: '', rest: true, amount: diff });
     }

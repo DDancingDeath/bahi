@@ -13,13 +13,14 @@ import { AuditService } from '../services/audit.js';
 import { Helpers } from '../utils/helpers.js';
 import { KEPT_SERVER_PAYMENT_KEY, formatRate, formatRupees, formatKg, formatWeight, formatAmount } from '../utils/money.js';
 import {
-    bagChecks, buildPaymentSplit, computeLine, computeRetailTotals, editSplitFor, ignoreDiffUnder, paidOnScreen, paymentSplit, pendingLine, prefillPayment, restInDue,
+    bagChecks, buildPaymentSplit, computeLine, computeRetailTotals, editSplitFor, ignoreDiffUnder, paidOnScreen, paymentSplit, pendingLine, prefillPayment, readSaleLabour, restInDue,
     shownAmount, sumWeights, tickRest, validatePaymentSplit, weightsForEdit, withLineRate
 } from '../utils/calc/billing.js';
 import { showAmount } from '../ui/number-input.js';
 import { showUndo, hideUndo } from '../ui/undo-bar.js';
 import { showLastSaved } from '../ui/last-saved.js';
 import { lineNameHtml } from '../ui/bill-line.js';
+import { LABOUR_INVALID_KEY } from '../utils/bill-checks.js';
 import { BillChecksUI, clearFieldError, readTypedNumber, showFieldError } from '../ui/bill-highlight.js';
 import { settlePendingLine } from '../ui/pending-line.js';
 import { checkBagWeight, checkLineRate, confirmLineBags, keptBagChecks } from '../ui/rate-check.js';
@@ -299,7 +300,6 @@ const RetailSaleManager = {
     renderSalesBill() {
         const tbody = document.querySelector('#saleTable tbody');
         const totalSalePacketsSpan = document.getElementById('totalSalePacketsInBill');
-        const saleTotalSpan = document.getElementById('saleTotal');
         const saleWeightBreakdownSection = document.getElementById('saleWeightBreakdownSection');
         
         if (!tbody) return;
@@ -309,7 +309,6 @@ const RetailSaleManager = {
         
         if (saleItems.length === 0) {
             tbody.innerHTML = `<tr><td colspan="5" class="empty" data-i18n="msg.common.no_items_in_bill">${Helpers.escapeHtml(t('msg.common.no_items_in_bill'))}</td></tr>`;
-            if (saleTotalSpan) saleTotalSpan.textContent = '0';
             if (totalSalePacketsSpan) totalSalePacketsSpan.textContent = '0';
             if (saleWeightBreakdownSection) saleWeightBreakdownSection.innerHTML = '';
             this.updateSaleTotals();
@@ -332,9 +331,8 @@ const RetailSaleManager = {
         `).join('');
         
         // Update totals
-        const { screenTotal, packetsShown } = computeRetailTotals(saleItems);
+        const { packetsShown } = computeRetailTotals(saleItems);
         
-        if (saleTotalSpan) saleTotalSpan.textContent = formatAmount(shownAmount(screenTotal), 'exact');
         if (totalSalePacketsSpan) totalSalePacketsSpan.textContent = packetsShown;
         
         this.updateSaleTotals();
@@ -416,16 +414,48 @@ const RetailSaleManager = {
 
     // -------------------- TOTALS --------------------
 
+    /** The Labour box as read (BF-SALE-LAB): `ok` false when it holds something that is not an amount of 0 or more. */
+    labourBox() {
+        return readSaleLabour(document.getElementById('saleLabour')?.value);
+    },
+
+    /**
+     * Labour added for the customer, whole rupees (BF-SALE-LAB); 0 while the box is blank or not an amount.
+     * @returns {number}
+     */
+    typedLabour() {
+        return this.labourBox().amount;
+    },
+
+    /**
+     * Puts an amount in the Labour box (a saved bill, a draft, an auto-save; 0 on a new bill).
+     * @param {*} amount
+     */
+    setLabour(amount) {
+        clearFieldError('saleLabour');
+        showAmount(document.getElementById('saleLabour'), readSaleLabour(amount).amount);
+    },
+
+    /** The sale's totals with the labour in its box (BF-TOTAL, BF-RECEIVABLE). */
+    computeTotals() {
+        return computeRetailTotals(saleItems, this.typedLabour());
+    },
+
     /**
      * Update sale totals display
      */
     updateSaleTotals() {
-        const shown = formatAmount(shownAmount(computeRetailTotals(saleItems).screenTotal), 'exact');
+        const shown = formatAmount(shownAmount(this.computeTotals().screenTotal), 'exact');
         
         const saleTotalEl = document.getElementById('saleTotal');
         const amountReceivableEl = document.getElementById('amountReceivable');
         
-        if (saleTotalEl) saleTotalEl.textContent = shown;
+        // Sale total (the lines alone) only when labour makes it differ from Total receivable (U-59)
+        if (saleTotalEl) {
+            saleTotalEl.textContent = formatAmount(shownAmount(computeRetailTotals(saleItems).screenTotal), 'exact');
+            const row = /** @type {?HTMLElement} */ (saleTotalEl.closest('.total-line'));
+            if (row) row.hidden = this.typedLabour() === 0;
+        }
         if (amountReceivableEl) amountReceivableEl.textContent = shown;
         const barReceivable = document.getElementById('barReceivable');
         if (barReceivable) barReceivable.textContent = shown;
@@ -457,7 +487,7 @@ const RetailSaleManager = {
             totalReceivedEl.textContent = formatAmount(paidOnScreen(split), 'exact');
         }
         Helpers.syncPaymentTicks(PAY_IDS);
-        Helpers.showSplitRemaining('saleSplitRemaining', validatePaymentSplit(computeRetailTotals(saleItems).total, split, ignoreDiffUnder(AppState.settings?.checkThresholds)), Math.max(0, -split.due));
+        Helpers.showSplitRemaining('saleSplitRemaining', validatePaymentSplit(this.computeTotals().total, split, ignoreDiffUnder(AppState.settings?.checkThresholds)), Math.max(0, -split.due));
         BillChecksUI.schedule('retail');
     },
 
@@ -480,14 +510,14 @@ const RetailSaleManager = {
      */
     readPaymentSplit() {
         const editing = this.billingManager?.editingBillIndex !== undefined ? this.billingManager.getEditingBill?.() : null;
-        return editing ? editSplitFor(this.readTypedSplit(), computeRetailTotals(saleItems).total, editing) : paymentSplit(this.readTypedSplit());
+        return editing ? editSplitFor(this.readTypedSplit(), this.computeTotals().total, editing) : paymentSplit(this.readTypedSplit());
     },
 
     /**
      * One tap: put whatever is not yet received (total − cash − online) in Due.
      */
     putRestInDue() {
-        const rest = restInDue(computeRetailTotals(saleItems).total, this.readPaymentSplit());
+        const rest = restInDue(this.computeTotals().total, this.readPaymentSplit());
         const dueInput = document.getElementById('saleDueAmount');
         showAmount(dueInput, rest.due);
         const dueCheckbox = document.getElementById('saleDueCheckbox');
@@ -500,7 +530,7 @@ const RetailSaleManager = {
      * @param {'online'|'cash'|'due'} type - Payment type
      */
     fillReceivableAmount(type) {
-        Helpers.applyPaymentTick(type, tickRest(type, computeRetailTotals(saleItems).screenTotal, this.readPaymentSplit()), PAY_IDS);
+        Helpers.applyPaymentTick(type, tickRest(type, this.computeTotals().screenTotal, this.readPaymentSplit()), PAY_IDS);
         this.updateSalePaymentTotal();
     },
 
@@ -509,7 +539,7 @@ const RetailSaleManager = {
      * @param {'online'|'cash'|'due'} type - Payment type
      */
     fillWholeBill(type) {
-        Helpers.applyPaymentPrefill(type, prefillPayment(type, computeRetailTotals(saleItems).screenTotal), PAY_IDS);
+        Helpers.applyPaymentPrefill(type, prefillPayment(type, this.computeTotals().screenTotal), PAY_IDS);
         this.updateSalePaymentTotal();
     },
 
@@ -571,7 +601,8 @@ const RetailSaleManager = {
             return;
         }
 
-        const { total: salesTotal, packetsSaved: totalPackets } = computeRetailTotals(saleItems);
+        const labour = this.typedLabour();
+        const { total: salesTotal, packetsSaved: totalPackets } = this.computeTotals();
         const split = this.readPaymentSplit();
         const { online: saleOnline, cash: saleCash } = split;
         const saleCustomer = Helpers.getInputText('saleCustomerName');
@@ -614,6 +645,8 @@ const RetailSaleManager = {
                 billNumber: pending.billNumber,
                 items: saleItems,
                 total: salesTotal,
+                // SALE-LAB: part of the total; a bill without labour is saved as before
+                ...(labour > 0 ? { laborCharges: labour } : {}),
                 totalPackets: totalPackets,
                 onlinePayment: saleOnline,
                 cashPayment: saleCash,
@@ -679,6 +712,7 @@ const RetailSaleManager = {
             saleItems = [];
             emit(BILL_CLEARED, 'sale');
             editedLine = null;
+            this.setLabour(0);
             this.renderSalesBill();
             
             // Reset form
@@ -805,6 +839,7 @@ const RetailSaleManager = {
         editedLine = null;
         saleWeights = [];
         saleWeightChecks = [];
+        this.setLabour(0);
         this.renderSalesBill();
         this.renderSaleWeights();
         this.resetForm();
@@ -823,17 +858,21 @@ const RetailSaleManager = {
             return;
         }
         
-        const salesTotal = computeRetailTotals(saleItems).screenTotal;
+        if (!this.labourBox().ok) {
+            if (!showFieldError('saleLabour', t(LABOUR_INVALID_KEY))) UIManager.showToast(t(LABOUR_INVALID_KEY));
+            return;
+        }
+        const labour = this.typedLabour();
         const customer = document.getElementById('saleCustomerName')?.value;
         const contact = partyPhoneText('saleCustomerName');
         const payment = this.readPaymentSplit();
         const message = buildDraftShareText({
-            kind: 'retail', customer, items: saleItems, total: salesTotal, catalogue: AppState.items, payment, contact,
+            kind: 'retail', customer, items: saleItems, total: computeRetailTotals(saleItems).screenTotal, labour, catalogue: AppState.items, payment, contact,
             comments: document.getElementById('saleComments')?.value || ''
         });
         const draft = {
             type: 'retail', isPurchase: false, isDraft: true, customerName: String(customer || '').trim(), ...contactFields(contact), items: saleItems,
-            total: salesTotal, payment,
+            total: this.computeTotals().screenTotal, ...(labour > 0 ? { laborCharges: labour } : {}), payment,
             comments: document.getElementById('saleComments')?.value || '', printComments: !!document.getElementById('salePrintComments')?.checked,
             date: new Date().toISOString()
         };
@@ -919,7 +958,8 @@ const RetailSaleManager = {
             id: editing ? original?.id || null : pendingBill?.id || null,
             editingBill: original,
             items: saleItems,
-            total: computeRetailTotals(saleItems).total,
+            total: this.computeTotals().total,
+            labourOk: this.labourBox().ok,
             payment: this.readPaymentSplit(),
             partyName: Helpers.getInputText('saleCustomerName'),
             date: editing ? original?.date : (pendingBill?.date || billTimeFor(pickedBillDay('saleDate')).toISOString()),
@@ -1004,6 +1044,7 @@ BillChecksUI.register('retail', {
     fields: {
         party: { inputs: ['saleCustomerName'] },
         payment: { inputs: ['saleCashPayment', 'saleOnlinePayment', 'saleDueAmount'], anchor: 'saleSplitRemaining' },
+        labour: { inputs: ['saleLabour'] },
         'entry.rate': { inputs: ['saleRate'] },
         'entry.qty': { inputs: ['saleWeight'] }
     }

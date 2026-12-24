@@ -8,7 +8,7 @@
  */
 
 import { billsInRange, profitOf } from './finance-calc.js';
-import { activeBills, activeExpenses, activityBills, billIgnoredDiff, billLabour, billTotal, isAddedDue, isOpeningRecord, isOnlineExpense, isPersonalExpense, openingAmount, outstandingDue, readLineItem, readPayment, round2, soldBelowCost } from './money.js';
+import { activeBills, activeExpenses, activityBills, billIgnoredDiff, billLabour, billTotal, isAddedDue, isOpeningRecord, isOnlineExpense, isPersonalExpense, openingAmount, outstandingDue, readLineItem, readPayment, round2, soldBelowCost, saleLabour } from './money.js';
 import { saleTimePayment, billEntryParts, entryTime, dueEvents } from './due-payments.js';
 import { collectEvents, createItemKeyResolver, replayWithValues, eventTime } from './stock-replay.js';
 import { partyNameKey } from './parties.js';
@@ -568,7 +568,8 @@ export function toCsv(header, rows) {
 
 /**
  * Line-level export (ST5): one row per bill line in [from, to); labour shared by
- * line value, so Σ amount after labour = the bill totals (M1 / M16).
+ * line value, so Σ amount after labour = the bill totals (M1 / M16). Labour added on a
+ * retail sale (SALE-LAB) is on its own row after the lines, never in an item's amount.
  * @param {Rec} src {purchases, wholesaleSales, retailSales}
  * @param {?Array<{id: string, name?: string, hindiName?: string}>|undefined} items
  * @param {{from: number, to: number}} range
@@ -602,7 +603,7 @@ export function exportLines(src, items, { from, to }) {
             });
             const rest = round2(total - used);
             if (Math.abs(rest) >= 0.005) {
-                out.push({ date: iso(timeOf(b)), type, billNo: billNo(b), party: partyOf(b), item: '', qty: '', rate: '', lineAmount: '', labour: '', amount: rest, billTotal: lines.length ? '' : total, cash: lines.length ? '' : p.cash, online: lines.length ? '' : p.online, due: '' });
+                out.push({ date: iso(timeOf(b)), type, billNo: billNo(b), party: partyOf(b), item: '', qty: '', rate: '', lineAmount: '', labour: type === 'purchase' ? '' : saleLabour(b) || '', amount: rest, billTotal: lines.length ? '' : total, cash: lines.length ? '' : p.cash, online: lines.length ? '' : p.online, due: '' });
             }
         });
     });

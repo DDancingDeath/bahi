@@ -39,6 +39,7 @@ export function describeRow(r, showTerm = false) {
     if (r.billType) {
         title = [dateText(r.t), r.billNo ? `#${r.billNo}` : '', r.party || t(BILL_TYPE_KEYS[r.billType])].filter(Boolean).join(' · ');
         if (r.rest) sub = t('ui.finance.bill_difference');
+        else if (r.saleLabour) sub = t('ui.finance.labour_charged');
         else if (r.writeOff) sub = t('ui.finance.written_off');
         else if (r.labour) sub = t('ui.finance.labour_on_bill');
         else if (r.term === 'uncosted') sub = t('ui.finance.uncosted_line', { item, qty: qtyText(r.qty), rate: formatAmount(r.rate, 'rate') });

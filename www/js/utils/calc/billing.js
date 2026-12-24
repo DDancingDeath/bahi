@@ -16,6 +16,7 @@
 
 import { billIgnoredDiff, billLabour, billLineTotal, billTotal, normalizeLabourSettings, readLineItem, readPayment, round2, toMoney } from '../money.js';
 import { laterPaymentLegs } from '../due-payments.js';
+import { normalizeNumberText } from '../number-text.js';
 
 /**
  * How each rounding policy rounds a value. rupee is half-up on the amount in
@@ -38,7 +39,7 @@ export const ROUNDING = Object.freeze({
     lineAmount: 'rupee',
     /** BF-TOTAL / BF-PAYABLE as saved: Σ lines, total − labour, wholesale cost and profit. */
     billTotal: 'rupee',
-    /** BF-LAB as saved: the Labour box, typed or suggested (₹12.50 → ₹13, so ₹1,000 of lines pay ₹987). */
+    /** BF-LAB, BF-SALE-LAB as saved: the Labour box, typed or suggested (₹12.50 → ₹13, so ₹1,000 of lines pay ₹987). */
     labour: 'rupee',
     /** BF-SAVE, DUE-CHECK: each typed cash / online / due / wholesale expenses amount, and payment.total. */
     payment: 'rupee',
@@ -549,17 +550,32 @@ export function payableOnScreen(billTotal, labour) {
 }
 
 /**
- * BF-TOTAL of a retail sale: the saved total (paise) and what the form shows
- * (plain sum of the lines, see draftLineSum), packets and kg.
+ * BF-SALE-LAB (D-130): the Labour box of a retail sale as typed, in whole rupees
+ * (ROUNDING.labour). Blank is 0; a negative amount or text that is not a number is
+ * not ok (amount 0): the save is refused (bill-checks `labour-invalid`).
+ * @param {*} text
+ * @returns {{ok: boolean, amount: number}}
+ */
+export function readSaleLabour(text) {
+    const typed = normalizeNumberText(text);
+    if (typed === '') return { ok: true, amount: 0 };
+    return /^(\d+\.?\d*|\.\d+)$/.test(typed) ? { ok: true, amount: roundFor('labour', Number(typed)) } : { ok: false, amount: 0 };
+}
+
+/**
+ * BF-TOTAL, BF-RECEIVABLE of a retail sale: the saved total and what the form shows
+ * (plain sum of the lines, see draftLineSum), each with the labour added for the
+ * customer (BF-SALE-LAB), packets and kg. Without labour these are the lines alone.
  * @param {Array<{total: number, qty: number, packets?: number}>} items - sale lines ({ total, qty, packets })
+ * @param {number} [labour=0] - whole rupees, from readSaleLabour()
  * @returns {{total: number, screenTotal: number, packetsShown: number, packetsSaved: number, kg: number, lines: number}}
  *   packetsShown counts a line without packets as 1 (bill table); packetsSaved as 0 (saved `totalPackets`)
  */
-export function computeRetailTotals(items) {
+export function computeRetailTotals(items, labour = 0) {
     const list = Array.isArray(items) ? items : [];
     return {
-        total: roundFor('billTotal', moneySum(list, item => item.total)),
-        screenTotal: draftLineSum(list),
+        total: roundFor('billTotal', moneySum(list, item => item.total)) + labour,
+        screenTotal: draftLineSum(list) + labour,
         packetsShown: list.reduce((sum, item) => sum + (item.packets || 1), 0),
         packetsSaved: list.reduce((sum, item) => sum + (item.packets || 0), 0),
         kg: list.reduce((sum, item) => sum + item.qty, 0),
@@ -1111,7 +1127,8 @@ export const BILLING_SPEC = Object.freeze({
     autoLabour: 'BF-LAB',
     labourWorkingParts: 'BF-LAB',
     payableOnScreen: 'BF-PAYABLE',
-    computeRetailTotals: 'BF-TOTAL',
+    readSaleLabour: 'BF-SALE-LAB',
+    computeRetailTotals: 'BF-TOTAL, BF-RECEIVABLE',
     computeWholesaleTotals: 'BF-TOTAL, WS-PROFIT, WS-MARGIN',
     wholesaleCostRate: 'WS-COST',
     wholesaleLiveProfit: 'WS-PROFIT, WS-MARGIN',

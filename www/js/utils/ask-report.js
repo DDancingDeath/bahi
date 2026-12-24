@@ -218,7 +218,7 @@ function monthKey(/** @type {number} */ time) {
  * @typedef {{kg: number, amount: number, labour: number, net: number, avgRate: ?number, bills: number,
  *   adjust: ?number, billsTotal: ?number}} ReportTotals
  * adjust / billsTotal: only when every line of the group's bills is counted (no kinds picked,
- * grouped by party or month): the bills' discounts and rounding, and the bills' own total
+ * grouped by party or month): the bills' discounts and rounding (on sales also the labour added, SALE-LAB), and the bills' own total
  */
 
 /**
@@ -543,7 +543,7 @@ export function reportSheets(report, { lang, stamp }) {
     const kindName = (/** @type {{name: string, hindiName: string}} */ k) => (lang === 'hi' && k.hindiName ? k.hindiName : k.name || k.hindiName) || tl('ui.ask.no_item_name');
     const groupHead = { item: 'ui.ask.col_kind', party: 'ui.ask.col_party', month: 'ui.ask.col_month' }[report.groupBy] || 'ui.ask.col_kind';
     const summaryHead = [tl(groupHead), tl('ui.ask.col_bills'), tl('ui.ask.col_weight'), tl('ui.ask.col_avg_rate'), tl('ui.ask.col_amount'),
-        ...(purchase ? [tl('ui.ask.col_labour'), tl('ui.ask.col_net')] : []), ...(whole ? [tl('ui.ask.col_adjust'), tl('ui.ask.col_bills_total')] : [])];
+        ...(purchase ? [tl('ui.ask.col_labour'), tl('ui.ask.col_net')] : []), ...(whole ? [tl(purchase ? 'ui.ask.col_adjust' : 'ui.ask.col_adjust_sale'), tl('ui.ask.col_bills_total')] : [])];
     const sumRow = (/** @type {string} */ label, /** @type {Rec} */ x) => [label, x.bills, x.kg, blank(x.avgRate), x.amount,
         ...(purchase ? [x.labour, x.net] : []), ...(whole ? [blank(x.adjust), blank(x.billsTotal)] : [])];
     const summary = {

@@ -1051,13 +1051,13 @@ export function dailyKg(sources, items, itemId, month) {
  * (BF-KG). Purchase: BF-TOTAL = Σ lines; BF-LAB = rupee(labour rate × packets
  * above the heavy weight) in the box; the saved labour is rupee(the box), so
  * ₹12.50 typed is ₹13 and BF-PAYABLE = BF-TOTAL − ₹13 (screen = saved). Retail:
- * BF-TOTAL = Σ lines. Wholesale: WS-PROFIT = total − rupee(Σ qty × average rate)
+ * BF-TOTAL = Σ lines and BF-RECEIVABLE = BF-TOTAL + rupee(the labour typed, none by default). Wholesale: WS-PROFIT = total − rupee(Σ qty × average rate)
  * (lines with no known rate cost nothing) − expenses; WS-MARGIN = profit ÷
  * total × 100, one decimal (0 with no total).
  * @param {'purchase'|'retail'|'wholesale'} kind
  * @param {Array<{rate: number, qty?: number, weights?: number[], itemId?: string}>} entries
  * @param {{laborRate?: number, heavyKg?: number, labour?: number, stock?: Object, expenses?: number}} [opts]
- *   labour: typed labour (default: the suggested one)
+ *   labour: typed labour (default: a purchase's suggested one, none on a retail sale)
  */
 export function billForm(kind, entries, { laborRate = 6, heavyKg = 30, labour, stock = {}, expenses = 0, catalogue = [] } = {}) {
     const rupee = (v) => Math.round(r2(v)) || 0;
@@ -1078,6 +1078,7 @@ export function billForm(kind, entries, { laborRate = 6, heavyKg = 30, labour, s
             BF_PAYABLE_shown: total - typed
         });
     }
+    if (kind === 'retail') out.BF_RECEIVABLE = total + rupee(n(labour));
     if (kind === 'wholesale') {
         // WS-COST: the item's average rate in stock (by id, else the catalogue item named so);
         // a line without one makes the profit unknown (#102)

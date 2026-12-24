@@ -66,7 +66,7 @@ when it is not connected).
 
 | On screen | How it is worked out |
 |---|---|
-| Sales (M1) | Sum of sale bill totals. |
+| Sales (M1) | Sum of sale bill totals, with the labour added on retail sales. |
 | Cost of what was sold (M2) | What the goods sold cost, at average cost. |
 | Profit on goods (M3) | Sales − cost of what was sold. |
 | Business expenses (M4), dues written off (M5) | Expenses of the period; dues written off as a loss in it. |
