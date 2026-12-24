@@ -33,8 +33,8 @@ const partyLayout = (page) => page.evaluate(() => {
         fieldsLeft: name.left,
         fieldsBottom: Math.max(name.bottom, phone.bottom),
         ticks,
-        mic: mic && !mic.hidden ? { height: r(mic).height, mid: (r(mic).top + r(mic).bottom) / 2 } : null,
-        nameInput: { height: nameInput.height, mid: (nameInput.top + nameInput.bottom) / 2 },
+        mic: mic && !mic.hidden ? { height: r(mic).height, top: r(mic).top } : null,
+        nameInput: { height: nameInput.height, top: nameInput.top },
         bar: controls.map(c => ({ cls: c.className, height: r(c).height, label: c.getAttribute('aria-label') || c.title || c.textContent.trim() }))
     };
 });
@@ -54,10 +54,10 @@ for (const width of [360, 460, 1300]) {
         let l = await partyLayout(page);
         expect(l.rowHeight).toBe(0);
         expect(Math.abs(l.band), 'no empty band under the fields').toBeLessThanOrEqual(1);
-        // The 🎙 is as tall as the name field and centred on its row
+        // The 🎙 is as tall as the name box and level with it
         if (l.mic) {
             expect(Math.abs(l.mic.height - l.nameInput.height)).toBeLessThanOrEqual(1);
-            expect(Math.abs(l.mic.mid - l.nameInput.mid)).toBeLessThanOrEqual(1);
+            expect(Math.abs(l.mic.top - l.nameInput.top)).toBeLessThanOrEqual(1);
         }
         // Total | WhatsApp | Save | Print, each at least 44 px tall
         expect(l.bar.map(c => c.cls.split(' ').find(k => ['bill-bar-total', 'bill-share', 'bill-save', 'bill-print'].includes(k)))).toEqual(['bill-bar-total', 'bill-share', 'bill-save', 'bill-print']);
@@ -95,10 +95,18 @@ test('web: the group tick needs a name in Settings; both choices are remembered 
     await expect(wa).not.toBeChecked();
     await expect(group).toBeHidden();
 
-    await showTab(page, 'settings-billing');
-    await page.fill('#settingWaGroup', 'Ghar');
-    await page.press('#settingWaGroup', 'Tab');
-    await showTab(page, 'billing');
+    // Typed again if the card was still drawing its saved name over it (opening Settings draws it once)
+    const setGroup = async (from, to) => {
+        await showTab(page, 'settings-billing');
+        await expect(page.locator('#settingWaGroup')).toHaveValue(from);
+        await expect(async () => {
+            await page.fill('#settingWaGroup', to);
+            await page.press('#settingWaGroup', 'Tab');
+            expect(await page.evaluate(() => localStorage.getItem('bahi.waGroupName'))).toBe(to);
+        }).toPass({ timeout: 10000 });
+        await showTab(page, 'billing');
+    };
+    await setGroup('', 'Ghar');
     await expect(group).toBeVisible();
     await expect(group).not.toBeChecked();
     await expect(page.locator('#customerPhoneSendTicks')).toContainText('WhatsApp to group (Ghar)');
@@ -113,10 +121,7 @@ test('web: the group tick needs a name in Settings; both choices are remembered 
     // No name: no group tick, also with no number
     await page.fill('#customerPhone', '');
     await expect(page.locator('#customerPhoneSendTicks')).toContainText('WhatsApp to group (Ghar)');
-    await showTab(page, 'settings-billing');
-    await page.fill('#settingWaGroup', '');
-    await page.press('#settingWaGroup', 'Tab');
-    await showTab(page, 'billing');
+    await setGroup('Ghar', '');
     await expect(group).toBeHidden();
     await expect(page.locator('#customerPhoneSendTicks')).toBeHidden();
     expect(problems.pageErrors).toEqual([]);

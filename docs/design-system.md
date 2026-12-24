@@ -198,7 +198,7 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   </div>
   ```
 - **Billing line entry (option C)**: `.bill-head`: Customer | 🎙 `[data-voice-mic]` (the one whole-page voice
-  mic: a tap starts, it turns into a filled Send button, the next tap sends; holding works too; only with Voice billing on; a 48 px square as tall as the fields and centred on their row; nothing else is a mic, the name field has only its contact button and
+  mic: a tap starts, it turns into a filled Send button, the next tap sends; holding works too; only with Voice billing on; a 48 px square as tall as the fields and level with them; nothing else is a mic, the name field has only its contact button and
   takes the keyboard's own voice typing). Under the fields, after the Phone's hint and known-number line, the after-save
   tick row `.bill-send-ticks` (D-131): `.checkbox-label` rows of `--tap-min` from the fields' left edge (WhatsApp to customer,
   WhatsApp to group (name), Save to contacts), each `hidden` unless it applies, the row `hidden` (no room) when none does;

@@ -5915,10 +5915,9 @@ label {
   container-type: inline-size;
 }
 
-/* The 🎙: a 48 px square, as tall as the fields beside it and centred on their row */
+/* The 🎙: a 48 px square, as tall as the fields beside it and level with them (their top edge; a field's own lines under it don't move it) */
 .bill-head > .bill-entry-tool {
   flex: none;
-  align-self: center;
   width: 48px;
   min-height: 48px;
 }
