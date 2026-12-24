@@ -2,53 +2,128 @@
  * The party card lines up with the line card (owner, 24 Dec): the name field's left and right edges are the
  * Item field's and the line card's inner edges, on every form; from 600 px Customer and Phone share one row.
  *
- * Bills' WhatsApp ticks (D-126, D-129) in the browser: the customer's is always beside Phone, dim until the
- * field holds a valid 10-digit mobile number (not a UPI ID or other text), on a phone under the 🎙; the
- * group's is beside Save with the name from Settings. Save to contacts never shows on the web.
+ * Bills' after-save ticks (D-126, D-129, D-131) in the browser: one row under Customer | Phone, from the
+ * fields' left edge: "WhatsApp to customer" only for a valid 10-digit mobile number (not a UPI ID or other
+ * text), "WhatsApp to group (name)" only with a group name set in Settings; Save to contacts never shows
+ * on the web. With none of them the row takes no room. The action bar is the total, WhatsApp (Share
+ * draft), Save and Print.
  */
 const { test, expect, login, showTab } = require('./support/app');
 
-test('web: the customer tick waits for a mobile number; the group tick carries its name (D-126, D-129)', async ({ page, problems }) => {
+/** The party card's layout at the width set: what it measures, for one assertion each. */
+const partyLayout = (page) => page.evaluate(() => {
+    const r = (el) => el.getBoundingClientRect();
+    const head = document.querySelector('#purchaseSection .bill-head');
+    const cs = getComputedStyle(head);
+    const inner = r(head).bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth);
+    const shown = [...head.children].filter(c => c.offsetParent && r(c).height > 0);
+    const name = r(document.getElementById('customerName').closest('.field-float'));
+    const phone = r(document.getElementById('customerPhone').closest('.field-float'));
+    const nameInput = r(document.getElementById('customerName'));
+    const mic = document.getElementById('voiceMicPurchase');
+    const row = document.getElementById('customerPhoneSendTicks');
+    const ticks = [...row.querySelectorAll('label')].filter(l => !l.hidden).map(l => ({ left: r(l).left, top: r(l).top, height: r(l).height, text: l.textContent.replace(/\s+/g, ' ').trim() }));
+    const bar = document.querySelector('#purchaseSection .bill-actions');
+    const controls = [...bar.children].filter(c => c.offsetParent);
+    return {
+        band: inner - Math.max(...shown.map(c => r(c).bottom)),
+        rowHidden: row.hidden || row.offsetParent === null,
+        rowHeight: r(row).height,
+        rowTop: r(row).top,
+        fieldsLeft: name.left,
+        fieldsBottom: Math.max(name.bottom, phone.bottom),
+        ticks,
+        mic: mic && !mic.hidden ? { height: r(mic).height, top: r(mic).top } : null,
+        nameInput: { height: nameInput.height, top: nameInput.top },
+        bar: controls.map(c => ({ cls: c.className, height: r(c).height, label: c.getAttribute('aria-label') || c.title || c.textContent.trim() }))
+    };
+});
+
+for (const width of [360, 460, 1300]) {
+    test(`web at ${width} px: the tick row under Customer | Phone, each tick only when it applies, no empty band; the action bar (D-131)`, async ({ page, problems }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.addInitScript(() => { if (!sessionStorage.getItem('e2e.voice')) { sessionStorage.setItem('e2e.voice', '1'); localStorage.setItem('aadhat.voiceBilling', '1'); } });
+        await login(page, 'owner');
+        await showTab(page, 'billing');
+        await page.click('#purchaseModeBtn');
+        await page.fill('#customerPhone', '');
+        await page.press('#customerPhone', 'Tab');
+
+        // Nothing applies: the row takes no room and the card ends with its fields
+        await expect.poll(async () => (await partyLayout(page)).rowHidden).toBe(true);
+        let l = await partyLayout(page);
+        expect(l.rowHeight).toBe(0);
+        expect(Math.abs(l.band), 'no empty band under the fields').toBeLessThanOrEqual(1);
+        // The 🎙 is as tall as the name box and level with it
+        if (l.mic) {
+            expect(Math.abs(l.mic.height - l.nameInput.height)).toBeLessThanOrEqual(1);
+            expect(Math.abs(l.mic.top - l.nameInput.top)).toBeLessThanOrEqual(1);
+        }
+        // Total | WhatsApp | Save | Print, each at least 44 px tall
+        expect(l.bar.map(c => c.cls.split(' ').find(k => ['bill-bar-total', 'bill-share', 'bill-save', 'bill-print'].includes(k)))).toEqual(['bill-bar-total', 'bill-share', 'bill-save', 'bill-print']);
+        l.bar.slice(1).forEach(c => expect(c.height, c.label).toBeGreaterThanOrEqual(44));
+        await expect(page.locator('#purchaseSection .bill-actions .bill-share')).toHaveAccessibleName('Share draft (not saved)');
+
+        // A short number or a UPI ID: still nothing
+        for (const value of ['98765', 'ramesh@okaxis']) {
+            await page.fill('#customerPhone', value);
+            await expect(page.locator('#customerPhoneSendTicks')).toBeHidden();
+        }
+
+        // A mobile number: "WhatsApp to customer", from the fields' left edge, under them
+        await page.fill('#customerPhone', '+91 98765-43210');
+        await expect(page.locator('#customerPhoneSendWa')).toBeVisible();
+        await expect(page.locator('#customerPhoneSaveContact')).toBeHidden();
+        l = await partyLayout(page);
+        expect(l.ticks.map(t => t.text)).toEqual(['WhatsApp to customer']);
+        expect(Math.abs(l.ticks[0].left - l.fieldsLeft), 'aligned with the fields').toBeLessThanOrEqual(1);
+        expect(l.rowTop).toBeGreaterThanOrEqual(l.fieldsBottom);
+        expect(l.ticks[0].height).toBeGreaterThanOrEqual(44);
+        expect(Math.abs(l.band)).toBeLessThanOrEqual(1);
+        expect(problems.pageErrors).toEqual([]);
+    });
+}
+
+test('web: the group tick needs a name in Settings; both choices are remembered (D-126, D-129, D-131)', async ({ page, problems }) => {
     await login(page, 'owner');
     await showTab(page, 'billing');
     await page.click('#purchaseModeBtn');
     const wa = page.locator('#customerPhoneSendWa');
-    const tick = page.locator('#purchaseSection .bill-wa-tick');
     const group = page.locator('#customerPhoneSendGroup');
-    await expect(tick).toBeVisible();
-    await expect(tick).toHaveClass(/is-idle/);
-    await expect(wa).not.toBeChecked();
-    await expect(group).not.toBeChecked();
-    if (page.viewportSize().width < 600) {
-        const box = (sel) => page.$eval(sel, (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, bottom: r.bottom, width: r.width }; });
-        const [t, phone] = [await box('#purchaseSection .bill-wa-tick'), await box('#customerPhone')];
-        expect(Math.abs(t.top - phone.top), 'beside Phone').toBeLessThanOrEqual(1);
-        const mic = page.locator('#voiceMicPurchase');
-        if (await mic.isVisible()) {
-            const m = await box('#voiceMicPurchase');
-            expect(Math.abs(t.left - m.left), 'under the mic').toBeLessThanOrEqual(1);
-            expect(t.top).toBeGreaterThanOrEqual(m.bottom);
-        }
-    }
-
-    await page.fill('#customerPhone', '+91 98765-43210');
-    await expect(tick).not.toHaveClass(/is-idle/);
-    await expect(page.locator('#customerPhoneSendTicks')).toBeHidden();
-    await expect(page.locator('#customerPhoneSaveContact')).toBeHidden();
-    await page.fill('#customerPhone', 'ramesh@okaxis');
-    await expect(tick).toHaveClass(/is-idle/);
     await page.fill('#customerPhone', '9876543210');
+    await expect(wa).toBeVisible();
+    await expect(wa).not.toBeChecked();
+    await expect(group).toBeHidden();
+
+    // Typed again if the card was still drawing its saved name over it (opening Settings draws it once)
+    const setGroup = async (from, to) => {
+        await showTab(page, 'settings-billing');
+        await expect(page.locator('#settingWaGroup')).toHaveValue(from);
+        await expect(async () => {
+            await page.fill('#settingWaGroup', to);
+            await page.press('#settingWaGroup', 'Tab');
+            expect(await page.evaluate(() => localStorage.getItem('bahi.waGroupName'))).toBe(to);
+        }).toPass({ timeout: 10000 });
+        await showTab(page, 'billing');
+    };
+    await setGroup('', 'Ghar');
+    await expect(group).toBeVisible();
+    await expect(group).not.toBeChecked();
+    await expect(page.locator('#customerPhoneSendTicks')).toContainText('WhatsApp to group (Ghar)');
+    const tops = await page.$$eval('#customerPhoneSendTicks > label:not([hidden])', (ls) => ls.map(l => Math.round(l.getBoundingClientRect().top)));
+    expect(tops).toHaveLength(2);
 
     // Ticked once, both are remembered on this phone for the next bill
     await wa.check();
     await group.check();
     expect(await page.evaluate(() => [localStorage.getItem('bahi.sendWhatsApp'), localStorage.getItem('bahi.sendWaGroup')])).toEqual(['1', '1']);
 
-    await showTab(page, 'settings-billing');
-    await page.fill('#settingWaGroup', 'Ghar');
-    await page.press('#settingWaGroup', 'Tab');
-    await showTab(page, 'billing');
-    await expect(page.locator('#purchaseSection [data-wa-group-name]')).toHaveText('Ghar');
+    // No name: no group tick, also with no number
+    await page.fill('#customerPhone', '');
+    await expect(page.locator('#customerPhoneSendTicks')).toContainText('WhatsApp to group (Ghar)');
+    await setGroup('Ghar', '');
+    await expect(group).toBeHidden();
+    await expect(page.locator('#customerPhoneSendTicks')).toBeHidden();
     expect(problems.pageErrors).toEqual([]);
 });
 

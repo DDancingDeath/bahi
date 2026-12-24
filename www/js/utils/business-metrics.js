@@ -771,7 +771,8 @@ export function partySummary(src, kind, { from, to }) {
         r.spellings.set(raw, sp);
         r.total += billTotal(b);
         r.count++;
-        r.labour += billLabour(b);
+        // Labour taken off purchases (I4); a retail sale's labour (SALE-LAB) is in its total, not here
+        r.labour += kind === 'purchases' ? billLabour(b) : 0;
         r.qty += (Array.isArray(b.items) ? b.items : []).reduce((/** @type {number} */ a, /** @type {BillLine} */ l) => a + readLineItem(l).qty, 0);
         r.last = Math.max(r.last, t);
         rows.set(key, r);

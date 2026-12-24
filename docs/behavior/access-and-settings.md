@@ -729,9 +729,9 @@ See B-APP-002 to B-APP-004.
 - **Source:** `settings.js` (renderIgnoreDiff, saveIgnoreDiff), `www/js/utils/bill-checks.js` (ignoreDiffOn).
 
 ### B-ACC-133 WhatsApp group's name
-- **Behavior:** Card **WhatsApp group** (WhatsApp ग्रुप): one text box, at most 30 characters, saved on this device (`bahi.waGroupName`). The name shows under the group tick in the action bar of Purchase, Retail sale and Wholesale and in the "In WhatsApp, pick {name}…" message; empty, the tick says "Group". It is a label only: the person picks the group in WhatsApp (B-BILL-124).
+- **Behavior:** Card **WhatsApp group** (WhatsApp ग्रुप): one text box, at most 30 characters, saved on this device (`bahi.waGroupName`). The name shows in the "WhatsApp to group (name)" tick of the tick row under Customer | Phone on Purchase, Retail sale and Wholesale and in the "In WhatsApp, pick {name}…" message; empty, that tick is hidden (D-131). It is a label only: the person picks the group in WhatsApp (B-BILL-124).
 - **Who:** everyone, per device.
-- **Status:** `Decided` (D-129)
+- **Status:** `Decided` (D-129, D-131)
 - **Source:** `www/templates/settings.html` (#waGroupCard), `settings.js` (renderWaGroup, saveWaGroup), `www/js/utils/bill-send.js`, `bill-send.test.js`.
 
 ### B-ACC-114 Voice billing and beep

@@ -2440,11 +2440,6 @@ const BillingManager = {
     saveBillToHistory: (options) => PurchaseManager.saveBillToHistory(options),
     printBill: () => PurchaseManager.printBill(),
     shareWhatsApp: (asText) => PurchaseManager.shareWhatsApp(asText),
-    /** ⋯ › Share draft (D-129): the form that is open. */
-    shareDraft(asText = false) {
-        document.getElementById('billMenu')?.removeAttribute('open');
-        return this.currentMode === 'sale' ? RetailSaleManager.shareSaleWhatsApp(asText) : PurchaseManager.shareWhatsApp(asText);
-    },
     pickContact: () => Helpers.pickContact('customerName'),
     getBillItems: () => PurchaseManager.getBillItems(),
     getWeights: () => PurchaseManager.getWeights(),

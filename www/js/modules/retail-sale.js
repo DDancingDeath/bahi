@@ -436,6 +436,13 @@ const RetailSaleManager = {
         showAmount(document.getElementById('saleLabour'), readSaleLabour(amount).amount);
     },
 
+    /** Leaving the Labour box: an amount shows as it is saved (₹12.50 → 13, BF-SALE-LAB), anything else stays for its error. */
+    tidyLabour() {
+        const box = this.labourBox();
+        if (box.ok) this.setLabour(box.amount);
+        this.updateSaleTotals();
+    },
+
     /** The sale's totals with the labour in its box (BF-TOTAL, BF-RECEIVABLE). */
     computeTotals() {
         return computeRetailTotals(saleItems, this.typedLabour());

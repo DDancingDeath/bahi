@@ -1,5 +1,6 @@
 /**
- * @fileoverview D-126: "Send on WhatsApp" and "Save to contacts" under the bill forms' Phone field.
+ * @fileoverview D-126, D-129, D-131: "WhatsApp to customer", "WhatsApp to group" and "Save to contacts" in one
+ * row under the bill forms' Customer | Phone row.
  * Visibility (a valid mobile only, contacts tick only in the Android app and only for a number not in
  * the contacts, never looking without the permission), the remembered WhatsApp choice, the share after
  * a save with the bill's number (never for a draft, a failed or unconfirmed save), and the contact
@@ -157,20 +158,41 @@ describe('rules', () => {
 });
 
 describe('the ticks on the form', () => {
-    test('the customer tick is always there beside Phone, dim until a mobile number is in; the contacts tick never shows on the web', async () => {
-        const row = document.getElementById('saleCustomerPhoneSendTicks');
-        const tick = tickLabel('saleCustomerPhoneSendWa');
-        expect(tick.hidden).toBe(false);
-        expect(tick.previousElementSibling.id).toBe('voiceMicSale');
-        await typePhone('saleCustomerPhone', '98765');
-        expect(tick.classList.contains('is-idle')).toBe(true);
-        expect(document.getElementById(document.getElementById('saleCustomerPhoneSendWa').getAttribute('aria-describedby')).textContent).toBe('Needs a mobile number');
-        await typePhone('saleCustomerPhone', MOBILE);
-        expect(tick.classList.contains('is-idle')).toBe(false);
-        expect(row.hidden).toBe(true);
-        expect(tickLabel('saleCustomerPhoneSaveContact').hidden).toBe(true);
-        await typePhone('saleCustomerPhone', 'ramesh@okaxis');
-        expect(tick.classList.contains('is-idle')).toBe(true);
+    // D-131: one tick row under the Customer | Phone row; each tick only when it applies, the row gone when none does
+    test.each([
+        ['no number', '', '', 'web', []],
+        ['a short number', '98765', '', 'web', []],
+        ['a UPI ID', 'ramesh@okaxis', '', 'web', []],
+        ['a mobile, web', MOBILE, '', 'web', ['wa']],
+        ['a mobile and a group, web', MOBILE, 'Family', 'web', ['wa', 'group']],
+        ['a group, no number', '', 'Family', 'web', ['group']],
+        ['a UPI ID and a group', 'ramesh@okaxis', 'Family', 'web', ['group']],
+        ['a mobile, app (contacts not asked yet)', MOBILE, '', 'app', ['wa', 'contact']],
+        ['a mobile and a group, app', MOBILE, 'Family', 'app', ['wa', 'group', 'contact']],
+        ['a mobile, app, a role without phone contacts', MOBILE, '', 'no-perm', ['wa']],
+        ['a mobile already in the contacts, app', MOBILE, '', 'known', ['wa']],
+        ['no number, app', '', '', 'app', []]
+    ])('%s: shows %p', async (_what, phone, group, where, _shown) => {
+        if (where !== 'web') contactsMock({ permission: where === 'known' ? 'granted' : 'prompt', numbers: where === 'known' ? [MOBILE] : [] });
+        if (where === 'no-perm') document.body.className = 'no-perm-contacts';
+        if (group) saveWaGroupName(group);
+        await typePhone('saleCustomerPhone', phone);
+        const shown = [['wa', 'saleCustomerPhoneSendWa'], ['group', 'saleCustomerPhoneSendGroup'], ['contact', 'saleCustomerPhoneSaveContact']]
+            .filter(([, id]) => !tickLabel(id).hidden).map(([k]) => k);
+        expect(shown).toEqual(_shown);
+        expect(document.getElementById('saleCustomerPhoneSendTicks').hidden).toBe(_shown.length === 0);
+    });
+
+    test('the ticks are one labelled row after the Phone\'s lines, never beside the mic or in the action bar', () => {
+        ['customerPhone', 'saleCustomerPhone'].forEach(id => {
+            const row = document.getElementById(`${id}SendTicks`);
+            expect(row.parentElement.classList.contains('bill-head')).toBe(true);
+            expect(row.previousElementSibling.id).toBe(`${id}Match`);
+            expect([...row.querySelectorAll('label')].map(l => l.querySelector('input').id)).toEqual([`${id}SendWa`, `${id}SendGroup`, `${id}SaveContact`]);
+            row.querySelectorAll('label').forEach(l => expect(l.textContent.replace(/\s+/g, ' ').trim()).not.toBe(''));
+        });
+        expect(document.querySelector('.bill-actions input[type="checkbox"]')).toBeNull();
+        expect(document.querySelectorAll('.bill-actions > .bill-share')).toHaveLength(2);
     });
 
     test('ticked before the number is typed: it counts once the number is in', async () => {
@@ -181,28 +203,42 @@ describe('the ticks on the form', () => {
         expect(sendChoices('customerName')).toMatchObject({ mobile: MOBILE, wa: true });
     });
 
-    test('the first bill after the app opens starts with the last choices', () => {
+    test('the first bill after the app opens starts with the last choices; the group only with a name set', async () => {
         rememberSendWhatsApp(true);
         rememberSendGroup(true);
-        document.getElementById('customerPhone').value = MOBILE;
+        await typePhone('customerPhone', MOBILE);
+        expect(sendChoices('customerName')).toMatchObject({ wa: true, group: false });
+        saveWaGroupName('Family');
         expect(sendChoices('customerName')).toMatchObject({ wa: true, group: true });
     });
 
-    test('the group tick beside Save shows the name from Settings, else "Group", also after a language change', async () => {
-        const name = document.querySelector('#purchaseSection .bill-actions [data-wa-group-name]');
+    test('a customer tick that was not shown sends nothing, even with a number in the box by then', () => {
+        rememberSendWhatsApp(true);
+        document.getElementById('customerPhone').value = MOBILE;
+        expect(sendChoices('customerName')).toMatchObject({ mobile: MOBILE, wa: false });
+    });
+
+    test('the group tick reads "WhatsApp to group (name)" with the name from Settings, also after a language change; no name hides it', async () => {
+        const name = document.querySelector('#purchaseSection .bill-send-ticks [data-wa-group-name]');
+        const label = tickLabel('customerPhoneSendGroup');
         renderGroupName();
-        expect(name.textContent).toBe('Group');
+        expect(label.hidden).toBe(true);
         saveWaGroupName('<b>Ghar</b>');
         renderGroupName();
-        expect(name.textContent).toBe('<b>Ghar</b>');
+        expect(label.hidden).toBe(false);
+        expect(label.textContent.replace(/\s+/g, ' ').trim()).toBe('WhatsApp to group (<b>Ghar</b>)');
         expect(name.children).toHaveLength(0);
         await setLang('hi');
-        expect(name.textContent).toBe('<b>Ghar</b>');
+        expect(label.textContent.replace(/\s+/g, ' ').trim()).toBe(`${t('ui.billing.send_group')} (<b>Ghar</b>)`);
         await setLang('en');
         const box = document.getElementById('customerPhoneSendGroup');
         box.checked = true;
         box.dispatchEvent(new Event('change', { bubbles: true }));
         expect(sendGroupDefault()).toBe(true);
+        saveWaGroupName('');
+        renderGroupName();
+        expect(label.hidden).toBe(true);
+        expect(sendChoices('customerName').group).toBe(false);
     });
 
     test('app, permission not granted: the contacts tick shows and the contacts are never read or asked for', async () => {

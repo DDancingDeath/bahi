@@ -58,7 +58,7 @@ test('check lists the bills to fix and writes nothing; the backfill stores each 
     expect(await FirebaseService.backfillDueFields(check.todo, check.checked)).toEqual({ written: 5, failed: 0 });
     const after = all();
     expect(after.map(b => [b.id, readPayment(b)])).toEqual(before);
-    expect(fake.raw('dev_retailSales').get('r-top')).toMatchObject({ payment: { due: 600 }, clientVersion: 6 });
+    expect(fake.raw('dev_retailSales').get('r-top')).toMatchObject({ payment: { due: 600 }, clientVersion: 7 });
     expect(fake.raw('dev_retailSales').get('r-str')).toMatchObject({ payment: { due: 600 }, cashPayment: '300' });
     expect(fake.raw('dev_retailSales').get('r-due')).toMatchObject({ payment: { due: 600 }, editCount: 1 });
     // A drifted dueAmount is read by nothing any more: left as it is

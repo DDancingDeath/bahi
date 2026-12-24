@@ -121,7 +121,9 @@ describe('1. "Not split yet" shows only while some of the bill is not split', ()
     test('WhatsApp and the Cash / Online / Total paid / Due rows always show, also on an empty or one-way-paid bill (owner)', () => {
         const shown = (section, ids) => {
             const box = document.querySelector(section);
-            expect(box.querySelector('.bill-actions > .bill-group-tick').hidden).toBe(false);
+            const share = box.querySelector('.bill-actions > .bill-share');
+            expect(share.hidden).toBe(false);
+            expect(share.classList.contains('btn-icon')).toBe(true);
             ids.forEach(id => {
                 const line = $(id).closest('.pay-line');
                 expect(line.hidden).toBe(false);

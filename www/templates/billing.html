@@ -15,7 +15,6 @@
                         <span class="bill-count" id="draftCount">0</span>
                     </button>
                     <button type="button" id="saveDraftBtn" data-onclick="billing.saveDraft()" class="btn btn-ghost" data-i18n="ui.billing.save_draft">Save draft</button>
-                    <button type="button" id="shareDraftBtn" data-onclick="billing.shareDraft()" data-onhold="billing.shareDraft(true)" class="btn btn-ghost" data-i18n="ui.billing.share_draft">Share draft (not saved)</button>
                     <hr class="bill-menu-sep">
                     <button type="button" id="clearBillBtn" data-onclick="billing.confirmClear()" class="btn btn-ghost bill-clear" data-i18n="ui.billing.clear">Clear</button>
                 </div>
@@ -53,15 +52,19 @@
                 <input type="text" class="input" id="customerPhone" enterkeyhint="next" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Mobile number" data-i18n-placeholder="ui.billing.phone_placeholder" aria-describedby="customerPhoneHint"/>
             </div>
             <button type="button" class="btn btn-tonal btn-icon bill-entry-tool" data-voice-mic id="voiceMicPurchase" hidden data-voice-hold="purchase" data-onclick="voice.start('purchase')" title="Speak the bill" aria-label="Speak the bill" data-i18n-title="ui.voice.mic_title" data-i18n-aria-label="ui.voice.mic"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-mic"/></svg></button>
-            <label class="wa-tick bill-wa-tick" title="After saving, this number's WhatsApp chat opens with the bill's picture. You tap Send there." data-i18n-title="ui.billing.send_whatsapp_title">
-                <input type="checkbox" id="customerPhoneSendWa" data-send-wa />
-                <span id="customerPhoneSendWaHint" hidden data-i18n="ui.billing.send_whatsapp_idle">Needs a mobile number</span>
-                <svg class="i i-fill" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg>
-                <span class="sr-only" data-i18n="ui.billing.send_whatsapp">Send to the customer on WhatsApp</span>
-            </label>
             <p class="bill-phone-hint" id="customerPhoneHint" data-i18n="ui.billing.phone_invalid" hidden>Not a 10-digit mobile number. It is saved as typed.</p>
             <div class="bill-phone-match" id="customerPhoneMatch" role="status" aria-live="polite" hidden></div>
             <div class="bill-send-ticks" id="customerPhoneSendTicks" hidden>
+                <label class="checkbox-label" hidden title="After saving, this number's WhatsApp chat opens with the bill's picture, no text. You tap Send there." data-i18n-title="ui.billing.send_whatsapp_title">
+                    <input type="checkbox" id="customerPhoneSendWa" data-send-wa />
+                    <svg class="i i-sm i-fill bill-tick-wa" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg>
+                    <span data-i18n="ui.billing.send_whatsapp">WhatsApp to customer</span>
+                </label>
+                <label class="checkbox-label" hidden title="After saving, WhatsApp opens with the bill's picture. You pick the group and tap Send: an app can't pick a group by itself." data-i18n-title="ui.billing.send_group_title">
+                    <input type="checkbox" id="customerPhoneSendGroup" data-send-group />
+                    <svg class="i i-sm i-fill bill-tick-wa" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg>
+                    <span><span data-i18n="ui.billing.send_group">WhatsApp to group</span> (<span class="bill-tick-name" data-wa-group-name></span>)</span>
+                </label>
                 <label class="checkbox-label" data-perm="contacts" hidden title="Saves the name and number in this phone's contacts" data-i18n-title="ui.billing.save_contact_title">
                     <input type="checkbox" id="customerPhoneSaveContact" data-save-contact />
                     <span data-i18n="ui.billing.save_contact">Save to contacts</span>
@@ -240,11 +243,10 @@
                 <strong class="bill-bar-money money"><span class="cur">₹</span><span id="barPayable">0</span></strong>
                 <span class="bill-backdated" data-backdated-for="billDate" role="status" hidden></span>
             </div>
-            <label class="wa-tick bill-group-tick" title="After saving, WhatsApp opens with the bill's picture. You pick the group and tap Send." data-i18n-title="ui.billing.send_group_title">
-                <span class="wa-tick-icons"><input type="checkbox" id="customerPhoneSendGroup" data-send-group /><svg class="i i-fill" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg></span>
-                <span class="sr-only" data-i18n="ui.billing.send_group">Send to the WhatsApp group:</span>
-                <span class="wa-tick-name" data-wa-group-name data-i18n="ui.billing.group_short">Group</span>
-            </label>
+            <button type="button" data-onclick="billing.shareWhatsApp()" data-onhold="billing.shareWhatsApp(true)" class="btn btn-icon bill-share" title="Share draft (not saved)" data-i18n-title="ui.billing.share_draft">
+                <svg class="i i-fill" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg>
+                <span class="sr-only" data-i18n="ui.billing.share_draft">Share draft (not saved)</span>
+            </button>
             <button type="button" class="btn bill-save" id="saveBillBtn" data-onclick="billing.saveBill()" data-i18n="ui.common.save" data-kbd="Ctrl S">Save</button>
             <button type="button" class="btn btn-primary bill-print" id="printBillBtn" data-onclick="billing.printBill()" data-kbd="Ctrl P" aria-label="Save and print" title="Save and print" data-i18n-aria-label="ui.billing.save_print" data-i18n-title="ui.billing.save_print">
                 <svg class="i" aria-hidden="true" focusable="false"><use href="#i-printer"/></svg>
@@ -274,15 +276,19 @@
                 <input type="text" class="input" id="saleCustomerPhone" enterkeyhint="next" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Mobile number" data-i18n-placeholder="ui.billing.phone_placeholder" aria-describedby="saleCustomerPhoneHint"/>
             </div>
             <button type="button" class="btn btn-tonal btn-icon bill-entry-tool" data-voice-mic id="voiceMicSale" hidden data-voice-hold="sale" data-onclick="voice.start('sale')" title="Speak the bill" aria-label="Speak the bill" data-i18n-title="ui.voice.mic_title" data-i18n-aria-label="ui.voice.mic"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-mic"/></svg></button>
-            <label class="wa-tick bill-wa-tick" title="After saving, this number's WhatsApp chat opens with the bill's picture. You tap Send there." data-i18n-title="ui.billing.send_whatsapp_title">
-                <input type="checkbox" id="saleCustomerPhoneSendWa" data-send-wa />
-                <span id="saleCustomerPhoneSendWaHint" hidden data-i18n="ui.billing.send_whatsapp_idle">Needs a mobile number</span>
-                <svg class="i i-fill" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg>
-                <span class="sr-only" data-i18n="ui.billing.send_whatsapp">Send to the customer on WhatsApp</span>
-            </label>
             <p class="bill-phone-hint" id="saleCustomerPhoneHint" data-i18n="ui.billing.phone_invalid" hidden>Not a 10-digit mobile number. It is saved as typed.</p>
             <div class="bill-phone-match" id="saleCustomerPhoneMatch" role="status" aria-live="polite" hidden></div>
             <div class="bill-send-ticks" id="saleCustomerPhoneSendTicks" hidden>
+                <label class="checkbox-label" hidden title="After saving, this number's WhatsApp chat opens with the bill's picture, no text. You tap Send there." data-i18n-title="ui.billing.send_whatsapp_title">
+                    <input type="checkbox" id="saleCustomerPhoneSendWa" data-send-wa />
+                    <svg class="i i-sm i-fill bill-tick-wa" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg>
+                    <span data-i18n="ui.billing.send_whatsapp">WhatsApp to customer</span>
+                </label>
+                <label class="checkbox-label" hidden title="After saving, WhatsApp opens with the bill's picture. You pick the group and tap Send: an app can't pick a group by itself." data-i18n-title="ui.billing.send_group_title">
+                    <input type="checkbox" id="saleCustomerPhoneSendGroup" data-send-group />
+                    <svg class="i i-sm i-fill bill-tick-wa" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg>
+                    <span><span data-i18n="ui.billing.send_group">WhatsApp to group</span> (<span class="bill-tick-name" data-wa-group-name></span>)</span>
+                </label>
                 <label class="checkbox-label" data-perm="contacts" hidden title="Saves the name and number in this phone's contacts" data-i18n-title="ui.billing.save_contact_title">
                     <input type="checkbox" id="saleCustomerPhoneSaveContact" data-save-contact />
                     <span data-i18n="ui.billing.save_contact">Save to contacts</span>
@@ -368,7 +374,7 @@
                 <label for="saleLabour" data-i18n="ui.billing.labour_label">Labour</label>
                 <div class="adorn bill-money">
                     <span class="adorn-pre" aria-hidden="true">+₹</span>
-                    <input type="text" class="input" inputmode="decimal" data-money autocomplete="off" id="saleLabour" enterkeyhint="next" value="0" data-oninput="retailSale.updateSaleTotals()" placeholder="0" />
+                    <input type="text" class="input" inputmode="decimal" data-money autocomplete="off" id="saleLabour" enterkeyhint="next" value="0" data-oninput="retailSale.updateSaleTotals()" data-onchange="retailSale.tidyLabour()" placeholder="0" />
                 </div>
             </div>
 
@@ -449,11 +455,10 @@
                 <strong class="bill-bar-money money"><span class="cur">₹</span><span id="barReceivable">0</span></strong>
                 <span class="bill-backdated" data-backdated-for="saleDate" role="status" hidden></span>
             </div>
-            <label class="wa-tick bill-group-tick" title="After saving, WhatsApp opens with the bill's picture. You pick the group and tap Send." data-i18n-title="ui.billing.send_group_title">
-                <span class="wa-tick-icons"><input type="checkbox" id="saleCustomerPhoneSendGroup" data-send-group /><svg class="i i-fill" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg></span>
-                <span class="sr-only" data-i18n="ui.billing.send_group">Send to the WhatsApp group:</span>
-                <span class="wa-tick-name" data-wa-group-name data-i18n="ui.billing.group_short">Group</span>
-            </label>
+            <button type="button" data-onclick="billing.shareSaleWhatsApp()" data-onhold="billing.shareSaleWhatsApp(true)" class="btn btn-icon bill-share" title="Share draft (not saved)" data-i18n-title="ui.billing.share_draft">
+                <svg class="i i-fill" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg>
+                <span class="sr-only" data-i18n="ui.billing.share_draft">Share draft (not saved)</span>
+            </button>
             <button type="button" class="btn bill-save" id="saveSaleBtn" data-onclick="billing.completeSale()" data-i18n="ui.common.save" data-kbd="Ctrl S">Save</button>
             <button type="button" class="btn btn-primary bill-print" id="printSaleBtn" data-onclick="billing.printSale()" data-kbd="Ctrl P" aria-label="Save and print" title="Save and print" data-i18n-aria-label="ui.billing.save_print" data-i18n-title="ui.billing.save_print">
                 <svg class="i" aria-hidden="true" focusable="false"><use href="#i-printer"/></svg>

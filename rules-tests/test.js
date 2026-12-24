@@ -1127,6 +1127,22 @@ function defineSuite(prefix) {
         await assertSucceeds(db.collection(`${prefix}expenses`).doc('e1').set({ amount: 1, userId: 'staff1', timestamp: Date.now() }));
     });
 
+    t('D-131: a retail sale with labour: an app before clientVersion 7 may not change its total or labour; payments and new apps may', async () => {
+        await setClientGate(false);
+        const retail = `${prefix}retailSales`;
+        const base = { total: 320, saleTotal: 320, laborCharges: 20, items: [], payment: { cash: 0, online: 0, due: 320 }, userId: 'staff1' };
+        await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection(retail).doc('lab1').set({ ...base, createdAt: new Date(), clientVersion: 7 }));
+        // rc33 and older (clientVersion 6) work the total out from the lines alone: refused, with or without the labour field
+        await assertFails(logged('staff1', retail, 'lab1', 1, { total: 300, saleTotal: 300, 'payment.due': 300 }, { cv: 6 }));
+        await assertFails(logged('staff1', retail, 'lab1', 1, { laborCharges: 0 }, { cv: 6 }));
+        // A payment leaves the total: any app
+        await assertSucceeds(as('staff1').collection(retail).doc('lab1').update({ payment: { due: 0, cash: 320, online: 0 }, payments: [{ amount: 320, cash: 320, online: 0, at: PAID_AT }], openDue: false, clientVersion: 6 }));
+        await assertSucceeds(logged('staff1', retail, 'lab1', 1, { total: 330, saleTotal: 330, laborCharges: 30, 'payment.due': 10 }, { cv: 7 }));
+        // A sale without labour is not touched by it
+        await env.withSecurityRulesDisabled(ctx => ctx.firestore().collection(retail).doc('lab2').set({ ...base, laborCharges: 0, total: 300, createdAt: new Date(), clientVersion: 6 }));
+        await assertSucceeds(logged('staff1', retail, 'lab2', 1, { total: 310, 'payment.due': 310 }, { cv: 6 }));
+    });
+
     t('payment updates on current bills pass; overwriting with an old-app full set() fails; a paid bill is never deleted', async () => {
         await setClientGate(true);
         const coll = as('staff1').collection(purchases);
