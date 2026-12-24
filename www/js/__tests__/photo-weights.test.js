@@ -17,9 +17,10 @@ import { PhotoWeightsFlow, cropPhoto, savedCrop } from '../modules/photo-weights
 import { readWeightsPhoto, _resetPhotoWeightsAi } from '../firebase/photo-weights-ai.js';
 import {
     clampCropBox, cropRegion, croppedSize, dragCropBox, turnCropBox,
-    fitWithin, isOverloadError, isQuotaError, normaliseReading, normaliseRotation, parseModelJson, parseWeightText, photoErrorKey,
-    reviewSummary, rotateBox, PHOTO_WEIGHTS_MODEL, PHOTO_WEIGHTS_SCHEMA
+    fitWithin, isAppCheckError, isOverloadError, isQuotaError, normaliseReading, normaliseRotation, parseModelJson, parseWeightText, photoErrorKey,
+    photoFailureReport, quotaKind, reviewSummary, rotateBox, PHOTO_WEIGHTS_MODEL, PHOTO_WEIGHTS_SCHEMA, TRY_AGAIN_KEYS
 } from '../utils/photo-weights.js';
+import { TelemetryService } from '../services/telemetry.js';
 
 jest.mock('../firebase/repos/bill-drafts.js', () => ({
     getAutoSave: jest.fn(),
@@ -110,15 +111,53 @@ describe('PW-2 / PW-3: count, total, the sheet check', () => {
 });
 
 describe('errors: free limit, offline, not set up', () => {
-    test('429 / RESOURCE_EXHAUSTED is the daily limit', () => {
-        const sdk429 = Object.assign(new Error('AI: Error fetching from …: [429 Too Many Requests] Resource has been exhausted'), { code: 'fetch-error', customErrorData: { status: 429 } });
-        expect(isQuotaError(sdk429)).toBe(true);
+    const sdk429 = (details) => Object.assign(new Error('AI: Error fetching from …: [429 Too Many Requests] Resource has been exhausted (e.g. check quota).'),
+        { code: 'fetch-error', customErrorData: { status: 429, errorDetails: details } });
+    const quotaFailure = (quotaId) => [{ '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaMetric: 'generativelanguage.googleapis.com/generate_content_free_tier_requests', quotaId }] }];
+
+    test('a 429 is the daily limit only when Google names a per-day quota; else it passes within a minute (D-128)', () => {
+        const day = sdk429(quotaFailure('GenerateRequestsPerDayPerProjectPerModel-FreeTier'));
+        const minute = sdk429(quotaFailure('GenerateRequestsPerMinutePerProjectPerModel-FreeTier'));
+        expect(isQuotaError(sdk429())).toBe(true);
         expect(isQuotaError(new Error('RESOURCE_EXHAUSTED'))).toBe(true);
-        expect(photoErrorKey(sdk429)).toBe('msg.photo_weights.limit');
+        expect(quotaKind(day)).toBe('day');
+        expect(quotaKind(minute)).toBe('minute');
+        // Google busy (the bare 429 seen on 17 Dec 2026 with 503s from Gemini the same hour): not "today's limit"
+        expect(quotaKind(sdk429())).toBe('minute');
+        expect(quotaKind(new Error('timeout'))).toBeNull();
+        expect(photoErrorKey(day)).toBe('msg.photo_weights.limit');
+        expect(photoErrorKey(minute)).toBe('msg.photo_weights.minute');
+        expect(photoErrorKey(sdk429())).toBe('msg.photo_weights.minute');
         expect(photoErrorKey(new Error('x'), { online: false })).toBe('msg.photo_weights.offline');
         expect(photoErrorKey(Object.assign(new Error('enable it'), { code: 'api-not-enabled' }))).toBe('msg.photo_weights.unavailable');
         expect(photoErrorKey(Object.assign(new Error('x'), { customErrorData: { status: 403 } }))).toBe('msg.photo_weights.unavailable');
         expect(photoErrorKey(new Error('timeout'))).toBe('msg.photo_weights.failed');
+    });
+
+    test('App Check failures (401, the SDK\'s day-long throttle, attestation) have their own message; "not started" is set-up', () => {
+        const throttled = Object.assign(new Error('AI: Error fetching from https://firebasevertexai.googleapis.com/…: AppCheck: Requests throttled due to previous 403 error. Attempts allowed again after 01d:00m:00s (appCheck/throttled). (AI/error)'), { code: 'error' });
+        const invalid = Object.assign(new Error('AI: Error fetching from …: [401 ] Firebase App Check token is invalid.'), { customErrorData: { status: 401 } });
+        const attest = Object.assign(new Error('[403 ] App attestation failed.'), { customErrorData: { status: 403 } });
+        for (const e of [throttled, invalid, attest]) {
+            expect(isAppCheckError(e)).toBe(true);
+            expect(photoErrorKey(e)).toBe('msg.photo_weights.app_check');
+        }
+        const notStarted = Object.assign(new Error('App Check not started'), { code: 'app-check' });
+        expect(isAppCheckError(notStarted)).toBe(false);
+        expect(photoErrorKey(notStarted)).toBe('msg.photo_weights.unavailable');
+        expect(isAppCheckError(Object.assign(new Error('cancelled'), { name: 'AbortError' }))).toBe(false);
+        expect(TRY_AGAIN_KEYS).toEqual(['msg.photo_weights.minute', 'msg.photo_weights.app_check']);
+    });
+
+    test('the Diagnostics report: reason, status, Google\'s reason, the message without links; nothing when offline', () => {
+        const err = sdk429([{ reason: 'RATE_LIMIT_EXCEEDED' }]);
+        err.message = 'AI: Error fetching from https://firebasevertexai.googleapis.com/v1beta/x: [429 ] Resource has been exhausted';
+        expect(photoFailureReport('msg.photo_weights.minute', err)).toEqual({
+            line: 'Photo of weights: not read (minute, 429)',
+            context: { reason: 'minute', status: 429, code: 'fetch-error', why: 'RATE_LIMIT_EXCEEDED', message: 'AI: Error fetching from <url> [429 ] Resource has been exhausted' }
+        });
+        expect(photoFailureReport('msg.photo_weights.failed', Object.assign(new Error('cancelled'), { name: 'AbortError' })).line).toBe('Photo of weights: not read (timeout)');
+        expect(photoFailureReport('msg.photo_weights.offline', new Error('x'))).toBeNull();
     });
     test('Gemini busy (500 high demand / 503 UNAVAILABLE) is retried; the limit, other 4xx and a cancel are not', () => {
         const sdk = (status, msg) => Object.assign(new Error(`AI: Error fetching from …: [${status} ] ${msg}`), { code: 'fetch-error', customErrorData: { status } });
@@ -166,8 +205,8 @@ describe('readWeightsPhoto (Firebase AI Logic, mocked)', () => {
         expect(checkOpts.provider).toBeInstanceOf(sdk[2].ReCaptchaEnterpriseProvider);
         expect(checkOpts.provider.key).toBe('site');
         expect(checkOpts.isTokenAutoRefreshEnabled).toBe(true);
-        // AI Logic then asks App Check for a (limited-use) token and sends it with the request
-        expect(calls.ai.useLimitedUseAppCheckTokens).toBe(true);
+        // The standard, auto-refreshed token (D-128), not a limited-use one (a reCAPTCHA check per photo)
+        expect(calls.ai.useLimitedUseAppCheckTokens).toBe(false);
         const [parts] = generate.mock.calls[0];
         expect(parts[1].inlineData).toEqual({ mimeType: 'image/jpeg', data: Buffer.from('jpeg').toString('base64') });
     });
@@ -192,7 +231,35 @@ describe('readWeightsPhoto (Firebase AI Logic, mocked)', () => {
         const deps = { loadSdk: async () => sdk, options: () => ({}), win: { APP_CHECK_SITE_KEY: 'site' }, startAppCheck: jest.fn().mockResolvedValue({}), model: 'm' };
         await expect(readWeightsPhoto(new Blob(['x']), { deps })).rejects.toBe(err);
         expect(generate).toHaveBeenCalledTimes(1);
-    });    test('cancelled before the upload: generateContent is never called (no free quota used)', async () => {
+    });
+
+    test('App Check refused (D-128): a fresh App Check on a new app and one more try at once; the old app is dropped', async () => {
+        // What the SDK throws for a whole day after one 403 from the token exchange (reproduced on bahi-happa-dev)
+        const throttled = () => Object.assign(new Error('AI: Error fetching from …: AppCheck: Requests throttled due to previous 403 error. Attempts allowed again after 01d:00m:00s (appCheck/throttled). (AI/error)'), { code: 'error' });
+        const generate = jest.fn().mockRejectedValueOnce(throttled()).mockResolvedValue({ response: { text: () => '{"weights":[],"crossed_out":[]}' } });
+        const { sdk } = fakeSdk(generate);
+        sdk[0].initializeApp = jest.fn((opts, name) => ({ name }));
+        sdk[0].deleteApp = jest.fn().mockResolvedValue(undefined);
+        const deps = { loadSdk: async () => sdk, options: () => ({}), win: { APP_CHECK_SITE_KEY: 'site' }, startAppCheck: jest.fn().mockResolvedValue({}), model: 'm', retryDelays: [0, 0] };
+        const onRetry = jest.fn();
+        await expect(readWeightsPhoto(new Blob(['x']), { deps, onRetry })).resolves.toEqual({ weights: [], crossed_out: [] });
+        expect(generate).toHaveBeenCalledTimes(2);
+        expect(sdk[0].initializeApp.mock.calls.map(c => c[1])).toEqual(['photo-weights', 'photo-weights-1']);
+        expect(sdk[2].initializeAppCheck).toHaveBeenCalledTimes(2);
+        expect(sdk[0].deleteApp).toHaveBeenCalledWith({ name: 'photo-weights' });
+        expect(onRetry).not.toHaveBeenCalled();
+
+        // The next photo uses the fresh app; failing twice comes back (no third try) and the photo after starts afresh again
+        generate.mockReset().mockRejectedValue(throttled());
+        await expect(readWeightsPhoto(new Blob(['x']), { deps })).rejects.toMatchObject({ code: 'error' });
+        expect(generate).toHaveBeenCalledTimes(2);
+        expect(sdk[0].initializeApp.mock.calls.map(c => c[1])).toEqual(['photo-weights', 'photo-weights-1', 'photo-weights-2']);
+        generate.mockReset().mockResolvedValue({ response: { text: () => '{"weights":[],"crossed_out":[]}' } });
+        await readWeightsPhoto(new Blob(['x']), { deps });
+        expect(sdk[0].initializeApp.mock.calls.map(c => c[1]).pop()).toBe('photo-weights-3');
+    });
+
+    test('cancelled before the upload: generateContent is never called (no free quota used)', async () => {
         const generate = jest.fn();
         const { sdk } = fakeSdk(generate);
         const ctrl = new AbortController();
@@ -520,15 +587,42 @@ describe('check sheet', () => {
         expect(sheet().querySelector('.pw-checks').textContent).toContain('Bags on the sheet: 2 — matches.');
     });
 
-    test('free limit used up: a clear message, typing stays open, no retry', async () => {
-        const read = jest.fn().mockRejectedValue(Object.assign(new Error('quota'), { customErrorData: { status: 429 } }));
+    test('free limit used up for today: a clear message, typing stays open, no retry', async () => {
+        const day = [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }];
+        const read = jest.fn().mockRejectedValue(Object.assign(new Error('quota'), { customErrorData: { status: 429, errorDetails: day } }));
         const done = PhotoWeightsFlow.read(new Blob(['x']), 'purchase', { ...prepare, read });
         await tick();
         expect(sheet().querySelector('[data-photo-error]').textContent).toBe('Photo reading limit reached for today — please type the weights.');
+        expect(sheet().querySelector('[data-photo-again]')).toBeNull();
         expect(read).toHaveBeenCalledTimes(1);
         sheet().querySelector('.btn-primary').click();
         await expect(done).resolves.toBe(false);
         expect(document.activeElement.id).toBe('newWeight');
+    });
+
+    test('a per-minute limit or an App Check failure: its own message, Try again sends the same crop, and Diagnostics gets a report (D-128)', async () => {
+        const report = jest.spyOn(TelemetryService, 'logWarning').mockImplementation(() => {});
+        const refused = Object.assign(new Error('AI: [401 ] Firebase App Check token is invalid.'), { customErrorData: { status: 401 } });
+        const busy = Object.assign(new Error('[429 ] Resource has been exhausted'), { customErrorData: { status: 429 } });
+        const blob = new Blob(['jpeg'], { type: 'image/jpeg' });
+        const read = jest.fn().mockRejectedValueOnce(refused).mockRejectedValueOnce(busy).mockResolvedValue({ weights: [entry(20, '20', 1, 1)], crossed_out: [] });
+        const done = PhotoWeightsFlow.read(new Blob(['x']), 'purchase', { ...prepare, crop: async () => ({ canvas: document.createElement('canvas'), blob }), read });
+        await tick();
+        expect(sheet().querySelector('[data-photo-error]').textContent).toBe("Google couldn't check this app just now. Tap Try again, or type the weights.");
+        await tick();
+        expect(report).toHaveBeenLastCalledWith('Photo of weights: not read (app-check, 401)', expect.objectContaining({ reason: 'app-check', status: 401 }));
+
+        sheet().querySelector('[data-photo-again]').click();
+        await tick();
+        expect(sheet().querySelector('[data-photo-error]').textContent).toBe('Too many requests to Google just now. Wait a minute, then tap Try again — or type the weights.');
+        sheet().querySelector('[data-photo-again]').click();
+        await tick();
+        expect(read).toHaveBeenCalledTimes(3);
+        expect(read.mock.calls.every(c => c[0] === blob)).toBe(true);
+        expect(sheet().querySelector('#pwWeight0').value).toBe('20');
+        sheet().querySelector('.pw-add').click();
+        await expect(done).resolves.toBe(true);
+        report.mockRestore();
     });
 
     test('Gemini busy: "Busy, trying again…" while it retries by itself, then the weights', async () => {

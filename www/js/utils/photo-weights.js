@@ -328,7 +328,8 @@ export function croppedSize({ sw, sh }, rotation, max = PHOTO_MAX_SIDE) {
 }
 
 /**
- * Is this the model's free daily limit (HTTP 429 / RESOURCE_EXHAUSTED)?
+ * Is this a "too many requests" answer (HTTP 429 / RESOURCE_EXHAUSTED): a free-tier limit or Google's own load?
+ * quotaKind() tells which.
  * @param {*} err
  * @returns {boolean}
  */
@@ -338,12 +339,49 @@ export function isQuotaError(err) {
     return /RESOURCE_EXHAUSTED|\b429\b|quota/i.test(String(err?.message || ''));
 }
 
+/**
+ * Which limit a 429 is: 'day' only when Google names a per-day quota (its QuotaFailure `quotaId`, e.g.
+ * "GenerateRequestsPerDayPerProjectPerModel-FreeTier", or the message); anything else ('minute') passes within a
+ * minute: the per-minute quota, or Google busy (a bare "Resource has been exhausted"). null when it is not a 429.
+ * @param {*} err
+ * @returns {?'day'|'minute'}
+ */
+export function quotaKind(err) {
+    if (!isQuotaError(err)) return null;
+    const details = err?.customErrorData?.errorDetails;
+    const ids = (Array.isArray(details) ? details : [])
+        .flatMap((/** @type {*} */ d) => (Array.isArray(d?.violations) ? d.violations : []).map((/** @type {*} */ v) => `${v?.quotaId || ''} ${v?.quotaMetric || ''}`));
+    return /PerDay|per[ _-]?day\b|daily/i.test(`${ids.join(' ')} ${err?.message || ''}`) ? 'day' : 'minute';
+}
+
+/** HTTP status of a failed AI Logic call (customErrorData, else "[401 " in the message), or 0. */
+function httpStatusOf(/** @type {*} */ err) {
+    const s = Number(err?.customErrorData?.status ?? err?.status);
+    if (Number.isFinite(s) && s >= 100) return s;
+    const m = /\[(\d{3})\s/.exec(String(err?.message || ''));
+    return m ? Number(m[1]) : 0;
+}
+
+/**
+ * Did App Check fail for this call (D-128)? AI Logic refuses a missing or bad token with 401 ("App attestation
+ * failed" / token invalid); the SDK's own failures (appCheck/throttled, appCheck/initial-throttle,
+ * appCheck/recaptcha-error) name App Check. Not our own "App Check not started" (code 'app-check': no site key or
+ * reCAPTCHA can't load), which is set-up, and never a cancel.
+ * @param {*} err
+ * @returns {boolean}
+ */
+export function isAppCheckError(err) {
+    if (!err || err.name === 'AbortError' || err.code === 'app-check') return false;
+    if (httpStatusOf(err) === 401) return true;
+    return /appCheck\/|app.?check|attestation/i.test(`${err?.code || ''} ${err?.message || ''}`);
+}
+
 /** Waits before the automatic retries when Gemini is overloaded (500 / 503): at most 2 retries. */
 export const OVERLOAD_RETRY_DELAYS_MS = [1500, 4000];
 
 /**
  * Is Gemini only busy for a moment (500 "high demand" / 503 UNAVAILABLE)? Those are retried;
- * the daily limit (429), other 4xx and a cancel never are.
+ * a 429, other 4xx and a cancel never are.
  * @param {*} err
  * @returns {boolean}
  */
@@ -354,20 +392,48 @@ export function isOverloadError(err) {
     return /high demand|overloaded|\bUNAVAILABLE\b|\[50[03]\b/i.test(String(err?.message || ''));
 }
 
+/** Messages after which the same photo may simply be sent again (Try again). */
+export const TRY_AGAIN_KEYS = Object.freeze(['msg.photo_weights.minute', 'msg.photo_weights.app_check']);
+
 /**
- * The message (msg.photo_weights.*) for a photo that could not be read (after any overload retries).
+ * The message (msg.photo_weights.*) for a photo that could not be read (after any overload retries and the one
+ * fresh App Check try, D-128): an App Check failure, the daily limit, a per-minute limit (or Google busy), not set
+ * up, or anything else.
  * @param {*} err
  * @param {{online?: boolean}} [opts]
- * @returns {'msg.photo_weights.offline'|'msg.photo_weights.limit'|'msg.photo_weights.unavailable'|'msg.photo_weights.failed'}
+ * @returns {'msg.photo_weights.offline'|'msg.photo_weights.app_check'|'msg.photo_weights.limit'|'msg.photo_weights.minute'|'msg.photo_weights.unavailable'|'msg.photo_weights.failed'}
  */
 export function photoErrorKey(err, { online = true } = {}) {
     if (!online) return 'msg.photo_weights.offline';
-    if (isQuotaError(err)) return 'msg.photo_weights.limit';
-    const status = err?.customErrorData?.status ?? err?.status;
+    if (isAppCheckError(err)) return 'msg.photo_weights.app_check';
+    const kind = quotaKind(err);
+    if (kind) return kind === 'day' ? 'msg.photo_weights.limit' : 'msg.photo_weights.minute';
+    const status = httpStatusOf(err);
     const code = String(err?.code || '');
-    if ([401, 403, 404].includes(status) || /api-not-enabled|no-api-key|no-project-id|no-app-id|app-check/i.test(code)
-        || /app.?check|PERMISSION_DENIED|API_KEY|not been used|disabled/i.test(String(err?.message || ''))) {
+    if ([403, 404].includes(status) || /api-not-enabled|no-api-key|no-project-id|no-app-id|app-check/i.test(code)
+        || /PERMISSION_DENIED|API_KEY|not been used|disabled/i.test(String(err?.message || ''))) {
         return 'msg.photo_weights.unavailable';
     }
     return 'msg.photo_weights.failed';
+}
+
+/**
+ * The Diagnostics › Errors report of a photo that was not read (as Ask's, D-098): the message key's reason, the
+ * HTTP status, the SDK code, Google's reason and the start of the message without links. Never the photo or the
+ * weights. null when offline (nothing was tried). A timeout (the read aborted while the sheet was open) is 'timeout'.
+ * @param {string} key - from photoErrorKey
+ * @param {*} err
+ * @returns {?{line: string, context: {reason: string, status: number, code: string, why: string, message: string}}}
+ */
+export function photoFailureReport(key, err) {
+    if (key === 'msg.photo_weights.offline') return null;
+    const reason = err?.name === 'AbortError' ? 'timeout' : (String(key).split('.').pop() || '').replace(/_/g, '-');
+    const status = httpStatusOf(err);
+    const details = err?.customErrorData?.errorDetails;
+    const why = Array.isArray(details) ? String(details.find((/** @type {*} */ d) => d?.reason)?.reason || '') : '';
+    const message = String(err?.message || err || '').replace(/https?:\/\/\S+/g, '<url>').slice(0, 200);
+    return {
+        line: `Photo of weights: not read (${reason}${status ? `, ${status}` : ''})`,
+        context: { reason, status, code: String(err?.code || err?.name || ''), why, message }
+    };
 }

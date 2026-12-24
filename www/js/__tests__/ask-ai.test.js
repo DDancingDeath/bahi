@@ -485,15 +485,47 @@ describe('firebase/ask-ai adapter (fake SDK)', () => {
     ];
     const deps = (sdk) => ({ loadSdk: async () => sdk, options: () => ({}), win: { APP_CHECK_SITE_KEY: 'k' }, startAppCheck: jest.fn().mockResolvedValue(true) });
 
-    test('pinned model, only the person\'s tools, limited-use App Check tokens, a per-request timeout', async () => {
+    test('pinned model, only the person\'s tools, the standard App Check token (D-128), a per-request timeout', async () => {
         const got = {};
         const generate = jest.fn().mockResolvedValue({ response: { functionCalls: () => undefined, text: () => '{"bullets":["x"]}', candidates: [] } });
         const send = askAiSend({ lang: 'en', today: TODAY, access: MANAGER, deps: deps(sdkWith(generate, got)) });
         expect(await send([])).toEqual(expect.objectContaining({ calls: [], text: '{"bullets":["x"]}' }));
         expect(got.params.model).toBe('gemini-3.5-flash-lite');
         expect(got.params.tools[0].functionDeclarations.map(d => d.name)).toEqual(toolsFor(MANAGER).map(d => d.name));
-        expect(got.ai.useLimitedUseAppCheckTokens).toBe(true);
+        expect(got.ai.useLimitedUseAppCheckTokens).toBe(false);
         expect(got.req.timeout).toBe(PER_CALL_MS);
+    });
+
+    test('App Check refused (401): a fresh App Check on a new app, the call sent once more; a second refusal comes back', async () => {
+        const refused = () => Object.assign(new Error('AI: [401 ] Firebase App Check token is invalid.'), { customErrorData: { status: 401 } });
+        const ok = { response: { functionCalls: () => undefined, text: () => 'fine', candidates: [] } };
+        const generate = jest.fn().mockRejectedValueOnce(refused()).mockResolvedValueOnce(ok);
+        const sdk = sdkWith(generate);
+        sdk[0].deleteApp = jest.fn().mockResolvedValue(undefined);
+        const send = askAiSend({ lang: 'en', today: TODAY, access: MANAGER, deps: deps(sdk) });
+        expect(await send([])).toEqual(expect.objectContaining({ text: 'fine' }));
+        expect(sdk[0].initializeApp.mock.calls.map(c => c[1])).toEqual(['ask-ai', 'ask-ai-1']);
+        expect(sdk[2].initializeAppCheck).toHaveBeenCalledTimes(2);
+        await Promise.resolve();
+        expect(sdk[0].deleteApp).toHaveBeenCalledWith({ name: 'ask-ai' });
+        expect(generate).toHaveBeenCalledTimes(2);
+
+        generate.mockRejectedValueOnce(refused()).mockRejectedValueOnce(refused());
+        await expect(send([])).rejects.toMatchObject({ customErrorData: { status: 401 } });
+        expect(generate).toHaveBeenCalledTimes(4);
+    });
+
+    test('two calls refused together: one fresh app for both, the first app deleted once', async () => {
+        const refused = () => Object.assign(new Error('AI: [401 ] Firebase App Check token is invalid.'), { customErrorData: { status: 401 } });
+        const wav = { response: { candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: 'UklGRg==' } }] } }] } };
+        const generate = jest.fn().mockRejectedValueOnce(refused()).mockRejectedValueOnce(refused()).mockResolvedValue(wav);
+        const sdk = sdkWith(generate);
+        sdk[0].deleteApp = jest.fn().mockResolvedValue(undefined);
+        const d = deps(sdk);
+        await Promise.all([askAiSpeak({ text: 'a', lang: 'en', deps: d }), askAiSpeak({ text: 'b', lang: 'en', deps: d })]);
+        expect(sdk[0].initializeApp.mock.calls.map(c => c[1])).toEqual(['ask-ai', 'ask-ai-1']);
+        expect(sdk[0].deleteApp).toHaveBeenCalledTimes(1);
+        expect(generate).toHaveBeenCalledTimes(4);
     });
 
     test('speech: the TTS model with audio out, a voice and the language; the WAV back', async () => {

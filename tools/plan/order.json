@@ -84,7 +84,8 @@
         { "n": 123, "note": "Items archive/dup names; do with AadhatManagementApp#75" },
         { "n": 93, "note": "billing.js via FirebaseService (after #91 tests)" },
         { "n": 105 },
-        { "n": 89 }
+        { "n": 89 },
+        { "n": 731, "note": "Photo of weights stops after one App Check refusal (D-128); check ai-diagnostics a week after" }
       ]
     },
     {

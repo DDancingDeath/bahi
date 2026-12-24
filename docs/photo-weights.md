@@ -75,13 +75,38 @@ Spec: PW-1 in [calculations.md](calculations.md). Page doc: [Billing](pages/bill
 |---|---|---|
 | Offline | "No internet. Please type the weights." | Cursor in the weight box |
 | Gemini busy (HTTP 500 "high demand" / 503 `UNAVAILABLE`) | "Busy, trying again…" (`ui.photo_weights.busy`) in place of "Reading the weights…" | Tried again by itself after 1.5 s, then 4 s (`OVERLOAD_RETRY_DELAYS_MS`, 2 retries, inside the 25 s timeout); Cancel or the timeout stops it and nothing more is sent. Still busy → "Couldn't read the photo…" |
-| Free daily limit used up (HTTP 429 / `RESOURCE_EXHAUSTED`) | "Photo reading limit reached for today — please type the weights." | **Type the weights**; no retry |
-| AI Logic not switched on, App Check refused, model gone (401 / 403 / 404) | "Reading photos is not working right now. Please type the weights." | **Type the weights** |
+| Free daily limit used up (HTTP 429 that names a per-day quota, e.g. `GenerateRequestsPerDayPerProjectPerModel-FreeTier`) | "Photo reading limit reached for today — please type the weights." | **Type the weights**; no retry |
+| Too many requests in a minute, or Google busy (any other 429 / `RESOURCE_EXHAUSTED`) (D-128) | "Too many requests to Google just now. Wait a minute, then tap Try again — or type the weights." | **Try again** (the same crop, no new photo) or **Type the weights** |
+| App Check refused (401 "App Check token is invalid", or the SDK's `appCheck/throttled` / `initial-throttle` after a 403 "App attestation failed") (D-128) | "Google couldn't check this app just now. Tap Try again, or type the weights." Shown only when a fresh App Check, tried once by itself at once, failed too | **Try again** or **Type the weights** |
+| AI Logic not switched on, App Check could not start (no key, reCAPTCHA not loading), model gone (403 / 404) | "Reading photos is not working right now. Please type the weights." | **Type the weights** |
 | No weights found | "No weights found in the photo. Take it closer, or type the weights." | **Retake photo** or **Type the weights** |
 | Other failure or 25 s timeout | "Couldn't read the photo. Take it again or type the weights." | **Retake photo** or **Type the weights** |
 
 There is no daily cap of our own (owner, 15 Nov 2026: about 10 photos a day expected); the
-free tier's own limit is the cap.
+free tier's own limit is the cap. **The free limits (bahi-happa, Service Usage, 24 Dec 2026):**
+`gemini-3.5-flash-lite` 15 requests a minute and **500 a day** for the project, shared with Ask (2–4 a
+question, and the spoken question); Ask's voice `gemini-3.8-flash-lite-tts` 3 a minute, 10 a day. Use
+18–24 Dec 2026: at most 8 Gemini requests a day, 14 in the week; "quota exceeded" never in 30 days.
+
+Every photo that is not read is reported to **Diagnostics › Errors** as a warning, like Ask's (D-098):
+"Photo of weights: not read (reason, status)" with the SDK code, Google's reason and the start of the
+message (no photo, no weights; `photoFailureReport`). The Prod admin workflow's read-only
+`ai-diagnostics` task (`tools/admin/README.md`) counts them per day, with Google's own numbers (calls by
+HTTP code, quota use, App Check refusals, reCAPTCHA scores).
+
+### Why photos stopped after one or two a day (#731, D-128)
+
+AI Logic needs an App Check token. Up to D-128 the app asked for a **limited-use** token on every photo:
+a new reCAPTCHA check each time. Real phones mostly score 0.9, but now and then one scores 0.1 (bahi-happa:
+2 on 21 Dec, 1 on 23 Dec), under the minimum 0.3, and the token exchange answers 403 "App attestation
+failed". After one 403 the Firebase App Check SDK refuses that app's tokens **for a day** (`setBackoff`:
+403 → 24 h), without asking Google again, and the photo reader kept that app for as long as the app was
+open. Every later photo failed at once (`appCheck/throttled`, nothing sent) until the app was closed:
+"works for one or two photos a day". Reproduced on bahi-happa-dev: one 403, then 4 photos failing in
+1–3 ms; with a valid check, 5 photos in a row all read. Since D-128: the standard token (refreshed by the
+SDK, one reCAPTCHA check an hour), and after an App Check failure the reader drops that Firebase app
+(`deleteApp`) and starts a new one (`photo-weights-1`, `-2`, …: the SDK names reCAPTCHA's hidden box after
+the app) and tries once more at once. Ask (`firebase/ask-ai.js`) does the same.
 
 ## How it is built
 
@@ -107,8 +132,10 @@ free tier's own limit is the cap.
   `ui/photo-weights.js`); when reCAPTCHA can't start the photo button says "not working right
   now"; nothing else in the app changes. With a key the photo app gets App Check with
   `ReCaptchaEnterpriseProvider` (the same reCAPTCHA Enterprise key as `js/services/app-check.js`,
-  which loads `enterprise.js` first) and token auto-refresh, and `getAI(…, { useLimitedUseAppCheckTokens: true })`
-  sends a limited-use token with every call. bahi-happa-dev and bahi-happa (and so the APK from
+  which loads `enterprise.js` first) and token auto-refresh, and `getAI(…, { useLimitedUseAppCheckTokens: false })`
+  sends the standard App Check token, which the SDK keeps and refreshes (token life 1 hour); D-128 replaced
+  the limited-use token per call (above). After an App Check failure the next try uses a fresh Firebase app
+  and App Check. bahi-happa-dev and bahi-happa (and so the APK from
   rc15) have a key (docs/security.md, "App Check"); myhappa (happa-bfc07) can't read photos until
   it has one.
 - **Headers (web only; the APK gets none):** `connect-src` has
@@ -163,7 +190,8 @@ minimum score → "App attestation failed", 403). To test the AI path there, reg
 debug token (`apps/<id>/debugTokens`), set `self.FIREBASE_APPCHECK_DEBUG_TOKEN` before the page loads,
 and delete the token afterwards.
 3. **Check the free limit.** AI Studio (signed in as the owner) › the project › rate limits:
-   note the requests per day for `gemini-3.5-flash-lite`.
+   note the requests per day for `gemini-3.5-flash-lite` (500 a day and 15 a minute on bahi-happa, 24 Dec
+   2026; also printed by the Prod admin `ai-diagnostics` task).
 4. **Then in the app** (as owner): Settings › Billing tools › Photo of weights › on. Test a few
    real sheets on the dev site before switching it on for the live shop.
 
@@ -174,5 +202,8 @@ and delete the token afterwards.
   measures it in the shop.
 - A test on real phones: the camera opening in the Android app and in Chrome, rotation,
   the free limit message.
+- After D-128 has been live a week: run the Prod admin `ai-diagnostics` task and check that photo
+  failures in Diagnostics are rare and not `app-check`. If App Check refusals stay common, the next step is
+  a native Play Integrity provider for the APK (below), not a lower reCAPTCHA minimum.
 - Retail and Wholesale (add them to `PHOTO_FORMS` and `TARGETS`).
 - Optional: a native Play Integrity provider for the APK (it uses the web reCAPTCHA key on `localhost` today).

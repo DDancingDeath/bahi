@@ -2,7 +2,8 @@
  * @fileoverview Ask through Gemini (D-033, D-067): Firebase AI Logic, set up as photo of weights
  * (firebase/photo-weights-ai.js): the vendored modular SDK (vendor/firebase/13.2.0) imported on first
  * use, a second Firebase app with the running app's own config (no key in the code, no Firestore),
- * App Check required with limited-use tokens, a per-request timeout. The transport only:
+ * App Check required with the standard (auto-refreshed) token, a fresh App Check after an App Check failure and
+ * one more try (D-128), a per-request timeout. The transport only:
  * - askAiSend: `send(contents)` for utils/ask-ai.js runAskLoop() (the tools, limits, scrubbing and
  *   checks live there and in services/ask.js);
  * - askAiTranscribe: a spoken question (a short WAV clip) → its text;
@@ -13,6 +14,7 @@
  */
 
 import { ASK_AI_MODEL, ASK_TTS_MODEL, ASK_TTS_VOICE, PER_CALL_MS, systemPrompt, transcribePrompt } from '../utils/ask-ai.js';
+import { isAppCheckError } from '../utils/photo-weights.js';
 import { toolsFor } from '../utils/ask-tools.js';
 import { appCheckSiteKey, startAppCheck } from '../services/app-check.js';
 
@@ -35,14 +37,21 @@ const defaults = () => ({
 
 /** @type {?Promise<{app: *, ai: *, service: *}>} */
 let ready = null;
+/** The Firebase app behind `ready`, and the SDK's deleteApp, to drop it for a fresh App Check. */
+let built = null;
+/** Fresh starts so far: each gets its own app name (the SDK names reCAPTCHA's hidden box after the app). */
+let generation = 0;
 
 async function start(deps) {
     const [appSdk, ai, check] = await deps.loadSdk();
-    const app = appSdk.getApps().find(a => a.name === APP_NAME) || appSdk.initializeApp(deps.options(), APP_NAME);
+    const name = generation ? `${APP_NAME}-${generation}` : APP_NAME;
+    const app = appSdk.getApps().find(a => a.name === name) || appSdk.initializeApp(deps.options(), name);
     const siteKey = appCheckSiteKey(deps.win);
     if (!siteKey || !await deps.startAppCheck()) throw Object.assign(new Error('App Check not started'), { code: 'app-check' });
     check.initializeAppCheck(app, { provider: new check.ReCaptchaEnterpriseProvider(siteKey), isTokenAutoRefreshEnabled: true });
-    return { app, ai, service: ai.getAI(app, { backend: new ai.GoogleAIBackend(), useLimitedUseAppCheckTokens: true }) };
+    built = { app, deleteApp: appSdk.deleteApp };
+    // The standard token (D-128): a question is 2–4 calls, and limited-use tokens cost a reCAPTCHA check each
+    return { app, ai, service: ai.getAI(app, { backend: new ai.GoogleAIBackend(), useLimitedUseAppCheckTokens: false }) };
 }
 
 function service(d) {
@@ -51,6 +60,39 @@ function service(d) {
         ready.catch(() => { ready = null; });
     }
     return ready;
+}
+
+/**
+ * Drops the app (with its App Check, which the SDK holds back for a day after a 403) so the next call starts afresh.
+ * Only when the failed call used the current app: an older call failing late must not drop the new one.
+ * @param {number} gen - the generation the failed call used
+ */
+function startAfresh(gen) {
+    if (gen !== generation) return;
+    ready = null;
+    generation++;
+    const old = built;
+    built = null;
+    if (old?.deleteApp) Promise.resolve().then(() => old.deleteApp(old.app)).catch(() => {});
+}
+
+/**
+ * Runs `call`; after an App Check failure (D-128) once more with a fresh App Check (`call` must get the service
+ * again). Any other error, a second App Check failure or a cancel comes back as it is.
+ * @template T
+ * @param {() => Promise<T>} call
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<T>}
+ */
+async function withFreshAppCheck(call, signal) {
+    const gen = generation;
+    try {
+        return await call();
+    } catch (err) {
+        if (signal?.aborted || !isAppCheckError(err)) throw err;
+        startAfresh(gen);
+        return call();
+    }
 }
 
 const aborted = () => Object.assign(new Error('cancelled'), { name: 'AbortError' });
@@ -75,19 +117,24 @@ export function askAiSend({ lang, today, page = '', access, signal, deps } = /**
     if (f?.send) return (contents) => f.send(contents, { lang, role, tools: toolsFor(access).map(d => d.name) });
     const d = { ...defaults(), ...(deps || {}) };
     let model = null;
+    let modelGen = -1;
     return async (contents) => {
         if (signal?.aborted) throw aborted();
-        if (!model) {
-            const { ai, service: s } = await service(d);
-            model = ai.getGenerativeModel(s, {
-                model: d.model,
-                systemInstruction: systemPrompt({ lang, today, page, role }),
-                tools: [{ functionDeclarations: toolsFor(access) }],
-                toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
-                generationConfig: { temperature: 0, maxOutputTokens: 2048 }
-            }, { timeout: PER_CALL_MS });
-        }
-        const result = await model.generateContent({ contents }, signal ? { signal } : undefined);
+        const result = await withFreshAppCheck(async () => {
+            // Built again after a fresh App Check (a new generation)
+            if (!model || modelGen !== generation) {
+                const { ai, service: s } = await service(d);
+                modelGen = generation;
+                model = ai.getGenerativeModel(s, {
+                    model: d.model,
+                    systemInstruction: systemPrompt({ lang, today, page, role }),
+                    tools: [{ functionDeclarations: toolsFor(access) }],
+                    toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
+                    generationConfig: { temperature: 0, maxOutputTokens: 2048 }
+                }, { timeout: PER_CALL_MS });
+            }
+            return model.generateContent({ contents }, signal ? { signal } : undefined);
+        }, signal);
         const response = result.response;
         const calls = (typeof response.functionCalls === 'function' ? response.functionCalls() : null) || [];
         let text = '';
@@ -110,15 +157,17 @@ export async function askAiSpeak({ text, lang, signal, deps }) {
     if (f?.speak) return f.speak({ text, lang });
     if (signal?.aborted) throw aborted();
     const d = { ...defaults(), ...(deps || {}) };
-    const { ai, service: s } = await service(d);
-    const model = ai.getGenerativeModel(s, {
-        model: d.ttsModel,
-        generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: ASK_TTS_VOICE } }, languageCode: lang === 'hi' ? 'hi-IN' : 'en-IN' }
-        }
-    }, { timeout: PER_CALL_MS });
-    const result = await model.generateContent({ contents: [{ role: 'user', parts: [{ text }] }] }, signal ? { signal } : undefined);
+    const result = await withFreshAppCheck(async () => {
+        const { ai, service: s } = await service(d);
+        const model = ai.getGenerativeModel(s, {
+            model: d.ttsModel,
+            generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: ASK_TTS_VOICE } }, languageCode: lang === 'hi' ? 'hi-IN' : 'en-IN' }
+            }
+        }, { timeout: PER_CALL_MS });
+        return model.generateContent({ contents: [{ role: 'user', parts: [{ text }] }] }, signal ? { signal } : undefined);
+    }, signal);
     const part = (result.response.candidates?.[0]?.content?.parts || []).find(p => p?.inlineData?.data);
     if (!part) throw Object.assign(new Error('no audio'), { code: 'no-audio' });
     return { mimeType: part.inlineData.mimeType || 'audio/wav', data: part.inlineData.data };
@@ -135,18 +184,22 @@ export async function askAiTranscribe({ audio, lang, signal, deps }) {
     if (f?.transcribe) return f.transcribe({ audio, lang });
     if (signal?.aborted) throw aborted();
     const d = { ...defaults(), ...(deps || {}) };
-    const { ai, service: s } = await service(d);
-    const model = ai.getGenerativeModel(s, {
-        model: d.model,
-        generationConfig: { temperature: 0, maxOutputTokens: 200 }
-    }, { timeout: PER_CALL_MS });
-    const result = await model.generateContent({
-        contents: [{ role: 'user', parts: [{ text: transcribePrompt(lang) }, { inlineData: { mimeType: audio.mimeType, data: audio.data } }] }]
-    }, signal ? { signal } : undefined);
+    const result = await withFreshAppCheck(async () => {
+        const { ai, service: s } = await service(d);
+        const model = ai.getGenerativeModel(s, {
+            model: d.model,
+            generationConfig: { temperature: 0, maxOutputTokens: 200 }
+        }, { timeout: PER_CALL_MS });
+        return model.generateContent({
+            contents: [{ role: 'user', parts: [{ text: transcribePrompt(lang) }, { inlineData: { mimeType: audio.mimeType, data: audio.data } }] }]
+        }, signal ? { signal } : undefined);
+    }, signal);
     try { return String(result.response.text() || ''); } catch { return ''; }
 }
 
 /** Tests only. */
 export function _resetAskAi() {
     ready = null;
+    built = null;
+    generation = 0;
 }

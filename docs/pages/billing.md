@@ -197,5 +197,7 @@ While a bill is being typed:
   took it, held with the bill until it is saved (a cleared bill drops it), so the reading can be checked
   later: History › the bill › **Weights photo**. It is never uploaded and is deleted after 60 days.
   Offline, or when the day's
-  free photo reading is used up, the app says so: type the weights. See
+  free photo reading is used up, the app says so: type the weights. When Google gets too many requests
+  in a minute, or can't check the app just then (App Check), the app says which and offers **Try again**
+  (the same photo is sent again). See
   [photo-weights.md](../photo-weights.md).
