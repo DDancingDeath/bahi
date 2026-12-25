@@ -328,6 +328,7 @@ export const DayManager = {
             expenses: s.expenses, totalIn: s.totalIn, totalOut: s.totalOut,
             dueReceived: s.dueReceived, duePaid: s.duePaid,
             labourDeducted: labour.deducted.amount, labourDeductedBills: labour.deducted.bills,
+            labourCollected: labour.collected?.amount || 0, labourCollectedBills: labour.collected?.bills || 0,
             labourToPay: labour.toPay
         };
         const todaySession = session && session.date === todayIso ? session : null;
@@ -715,7 +716,7 @@ export const DayManager = {
     },
 
     /**
-     * Settle today: Labour (deducted T-LAB-1, estimated pay T-LAB-2, paid T-LAB-4) and Dues today (collected T13,
+     * Settle today: Labour (deducted T-LAB-1, collected on retail sales T-LAB-6 when any, estimated pay T-LAB-2, paid T-LAB-4) and Dues today (collected T13,
      * paid off T14, new to collect T15, new to pay T16). One line each on a phone (closed by default, remembered),
      * open panels on a desktop. No mismatch lines: the working is in Details.
      * @param {Object} s - todaySummary()
@@ -731,6 +732,8 @@ export const DayManager = {
             + `<strong class="row-trail row-amt${tone ? ` ${tone}` : ''}" id="${id}">${e(moneyText(amount))}</strong></div>`;
         const labourBody = [
             row('ui.today.labour_row_deducted', 'todayLaborCost', labour.deducted.amount),
+            // D-132: the labour on today's retail sales is owed to the labourers too; shown only when there is some
+            ...(labour.collected?.amount > 0 ? [row('ui.today.labour_row_collected', 'todayLabourCollected', labour.collected.amount)] : []),
             row('ui.today.labour_row_pay', 'todayLabourToPay', labour.toPay.amount),
             row('ui.today.labour_row_paid', 'todayLabourPaid', labour.paid?.amount ?? 0)
         ].join('') + '<div class="today-links">'
@@ -770,7 +773,9 @@ export const DayManager = {
         redraw(host, `<div class="panel today-stack">${disclosureHtml({
             key: TODAY_LABOUR_KEY, id: 'todayLabour', line: true,
             title: e(t('ui.today.labor')),
-            summary: `<span>${e(t('ui.today.labour_sum_deducted'))} ${num(labour.deducted.amount)}</span> <span>·</span> <span>${e(t('ui.today.labour_sum_est'))} ${num(labour.toPay.amount)}</span>`,
+            summary: `<span>${e(t('ui.today.labour_sum_deducted'))} ${num(labour.deducted.amount)}</span> <span>·</span> `
+                + (labour.collected?.amount > 0 ? `<span>${e(t('ui.today.labour_sum_collected'))} ${num(labour.collected.amount)}</span> <span>·</span> ` : '')
+                + `<span>${e(t('ui.today.labour_sum_est'))} ${num(labour.toPay.amount)}</span>`,
             body: `<div class="today-labour" id="todayLabourCard">${labourBody}</div>`
         })}${disclosureHtml({
             key: TODAY_DUES_KEY, id: 'todayDues', line: true,
@@ -919,12 +924,23 @@ export const DayManager = {
         this.updateElement('todayLabourToPay', moneyText(labour.toPay.amount));
     },
 
-    /** Tap on the Labour card: today's purchase bills with kg, packets and labour deducted. */
+    /** Tap on the Labour card: today's purchase bills with kg, packets and labour deducted, and the retail sales with labour (D-132). */
     showLabourBreakdown() {
         const labour = this.lastLabour;
         if (!labour) return Promise.resolve(false);
         const esc = (v) => Helpers.escapeHtml(v == null ? '' : String(v));
         const { deducted, toPay, rows, packets, kg: totalKg } = labour;
+        const retailRows = labour.retailRows || [];
+        const retail = retailRows.length ? `
+            <h3 class="section-title">${esc(t('ui.today.labour_retail_title'))}</h3>
+            <table class="table labour-breakdown">
+                <thead><tr><th>${esc(t('ui.today.labour_col_bill'))}</th><th>${esc(t('ui.today.labour_col_collected'))}</th></tr></thead>
+                <tbody>${retailRows.map(({ bill, labour: amount }) => {
+                    const name = [bill?.billNumber ? `#${bill.billNumber}` : '', bill?.customerName || ''].filter(Boolean).join(' ');
+                    return `<tr><td>${esc(name || t('ui.reports.unknown'))}</td><td>${esc(moneyText(amount))}</td></tr>`;
+                }).join('')}</tbody>
+                <tfoot><tr><th>${esc(t('ui.today.labour_total'))}</th><th>${esc(moneyText(labour.collected.amount))}</th></tr></tfoot>
+            </table>` : '';
         const body = rows.length ? rows.map(({ bill, kg, packets, labour: amount }) => {
             const name = [bill.billNumber ? `#${bill.billNumber}` : '', bill.customerName || bill.seller || ''].filter(Boolean).join(' ');
             return `<tr><td>${esc(name || t('ui.reports.unknown'))}</td><td>${esc(formatKg(kg))}</td><td>${esc(packets)}</td><td>${esc(moneyText(amount))}</td></tr>`;
@@ -934,7 +950,7 @@ export const DayManager = {
                 <thead><tr><th>${esc(t('ui.today.labour_col_bill'))}</th><th>${esc(t('ui.today.labour_col_kg'))}</th><th>${esc(t('ui.today.labour_col_packets'))}</th><th>${esc(t('ui.today.labour_col_deducted'))}</th></tr></thead>
                 <tbody>${body}</tbody>
                 <tfoot><tr><th>${esc(t('ui.today.labour_total'))}</th><th>${esc(formatKg(totalKg))}</th><th>${esc(packets)}</th><th>${esc(moneyText(deducted.amount))}</th></tr></tfoot>
-            </table>
+            </table>${retail}
             <p class="labour-breakdown-note"><strong>${esc(t('ui.today.labour_to_pay'))}</strong> ${esc(moneyText(toPay.amount))} ${esc(labourCalcText(toPay, 'ui.today.labour_to_pay_calc'))}</p>
             <p class="labour-breakdown-note">${esc(t('ui.today.labour_part_package'))}</p>
             <p class="labour-breakdown-note">${esc(t('ui.today.labour_note'))}</p>`;

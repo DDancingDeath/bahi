@@ -191,7 +191,8 @@ export function todaySummary({ bills = {}, expenses = [], personalDay = null, se
         purchases, purchaseCount: purchaseBills.length,
         sales, saleCount: saleBills.length,
         // T-LAB-4 / T-LAB-5 (OD-03 step 1): paid from today's business expenses; display only, not in profit
-        labour: labourForDay(purchaseBills, business, settings),
+        // D-132: the labour collected on today's retail sales is owed to the labourers too
+        labour: labourForDay(purchaseBills, business, settings, retailBills),
         businessExpenses, businessExpenseCount: business.length,
         personalExpenses, personalExpenseCount: personal.length + (Number(personalDay?.count) || 0),
         expenses: expensesTotal,

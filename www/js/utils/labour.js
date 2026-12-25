@@ -1,31 +1,34 @@
 // @ts-check
 /**
- * @fileoverview Labour on purchases (docs/calculations.md T-LAB-1, T-LAB-2):
- * what was deducted from farmers on the bills, and the estimate to pay the labour
- * (deducted + the light packets' kg ÷ package weight, rounded up, × labour rate; D-108).
+ * @fileoverview Labour (docs/calculations.md T-LAB-1, T-LAB-2, D-132): what was deducted from farmers on the purchase
+ * bills, what was collected from customers on retail sales (SALE-LAB), and the estimate to pay the labour
+ * (deducted + collected + the light packets' kg ÷ package weight, rounded up, × labour rate; D-108, D-132): both
+ * kinds of labour money go to the labourers.
  * Pure: callers pass the bills of one day (or another period) and the settings.
  * @module utils/labour
  */
 
 import {
-    activeExpenses, activityBills, billLabour, formatKg, formatRupees, isPersonalExpense, normalizeLabourSettings, readLineItem, round2, toMoney,
+    activeExpenses, activityBills, billLabour, formatKg, formatRupees, isPersonalExpense, normalizeLabourSettings, readLineItem, round2, saleLabour, toMoney,
     DEFAULT_LABOUR_PACKAGE_KG, LABOUR_PACKAGE_KG_MIN, LABOUR_PACKAGE_KG_MAX, normalizePackageKg
 } from './money.js';
-import { tn } from '../i18n/index.js';
+import { t, tn } from '../i18n/index.js';
 
 export { billLabour, formatKg, DEFAULT_LABOUR_PACKAGE_KG, LABOUR_PACKAGE_KG_MIN, LABOUR_PACKAGE_KG_MAX, normalizePackageKg };
 
 /**
- * "= deducted ₹60 + light packets 500 kg ÷ 35 kg = 15 × ₹6" in the app language.
- * @param {{deducted?: number, kg: number, packageKg: number, packages: number, rate: number}} toPay - labourToPay result
+ * "= deducted ₹60 + light packets 500 kg ÷ 35 kg = 15 × ₹6" in the app language; with labour collected on retail sales
+ * (D-132) {deducted} reads "₹60 + collected ₹40".
+ * @param {{deducted?: number, collected?: number, kg: number, packageKg: number, packages: number, rate: number}} toPay - labourToPay result
  * @param {string} key - catalogue key with {deducted} {kg} {packageKg} {packages} {rate}
  * @param {Rec} [params] - extra params
  * @param {'en'|'hi'} [lang]
  * @returns {string}
  */
 export function labourCalcText(toPay, key, params = {}, lang) {
+    const deducted = formatRupees(toPay.deducted || 0, 'exact');
     return tn(key, toPay.packages, {
-        deducted: formatRupees(toPay.deducted || 0, 'exact'),
+        deducted: toPay.collected ? t('ui.today.labour_in_parts', { deducted, collected: formatRupees(toPay.collected, 'exact') }, lang) : deducted,
         kg: formatKg(toPay.kg), packageKg: formatKg(toPay.packageKg), packages: toPay.packages,
         rate: formatRupees(toPay.rate, { small: true }), ...params
     }, lang);
@@ -134,6 +137,23 @@ export function labourDeducted(bills) {
 }
 
 /**
+ * T-LAB-6 (D-132): labour collected from customers on these retail sales (SALE-LAB, `saleLabour()`): owed to the
+ * labourers like the labour deducted on purchases.
+ * @param {Array<?Bill|undefined>} bills retail sales
+ * @returns {{amount: number, bills: number}} bills = bills with labour > 0
+ */
+export function labourCollected(bills) {
+    let amount = 0;
+    let count = 0;
+    activityBills(bills).forEach(b => {
+        const v = saleLabour(b);
+        amount += v;
+        if (v > 0) count += 1;
+    });
+    return { amount: round2(amount), bills: count };
+}
+
+/**
  * Packages for the labour: kg ÷ package weight, rounded UP (a part package is paid as one).
  * @param {number} kg
  * @param {number} packageKg
@@ -146,21 +166,23 @@ export function labourPackages(kg, packageKg) {
 }
 
 /**
- * T-LAB-2 (D-108): what to pay the labour: the labour deducted on these purchase bills (T-LAB-1, typed amounts
- * included) + the light packets of the bills with Labour ticked, kg ÷ package weight rounded up × rate. Bills
- * with Labour unticked add nothing.
- * @param {Array<?Bill|undefined>} bills
+ * T-LAB-2 (D-108, D-132): what to pay the labour: the labour deducted on these purchase bills (T-LAB-1, typed amounts
+ * included) + the labour collected on these retail sales (T-LAB-6) + the light packets of the purchase bills with
+ * Labour ticked, kg ÷ package weight rounded up × rate. Bills with Labour unticked add no packets.
+ * @param {Array<?Bill|undefined>} bills purchase bills
  * @param {{laborRate?: *, labourPackageKg?: *, heavyWeightThreshold?: *}} [settings] - Settings › Aadhat (shared)
- * @returns {{deducted: number, kg: number, packageKg: number, packages: number, rate: number, amount: number}}
+ * @param {Array<?Bill|undefined>} [retail] the same day's (period's) retail sales
+ * @returns {{deducted: number, collected: number, kg: number, packageKg: number, packages: number, rate: number, amount: number}}
  *   kg = the light packets' kg
  */
-export function labourToPay(bills, settings = {}) {
+export function labourToPay(bills, settings = {}, retail = []) {
     const { laborRate: rate, labourPackageKg: packageKg, heavyWeightThreshold } = normalizeLabourSettings(settings);
     const list = activityBills(bills);
     const deducted = labourDeducted(list).amount;
+    const collected = labourCollected(retail).amount;
     const kg = round2(list.filter(labourTicked).reduce((sum, b) => sum + billLightKg(b, heavyWeightThreshold), 0));
     const packages = labourPackages(kg, packageKg);
-    return { deducted, kg, packageKg, packages, rate, amount: round2(deducted + packages * rate) };
+    return { deducted, collected, kg, packageKg, packages, rate, amount: round2(deducted + collected + packages * rate) };
 }
 
 /**
@@ -194,8 +216,8 @@ export function labourToPayByDay(bills, settings, dayKeyOf) {
 }
 
 /**
- * T-LAB-3: how far to pay is from deducted; within 50 paise they "match".
- * @param {number} difference - to pay − deducted
+ * T-LAB-3: how far to pay is from the labour in (deducted + collected, D-132); within 50 paise they "match".
+ * @param {number} difference - to pay − labour in
  * @returns {{amount: number, kind: 'same'|'more'|'less'}}
  */
 export function labourGap(difference) {
@@ -204,10 +226,10 @@ export function labourGap(difference) {
 }
 
 /**
- * T-LAB-3 for a period (Money › Spending, M7 vs M18): labourGap of to pay −
- * deducted, to paise.
+ * T-LAB-3 for a period (Money › Labour, M18 vs labour in): labourGap of to pay −
+ * labour in, to paise.
  * @param {number} toPay M18 amount
- * @param {number} deducted M7 amount
+ * @param {number} deducted labour in: deducted (M7) + collected (D-132)
  * @returns {{amount: number, kind: 'same'|'more'|'less'}}
  */
 export function periodLabourGap(toPay, deducted) {
@@ -249,9 +271,9 @@ export function labourPaid(expenses, amountOf = e => Number(e?.amount) || 0) {
 }
 
 /**
- * T-LAB-5 / M21: paid − deducted, to paise; within 50 paise they match.
+ * T-LAB-5 / M21: paid − labour in (deducted + collected, D-132), to paise; within 50 paise they match.
  * @param {number} paid T-LAB-4 / M20
- * @param {number} deducted T-LAB-1 / M7
+ * @param {number} deducted labour in: T-LAB-1 / M7 + T-LAB-6
  * @returns {{difference: number, amount: number, kind: 'same'|'more'|'less'}}
  */
 export function labourPaidGap(paid, deducted) {
@@ -260,18 +282,23 @@ export function labourPaidGap(paid, deducted) {
 }
 
 /**
- * Both labour figures for the Today card, the day report and Money › Spending.
+ * The labour figures for the Today card, the day report and Money › Labour.
  * @param {Array<?Bill|undefined>} bills - purchase bills of the period (opening records are left out here)
  * @param {Rec} [settings]
- * @returns {{deducted: {amount: number, bills: number}, toPay: ReturnType<typeof labourToPay>,
- *   difference: number, rows: Array<{bill: ?Bill|undefined, kg: number, packets: number, labour: number}>, kg: number}}
- *   difference = to pay − deducted; kg = Σ kg of every bill (the breakdown's Total row)
+ * @param {Array<?Bill|undefined>} [retail] - retail sales of the period (D-132: their labour is owed to the labourers)
+ * @returns {{deducted: {amount: number, bills: number}, collected: {amount: number, bills: number}, labourIn: number,
+ *   toPay: ReturnType<typeof labourToPay>, difference: number, rows: Array<{bill: ?Bill|undefined, kg: number, packets: number, labour: number}>,
+ *   retailRows: Array<{bill: ?Bill|undefined, labour: number}>, kg: number}}
+ *   labourIn = deducted + collected; difference = to pay − labour in; kg = Σ kg of every purchase bill (the breakdown's Total row)
  */
-export function labourSummary(bills, settings = {}) {
+export function labourSummary(bills, settings = {}, retail = []) {
     const list = activityBills(bills);
     const deducted = labourDeducted(list);
-    const toPay = labourToPay(list, settings);
+    const collected = labourCollected(retail);
+    const toPay = labourToPay(list, settings, retail);
     const rows = list.map(bill => ({ bill, kg: billKg(bill), packets: billPackets(bill), labour: billLabour(bill) }));
+    const retailRows = activityBills(retail).filter(b => saleLabour(b) > 0).map(bill => ({ bill, labour: saleLabour(bill) }));
     const kg = round2(rows.reduce((sum, r) => sum + r.kg, 0));
-    return { deducted, toPay, difference: round2(toPay.amount - deducted.amount), rows, kg };
+    const labourIn = round2(deducted.amount + collected.amount);
+    return { deducted, collected, labourIn, toPay, difference: round2(toPay.amount - labourIn), rows, retailRows, kg };
 }

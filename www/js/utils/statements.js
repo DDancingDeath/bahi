@@ -264,14 +264,14 @@ export function yearStatement(m, { dues = null } = {}) {
     const labourCats = all.filter(c => isLabourExpense({ type: c.category }));
     const categories = all.filter(c => !labourCats.includes(c));
     const paid = round2(labourCats.reduce((a, c) => a + num(c.total), 0));
-    // Profit's labour cost (M21, D-038): paid to labourers (in M4) − cut from the bills (M7, added back by profitOf).
+    // Profit's labour cost (M21, D-038, D-132): paid to labourers (in M4) − cut from the purchase bills (M7) − collected on
+    // retail sales (M28), both added back by profitOf: labour money in goes to the labourers
     const cut = round2(num(m.M7));
-    // Labour collected on retail sales (M28, D-131): profit, outside profit on goods, so it lowers the expenses as the cut does
     const collected = round2(num(m.M28));
-    const labour = { paid, cut, collected, net: round2(paid - cut) };
+    const labour = { paid, cut, collected, net: round2(paid - cut - collected) };
     // Payment differences ignored at the save (M27, D-048): + lowers the expenses (paid less on purchases)
     const ignoredDiffs = round2(num(m.M27));
-    const expenses = round2(categories.reduce((a, c) => a + num(c.total), 0) + labour.net - collected + num(m.M5) - ignoredDiffs);
+    const expenses = round2(categories.reduce((a, c) => a + num(c.total), 0) + labour.net + num(m.M5) - ignoredDiffs);
     return {
         sales: m.M1.total, purchases: m.M16.total,
         openingStock: m.M17 ? m.M17.opening : null, closingStock: m.M17 ? m.M17.closing : null,

@@ -325,6 +325,7 @@ www/js/modules/statements.js: y.gross ← y = yearStatement(m, { dues }) (markup
 www/js/modules/statements.js: y.gross ← y = yearStatement(m, { dues }) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: y.labour.collected ← y = yearStatement(m, { dues }) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: y.labour.collected ← y = yearStatement(m, { dues }) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
+www/js/modules/statements.js: y.labour.collected ← y = yearStatement(m, { dues }) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: y.labour.cut ← y = yearStatement(m, { dues }) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: y.labour.net ← y = yearStatement(m, { dues }) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))
 www/js/modules/statements.js: y.labour.paid ← y = yearStatement(m, { dues }) (markup via map(([head, lines]) => ({ head, lines: lines.filter(([, , , perm]) => !perm || perms[perm]) })))

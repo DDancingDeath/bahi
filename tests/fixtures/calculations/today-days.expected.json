@@ -43,8 +43,11 @@
       "duePaid": 1601,
       "labourDeducted": 60.25,
       "labourDeductedBills": 2,
+      "labourCollected": 0,
+      "labourCollectedBills": 0,
       "labourToPay": {
         "deducted": 60.25,
+        "collected": 0,
         "kg": 4,
         "packageKg": 40,
         "packages": 1,
@@ -53,7 +56,7 @@
       }
     },
     "dayReportSession": "s-live",
-    "labourBreakdown": "\n            <table class=\"table labour-breakdown\">\n                <thead><tr><th>Bill</th><th>kg</th><th>Packets</th><th>Deducted</th></tr></thead>\n                <tbody><tr><td>#P20261031-001 Ramesh</td><td>632.75</td><td>5</td><td>₹48</td></tr><tr><td>#P20261031-002 Suresh</td><td>104.25</td><td>0</td><td>₹12</td></tr><tr><td>#P-OLD-3 Mahesh</td><td>30</td><td>0</td><td>₹0</td></tr><tr><td>#P20261031-003 Cleared</td><td>10</td><td>0</td><td>₹0</td></tr></tbody>\n                <tfoot><tr><th>Total</th><th>777</th><th>5</th><th>₹60</th></tr></tfoot>\n            </table>\n            <p class=\"labour-breakdown-note\"><strong>To pay labour (estimate)</strong> ₹67 = deducted ₹60.25 + light packets 4 kg ÷ 40 kg = 1 × ₹7</p>\n            <p class=\"labour-breakdown-note\">A part package counts as a full one.</p>\n            <p class=\"labour-breakdown-note\">Deducted is the labour ticked on each bill (heavy packets × rate, or the amount typed). Paid to labourers is today&#039;s business expenses of type Labour (also Labor, Labourers, or Labour and wages written in Hindi). The estimate to pay is the labour deducted + the kg of the light packets (at or below the heavy weight) on bills with Labour ticked ÷ package weight, rounded up, × the same rate; bills with Labour unticked are left out. Deducted and paid differ when packets were light or when the labourers were paid more or less than the bills deducted.</p>"
+    "labourBreakdown": "\n            <table class=\"table labour-breakdown\">\n                <thead><tr><th>Bill</th><th>kg</th><th>Packets</th><th>Deducted</th></tr></thead>\n                <tbody><tr><td>#P20261031-001 Ramesh</td><td>632.75</td><td>5</td><td>₹48</td></tr><tr><td>#P20261031-002 Suresh</td><td>104.25</td><td>0</td><td>₹12</td></tr><tr><td>#P-OLD-3 Mahesh</td><td>30</td><td>0</td><td>₹0</td></tr><tr><td>#P20261031-003 Cleared</td><td>10</td><td>0</td><td>₹0</td></tr></tbody>\n                <tfoot><tr><th>Total</th><th>777</th><th>5</th><th>₹60</th></tr></tfoot>\n            </table>\n            <p class=\"labour-breakdown-note\"><strong>To pay labour (estimate)</strong> ₹67 = deducted ₹60.25 + light packets 4 kg ÷ 40 kg = 1 × ₹7</p>\n            <p class=\"labour-breakdown-note\">A part package counts as a full one.</p>\n            <p class=\"labour-breakdown-note\">Deducted is the labour ticked on each bill (heavy packets × rate, or the amount typed). Paid to labourers is today&#039;s business expenses of type Labour (also Labor, Labourers, or Labour and wages written in Hindi). The estimate to pay is the labour deducted + the kg of the light packets (at or below the heavy weight) on bills with Labour ticked ÷ package weight, rounded up, × the same rate; bills with Labour unticked are left out. Deducted and paid differ when packets were light or when the labourers were paid more or less than the bills deducted. Collected is the labour typed on the retail sales; it is owed to the labourers too, so the estimate to pay adds it.</p>"
   },
   "outflow": {
     "text": {
@@ -99,8 +102,11 @@
       "duePaid": 0,
       "labourDeducted": 6,
       "labourDeductedBills": 1,
+      "labourCollected": 0,
+      "labourCollectedBills": 0,
       "labourToPay": {
         "deducted": 6,
+        "collected": 0,
         "kg": 0,
         "packageKg": 35,
         "packages": 0,
@@ -109,7 +115,7 @@
       }
     },
     "dayReportSession": null,
-    "labourBreakdown": "\n            <table class=\"table labour-breakdown\">\n                <thead><tr><th>Bill</th><th>kg</th><th>Packets</th><th>Deducted</th></tr></thead>\n                <tbody><tr><td>#P20261031-101 Farmer</td><td>35</td><td>0</td><td>₹6</td></tr></tbody>\n                <tfoot><tr><th>Total</th><th>35</th><th>0</th><th>₹6</th></tr></tfoot>\n            </table>\n            <p class=\"labour-breakdown-note\"><strong>To pay labour (estimate)</strong> ₹6 = deducted ₹6 + light packets 0 kg ÷ 35 kg = 0 × ₹6</p>\n            <p class=\"labour-breakdown-note\">A part package counts as a full one.</p>\n            <p class=\"labour-breakdown-note\">Deducted is the labour ticked on each bill (heavy packets × rate, or the amount typed). Paid to labourers is today&#039;s business expenses of type Labour (also Labor, Labourers, or Labour and wages written in Hindi). The estimate to pay is the labour deducted + the kg of the light packets (at or below the heavy weight) on bills with Labour ticked ÷ package weight, rounded up, × the same rate; bills with Labour unticked are left out. Deducted and paid differ when packets were light or when the labourers were paid more or less than the bills deducted.</p>"
+    "labourBreakdown": "\n            <table class=\"table labour-breakdown\">\n                <thead><tr><th>Bill</th><th>kg</th><th>Packets</th><th>Deducted</th></tr></thead>\n                <tbody><tr><td>#P20261031-101 Farmer</td><td>35</td><td>0</td><td>₹6</td></tr></tbody>\n                <tfoot><tr><th>Total</th><th>35</th><th>0</th><th>₹6</th></tr></tfoot>\n            </table>\n            <p class=\"labour-breakdown-note\"><strong>To pay labour (estimate)</strong> ₹6 = deducted ₹6 + light packets 0 kg ÷ 35 kg = 0 × ₹6</p>\n            <p class=\"labour-breakdown-note\">A part package counts as a full one.</p>\n            <p class=\"labour-breakdown-note\">Deducted is the labour ticked on each bill (heavy packets × rate, or the amount typed). Paid to labourers is today&#039;s business expenses of type Labour (also Labor, Labourers, or Labour and wages written in Hindi). The estimate to pay is the labour deducted + the kg of the light packets (at or below the heavy weight) on bills with Labour ticked ÷ package weight, rounded up, × the same rate; bills with Labour unticked are left out. Deducted and paid differ when packets were light or when the labourers were paid more or less than the bills deducted. Collected is the labour typed on the retail sales; it is owed to the labourers too, so the estimate to pay adds it.</p>"
   },
   "empty": {
     "text": {
@@ -155,8 +161,11 @@
       "duePaid": 0,
       "labourDeducted": 0,
       "labourDeductedBills": 0,
+      "labourCollected": 0,
+      "labourCollectedBills": 0,
       "labourToPay": {
         "deducted": 0,
+        "collected": 0,
         "kg": 0,
         "packageKg": 35,
         "packages": 0,
@@ -165,6 +174,6 @@
       }
     },
     "dayReportSession": null,
-    "labourBreakdown": "\n            <table class=\"table labour-breakdown\">\n                <thead><tr><th>Bill</th><th>kg</th><th>Packets</th><th>Deducted</th></tr></thead>\n                <tbody><tr><td colspan=\"4\">No purchases today</td></tr></tbody>\n                <tfoot><tr><th>Total</th><th>0</th><th>0</th><th>₹0</th></tr></tfoot>\n            </table>\n            <p class=\"labour-breakdown-note\"><strong>To pay labour (estimate)</strong> ₹0 = deducted ₹0 + light packets 0 kg ÷ 35 kg = 0 × ₹6</p>\n            <p class=\"labour-breakdown-note\">A part package counts as a full one.</p>\n            <p class=\"labour-breakdown-note\">Deducted is the labour ticked on each bill (heavy packets × rate, or the amount typed). Paid to labourers is today&#039;s business expenses of type Labour (also Labor, Labourers, or Labour and wages written in Hindi). The estimate to pay is the labour deducted + the kg of the light packets (at or below the heavy weight) on bills with Labour ticked ÷ package weight, rounded up, × the same rate; bills with Labour unticked are left out. Deducted and paid differ when packets were light or when the labourers were paid more or less than the bills deducted.</p>"
+    "labourBreakdown": "\n            <table class=\"table labour-breakdown\">\n                <thead><tr><th>Bill</th><th>kg</th><th>Packets</th><th>Deducted</th></tr></thead>\n                <tbody><tr><td colspan=\"4\">No purchases today</td></tr></tbody>\n                <tfoot><tr><th>Total</th><th>0</th><th>0</th><th>₹0</th></tr></tfoot>\n            </table>\n            <p class=\"labour-breakdown-note\"><strong>To pay labour (estimate)</strong> ₹0 = deducted ₹0 + light packets 0 kg ÷ 35 kg = 0 × ₹6</p>\n            <p class=\"labour-breakdown-note\">A part package counts as a full one.</p>\n            <p class=\"labour-breakdown-note\">Deducted is the labour ticked on each bill (heavy packets × rate, or the amount typed). Paid to labourers is today&#039;s business expenses of type Labour (also Labor, Labourers, or Labour and wages written in Hindi). The estimate to pay is the labour deducted + the kg of the light packets (at or below the heavy weight) on bills with Labour ticked ÷ package weight, rounded up, × the same rate; bills with Labour unticked are left out. Deducted and paid differ when packets were light or when the labourers were paid more or less than the bills deducted. Collected is the labour typed on the retail sales; it is owed to the labourers too, so the estimate to pay adds it.</p>"
   }
 }
