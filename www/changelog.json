@@ -6,6 +6,12 @@
       "androidVersionCode": 1,
       "notes": {
         "en": [
+          "Bills: on wide screens the name and phone sit on one row, in a card lined up with the items. The Phone box takes mobile numbers only; put a UPI ID in the note.",
+          "Printed bill: a UPI ID in the note prints on every bill, and the logo is smaller.",
+          "Bills: one row of ticks under the name and phone: WhatsApp to customer, WhatsApp to group (set the group's name in Settings › Billing tools) and Save to contacts. The WhatsApp button is back in the bottom bar, next to Save and Print.",
+          "Bills: tap the mic once to start and again to send.",
+          "Retail sale: a Labour +₹ box, 0 unless you type an amount. It is added to the bill total and the due. Money › Profit shows it as + Labour collected.",
+          "An older app asks you to update when needed, and can't change the labour on a retail sale.",
           "Bills: Save to contacts is ticked the first time, then remembers your choice. If a number is already saved under another name, the bill offers that name: Use or Keep mine.",
           "Printed bill: the customer's phone number (and UPI ID) prints under the name, also on the WhatsApp picture.",
           "Photo of weights: reading no longer stops after one or two photos. Clearer messages when it can't read, with a Try again button.",
@@ -111,6 +117,12 @@
           "Many smaller fixes across the app."
         ],
         "hi": [
+          "बिल: बड़ी स्क्रीन पर नाम और फ़ोन एक ही लाइन में, आइटम के साथ एक सीध में, एक कार्ड में। फ़ोन के खाने में सिर्फ़ मोबाइल नंबर; यूपीआई आईडी नोट में लिखें।",
+          "छपा बिल: नोट में लिखी यूपीआई आईडी हर बिल पर छपती है, और लोगो छोटा है।",
+          "बिल: नाम और फ़ोन के नीचे टिक की एक लाइन: ग्राहक को WhatsApp, WhatsApp ग्रुप में (ग्रुप का नाम सेटिंग › बिलिंग के साधन में लिखें) और फ़ोन के संपर्क में सेव करें। WhatsApp बटन फिर से नीचे की पट्टी में, सेव और प्रिंट के पास।",
+          "बिल: माइक एक बार दबाएँ तो शुरू, दोबारा दबाएँ तो भेजें।",
+          "खुदरा बिक्री: \"मज़दूरी +₹\" का खाना, जब तक आप रकम न लिखें तब तक 0। यह बिल के कुल और बकाये में जुड़ती है। हिसाब › मुनाफ़ा में यह \"+ ग्राहक से मज़दूरी\" दिखती है।",
+          "पुराना ऐप ज़रूरत होने पर अपडेट करने को कहता है, और खुदरा बिक्री की मज़दूरी नहीं बदल सकता।",
           "बिल: \"फ़ोन के संपर्क में सेव करें\" पहली बार लगा रहता है, फिर आपकी पसंद याद रहती है। नंबर किसी और नाम से सेव हो तो बिल वह नाम सुझाता है: यही लें या मेरा रखें।",
           "छपा बिल: ग्राहक का फ़ोन नंबर (और यूपीआई आईडी) नाम के नीचे छपता है, WhatsApp वाली बिल की फ़ोटो में भी।",
           "वज़न की फ़ोटो: एक-दो फ़ोटो के बाद पढ़ना अब बंद नहीं होता। न पढ़ पाए तो साफ़ संदेश, साथ में \"फिर से कोशिश करें\" बटन।",
