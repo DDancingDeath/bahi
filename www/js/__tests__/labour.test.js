@@ -35,7 +35,7 @@ const opening = (id) => ({ id, date: `${todayLocalISO()}T09:00:00`, items: [line
 
 describe('utils/labour.js', () => {
     test('0 kg: nothing to pay, nothing deducted', () => {
-        expect(labourToPay([], RATE)).toEqual({ deducted: 0, kg: 0, packageKg: 35, packages: 0, rate: 6, amount: 0 });
+        expect(labourToPay([], RATE)).toEqual({ deducted: 0, collected: 0, kg: 0, packageKg: 35, packages: 0, rate: 6, amount: 0 });
         expect(labourToPay([tickedLight('p', [])], RATE).packages).toBe(0);
         expect(labourDeducted([])).toEqual({ amount: 0, bills: 0 });
         expect(labourSummary(undefined, RATE)).toMatchObject({ difference: 0, rows: [], kg: 0 });
@@ -56,7 +56,7 @@ describe('utils/labour.js', () => {
     test('D-108 worked example: A 10 × 40 kg ₹60 + B 20 × 25 kg ₹0 = 60 + ⌈500 ÷ 35⌉ = 15 × ₹6 = ₹150', () => {
         const A = purchase('A', [weighed(bags([10, 40]))], 60, { laborCalc: '6 × 10' });
         const B = tickedLight('B', [weighed(bags([20, 25]))]);
-        expect(labourToPay([A, B], RATE)).toEqual({ deducted: 60, kg: 500, packageKg: 35, packages: 15, rate: 6, amount: 150 });
+        expect(labourToPay([A, B], RATE)).toEqual({ deducted: 60, collected: 0, kg: 500, packageKg: 35, packages: 15, rate: 6, amount: 150 });
         // C: Labour unticked (5 × 40 + 4 × 25): adds nothing, its light packets included
         const C = purchase('C', [weighed(bags([5, 40], [4, 25]))], 0);
         expect(labourToPay([A, B, C], RATE)).toMatchObject({ deducted: 60, kg: 500, packages: 15, amount: 150 });
@@ -69,7 +69,7 @@ describe('utils/labour.js', () => {
     test('a bill with heavy and light packets: the heavy ones are deducted, the light ones estimated', () => {
         const mixed = purchase('M', [weighed(bags([3, 40], [2, 25])), weighed(bags([2, 30], [1, 30.5]))], 18, { laborCalc: '6 × 3' });
         // light: 2 × 25 + 2 × 30 (at the heavy weight is light) = 110 kg → ⌈110 ÷ 35⌉ = 4
-        expect(labourToPay([mixed], RATE)).toEqual({ deducted: 18, kg: 110, packageKg: 35, packages: 4, rate: 6, amount: 42 });
+        expect(labourToPay([mixed], RATE)).toEqual({ deducted: 18, collected: 0, kg: 110, packageKg: 35, packages: 4, rate: 6, amount: 42 });
         expect(labourToPay([mixed], { ...RATE, heavyWeightThreshold: 24 })).toMatchObject({ kg: 0, packages: 0, amount: 18 });
         expect(labourToPay([mixed], { ...RATE, heavyWeightThreshold: 50 })).toMatchObject({ kg: 260.5, packages: 8, amount: 66 });
     });
@@ -234,7 +234,7 @@ describe('Today Labour card (single language)', () => {
         expect(line1()).toBe('Deducted ₹72 · Est. pay ₹144');
         expect(document.getElementById('todayLabourToggle').getAttribute('aria-expanded')).toBe('false');
         expect(document.querySelector('[data-disclosure="today-labour"] [data-disclosure-alert]')).toBeNull();
-        expect(rows()).toEqual(['Deducted ₹72', 'Estimated pay ₹144', 'Paid ₹0']);
+        expect(rows()).toEqual(['Deducted (purchase) ₹72', 'Estimated pay ₹144', 'Paid ₹0']);
         expect(card).not.toMatch(/less|more|differs|bills?\)|expenses?\)|kg ÷|part package|matches/);
         expect(card).toContain('Details');
         expect(card).not.toMatch(DEVANAGARI);
@@ -245,7 +245,7 @@ describe('Today Labour card (single language)', () => {
     test('Hindi: the same numbers with no English words', () => {
         const card = render('hi');
         expect(line1()).toBe('काटी ₹72 · अनुमान ₹144');
-        expect(rows()).toEqual(['काटी गई ₹72', 'अनुमानित मज़दूरी ₹144', 'दिया ₹0']);
+        expect(rows()).toEqual(['काटी गई (खरीद) ₹72', 'अनुमानित मज़दूरी ₹144', 'दिया ₹0']);
         expect(card).not.toMatch(LATIN_WORD);
     });
 
@@ -255,7 +255,7 @@ describe('Today Labour card (single language)', () => {
             render('en');
             expect(document.querySelector('#todayLabourCard.panel-float > .panel-legend').textContent).toBe('Labour');
             expect(document.getElementById('todayLabourToggle')).toBeNull();
-            expect(rows()).toEqual(['Deducted ₹72', 'Estimated pay ₹144', 'Paid ₹0']);
+            expect(rows()).toEqual(['Deducted (purchase) ₹72', 'Estimated pay ₹144', 'Paid ₹0']);
         } finally {
             DayManager.wideToday = null;
         }

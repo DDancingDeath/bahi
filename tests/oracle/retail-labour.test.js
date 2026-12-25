@@ -48,7 +48,8 @@ test('Today: sales 320, cash in 200, due 120; the item 10 kg at ₹30; the purch
     expect([t.sales, t.cashIn, t.totalIn, t.dueToReceive]).toEqual([want.T2_sales, want.T6_cashIn, want.T10_totalIn, want.T15_dueToReceive]);
     expect(t.retailItems).toEqual(todaySummary({ bills: bills(WITHOUT), items, today: new Date(NOW) }).retailItems);
     expect(t.retailItems[0]).toMatchObject({ quantity: 10, totalValue: 300, avgRate: 30 });
-    expect([t.labour.deducted.amount, t.labour.deducted.bills, t.labour.toPay.amount]).toEqual([0, 0, 0]);
+    // D-132: the retail labour is owed to the labourers: collected, and in the estimate to pay; nothing deducted
+    expect([t.labour.deducted.amount, t.labour.deducted.bills, t.labour.collected.amount, t.labour.collected.bills, t.labour.toPay.amount]).toEqual([0, 0, 20, 1, 20]);
 });
 
 test('Money: sales 320, profit on goods 100 (the rice only), + labour collected 20 (M28), profit 120, money in 200; M7 stays purchase labour', () => {
@@ -134,4 +135,35 @@ test('a voided sale takes its labour with it', () => {
     const data = { ...WITH, retailSales: [{ ...sale(20), voided: true }] };
     const m = money(data);
     expect([m.M1.total, m.M6.total, m.M12.total]).toEqual([0, 0, 0]);
+});
+
+test('D-132: ₹100 deducted on a purchase + ₹40 collected on a retail sale + light packets: the estimate, the balance and profit agree', async () => {
+    const { labourDays } = await import('../../www/js/utils/calc/labour-days.js');
+    const settings = { laborRate: 6, labourPackageKg: 35, heavyWeightThreshold: 30 };
+    // Bought today: 10 light bags of 25 kg (250 kg ÷ 35 → 8 packages × ₹6 = ₹48 to estimate), ₹100 labour typed and deducted
+    const bought = {
+        id: 'p2', billNumber: 'P2', customerName: 'Farmer', isPurchase: true, date: `${DAY}T09:00:00`, timestamp: at(`${DAY}T09:00:00`),
+        items: [{ itemId: 'rice', name: 'Rice', qty: 250, rate: 20, total: 5000, weights: Array(10).fill(25) }],
+        billTotal: 5000, laborCharges: 100, grandTotal: 4900, payment: { cash: 4900, online: 0, due: 0 }
+    };
+    const paidWage = { id: 'e2', category: 'business', type: 'Labour', amount: 200, date: `${DAY}T17:00:00` };
+    const data = { items, purchases: [bought], retailSales: [sale(40)], wholesaleSales: [], stockAdjustments: [], expenses: [paidWage], withdrawals: [] };
+    // Today › Labour
+    const day = todaySummary({ bills: bills(data), items, expenses: data.expenses, settings, today: new Date(NOW) }).labour;
+    expect([day.deducted.amount, day.collected.amount, day.labourIn, day.toPay.packages, day.toPay.amount, day.paid.amount])
+        .toEqual([100, 40, 140, 8, 188, 200]);
+    expect(day.paidGap).toMatchObject({ difference: 60, kind: 'more' });
+    // Money › Labour: the same day, the same figures; LH3 = estimate − paid
+    const h = labourDays({ purchases: data.purchases, retailSales: data.retailSales, expenses: data.expenses, settings, ...range });
+    expect(h.totals).toEqual({ deducted: 100, collected: 40, labourIn: 140, toPay: 188, paid: 200, balance: { difference: -12, amount: 12, kind: 'extra' } });
+    expect(h.days[0].retailRows.map(r => [r.bill.id, r.labour])).toEqual([['s1', 40]]);
+    // Profit: labour counts once, its cost = paid − deducted − collected = 60 (M6 unchanged by D-132)
+    const m = money(data);
+    expect([m.M7, m.M28, m.M20 ?? 200]).toEqual([100, 40, 200]);
+    expect(m.M6.total).toBe(m.M3.total - m.M4.total + m.M7 + m.M28 - m.M5);
+    expect(m.M4.total - m.M7 - m.M28).toBe(200 - 140);
+    expect(m.M6.total).toBe(O.metrics(data, [range.from, range.to]).M6_profit);
+    const y = yearStatement(m);
+    expect(y.labour).toEqual({ paid: 200, cut: 100, collected: 40, net: 60 });
+    expect(y.profit).toBe(m.M6.total);
 });

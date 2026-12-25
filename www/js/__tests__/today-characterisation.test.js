@@ -101,7 +101,8 @@ describe('todaySummary() alone (utils/calc/today.js)', () => {
         expect({
             sales: s.sales, saleCount: s.saleCount, purchases: s.purchases, purchaseCount: s.purchaseCount,
             expenses: s.expenses, totalIn: s.totalIn, totalOut: s.totalOut, dueReceived: s.dueReceived, duePaid: s.duePaid,
-            labourDeducted: s.labour.deducted.amount, labourDeductedBills: s.labour.deducted.bills, labourToPay: s.labour.toPay
+            labourDeducted: s.labour.deducted.amount, labourDeductedBills: s.labour.deducted.bills,
+            labourCollected: s.labour.collected.amount, labourCollectedBills: s.labour.collected.bills, labourToPay: s.labour.toPay
         }).toEqual(EXPECTED[name].dayReport);
     });
 

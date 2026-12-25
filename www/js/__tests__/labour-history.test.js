@@ -106,7 +106,7 @@ describe('labourDays (LH1–LH3)', () => {
             ['2026-11-23', 6, 6, 30, -24]
         ]);
         expect(h.days[0].labourExpenses.map(e => e.id)).toEqual(['e1']);
-        expect(h.totals).toEqual({ deducted: 78, toPay: 150, paid: 130, balance: { difference: 20, amount: 20, kind: 'owed' } });
+        expect(h.totals).toEqual({ deducted: 78, collected: 0, labourIn: 78, toPay: 150, paid: 130, balance: { difference: 20, amount: 20, kind: 'owed' } });
     });
 
     test('the running balance: owed, paid extra, or matching within 50 paise', () => {
@@ -147,7 +147,7 @@ describe('Money › Labour', () => {
         const shownText = [...document.querySelectorAll('#moneyLabourHistory > :not(.lh-foot), #lhBalance')].map(e => e.textContent).join(' ');
         expect(shownText).not.toMatch(/more|less|owed|extra|than/i);
         // Today's order and words: Deducted · Estimated pay · Paid; the notes (M21, T-LAB-3, M18's working) behind the ⓘ
-        expect([...document.querySelectorAll('.lh-totals .metric-label')].map(e => e.textContent)).toEqual(['Deducted', 'Estimated pay', 'Paid']);
+        expect([...document.querySelectorAll('.lh-totals .metric:not([hidden]) .metric-label')].map(e => e.textContent)).toEqual(['Deducted (purchase)', 'Estimated pay', 'Paid']);
         expect(document.querySelector('#lhNotes .info-pop').textContent).toMatch(/kg ÷ 35 kg/);
         expect(document.querySelector('#lhDays tbody [class*="tone-"]')).toBeNull();
         // compare & share is for the other tabs

@@ -570,8 +570,9 @@ export const StatementsManager = {
             ['ui.statements.s_expenses', [
                 ...y.categories.map(c => [(l) => this.categoryName(c.category, l), c.total]),
                 [L('ui.statements.f_labour'), y.labour.net, 'M21'],
-                ...(y.labour.cut ? [[L('ui.money.labour_paid'), y.labour.paid, 'M20', null, 'ins-sub'], [L('ui.money.labour_deducted'), y.labour.cut, 'M7', null, 'ins-sub']] : []),
-                ...(y.labour.collected ? [[L('ui.finance.labour_collected'), -y.labour.collected, 'M28']] : []),
+                ...(y.labour.cut || y.labour.collected ? [[L('ui.money.labour_paid'), y.labour.paid, 'M20', null, 'ins-sub']] : []),
+                ...(y.labour.cut ? [[L('ui.money.labour_deducted'), y.labour.cut, 'M7', null, 'ins-sub']] : []),
+                ...(y.labour.collected ? [[L('ui.finance.labour_collected'), y.labour.collected, 'M28', null, 'ins-sub']] : []),
                 ...(y.badDebts ? [[L('ui.statements.f_bad_debts'), y.badDebts, 'M5']] : []),
                 ...(y.ignoredDiffs ? [[L('ui.statements.f_diffs'), -y.ignoredDiffs, 'M27']] : []),
                 [L('ui.statements.f_total_expenses'), y.expenses, null, null, 'ins-total'],

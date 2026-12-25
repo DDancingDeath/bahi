@@ -1579,11 +1579,11 @@ describe('labour on Money › Labour, one line in the profit ladder (T-LAB-1, T-
         const M7 = O.metrics(data, OCT).M7_labour;
         expect(shown('lhPaid')).toBe(350);
         expect(text('moneyLabourPaidCount')).toBe('(2 expenses)');
-        expect(text('moneyLabourPaidDiff')).toBe(`₹${350 - M7} more paid than deducted`);
+        expect(text('moneyLabourPaidDiff')).toBe(`₹${350 - M7} more paid than labour in (deducted + collected)`);
         setLang('hi');
         try {
             MoneyManager.render();
-            expect(text('moneyLabourPaidDiff')).toBe(`काटी गई से ₹${350 - M7} ज़्यादा दिया`);
+            expect(text('moneyLabourPaidDiff')).toBe(`आई मज़दूरी (काटी गई + ग्राहक से) से ₹${350 - M7} ज़्यादा दिया`);
         } finally {
             setLang('en');
         }

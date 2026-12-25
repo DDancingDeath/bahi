@@ -1127,6 +1127,7 @@ export function buildDayReportText({ dayKey, today = [], totals = null, shopName
         lines.push(t('ui.anom.report_expenses', { amount: formatRupees(totals.expenses, 'exact') }));
         if (totals.labourToPay) {
             lines.push(tn('ui.anom.report_labour_deducted', Number(totals.labourDeductedBills) || 0, { amount: formatRupees(totals.labourDeducted, 'exact') }));
+            if (Number(totals.labourCollected) > 0) lines.push(tn('ui.anom.report_labour_collected', Number(totals.labourCollectedBills) || 0, { amount: formatRupees(totals.labourCollected, 'exact') }));
             lines.push(labourCalcText(totals.labourToPay, 'ui.anom.report_labour_to_pay', { amount: formatRupees(totals.labourToPay.amount, 'exact') }));
         }
         lines.push(t('ui.anom.report_money', { moneyIn: formatRupees(totals.totalIn, 'exact'), moneyOut: formatRupees(totals.totalOut, 'exact') }));
