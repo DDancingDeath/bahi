@@ -45,7 +45,18 @@ export function contactTickShown({ mobile, native, permission, inContacts }) {
     return inContacts === false;
 }
 
-/** @param {Storage} [store] @returns {boolean} the WhatsApp tick of a new bill: this phone's last choice, first time off */
+/**
+ * The customer's WhatsApp toggle at the end of the Phone row (D-133): always shown, enabled only while the
+ * Phone field holds a 10-digit mobile number; disabled it shows as off and a tap tells why.
+ * @param {{mobile: string, on: boolean}} s mobile: sendMobile() of the field; on: the choice for this bill
+ * @returns {{enabled: boolean, pressed: boolean, reason: string}} reason: the message key a disabled tap shows
+ */
+export function waToggleState({ mobile, on }) {
+    if (!mobile) return { enabled: false, pressed: false, reason: 'msg.bill_send.wa_need_mobile' };
+    return { enabled: true, pressed: !!on, reason: '' };
+}
+
+/** @param {Storage} [store] @returns {boolean} the WhatsApp toggle of a new bill: this phone's last choice, first time off */
 export function sendWhatsAppDefault(store) {
     try { return (store || localStorage).getItem(SEND_WA_KEY) === '1'; } catch { return false; }
 }

@@ -119,6 +119,8 @@ const EDGES = [
     ['line-control', 'bg'], ['line-control', 'surface'],
     ['input-border', 'input-bg'], ['input-border', 'panel-bg'], ['input-border', 'bg'],
     ['seg-on-line', 'seg-track'], ['seg-on-line', 'seg-on@seg-track'],
+    // The bill forms' WhatsApp toggle when ON (D-133): its icon on the green, the green on the card
+    ['on-wa-fill', 'wa-fill'], ['wa-fill', 'panel-bg'], ['wa-fill', 'surface'], ['wa-fill', 'bg'],
 ];
 
 /** The last colour in a box-shadow list (the outer ring of --focus). */

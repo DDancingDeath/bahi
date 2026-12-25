@@ -199,10 +199,15 @@ and page layout uses page-scoped classes (`.bill-form-field`, `.pay-line`, …).
   ```
 - **Billing line entry (option C)**: `.bill-head`: Customer | 🎙 `[data-voice-mic]` (the one whole-page voice
   mic: a tap starts, it turns into a filled Send button, the next tap sends; holding works too; only with Voice billing on; 48 px wide and stretched to the height of the fields on its row; nothing else is a mic, the name field has only its contact button and
-  takes the keyboard's own voice typing). Under the fields, after the Phone's hint and known-number line, the after-save
-  tick row `.bill-send-ticks` (D-131): `.checkbox-label` rows of `--tap-min` from the fields' left edge (WhatsApp to customer,
-  WhatsApp to group (name), Save to contacts), each `hidden` unless it applies, the row `hidden` (no room) when none does;
-  never a tick beside the 🎙 or in the action bar. No "New line" heading (the card is `role="group"` named by `ui.billing.new_line`);
+  takes the keyboard's own voice typing). At the end of the Phone row, the customer's WhatsApp toggle `.bill-wa-send`
+  `[data-send-wa]` (D-133): a `.btn.btn-icon` with `aria-pressed`, the 🎙's size (48 px wide, stretched to the fields'
+  height) and under it on a phone (same x), after Phone and before the 🎙 from 600 px; never hidden. OFF outlined
+  (`--line-control`, a `--ink-3` icon), ON filled `--wa-fill` with an `--on-wa-fill` icon and a check badge
+  `.bill-wa-check`; disabled is `aria-disabled="true"` (greyed by `.btn[aria-disabled]`, still tappable: the toast says
+  why). Under the fields, after the Phone's hint and known-number line, the after-save tick row `.bill-send-ticks`
+  (D-131): `.checkbox-label` rows of `--tap-min` from the fields' left edge (WhatsApp to group (name), Save to contacts),
+  each `hidden` unless it applies, the row `hidden` (no room) when none does; never a tick beside the 🎙 or in the
+  action bar. No "New line" heading (the card is `role="group"` named by `ui.billing.new_line`);
   `.bill-entry-row`s: Item (wider, flex 1.6) | Rate (flex 1, ₹ in the field), then Weight (kg) | 📷 `[data-photo-weights]`
   (Purchase, only with Photo of weights on) | Add. The 🎙 and 📷 are 48 px `-tonal -icon` squares (`.bill-entry-tool`) with
   an `aria-label` and a `title`; a hidden one leaves its room to the fields. What voice heard, and Undo voice, show right

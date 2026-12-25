@@ -39,6 +39,10 @@
   --on-mode-wholesale: #ffffff;
   --mode-rentals: #0e7490;
   --mode-rentals-soft: #e5f5f8;
+  /* WhatsApp green (D-133, the bill forms' WhatsApp toggle when ON) and its icon ink, 3:1 or more on each other
+     and the fill on the cards of every theme (a lighter green in dark mode) */
+  --wa-fill: #17844a;
+  --on-wa-fill: #ffffff;
 
   --positive: #047857;
   --positive-soft: #e7f6ef;
@@ -181,6 +185,7 @@
     --mode-wholesale: #7039df;
     --mode-wholesale-soft: rgba(196, 176, 253, 0.12);
     --mode-rentals-soft: rgba(92, 200, 222, 0.12);
+    --wa-fill: #1fa855;
 
     --positive: #4ade9b;
     --positive-soft: rgba(74, 222, 155, 0.12);
@@ -5905,7 +5910,8 @@ label {
 /* The party card (Purchase, Retail sale, Wholesale): a .panel.panel-pad like the line card below it, so
    their fields share one left and right edge. Phones: Customer | 🎙 (the whole-bill mic, only with Voice
    billing on; a hidden mic leaves the row to the field), then the name's lines (due, "Did you mean"),
-   then Phone, then its hint, the known-number line and the tick row, each on its own line. */
+   then Phone | WhatsApp toggle (D-133: under the 🎙, the same size), then its hint, the known-number line
+   and the tick row, each on its own line. */
 .bill-head {
   display: flex;
   flex-wrap: wrap;
@@ -5915,22 +5921,36 @@ label {
   container-type: inline-size;
 }
 
-/* The 🎙: 48 px wide, stretched to the height of the fields on its row (they are as tall as their text, at least --tap-min) */
-.bill-head > .bill-entry-tool {
+/* The 🎙 and the WhatsApp toggle: 48 px wide, stretched to the height of the fields on their row (they are
+   as tall as their text, at least --tap-min) */
+.bill-head > :is(.bill-entry-tool, .bill-wa-send) {
   flex: none;
   align-self: stretch;
   width: 48px;
   min-height: var(--tap-min);
 }
 
-.bill-head > :not(.field-float, .bill-entry-tool) {
+.bill-head > :not(.field-float, .bill-entry-tool, .bill-wa-send) {
   flex: 1 0 100%;
   order: 1;
 }
 
-/* Phone (D-123): its own line under the name, after the name's own lines (due, "Did you mean") */
+/* Customer and Phone each leave exactly the room of the 🎙 / the toggle after them (1 px spare), so on a phone
+   Phone never joins the name's line, with or without the 🎙 */
+.bill-head > .bill-customer {
+  flex: 1 1 calc(100% - 48px - var(--sp-2) - 1px);
+}
+
+/* Phone (D-123): its own line under the name, after the name's own lines (due, "Did you mean"), with the
+   WhatsApp toggle at its end (D-133) */
 .bill-head > .bill-phone {
-  flex: 1 0 100%;
+  flex: 1 1 calc(100% - 48px - var(--sp-2) - 1px);
+  min-width: 0;
+  order: 2;
+  margin-top: var(--sp-1);
+}
+
+.bill-head > .bill-wa-send {
   order: 2;
   margin-top: var(--sp-1);
 }
@@ -5941,8 +5961,8 @@ label {
   margin-top: 0;
 }
 
-/* From 600 px (the width where sheets become dialogs): Customer (about 60%) | Phone (about 40%) | 🎙 on one
-   row; the name's lines, then the Phone's, then the tick row under it across the card */
+/* From 600 px (the width where sheets become dialogs): Customer (about 60%) | Phone (about 40%) | WhatsApp
+   toggle | 🎙 on one row; the name's lines, then the Phone's, then the tick row under it across the card */
 @media (min-width: 600px) {
   .bill-head > .bill-customer {
     flex: 3 1 0;
@@ -5956,11 +5976,16 @@ label {
     margin-top: 0;
   }
 
+  .bill-head > .bill-wa-send {
+    order: 1;
+    margin-top: 0;
+  }
+
   .bill-head > .bill-entry-tool {
     order: 2;
   }
 
-  .bill-head > :not(.field-float, .bill-entry-tool) {
+  .bill-head > :not(.field-float, .bill-entry-tool, .bill-wa-send) {
     order: 3;
   }
 
@@ -6008,8 +6033,52 @@ label {
   color: var(--ink);
 }
 
-/* D-131: WhatsApp to customer | WhatsApp to group (name) | Save to contacts, one row under the fields from
-   the card's left edge; each only when it applies, wrapping when the width runs out, gone when none applies */
+/* D-133: the customer's WhatsApp toggle. OFF: outlined, a muted icon; ON: WhatsApp green, the icon in its ink
+   and a check badge; disabled (no mobile number): greyed by .btn[aria-disabled], still tappable to say why */
+.bill-wa-send {
+  position: relative;
+  border: 1px solid var(--line-control);
+  background: var(--input-bg);
+  color: var(--ink-3);
+}
+
+.bill-wa-send[aria-pressed="true"] {
+  border-color: var(--wa-fill);
+  background: var(--wa-fill);
+  color: var(--on-wa-fill);
+}
+
+.bill-wa-send > .i {
+  width: 24px;
+  height: 24px;
+}
+
+.bill-wa-check {
+  position: absolute;
+  top: calc(var(--sp-1) * -1);
+  right: calc(var(--sp-1) * -1);
+  display: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--wa-fill);
+  border-radius: var(--r-full);
+  background: var(--on-wa-fill);
+  color: var(--wa-fill);
+}
+
+.bill-wa-send[aria-pressed="true"] > .bill-wa-check {
+  display: grid;
+}
+
+.bill-wa-check > .i {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+}
+
+/* D-131, D-133: WhatsApp to group (name) | Save to contacts, one row under the fields from the card's left
+   edge; each only when it applies, wrapping when the width runs out, gone when none applies */
 .bill-send-ticks {
   display: flex;
   flex-wrap: wrap;

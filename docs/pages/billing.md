@@ -38,17 +38,22 @@ While a bill is being typed:
   even without Print in bill (only the ID, not the rest of the note; not twice when the note is printed),
   and ends the WhatsApp caption and text on its own line. Bills saved earlier with a UPI ID in the Phone box still print and share it
   ("UPI: name@bank"). Editing a bill, drafts and the auto-save keep the phone.
-- **The tick row**: under Customer and Phone, starting at the fields' left edge, up to three ticks, each
-  shown only when it applies, on one line when they fit, else wrapping; with none of them the row takes no room.
-- **WhatsApp to customer**: shows once the Phone box holds a 10-digit mobile number (never a UPI ID or other text).
-  Ticked, after **Save** or **Save and print** (once the printing is done or skipped) the saved bill's picture opens in
-  that number's WhatsApp chat, with no text.
+- **WhatsApp button beside Phone** (Send bill to customer on WhatsApp): a square button at the right end of the Phone
+  box, the same size as the 🎤 and right under it on a phone (on a wide screen, in the same row after Phone, before the
+  🎤). It is always there, so nothing moves: greyed until the Phone box holds a 10-digit mobile number (never a UPI ID or
+  other text), and a tap on it then says "Enter a mobile number first". With a number, one tap turns it **ON** (filled
+  WhatsApp green, a white icon and a small check; "Will send on WhatsApp after save") and the next tap **OFF**
+  (outlined; "Won't send on WhatsApp"). ON, after **Save** or **Save and print** (once the printing is done or skipped)
+  the saved bill's picture opens in that number's WhatsApp chat, with no text.
+- **The tick row**: under Customer and Phone, starting at the fields' left edge, the group's tick and Save to contacts,
+  each shown only when it applies, on one line when they fit, else wrapping; with neither the row takes no room.
 - **WhatsApp to group (Family)**: shows only once your group's name is set in Settings › Billing tools › **WhatsApp
   group** (on each phone; empty hides it). Ticked, after the save WhatsApp opens with the same picture and you
   pick the group: no app can open a WhatsApp group by itself, so pin the group in WhatsApp to have it on top. With both
   ticked, the customer's chat opens first and the group follows when you come back to Bahi.
 - For both, you still tap **Send** in WhatsApp: no app can send a WhatsApp message by itself. A new bill starts with the
-  last choices made on this phone (off the first time); a bill opened to edit starts with both off. Never for a draft
+  last choices made on this phone (off the first time); a bill opened to edit starts with both off (you can still
+  turn them on). Never for a draft
   or a save that failed; a bill saved on this phone only (offline) is sent too. Without WhatsApp, the phone's share sheet
   opens. In a browser, a share must follow a tap closely: after a slow save or print, or for the second of the two, the app
   says to tap WhatsApp on the saved bill instead.

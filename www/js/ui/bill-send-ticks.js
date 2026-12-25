@@ -1,10 +1,12 @@
 // @ts-check
 /**
- * @fileoverview The after-save ticks of the Purchase, Retail sale and Wholesale forms (D-126, D-129, D-131):
- * one row under the Customer | Phone row, each tick shown only when it applies, the row gone when none does.
- * "WhatsApp to customer" shows for a 10-digit mobile number in the Phone field: after a save (and its
- * printing) the saved bill's picture, with no text, goes to that number's WhatsApp chat. "WhatsApp to group
- * (name)" shows once a group name is set in Settings › Billing tools: the same picture, and WhatsApp asks
+ * @fileoverview The after-save sends of the Purchase, Retail sale and Wholesale forms (D-126, D-129, D-131, D-133).
+ * The customer's WhatsApp toggle sits at the end of the Phone row, under the 🎤 (D-133): always shown, enabled
+ * only while the Phone field holds a 10-digit mobile number (else greyed, and a tap says why); ON, after a
+ * save (and its printing) the saved bill's picture, with no text, goes to that number's WhatsApp chat. The
+ * tick row under the Customer | Phone row holds the rest, each tick shown only when it applies, the row gone
+ * when none does: "WhatsApp to group (name)" shows once a group name is set in Settings › Billing tools: the
+ * same picture, and WhatsApp asks
  * whom (no app can open a group). Both start with this phone's last choice and the person still taps Send
  * there; with both ticked the group waits until the person is back from the customer's chat. Save to
  * contacts shows in the Android app for a number not in the phone's contacts (looked up only when the
@@ -22,7 +24,7 @@ import { t } from '../i18n/index.js';
 import { UIManager } from './ui-manager.js';
 import { PHONE_FIELD_OF, partyForPhone } from '../utils/party-contact.js';
 import { nameWithoutPhone, sameParty } from '../utils/parties.js';
-import { contactTickShown, rememberSaveContact, rememberSendGroup, rememberSendWhatsApp, saveContactDefault, sendGroupDefault, sendMobile, sendWhatsAppDefault, waGroupName } from '../utils/bill-send.js';
+import { contactTickShown, rememberSaveContact, rememberSendGroup, rememberSendWhatsApp, saveContactDefault, sendGroupDefault, sendMobile, sendWhatsAppDefault, waGroupName, waToggleState } from '../utils/bill-send.js';
 import { buildBillShareText, buildReprintPayload, reprintType } from '../utils/bill-share.js';
 import { contactsPlugin, lookUpNumber, saveToContacts } from '../services/phone-contacts.js';
 import { shareBillImage } from '../services/bill-image-share.js';
@@ -45,7 +47,7 @@ const noContactsPerm = () => !!document.body?.classList.contains('no-perm-contac
 /** @param {string} phoneId */
 const parts = (phoneId) => ({
     row: document.getElementById(`${phoneId}SendTicks`),
-    wa: byId(`${phoneId}SendWa`),
+    wa: /** @type {HTMLButtonElement|null} */ (document.getElementById(`${phoneId}SendWa`)),
     group: byId(`${phoneId}SendGroup`),
     contact: byId(`${phoneId}SaveContact`)
 });
@@ -54,6 +56,45 @@ const parts = (phoneId) => ({
 function showTick(box, shown) {
     const label = /** @type {HTMLElement|null} */ (box?.closest('label') || null);
     if (label) label.hidden = !shown;
+}
+
+/**
+ * The customer's toggle drawn for its choice (`data-on`) and the number its Phone field held at the last
+ * sync (`data-mobile`): disabled reads as off, never hidden, so the row never moves.
+ * @param {HTMLButtonElement|null} btn
+ */
+function renderWa(btn) {
+    if (!btn) return;
+    const s = waToggleState({ mobile: btn.dataset.mobile || '', on: btn.dataset.on === '1' });
+    btn.setAttribute('aria-pressed', String(s.pressed));
+    btn.setAttribute('aria-disabled', String(!s.enabled));
+}
+
+/** @param {HTMLButtonElement|null} btn @param {boolean} on */
+function setWa(btn, on) {
+    if (!btn) return;
+    btn.dataset.on = on ? '1' : '';
+    renderWa(btn);
+}
+
+/** The customer's toggle is enabled (a mobile number at the last sync) and ON. @param {HTMLButtonElement|null} btn */
+const waPressed = (btn) => btn?.getAttribute('aria-pressed') === 'true' && btn.getAttribute('aria-disabled') !== 'true';
+
+/**
+ * A tap on the customer's toggle: disabled, it says why and changes nothing; enabled, it switches at once,
+ * remembers the choice on this phone and says what will happen.
+ * @param {HTMLButtonElement} btn
+ */
+export function tapWaToggle(btn) {
+    const s = waToggleState({ mobile: btn.dataset.mobile || '', on: btn.dataset.on === '1' });
+    if (!s.enabled) {
+        UIManager.showToast(t(s.reason), 'info');
+        return;
+    }
+    const on = !s.pressed;
+    setWa(btn, on);
+    rememberSendWhatsApp(on);
+    UIManager.showToast(t(on ? 'msg.bill_send.wa_on' : 'msg.bill_send.wa_off'), 'info');
 }
 
 /** @param {HTMLElement|null} row */
@@ -79,15 +120,15 @@ function readyTicks() {
         const { row, wa, group } = parts(phoneId);
         if (!row || row.dataset.ready === '1') continue;
         row.dataset.ready = '1';
-        if (wa) wa.checked = sendWhatsAppDefault();
+        setWa(wa, sendWhatsAppDefault());
         if (group) group.checked = sendGroupDefault();
     }
     renderGroupName();
 }
 
 /**
- * The customer tick and Save to contacts show or hide for what the Phone field holds now (a 10-digit
- * mobile number only, never a UPI ID). The contacts lookup is async; its answer is used only while the
+ * The customer's toggle is enabled or greyed, and Save to contacts shows or hides, for what the Phone field
+ * holds now (a 10-digit mobile number only, never a UPI ID). The contacts lookup is async; its answer is used only while the
  * field still holds that number.
  * @param {HTMLInputElement|null} input a Phone field
  * @returns {Promise<void>}
@@ -99,7 +140,10 @@ export async function syncSendTicks(input) {
     const mobile = sendMobile(input.value);
     const changed = row.dataset.mobile !== mobile;
     readyTicks();
-    showTick(wa, !!mobile);
+    if (wa) {
+        wa.dataset.mobile = mobile;
+        renderWa(wa);
+    }
     if (contact && changed) {
         // Another number: the contacts tick starts from this phone's last choice (off on an edit), hidden until known
         contact.checked = row.dataset.editing !== '1' && saveContactDefault();
@@ -222,8 +266,9 @@ export function renderNameMatch(input, mobile, contactName, changed) {
 }
 
 /**
- * A new or reopened bill on the form: both WhatsApp ticks back to this phone's last choices (off for a saved
- * bill opened to edit: fixing a bill doesn't send it again unless ticked), Save to contacts the same way
+ * A new or reopened bill on the form: the WhatsApp toggle and the group tick back to this phone's last
+ * choices (off for a saved bill opened to edit: fixing a bill doesn't send it again unless switched on),
+ * Save to contacts the same way
  * (first time on), both shown for the field's value.
  * @param {string} phoneId
  * @param {{editing?: boolean}} [opts]
@@ -231,7 +276,7 @@ export function renderNameMatch(input, mobile, contactName, changed) {
  */
 export function resetSendTicks(phoneId, { editing = false } = {}) {
     const { row, wa, group, contact } = parts(phoneId);
-    if (wa) wa.checked = !editing && sendWhatsAppDefault();
+    setWa(wa, !editing && sendWhatsAppDefault());
     if (group) group.checked = !editing && sendGroupDefault();
     if (contact) contact.checked = !editing && saveContactDefault();
     if (row) {
@@ -245,8 +290,8 @@ export function resetSendTicks(phoneId, { editing = false } = {}) {
 }
 
 /**
- * What the ticks ask for, read before the save clears the form: only ticks that are shown and ticked, the
- * customer's only with a mobile number in the Phone field.
+ * What the toggle and ticks ask for, read before the save clears the form: only ticks that are shown and
+ * ticked, the customer's only while its toggle is enabled (a mobile number in the Phone field) and ON.
  * @param {string} nameId the form's name field
  * @returns {SendChoices}
  */
@@ -254,8 +299,8 @@ export function sendChoices(nameId) {
     const phoneId = PHONE_FIELD_OF[nameId] || '';
     readyTicks();
     const { wa, group, contact } = parts(phoneId);
-    // Only a customer tick the person could see: a number filled in by the save itself (Ctrl+S in the name box) sends nothing
-    const waShown = !!wa && !wa.closest('label')?.hidden;
+    // Only a toggle the person could switch on: a number filled in by the save itself (Ctrl+S in the name box) sends nothing
+    const waOn = waPressed(wa) && !wa?.closest('[hidden]');
     // The number as the save will read it: an auto-filled one is worked out again for the name first
     const before = byId(phoneId)?.value;
     if (partyPhoneText(nameId) !== String(before ?? '').trim()) syncSendTicks(byId(phoneId)).catch(() => {});
@@ -263,7 +308,7 @@ export function sendChoices(nameId) {
     const on = (/** @type {HTMLInputElement|null} */ box) => !!box?.checked && !box.closest('label')?.hidden && !box.closest('[hidden]');
     return {
         mobile,
-        wa: waShown && !!mobile && on(wa),
+        wa: waOn && !!mobile,
         group: on(group) && !!waGroupName(),
         contact: on(contact) && !noContactsPerm() && !!contactsPlugin(window)
     };
@@ -433,16 +478,19 @@ function tellWhenBack(text) {
 
 let bound = false;
 
-/** Once: the ticks' choices are remembered on this phone, and each form starts with them. */
+/** Once: the toggle's and ticks' choices are remembered on this phone, and each form starts with them. */
 export function bindSendTicks() {
     if (bound || typeof document === 'undefined') return;
     bound = true;
     readyTicks();
     window.addEventListener('aadhat:tabshown', readyTicks);
+    document.addEventListener('click', (e) => {
+        const btn = /** @type {HTMLElement|null} */ (e.target)?.closest?.('[data-send-wa]');
+        if (btn) tapWaToggle(/** @type {HTMLButtonElement} */ (btn));
+    });
     document.addEventListener('change', (e) => {
         const el = /** @type {HTMLInputElement} */ (e.target);
-        if (el?.matches?.('[data-send-wa]')) rememberSendWhatsApp(el.checked);
-        else if (el?.matches?.('[data-send-group]')) rememberSendGroup(el.checked);
+        if (el?.matches?.('[data-send-group]')) rememberSendGroup(el.checked);
         else if (el?.matches?.('[data-save-contact]')) rememberSaveContact(el.checked);
         else if (el?.id && PHONE_FIELD_OF[el.id]) {
             // Another name typed: the "Use this name?" line follows it
