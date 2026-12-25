@@ -84,11 +84,11 @@ whenever a plugin is added or removed, so a sync leaves no diff.
 
 Every WhatsApp button on a bill (Billing and Sales "Share draft", Wholesale, History › bill ›
 Share, the "Last saved" strip) sends the **receipt picture**, not text
-(`services/bill-image-share.js`). So do the two WhatsApp ticks of a bill form (D-126, D-129, D-131, in the tick row under Customer | Phone):
-after a successful Save or Save and print, once the printing is done or skipped, the saved bill's picture (no COPY
-mark) goes to the Phone field's chat with no caption or text at all ("WhatsApp to customer", shown only for a
-mobile number), and to WhatsApp's own list with the caption, where the person picks the group ("WhatsApp to group
-(name)", shown only with a group name set). The person taps Send in WhatsApp. The action bar's WhatsApp button is
+(`services/bill-image-share.js`). So do a bill form's after-save sends (D-126, D-129, D-131, D-133): after a successful Save or Save and print, once
+the printing is done or skipped, the saved bill's picture (no COPY mark) goes to the Phone field's chat with no caption
+or text at all (the WhatsApp toggle at the end of the Phone row, ON; enabled only for a mobile number), and to
+WhatsApp's own list with the caption, where the person picks the group ("WhatsApp to group (name)" in the tick row
+under Customer | Phone, shown only with a group name set). The person taps Send in WhatsApp. The action bar's WhatsApp button is
 Share draft (not saved), as before D-129.
 - **One layout:** the picture is drawn by the printer's own receipt drawing
   (`receipt-drawing.js` `_renderBillCanvas` → `_drawBill`, with the same `receiptOptions()`: footer,

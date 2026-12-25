@@ -28,14 +28,10 @@
                     <label for="wholesaleCustomerPhone" data-i18n="ui.billing.phone_label">Phone</label>
                     <input type="text" class="input" id="wholesaleCustomerPhone" enterkeyhint="next" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Mobile number" data-i18n-placeholder="ui.billing.phone_placeholder" aria-describedby="wholesaleCustomerPhoneHint"/>
                 </div>
+                <button type="button" class="btn btn-icon bill-wa-send" id="wholesaleCustomerPhoneSendWa" data-send-wa aria-pressed="false" aria-disabled="true" title="Send bill to customer on WhatsApp" aria-label="Send bill to customer on WhatsApp" data-i18n-title="ui.billing.send_whatsapp_toggle" data-i18n-aria-label="ui.billing.send_whatsapp_toggle"><svg class="i i-fill" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg><span class="bill-wa-check" aria-hidden="true"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></span></button>
                 <p class="bill-phone-hint" id="wholesaleCustomerPhoneHint" data-i18n="ui.billing.phone_invalid" hidden>Not a 10-digit mobile number. It is saved as typed.</p>
                 <div class="bill-phone-match" id="wholesaleCustomerPhoneMatch" role="status" aria-live="polite" hidden></div>
                 <div class="bill-send-ticks" id="wholesaleCustomerPhoneSendTicks" hidden>
-                    <label class="checkbox-label" hidden title="After saving, this number's WhatsApp chat opens with the bill's picture, no text. You tap Send there." data-i18n-title="ui.billing.send_whatsapp_title">
-                        <input type="checkbox" id="wholesaleCustomerPhoneSendWa" data-send-wa />
-                        <svg class="i i-sm i-fill bill-tick-wa" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg>
-                        <span data-i18n="ui.billing.send_whatsapp">WhatsApp to customer</span>
-                    </label>
                     <label class="checkbox-label" hidden title="After saving, WhatsApp opens with the bill's picture. You pick the group and tap Send: an app can't pick a group by itself." data-i18n-title="ui.billing.send_group_title">
                         <input type="checkbox" id="wholesaleCustomerPhoneSendGroup" data-send-group />
                         <svg class="i i-sm i-fill bill-tick-wa" aria-hidden="true" focusable="false"><use href="#i-wa"/></svg>

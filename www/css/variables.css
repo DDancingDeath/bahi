@@ -37,6 +37,10 @@
   --on-mode-wholesale: #ffffff;
   --mode-rentals: #0e7490;
   --mode-rentals-soft: #e5f5f8;
+  /* WhatsApp green (D-133, the bill forms' WhatsApp toggle when ON) and its icon ink, 3:1 or more on each other
+     and the fill on the cards of every theme (a lighter green in dark mode) */
+  --wa-fill: #17844a;
+  --on-wa-fill: #ffffff;
 
   --positive: #047857;
   --positive-soft: #e7f6ef;
@@ -179,6 +183,7 @@
     --mode-wholesale: #7039df;
     --mode-wholesale-soft: rgba(196, 176, 253, 0.12);
     --mode-rentals-soft: rgba(92, 200, 222, 0.12);
+    --wa-fill: #1fa855;
 
     --positive: #4ade9b;
     --positive-soft: rgba(74, 222, 155, 0.12);

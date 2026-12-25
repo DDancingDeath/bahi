@@ -1,7 +1,8 @@
 /**
- * @fileoverview D-126, D-129, D-131: "WhatsApp to customer", "WhatsApp to group" and "Save to contacts" in one
- * row under the bill forms' Customer | Phone row.
- * Visibility (a valid mobile only, contacts tick only in the Android app and only for a number not in
+ * @fileoverview D-126, D-129, D-131, D-133: the customer's WhatsApp toggle at the end of the Phone row, and
+ * "WhatsApp to group" and "Save to contacts" in one row under the bill forms' Customer | Phone row.
+ * The toggle's state matrix (enabled only for a valid mobile, the disabled tap's message), visibility
+ * of the ticks (contacts tick only in the Android app and only for a number not in
  * the contacts, never looking without the permission), the remembered WhatsApp choice, the share after
  * a save with the bill's number (never for a draft, a failed or unconfirmed save), and the contact
  * save with the permission granted, asked, refused or the number already there. Runs on the real
@@ -16,7 +17,7 @@ jest.mock('../services/bill-image-share.js', () => ({
 }));
 
 import { shareBillImage } from '../services/bill-image-share.js';
-import { contactNameMap, contactNumbers, contactTickShown, newContactInput, rememberSaveContact, rememberSendWhatsApp, saveContactDefault, sendMobile, sendWhatsAppDefault, rememberSendGroup, saveWaGroupName, sendGroupDefault, waGroupName } from '../utils/bill-send.js';
+import { contactNameMap, contactNumbers, contactTickShown, newContactInput, rememberSaveContact, rememberSendWhatsApp, saveContactDefault, sendMobile, sendWhatsAppDefault, rememberSendGroup, saveWaGroupName, sendGroupDefault, waGroupName, waToggleState } from '../utils/bill-send.js';
 import { contactFields, findUpiId, partyForPhone } from '../utils/party-contact.js';
 import { lookUpNumber, resetPhoneContacts, saveToContacts } from '../services/phone-contacts.js';
 import { LEAVE_WAIT_MS, OPEN_WAIT_MS, afterBillSaved, renderGroupName, resetSendTicks, sendChoices, syncSendTicks } from '../ui/bill-send-ticks.js';
@@ -54,6 +55,15 @@ function contactsMock({ permission = 'granted', asked = 'granted', numbers = [] 
 
 const flush = () => new Promise(r => setTimeout(r, 0));
 const tickLabel = (id) => document.getElementById(id).closest('label');
+/** The customer's WhatsApp toggle (D-133): [enabled, ON]. */
+const waState = (id) => {
+    const b = document.getElementById(id);
+    return [b.getAttribute('aria-disabled') !== 'true', b.getAttribute('aria-pressed') === 'true'];
+};
+/** Switches the toggle ON or OFF with taps, as the person would. */
+const setWaOn = (id, on) => {
+    if (waState(id)[1] !== on) document.getElementById(id).click();
+};
 const typePhone = async (id, value) => {
     const input = document.getElementById(id);
     input.value = value;
@@ -118,6 +128,19 @@ describe('rules', () => {
         expect(contactTickShown({ ...base, permission: 'granted', inContacts: null })).toBe(false);
     });
 
+    // D-133: always shown; enabled only for a 10-digit mobile number, else greyed and OFF with the reason
+    test.each([
+        ['no number', '', false, [false, false, 'msg.bill_send.wa_need_mobile']],
+        ['no number, remembered on', '', true, [false, false, 'msg.bill_send.wa_need_mobile']],
+        ['an invalid number', sendMobile('98765'), true, [false, false, 'msg.bill_send.wa_need_mobile']],
+        ['a UPI ID', sendMobile('ramesh@okaxis'), true, [false, false, 'msg.bill_send.wa_need_mobile']],
+        ['a mobile, off', sendMobile(MOBILE), false, [true, false, '']],
+        ['a mobile, on', sendMobile(MOBILE), true, [true, true, '']]
+    ])('the WhatsApp toggle: %s', (_what, mobile, on, [enabled, pressed, reason]) => {
+        expect(waToggleState({ mobile, on })).toEqual({ enabled, pressed, reason });
+        if (reason) expect(t(reason)).toBe('Enter a mobile number first');
+    });
+
     test('the WhatsApp choice: off the first time, then the last choice on this phone', () => {
         expect(sendWhatsAppDefault()).toBe(false);
         rememberSendWhatsApp(true);
@@ -160,46 +183,101 @@ describe('rules', () => {
 describe('the ticks on the form', () => {
     // D-131: one tick row under the Customer | Phone row; each tick only when it applies, the row gone when none does
     test.each([
-        ['no number', '', '', 'web', []],
-        ['a short number', '98765', '', 'web', []],
-        ['a UPI ID', 'ramesh@okaxis', '', 'web', []],
-        ['a mobile, web', MOBILE, '', 'web', ['wa']],
-        ['a mobile and a group, web', MOBILE, 'Family', 'web', ['wa', 'group']],
-        ['a group, no number', '', 'Family', 'web', ['group']],
-        ['a UPI ID and a group', 'ramesh@okaxis', 'Family', 'web', ['group']],
-        ['a mobile, app (contacts not asked yet)', MOBILE, '', 'app', ['wa', 'contact']],
-        ['a mobile and a group, app', MOBILE, 'Family', 'app', ['wa', 'group', 'contact']],
-        ['a mobile, app, a role without phone contacts', MOBILE, '', 'no-perm', ['wa']],
-        ['a mobile already in the contacts, app', MOBILE, '', 'known', ['wa']],
-        ['no number, app', '', '', 'app', []]
-    ])('%s: shows %p', async (_what, phone, group, where, _shown) => {
+        ['no number', '', '', 'web', false, []],
+        ['a short number', '98765', '', 'web', false, []],
+        ['a UPI ID', 'ramesh@okaxis', '', 'web', false, []],
+        ['a mobile, web', MOBILE, '', 'web', true, []],
+        ['a mobile and a group, web', MOBILE, 'Family', 'web', true, ['group']],
+        ['a group, no number', '', 'Family', 'web', false, ['group']],
+        ['a UPI ID and a group', 'ramesh@okaxis', 'Family', 'web', false, ['group']],
+        ['a mobile, app (contacts not asked yet)', MOBILE, '', 'app', true, ['contact']],
+        ['a mobile and a group, app', MOBILE, 'Family', 'app', true, ['group', 'contact']],
+        ['a mobile, app, a role without phone contacts', MOBILE, '', 'no-perm', true, []],
+        ['a mobile already in the contacts, app', MOBILE, '', 'known', true, []],
+        ['no number, app', '', '', 'app', false, []]
+    ])('%s: the toggle enabled or greyed, the ticks that apply', async (_what, phone, group, where, enabled, _shown) => {
         if (where !== 'web') contactsMock({ permission: where === 'known' ? 'granted' : 'prompt', numbers: where === 'known' ? [MOBILE] : [] });
         if (where === 'no-perm') document.body.className = 'no-perm-contacts';
         if (group) saveWaGroupName(group);
         await typePhone('saleCustomerPhone', phone);
-        const shown = [['wa', 'saleCustomerPhoneSendWa'], ['group', 'saleCustomerPhoneSendGroup'], ['contact', 'saleCustomerPhoneSaveContact']]
+        const toggle = document.getElementById('saleCustomerPhoneSendWa');
+        expect(toggle.hidden).toBe(false);
+        expect(waState('saleCustomerPhoneSendWa')[0]).toBe(enabled);
+        const shown = [['group', 'saleCustomerPhoneSendGroup'], ['contact', 'saleCustomerPhoneSaveContact']]
             .filter(([, id]) => !tickLabel(id).hidden).map(([k]) => k);
         expect(shown).toEqual(_shown);
         expect(document.getElementById('saleCustomerPhoneSendTicks').hidden).toBe(_shown.length === 0);
     });
 
-    test('the ticks are one labelled row after the Phone\'s lines, never beside the mic or in the action bar', () => {
-        ['customerPhone', 'saleCustomerPhone'].forEach(id => {
+    test('the toggle ends the Phone row, before the mic, on every form; the tick row holds the group and contacts only', () => {
+        document.body.insertAdjacentHTML('beforeend', fs.readFileSync(path.join(__dirname, '..', '..', 'templates', 'wholesale-sales.html'), 'utf8'));
+        ['customerPhone', 'saleCustomerPhone', 'wholesaleCustomerPhone'].forEach(id => {
+            const toggle = document.getElementById(`${id}SendWa`);
+            expect(toggle.tagName).toBe('BUTTON');
+            expect(toggle.type).toBe('button');
+            expect(toggle.previousElementSibling).toBe(document.getElementById(id).closest('.bill-phone'));
+            expect(toggle.parentElement.classList.contains('bill-head')).toBe(true);
+            if (id !== 'wholesaleCustomerPhone') expect(toggle.nextElementSibling.matches('[data-voice-mic]')).toBe(true);
+            expect(toggle.getAttribute('aria-label')).toBe('Send bill to customer on WhatsApp');
+            expect(toggle.title).toBe('Send bill to customer on WhatsApp');
             const row = document.getElementById(`${id}SendTicks`);
-            expect(row.parentElement.classList.contains('bill-head')).toBe(true);
             expect(row.previousElementSibling.id).toBe(`${id}Match`);
-            expect([...row.querySelectorAll('label')].map(l => l.querySelector('input').id)).toEqual([`${id}SendWa`, `${id}SendGroup`, `${id}SaveContact`]);
+            expect([...row.querySelectorAll('label')].map(l => l.querySelector('input').id)).toEqual([`${id}SendGroup`, `${id}SaveContact`]);
             row.querySelectorAll('label').forEach(l => expect(l.textContent.replace(/\s+/g, ' ').trim()).not.toBe(''));
         });
         expect(document.querySelector('.bill-actions input[type="checkbox"]')).toBeNull();
-        expect(document.querySelectorAll('.bill-actions > .bill-share')).toHaveLength(2);
+        expect(document.querySelectorAll('#billing .bill-actions > .bill-share')).toHaveLength(2);
     });
 
-    test('ticked before the number is typed: it counts once the number is in', async () => {
+    test('the toggle: a tap while disabled says why and changes nothing; enabled, one tap switches ON / OFF at once with a message', async () => {
+        const id = 'customerPhoneSendWa';
+        const toggle = document.getElementById(id);
         await typePhone('customerPhone', '');
-        document.getElementById('customerPhoneSendWa').checked = true;
+        expect(waState(id)).toEqual([false, false]);
+        toggle.click();
+        expect(waState(id)).toEqual([false, false]);
+        expect(UIManager.showToast).toHaveBeenLastCalledWith('Enter a mobile number first', 'info');
+        expect(sendWhatsAppDefault()).toBe(false);
+        await typePhone('customerPhone', '98765');
+        toggle.click();
+        expect(waState(id)).toEqual([false, false]);
+        await typePhone('customerPhone', MOBILE);
+        expect(waState(id)).toEqual([true, false]);
+        toggle.click();
+        expect(waState(id)).toEqual([true, true]);
+        expect(UIManager.showToast).toHaveBeenLastCalledWith('Will send on WhatsApp after save', 'info');
+        expect(sendWhatsAppDefault()).toBe(true);
+        expect(sendChoices('customerName')).toMatchObject({ mobile: MOBILE, wa: true });
+        toggle.click();
+        expect(waState(id)).toEqual([true, false]);
+        expect(UIManager.showToast).toHaveBeenLastCalledWith("Won't send on WhatsApp", 'info');
+        expect(sendWhatsAppDefault()).toBe(false);
+        expect(sendChoices('customerName').wa).toBe(false);
+        // ON, then the number taken away: greyed and OFF (nothing sent); the choice comes back with the number
+        toggle.click();
+        await typePhone('customerPhone', 'ramesh@okaxis');
+        expect(waState(id)).toEqual([false, false]);
+        expect(toggle.hidden).toBe(false);
         expect(sendChoices('customerName').wa).toBe(false);
         await typePhone('customerPhone', MOBILE);
+        expect(waState(id)).toEqual([true, true]);
+        // Hindi
+        await setLang('hi');
+        expect(toggle.getAttribute('aria-label')).toBe('ग्राहक को WhatsApp पर बिल भेजें');
+        await typePhone('customerPhone', '');
+        toggle.click();
+        expect(UIManager.showToast).toHaveBeenLastCalledWith('पहले मोबाइल नंबर डालें', 'info');
+        await setLang('en');
+    });
+
+    test('remembered ON before the number is typed: it counts once the number is in', async () => {
+        rememberSendWhatsApp(true);
+        await resetSendTicks('customerPhone');
+        await typePhone('customerPhone', '');
+        expect(waState('customerPhoneSendWa')).toEqual([false, false]);
+        expect(sendChoices('customerName').wa).toBe(false);
+        await typePhone('customerPhone', MOBILE);
+        expect(waState('customerPhoneSendWa')).toEqual([true, true]);
         expect(sendChoices('customerName')).toMatchObject({ mobile: MOBILE, wa: true });
     });
 
@@ -212,7 +290,7 @@ describe('the ticks on the form', () => {
         expect(sendChoices('customerName')).toMatchObject({ wa: true, group: true });
     });
 
-    test('a customer tick that was not shown sends nothing, even with a number in the box by then', () => {
+    test('a customer toggle that was disabled sends nothing, even with a number in the box by then', () => {
         rememberSendWhatsApp(true);
         document.getElementById('customerPhone').value = MOBILE;
         expect(sendChoices('customerName')).toMatchObject({ mobile: MOBILE, wa: false });
@@ -267,19 +345,17 @@ describe('the ticks on the form', () => {
     test('a new bill starts with each tick\'s last choice on this phone (WhatsApp off, contacts on the first time); ticking remembers', async () => {
         contactsMock({ permission: 'prompt' });
         await typePhone('customerPhone', MOBILE);
-        const wa = document.getElementById('customerPhoneSendWa');
         const contact = document.getElementById('customerPhoneSaveContact');
-        expect(wa.checked).toBe(false);
+        expect(waState('customerPhoneSendWa')).toEqual([true, false]);
         expect(contact.checked).toBe(true);
         expect(sendChoices('customerName')).toEqual({ mobile: MOBILE, wa: false, group: false, contact: true });
-        wa.checked = true;
-        wa.dispatchEvent(new Event('change', { bubbles: true }));
+        setWaOn('customerPhoneSendWa', true);
         contact.checked = false;
         contact.dispatchEvent(new Event('change', { bubbles: true }));
         setPartyPhone('customerPhone');
         await flush();
         await typePhone('customerPhone', MOBILE);
-        expect(wa.checked).toBe(true);
+        expect(waState('customerPhoneSendWa')).toEqual([true, true]);
         expect(contact.checked).toBe(false);
         expect(sendWhatsAppDefault()).toBe(true);
         expect(saveContactDefault()).toBe(false);
@@ -291,7 +367,7 @@ describe('the ticks on the form', () => {
 
     test('without a mobile number nothing goes to the customer', async () => {
         await typePhone('customerPhone', MOBILE);
-        document.getElementById('customerPhoneSendWa').checked = true;
+        setWaOn('customerPhoneSendWa', true);
         await typePhone('customerPhone', 'ramesh@okaxis');
         expect(sendChoices('customerName')).toEqual({ mobile: '', wa: false, group: false, contact: false });
     });
@@ -317,21 +393,25 @@ describe('after the save', () => {
         rememberSendWhatsApp(true);
         rememberSendGroup(true);
         const group = document.getElementById('customerPhoneSendGroup');
-        const wa = document.getElementById('customerPhoneSendWa');
+        const wa = () => waState('customerPhoneSendWa')[1];
         const contact = document.getElementById('customerPhoneSaveContact');
         setPartyPhone('customerPhone', MOBILE, { editing: true });
         await flush();
-        expect([wa.checked, group.checked, contact.checked]).toEqual([false, false, false]);
+        expect([wa(), group.checked, contact.checked]).toEqual([false, false, false]);
+        expect(waState('customerPhoneSendWa')[0]).toBe(true);
         // Another number typed on the edit: the contacts tick stays off too
         await typePhone('customerPhone', '9999911111');
         expect(contact.checked).toBe(false);
         setPartyPhone('customerPhone', MOBILE);
         await flush();
-        expect([wa.checked, contact.checked]).toEqual([true, true]);
+        expect([wa(), contact.checked]).toEqual([true, true]);
         // An unsaved edit put back (Undo, its draft, the auto-save) stays off too
         restorePartyPhone('customerName', MOBILE, { editing: true });
         await flush();
-        expect([wa.checked, contact.checked]).toEqual([false, false]);
+        expect([wa(), contact.checked]).toEqual([false, false]);
+        // An edit can still send when switched on
+        setWaOn('customerPhoneSendWa', true);
+        expect(sendChoices('customerName').wa).toBe(true);
     });
 
     test('browser: a share long after the tap (no user activation) is not tried; a message says how to send', async () => {
@@ -369,7 +449,7 @@ describe('after the save', () => {
         input.value = MOBILE;
         input.dataset.auto = '1';
         await syncSendTicks(input);
-        document.getElementById('customerPhoneSendWa').checked = true;
+        setWaOn('customerPhoneSendWa', true);
         document.getElementById('customerName').value = 'Sita';
         expect(sendChoices('customerName')).toMatchObject({ mobile: '9999911111', wa: true });
     });
@@ -510,7 +590,7 @@ describe('after the save', () => {
     test('Save calls the share once the bill is saved (offline-saved too), never when the save failed', async () => {
         document.getElementById('saleCustomerPhone').value = MOBILE;
         await syncSendTicks(document.getElementById('saleCustomerPhone'));
-        document.getElementById('saleCustomerPhoneSendWa').checked = true;
+        setWaOn('saleCustomerPhoneSendWa', true);
         const save = jest.spyOn(RetailSaleManager, '_completeSale').mockResolvedValueOnce(undefined);
         await RetailSaleManager.completeSale();
         await flush();
@@ -529,7 +609,7 @@ describe('after the save', () => {
         const { PrinterService } = await import('../services/printer.js');
         document.getElementById('saleCustomerPhone').value = MOBILE;
         await syncSendTicks(document.getElementById('saleCustomerPhone'));
-        document.getElementById('saleCustomerPhoneSendWa').checked = true;
+        setWaOn('saleCustomerPhoneSendWa', true);
         RetailSaleManager.setSaleItems([{ ...BILL.items[0] }]);
         jest.spyOn(PrinterService, 'beforeSavePrint').mockResolvedValue('print');
         jest.spyOn(PrinterService, 'showSavePrintStatus').mockImplementation(() => {});
@@ -550,7 +630,7 @@ describe('after the save', () => {
         const input = document.getElementById('customerPhone');
         input.value = MOBILE;
         await syncSendTicks(input);
-        document.getElementById('customerPhoneSendWa').checked = true;
+        setWaOn('customerPhoneSendWa', true);
         jest.spyOn(PurchaseManager, '_saveBill').mockImplementation(async () => {
             setPartyPhone('customerPhone');
             return { ...BILL, type: 'purchase', isPurchase: true };
@@ -743,6 +823,7 @@ describe('a UPI ID goes in the note (owner, 24 Dec)', () => {
         expect(hint.textContent).toBe('UPI ID? Put it in the note.');
         expect(contactFields('ramesh@okaxis')).toEqual({ customerContact: 'ramesh@okaxis' });
         expect(document.getElementById('customerPhoneSendTicks').hidden).toBe(true);
+        expect(waState('customerPhoneSendWa')[0]).toBe(false);
         await typePhone('customerPhone', '98765');
         expect(hint.textContent).toBe('Not a 10-digit mobile number. It is saved as typed.');
         await typePhone('customerPhone', MOBILE);

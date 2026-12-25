@@ -115,8 +115,9 @@ describe('line entry rows', () => {
         expect(section.querySelectorAll('[data-voice-hold]')).toHaveLength(1);
         const top = $(name).closest('.bill-head');
         expect($(mic).parentElement).toBe(top);
-        // In the DOM after Phone (tab order Name → Phone → 🎙); CSS puts it beside Customer on a phone, after Phone from 600 px
-        expect($(mic).previousElementSibling).toBe($(name.replace('Name', 'Phone')).closest('.field-float'));
+        // In the DOM after Phone and its WhatsApp toggle (D-133; tab order Name → Phone → WhatsApp → 🎙); CSS puts it beside Customer on a phone, after the toggle from 600 px
+        expect($(mic).previousElementSibling).toBe($(`${name.replace('Name', 'Phone')}SendWa`));
+        expect($(mic).previousElementSibling.previousElementSibling).toBe($(name.replace('Name', 'Phone')).closest('.field-float'));
         // The after-save ticks (D-131) are one row after the Phone's lines, never beside the 🎙
         expect($(mic).nextElementSibling.matches('.bill-phone-hint')).toBe(true);
         expect($(mic).closest('.field-float')).toBeNull();
@@ -202,7 +203,7 @@ describe('🎙 only with Voice billing on, 📷 only with Photo of weights on', 
         expect(shown('[data-photo-weights]')).toEqual([false]);
         // One mic per form, in the party card after Phone; none in the name field (the keyboard's own mic types a name)
         for (const [name, mic] of [['customerName', 'voiceMicPurchase'], ['saleCustomerName', 'voiceMicSale']]) {
-            expect($(mic).previousElementSibling).toBe($(name.replace('Name', 'Phone')).closest('.field-float'));
+            expect($(mic).previousElementSibling.previousElementSibling).toBe($(name.replace('Name', 'Phone')).closest('.field-float'));
             expect($(name).closest('.field-float').querySelector('[data-voice-mic]')).toBeNull();
         }
     });
