@@ -40,6 +40,7 @@ export function billTraceId(bill, type) {
  * @property {number} writeErrors
  * @property {number} readErrors
  * @property {number} errors
+ * @property {{repairs: number, restarts: number}} [syncHeal] connection repairs and app restarts for waiting changes (D-134)
  * @property {?number} openedAt ms (reads are counted from here)
  */
 
@@ -70,6 +71,7 @@ export function statusRows(s) {
         { key: 'read_errors', label: t('ui.status.read_errors'), value: num(s.readErrors) },
         { key: 'errors', label: t('ui.status.errors'), value: num(s.errors) }
     ];
+    if (s.syncHeal) rows.push({ key: 'sync_repairs', label: t('ui.status.sync_repairs'), value: t('ui.status.sync_repairs_value', { repairs: num(s.syncHeal.repairs), restarts: num(s.syncHeal.restarts) }) });
     if (s.openedAt) rows.push({ key: 'opened', label: t('ui.status.opened'), value: formatDateTimeIN(new Date(s.openedAt)) });
     return rows;
 }

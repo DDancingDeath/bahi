@@ -3,7 +3,7 @@
  * Provides offline functionality and caching
  */
 
-const CACHE_NAME = 'happa-v934';
+const CACHE_NAME = 'happa-v935';
 // Generated/verified by scripts/check-sw-assets.js (npm run check:sw).
 // Every entry must exist: a 404 here used to make the whole precache fail.
 const STATIC_ASSETS = [
@@ -46,6 +46,7 @@ const STATIC_ASSETS = [
     '/js/firebase/core/stock-checkpoint.js',
     '/js/firebase/core/stock.js',
     '/js/firebase/core/target-heal.js',
+    '/js/firebase/core/network.js',
     '/js/firebase/core/write-settle.js',
     '/js/firebase/repos/anomalies.js',
     '/js/firebase/repos/audit-logs.js',
@@ -116,6 +117,7 @@ const STATIC_ASSETS = [
     '/js/rentals/rent-views.js',
     '/js/rentals/rentals.js',
     '/js/services/audit.js',
+    '/js/services/sync-heal.js',
     '/js/services/bill-image-share.js',
     '/js/services/phone-contacts.js',
     '/js/services/statement-share.js',

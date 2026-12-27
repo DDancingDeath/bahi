@@ -23,6 +23,7 @@ import { reminderMethods } from './repos/reminders.js';
 import { settingsMethods } from './repos/settings.js';
 import { settleWrite } from './core/write-settle.js';
 import { installFirestoreMeter } from './firestore-meter.js';
+import { restartNetwork } from './core/network.js';
 import { historyWindowMethods } from './core/history-window.js';
 import { dueBackfillMethods, legacyScanMethods } from './core/legacy-scan.js';
 import { stockCheckpointMethods } from './core/stock-checkpoint.js';
@@ -67,6 +68,14 @@ const FirebaseService = {
     pendingWritesWaiter() {
         const db = getDb();
         return typeof db.waitForPendingWrites === 'function' ? () => db.waitForPendingWrites() : null;
+    },
+
+    /**
+     * Turns Firestore's network off and on (services/sync-heal.js, D-134): new connections at once.
+     * @returns {Promise<string>} 'ok', 'sdk-failed' (only a restart of the app helps) or an error code
+     */
+    restartNetwork() {
+        return restartNetwork(getDb());
     },
 
     ...listenerMethods,

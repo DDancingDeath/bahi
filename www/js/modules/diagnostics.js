@@ -13,6 +13,7 @@ import { Helpers } from '../utils/helpers.js';
 import { formatDateTimeIN } from '../utils/dates.js';
 import { getStartupTimings, startupRows } from '../utils/startup-timings.js';
 import { getQuotaStatus, getIoCounts } from '../firebase/firestore-meter.js';
+import { readHealStats } from '../services/sync-heal.js';
 import { SyncStatus } from '../ui/sync-status.js';
 import { PrinterService } from '../services/printer.js';
 import { tip, tipDeviceId } from '../tip/index.js';
@@ -353,6 +354,7 @@ const DiagnosticsManager = {
         const io = getIoCounts();
         const q = getQuotaStatus();
         const conn = typeof navigator !== 'undefined' ? (navigator.connection || null) : null;
+        const heal = readHealStats(typeof localStorage !== 'undefined' ? localStorage : null).counts;
         return {
             appVersion: APP_VERSION,
             buildId: (typeof window !== 'undefined' && window.__AADHAT_BUILD__) || tip.getVersion().buildId,
@@ -367,6 +369,7 @@ const DiagnosticsManager = {
             writeErrors: io.writeErrors,
             readErrors: io.readErrors,
             errors: TelemetryService.sessionErrors,
+            syncHeal: { repairs: heal.repairs || 0, restarts: heal.restarts || 0 },
             openedAt: q.since
         };
     },
