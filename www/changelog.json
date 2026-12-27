@@ -6,6 +6,9 @@
       "androidVersionCode": 1,
       "notes": {
         "en": [
+          "Bills waiting on the phone now upload by themselves, with no need to close and reopen the app. If they get stuck, the app reconnects on its own, and the sync pill has a Reconnect button.",
+          "Today › Labour and Money › Labour: Deducted (purchase) and Collected (retail). The estimated pay and the balance owed to labourers include both.",
+          "Bills: a WhatsApp button beside the Phone box, under the mic. It is grey until a valid mobile number is typed; then one tap turns it on or off. The separate WhatsApp to customer line is gone.",
           "Bills: on wide screens the name and phone sit on one row, in a card lined up with the items. The Phone box takes mobile numbers only; put a UPI ID in the note.",
           "Printed bill: a UPI ID in the note prints on every bill, and the logo is smaller.",
           "Bills: one row of ticks under the name and phone: WhatsApp to customer, WhatsApp to group (set the group's name in Settings › Billing tools) and Save to contacts. The WhatsApp button is back in the bottom bar, next to Save and Print.",
@@ -117,6 +120,9 @@
           "Many smaller fixes across the app."
         ],
         "hi": [
+          "फ़ोन पर रुके हुए बिल अब अपने-आप अपलोड हो जाते हैं, ऐप बंद करके दोबारा खोलने की ज़रूरत नहीं। अटक जाएँ तो ऐप खुद फिर से जुड़ता है, और सिंक वाले बटन में \"फिर से जोड़ें\" भी है।",
+          "आज › मज़दूरी और हिसाब › मज़दूरी: काटी गई (खरीद) और ग्राहक से मज़दूरी (खुदरा)। अनुमानित मज़दूरी और मज़दूरों की बाकी रकम में दोनों जुड़ती हैं।",
+          "बिल: फ़ोन के खाने के पास, माइक के नीचे WhatsApp बटन। सही मोबाइल नंबर डालने तक यह धूसर रहता है; फिर एक बार दबाने पर चालू या बंद। \"ग्राहक को WhatsApp\" की अलग लाइन हटा दी गई।",
           "बिल: बड़ी स्क्रीन पर नाम और फ़ोन एक ही लाइन में, आइटम के साथ एक सीध में, एक कार्ड में। फ़ोन के खाने में सिर्फ़ मोबाइल नंबर; यूपीआई आईडी नोट में लिखें।",
           "छपा बिल: नोट में लिखी यूपीआई आईडी हर बिल पर छपती है, और लोगो छोटा है।",
           "बिल: नाम और फ़ोन के नीचे टिक की एक लाइन: ग्राहक को WhatsApp, WhatsApp ग्रुप में (ग्रुप का नाम सेटिंग › बिलिंग के साधन में लिखें) और फ़ोन के संपर्क में सेव करें। WhatsApp बटन फिर से नीचे की पट्टी में, सेव और प्रिंट के पास।",
