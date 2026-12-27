@@ -195,6 +195,21 @@ describe('createSyncHeal (D-134)', () => {
         expect(await heal.check('visible')).toBe('restart');
     });
 
+    test('an automatic restart that can\'t be recorded (storage full) is not done: it would not be held back', async () => {
+        const full = memoryStore();
+        full.setItem = () => { throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); };
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        heal = createSyncHeal({ ...deps, store: full });
+        heal.start();
+        await flush();
+        heal.noteError(new Error('FIRESTORE (10.7.1) INTERNAL ASSERTION FAILED: AsyncQueue is already failed'));
+        await flush();
+        expect(deps.restart).not.toHaveBeenCalled();
+        expect(await heal.reconnect()).toBe('restart');
+        expect(deps.restart).toHaveBeenCalledTimes(1);
+        warn.mockRestore();
+    });
+
     test('never restarts without the phone\'s store (the waiting changes would be lost); repairs go on', async () => {
         deps.keepsChanges = () => false;
         heal = createSyncHeal(deps);

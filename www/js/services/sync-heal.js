@@ -204,12 +204,19 @@ export function createSyncHeal(deps) {
         return !last || now() - last >= AUTO_RESTART_GAP_MS;
     };
 
-    function restartApp(cause) {
+    /**
+     * @param {string} cause
+     * @param {boolean} [manual] Reconnect: not held back by the 2-hour limit
+     * @returns {boolean} false when an automatic restart could not be recorded (it would not be held back: no restart)
+     */
+    function restartApp(cause, manual = false) {
         const stuckSec = stuckSince === null ? 0 : Math.round((now() - stuckSince) / 1000);
-        if (store) safeSetItem(HEAL_RESTARTED_AT_KEY, String(now()), store);
+        const noted = store ? safeSetItem(HEAL_RESTARTED_AT_KEY, String(now()), store).ok : false;
+        if (!noted && !manual) return false;
         count('restarts', { cause, action: 'restart', result: sdkFailed ? 'sdk-failed' : 'still-stuck', stuckSec });
         if (store) safeSetItem(HEAL_RELOAD_KEY, JSON.stringify({ at: now(), pending: deps.pending(), stuckSec, cause, sdkFailed }), store);
         deps.restart();
+        return true;
     }
 
     /**
@@ -229,8 +236,7 @@ export function createSyncHeal(deps) {
                 // Nothing waits, but nothing is heard either (the SDK refuses everything): restart
                 const back = cause === 'resume' || cause === 'visible' || cause === 'sdk';
                 if (back && keepsChanges() && deps.canRestart() && autoRestartAllowed()) {
-                    restartApp(cause);
-                    return 'restart';
+                    if (restartApp(cause)) return 'restart';
                 }
                 return 'restart-later';
             }
@@ -264,8 +270,7 @@ export function createSyncHeal(deps) {
                 deps.setStuck(true);
                 // On return to the app; at once when the SDK failed inside (nothing works until a restart)
                 if ((userBack || sdkFailed) && keepsChanges() && deps.canRestart() && autoRestartAllowed()) {
-                    restartApp(cause);
-                    return 'restart';
+                    if (restartApp(cause)) return 'restart';
                 }
                 return 'restart-later';
             }
@@ -328,7 +333,7 @@ export function createSyncHeal(deps) {
         const restartDue = keepsChanges() && (sdkFailed || tries >= RELOAD_AFTER_TRIES);
         if (restartDue && (stuckSince !== null || sdkFailed)) {
             if (!deps.canRestart()) return 'busy-bill';
-            restartApp('reconnect');
+            restartApp('reconnect', true);
             return 'restart';
         }
         if (deps.pending() === 0) return 'nothing';
