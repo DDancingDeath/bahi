@@ -58,8 +58,20 @@ export function openSyncSheet() {
         ? `<ul class="sync-sheet-list">${rows.map(r => `<li><strong>${esc(r.title)}</strong>${r.detail ? `<div class="sync-sheet-meta">${esc(r.detail)}</div>` : ''}</li>`).join('')}</ul>`
             + `<p>${esc(t('ui.sync.sheet_note'))}</p>`
         : `<p>${esc(t('ui.sync.sheet_none'))}</p>`;
+    const stuck = SyncStatus.isStuck() && rows.length > 0;
     const html = `<h3 class="dialog-title">${esc(rows.length ? `${t('ui.sync.sheet_title')} · ${tn('ui.sync.not_sent', rows.length)}` : t('ui.sync.sheet_title'))}</h3>`
+        + (stuck ? `<p>${esc(t('ui.sync.sheet_stuck'))}</p>` : '')
         + list
         + meta.map(m => `<p class="sync-sheet-meta">${esc(m)}</p>`).join('');
-    return UIManager.showCustomModal(html, [{ text: t('ui.common.close'), value: null, class: 'btn btn-primary' }]);
+    // Changes stuck while online (D-134): Reconnect gets the connection going, or starts the app again
+    const buttons = stuck && SyncStatus.canReconnect()
+        ? [{ text: t('ui.common.close'), value: null, class: 'btn btn-ghost' }, { text: t('ui.sync.reconnect'), value: 'reconnect', class: 'btn btn-primary' }]
+        : [{ text: t('ui.common.close'), value: null, class: 'btn btn-primary' }];
+    return Promise.resolve(UIManager.showCustomModal(html, buttons)).then(async (choice) => {
+        if (choice !== 'reconnect') return choice;
+        const result = await SyncStatus.reconnect();
+        if (result === 'busy-bill') UIManager.showToast(t('msg.sync.reconnect_finish_bill'), 'info');
+        else if (result === 'repair') UIManager.showToast(t('msg.sync.reconnecting'), 'info');
+        return choice;
+    });
 }

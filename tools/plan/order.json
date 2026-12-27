@@ -104,6 +104,7 @@
       "title": "5. Speed & offline",
       "why": "Fast open and safe offline billing for phones with weak network.",
       "items": [
+        { "n": 745, "note": "Billing phone stops sending while online until reopened (D-134)" },
         { "n": 59 },
         { "n": 70, "after": [143] },
         { "n": 113, "after": [143] },

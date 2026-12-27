@@ -126,9 +126,12 @@ offline and sent later).
 - "Data limit reached today" (in the 🔔 bell, owner and managers): the free plan's reads or writes for the day are
   used up. Bills saved now stay on the phone and sync after the limit resets (about
   12:30–13:30 IST). Tell the developer if it happens often.
-- If one phone stays stuck for hours, close and reopen the app with internet on;
-  the waiting changes are sent first. Don't clear the app's data while changes are
-  waiting: they would be lost.
+- Online but nothing going out: after about half a minute the app reconnects by itself.
+  Still stuck, the pill says **N not sent · Can't reach server**; tap it and tap **Reconnect**.
+  If that doesn't help, the app starts again by itself the next time you come back to it
+  with no bill open (the same as closing and reopening it): the waiting changes stay on the
+  phone and are sent first. Don't clear the app's data while changes are waiting: they would
+  be lost.
 
 ### The cash does not match
 

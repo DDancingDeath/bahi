@@ -672,10 +672,10 @@ See B-ACC-018.
 - **Source:** `write-settle.js` (`settleWrite`).
 
 ### B-APP-108 Sync pill
-- **Behavior:** A small pill in the header: offline "Offline" or "Offline · data as of {time}" (time of day; with the day when not today); offline with changes waiting "N not sent · Offline"; online with changes waiting "N not sent" ("1 not sent"), shown only after a change stayed unsent 1.5 s; when the last one is sent and the SDK confirms nothing is queued, "Synced" for 2.5 s, then nothing. It never reads from the server.
+- **Behavior:** A small pill in the header: offline "Offline" or "Offline · data as of {time}" (time of day; with the day when not today); offline with changes waiting "N not sent · Offline"; online with changes waiting "N not sent" ("1 not sent"), shown only after a change stayed unsent 1.5 s, and "N not sent · Can't reach server" (सर्वर नहीं मिल रहा) once the app had to reconnect (B-APP-139); when the last one is sent and the SDK confirms nothing is queued, "Synced" for 2.5 s, then nothing. It never reads from the server.
 - **Who:** Everyone signed in.
-- **Status:** `As built` (#70, U-04)
-- **Source:** #508, `www/js/ui/sync-status.js` (`syncStatusText`, `render`).
+- **Status:** `As built` (#70, U-04, D-134)
+- **Source:** #508, `www/js/ui/sync-status.js` (`syncStatusText`, `render`, `recheckOnline`, `setStuck`).
 
 ### B-APP-109 Updating… and Not updated since
 - **Behavior:** While the figures on screen come only from the phone's copy, the pill says "Updating…" and pages mark figures "updating…"; after 15 s online without the server answering it becomes "Not updated since {time}" (when every figure was last confirmed) or "Not updated yet".
@@ -684,10 +684,16 @@ See B-ACC-018.
 - **Source:** `sync-status.js` (`setFreshness`, `NOT_UPDATED_AFTER_MS`).
 
 ### B-APP-110 Sync sheet
-- **Behavior:** Tapping the pill when changes wait (or offline) opens **Waiting to be sent** · N not sent: one line per change (Purchase bill, Sale bill, Wholesale bill, Expense, Cash drawer, Other change) with "#no · party · ₹amount" when the phone holds it, then "These are saved on this phone and are sent by themselves when the internet is on. Don't log out or clear the app's data until they are sent."; or "Nothing is waiting. Everything is sent." Then "Internet: on/off", "Last sent to the server: {time}", "Data on this phone as of {time}", and **Close**. No reads.
+- **Behavior:** Tapping the pill when changes wait (or offline) opens **Waiting to be sent** · N not sent: one line per change (Purchase bill, Sale bill, Wholesale bill, Expense, Cash drawer, Other change) with "#no · party · ₹amount" when the phone holds it, then "These are saved on this phone and are sent by themselves when the internet is on. Don't log out or clear the app's data until they are sent."; or "Nothing is waiting. Everything is sent." Then "Internet: on/off", "Last sent to the server: {time}", "Data on this phone as of {time}", and **Close**. While the pill says Can't reach server, the sheet first says "The internet is on, but these are not reaching the server. Tap Reconnect: …" and has **Reconnect** (फिर से जोड़ें) beside Close (B-APP-139). No reads.
 - **Who:** Everyone signed in.
 - **Status:** `As built` (U-04)
-- **Source:** #508, `www/js/ui/sync-sheet.js`.
+- **Source:** #508, `www/js/ui/sync-sheet.js`; Reconnect D-134.
+
+### B-APP-139 Sending again without closing the app
+- **Behavior:** While changes wait, the phone is online and none reached the server for 30 s, the app refreshes the sign-in token and reconnects (Firestore's network off and on), then again 2 and 4 minutes later and every 5 minutes after that. The pill then says "N not sent · Can't reach server" and the sync sheet has **Reconnect** (a reconnect now; after two that didn't help, the app starts again). Still stuck after 3 minutes and two reconnects (or the connection code failed inside), the app starts again by itself the next time it comes back to the front, when no bill is being entered and no save is running; the waiting changes stay on the phone and are sent first. It checks when the app comes back, when the internet comes back and every 10 s while changes wait; a missed "online" event no longer leaves "Offline" on the pill. A transaction that hits a sign-in error fails at once as "no connection" (the bill is saved on the phone) instead of never answering. Each reconnect and restart is counted in Diagnostics › Status (**Sync repairs**) and reported once in Diagnostics › Errors (counts and codes only). No reads of its own.
+- **Who:** Everyone signed in.
+- **Status:** `As built` (D-134)
+- **Source:** `www/js/services/sync-heal.js`, `www/js/firebase/core/network.js`, `firestore-meter.js` (`guardTransactionError`), `main.js`.
 
 ### B-APP-111 Row chips
 - **Behavior:** Rows this phone saved show "Not sent yet" until the server has them, then "Saved" for the rest of the session (up to 500 rows remembered). Used on cash days and withdrawals.

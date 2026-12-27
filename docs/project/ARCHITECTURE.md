@@ -69,7 +69,11 @@ firebase/core/*.js ── shared by the data layer: reads (getWithRetry, one-sho
                      and stock (calculateStock / getStock), listeners (the
                      session's listeners, cleanup), target-heal (re-subscribes
                      a listener whose stored query the SDK would answer by
-                     scanning its whole collection from the cache, #59)
+                     scanning its whole collection from the cache, #59),
+                     network (restartNetwork: Firestore's network off and on;
+                     safeTransactionError: an Auth error in a transaction, which
+                     the SDK asserts on, D-134; services/sync-heal.js decides
+                     when, from the sync pill's counts)
                      Rentals: rentals/rent-store.js and
                      rent-receipt-store.js (loaded only with Rentals)
 utils/state.js    ── AppState: one global mutable object, written in 83 lines of

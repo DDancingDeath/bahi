@@ -72,6 +72,7 @@ import { installDateFields } from './ui/date-field.js';
 import { installMenus } from './ui/menus.js';
 import { t, getLang, setLang, applyTranslations, LANG_CHANGE_EVENT, loadCatalogue, loadAllCatalogues } from './i18n/index.js';
 import { friendlyError } from './utils/friendly-error.js';
+import { createSyncHeal } from './services/sync-heal.js';
 
 // #59: only the app language's catalogue is loaded before the first screen (DOMContentLoaded waits for it)
 const langReady = loadCatalogue(getLang()).catch(e => console.error('Language catalogue not loaded:', e));
@@ -81,7 +82,7 @@ const langReady = loadCatalogue(getLang()).catch(e => console.error('Language ca
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261225g-wa-toggle';
+const BUILD_ID = '20261227a-sync-heal';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -267,6 +268,34 @@ document.addEventListener('resume', watchdogOn);
 window.addEventListener('pagehide', watchdogOff);
 window.addEventListener('pageshow', watchdogOn);
 watchdogOn();
+
+// Changes waiting that stop reaching the server while the phone is online get the connection going
+// again, without closing the app (D-134). Started with the pill, after sign-in.
+const syncHeal = createSyncHeal({
+    pending: () => SyncStatus.pendingCount(),
+    lastAckAt: () => SyncStatus.lastSyncAt(),
+    recheckOnline: () => SyncStatus.recheckOnline(),
+    setStuck: (stuck) => SyncStatus.setStuck(stuck),
+    refreshToken: () => firebase.auth().currentUser?.getIdToken(true),
+    restartNetwork: () => FirebaseService.restartNetwork(),
+    canRestart: () => !billInProgress() && !Helpers.anyBusy(),
+    restart: () => window.location.reload(),
+    log: (message, context) => TelemetryService.logWarning(message, context),
+    visible: () => document.visibilityState !== 'hidden',
+    store: localStorage
+});
+SyncStatus.setReconnect(() => syncHeal.reconnect());
+SyncStatus.watch(({ pending }) => syncHeal.onPending(pending));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncHeal.onEvent('visible'); });
+document.addEventListener('resume', () => syncHeal.onEvent('resume'));
+window.addEventListener('pageshow', () => syncHeal.onEvent('visible'));
+window.addEventListener('online', () => syncHeal.onEvent('online'));
+try {
+    Promise.resolve(window.Capacitor?.Plugins?.App?.addListener?.('resume', () => syncHeal.onEvent('resume')))
+        .catch(e => console.warn('Resume listener failed:', e?.message || e));
+} catch (e) {
+    console.warn('Resume listener failed:', e?.message || e);
+}
 
 /**
  * TIP NumberChecks (#161): once a day on an owner's / manager's phone, when the phone is idle, and
@@ -849,6 +878,7 @@ async function initializeUserData() {
         BusinessSwitcher.init();
         // Offline / waiting-to-sync pill (#70)
         SyncStatus.start({ pendingWrites: () => FirebaseService.pendingWritesWaiter() });
+        syncHeal.start();
         if (aadhatOn()) FirebaseService.prepareStock({ defer: true })
             .then(() => {
                 markStartup('stock', { ready: AppState.stockReady, approximate: !!AppState.stockApprox });
@@ -963,6 +993,7 @@ document.addEventListener('DOMContentLoaded', async function() {
             } else {
                 // Clean up Firebase listeners when user signs out
                 FirebaseService.cleanup();
+                syncHeal.stop();
                 FirebaseService.forgetPeopleCaches();
                 NotificationsManager.stop();
                 PhoneNotify.stop();

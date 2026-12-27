@@ -15,6 +15,7 @@ import {
     readsForDocSnapshot
 } from '../utils/quota-guard.js';
 import { emit, FIRESTORE_DENIED, READS_ALERT, REMINDERS_CHANGED } from '../utils/events.js';
+import { safeTransactionError } from './core/network.js';
 
 const telemetry = (fn) => {
     import('../services/telemetry.js')
@@ -74,7 +75,14 @@ export function tagQuery(query, tag) {
 }
 
 /** Writes sent and failed reads/writes since the app opened (#119 Status tab). */
-const ioCounts = { writes: 0, writeErrors: 0, readErrors: 0, lastWriteAckAt: null };
+const ioCounts = { writes: 0, writeErrors: 0, readErrors: 0, lastWriteAckAt: null, foreignTxErrors: 0 };
+
+/** safeTransactionError(), counted (Diagnostics: transactions an Auth error would have left hanging, D-134). */
+export function guardTransactionError(error) {
+    const safe = safeTransactionError(error);
+    if (safe !== error) ioCounts.foreignTxErrors++;
+    return safe;
+}
 const isWriteSource = (source) => / (set|update|delete|add)$|^batch commit$/.test(String(source));
 const countedErrors = new WeakSet();
 /** Transactions that called set / update / delete (a transaction that only read is no write). */
@@ -272,8 +280,15 @@ export function installFirestoreMeter(fs) {
     });
     patch(fs.Firestore?.prototype, 'runTransaction', (orig) => function (updateFn, ...rest) {
         let lastTx = null;
+        // A rejection with an error the SDK doesn't know would make it assert and never answer (D-134)
         const fn = typeof updateFn === 'function'
-            ? function (tx, ...a) { lastTx = tx; return updateFn.call(this, tx, ...a); }
+            ? function (tx, ...a) {
+                lastTx = tx;
+                const out = updateFn.call(this, tx, ...a);
+                return out && typeof out.then === 'function'
+                    ? out.then(undefined, (e) => { throw guardTransactionError(e); })
+                    : out;
+            }
             : updateFn;
         const result = orig.call(this, fn, ...rest);
         if (!result || typeof result.then !== 'function') return result;

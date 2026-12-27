@@ -578,6 +578,11 @@ export class Helpers {
     static isBusy(key) {
         return inFlightLocks.has(key);
     }
+
+    /** Whether any runExclusive save is running (services/sync-heal.js never restarts the app then, D-134). */
+    static anyBusy() {
+        return inFlightLocks.size > 0;
+    }
 }
 
 const BILL_COUNTER_TIMEOUT_MS = 2500;

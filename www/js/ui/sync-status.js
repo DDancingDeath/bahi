@@ -42,20 +42,21 @@ export function asOfText(at, now = Date.now()) {
 
 /**
  * Text of the pill for a state, or '' when nothing is shown.
- * @param {{online: boolean, pending: number, synced?: boolean, asOf?: string, updating?: boolean, stale?: boolean}} state
+ * @param {{online: boolean, pending: number, synced?: boolean, asOf?: string, updating?: boolean, stale?: boolean, stuck?: boolean}} state
  *   asOf: when the data on screen last came from the server (offline, or online and stale);
  *   updating: the figures on screen come from the phone's cache until the server answers (#59);
- *   stale: ...and it has not answered for NOT_UPDATED_AFTER_MS
+ *   stale: ...and it has not answered for NOT_UPDATED_AFTER_MS;
+ *   stuck: online, but the changes waiting have not reached the server for a while (D-134)
  * @returns {string}
  */
-export function syncStatusText({ online, pending, synced = false, asOf = '', updating = false, stale = false }) {
+export function syncStatusText({ online, pending, synced = false, asOf = '', updating = false, stale = false, stuck = false }) {
     // The count comes first and stays short so the pill never cuts it off (U-04); the sheet has the rest.
     const waiting = pending > 0 ? tn('ui.sync.not_sent', pending) : '';
     if (!online) {
         if (waiting) return `${waiting} · ${t('ui.sync.offline')}`;
         return asOf ? t('ui.sync.offline_as_of', { time: asOf }) : t('ui.sync.offline');
     }
-    if (waiting) return waiting;
+    if (waiting) return stuck ? `${waiting} · ${t('ui.sync.no_server')}` : waiting;
     if (synced) return t('ui.sync.synced');
     if (!updating) return '';
     if (!stale) return t('ui.sync.updating');
@@ -116,6 +117,9 @@ export function createSyncStatus({ win = null, doc = null, pendingWrites: initia
     let confirmedSavedAt = 0;
     let confirmed = false;
     let confirmedAt = null;
+    // Online, changes waiting, and the server not reached for a while (services/sync-heal.js, D-134)
+    let stuck = false;
+    let reconnectHandler = null;
     const noteConfirmed = (at, save = false) => {
         confirmedDataAt = at;
         if (!save && at - confirmedSavedAt < SERVER_DATA_SAVE_MS) return;
@@ -243,6 +247,7 @@ export function createSyncStatus({ win = null, doc = null, pendingWrites: initia
         markPages();
         if (!started) return;
         const pending = pendingCount();
+        if (pending === 0) stuck = false;
         watchers.forEach(fn => { try { fn({ online, pending }); } catch (_) { /* a watcher never breaks the pill */ } });
         if (!online) {
             clearTimeout(pendingShowTimer);
@@ -257,7 +262,7 @@ export function createSyncStatus({ win = null, doc = null, pendingWrites: initia
             clearTimeout(syncedTimer);
             synced = false;
             if (shown) {
-                paint(syncStatusText({ online, pending }), 'pending');
+                paint(syncStatusText({ online, pending, stuck }), 'pending');
             } else if (!pendingShowTimer) {
                 pendingShowTimer = setTimeout(() => {
                     pendingShowTimer = null;
@@ -310,6 +315,7 @@ export function createSyncStatus({ win = null, doc = null, pendingWrites: initia
     };
     const onOffline = () => {
         online = false;
+        stuck = false;
         ++waitSeq;
         armStale();
         // The figures were current until now, not only until the last change arrived
@@ -352,6 +358,7 @@ export function createSyncStatus({ win = null, doc = null, pendingWrites: initia
             syncedIds.clear();
             shown = false;
             synced = false;
+            stuck = false;
             updating = false;
             confirmed = false;
             stale = false;
@@ -496,6 +503,32 @@ export function createSyncStatus({ win = null, doc = null, pendingWrites: initia
             return sent;
         },
         isOnline: () => online,
+        /**
+         * Reads navigator.onLine again: Android can miss the 'online' event while the app is in the
+         * background, which left "Offline" on the pill with the internet back (D-134).
+         * @returns {boolean} online now
+         */
+        recheckOnline() {
+            const now = win?.navigator?.onLine !== false;
+            if (started && now !== online) (now ? onOnline : onOffline)();
+            return online;
+        },
+        /** services/sync-heal.js: the changes waiting have not reached the server for a while (online). */
+        setStuck(value) {
+            const next = !!value && online;
+            if (next === stuck) return;
+            stuck = next;
+            render();
+        },
+        isStuck: () => stuck,
+        /** @param {?function(): *} fn what the sync sheet's Reconnect does (main.js, services/sync-heal.js) */
+        setReconnect(fn) {
+            reconnectHandler = typeof fn === 'function' ? fn : null;
+        },
+        canReconnect: () => !!reconnectHandler,
+        reconnect() {
+            return reconnectHandler ? reconnectHandler() : undefined;
+        },
         /** When this phone last saw one of its changes reach the server (ms), null this session. */
         lastSyncAt: () => lastSyncAt,
         /**
