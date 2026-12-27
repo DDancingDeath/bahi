@@ -8,7 +8,8 @@
  * error the SDK does not know (an Auth error such as `auth/network-request-failed` from a failed
  * token refresh) from reaching its transaction retry check, which asserts on it
  * ("FIRESTORE (10.7.1) INTERNAL ASSERTION FAILED: Unexpected state") and leaves the transaction
- * unanswered (firestore-meter.js applies it to every transaction).
+ * unanswered (firestore-meter.js applies it to every transaction callback). The same check on a failed commit runs
+ * inside the SDK's queue and fails it for good; services/sync-heal.js then restarts the app (isSdkFailure).
  * @module firebase/core/network
  */
 

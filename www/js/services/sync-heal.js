@@ -10,7 +10,10 @@
  *      stops everything) and turns Firestore's network off and on (new connections at once),
  *   3. still stuck after that: the pill says so, the sync sheet offers Reconnect (the app starts
  *      again, like closing and opening it: the waiting changes are kept on the phone and sent after
- *      it), and on the next return to the app it does that by itself when no bill is being entered.
+ *      it), and on the next return to the app it does that by itself when no bill is being entered
+ *      (at most once in AUTO_RESTART_GAP_MS, and never without Firestore's offline storage). The SDK
+ *      failing inside (its queue refuses everything) restarts it at once under the same conditions.
+ * Not while today's data limit is reached (D-071): the server refuses on purpose until the reset.
  * Checks run on resume, on 'online', when the page is shown again and every TICK_MS while changes
  * wait; one at a time (never two network restarts at once). Every step is counted for Diagnostics
  * (counts and codes only) and the outcome is reported once through `log` (Diagnostics › Errors).
@@ -18,6 +21,7 @@
  */
 
 import { safeSetItem } from '../utils/storage-full.js';
+import { isSdkFailure } from '../firebase/core/network.js';
 
 /** Stuck this long (online, changes waiting, none sent) before the first repair. */
 export const SOFT_AFTER_MS = 30000;
@@ -38,6 +42,9 @@ export const TOKEN_TIMEOUT_MS = 15000;
 /** localStorage: counts and the last steps (Diagnostics), and a restart made by Reconnect. */
 export const HEAL_STATS_KEY = 'happa.syncHeal';
 export const HEAL_RELOAD_KEY = 'happa.syncHealReload';
+/** When the app last started again by itself (ms): at most once per AUTO_RESTART_GAP_MS (Reconnect is not held back). */
+export const HEAL_RESTARTED_AT_KEY = 'happa.syncHealRestartedAt';
+export const AUTO_RESTART_GAP_MS = 2 * 3600e3;
 const LAST_MAX = 12;
 
 /**
@@ -90,6 +97,10 @@ const withTimeout = (promise, ms, code, timers) => {
  * @param {function(): Promise<*>} deps.refreshToken forced sign-in token refresh
  * @param {function(): Promise<string>} deps.restartNetwork firebase/core/network.js: 'ok' | 'sdk-failed' | code
  * @param {function(): boolean} deps.canRestart no bill being entered, no save running
+ * @param {function(): boolean} [deps.keepsChanges] the waiting changes are in the phone's store (Firestore
+ *   persistence on), so a restart keeps them; without it the app never restarts
+ * @param {function(): boolean} [deps.quotaExhausted] today's data limit was reached: the server refuses on purpose
+ *   until the reset, so nothing is repaired (D-071)
  * @param {function(): void} deps.restart starts the app again (location.reload)
  * @param {function(string, Object): void} [deps.log] one line to Diagnostics › Errors (counts only)
  * @param {function(): boolean} [deps.visible]
@@ -103,6 +114,8 @@ export function createSyncHeal(deps) {
     const visible = deps.visible || (() => true);
     const log = deps.log || (() => {});
     const store = deps.store || null;
+    const quotaExhausted = deps.quotaExhausted || (() => false);
+    const keepsChanges = deps.keepsChanges || (() => true);
 
     let stuckSince = null;
     let lastPending = 0;
@@ -185,8 +198,15 @@ export function createSyncHeal(deps) {
         deps.setStuck(true);
     }
 
+    /** An automatic restart only once per AUTO_RESTART_GAP_MS: a phone with no real internet would restart on every return. */
+    const autoRestartAllowed = () => {
+        const last = Number(store?.getItem(HEAL_RESTARTED_AT_KEY)) || 0;
+        return !last || now() - last >= AUTO_RESTART_GAP_MS;
+    };
+
     function restartApp(cause) {
-        const stuckSec = Math.round((now() - stuckSince) / 1000);
+        const stuckSec = stuckSince === null ? 0 : Math.round((now() - stuckSince) / 1000);
+        if (store) safeSetItem(HEAL_RESTARTED_AT_KEY, String(now()), store);
         count('restarts', { cause, action: 'restart', result: sdkFailed ? 'sdk-failed' : 'still-stuck', stuckSec });
         if (store) safeSetItem(HEAL_RELOAD_KEY, JSON.stringify({ at: now(), pending: deps.pending(), stuckSec, cause, sdkFailed }), store);
         deps.restart();
@@ -205,6 +225,15 @@ export function createSyncHeal(deps) {
             const online = deps.recheckOnline();
             const pending = deps.pending();
             const ack = deps.lastAckAt();
+            if (pending === 0 && sdkFailed) {
+                // Nothing waits, but nothing is heard either (the SDK refuses everything): restart
+                const back = cause === 'resume' || cause === 'visible' || cause === 'sdk';
+                if (back && keepsChanges() && deps.canRestart() && autoRestartAllowed()) {
+                    restartApp(cause);
+                    return 'restart';
+                }
+                return 'restart-later';
+            }
             if (pending === 0) {
                 noteResumed(cause);
                 resetStuck();
@@ -212,12 +241,12 @@ export function createSyncHeal(deps) {
                 lastAck = ack;
                 return 'idle';
             }
-            if (!online) {
-                // Offline is not stuck: the clock starts again when the internet is back
+            if (!online || quotaExhausted()) {
+                // Offline (or the daily limit, until its reset) is not stuck: the clock starts again after it
                 stuckSince = null;
                 deps.setStuck(false);
                 lastPending = pending;
-                return 'offline';
+                return online ? 'quota' : 'offline';
             }
             ensureTick();
             const moved = (ack && ack !== lastAck) || pending < lastPending;
@@ -233,7 +262,8 @@ export function createSyncHeal(deps) {
             const step = nextStep({ now: now(), stuckSince, tries, lastTryAt, gapMs, sdkFailed, event: userBack || cause === 'online' });
             if (step === 'restart') {
                 deps.setStuck(true);
-                if (userBack && deps.canRestart()) {
+                // On return to the app; at once when the SDK failed inside (nothing works until a restart)
+                if ((userBack || sdkFailed) && keepsChanges() && deps.canRestart() && autoRestartAllowed()) {
                     restartApp(cause);
                     return 'restart';
                 }
@@ -251,6 +281,18 @@ export function createSyncHeal(deps) {
             running = null;
             if (started && deps.pending() > 0 && visible()) ensureTick();
         }
+    }
+
+    /**
+     * An error the app saw (unhandled rejection): the SDK failing inside means only a restart helps.
+     * @param {*} error
+     */
+    function noteError(error) {
+        if (!started || sdkFailed || !isSdkFailure(error)) return;
+        sdkFailed = true;
+        count('sdkFailures', { cause: 'error', action: 'sdk-failed', result: 'restart-due', stuckSec: 0 });
+        if (stuckSince === null && deps.pending() > 0) stuckSince = now();
+        check('sdk').catch(() => {});
     }
 
     /**
@@ -283,8 +325,8 @@ export function createSyncHeal(deps) {
      */
     async function reconnect() {
         count('reconnectTaps');
-        const restartDue = sdkFailed || tries >= RELOAD_AFTER_TRIES;
-        if (restartDue && stuckSince !== null) {
+        const restartDue = keepsChanges() && (sdkFailed || tries >= RELOAD_AFTER_TRIES);
+        if (restartDue && (stuckSince !== null || sdkFailed)) {
             if (!deps.canRestart()) return 'busy-bill';
             restartApp('reconnect');
             return 'restart';
@@ -328,6 +370,7 @@ export function createSyncHeal(deps) {
         check,
         onEvent,
         onPending,
+        noteError,
         reconnect,
         /** Diagnostics: counts since `since`, the last steps, and the state now. */
         stats() {

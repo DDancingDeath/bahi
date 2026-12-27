@@ -73,6 +73,7 @@ import { installMenus } from './ui/menus.js';
 import { t, getLang, setLang, applyTranslations, LANG_CHANGE_EVENT, loadCatalogue, loadAllCatalogues } from './i18n/index.js';
 import { friendlyError } from './utils/friendly-error.js';
 import { createSyncHeal } from './services/sync-heal.js';
+import { activeQuotaAlert } from './utils/quota-guard.js';
 
 // #59: only the app language's catalogue is loaded before the first screen (DOMContentLoaded waits for it)
 const langReady = loadCatalogue(getLang()).catch(e => console.error('Language catalogue not loaded:', e));
@@ -279,6 +280,10 @@ const syncHeal = createSyncHeal({
     refreshToken: () => firebase.auth().currentUser?.getIdToken(true),
     restartNetwork: () => FirebaseService.restartNetwork(),
     canRestart: () => !billInProgress() && !Helpers.anyBusy(),
+    // Without the phone's store the waiting changes live only in memory: never restart then
+    keepsChanges: () => window.firestorePersistence === true,
+    // The daily limit (D-071): the server refuses on purpose until the reset, nothing to repair
+    quotaExhausted: () => !!activeQuotaAlert(localStorage),
     restart: () => window.location.reload(),
     log: (message, context) => TelemetryService.logWarning(message, context),
     visible: () => document.visibilityState !== 'hidden',
@@ -286,6 +291,7 @@ const syncHeal = createSyncHeal({
 });
 SyncStatus.setReconnect(() => syncHeal.reconnect());
 SyncStatus.watch(({ pending }) => syncHeal.onPending(pending));
+window.addEventListener('unhandledrejection', (event) => syncHeal.noteError(event.reason));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncHeal.onEvent('visible'); });
 document.addEventListener('resume', () => syncHeal.onEvent('resume'));
 window.addEventListener('pageshow', () => syncHeal.onEvent('visible'));

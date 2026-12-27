@@ -5,7 +5,7 @@
  */
 import {
     createSyncHeal, nextStep, readHealStats, HEAL_STATS_KEY, HEAL_RELOAD_KEY, SOFT_AFTER_MS, SOFT_GAP_MS,
-    RELOAD_AFTER_MS, TICK_MS, EVENT_DEBOUNCE_MS, EVENT_REPAIR_GAP_MS
+    RELOAD_AFTER_MS, TICK_MS, EVENT_DEBOUNCE_MS, EVENT_REPAIR_GAP_MS, AUTO_RESTART_GAP_MS
 } from '../services/sync-heal.js';
 import { restartNetwork, safeTransactionError, isSdkFailure } from '../firebase/core/network.js';
 import { createSyncStatus, syncStatusText } from '../ui/sync-status.js';
@@ -147,14 +147,82 @@ describe('createSyncHeal (D-134)', () => {
         expect(readHealStats(store).counts.restarts).toBe(1);
     });
 
-    test('the SDK failed inside (its queue refuses everything): the restart comes on the next return', async () => {
+    test('the SDK failed inside (its queue refuses everything): the app restarts at once when no bill is open', async () => {
         deps.restartNetwork.mockResolvedValue('sdk-failed');
         await heal.check('resume');
         later(SOFT_AFTER_MS);
+        state.canRestart = false;
         expect(await heal.check('tick')).toBe('repair');
         expect(await heal.check('tick')).toBe('restart-later');
-        expect(await heal.check('resume')).toBe('restart');
+        state.canRestart = true;
+        expect(await heal.check('tick')).toBe('restart');
         expect(deps.restart).toHaveBeenCalledTimes(1);
+    });
+
+    test('an SDK failure seen as an unhandled rejection restarts the app, even with nothing waiting (its listeners are dead too)', async () => {
+        state.pending = 0;
+        heal.start();
+        await flush();
+        heal.noteError(new Error('Some other error'));
+        await flush();
+        expect(deps.restart).not.toHaveBeenCalled();
+        heal.noteError(new Error('FIRESTORE (10.7.1) INTERNAL ASSERTION FAILED: AsyncQueue is already failed'));
+        await flush();
+        expect(deps.restart).toHaveBeenCalledTimes(1);
+        expect(readHealStats(store).counts).toMatchObject({ sdkFailures: 1, restarts: 1 });
+    });
+
+    test('the app restarts by itself at most once in two hours (a phone online without real internet); Reconnect still can', async () => {
+        const stuckTwice = async () => {
+            await heal.check('resume');
+            later(SOFT_AFTER_MS);
+            await heal.check('tick');
+            later(2 * SOFT_GAP_MS);
+            await heal.check('tick');
+            later(RELOAD_AFTER_MS);
+        };
+        await stuckTwice();
+        expect(await heal.check('visible')).toBe('restart');
+        // After the restart: a new session, the same phone
+        heal = createSyncHeal(deps);
+        await stuckTwice();
+        expect(await heal.check('visible')).toBe('restart-later');
+        expect(await heal.reconnect()).toBe('restart');
+        expect(deps.restart).toHaveBeenCalledTimes(2);
+        later(AUTO_RESTART_GAP_MS);
+        heal = createSyncHeal(deps);
+        await stuckTwice();
+        expect(await heal.check('visible')).toBe('restart');
+    });
+
+    test('never restarts without the phone\'s store (the waiting changes would be lost); repairs go on', async () => {
+        deps.keepsChanges = () => false;
+        heal = createSyncHeal(deps);
+        await heal.check('resume');
+        later(SOFT_AFTER_MS);
+        await heal.check('tick');
+        later(2 * SOFT_GAP_MS);
+        await heal.check('tick');
+        later(RELOAD_AFTER_MS);
+        expect(await heal.check('visible')).toBe('restart-later');
+        expect(await heal.reconnect()).toBe('repair');
+        expect(deps.restart).not.toHaveBeenCalled();
+    });
+
+    test('the daily limit (D-071): no repair, no restart, never "can\'t reach server", until it resets', async () => {
+        let quota = true;
+        deps.quotaExhausted = () => quota;
+        heal = createSyncHeal(deps);
+        expect(await heal.check('resume')).toBe('quota');
+        later(RELOAD_AFTER_MS * 2);
+        expect(await heal.check('visible')).toBe('quota');
+        expect(deps.restartNetwork).not.toHaveBeenCalled();
+        expect(deps.restart).not.toHaveBeenCalled();
+        expect(state.stuck).toBe(false);
+        quota = false; // the reset (13:30 IST): the clock starts now
+        expect(await heal.check('visible')).toBe('waiting');
+        later(SOFT_AFTER_MS);
+        expect(await heal.check('tick')).toBe('repair');
     });
 
     test('a failed token refresh is counted with its code and the network is still restarted', async () => {
