@@ -34,8 +34,22 @@ const isOwnerItem = (issue) => labelsOf(issue).some((l) => OWNER_LABELS.includes
 const isOpen = (issue) => String(issue.state).toLowerCase() === 'open';
 const milestoneOf = (issue) => (issue.milestone && issue.milestone.title) || '';
 
-function isPlanIssue(issue) {
+/** `retired` = old plan issues (e.g. the one moved from the old repo) that are never the plan page. */
+function isPlanIssue(issue, retired = []) {
+    if (retired.includes(issue.number)) return false;
     return issue.title === PLAN_TITLE || (issue.body || '').includes(MARKER);
+}
+
+/**
+ * order.json `imported`: issues moved from the old repo keep their bodies, so `#N` in them
+ * still means the old number. Returns { oldToNew: Map, newToOld: Map, repoName }.
+ */
+function importInfo(order = {}) {
+    const imp = order.imported || {};
+    const oldToNew = new Map(Object.entries(imp.map || {}).map(([o, n]) => [Number(o), Number(n)]));
+    const newToOld = new Map([...oldToNew].map(([o, n]) => [n, o]));
+    const repoName = String(imp.repo || '').split('/').pop();
+    return { oldToNew, newToOld, repoName, note: imp.note || '' };
 }
 
 function parseEffort(body) {
