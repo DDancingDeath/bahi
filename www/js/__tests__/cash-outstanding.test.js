@@ -67,7 +67,7 @@ describe('#66 ₹0 opening/closing and session notes', () => {
         document.body.innerHTML = CASH_TEMPLATE;
         saved = [];
         jest.spyOn(FirebaseService, 'loadCashSessions').mockResolvedValue([]);
-        jest.spyOn(FirebaseService, 'saveCashSession').mockImplementation(async (s) => { saved.push({ ...s }); return s; });
+        jest.spyOn(FirebaseService, 'openCashSession').mockImplementation(async (s) => { saved.push({ ...s }); return { session: s, created: true }; });
         ['salesHistory', 'retailSalesHistory', 'purchaseHistory', 'expensesHistory'].forEach(k => { AppState[k] = []; });
     });
 

@@ -12,6 +12,7 @@ import { APP_CONFIG } from '../utils/constants.js';
 import { Helpers } from '../utils/helpers.js';
 import { outstandingDue } from '../utils/money.js';
 import { parseAnyBillDate } from '../utils/dates.js';
+import { cashDayId } from '../utils/cash-session.js';
 import { planNotificationDocs, newEventId } from '../utils/notification-format.js';
 import {
     STOCK_REPLAY_FORMAT,
@@ -3365,6 +3366,25 @@ const FirebaseService = {
      */
     cashSessionRef(sessionId) {
         return this.db.collection(col('cashManagement')).doc(String(sessionId));
+    },
+
+    /**
+     * Opens today's cash session (#38) in a transaction on its per-day doc
+     * (`session_YYYYMMDD`): if another phone already opened the day, nothing is
+     * written and that session is returned to join. Needs the server.
+     * @param {Object} session - New session; `date` sets the doc id
+     * @returns {Promise<{session: Object, created: boolean}>}
+     */
+    async openCashSession(session) {
+        const db = getDb();
+        const ref = db.collection(col('cashManagement')).doc(cashDayId(session.date));
+        return db.runTransaction(async (tx) => {
+            const snap = await tx.get(ref);
+            if (snap.exists) return { session: { id: snap.id, ...snap.data() }, created: false };
+            const created = { ...session, id: ref.id };
+            tx.set(ref, created);
+            return { session: created, created: true };
+        });
     },
 
     /**

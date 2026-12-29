@@ -90,3 +90,42 @@ export function autoCloseFields(session, transactions) {
         transactions: { ...transactions }
     };
 }
+
+/**
+ * Document id of the one cash session for a local day (#38): `session_YYYYMMDD`.
+ * Opening a day creates this doc in a transaction, so a second phone joins it.
+ * @param {string} date YYYY-MM-DD
+ * @returns {string}
+ */
+export function cashDayId(date) {
+    return 'session_' + String(date || '').replace(/-/g, '');
+}
+
+/**
+ * The session to use for a day when there may be more than one (older apps
+ * created random ids): the per-day doc, else an open one, else the earliest.
+ * @param {Object[]} sessions
+ * @param {string} date YYYY-MM-DD
+ * @returns {Object|null}
+ */
+export function pickDaySession(sessions, date) {
+    const day = (sessions || []).filter(s => s && s.date === date);
+    if (day.length === 0) return null;
+    const fixed = day.find(s => s.id === cashDayId(date));
+    if (fixed) return fixed;
+    const byOpen = (a, b) => (a.signedOut ? 1 : 0) - (b.signedOut ? 1 : 0)
+        || String(a.signInTime || '').localeCompare(String(b.signInTime || ''));
+    return [...day].sort(byOpen)[0];
+}
+
+/**
+ * Days that have more than one cash session (two phones opened the same day
+ * before #38), newest first.
+ * @param {Object[]} sessions
+ * @returns {string[]}
+ */
+export function duplicateCashDays(sessions) {
+    const count = new Map();
+    (sessions || []).forEach(s => { if (s?.date) count.set(s.date, (count.get(s.date) || 0) + 1); });
+    return [...count].filter(([, n]) => n > 1).map(([d]) => d).sort().reverse();
+}

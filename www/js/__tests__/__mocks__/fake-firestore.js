@@ -3,7 +3,8 @@
  * collection/doc refs, where (==, in, >, >=, <, <=) / orderBy / limit /
  * startAfter(doc) queries,
  * get(), onSnapshot() with sequential docChanges(), set (merge) / update
- * (dotted paths) / delete / add, batches, transactions and
+ * (dotted paths) / delete / add, batches, transactions (retried when a doc
+ * they read changed before commit, like Firestore) and
  * FieldValue.increment. Also counts billed document reads.
  */
 import { compareFirestoreValues } from '../../utils/history-range.js';
@@ -74,6 +75,7 @@ export function createFakeFirestore(options = {}) {
     let flushScheduled = false;
     let serverHeld = !!options.holdServer;
     let idCounter = 0;
+    const versions = new Map();
 
     const coll = (name) => {
         if (!store.has(name)) store.set(name, new Map());
@@ -171,6 +173,7 @@ export function createFakeFirestore(options = {}) {
 
     const write = (collName, id, data) => {
         stats.writes++;
+        versions.set(`${collName}/${id}`, (versions.get(`${collName}/${id}`) || 0) + 1);
         if (data === undefined) coll(collName).delete(id);
         else coll(collName).set(id, data);
         scheduleFlush();
@@ -279,18 +282,25 @@ export function createFakeFirestore(options = {}) {
             };
         },
         runTransaction: async (fn) => {
-            const ops = [];
-            const tx = {
-                get: async (ref) => {
-                    stats.reads++;
-                    return ref.get().then(s => { stats.reads--; stats.docGets--; return s; });
-                },
-                set: (ref, data, opts) => ops.push(() => ref.set(data, opts)),
-                update: (ref, fields) => ops.push(() => ref.update(fields))
-            };
-            const result = await fn(tx);
-            for (const op of ops) await op();
-            return result;
+            for (let attempt = 0; attempt < 5; attempt++) {
+                const ops = [];
+                const seen = new Map();
+                const tx = {
+                    get: async (ref) => {
+                        seen.set(ref.path, versions.get(ref.path) || 0);
+                        stats.reads++;
+                        return ref.get().then(s => { stats.reads--; stats.docGets--; return s; });
+                    },
+                    set: (ref, data, opts) => ops.push(() => ref.set(data, opts)),
+                    update: (ref, fields) => ops.push(() => ref.update(fields))
+                };
+                const result = await fn(tx);
+                const stale = [...seen].some(([p, v]) => (versions.get(p) || 0) !== v);
+                if (stale) continue;
+                await Promise.all(ops.map(op => op()));
+                return result;
+            }
+            throw Object.assign(new Error('Transaction contention'), { code: 'aborted' });
         }
     };
 

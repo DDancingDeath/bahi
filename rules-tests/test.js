@@ -985,6 +985,34 @@ function defineSuite(prefix) {
         await assertFails(as('pending1').collection(cash).doc('s7').set(session({ userId: 'pending1' })));
     });
 
+    t('cash: the per-day session doc (session_YYYYMMDD) must carry its own date; a second phone cannot re-open it (#38)', async () => {
+        const dayRef = (uid) => as(uid).collection(cash).doc('session_20261022');
+        const staffDb = as('staff1');
+        const staffDay = staffDb.collection(cash).doc('session_20261022');
+        await assertSucceeds(staffDb.runTransaction(async (tx) => {
+            const snap = await tx.get(staffDay);
+            if (!snap.exists) tx.set(staffDay, session({ id: 'session_20261022' }));
+        }));
+        // the other phone's opening would overwrite the day: refused (it must join instead)
+        await assertFails(dayRef('manager1').set(session({ id: 'session_20261022', userId: 'manager1', openingBalance: 900 })));
+        await assertFails(dayRef('staff1').set(session({ id: 'session_20261022', openingBalance: 900 })));
+        // id and date must agree, for the owner too
+        await assertFails(as('staff1').collection(cash).doc('session_20261023').set(session({ id: 'session_20261023' })));
+        await assertFails(as('legacyOwner').collection(cash).doc('session_20261024').set(session({ id: 'session_20261024', userId: 'legacyOwner' })));
+        await assertSucceeds(as('legacyOwner').collection(cash).doc('session_20261024').set(session({ id: 'session_20261024', userId: 'legacyOwner', date: '2026-10-24' })));
+        // sessions opened by older apps (random ids) stay readable
+        await seedSession();
+        await assertSucceeds(as('staff1').collection(cash).doc('s1').get());
+        await assertSucceeds(as('staff1').collection(cash).doc('session_20261022').get());
+    });
+
+    t('cash: sign-out records closedBy, and only as the caller (#38)', async () => {
+        await seedSession();
+        await assertSucceeds(as('manager1').collection(cash).doc('s1').update(closing({ closedBy: 'manager1', closedByName: 'M' })));
+        await seedSession();
+        await assertFails(as('staff1').collection(cash).doc('s1').update(closing({ closedBy: 'manager1', closedByName: 'M' })));
+    });
+
     t('cash: anyone approved appends deposits / due payments (arrayUnion and transaction)', async () => {
         await seedSession();
         const ref = as('staff1').collection(cash).doc('s1');

@@ -11,7 +11,7 @@ import { UIManager } from '../ui/ui-manager.js';
 import { Helpers } from '../utils/helpers.js';
 import { todayLocalISO, parseLocalDate, parseAnyBillDate, displayLocale } from '../utils/dates.js';
 import { needsHistoryFrom, ensureHistoryFrom } from '../utils/history-window.js';
-import { sessionTotals, parseCashAmount, isNotCounted, lastCountedSession, autoCloseFields } from '../utils/cash-session.js';
+import { sessionTotals, parseCashAmount, isNotCounted, lastCountedSession, autoCloseFields, cashDayId, pickDaySession, duplicateCashDays } from '../utils/cash-session.js';
 import { round2, outstandingDue } from '../utils/money.js';
 import { evaluateCashCount, toFlags } from '../utils/bill-checks.js';
 import { OutstandingManager } from './outstanding.js';
@@ -384,7 +384,7 @@ export class CashManagementManager {
      */
     static loadTodaySessionFromCache(sessions) {
         const today = todayLocalISO(); // YYYY-MM-DD (local day)
-        this.todaySession = sessions.find(s => s.date === today) || null;
+        this.todaySession = pickDaySession(sessions, today);
     }
 
     /**
@@ -398,7 +398,7 @@ export class CashManagementManager {
             const today = todayLocalISO(); // YYYY-MM-DD (local day)
             const sessions = await FirebaseService.loadCashSessions();
             
-            this.todaySession = sessions.find(s => s.date === today);
+            this.todaySession = pickDaySession(sessions, today);
             
             if (this.todaySession) {
                 // Session exists - calculate transactions
@@ -734,8 +734,15 @@ export class CashManagementManager {
         }
 
         try {
+            const today = todayLocalISO();
             // Compare with the last real count (days closed without a count are skipped, #101)
             const sessions = await FirebaseService.loadCashSessions();
+            // Another phone already opened today (#38): use that session, don't open a second one
+            const openedElsewhere = pickDaySession(sessions, today);
+            if (openedElsewhere) {
+                this.joinSession(openedElsewhere, sessions);
+                return;
+            }
             const lastCounted = lastCountedSession(sessions);
             
             if (lastCounted) {
@@ -752,8 +759,8 @@ export class CashManagementManager {
             }
 
             const session = {
-                id: Helpers.generateId(),
-                date: todayLocalISO(),
+                id: cashDayId(today),
+                date: today,
                 openingBalance: amount,
                 signInTime: new Date().toISOString(),
                 userId: AppState.currentUser?.uid || 'unknown',
@@ -763,8 +770,12 @@ export class CashManagementManager {
             };
             if (openingNotes) session.openingNotes = openingNotes;
 
-            await FirebaseService.saveCashSession(session);
-            this.todaySession = session;
+            const opened = await FirebaseService.openCashSession(session);
+            if (!opened.created) {
+                this.joinSession(opened.session, sessions);
+                return;
+            }
+            this.todaySession = opened.session;
             await this.calculateTodayTransactions();
             this.updateUI();
             this.renderHistory();
@@ -777,8 +788,34 @@ export class CashManagementManager {
             if (openingNotesInput) openingNotesInput.value = '';
         } catch (error) {
             console.error('Sign in error:', error);
-            UIManager.showToast(t('msg.cash.failed_sign_in', { message: error.message }));
+            const offline = error?.code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false);
+            UIManager.showToast(offline ? t('msg.cash.sign_in_needs_internet') : t('msg.cash.failed_sign_in', { message: error?.message || '' }), 'error');
         }
+    }
+
+    /**
+     * Use the day's session another phone already opened (#38).
+     * @param {Object} session
+     * @param {Object[]} [sessions] - list to keep the cache in step
+     */
+    static joinSession(session, sessions = this.cachedSessions || []) {
+        this.todaySession = session;
+        const list = sessions.filter(s => s.id !== session.id);
+        this.cachedSessions = [session, ...list];
+        this.calculateTodayTransactions()
+            .then(() => this.updateUI())
+            .catch(e => console.error('Cash refresh failed:', e));
+        this.updateUI();
+        this.renderHistoryFromCache();
+        const at = session.signInTime ? new Date(session.signInTime) : null;
+        const time = at && !Number.isNaN(at.getTime())
+            ? at.toLocaleTimeString(displayLocale(), { hour: '2-digit', minute: '2-digit' })
+            : '';
+        UIManager.showToast(session.signedOut
+            ? t('msg.cash.day_already_closed', { name: session.userName || '' })
+            : t('msg.cash.joined_open_session', { name: session.userName || '', time }));
+        const amountInput = document.getElementById('cashSignInAmount');
+        if (amountInput) amountInput.value = '';
     }
 
     static async signOut() {
@@ -810,6 +847,8 @@ export class CashManagementManager {
             signOutTime: new Date().toISOString(),
             signedOut: true,
             counted: true,
+            closedBy: AppState.currentUser?.uid || null,
+            closedByName: AppState.userName || '',
             transactions: {
                 cashSales: this.todayTransactions.cashSales,
                 cashPurchases: this.todayTransactions.cashPurchases,
@@ -1055,6 +1094,12 @@ export class CashManagementManager {
         }
 
         const notCounted = sessions.filter(isNotCounted);
+        const duplicates = AppState.userRole === 'owner' ? duplicateCashDays(sessions) : [];
+        const duplicateNote = duplicates.length > 0 ? `
+            <div style="background: #fef2f2; border: 1px solid #fca5a5; border-radius: 8px; padding: 10px; margin-bottom: 10px; font-size: 13px; color: #991b1b;">
+                <strong>${L('ui.cash.duplicate_days_title')}</strong>
+                <div style="margin-top: 4px;">${L('ui.cash.duplicate_days_hint', { dates: duplicates.join(', ') })}</div>
+            </div>` : '';
         const dayLabel = (session) => (parseLocalDate(session.date) || new Date(session.date)).toLocaleDateString(displayLocale(), {
             weekday: 'short',
             day: 'numeric',
@@ -1066,7 +1111,7 @@ export class CashManagementManager {
                 <div style="margin-top: 4px;">${L('ui.cash.tap_day_to_count')} ${notCounted.map(s => `<a href="#" onclick="window.app.cashManagement.showDetails('${Helpers.escapeJsAttr(s.date)}'); return false;" style="color: #9a3412; font-weight: 600;">${Helpers.escapeHtml(dayLabel(s))}</a>`).join(', ')}</div>
             </div>` : '';
 
-        container.innerHTML = review + sessions.map(session => {
+        container.innerHTML = duplicateNote + review + sessions.map(session => {
             const date = dayLabel(session);
             const uncounted = isNotCounted(session);
 
@@ -1119,7 +1164,7 @@ export class CashManagementManager {
     static async showSessionDetails(sessionDate) {
         try {
             const sessions = await FirebaseService.loadCashSessions();
-            const session = sessions.find(s => s.date === sessionDate);
+            const session = pickDaySession(sessions, sessionDate);
             
             if (!session) {
                 UIManager.showToast(t('msg.cash.session_not_found'));

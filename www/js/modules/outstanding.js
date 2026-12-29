@@ -13,6 +13,7 @@ import { AuditService } from '../services/audit.js';
 import { formatAmount, formatRupees, isOpeningRecord, openingAmount, openingOldTotals, readPayment, round2 } from '../utils/money.js';
 import { parseAnyBillDate, todayLocalISO } from '../utils/dates.js';
 import { checkPaymentSplit, directionFor } from '../utils/due-payments.js';
+import { pickDaySession } from '../utils/cash-session.js';
 import { CashManagementManager } from './cash-management.js';
 import { PrinterService } from '../services/printer.js';
 import { openExternal } from '../utils/open-external.js';
@@ -625,8 +626,8 @@ export class OutstandingManager {
         if (local && local.date === today) return local.signedOut ? null : String(local.id);
         try {
             const sessions = await FirebaseService.loadCashSessionsForDate(today);
-            const open = sessions.find(s => !s.signedOut);
-            return open ? String(open.id) : null;
+            const session = pickDaySession(sessions, today);
+            return session && !session.signedOut ? String(session.id) : null;
         } catch (e) {
             console.warn('Could not look up today\'s cash session:', e?.message || e);
             return null;

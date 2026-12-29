@@ -9,6 +9,7 @@ import { parseAnyBillDate, todayLocalISO, displayLocale } from '../utils/dates.j
 import { dueEvents, sumDueEvents, saleTimePayment } from '../utils/due-payments.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { CashManagementManager } from './cash-management.js';
+import { pickDaySession } from '../utils/cash-session.js';
 import { AnomaliesManager } from './anomalies.js';
 import { HealthManager } from './health.js';
 import { t, tn } from '../i18n/index.js';
@@ -39,7 +40,7 @@ export const DayManager = {
         FirebaseService.loadCashSessionsForDate(today)
             .then(sessions => {
                 if (CashManagementManager.todaySession?.date === today || sessions.length === 0) return;
-                CashManagementManager.todaySession = sessions.find(s => !s.signedOut) || sessions[0];
+                CashManagementManager.todaySession = pickDaySession(sessions, today);
                 this.loadTodayData();
             })
             .catch(e => console.warn('Could not load today\'s cash session:', e?.message || e));
