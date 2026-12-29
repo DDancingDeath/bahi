@@ -14,7 +14,9 @@ const H = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 const PASSWORD = 'Test#12345';
 const USERS = {
     owner: { email: 'owner@e2e.local', name: 'Owner', role: 'owner', status: 'active' },
-    staff: { email: 'staff@e2e.local', name: 'Staff One', role: 'staff', status: 'approved' },
+    manager: { email: 'manager@e2e.local', name: 'Manager One', role: 'manager', status: 'active', rentRole: 'manager' },
+    staff: { email: 'member@e2e.local', name: 'Member One', role: 'staff', status: 'approved' },
+    rentMember: { email: 'rentmember@e2e.local', name: 'Rent Member', role: 'staff', status: 'active', rentRole: 'member' },
     pending: { email: 'pending@e2e.local', name: 'Pending Person', role: 'staff', status: 'pending' }
 };
 const ITEMS = [

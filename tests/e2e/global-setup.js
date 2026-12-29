@@ -14,10 +14,21 @@ module.exports = async () => {
     const writes = [];
     for (const u of Object.values(USERS)) {
         const uid = await signUp(u.email);
-        writes.push(['dev_users', uid, { name: u.name, email: u.email, role: u.role, status: u.status, createdAt: Date.now() }]);
-        if (u.role === 'owner') USERS.owner.uid = uid;
+        const profile = { name: u.name, email: u.email, role: u.role, status: u.status, createdAt: Date.now() };
+        if (u.rentRole) profile.rentRole = u.rentRole;
+        writes.push(['dev_users', uid, profile]);
+        u.uid = uid;
     }
     ITEMS.forEach(i => writes.push(['dev_items', i.id, i]));
+
+    // Rentals: one property with a vacant unit and a tenant without a unit (the smoke opens every Rentals view).
+    const by = { archived: false, createdAt: Date.now(), createdBy: USERS.owner.uid, updatedAt: Date.now(), updatedBy: USERS.owner.uid };
+    writes.push(['dev_rent_properties', 'prop_e2e', { name: 'E2E Bhawan', address: 'Main road', kind: 'other', notes: '', ...by }]);
+    writes.push(['dev_rent_units', 'unit_e2e', {
+        propertyId: 'prop_e2e', label: '1A', type: 'flat', rent: 4000, area: null, floor: null,
+        leaseId: null, lastReading: null, meterRate: null, meterCharge: null, ...by
+    }]);
+    writes.push(['dev_rent_tenants', 'tenant_e2e', { name: 'Tenant E2E', phone: '9876500000', notes: '', ...by }]);
 
     // One purchase per viewport project for the edit spec (projects share the emulator).
     const t = Date.now() - 2 * DAY;
