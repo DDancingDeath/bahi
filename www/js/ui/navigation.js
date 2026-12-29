@@ -33,7 +33,26 @@ function sectionRoute(tabId) {
     return sections.includes(section) ? { id: tabId, tab: page, section, nav: page } : null;
 }
 
+// Finance, Reports and Analytics were replaced by Money, Statements and Insights (redesign phase 5).
+const REPLACED_ROUTES = Object.freeze({
+    finance: 'money',
+    'finance-dashboard': 'money-profit',
+    'finance-assets': 'money-worth',
+    'finance-withdrawals': 'money-spending',
+    reports: 'statements',
+    'reports-overview': 'statements',
+    'reports-purchases': 'insights-items',
+    'reports-sales': 'insights-items',
+    'reports-compare': 'insights-items',
+    analytics: 'insights',
+    'analytics-overview': 'money-profit',
+    'analytics-trends': 'insights-trends',
+    'analytics-items': 'insights-items',
+    'analytics-insights': 'insights-actions'
+});
+
 function resolveRoute(tabId) {
+    if (REPLACED_ROUTES[tabId]) return resolveRoute(REPLACED_ROUTES[tabId]);
     const s = sectionRoute(tabId);
     if (s) return s;
     const r = RATES_ROUTES[tabId];
@@ -203,18 +222,6 @@ const NavigationManager = {
             setTimeout(() => window.app.stock.filterTab('current'), 100);
         }
         
-        // Render reports when Reports tab is shown
-        if (tabId === 'reports' && window.app?.reports) {
-            this.resetFilterButtons('reports');
-            setTimeout(() => window.app.reports.renderReportsIfStale(), 100);
-        }
-        
-        // Initialize finance when Finance tab is shown
-        if (tabId === 'finance' && window.app?.finance) {
-            this.resetFilterButtons('finance');
-            setTimeout(() => window.app.finance.init(), 100);
-        }
-        
         // Money (redesign §5.2): its code loads on first open
         if (route.tab === 'money' && window.app?.money) {
             setTimeout(() => window.app.money.init(route.section), 100);
@@ -230,12 +237,6 @@ const NavigationManager = {
             setTimeout(() => window.app.statements.init(route.section), 100);
         }
 
-        // Initialize analytics when Analytics tab is shown
-        if (tabId === 'analytics' && window.app?.analytics) {
-            this.resetFilterButtons('analytics');
-            setTimeout(() => window.app.analytics.init(), 100);
-        }
-        
         // Initialize Anomalies page (owner/manager, #187)
         if (tabId === 'anomalies' && window.app?.anomalies) {
             setTimeout(() => window.app.anomalies.init(), 100);

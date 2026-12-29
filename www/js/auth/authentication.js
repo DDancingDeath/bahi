@@ -497,8 +497,6 @@ const AuthManager = {
         
         // Hide/show tabs based on role
         const restrictedTabs = {
-            'financeTab': mayOpen('finance'),
-            'analyticsTab': mayOpen('analytics'),
             'salesTab': mayOpen('wholesale-sales')
         };
         
@@ -515,15 +513,10 @@ const AuthManager = {
             const onclick = item.getAttribute('onclick');
             const tabId = onclick?.match(/showTab\('([^']+)'/)?.[1];
             if (tabId) {
-                if (['finance', 'analytics', 'reports', 'wholesale-sales'].includes(tabId)) {
+                if (['money', 'insights', 'statements', 'wholesale-sales'].includes(tabId)) {
                     item.style.display = mayOpen(tabId) ? 'block' : 'none';
                 }
                 
-                // New Money page (redesign): owner preview until the nav switch replaces Finance
-                if (tabId === 'money' || tabId === 'insights' || tabId === 'statements') {
-                    item.style.display = isOwner && mayOpen(tabId) ? 'block' : 'none';
-                }
-
                 // Anomalies (#187): owner/manager only until #84 decides otherwise
                 if (tabId === 'anomalies') {
                     item.style.display = isOwnerOrManager ? 'block' : 'none';

@@ -27,10 +27,7 @@ export class TemplateLoader {
             'stock',
             'wholesale-sales',
             'expenses',
-            'reports',
             'settings',
-            'finance',
-            'analytics',
             'anomalies',
             'rate-trends',
             'money',
@@ -78,10 +75,7 @@ export class TemplateLoader {
         appContent.insertAdjacentHTML('beforeend', templates['wholesale-sales']);
         appContent.insertAdjacentHTML('beforeend', templates.expenses);
         
-        appContent.insertAdjacentHTML('beforeend', templates.reports);
         appContent.insertAdjacentHTML('beforeend', templates.settings);
-        appContent.insertAdjacentHTML('beforeend', templates.finance);
-        appContent.insertAdjacentHTML('beforeend', templates.analytics);
         appContent.insertAdjacentHTML('beforeend', templates.anomalies);
         appContent.insertAdjacentHTML('beforeend', templates['rate-trends']);
         appContent.insertAdjacentHTML('beforeend', templates.money);

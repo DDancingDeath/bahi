@@ -13,7 +13,8 @@ import {
 import {
     buildCheckpointState, collectEvents, createItemKeyResolver, replayWithValues
 } from '../utils/stock-replay.js';
-import { FinanceManager } from '../modules/finance.js';
+import { MoneyManager } from '../modules/money.js';
+import { resetInsightsContextForTests, setInsightsContext } from '../utils/insights-context.js';
 import { FirebaseService } from '../firebase/firestore-service.js';
 import { FinanceBreakdownSheet } from '../ui/finance-breakdown-sheet.js';
 import { AppState } from '../utils/state.js';
@@ -197,22 +198,23 @@ describe('review fixes: uncosted units, bad debts, labour, old-bill payments', (
         expect(without.duesApproximate).toBe(true);
     });
 
-    test('FinanceManager loads the period\'s cash sessions once (no full read) and marks cash flow approximate until then', async () => {
+    test('Money loads the period\'s cash sessions once (no full read) and marks cash flow approximate until then', async () => {
         AppState.historyLoadedFrom = Date.now() - 86400000 * 40;
         const load = jest.spyOn(FirebaseService, 'loadCashSessionsBetween').mockResolvedValue([{ id: 's', date: '2026-10-05', duePayments: [] }]);
-        FinanceManager.sessionCache = new Map();
+        MoneyManager.sessionCache = new Map();
+        jest.spyOn(MoneyManager, 'isOpen').mockReturnValue(false);
         const range = { from: Date.now() - 7 * 86400000, to: Infinity };
-        expect(FinanceManager.periodSessions(range).complete).toBe(false);
-        expect(FinanceManager.periodSessions(range).complete).toBe(false);
+        expect(MoneyManager.sessions(range).complete).toBe(false);
+        expect(MoneyManager.sessions(range).complete).toBe(false);
         expect(load).toHaveBeenCalledTimes(1);
         await Promise.resolve();
         await Promise.resolve();
-        expect(FinanceManager.periodSessions(range)).toEqual({ sessions: [{ id: 's', date: '2026-10-05', duePayments: [] }], complete: true });
+        expect(MoneyManager.sessions(range)).toEqual({ list: [{ id: 's', date: '2026-10-05', duePayments: [] }], complete: true });
         // A year is too long to read session by session: approximate, no read.
-        expect(FinanceManager.periodSessions({ from: Date.now() - 365 * 86400000, to: Infinity }).complete).toBe(false);
+        expect(MoneyManager.sessions({ from: Date.now() - 365 * 86400000, to: Infinity }).complete).toBe(false);
         expect(load).toHaveBeenCalledTimes(1);
         AppState.historyLoadedFrom = 0;
-        expect(FinanceManager.periodSessions(range)).toEqual({ sessions: [], complete: true });
+        expect(MoneyManager.sessions(range)).toEqual({ list: [], complete: true });
     });
 });
 
@@ -317,7 +319,7 @@ describe('breakdown details', () => {
     });
 });
 
-describe('Finance dashboard + breakdown sheet (rendered)', () => {
+describe('Money page + breakdown sheet (rendered)', () => {
     const f = byName['buy-then-sell'];
     beforeEach(() => {
         AppState.historyLoadedFrom = 0;
@@ -328,10 +330,15 @@ describe('Finance dashboard + breakdown sheet (rendered)', () => {
         AppState.stockAdjustments = [];
         AppState.expensesHistory = [];
         AppState.withdrawalsHistory = [];
-        FinanceManager.currentDateFilter = 'all';
+        AppState.userRole = 'staff';
+        resetInsightsContextForTests();
+        setInsightsContext({ preset: 'month:2026-10' });
         jest.spyOn(FirebaseService, 'getStockCheckpointState').mockReturnValue(null);
-        const tpl = fs.readFileSync(path.resolve(__dirname, '..', '..', 'templates', 'finance.html'), 'utf8');
+        const tpl = fs.readFileSync(path.resolve(__dirname, '..', '..', 'templates', 'money.html'), 'utf8');
         document.body.innerHTML = tpl;
+        document.getElementById('money').classList.add('active');
+        MoneyManager.snapshotsLoaded = true;
+        MoneyManager.sessionCache = new Map();
         window.app = { history: { viewBill: jest.fn() } };
     });
     afterEach(() => {
@@ -340,25 +347,20 @@ describe('Finance dashboard + breakdown sheet (rendered)', () => {
         delete window.app;
     });
 
-    test('cards show profit on goods sold, cost and stock value; tapping a card opens its breakdown', () => {
-        jest.spyOn(FinanceManager, 'renderMonthlyChart').mockImplementation(() => {});
-        FinanceManager.setupBreakdownTaps();
-        FinanceManager.renderDashboard();
+    test('profit, sales and cost of goods sold; tapping the profit opens its breakdown and drills to the bill', () => {
+        MoneyManager.init('profit');
         const text = (id) => document.getElementById(id).textContent;
-        expect(text('financeNetProfit')).toBe('₹300');
-        expect(text('financeRevenue')).toBe('₹1,500');
-        expect(text('financeCogs')).toBe('₹1,200');
-        expect(text('financeStockNow')).toBe('₹800');
-        expect(document.getElementById('financeStockCheck').style.display).toBe('none');
+        expect(text('moneyProfitValue')).toBe('₹300');
+        expect(text('moneySales')).toBe('₹1,500');
+        expect(text('moneyCogs')).toBe('₹1,200');
 
-        document.querySelector('[data-finance-card="profit"] .finance-hero-value').click();
+        document.querySelector('#moneyProfitValue').click();
         const sheet = document.getElementById('financeBreakdownSheet');
         expect(sheet.classList.contains('active')).toBe(true);
         expect(sheet.querySelector('.fin-sheet-value').textContent).toBe('₹300');
         expect(sheet.querySelector('.fin-sheet-total strong').textContent).toBe('₹300');
         expect([...sheet.querySelectorAll('.fin-term')].map(b => b.getAttribute('data-card'))).toEqual(['sales', 'cogs', 'business']);
 
-        // Drill into cost of goods sold, then open the bill.
         sheet.querySelector('.fin-term[data-card="cogs"]').click();
         expect(sheet.querySelector('.fin-sheet-value').textContent).toBe('₹1,200');
         const row = sheet.querySelector('.fin-row-tappable');
@@ -369,29 +371,25 @@ describe('Finance dashboard + breakdown sheet (rendered)', () => {
         expect(sheet.querySelector('.fin-sheet-value').textContent).toBe('₹300');
     });
 
-    test('the uncosted warning shows on the dashboard in the sale\'s period and opens its breakdown', () => {
-        jest.spyOn(FinanceManager, 'renderMonthlyChart').mockImplementation(() => {});
+    test('the uncosted caveat shows in the sale\'s period, opens its breakdown, and moves to the stock check later', () => {
         const g = byName['sold-before-bought'];
         AppState.purchaseHistory = JSON.parse(JSON.stringify(g.purchases));
         AppState.retailSalesHistory = JSON.parse(JSON.stringify(g.retailSales));
-        FinanceManager.currentDateFilter = 'custom';
-        FinanceManager.customStartDate = '2026-10-01';
-        FinanceManager.customEndDate = '2026-10-01';
-        FinanceManager.setupBreakdownTaps();
-        FinanceManager.renderDashboard();
-        const warn = document.getElementById('financeProfitWarning');
-        expect(warn.style.display).toBe('block');
+        const day = (d) => {
+            jest.spyOn(MoneyManager, 'range').mockReturnValue({ from: new Date(2026, 9, d).getTime(), to: new Date(2026, 9, d + 1).getTime() });
+            MoneyManager.init('profit');
+        };
+        day(1);
+        const warn = document.querySelector('#moneyProfitCaveats .ins-caveat');
         expect(warn.textContent).toContain('10 kg');
         expect(warn.textContent).toContain('₹200');
-        expect(document.getElementById('financeStockCheck').style.display).toBe('none');
         warn.click();
         expect(document.querySelector('#financeBreakdownSheet .fin-sheet-value').textContent).toBe('₹200');
-        FinanceManager.customEndDate = '2026-10-02';
-        FinanceManager.customStartDate = '2026-10-02';
-        FinanceManager.renderDashboard();
-        expect(warn.style.display).toBe('none');
-        expect(document.getElementById('financeStockCheck').textContent).toContain('10 kg');
-        FinanceManager.currentDateFilter = 'all';
+        FinanceBreakdownSheet.close();
+        MoneyManager.range.mockRestore();
+        day(2);
+        expect(document.getElementById('moneyProfitCaveats').textContent).toBe('');
+        expect(document.getElementById('moneyStockMovement').textContent).toContain("doesn't add up");
     });
 
     test('long lists show 50 rows at a time; text is escaped', () => {
@@ -400,7 +398,7 @@ describe('Finance dashboard + breakdown sheet (rendered)', () => {
             items: [{ itemId: 'item-rice', name: 'Rice', qty: 0.5, rate: 25, total: 12.5 }], total: 12.5, payment: { cash: 12.5, online: 0, due: 0 }
         }));
         AppState.retailSalesHistory = bills;
-        FinanceManager.openBreakdown('sales');
+        MoneyManager.openBreakdown('sales');
         const sheet = document.getElementById('financeBreakdownSheet');
         expect(sheet.querySelectorAll('.fin-row').length).toBe(50);
         expect(sheet.querySelector('img')).toBeNull();

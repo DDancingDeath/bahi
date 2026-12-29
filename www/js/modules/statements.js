@@ -284,6 +284,7 @@ export const StatementsManager = {
             return n;
         }
         const l = itemLedger(this.src(), AppState.items || [], this.itemKey);
+        l.rows.forEach(r => { if (r.kind === 'adjustment' && ['add', 'remove', 'set'].includes(r.party)) r.party = t(`ui.statements.adj_${r.party}`); });
         const perms = this.perms();
         const cl = this.csvLang();
         const tc = (k) => t(k, null, cl);

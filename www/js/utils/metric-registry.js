@@ -43,11 +43,11 @@ export const METRICS = Object.freeze({
 });
 
 /**
- * Templates that still repeat figures until the redesign's last phase removes
- * them (docs/insights-redesign.md §10). Empty once Finance, Reports and
- * Analytics are gone.
+ * Templates allowed to repeat figures. Empty: Finance, Reports and Analytics were
+ * replaced by Money, Insights and Statements (redesign phase 5), so every figure
+ * has exactly one home.
  */
-export const LEGACY_DUPLICATES = Object.freeze(['finance.html', 'reports.html', 'analytics.html']);
+export const LEGACY_DUPLICATES = Object.freeze([]);
 
 /**
  * Problems with the values found in templates.

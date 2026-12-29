@@ -14,12 +14,9 @@ import { StockManager } from './modules/stock.js';
 import { WholesaleSalesManager } from './modules/wholesale-sales.js';
 import { HistoryManager } from './modules/history.js';
 import { OutstandingManager } from './modules/outstanding.js';
-import { ReportsManager } from './modules/reports.js';
 import { ExpensesManager } from './modules/miscellaneous.js';
 import { SettingsManager } from './modules/settings.js';
 import { UsersManager } from './modules/users.js';
-import { FinanceManager } from './modules/finance.js';
-import { AnalyticsManager } from './modules/analytics.js';
 import { CashManagementManager } from './modules/cash-management.js';
 import { DayManager } from './modules/day.js';
 import { AnomaliesManager } from './modules/anomalies.js';
@@ -46,7 +43,7 @@ import { t, getLang, setLang, applyTranslations, LANG_CHANGE_EVENT } from './i18
 // your console shows an OLDER BUILD_ID after a deploy + reload, the service
 // worker / browser is still serving stale assets (reload twice, or hard
 // refresh / unregister the service worker).
-const BUILD_ID = '20261026m-statements';
+const BUILD_ID = '20261026n-insights-nav-switch';
 console.log(
     `%c[Aadhat] BUILD ${BUILD_ID}`,
     'color:#fff;background:#0a7;font-weight:bold;padding:2px 6px;border-radius:3px'
@@ -146,9 +143,6 @@ function refreshForLanguage(lang) {
         'cash-management': () => CashManagementManager.refreshForLanguage(),
         'wholesale-sales': () => { WholesaleSalesManager.renderSalesHistory(); WholesaleSalesManager.renderSalesOutstanding(); },
         settings: () => { SettingsManager.loadSettings(); RolesAccessManager.render(); },
-        finance: () => { FinanceManager.renderDashboard(); FinanceManager.renderCustomAccounts(); FinanceManager.renderWithdrawalHistory(); },
-        reports: () => ReportsManager.renderReports(),
-        analytics: () => AnalyticsManager.renderTabContent(AnalyticsManager.currentTab),
         expenses: () => ExpensesManager.renderexpensesHistory(),
         items: () => ItemsManager.renderItemsTable(document.getElementById('itemsSearchInput')?.value || ''),
         diagnostics: () => {
@@ -1111,19 +1105,6 @@ window.app = {
         }
     },
     
-    // Reports
-    reports: {
-        filterTab: (view, evt) => ReportsManager.filterTab(view, evt),
-        setDateFilter: (filter, evt) => ReportsManager.setDateFilter(filter, evt),
-        applyCustomDateFilter: () => ReportsManager.applyCustomDateFilter(),
-        renderReports: () => ReportsManager.renderReports(),
-        renderReportsIfStale: () => ReportsManager.renderReportsIfStale(),
-        applyFilters: () => ReportsManager.applyFilters(),
-        exportCSV: () => ReportsManager.exportCSV(),
-        setCsvEnglish: (on) => ReportsManager.setCsvEnglish(on),
-        exportPDF: () => ReportsManager.exportPDF()
-    },
-    
     // Expenses
     expenses: {
         filterExpenseTab: (view, evt) => ExpensesManager.filterExpenseTab(view, evt),
@@ -1139,35 +1120,6 @@ window.app = {
         confirmDeleteExpense: () => ExpensesManager.confirmDeleteExpense(),
         editExpense: (expenseId, category) => ExpensesManager.editExpense(expenseId, category),
         deleteExpense: (expenseId, category) => ExpensesManager.deleteExpense(expenseId, category)
-    },
-    
-    // Finance
-    finance: {
-        filterTab: (view, evt) => FinanceManager.filterTab(view, evt),
-        setDateFilter: (filter, evt) => FinanceManager.setDateFilter(filter, evt),
-        applyCustomDateFilter: () => FinanceManager.applyCustomDateFilter(),
-        renderDashboard: () => FinanceManager.renderDashboard(),
-        renderAssets: () => FinanceManager.renderAssets(),
-        renderWithdrawals: () => FinanceManager.renderWithdrawals(),
-        recordWithdrawal: () => FinanceManager.recordWithdrawal(),
-        toggleOtherPurpose: () => FinanceManager.toggleOtherPurpose(),
-        showAddAccountModal: () => FinanceManager.showAddAccountModal(),
-        closeAccountModal: () => FinanceManager.closeAccountModal(),
-        saveNewAccount: () => FinanceManager.saveNewAccount(),
-        quickAddAccount: (name, icon) => FinanceManager.quickAddAccount(name, icon),
-        editAccount: (index) => FinanceManager.editAccount(index),
-        closeEditAccountModal: () => FinanceManager.closeEditAccountModal(),
-        updateAccount: () => FinanceManager.updateAccount(),
-        deleteAccount: () => FinanceManager.deleteAccount(),
-        init: () => FinanceManager.init()
-    },
-    
-    // Analytics
-    analytics: {
-        init: () => AnalyticsManager.init(),
-        renderAll: () => AnalyticsManager.renderAll(),
-        showTab: (tab, evt) => AnalyticsManager.showTab(tab, evt),
-        setProfitPeriod: (period, evt) => AnalyticsManager.setProfitPeriod(period, evt)
     },
     
     // Anomalies (#187, #40): Day report card on Today + Anomalies page

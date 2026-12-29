@@ -70,60 +70,45 @@ All for DAY = today.
 | T15 | Due to receive | Σ BILL-DUE of today's sales (new dues made today; OPENING records are not today's sales even when dated today). The all-time total is on Outstanding / Finance (F9). |
 | T16 | Due to pay | Σ BILL-DUE of today's purchases (OPENING records left out, as T15). |
 
-## Finance (`templates/finance.html`, `modules/finance.js`, `utils/finance-calc.js`) — #215
+## Retired: Finance, Reports and Analytics (replaced by Money, Insights and Statements)
 
-For the selected PERIOD (or All). Bills belong to the period by their stock
-time (numeric `timestamp`, else date), so a sale and its cost are always in the
-same period.
+The three pages were replaced in the redesign (docs/insights-redesign.md). Their spec IDs are
+retired; each lives on as the figure below, with the same definition unless noted. Old issues
+and audit reports that cite them still resolve here.
 
-| ID | On screen | Definition |
+| Retired | Now | Note |
 |---|---|---|
-| F1 | Sales | Σ BILL-TOTAL of wholesale + retail sales in the period; count. Optionally "of which still due": Σ BILL-DUE of those bills. |
-| F2 | Cost of goods sold | Σ COGS of the period's sale lines. |
-| F3 | Business expenses | Σ business expenses (EXP-KIND) in the period. |
-| F4 | Profit on goods sold | F1 − F2 − F3 − bad debts. This is **the** profit: Reports (R3) and Analytics (A4, the profit trend) show the same number (owner decision #36, 2026-10-25: "general profit should be profit − business expense"). Bad debts = dues to receive written off in the period (counted on the write-off date; a legacy "mark as cleared" without a write-off entry is not counted). |
-| F5 | Personal expenses | Σ personal expenses in the period, shown separately and **not** taken off F4 (owner decision #36); a separate "after personal expenses" line shows F4 − F5. |
-| F6 | Stock value now | Σ over items with quantity > 0 of quantity × AVG-COST, after every record. Same number as Finance → Assets "Stock value" and the Stock page total. |
-| F7 | Cash flow | Money in − money out in the period. In: BILL-AT-SAVE of the period's sales + DUE-PAYs received in the period. Out: BILL-AT-SAVE of the period's purchases + DUE-PAYs paid in the period + all expenses (business and personal). Withdrawals are not included. |
-| F8 | Check line | Opening stock value + purchases (at line rate) − F2 + adjustments = closing stock value, for the period. A gap means goods were sold before their purchase was recorded; show "numbers don't match" with the gap per item. |
-| F9 | Due to receive (Assets) | Σ BILL-DUE of all loaded wholesale + retail sales, OPENING records included. |
-| F10 | Due to pay (Assets) | Σ BILL-DUE of all loaded purchases, OPENING records included. |
-| F11 | Withdrawals | Σ withdrawals in the period. |
-| F12 | Net worth | ❓ open: #39 (what to include; today's formula counts dues twice). Not tested yet. |
+| ~~F1~~ Sales | M1 | count per BILL-COUNT |
+| ~~F2~~ Cost of goods sold | M2 | |
+| ~~F3~~ Business expenses | M4 | |
+| ~~F4~~ Profit on goods sold | M6 | same definition (#36, #215) |
+| ~~F5~~ Personal expenses | M8 | |
+| ~~F6~~ Stock value now | S4 | one home: Stock (Money › Worth links to it) |
+| ~~F7~~ Cash flow | M14 (M12, M13) | |
+| ~~F8~~ Check line | M17 | |
+| ~~F9~~ Due to receive | O4 | one home: Outstanding (receivables include wholesale) |
+| ~~F10~~ Due to pay | O3 | |
+| ~~F11~~ Withdrawals | M9 | |
+| ~~F12~~ Net worth | M15 | #39 decided: each due counted once |
+| ~~R1~~ Purchases | M16 | |
+| ~~R2~~ Sales | M1 | |
+| ~~R3~~ Profit | M6 | |
+| ~~R4~~, ~~R5~~ Cash / online | — | dropped: they added money in and money out together; M12 / M13 split cash and online per direction |
+| ~~R6~~ Due to pay | O3 | |
+| ~~R7~~ Due to receive | O4 | |
+| ~~R8~~ Labour | M7 | |
+| ~~A1~~ This month: revenue | M1 | #49 fixed |
+| ~~A2~~ This month: purchases | M16 | |
+| ~~A3~~ This month: expenses | M4 | #49 fixed |
+| ~~A4~~ This month: profit | M6 | |
+| ~~A5~~ Total payable | O3 | #220 fixed |
+| ~~A6~~ Total receivable | O4 | #220 fixed |
+| ~~A7~~ Profit trend per day | M11 | |
 
-## Reports → Overview (`templates/reports.html`, `modules/reports.js`)
+Analytics' predictions and projections (#144) were dropped: the Money page compares with the
+same days last year instead.
 
-For the selected PERIOD. Dues are all-time, not the period.
-
-| ID | On screen | Definition |
-|---|---|---|
-| R1 | Total purchases | Σ BILL-TOTAL of purchases in the period (after labour); count. |
-| R2 | Total sales | Σ BILL-TOTAL of wholesale + retail sales in the period; count. |
-| R3 | Profit on goods sold | Same as F4 for the same period (one profit everywhere, #36). "—" while the cost of goods sold can't be worked out yet (as on Finance). Its margin (R3 ÷ R2) carries the same "sold before its purchase was recorded" note as Finance when some goods had no known cost, because the margin is then too high (e.g. "100% margin"). The CSV / PDF export use the same number. The Compare tab's "sales − purchases" is labelled as that, not as profit. |
-| R4 | Cash | Σ BILL-PAY cash over the period's purchases **and** sales (money moved in cash, both directions). |
-| R5 | Online | Same, online. |
-| R6 | Due to pay | = F10. |
-| R7 | Due to receive | = F9 (retail + wholesale). |
-| R8 | Labour | Σ labour on the period's purchases. |
-
-## Analytics (`templates/analytics.html`, `modules/analytics.js`)
-
-| ID | On screen | Definition |
-|---|---|---|
-| A1 | This month: revenue | Σ BILL-TOTAL of sales from the 1st of this month to now (dates read by `utils/dates.js`, #49 fixed). |
-| A2 | This month: purchases | Σ BILL-TOTAL of purchases, same range. |
-| A3 | This month: expenses | Σ business expenses (EXP-KIND), same range; count. Expenses dated `D/M/YYYY, h:mm:ss pm` (every expense the old app saved) are read by `utils/dates.js` (#49 fixed). |
-| A4 | This month: profit | Same as F4 for the same range (#36). Its margin carries the "cost not known" note, as R3. |
-| A7 | Profit trend (per day) | F4 split by day: each day's sales − cost of goods sold − business expenses − bad debts; the days add up to F4 for the whole range. |
-| A5 | Total payable | = F10; count of bills with BILL-DUE > 0 (`outstandingTotals`, #220 fixed). |
-| A6 | Total receivable | = F9; count of bills with BILL-DUE > 0 (`outstandingTotals`, #220 fixed). |
-
-Analytics' customers (active buyers, top customers) group bills by PARTY. The cash prediction hides its confidence when there is no same-weekday history (its ₹0 then means "no data"). Smart suggestions name items (English or Hindi name), never ids; "low stock" lists only items whose stock was set at some point (a purchase or an opening stock adjustment) and is now below 10 kg.
-
-Projections and predictions on Analytics are estimates and are not checked
-here (#144 plans to redo them). "Projected profit" and the smart-suggestion
-profit lines start from A4 (the month's profit so far, scaled to the whole
-month); the "in loss" suggestion only shows when the month has sales.
+---
 
 ## Outstanding (`templates/outstanding.html`, `modules/outstanding.js`)
 
@@ -159,7 +144,10 @@ For one cash session's DAY. Only cash counts.
 | C8 | Difference | Counted cash − C7 (shown as short / extra). |
 | C9 | Counted cash | Closing balance of the last signed-out, counted session (not "not counted"); the drawer term of M15. |
 
-## Rates page: Trends and Product traffic tabs (`templates/rate-trends.html`, `modules/rate-trends.js`) — #65
+## Trends and Product traffic (`templates/rate-trends.html`, `modules/rate-trends.js`) — #65
+
+One view with two entry points: Rates › Trends / Product traffic and Insights › Seasons (moved with
+`RateTrendsManager.mount()`; same code, numbers and reads).
 
 Owner/manager only. Pure code: `utils/rate-trends.js`, `utils/item-rate-series.js`,
 `utils/product-traffic.js`. Oracle: `tests/oracle/rate-trends.test.js`.
@@ -295,17 +283,17 @@ in Diagnostics → Number checks.
 | AC1 | Opening stock value + purchases − cost of goods sold ± adjustments = closing stock value (any period). |
 | AC2 | For every bill (OPENING records excepted: they are a due with no total): cash + online + due (+ written off) = BILL-TOTAL, within ₹1. |
 | AC3 | For every bill: BILL-AT-SAVE + Σ `payments[]` = cash and online on the bill. |
-| AC4 | Σ over months = all time (sales, purchases) on Reports and Finance. |
-| AC5 | Outstanding total = Σ BILL-DUE of open bills, OPENING records included (Outstanding, Finance, Reports agree); OPENING records age from their original bill date. |
+| AC4 | Σ over months = all time (sales, purchases, cost of goods sold, profit, cash flow) on Money. |
+| AC5 | Outstanding total = Σ BILL-DUE of open bills, OPENING records included (Outstanding and Money agree); OPENING records age from their original bill date. |
 | AC6 | Drawer expected cash = opening + cash in − cash out for the day. |
-| AC7 | Same period, same number: Today, Reports, Analytics, Finance and the drawer agree on sales and cash; Finance profit, cost of goods sold and cash flow match the oracle every month. ❌ partly: #219 (untagged expenses on Today). |
+| AC7 | Same period, same number: Today, Money and the drawer agree on sales and cash; Money's profit, cost of goods sold and cash flow match the oracle every month. ❌ partly: #219 (untagged expenses on Today). |
 | AC8 | No item's stock goes below zero unless a sale was saved past the oversell warning. |
-| AC9 | Adding OPENING records changes no period or activity figure (Today, Reports, Finance, Analytics, stock, bill counts); only the dues change. Today's due to receive = Σ BILL-DUE of that day's real bills. |
+| AC9 | Adding OPENING records changes no period or activity figure (Today, Money, Insights, Statements, stock, bill counts); only the dues change. Today's due to receive = Σ BILL-DUE of that day's real bills. |
 | AC10 | Items add up: Σ I1 over items = M1 and Σ item cost of goods sold = M2 (a bill whose total differs from its lines adds one "bill adjustments" row). |
 | AC11 | Parties add up: Σ I3 = M1; Σ I4 = M16. Purchase item rows (labour shared by line value) add up to M16 (#47). |
 | AC12 | Money › Worth terms equal their homes: stock = S4, to receive = O4, to pay = O3. |
 | AC13 | Single home: no figure is rendered as a value by two templates (`utils/metric-registry.js`, `metric-registry.test.js`). |
-| AC14 | One bill count: BILL-COUNT is the same for the calculation layer, Reports, Finance and the oracle for any period. |
+| AC14 | One bill count: BILL-COUNT is the same for Today, the calculation layer (Money, Insights, Statements) and the oracle for any period. |
 
 ---
 
