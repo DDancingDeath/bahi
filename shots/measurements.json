@@ -1,0 +1,22 @@
+{
+  "money-profit-phone": {
+    "stickyHeaderPx": 398,
+    "heroTopPx": 478,
+    "viewportH": 727
+  },
+  "money-worth-phone": {
+    "stickyHeaderPx": 398,
+    "heroTopPx": 478,
+    "viewportH": 727
+  },
+  "stock-phone": {
+    "stickyHeaderPx": null,
+    "heroTopPx": 134,
+    "viewportH": 727
+  },
+  "insights-todo-phone": {
+    "stickyHeaderPx": 348,
+    "heroTopPx": null,
+    "viewportH": 727
+  }
+}
