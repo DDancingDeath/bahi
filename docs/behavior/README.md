@@ -24,6 +24,8 @@ help pages (see [pages/](../pages/), written for the owner in English and Hindi)
 | [rentals.md](rentals.md) | Rentals: units, tenants, rent, meters, deposits, receipts, reports | `B-RENT-*` |
 | [crew-notifications-offline.md](crew-notifications-offline.md) | Crew, notifications, offline and sync, read limit, updates, install, errors | `B-APP-*` |
 
+Possible bugs found while writing the spec: [suspects.md](suspects.md).
+
 ## Entry format
 
 ```
