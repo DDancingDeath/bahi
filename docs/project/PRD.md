@@ -86,3 +86,4 @@ Shop workers at the counter are the main users; the owner is the main reader of 
 | Where do "Mark as cleared" / "Write off" live (list or bill details)? | Answered: one Receive or clear sheet for a bill or a person (D-109 in [DECISIONS.md](DECISIONS.md)) |
 | Read cost once full history is loaded | [MEMORY.md](MEMORY.md), [read-budget.md](../read-budget.md) |
 | Outcome targets marked TBD above | Owner |
+| Online payments to suppliers: one list to pay, claim before paying, never pay twice (proposal, not built) | Owner; [research/online-payments.md](../research/online-payments.md) |
