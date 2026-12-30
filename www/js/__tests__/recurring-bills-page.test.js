@@ -25,6 +25,13 @@ import { monthKeyOf, addMonthKey } from '../utils/recurring-bills.js';
 import { billsDueReminder } from '../utils/pay-reminder.js';
 import { todayLocalISO } from '../utils/dates.js';
 
+// Near a month's end next month's bill is due soon too (RB-11), so the clock (Date only) is mid-month.
+const REAL_NOW = new Date();
+jest.useFakeTimers({
+    now: new Date(REAL_NOW.getFullYear(), REAL_NOW.getMonth(), 15, 12),
+    doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout']
+});
+afterAll(() => jest.useRealTimers());
 const NOW = monthKeyOf(new Date());
 const TODAY = todayLocalISO();
 const PREV = addMonthKey(NOW, -1);
